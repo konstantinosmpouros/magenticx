@@ -40,14 +40,19 @@ src/
     LegacyTasksRedirect.tsx  #   "/tasks" → "/automations", query kept (one release)
     AgentsView.tsx           #   "/agents…" — layout over the chat; the agents pages render in its outlet
     ArtifactsView.tsx        #   "/artifacts" — every file of the user's, across conversations (plan 44)
+    PluginsView.tsx          #   "/plugins" — Skills / MCP servers / Connectors, `?tab=` (plan 39)
     Login.tsx  SharedConvPage.tsx
     TermsAndConditions.tsx  PrivacyPolicy.tsx
     NotFound.tsx  ErrorPage.tsx
 
   features/                  # one folder per feature; owns components/ hooks/ handlers/
-    agents/        # the Agents section: gallery, agent page (Overview/Tools/Approvals/
+    agents/        # the Agents section: gallery, agent page (Overview/Tools/Skills/Approvals/
                    #   Memory/History), the builder; pages/ (AgentsGallery, AgentPage,
-                   #   AgentBuilderPage), hooks (useAgentTools, useMemories, …), lib/
+                   #   AgentBuilderPage), hooks (useAgentTools, useMemories, …), lib/;
+                   #   detail/AgentSkills (which installed skills the agent uses, one switch
+                   #   each, on the shell's skill library via AgentsPageContext.skills, plus
+                   #   the platform skills read-only); ToolList says "Not in your Plugins"
+                   #   for a server only the agent's definition lists, and links to Plugins
     chat/          # conversation rendering + chat handlers/hooks + sidebar
       components/  #   ChatBody, ChatMessage, ChatInputBar, ChatHeader, ChatSidebar,
                    #   AgentRunTimeline, HitlInputTakeover, ComposerTaskNotices,
@@ -78,10 +83,19 @@ src/
                    #   shell), EditProfileDialog, ShortcutsPanel + HelpPanel (dedicated
                    #   modals, not settings tabs), profile_parts/* (General/Personalization
                    #   (+CustomInstructionsDialog)/Voice/Usage/Security/DataControls/Account
-                   #   real tabs + ComingSoon stubs + Skills/Mcp workspace tabs),
-                   #   useProfilePanel, useSkills, useCatalogueSearch, usePlatformSkills
-                   #   (read-only Platform page: PlatformSkillsView), useUsageSummary,
-                   #   preferences handler
+                   #   real tabs + ComingSoon stubs), useSettingsPanels, useUsageSummary,
+                   #   preferences handler; lib/settingsTabs (legacy tab ids; `skills`, `mcp`,
+                   #   `plugins` open /plugins?tab=… instead of the panel)
+    plugins/       # the Plugins page (plan 39): PluginsPage (header, the tab row, one
+                   #   tabpanel), SkillsTab (moved from Settings, look kept: hub → Platform /
+                   #   catalogue / your skills / create), McpServersTab (one card per server,
+                   #   Install / Remove), plugins_parts/PluginsTabs, skills_parts/* (SkillHubRow,
+                   #   SkillsSubviewHeader, PlatformSkillsView, SkillBuilder, SkillFilesViewer,
+                   #   SkillProvenance), mcp_parts/* (McpServerCard, McpServersStates, McpIcon);
+                   #   hooks (useSkillLibrary — the shell's one skill library, wrapping useSkills;
+                   #   useCatalogueSearch; useMcpServers — TanStack query, optimistic install /
+                   #   remove with rollback + toast; useFillAvailableHeight), lib/ (routes:
+                   #   PLUGINS_PATH, `?tab=`; tabs; mcpServers — category counts, optimistic patch)
     sharing/       # SharePanel + share handler
     reporting/     # ReportPanel + report handler
     search/        # SearchPanel + search handler
@@ -194,6 +208,9 @@ src/
                              #   (authStorage, uiStateStorage, cookieConsentStorage), shortcuts,
                              #   schedule + workflowSchedule (schedule wording / preview shared
                              #   by Automations → Schedules and the workflow builder),
+                             #   utils.summarizeDescription + consts.TOOL_CATEGORY_LABELS (a tool's
+                             #   one-line summary and category name: the agent's Tools / Approvals
+                             #   tabs and the Plugins server cards),
                              #   citations + remarkCitations + citations-context (inline
                              #   citation markers, the remark plugin, the sources context),
                              #   siteIcons (favicon host + failed-host memo), canvasDocuments
@@ -202,6 +219,7 @@ src/
                              #   title and a passage's chip excerpt)
     stores/                  # workspaceStore (Zustand)
     hooks/                   # use-mobile, use-toast (framework-generic), useSessionUserId,
+                             #   usePlatformSkills (Plugins → Skills and an agent's Skills tab),
                              #   useResizablePanel (a dockable right-hand panel's width: the agent
                              #   builder's inspector and the document canvas), useTouchMenuTrigger
                              #   (a finger opens a Radix menu on the tap's click: the chat sidebar,
@@ -275,7 +293,7 @@ attachment preview or a person's text is never rewritten). The provider sits in
 
 The former `pages/ChatPage.tsx` shell is gone: `App.tsx` mounts
 `app/WorkspaceShell` as a layout route around `/`, `/c/:id`, `/automations`,
-`/agents…`, `/workflows/…` and `/artifacts`, so the shell never unmounts while the URL picks the view in its
+`/agents…`, `/workflows/…`, `/artifacts` and `/plugins`, so the shell never unmounts while the URL picks the view in its
 `<Outlet/>`. The workspace bundle reaches the views through a React context
 (`app/workspaceContext.ts`), not a store slice — the file's header explains why.
 
@@ -288,6 +306,27 @@ Also pending (low priority): per-feature `index.ts` **barrels** as the public
 import surface, then routing cross-feature imports through them instead of deep
 paths.
 
+## The Plugins page (plan 39)
+
+`/plugins` is your library: what you install there, each agent then picks from
+on its own page. Skills and MCP servers left Settings for it; Connectors is a
+coming-soon card.
+
+| Piece | File | Role |
+| --- | --- | --- |
+| Route + tab | `pages/PluginsView.tsx`, `features/plugins/lib/routes.ts` | `?tab=skills\|mcp\|connectors` (missing or unknown → Skills), switched with `replace`; hands the page the shell's skill library |
+| Skill library | `features/plugins/hooks/useSkillLibrary.ts` → `useSkills.ts` | One instance in `app/useChatWorkspace`: the pool (Plugins → Skills) and the per-agent assignments (an agent's Skills tab, through `AgentsPageContext.skills`), so a change on one shows on the other |
+| MCP servers | `shared/lib/api/plugins.ts` (`getMcpServers`, `installMcpServer`, `removeMcpServer`), `McpServersResponseSchema`, `features/plugins/hooks/useMcpServers.ts` | `GET/PUT/DELETE /api/v1/plugins/{user}/mcp-servers[/{id}]`, each answering the refreshed list; writes are optimistic, rolled back with a toast, and every write still in flight is laid back over a list that arrives meanwhile. `available: false` → a calm "can't be reached" notice |
+| Agent side | `AgentToolRow.serverInstalled` (`null` for built-ins and from an older bridge), `features/agents/components/detail/ToolList.tsx`, `AgentSkills.tsx` | A server the agent's definition lists loads even when not installed (Q6): its source header says "Not in your Plugins · loaded because this agent lists it"; both tabs link to Plugins |
+| Old links | `features/settings/lib/settingsTabs.ts` (`PLUGINS_TAB_FOR_SETTINGS_TAB`), `useSettingsPanels` | Opening Settings on `skills`, `mcp` or `plugins` (a link, `/skills`, a stored id) navigates to `/plugins?tab=…` instead; the shell hands in `openPluginsPage` |
+
+The skill parts still wear the settings panel's `InfoCard` / `SoftPanel` chrome
+(`features/settings/components/profile_parts/shared.tsx`, already used by the
+Agents pages too); the inner pages name themselves with `SkillsSubviewHeader`,
+since the panel header that used to do it is not on this page. The body is a
+Radix `ScrollArea` because `SkillBuilder` sizes itself to the room left in the
+nearest Radix viewport.
+
 ## Code splitting and delivery (plan 45)
 
 The first download carries only the chat. Everything else is its own chunk,
@@ -296,7 +335,7 @@ signed in.
 
 | What | How | Where |
 | --- | --- | --- |
-| Route pages (Agents and its pages, Automations, Artifacts, Workflows, Login, Share, Terms, Privacy, Not found) | `React.lazy` over one loader per page; `ChatView` and `LegacyTasksRedirect` stay eager | `app/routeLoaders.ts`, `App.tsx` |
+| Route pages (Agents and its pages, Automations, Artifacts, Plugins, Workflows, Login, Share, Terms, Privacy, Not found) | `React.lazy` over one loader per page; `ChatView` and `LegacyTasksRedirect` stay eager | `app/routeLoaders.ts`, `App.tsx` |
 | Waiting for a chunk | `<Suspense fallback={<PageFallback/>}>`: around the routes in `App.tsx` (full screen), the shell's outlet and the Agents outlet (`overlay`, over the chat, sidebar still usable) | `shared/ui/page-fallback.tsx` |
 | Settings, file preview | Always-mounted panels become lazy, mounted the first time they open and then kept (their close animation and state are unchanged) | `app/WorkspaceShell.tsx` |
 | Charts in answers | `LazyChartCard`: recharts loads with the first chart; a skeleton holds its place | `features/chat/components/message_parts/LazyChartCard.tsx` |

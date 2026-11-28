@@ -38,6 +38,7 @@ from router import (
     commands_router,
     user_agents_router,
     agent_tools_router,
+    mcp_servers_router,
     auth_router,
     catalog_router,
     inference_router,
@@ -277,6 +278,12 @@ app.include_router(
     agent_tools_router,
     prefix="/v1/agents",
     tags=["Agent Tools"],
+)
+# Plan 39 B3: the Plugins page — the MCP servers in your library.
+app.include_router(
+    mcp_servers_router,
+    prefix="/v1/plugins",
+    tags=["Plugins"],
 )
 app.include_router(
     preferences_router,

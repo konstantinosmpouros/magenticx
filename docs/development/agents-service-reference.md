@@ -137,7 +137,8 @@ magenticx/agents/
 │           └── fetch.py             Add-time download: pinned, verified, capped
 ├── utils/
 │   ├── agents.py               Registry discovery (_discover_agents, AGENT_REGISTRY)
-│   ├── mcp_tools.py            MCP gateway SSE catalog + session helpers
+│   ├── mcp_tools.py            MCP gateway SSE catalog + session helpers; MCP_SERVER_INFO (server names)
+│   ├── mcp_servers.py          GET /mcp/servers: the manifest cache grouped by server (plan 39 B)
 │   ├── prompts.py              Chat payload normalization (strips system messages)
 │   ├── title.py                Title generation chain
 │   ├── suggestions.py          Starter suggestions chain
@@ -145,7 +146,7 @@ magenticx/agents/
 │   ├── checkpointer.py         release_checkpoint_unless_paused, emit_checkpoint_committed
 │   └── hitl_resume.py          /resume's Command: approval decisions or ask_user answers
 ├── router/
-│   ├── catalog.py              GET /agents, GET /tools
+│   ├── catalog.py              GET /agents, GET /tools, GET /mcp/servers, GET /models, GET /builtin-tools
 │   ├── embeddings.py           POST /embed
 │   ├── generation.py           POST /titles/generate, POST /suggestions/generate
 │   ├── inference.py            POST /stream, POST /resume, compaction  ★ core
@@ -254,6 +255,7 @@ Every endpoint below carries `dependencies=[Depends(require_internal_caller)]` (
 |---|--------|------|--------|---------|----------|------|
 | 1 | GET | `/agents` | catalog | — | `List[AgentManifest]` | 200 |
 | 2 | GET | `/tools` | catalog | — | `List[ToolManifest]` | 200 |
+| 2b | GET | `/mcp/servers` | catalog | — | `McpServersResponse{available, servers: [McpServer{id, name, description, tools: [McpServerTool{key, name, description, category: read \| change \| destructive}]}]}` — the gateway's tools grouped by server for the Plugins page (plan 39 B); `available: false` with `servers: []` when MCP is off or the gateway cannot be read | 200 (never 5xx for the gateway) |
 | 2a | GET | `/agents/{uid}/{slug}/model` | agent_tools | — | `AgentModelResponse{agentSlug, model, efforts[], defaultEffort}` — the agent's main model and the reasoning efforts the composer may offer (`efforts` empty for a LangGraph agent or a model with none) | 200 (404 unknown agent) |
 | 3 | POST | `/embed` | embeddings | `EmbedRequest` | `EmbedResponse` | 200 |
 | 4 | POST | `/titles/generate` | generation | `TitleRequest` | `ConversationTitle` | 200 |
@@ -321,6 +323,7 @@ Every endpoint below carries `dependencies=[Depends(require_internal_caller)]` (
 **Selected behaviors:**
 - **`GET /agents`** — reads `definition.manifest` for each `AGENT_REGISTRY` entry (built once at import), sorted by name.
 - **`GET /tools`** — MCP off → `[]` with 200 and no gateway call (`tools_mcp_disabled`); otherwise returns the warm manifest cache, else fetches live from the gateway (502 on gateway failure). Shape is a bare list either way.
+- **`GET /mcp/servers`** (plan 39 B, the Plugins page) — `utils/mcp_servers.list_mcp_servers()`: the same manifest cache as `/tools` (cold → one `list_mcp_tools(force_refresh=False)`), grouped by `server_id`. Each tool's `key` is `build_tool_cache_key(server_id, tool_name)` (`server/tool`, the key gates and tool prefs use) and its `category` is `approval_policy.category_from_hints(read_only_hint, destructive_hint)` (no hints → `destructive`). Name and description come from `MCP_SERVER_INFO` in `utils/mcp_tools.py` (next to `_TOOL_SERVER_OVERRIDES`); an id missing there shows as name = id, description `""`. Tools with no server id are left out (not installable per server). Servers sorted by name, tools by name. MCP off (`failure_reason=mcp_disabled`) or `MCPToolsClientError` (`failure_reason=gateway_unavailable`, WARNING) → `{"available": false, "servers": []}` with 200, both logged `mcp_servers_unavailable`; a served list logs `mcp_servers_listed` with `server_count` / `tool_count`. Like `/tools`, `MCP_MANIFEST_CACHE_ENABLED=false` leaves the cache empty, so the list is empty.
 - **`POST /embed`** — the bridge has no OpenAI key, so it proxies embedding here (used by its pgvector conversation-embedding sweeper). Cached `OpenAIEmbeddings`; order preserved; 503 if no key; 502 on provider failure.
 - **`/titles/generate`, `/suggestions/generate`** — LCEL chain: `RunnableLambda(make_merge_with_template) | init_chat_model(...).with_structured_output(...)`; normalize/trim/dedupe/cap; 502 if too few usable candidates.
 - **`/agents/{slug}/stream` and slash commands** — `context.command = {name, args}` is checked by `harness.commands.resolve_invocation` (422 with the reason when refused) and the last user message is rewritten by `apply_command`; `BaseAgent.command_spec` feeds `command_permissions` (read-only) into the deep-agent build.
@@ -496,6 +499,7 @@ flowchart TD
 - `_gateway_session(endpoint)` — `sse_client` → `mcp.ClientSession` → `initialize()` under one `asyncio.timeout(MCP_CONNECT_TIMEOUT_SECONDS)`; the **one place the connect deadline lives**. The deadline is lifted once initialized, so the caller's work on the live session is never cut short.
 - `_fetch_tools_from_gateway()` — `_gateway_session` → `list_tools()`. A failure is remembered per endpoint for 30 s (`_FETCH_FAILED_UNTIL`): fetches inside that window fail fast (`mcp_tools_fetch_skipped`) instead of each waiting out the timeout; a success clears it. Runs never consult it.
 - `list_mcp_tools(force_refresh=False)` — `[]` when MCP is off; **returns `[]` on a cache hit** (only the manifest matters for `/tools`); otherwise fetches + primes the cache + returns raw tools.
+- `MCP_SERVER_INFO` — `server_id → (display name, description)` for `GET /mcp/servers` (`tavily` → Tavily, `arxiv` → arXiv). A new server gets its row here next to its `_TOOL_SERVER_OVERRIDES` entries. The grouping lives in `utils/mcp_servers.py`, not here: it needs `harness.tools.approval_policy`, which imports from the `utils` package, so importing it from `mcp_tools` would be a cycle.
 - `optional_mcp_session()` — yields an open, initialized session for the per-run `/stream` and `/resume`, or `None` (MCP off / unreachable / handshake timeout). Only connect + handshake failures are swallowed; an exception from the caller's own work inside the block propagates unchanged. (Replaced `mcp_session_context()`, which raised.)
 - **MCP off elsewhere:** `router/agent_tools.py` warms the manifest cache only when enabled; `utils/agent_tools._mcp_rows` adds no catalog rows and lists declared MCP refs with `available=false`, `unavailableReason=MCP_DISABLED_REASON` ("MCP is not enabled on this deployment"); `BaseAgent._filter_live_tools` returns `[]` with one INFO `agent_tools_mcp_disabled` instead of the `agent_tools_missing` WARNING.
 

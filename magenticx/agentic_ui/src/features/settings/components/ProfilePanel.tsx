@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ComponentType } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, Bell, HardDrive, Puzzle, Shield, type LucideProps } from "lucide-react";
+import { ArrowLeft, Bell, HardDrive, Shield, type LucideProps } from "lucide-react";
 
 import { PanelHeaderContext, type PanelHeader } from "@/features/settings/panel-header-context";
 import { ScrollArea } from "@/shared/ui/scroll-area";
@@ -17,13 +17,8 @@ import {
   ConversationShareListItem,
   ConversationSummary,
   CustomInstructions,
-  CustomSkillCreatePayload,
-  ToolMetadata,
-  UserAgentSkillSelection,
   UserPreferences,
   UserProfile,
-  UserSkill,
-  UserSkillDetail,
 } from "@/shared/lib/types";
 import ProfileSidebar from "./profile_parts/ProfileSidebar";
 import { resolveSettingsTab } from "@/features/settings/lib/settingsTabs";
@@ -33,8 +28,6 @@ import PersonalizationTab from "./profile_parts/PersonalizationTab";
 import VoiceTab from "./profile_parts/VoiceTab";
 import SecurityTab from "./profile_parts/SecurityTab";
 import DataControlsTab from "./profile_parts/DataControlsTab";
-import McpServersTab from "./profile_parts/McpServersTab";
-import SkillsTab from "./profile_parts/SkillsTab";
 import UsageTab from "./profile_parts/UsageTab";
 import { PanelHeaderAction } from "./PanelHeaderAction";
 import ComingSoon from "./profile_parts/ComingSoon";
@@ -54,10 +47,6 @@ const SECTION_META: Record<string, { eyebrow?: string; title: string; descriptio
   personalization: {
     title: "Personalization",
     description: "Control what agents remember about you and how they adapt.",
-  },
-  plugins: {
-    title: "Plugins",
-    description: "Third-party plugins that extend what agents can do.",
   },
   voice: {
     title: "Voice",
@@ -87,14 +76,6 @@ const SECTION_META: Record<string, { eyebrow?: string; title: string; descriptio
     title: "Account",
     description: "Review your identity, workspace role, and recent account activity.",
   },
-  skills: {
-    title: "Skills",
-    description: "Your pool and the shared catalog.",
-  },
-  mcp: {
-    title: "MCP Servers",
-    description: "Choose which MCP-powered tools stay available inside conversations.",
-  },
 };
 
 /** Sections mirrored from the ChatGPT taxonomy that are not implemented yet. */
@@ -108,12 +89,6 @@ const STUB_SECTIONS: Record<
     description:
       "Web push, email, and an in-app inbox for run completions, scheduled-task results, and approval requests.",
     notes: ["Scheduled-task results currently surface inside the app while it is open."],
-  },
-  plugins: {
-    icon: Puzzle,
-    title: "Plugins",
-    description: "Connect third-party plugins and OAuth-based app connectors to your workspace.",
-    notes: ["MCP-powered tools are already available under Workspace → MCP Servers."],
   },
   storage: {
     icon: HardDrive,
@@ -134,31 +109,11 @@ type ProfilePanelProps = {
   setActiveTab: (tabId: string) => void;
   onLogout: () => void;
   user: UserProfile | null;
-  availableTools: (ToolMetadata & { enabled?: boolean })[];
-  // User pool ("My skills"): the user's personal registry — remote skills
-  // added from the catalogue search + customs (user-authored). The catalogue
-  // itself is a server-side search the Skills tab runs on its own.
-  mySkills?: UserSkill[];
-  loadingMySkills?: boolean;
-  mySkillDetails?: Record<string, UserSkillDetail>;
-  isMySkillDetailLoading?: (skillName: string) => boolean;
-  onLoadMySkillDetail?: (skillName: string) => Promise<void>;
-  onAddRemoteSkillToPool?: (sourceId: string, skillId: string) => Promise<boolean>;
-  onCreateCustomSkill?: (payload: CustomSkillCreatePayload) => Promise<UserSkill | null>;
-  onRemoveSkillFromPool?: (skillName: string) => Promise<void>;
-  onRefreshMySkills?: () => Promise<void>;
-  // Manage-per-agent skill selection. The Skills tab "Manage" sub-view
-  // renders one card per deep agent; ``skillSelections`` is the per-agent
-  // enabled set keyed by ``agentId``. The hook lazy-loads selection when
-  // the user expands an agent card via ``onLoadAgentSkills``.
+  // Skills and MCP servers left Settings for the Plugins page (plan 39).
+  /** The catalog's agents, for the Usage tab's per-agent pages. */
   agents?: Agent[];
   /** Usage's "Manage in Agents": closes Settings and opens the Agents section. */
   onManageAgents?: () => void;
-  skillSelections?: UserAgentSkillSelection;
-  onLoadAgentSkills?: (agentId: string) => Promise<void>;
-  onToggleUserAgentSkill?: (agentId: string, skillName: string) => Promise<void>;
-  isAgentSkillLoading?: (agentId: string) => boolean;
-  isSkillToggling?: (agentId: string, skillName: string) => boolean;
   userPreferences: UserPreferences;
   archivedConversations: ConversationSummary[];
   archivedConversationsLoading?: boolean;
@@ -196,23 +151,8 @@ export default function ProfilePanel({
   setActiveTab,
   onLogout,
   user,
-  availableTools,
-  mySkills,
-  loadingMySkills = false,
-  mySkillDetails,
-  isMySkillDetailLoading,
-  onLoadMySkillDetail,
-  onAddRemoteSkillToPool,
-  onCreateCustomSkill,
-  onRemoveSkillFromPool,
-  onRefreshMySkills,
   onManageAgents,
   agents,
-  skillSelections,
-  onLoadAgentSkills,
-  onToggleUserAgentSkill,
-  isAgentSkillLoading,
-  isSkillToggling,
   userPreferences,
   archivedConversations,
   archivedConversationsLoading = false,
@@ -407,30 +347,6 @@ export default function ProfilePanel({
                         onToggleImproveModel={onToggleImproveModel}
                         preferencesSaving={preferencesSaving}
                         userId={user?.id ?? null}
-                      />
-                    ) : null}
-
-                    {normalizedActiveTab === "mcp" ? (
-                      <McpServersTab availableTools={availableTools} />
-                    ) : null}
-
-                    {normalizedActiveTab === "skills" ? (
-                      <SkillsTab
-                        mySkills={mySkills}
-                        loadingMySkills={loadingMySkills}
-                        mySkillDetails={mySkillDetails}
-                        isMySkillDetailLoading={isMySkillDetailLoading}
-                        onLoadMySkillDetail={onLoadMySkillDetail}
-                        onAddRemoteSkillToPool={onAddRemoteSkillToPool}
-                        onCreateCustomSkill={onCreateCustomSkill}
-                        onRemoveSkillFromPool={onRemoveSkillFromPool}
-                        onRefreshMySkills={onRefreshMySkills ?? (async () => {})}
-                        agents={agents}
-                        skillSelections={skillSelections}
-                        onLoadAgentSkills={onLoadAgentSkills}
-                        onToggleUserAgentSkill={onToggleUserAgentSkill}
-                        isAgentSkillLoading={isAgentSkillLoading}
-                        isSkillToggling={isSkillToggling}
                       />
                     ) : null}
 

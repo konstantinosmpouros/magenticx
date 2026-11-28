@@ -18,6 +18,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import type { ToolCategory } from "../types/agents";
+
 /**
  * How a tool call is presented in the chain of thought.
  *
@@ -104,3 +106,15 @@ export const toolIcon = (name: string): LucideIcon | undefined => TOOL_PRESENTAT
 /** Icon for one call's step: from its arguments where they decide it (`iconFor`), else the tool's own. */
 export const toolIconFor = (name: string, args: Record<string, unknown> | null): LucideIcon | undefined =>
   TOOL_PRESENTATION[name]?.iconFor?.(args) ?? toolIcon(name);
+
+/**
+ * What each tool category is called on a row: an agent's Tools and Approvals
+ * tabs, and the Plugins page's MCP server cards.
+ */
+export const TOOL_CATEGORY_LABELS: Record<ToolCategory, string> = {
+  read: "Read",
+  change: "Change",
+  destructive: "Destructive",
+  execute: "Runs code",
+  ux: "Helper",
+};

@@ -14,8 +14,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * - the view shows each skill as Platform + Always on with its source, version,
  *   licence and file count, offers no remove or toggle, keeps the upstream link
  *   outside the toggle button, and opens a read-only SKILL.md;
- * - the hub row leads to that view, and the Agent skills page names them as
- *   always on.
+ * - the Plugins hub row leads to that view, and an agent's Skills tab lists
+ *   them as always on.
  */
 
 const { api } = vi.hoisted(() => ({
@@ -27,11 +27,15 @@ const { api } = vi.hoisted(() => ({
 }));
 vi.mock("@/shared/lib/api", () => api);
 
-import { usePlatformSkills } from "@/features/settings/hooks/usePlatformSkills";
-import PlatformSkillsView from "@/features/settings/components/profile_parts/PlatformSkillsView";
-import SkillsTab from "@/features/settings/components/profile_parts/SkillsTab";
+import { useState } from "react";
+import { MemoryRouter } from "react-router-dom";
+
+import { usePlatformSkills } from "@/shared/hooks/usePlatformSkills";
+import PlatformSkillsView from "@/features/plugins/components/skills_parts/PlatformSkillsView";
+import SkillsTab from "@/features/plugins/components/SkillsTab";
+import { AgentSkills } from "@/features/agents/components/detail/AgentSkills";
 import { PlatformSkillDetailSchema, PlatformSkillListSchema } from "@/shared/lib/schemas";
-import type { PlatformSkill } from "@/shared/lib/types";
+import type { PlatformSkill, SkillsSubView } from "@/shared/lib/types";
 
 const COMMIT = "e4bb5d960d87126ff3b3a8af1a104b7db67560ba";
 
@@ -205,23 +209,58 @@ describe("PlatformSkillsView", () => {
 });
 
 describe("SkillsTab", () => {
-  it("leads from the hub to the platform skills and names them on the Agent skills page", async () => {
+  // The route owns the open inner page (`?view=`); here a plain state stands in for it.
+  function Hosted() {
+    const [view, setView] = useState<SkillsSubView>("hub");
+    return (
+      <SkillsTab
+        mySkills={[]}
+        onRefreshMySkills={vi.fn().mockResolvedValue(undefined)}
+        view={view}
+        onOpenView={setView}
+        onBackToHub={() => setView("hub")}
+      />
+    );
+  }
+
+  it("leads from the hub to the platform skills, and back", async () => {
     api.getPlatformSkills.mockResolvedValue([skill("docx"), skill("pdf")]);
-    const props = {
-      mySkills: [],
-      onRefreshMySkills: vi.fn().mockResolvedValue(undefined),
-      agents: [],
-    };
-    const { unmount } = render(<SkillsTab {...props} />);
+    render(<Hosted />);
     const row = await screen.findByRole("button", { name: /platform skills/i });
     await waitFor(() => expect(within(row).getByText("2 always on")).toBeTruthy());
+    // Assigning skills moved to each agent's page: the hub has no Agent skills row.
+    expect(screen.queryByRole("button", { name: /agent skills/i })).toBeNull();
     fireEvent.click(row);
     expect(await screen.findByText("docx")).toBeTruthy();
     expect(screen.getAllByText("Platform")).toHaveLength(2);
-    unmount();
+    // The inner page names itself and leads back to the hub.
+    expect(screen.getByRole("heading", { name: "Platform skills" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Skills" }));
+    expect(await screen.findByRole("button", { name: /skill catalogue/i })).toBeTruthy();
+  });
 
-    render(<SkillsTab {...props} />);
-    fireEvent.click(await screen.findByRole("button", { name: /agent skills/i }));
-    expect(await screen.findByText("docx, pdf")).toBeTruthy();
+  it("lists them on an agent's Skills tab as always on, with no switch", async () => {
+    api.getPlatformSkills.mockResolvedValue([skill("docx"), skill("pdf")]);
+    render(
+      <MemoryRouter>
+        <AgentSkills
+          agentId="a1"
+          agentName="Researcher"
+          mySkills={[]}
+          assignments={{
+            selections: {},
+            ensureLoaded: vi.fn(async () => {}),
+            isLoading: () => false,
+            toggleSkill: vi.fn(async () => {}),
+            isToggling: () => false,
+          }}
+          pluginsHref="/plugins"
+        />
+      </MemoryRouter>,
+    );
+    const builtIn = await screen.findByRole("region", { name: "Built-in skills" });
+    expect(await within(builtIn).findByText("docx")).toBeTruthy();
+    expect(within(builtIn).getAllByText("Always on")).toHaveLength(2);
+    expect(within(builtIn).queryByRole("switch")).toBeNull();
   });
 });

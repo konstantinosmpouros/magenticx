@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 
-import { useSkills } from "@/features/settings/hooks/useSkills";
+import { useSkills } from "@/features/plugins/hooks/useSkills";
 import type { CustomSkillCreatePayload, UserSkill } from "@/shared/lib/types";
 
 type ToastFn = (opts: {
@@ -10,7 +10,7 @@ type ToastFn = (opts: {
   duration?: number;
 }) => void;
 
-type UseProfilePanelCtx = {
+type UseSkillLibraryCtx = {
   userId: string | null;
   toast: ToastFn;
   initialPool?: UserSkill[] | null;
@@ -19,19 +19,24 @@ type UseProfilePanelCtx = {
   requestPersist: () => void;
 };
 
-// Controller for the ProfilePanel's own hook layer. Wraps useSkills with the
-// persist-aware mutation callbacks that are wired exclusively to the panel's
-// "Skills" tab, so ChatPage no longer carries that skill plumbing inline.
-// Shared data (the global catalog, tools, preferences, conversation lists) and
-// the app-wide profile-open/active-tab UI state stay in ChatPage by design —
-// they have consumers outside the panel.
-export function useProfilePanel({
+/**
+ * The user's skill library for the whole workspace: useSkills plus the
+ * persist-aware pool mutations.
+ *
+ * It runs in the shell (useChatWorkspace), not in the Plugins page, because two
+ * surfaces read the same state — the Plugins page's Skills tab (the pool) and
+ * an agent's Skills tab (which skills it uses) — and an assignment made on one
+ * must show on the other without a refetch. The pool is also part of the
+ * persisted UI snapshot (instant paint after a reload), which is why every pool
+ * change asks for a persist.
+ */
+export function useSkillLibrary({
   userId,
   toast,
   initialPool,
   authResolved,
   requestPersist,
-}: UseProfilePanelCtx) {
+}: UseSkillLibraryCtx) {
   const skills = useSkills({ userId, toast, initialPool, authResolved });
   const { addRemoteToPool, createCustomInPool, removeFromPool } = skills;
 

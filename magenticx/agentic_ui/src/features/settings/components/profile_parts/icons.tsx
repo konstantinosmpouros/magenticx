@@ -1,25 +1,3 @@
-import { cn } from "@/shared/lib/utils";
-import { MCP_ICON_SRCS, type McpIconVariant } from "@/shared/lib/consts";
-
-export const McpIcon = ({
-  size = 22,
-  className,
-  variant = "grey",
-}: {
-  size?: number;
-  className?: string;
-  variant?: McpIconVariant;
-}) => (
-  <img
-    src={MCP_ICON_SRCS[variant]}
-    alt="MCP servers"
-    width={size}
-    height={size}
-    className={cn("object-contain", className)}
-    draggable={false}
-  />
-);
-
 export const VoiceGenderIcon = ({
   gender,
   className,

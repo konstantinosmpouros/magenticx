@@ -20,6 +20,7 @@ export type * from "./auth";
 export type * from "./agents";
 export type * from "./catalog";
 export type * from "./skills";
+export type * from "./plugins";
 export type * from "./memories";
 export type * from "./preferences";
 export type * from "./voice";

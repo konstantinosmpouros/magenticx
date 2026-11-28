@@ -5,7 +5,7 @@ import { APPROVAL_MODE_LABELS } from "@/shared/lib/consts";
 import type { ApprovalMode } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
 import { Skeleton } from "@/shared/ui/skeleton";
-import { TOOL_CATEGORY_LABELS } from "@/features/agents/lib/agentTools";
+import { TOOL_CATEGORY_LABELS } from "@/shared/lib/consts";
 import { GATED_MODES, gateOutcome, type GateOutcome, type GateRow } from "@/features/agents/lib/approvalGates";
 import { SoftPanel, ToggleSwitch } from "@/features/settings/components/profile_parts/shared";
 

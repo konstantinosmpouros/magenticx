@@ -28,6 +28,7 @@ import type {
 } from "@/shared/lib/types";
 import AccountMenu, { AccountMenuItems } from "@/features/auth/components/AccountMenu";
 import { cn } from "@/shared/lib/utils";
+import { PluginsIcon } from "@/shared/ui/plugins-icon";
 import {
   Sidebar as SidebarRoot,
   SidebarContent,
@@ -95,8 +96,10 @@ type ChatSidebarProps = {
   onOpenAgents?: () => void;
   /** Open the Artifacts page ("/artifacts"): every file, across conversations. */
   onOpenArtifacts?: () => void;
+  /** Open the Plugins page ("/plugins"): your skills, MCP servers and connectors. */
+  onOpenPlugins?: () => void;
   /** The page open over the chat, if any — its menu entry is highlighted. */
-  activePage?: "automations" | "agents" | "artifacts" | null;
+  activePage?: SidebarPage | null;
   /** The user's workflows: one entry each in the Workflows section (hidden when there are none). */
   workflows?: WorkflowSummary[];
   /** The workflow whose view is open, if any — its entry is highlighted. */
@@ -253,7 +256,10 @@ const renderContextRow: RenderContextTrigger = ({ icon, title, detail, ariaLabel
     </SidebarMenuButton>
   </SidebarMenuItem>
 );
-// A page entry (Automations, Agents) while its page is open: the highlight is the
+/** The pages with an entry in the sidebar's top menu. */
+type SidebarPage = "automations" | "agents" | "artifacts" | "plugins";
+
+// A page entry (Automations, Agents, …) while its page is open: the highlight is the
 // motion span inside it, so the button's own active fill stays off, and the
 // label reads as selected like the open conversation's title.
 const PAGE_ENTRY_ACTIVE =
@@ -399,6 +405,7 @@ function ChatSidebar({
   automationsRunningCount = 0,
   onOpenAgents,
   onOpenArtifacts,
+  onOpenPlugins,
   activePage = null,
   workflows = [],
   activeWorkflowId = null,
@@ -545,11 +552,18 @@ function ChatSidebar({
     }
   }, [onOpenArtifacts, isMobile, setOpenMobile]);
 
+  const handlePluginsClick = React.useCallback(() => {
+    onOpenPlugins?.();
+    if (isMobile) {
+      setOpenMobile(false);
+    }
+  }, [onOpenPlugins, isMobile, setOpenMobile]);
+
   // The open page's entry wears the selected conversation row's highlight (the
   // hover surface and the brand bar), gliding between the pages. Its
   // own layoutId: a page and a chat are never open at once, but the two lists
   // animate independently.
-  const pageHighlight = (page: "automations" | "agents" | "artifacts") =>
+  const pageHighlight = (page: SidebarPage) =>
     activePage === page ? (
       // A soft pill in the theme's colour (no side bar): it reads at a glance in
       // the open rail and in the collapsed one. Between the pages it glides on a
@@ -1096,6 +1110,31 @@ function ChatSidebar({
                 <Shapes className={`!h-[18px] !w-[18px] ${NAV_ICON_MOTION}`} />
               </div>
               <span className={cn("relative z-[1]", RAIL_LABEL)}>Artifacts</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          {/* Plugins (plan 39): below Artifacts, above Automations (Q7). */}
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              size="lg"
+              onClick={handlePluginsClick}
+              isActive={activePage === "plugins"}
+              aria-current={activePage === "plugins" ? "page" : undefined}
+              className={cn(
+                `group/nav relative !flex !h-9 gap-1 items-center !overflow-visible rounded-xl bg-transparent px-1.5 py-0 text-sm text-foreground/90 transition-colors supports-[hover:hover]:${INTERACTIVE_SURFACE}`,
+                PAGE_ENTRY_ACTIVE,
+              )}
+              tooltip="Plugins"
+            >
+              {pageHighlight("plugins")}
+              <div
+                className={cn(
+                  "relative z-[1] grid size-9 flex-shrink-0 place-items-center",
+                  PAGE_ICON_ACTIVE,
+                )}
+              >
+                <PluginsIcon className={`!h-[18px] !w-[18px] ${NAV_ICON_MOTION}`} />
+              </div>
+              <span className={cn("relative z-[1]", RAIL_LABEL)}>Plugins</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>

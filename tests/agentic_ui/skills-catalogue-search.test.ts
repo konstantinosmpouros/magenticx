@@ -2,7 +2,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useCatalogueSearch } from "@/features/settings/hooks/useCatalogueSearch";
+import { useCatalogueSearch } from "@/features/plugins/hooks/useCatalogueSearch";
 import { CATALOG_SEARCH_DEBOUNCE_MS } from "@/shared/lib/consts";
 import { CatalogueSearchPageSchema } from "@/shared/lib/schemas";
 

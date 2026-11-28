@@ -69,6 +69,8 @@ export {
   removeSkillFromPool,
 } from "./skills";
 
+export { getMcpServers, installMcpServer, removeMcpServer } from "./plugins";
+
 export { listAgentMemories, getAgentMemory, deleteAgentMemory } from "./memories";
 
 export { searchWorkspace } from "./search";

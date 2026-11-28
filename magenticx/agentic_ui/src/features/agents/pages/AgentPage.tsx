@@ -9,6 +9,7 @@ import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/features/agents/lib/styles";
 import { AgentDetail } from "@/features/agents/components/detail/AgentDetail";
 import { AgentMemory } from "@/features/agents/components/detail/AgentMemory";
 import { AgentHistory } from "@/features/agents/components/detail/AgentHistory";
+import { AgentSkills } from "@/features/agents/components/detail/AgentSkills";
 import { useAgentHistory } from "@/features/agents/hooks/useAgentHistory";
 import { currentVersion } from "@/features/agents/lib/agentHistory";
 import { useAgentTools } from "@/features/agents/hooks/useAgentTools";
@@ -38,6 +39,7 @@ export type AgentPageState = { notice?: string } | null;
 export default function AgentPage() {
   const { agentId = "" } = useParams();
   const { userId, userAgents, onChatWith, onSchedule, refreshCatalog } = useAgentsPage();
+  const { mySkills, skills, pluginsPath } = useAgentsPage();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -61,10 +63,11 @@ export default function AgentPage() {
   const custom = agent?.kind === "custom";
   // Only deep agents have a per-agent tool model to load.
   const configurable = agent?.type === "deep agent";
-  // Memory, like tools, is a deep-agent concept, and History exists only for
-  // your own agents: any other agent asked for either opens on Overview.
+  // Skills and Memory, like tools, are deep-agent concepts, and History exists
+  // only for your own agents: any other agent asked for one opens on Overview.
   const section: DetailSection =
-    (requested === "memory" && !configurable) || (requested === "history" && !custom)
+    ((requested === "memory" || requested === "skills") && !configurable) ||
+    (requested === "history" && !custom)
       ? "overview"
       : requested;
   const tools = useAgentTools({ userId, agentId: agent?.id ?? null, enabled: configurable });
@@ -101,6 +104,13 @@ export default function AgentPage() {
         }
       : null;
   }, [custom, userAgents.myAgents, agentId]);
+
+  // The Skills tab's count: the installed skills this agent uses, once loaded
+  // (its tab loads them; the count stays off until then rather than read 0).
+  const assigned = agent ? skills.selections[agent.id] : undefined;
+  const skillCount = assigned
+    ? mySkills.filter((skill) => assigned.includes(skill.name)).length
+    : null;
 
   usePageTitle(agent?.name ?? "Agents");
   useEscapeTo(() => navigate(AGENTS_PATH));
@@ -190,6 +200,20 @@ export default function AgentPage() {
             onSectionChange={setSection}
             notice={notice}
             summary={summary}
+            skillCount={skillCount}
+            pluginsHref={pluginsPath("mcp")}
+            skills={
+              section === "skills" ? (
+                <AgentSkills
+                  agentId={agent.id}
+                  agentName={agent.name}
+                  mySkills={mySkills}
+                  assignments={skills}
+                  pluginsHref={pluginsPath("skills")}
+                  definitionSkillCount={summary?.skillCount ?? null}
+                />
+              ) : null
+            }
             memory={
               section === "memory" ? (
                 <AgentMemory userId={userId} agentId={agent.id} agentName={agent.name} />

@@ -90,6 +90,14 @@ const context = (over: Partial<AgentsPageContext> = {}): AgentsPageContext => ({
   userId: "u1",
   agents: [platform, mine],
   mySkills: [],
+  skills: {
+    selections: {},
+    ensureLoaded: vi.fn(async () => {}),
+    isLoading: () => false,
+    toggleSkill: vi.fn(async () => {}),
+    isToggling: () => false,
+  },
+  pluginsPath: (tab) => `/plugins?tab=${tab}`,
   userAgents: userAgents(),
   refreshCatalog: vi.fn(async () => {}),
   onChatWith: vi.fn(),
@@ -279,7 +287,8 @@ describe("settings without the Agents tab", () => {
   it("opens General for a stored or linked agents tab", () => {
     expect(resolveSettingsTab("agents")).toBe("general");
     expect(resolveSettingsTab("archived")).toBe("data-controls");
-    expect(resolveSettingsTab("skills")).toBe("skills");
+    // Skills left Settings for the Plugins page (plugins-page.test.tsx).
+    expect(resolveSettingsTab("usage")).toBe("usage");
     expect(resolveSettingsTab("nonsense")).toBe("general");
   });
 });

@@ -84,9 +84,6 @@ _DDL = (
     # The account purge deletes by user; copy-on-fork reads by source thread.
     "CREATE INDEX IF NOT EXISTS branch_scratch_files_user_idx ON branch_scratch_files (user_id)",
     "CREATE INDEX IF NOT EXISTS branch_scratch_files_thread_idx ON branch_scratch_files (branch_thread_id)",
-    # One-shot: the marker table of the legacy in-state scratch import, which
-    # has run and is gone. Delete this statement in the release after it ran.
-    "DROP TABLE IF EXISTS branch_scratch_imports",
     # What a fork cuts on: per (branch, path, answer), that answer's latest
     # write, bytes included (the files table keeps only the newest). seq orders
     # the writes; message_id '' is a write no answer made.

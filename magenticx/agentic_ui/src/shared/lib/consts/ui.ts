@@ -28,16 +28,6 @@ export const MCP_ICON_SRCS = {
 
 export type McpIconVariant = keyof typeof MCP_ICON_SRCS;
 
-export const MCP_VARIANTS = {
-  idleLight: "grey" as const,
-  idleDark: "darkGrey" as const,
-  hoverLight: "black" as const,
-  hoverDark: "white" as const,
-  // White, not magenta: the settings-nav Lucide icons render white when their
-  // item is selected, and the MCP PNG must match them.
-  active: "white" as const,
-};
-
 /**
  * The standard interactive surface for icon buttons, menu triggers and rails.
  *

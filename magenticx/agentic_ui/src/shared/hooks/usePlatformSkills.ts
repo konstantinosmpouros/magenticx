@@ -3,12 +3,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { getPlatformSkillDetail, getPlatformSkills } from "@/shared/lib/api";
 import type { PlatformSkill, PlatformSkillDetail } from "@/shared/lib/types";
 
-// The Skills tab's platform skills (plan 44): the document skills that ship with
-// the agents image and are on for every deep agent. Read-only — there is nothing
-// to add, assign or remove — so the hook only reads:
+// The platform skills (plan 44): the document skills that ship with the agents
+// image and are on for every deep agent. Read-only — there is nothing to add,
+// assign or remove — so the hook only reads. Shared because two features show
+// them: the Plugins page's Skills tab (hub count + the Platform view) and an
+// agent's Skills tab (its built-in skills, listed as always on).
 //
-// - the list once per tab entry (the tab mounts on entry), feeding the hub
-//   row's count and the Platform view;
+// - the list once per mount (each tab mounts on entry);
 // - a skill's SKILL.md on demand, when its card is opened, kept for the visit
 //   (unlike a pool skill, a platform skill only changes with a release);
 // - failures surface inline with a retry, never as a toast.

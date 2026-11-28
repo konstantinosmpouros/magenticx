@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   BUILT_IN_SOURCE,
   countEnabled,
-  summarizeDescription,
   toolSources,
   groupTools,
   isToolLocked,
@@ -11,6 +10,7 @@ import {
   matchesToolQuery,
   passesToolFilter,
 } from "@/features/agents/lib/agentTools";
+import { summarizeDescription } from "@/shared/lib/utils";
 import type { AgentToolRow } from "@/shared/lib/types";
 
 /**
@@ -32,6 +32,7 @@ const tool = (over: Partial<AgentToolRow> & { key: string }): AgentToolRow => ({
   enabled: true,
   approval: false,
   approvalLocked: false,
+  serverInstalled: null,
   ...over,
 });
 

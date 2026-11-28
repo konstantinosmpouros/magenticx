@@ -17,13 +17,14 @@ import type {
   UserSkillDetail,
 } from "@/shared/lib/types";
 
-// Owns three pieces of per-user skill state for the ProfilePanel "Skills" tab:
+// Owns three pieces of per-user skill state, shared by the Plugins page's
+// Skills tab and each agent's Skills tab (through useSkillLibrary, in the shell):
 //
-// 1. The user's personal skill pool (My skills view) — fetched at session
-//    bootstrap, mutated by add-remote / create-custom / remove handlers.
-// 2. Per-(user, agent) skill assignments (Manage per agent view) — loaded
-//    lazily per agent on card expand. Source of truth is the on-disk
-//    filesystem on the agents service; the bridge proxies + Redis-caches.
+// 1. The user's personal skill pool (Plugins → Skills → My skills) — fetched
+//    at session bootstrap, mutated by add-remote / create-custom / remove.
+// 2. Per-(user, agent) skill assignments (an agent's Skills tab) — loaded
+//    lazily per agent when its tab opens. The rows live in the agents
+//    service's `agent_runtime`; the bridge proxies + Redis-caches.
 // 3. Per-skill detail content cache — populated on demand when the user
 //    expands a card in My skills (avoids re-fetching the full SKILL.md
 //    body on every open).
@@ -80,6 +81,9 @@ export function useSkills(ctx: SkillsCtx): SkillsHandlers {
   const [loadingAgents, setLoadingAgents] = useState<Set<string>>(new Set());
   const [togglingKeys, setTogglingKeys] = useState<Set<string>>(new Set());
   const loadedRef = useRef<Set<string>>(new Set());
+  // Agents whose assignments are being fetched right now: a second call while
+  // one is in flight (a re-render re-running the caller's effect) is a no-op.
+  const inFlightRef = useRef<Set<string>>(new Set());
 
   // Mirrors of the two pieces of state that concurrent toggles race over.
   // React state is only visible to the next render, so two toggles fired in the
@@ -123,6 +127,7 @@ export function useSkills(ctx: SkillsCtx): SkillsHandlers {
     setSkillDetail({});
     setLoadingDetailKeys(new Set());
     loadedRef.current = new Set();
+    inFlightRef.current = new Set();
     // initialPool is intentionally omitted from deps — we only want the seed
     // value at the moment userId changes, not on every parent re-render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -134,7 +139,8 @@ export function useSkills(ctx: SkillsCtx): SkillsHandlers {
   const ensureLoaded = useCallback(
     async (agentId: string) => {
       if (!userId || !agentId) return;
-      if (loadedRef.current.has(agentId)) return;
+      if (loadedRef.current.has(agentId) || inFlightRef.current.has(agentId)) return;
+      inFlightRef.current.add(agentId);
       setLoadingAgents((prev) => {
         const next = new Set(prev);
         next.add(agentId);
@@ -157,6 +163,7 @@ export function useSkills(ctx: SkillsCtx): SkillsHandlers {
           description: error instanceof Error ? error.message : "Please try again.",
         });
       } finally {
+        inFlightRef.current.delete(agentId);
         setLoadingAgents((prev) => {
           const next = new Set(prev);
           next.delete(agentId);

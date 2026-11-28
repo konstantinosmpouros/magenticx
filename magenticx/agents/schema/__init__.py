@@ -19,7 +19,16 @@ from schema.async_tasks import (
     TaskUsage,
     TaskUserIn,
 )
-from schema.catalog import AgentDefinition, AgentManifest, AgentModelOption, BuiltinToolInfo, ToolManifest
+from schema.catalog import (
+    AgentDefinition,
+    AgentManifest,
+    AgentModelOption,
+    BuiltinToolInfo,
+    McpServer,
+    McpServersResponse,
+    McpServerTool,
+    ToolManifest,
+)
 from schema.commands import CommandListResponse, CommandOut
 from schema.conversation_files import (
     CopyConversationFilesRequest,
@@ -141,6 +150,9 @@ __all__ = [
     "AgentIssue",
     "AgentModelOption",
     "BuiltinToolInfo",
+    "McpServer",
+    "McpServersResponse",
+    "McpServerTool",
     "CustomAgentImport",
     "CustomAgentImportResult",
     "AgentManifest",

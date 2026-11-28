@@ -18,7 +18,7 @@ import { Button } from "@/shared/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 import { buildSkillFileTree, cn } from "@/shared/lib/utils";
 import type { CustomSkillCreatePayload, SkillTreeNode, UserSkill } from "@/shared/lib/types";
-import { useFillAvailableHeight } from "@/features/settings/hooks/useFillAvailableHeight";
+import { useFillAvailableHeight } from "@/features/plugins/hooks/useFillAvailableHeight";
 
 // The "create a custom skill" builder. A custom skill is a folder of files —
 // this lets the user author SKILL.md plus extra scripts/reference files and
@@ -401,8 +401,8 @@ export default function SkillBuilder({
   const activeIsImage = activeFile?.encoding === "base64" && activeExt in IMAGE_MIME;
   const ActiveGlyph = activeFile ? iconForFile(activeFile.path) : FileIcon;
 
-  // Same treatment as the agent builder: the panel's tab wrapper is transformed
-  // and has no definite height, so neither `sticky` nor `h-full` can pin the
+  // Same treatment as the agent builder: the Plugins page's tab wrapper is
+  // transformed and has no definite height, so neither `sticky` nor `h-full` can pin the
   // actions. Measure the room instead and let flex do the rest.
   const { ref: shellRef, height: shellHeight } = useFillAvailableHeight<HTMLDivElement>();
 
@@ -744,7 +744,7 @@ export default function SkillBuilder({
 }
 
 // Tiny icon-button used in the tree header. Compact (not the shared Button) but
-// carries the same styled hover label as the other profile-panel action buttons.
+// carries the same styled hover label as the other skill action buttons.
 const TreeHeaderUploadButton = ({ label, onClick }: { label: string; onClick: () => void }) => (
   <Tooltip delayDuration={0}>
     <TooltipTrigger asChild>

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
-  Bot,
   Check,
   ChevronDown,
   FilePlus,
@@ -20,22 +19,21 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 import { cn, skillMatchesTokens, tokenizeSkillQuery } from "@/shared/lib/utils";
 import { CATALOG_BROWSE_LIMIT, CATALOG_RESULT_LIMIT } from "@/shared/lib/consts";
 import type {
-  Agent,
   CatalogueSkill,
   CustomSkillCreatePayload,
   SkillsSubView,
-  UserAgentSkillSelection,
   UserSkill,
   UserSkillDetail,
 } from "@/shared/lib/types";
-import { usePanelHeader } from "@/features/settings/panel-header-context";
-import { useCatalogueSearch } from "@/features/settings/hooks/useCatalogueSearch";
-import { usePlatformSkills } from "@/features/settings/hooks/usePlatformSkills";
-import { InfoCard, SkillHubRow, SoftPanel, ToggleSwitch } from "./shared";
-import PlatformSkillsView from "./PlatformSkillsView";
-import SkillBuilder from "./SkillBuilder";
-import SkillFilesViewer from "./SkillFilesViewer";
-import SkillProvenance from "./SkillProvenance";
+import { usePlatformSkills } from "@/shared/hooks/usePlatformSkills";
+import { useCatalogueSearch } from "@/features/plugins/hooks/useCatalogueSearch";
+import { InfoCard, SoftPanel } from "@/features/settings/components/profile_parts/shared";
+import PlatformSkillsView from "./skills_parts/PlatformSkillsView";
+import SkillBuilder from "./skills_parts/SkillBuilder";
+import SkillFilesViewer from "./skills_parts/SkillFilesViewer";
+import SkillHubRow from "./skills_parts/SkillHubRow";
+import SkillProvenance from "./skills_parts/SkillProvenance";
+import SkillsSubviewHeader from "./skills_parts/SkillsSubviewHeader";
 
 type SkillsTabProps = {
   mySkills?: UserSkill[];
@@ -49,12 +47,12 @@ type SkillsTabProps = {
   onRemoveSkillFromPool?: (skillName: string) => Promise<void>;
   /** Re-read the pool from the server. Called on every tab entry. */
   onRefreshMySkills: () => Promise<void>;
-  agents?: Agent[];
-  skillSelections?: UserAgentSkillSelection;
-  onLoadAgentSkills?: (agentId: string) => Promise<void>;
-  onToggleUserAgentSkill?: (agentId: string, skillName: string) => Promise<void>;
-  isAgentSkillLoading?: (agentId: string) => boolean;
-  isSkillToggling?: (agentId: string, skillName: string) => boolean;
+  /** The open inner page; the route keeps it in the URL (`?view=`). */
+  view: SkillsSubView;
+  /** Open an inner page (a new history entry, so the browser's Back returns). */
+  onOpenView: (view: Exclude<SkillsSubView, "hub">) => void;
+  /** Back to the hub: one step back in history when the hub is the previous entry. */
+  onBackToHub: () => void;
 };
 
 // A catalogue result is identified by its source as well as its id: two sources
@@ -62,6 +60,13 @@ type SkillsTabProps = {
 const catalogKey = (skill: Pick<CatalogueSkill, "sourceId" | "skillId">) =>
   `${skill.sourceId}/${skill.skillId}`;
 
+/**
+ * Plugins → Skills: your skill library (plan 39, moved from Settings →
+ * Workspace → Skills with its look kept). A hub of rows leads to the platform
+ * skills (read-only), the catalogue (search + Add), your pool (read, remove)
+ * and the multi-file builder. Which skills an agent uses is set on that agent's
+ * own Skills tab, not here.
+ */
 export default function SkillsTab({
   mySkills,
   loadingMySkills = false,
@@ -72,12 +77,9 @@ export default function SkillsTab({
   onCreateCustomSkill,
   onRemoveSkillFromPool,
   onRefreshMySkills,
-  agents,
-  skillSelections,
-  onLoadAgentSkills,
-  onToggleUserAgentSkill,
-  isAgentSkillLoading,
-  isSkillToggling,
+  view: skillsView,
+  onOpenView,
+  onBackToHub,
 }: SkillsTabProps) {
   const prefersReducedMotion = useReducedMotion();
   // Sub-view transitions in the Skills tab — slide-in from the side with a
@@ -138,14 +140,6 @@ export default function SkillsTab({
     [prefersReducedMotion],
   );
 
-  // Manage-per-agent UI: which deep-agent cards are expanded. Expansion is
-  // presentation only — the selection sets are loaded up front (below), so a
-  // collapsed card already shows its real count instead of "No skills enabled"
-  // until you click it.
-  const [expandedAgentSkills, setExpandedAgentSkills] = useState<Record<string, boolean>>({});
-
-  const [skillsView, setSkillsView] = useState<SkillsSubView>("hub");
-
   // Two independent, clearly-scoped queries: ``registrySearch`` filters the
   // user's own pool; ``catalogSearch`` drives the "add from catalog" search.
   // Splitting them is the fix for the old single-box layout that merged the
@@ -163,32 +157,8 @@ export default function SkillsTab({
   // expansion state so the two lists track independently.
   const [expandedPoolSkills, setExpandedPoolSkills] = useState<Record<string, boolean>>({});
 
-  const deepAgents = useMemo(
-    () => (agents ?? []).filter((agent) => agent.type === "deep agent" && agent.isActive),
-    [agents],
-  );
-
-  const handleToggleAgentSkillsCard = useCallback((agentId: string) => {
-    setExpandedAgentSkills((prev) => ({ ...prev, [agentId]: !prev[agentId] }));
-  }, []);
-
-  // Load every deep agent's selection when the Agent-skills page opens, rather
-  // than on expansion. This used to be deferred because each read was a hop to
-  // the agents service; the bridge now answers from chat_db, so the fan-out is
-  // a handful of cheap local queries — and the collapsed cards can finally show
-  // the truth instead of "No skills enabled" until you click them.
-  //
-  // `onLoadAgentSkills` is itself guarded against repeat fetches per agent, so
-  // re-entering the page costs nothing.
-  useEffect(() => {
-    if (skillsView !== "agents" || !onLoadAgentSkills) return;
-    for (const agent of deepAgents) {
-      void onLoadAgentSkills(agent.id);
-    }
-  }, [skillsView, deepAgents, onLoadAgentSkills]);
-
-  // Publish the inner page to the panel's own header instead of stacking a
-  // second title under it. The hub keeps the section's static metadata.
+  // Each inner page names itself above its content, with the way back to the
+  // hub; the hub itself sits under the page's own heading.
   const SUBVIEW_HEADERS: Partial<Record<SkillsSubView, { title: string; description: string }>> = {
     platform: {
       title: "Platform skills",
@@ -208,34 +178,28 @@ export default function SkillsTab({
     create: {
       title: "New custom skill",
       description:
-        "Author a private skill — a SKILL.md playbook plus any scripts or reference files. Assign it from Agent skills once it's saved.",
-    },
-    agents: {
-      title: "Agent skills",
-      description:
-        "Assign skills from your pool to specific deep agents. Toggles take effect on the next conversation.",
+        "Author a private skill — a SKILL.md playbook plus any scripts or reference files. Switch it on for an agent from that agent's Skills tab once it's saved.",
     },
   };
   const subviewHeader = SUBVIEW_HEADERS[skillsView];
-  usePanelHeader(
-    subviewHeader
-      ? {
-          ...subviewHeader,
-          backLabel: "Skills",
-          onBack: () => setSkillsView("hub"),
-        }
-      : null,
-  );
+  const backToHub = onBackToHub;
+  const header = subviewHeader ? (
+    <SkillsSubviewHeader
+      title={subviewHeader.title}
+      description={subviewHeader.description}
+      onBack={backToHub}
+    />
+  ) : null;
 
   const openAddView = useCallback((prefillName?: string) => {
     setAddPrefillName(typeof prefillName === "string" ? prefillName : "");
-    setSkillsView("create");
-  }, []);
+    onOpenView("create");
+  }, [onOpenView]);
 
   const cancelAddView = useCallback(() => {
     setAddPrefillName("");
-    setSkillsView("hub");
-  }, []);
+    onBackToHub();
+  }, [onBackToHub]);
 
   const togglePoolSkill = useCallback(
     (skillName: string) => {
@@ -313,7 +277,7 @@ export default function SkillsTab({
               subtitle="Built in · Word, Excel, PowerPoint, PDF"
               meta={platformMeta}
               actionLabel="View"
-              onClick={() => setSkillsView("platform")}
+              onClick={() => onOpenView("platform")}
             />
             <SkillHubRow
               index={1}
@@ -329,7 +293,7 @@ export default function SkillsTab({
                     : `${catalog.catalogueSize} skills`
               }
               actionLabel="Manage"
-              onClick={() => setSkillsView("global")}
+              onClick={() => onOpenView("global")}
             />
             <SkillHubRow
               index={2}
@@ -339,20 +303,10 @@ export default function SkillsTab({
               subtitle="Your added + custom skills"
               meta={`${mySkills?.length ?? 0} in pool`}
               actionLabel="Manage"
-              onClick={() => setSkillsView("mine")}
+              onClick={() => onOpenView("mine")}
             />
             <SkillHubRow
               index={3}
-              reduceMotion={Boolean(prefersReducedMotion)}
-              icon={<Bot className="h-5 w-5" aria-hidden />}
-              title="Agent skills"
-              subtitle="Assign skills to deep agents"
-              meta={`${deepAgents.length} agent${deepAgents.length === 1 ? "" : "s"}`}
-              actionLabel="Manage"
-              onClick={() => setSkillsView("agents")}
-            />
-            <SkillHubRow
-              index={4}
               reduceMotion={Boolean(prefersReducedMotion)}
               icon={<FilePlus className="h-5 w-5" aria-hidden />}
               title="Create a skill"
@@ -364,13 +318,14 @@ export default function SkillsTab({
             <p className="flex items-center gap-2 px-1 pt-2 text-xs text-muted-foreground">
               <Sparkles className="h-3.5 w-3.5 shrink-0 text-primary/70" aria-hidden />
               Reusable playbooks your deep agents load when relevant — add or author them here, then
-              assign per agent.
+              switch them on per agent, on that agent&apos;s Skills tab.
             </p>
           </motion.div>
         ) : null}
 
         {skillsView === "platform" ? (
-          <motion.div key="skills-platform" {...skillsViewMotionProps}>
+          <motion.div key="skills-platform" className="space-y-5" {...skillsViewMotionProps}>
+            {header}
             <PlatformSkillsView
               platform={platform}
               cardMotion={skillCardMotion}
@@ -380,7 +335,8 @@ export default function SkillsTab({
         ) : null}
 
         {skillsView === "mine" ? (
-          <motion.div key="skills-mine" className="space-y-6" {...skillsViewMotionProps}>
+          <motion.div key="skills-mine" className="space-y-5" {...skillsViewMotionProps}>
+            {header}
             <InfoCard>
               <div className="flex flex-col gap-3">
                 {(mySkills?.length ?? 0) > 6 ? (
@@ -520,7 +476,8 @@ export default function SkillsTab({
         ) : null}
 
         {skillsView === "global" ? (
-          <motion.div key="skills-global" {...skillsViewMotionProps}>
+          <motion.div key="skills-global" className="space-y-5" {...skillsViewMotionProps}>
+            {header}
             <InfoCard>
               <div className="flex flex-col gap-3">
                 <div className="flex items-center gap-2">
@@ -696,7 +653,8 @@ export default function SkillsTab({
         ) : null}
 
         {skillsView === "create" ? (
-          <motion.div key="skills-create" {...skillsViewMotionProps}>
+          <motion.div key="skills-create" className="space-y-5" {...skillsViewMotionProps}>
+            {header}
             <InfoCard>
               <SkillBuilder
                 mySkills={mySkills ?? []}
@@ -709,125 +667,6 @@ export default function SkillsTab({
           </motion.div>
         ) : null}
 
-        {skillsView === "agents" ? (
-          <motion.div key="skills-agents" {...skillsViewMotionProps}>
-            <InfoCard>
-              <div className="flex flex-col gap-3">
-                {platform.skills.length > 0 ? (
-                  <p className="flex items-start gap-2 rounded-[1.1rem] bg-muted/30 px-4 py-3 text-xs text-muted-foreground">
-                    <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary/70" aria-hidden />
-                    <span>
-                      Always on for every agent:{" "}
-                      <span className="font-medium text-foreground/80">
-                        {platform.skills.map((s) => s.name).join(", ")}
-                      </span>{" "}
-                      (platform skills).
-                    </span>
-                  </p>
-                ) : null}
-                {(mySkills?.length ?? 0) === 0 ? (
-                  <p className="text-sm text-muted-foreground">
-                    Your pool is empty. Go back and add some skills first.
-                  </p>
-                ) : null}
-                {(mySkills?.length ?? 0) > 0 && deepAgents.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No active deep agents to manage.</p>
-                ) : null}
-                {(mySkills?.length ?? 0) > 0 &&
-                  deepAgents.map((agent) => {
-                    const isExpanded = Boolean(expandedAgentSkills[agent.id]);
-                    const enabledSet = new Set(skillSelections?.[agent.id] ?? []);
-                    const loading = isAgentSkillLoading?.(agent.id) ?? false;
-                    const AgentIcon = agent.icon;
-                    return (
-                      <SoftPanel key={agent.id} className="p-4">
-                        <button
-                          type="button"
-                          onClick={() => handleToggleAgentSkillsCard(agent.id)}
-                          className="flex w-full items-start justify-between gap-3 text-left"
-                          aria-expanded={isExpanded}
-                        >
-                          <div className="flex items-start gap-3">
-                            <span className="mt-0.5 inline-flex h-8 w-8 items-center justify-center rounded-full bg-muted/60 text-muted-foreground">
-                              <AgentIcon className="h-4 w-4" aria-hidden />
-                            </span>
-                            <div className="flex flex-col gap-1">
-                              <p className="text-sm font-semibold text-foreground">{agent.name}</p>
-                              <p className="text-xs text-muted-foreground">
-                                {enabledSet.size === 0
-                                  ? "No skills enabled."
-                                  : `${enabledSet.size} skill${enabledSet.size === 1 ? "" : "s"} enabled.`}
-                              </p>
-                            </div>
-                          </div>
-                          <ChevronDown
-                            className={cn(
-                              "mt-1 h-4 w-4 shrink-0 text-muted-foreground transition-transform",
-                              isExpanded && "rotate-180",
-                            )}
-                          />
-                        </button>
-                        {isExpanded ? (
-                          <div className="mt-4 space-y-2">
-                            {loading && enabledSet.size === 0 ? (
-                              <p className="text-xs text-muted-foreground">Loading…</p>
-                            ) : null}
-                            {(mySkills ?? []).map((skill) => {
-                              const enabled = enabledSet.has(skill.name);
-                              const toggling = isSkillToggling?.(agent.id, skill.name) ?? false;
-                              return (
-                                <div
-                                  key={skill.name}
-                                  className="flex items-start justify-between gap-3 rounded-lg border border-border/60 bg-background/60 px-3 py-2"
-                                >
-                                  <div className="flex flex-col gap-0.5 min-w-0">
-                                    <div className="flex items-center gap-2 min-w-0">
-                                      <p className="truncate text-sm font-medium text-foreground">
-                                        {skill.name}
-                                      </p>
-                                      <span
-                                        className={cn(
-                                          "shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wide",
-                                          skill.type === "custom"
-                                            ? "bg-primary/15 text-primary"
-                                            : "bg-muted text-muted-foreground",
-                                        )}
-                                      >
-                                        {skill.type}
-                                      </span>
-                                      {skill.category ? (
-                                        <span className="shrink-0 rounded-md border border-border/40 bg-background/50 px-1 py-0.5 text-[9px] text-muted-foreground">
-                                          {skill.category}
-                                        </span>
-                                      ) : null}
-                                    </div>
-                                    <p className="line-clamp-2 text-[0.72rem] text-muted-foreground">
-                                      {skill.description || "No description provided."}
-                                    </p>
-                                  </div>
-                                  <div className="mt-1">
-                                    <ToggleSwitch
-                                      size="sm"
-                                      checked={enabled}
-                                      disabled={toggling || !onToggleUserAgentSkill}
-                                      onToggle={() =>
-                                        onToggleUserAgentSkill?.(agent.id, skill.name)
-                                      }
-                                      label={`${enabled ? "Disable" : "Enable"} ${skill.name} for ${agent.name}`}
-                                    />
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        ) : null}
-                      </SoftPanel>
-                    );
-                  })}
-              </div>
-            </InfoCard>
-          </motion.div>
-        ) : null}
       </AnimatePresence>
     </div>
   );

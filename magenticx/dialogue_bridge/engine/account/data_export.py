@@ -77,6 +77,7 @@ from core.database import (
     ToolUsageTable,
     UserAgentToolPrefTable,
     UserAvatarTable,
+    UserMcpServerTable,
     UserPreferencesTable,
     UserTable,
     WorkflowRunEventTable,
@@ -130,6 +131,7 @@ _TOOL_PREFS = (
     UserAgentToolPrefTable.state, UserAgentToolPrefTable.requires_approval,
     UserAgentToolPrefTable.updated_at,
 )
+_MCP_SERVERS = (UserMcpServerTable.server_id, UserMcpServerTable.installed_at)
 _CONVERSATIONS = (
     ConversationTable.id, ConversationTable.agent_id, ConversationTable.agent_name,
     ConversationTable.title, ConversationTable.is_private, ConversationTable.is_archived,
@@ -713,6 +715,7 @@ moment it was created. All times are UTC.
 | `account/avatar.webp` | Your profile photo, if you set one |
 | `account/preferences.json` | Your settings |
 | `account/tool_preferences.ndjson` | Per-agent tool switches and approvals |
+| `account/mcp_servers.ndjson` | The MCP servers you installed on the Plugins page |
 | `conversations/conversations.ndjson` | One conversation per line |
 | `conversations/messages.ndjson` | One message per line, with its `conversation_id` |
 | `conversations/message_usage.ndjson` | Where each answer's tokens went: the main agent and each sub-agent, by model |
@@ -894,6 +897,10 @@ async def stream_export(user_id: str, *, include_attachments: bool, claim: Expor
             _ndjson(zs, em, "account/tool_preferences.ndjson",
                     _pages(_by_id(select(*_TOOL_PREFS).where(UserAgentToolPrefTable.user_id == user_id),
                                   UserAgentToolPrefTable.id), lambda r: (r["id"],))),
+            # Ordered by server_id within the user: the primary key, no sort.
+            _ndjson(zs, em, "account/mcp_servers.ndjson",
+                    _pages(_by_id(select(*_MCP_SERVERS).where(UserMcpServerTable.user_id == user_id),
+                                  UserMcpServerTable.server_id), lambda r: (r["server_id"],))),
             _ndjson(zs, em, "conversations/conversations.ndjson", _conversation_rows(user_id)),
             _ndjson(zs, em, "conversations/messages.ndjson", _all_messages(user_id)),
             _ndjson(zs, em, "conversations/message_usage.ndjson", _all_message_usage(user_id)),

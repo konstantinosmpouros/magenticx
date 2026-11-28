@@ -6,10 +6,8 @@ import {
   HardDrive,
   KeyRound,
   Palette,
-  Puzzle,
   Shield,
   SlidersHorizontal,
-  Sparkles,
   User,
   Waves,
   type LucideProps,
@@ -19,33 +17,27 @@ import { ScrollArea } from "@/shared/ui/scroll-area";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 import { cn } from "@/shared/lib/utils";
 import { BrandLogo } from "@/shared/ui/brand-logo";
-import {
-  MCP_VARIANTS,
-  MOBILE_PROFILE_NAV_BREAKPOINT,
-  type McpIconVariant,
-} from "@/shared/lib/consts";
-import { McpIcon } from "./icons";
+import { MOBILE_PROFILE_NAV_BREAKPOINT } from "@/shared/lib/consts";
 
 type NavItem = {
   id: string;
   label: string;
-  icon?: ComponentType<LucideProps>;
+  icon: ComponentType<LucideProps>;
 };
 
 /**
  * The settings taxonomy mirrors ChatGPT's left-nav section list (minus the
  * consumer-only sections that have no meaning here; not-yet-built sections
- * render a ComingSoon page), followed by a "Workspace" group for the sections
- * that are ours alone (Skills, MCP, Memory). Agents is not one of them: it has
- * its own section of the app (/agents), reached from the chat sidebar. Shortcuts and Help are NOT
- * settings sections — they open as dedicated panels from the sidebar profile
- * menu — and logout lives only in that menu.
+ * render a ComingSoon page). What used to be the "Workspace" group left
+ * Settings for pages of their own, reached from the chat sidebar: Agents
+ * (/agents) and Plugins (/plugins — Skills, MCP servers, Connectors; plan 39).
+ * Shortcuts and Help are NOT settings sections — they open as dedicated panels
+ * from the sidebar profile menu — and logout lives only in that menu.
  */
-export const SETTINGS_NAV_ITEMS: readonly NavItem[] = [
+export const NAV_ITEMS: readonly NavItem[] = [
   { id: "general", label: "General", icon: SlidersHorizontal },
   { id: "notifications", label: "Notifications", icon: Bell },
   { id: "personalization", label: "Personalization", icon: Palette },
-  { id: "plugins", label: "Plugins", icon: Puzzle },
   { id: "voice", label: "Voice", icon: Waves },
   { id: "usage", label: "Usage", icon: Gauge },
   { id: "data-controls", label: "Data controls", icon: Database },
@@ -54,13 +46,6 @@ export const SETTINGS_NAV_ITEMS: readonly NavItem[] = [
   { id: "security", label: "Security", icon: KeyRound },
   { id: "account", label: "Account", icon: User },
 ] as const;
-
-export const WORKSPACE_NAV_ITEMS: readonly NavItem[] = [
-  { id: "skills", label: "Skills", icon: Sparkles },
-  { id: "mcp", label: "MCP Servers" }, // custom McpIcon, rendered specially
-] as const;
-
-export const NAV_ITEMS: readonly NavItem[] = [...SETTINGS_NAV_ITEMS, ...WORKSPACE_NAV_ITEMS];
 
 /**
  * Vertical rails scroll inside a ScrollArea; the mobile strip must NOT — Radix
@@ -88,7 +73,6 @@ type ProfileSidebarProps = {
 };
 
 export default function ProfileSidebar({ normalizedActiveTab, setActiveTab }: ProfileSidebarProps) {
-  const [hoveredNavId, setHoveredNavId] = useState<string | null>(null);
   const [openNavTooltipId, setOpenNavTooltipId] = useState<string | null>(null);
   const navTooltipClickSuppressedUntilRef = useRef(0);
   const [navCollapsed, setNavCollapsed] = useState<boolean>(() =>
@@ -101,7 +85,6 @@ export default function ProfileSidebar({ normalizedActiveTab, setActiveTab }: Pr
   useEffect(() => {
     const handleResize = () => {
       if (typeof window === "undefined") return;
-      setHoveredNavId(null);
       setOpenNavTooltipId(null);
       setNavCollapsed(window.innerWidth < 960);
       setMobileProfileNav(window.innerWidth < MOBILE_PROFILE_NAV_BREAKPOINT);
@@ -113,7 +96,6 @@ export default function ProfileSidebar({ normalizedActiveTab, setActiveTab }: Pr
   }, []);
 
   useEffect(() => {
-    setHoveredNavId(null);
     setOpenNavTooltipId(null);
   }, [navCollapsed]);
 
@@ -123,53 +105,9 @@ export default function ProfileSidebar({ normalizedActiveTab, setActiveTab }: Pr
   };
   const canOpenCollapsedNavTooltip = () => Date.now() > navTooltipClickSuppressedUntilRef.current;
 
-  // Labeled divider above a nav group: a text+line row when expanded, a short
-  // centered line in the icon rail, a small vertical separator in the mobile strip.
-  const renderGroupDivider = (label: string) => (
-    <div
-      key={`divider-${label}`}
-      className={cn(
-        "mb-1 mt-3 w-full max-[639px]:mx-0.5 max-[639px]:my-0 max-[639px]:w-auto max-[639px]:flex-none",
-        navCollapsed && "flex justify-center",
-      )}
-    >
-      {navCollapsed ? (
-        <div
-          className="h-px w-8 bg-white/12 max-[639px]:h-5 max-[639px]:w-px max-[639px]:bg-white/15"
-          aria-hidden
-        />
-      ) : (
-        <div className="flex items-center gap-2 px-2">
-          <span className="text-[0.56rem] font-semibold uppercase tracking-[0.22em] text-white/35">
-            {label}
-          </span>
-          <span className="h-px flex-1 bg-white/10" aria-hidden />
-        </div>
-      )}
-    </div>
-  );
-
   const renderNavItem = (item: NavItem) => {
     const isActive = normalizedActiveTab === item.id;
-    const isHovered = hoveredNavId === item.id;
-    const iconSize = mobileProfileNav ? 15 : 17;
-    // The panel shell is always dark, so MCP icon variants are pinned dark.
-    const mcpVariant: McpIconVariant =
-      item.id === "mcp"
-        ? isActive
-          ? MCP_VARIANTS.active
-          : isHovered
-            ? MCP_VARIANTS.hoverDark
-            : MCP_VARIANTS.idleDark
-        : MCP_VARIANTS.idleDark;
-
     const Icon = item.icon;
-    const iconNode =
-      item.id === "mcp" ? (
-        <McpIcon size={mobileProfileNav ? 16 : 19} variant={mcpVariant} />
-      ) : Icon ? (
-        <Icon size={iconSize} />
-      ) : null;
 
     return (
       <Tooltip
@@ -193,17 +131,14 @@ export default function ProfileSidebar({ normalizedActiveTab, setActiveTab }: Pr
               setActiveTab(item.id);
             }}
             onMouseEnter={() => {
-              setHoveredNavId(item.id);
               if (navCollapsed && canOpenCollapsedNavTooltip()) {
                 setOpenNavTooltipId(item.id);
               }
             }}
             onMouseLeave={() => {
-              setHoveredNavId((prev) => (prev === item.id ? null : prev));
               setOpenNavTooltipId((prev) => (prev === item.id ? null : prev));
             }}
             onBlur={() => {
-              setHoveredNavId((prev) => (prev === item.id ? null : prev));
               setOpenNavTooltipId((prev) => (prev === item.id ? null : prev));
             }}
             className={cn(
@@ -227,7 +162,7 @@ export default function ProfileSidebar({ normalizedActiveTab, setActiveTab }: Pr
             aria-current={isActive ? "page" : undefined}
           >
             <div className="flex h-7 w-7 items-center justify-center rounded-lg max-[639px]:h-6 max-[639px]:w-6">
-              {iconNode}
+              <Icon size={mobileProfileNav ? 15 : 17} />
             </div>
             {navCollapsed ? (
               <span className="sr-only min-w-0 whitespace-nowrap text-[0.66rem] font-semibold uppercase tracking-[0.12em] max-[639px]:not-sr-only max-[639px]:relative max-[639px]:text-[0.58rem] max-[639px]:tracking-[0.1em]">
@@ -301,11 +236,7 @@ export default function ProfileSidebar({ normalizedActiveTab, setActiveTab }: Pr
               "max-[639px]:min-w-0 max-[639px]:flex-row max-[639px]:flex-nowrap max-[639px]:items-center max-[639px]:gap-1 max-[639px]:overflow-x-auto max-[639px]:pb-1",
             )}
           >
-            {SETTINGS_NAV_ITEMS.map(renderNavItem)}
-
-            {/* Workspace group — sections that are ours, beyond the mirrored taxonomy. */}
-            {renderGroupDivider("Workspace")}
-            {WORKSPACE_NAV_ITEMS.map(renderNavItem)}
+            {NAV_ITEMS.map(renderNavItem)}
           </nav>
         </div>
       </RailWrapper>

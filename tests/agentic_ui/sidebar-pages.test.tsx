@@ -10,7 +10,8 @@ import { TooltipProvider } from "@/shared/ui/tooltip";
  * The sidebar's page entries (plan 44): Search, Automations, Agents and
  * Artifacts. Voice mode left the sidebar — it still starts from the composer
  * button and its shortcut — and Artifacts joined, behaving like Agents: it
- * opens its page and is marked current while that page is open.
+ * opens its page and is marked current while that page is open. Plugins
+ * (plan 39) sits below Artifacts and above Automations, and behaves the same.
  */
 
 const interaction = () => ({
@@ -63,9 +64,9 @@ describe("sidebar page entries", () => {
     expect(screen.queryByText("Voice mode")).toBeNull();
   });
 
-  it("lists Search, Artifacts, Automations and Agents, in that order", () => {
+  it("lists Search, Artifacts, Plugins, Automations and Agents, in that order", () => {
     renderSidebar();
-    const names = ["Search", "Artifacts", "Automations", "Agents"].map(entry);
+    const names = ["Search", "Artifacts", "Plugins", "Automations", "Agents"].map(entry);
     for (let i = 1; i < names.length; i += 1) {
       // DOCUMENT_POSITION_FOLLOWING: each entry comes after the one before it.
       expect(names[i - 1].compareDocumentPosition(names[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -88,5 +89,18 @@ describe("sidebar page entries", () => {
     renderSidebar({ activePage: "agents" });
     expect(entry("Artifacts")).not.toHaveAttribute("aria-current");
     expect(entry("Agents")).toHaveAttribute("aria-current", "page");
+  });
+
+  it("opens the Plugins page and marks it current while it is open", () => {
+    const onOpenPlugins = vi.fn();
+    const { unmount } = renderSidebar({ onOpenPlugins });
+    fireEvent.click(entry("Plugins"));
+    expect(onOpenPlugins).toHaveBeenCalledTimes(1);
+    expect(entry("Plugins")).not.toHaveAttribute("aria-current");
+    unmount();
+
+    renderSidebar({ activePage: "plugins" });
+    expect(entry("Plugins")).toHaveAttribute("aria-current", "page");
+    expect(entry("Artifacts")).not.toHaveAttribute("aria-current");
   });
 });

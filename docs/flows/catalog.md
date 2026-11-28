@@ -156,7 +156,7 @@ The agents service (`router/catalog.py` `GET /tools`) answers in one of three wa
 
 The manifest cache (`_MCP_TOOL_MANIFEST_CACHE`, `MCP_MANIFEST_CACHE_ENABLED`) has no TTL — once primed it is served until the process restarts. A failed fetch is remembered per gateway URL for 30 s (`mcp_tools_fetch_skipped`): fetches inside that window fail fast instead of each waiting out the connect timeout, and the next success clears it. Runs never read this cache — each run loads the live tools from its own MCP session — so a stale catalog cannot hand a run a tool the gateway no longer serves.
 
-MCP off is a normal state, not an outage: the UI already renders an empty catalog (empty MCP Servers tab, nothing "available to add" in the Agents tab).
+MCP off is a normal state, not an outage: the UI already renders an empty catalog (nothing offered in Plugins → MCP servers, nothing "available to add" on an agent's Tools tab).
 
 **Response shape:**
 
@@ -189,6 +189,35 @@ The agent builder reads two more lists, proxied the same way (uncached, `require
 | `GET /v1/catalog/builtin-tools` | `GET /builtin-tools` | `{"name", "description", "group", "hitlDefault", "locked", "gateable", "mainOnly"}` |
 
 A draft agent has no slug yet, so the per-agent `GET /v1/agents/{userId}/{agentId}/tools` cannot answer for it; `builtin-tools` can. An upstream 404 is returned as a 404 (not a 502), so the bridge can ship before the agents service serves these routes and the UI falls back to its own lists meanwhile. Other upstream failures follow the house errors (502 / 503).
+
+### MCP servers for the Plugins page (plan 39 B)
+
+The Plugins page installs an MCP server as a whole, so it needs the gateway's tools grouped by server. The agents service serves that as `GET /mcp/servers` (`router/catalog.py` → `utils/mcp_servers.py`, internal only like every route here), built from the same manifest cache as `GET /tools`:
+
+```json
+{
+  "available": true,
+  "servers": [
+    {
+      "id": "tavily",
+      "name": "Tavily",
+      "description": "Tavily web search: search, extract, crawl and map web pages.",
+      "tools": [
+        {"key": "tavily/tavily-search", "name": "tavily-search", "description": "…", "category": "read"}
+      ]
+    }
+  ]
+}
+```
+
+| Field | Where it comes from |
+| --- | --- |
+| `id` | the tool's `server_id` (`_TOOL_SERVER_OVERRIDES` in `utils/mcp_tools.py`); a tool with none is left out |
+| `name`, `description` | `MCP_SERVER_INFO` in `utils/mcp_tools.py`; an id missing there → name = id, description `""` |
+| `key` | `build_tool_cache_key(server_id, tool_name)`: the same `server/tool` key the gates and tool prefs use |
+| `category` | `category_from_hints` in `harness/tools/approval_policy.py`: `readOnlyHint` → `read`, `destructiveHint` → `destructive`, both false → `change`, no hints → `destructive` |
+
+Servers are sorted by name, tools by name. Unlike `GET /tools`, a gateway that cannot be read is not a 502: MCP off or the gateway down answers `{"available": false, "servers": []}` with 200 (logged `mcp_servers_unavailable`, `failure_reason` `mcp_disabled` or `gateway_unavailable`), because the page shows that as a state.
 
 ```typescript
 type ToolMetadata = {

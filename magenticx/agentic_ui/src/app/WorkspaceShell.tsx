@@ -32,6 +32,7 @@ import ShareConversationDialog from "@/features/sharing/components/SharePanel";
 import { AGENTS_PATH, isAgentsPath } from "@/features/agents/lib/routes";
 import { AUTOMATIONS_PATH, isAutomationsPath } from "@/features/automations/lib/routes";
 import { ARTIFACTS_PATH, isArtifactsPath } from "@/features/artifacts/lib/routes";
+import { PLUGINS_PATH, isPluginsPath } from "@/features/plugins/lib/routes";
 import { isWorkflowsPath, workflowIdFromPath, workflowPath } from "@/features/workflows/lib/routes";
 
 import ChatView from "@/pages/ChatView";
@@ -146,20 +147,6 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
     handleSetActiveProfileTab,
     handleLogout,
     availableTools,
-    mySkills,
-    loadingMySkills,
-    mySkillDetails,
-    loadingSkillDetail,
-    ensureSkillDetail,
-    handleAddRemoteSkill,
-    handleCreateCustomSkill,
-    handleRemoveSkillFromPool,
-    refreshMySkills,
-    skillSelections,
-    loadAgentSkills,
-    toggleUserAgentSkill,
-    isAgentSkillLoading,
-    isSkillToggling,
     resolvedPreferences,
     archivedConversations,
     archivedConvIsLoading,
@@ -209,8 +196,10 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
   const isAgentsPage = isAgentsPath(pathname);
   const isWorkflowsPage = isWorkflowsPath(pathname);
   const isArtifactsPage = isArtifactsPath(pathname);
+  const isPluginsPage = isPluginsPath(pathname);
   // Any page over the chat: no incognito card, no context meter.
-  const isOverChatPage = isAutomationsPage || isAgentsPage || isWorkflowsPage || isArtifactsPage;
+  const isOverChatPage =
+    isAutomationsPage || isAgentsPage || isWorkflowsPage || isArtifactsPage || isPluginsPage;
   const activeWorkflowId = isWorkflowsPage ? workflowIdFromPath(pathname) : null;
   const incognitoClass = useIncognitoCard(isPrivateMode && !isOverChatPage);
   // The route view's surface: the chat, or one of the pages over it. Moving
@@ -223,7 +212,9 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
         ? "workflows"
         : isArtifactsPage
           ? "artifacts"
-          : "chat";
+          : isPluginsPage
+            ? "plugins"
+            : "chat";
   // Once someone is signed in, warm the other pages' chunks while the browser
   // is idle, so opening Agents or Settings later doesn't wait on the network.
   const signedIn = authResolved && isLoggedIn && Boolean(userId);
@@ -257,6 +248,7 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
     onOpenAutomations: guarded(() => navigate(AUTOMATIONS_PATH)),
     onOpenAgents: guarded(() => navigate(AGENTS_PATH)),
     onOpenArtifacts: guarded(() => navigate(ARTIFACTS_PATH)),
+    onOpenPlugins: guarded(() => navigate(PLUGINS_PATH)),
     onOpenWorkflow: guarded((workflowId: string) => navigate(workflowPath(workflowId))),
     onOpenSettings: (tab?: string) => openProfilePanel(tab),
     onEditProfile: settingsPanels.openEditProfile,
@@ -371,6 +363,7 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
           automationsRunningCount={automations.runningCount}
           onOpenAgents={sidebarHandlers.onOpenAgents}
           onOpenArtifacts={sidebarHandlers.onOpenArtifacts}
+          onOpenPlugins={sidebarHandlers.onOpenPlugins}
           activePage={
             isAgentsPage
               ? "agents"
@@ -378,7 +371,9 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
                 ? "automations"
                 : isArtifactsPage
                   ? "artifacts"
-                  : null
+                  : isPluginsPage
+                    ? "plugins"
+                    : null
           }
           workflows={workflows.workflows}
           activeWorkflowId={activeWorkflowId}
@@ -468,26 +463,11 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
                           setActiveTab={handleSetActiveProfileTab}
                           onLogout={handleLogout}
                           user={userProfile}
-                          availableTools={availableTools}
-                          mySkills={mySkills}
-                          loadingMySkills={loadingMySkills}
-                          mySkillDetails={mySkillDetails}
-                          isMySkillDetailLoading={loadingSkillDetail}
-                          onLoadMySkillDetail={ensureSkillDetail}
-                          onAddRemoteSkillToPool={handleAddRemoteSkill}
-                          onCreateCustomSkill={handleCreateCustomSkill}
-                          onRemoveSkillFromPool={handleRemoveSkillFromPool}
-                          onRefreshMySkills={refreshMySkills}
                           onManageAgents={() => {
                             closeProfilePanel();
                             navigate(AGENTS_PATH);
                           }}
                           agents={agents}
-                          skillSelections={skillSelections}
-                          onLoadAgentSkills={loadAgentSkills}
-                          onToggleUserAgentSkill={toggleUserAgentSkill}
-                          isAgentSkillLoading={isAgentSkillLoading}
-                          isSkillToggling={isSkillToggling}
                           userPreferences={resolvedPreferences}
                           archivedConversations={archivedConversations}
                           archivedConversationsLoading={archivedConvIsLoading}

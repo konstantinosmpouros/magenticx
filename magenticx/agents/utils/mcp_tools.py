@@ -41,6 +41,13 @@ _TOOL_SERVER_OVERRIDES: dict[str, str] = {
     "read_paper": "arxiv",
     "list_papers": "arxiv",
 }
+#: server_id -> (display name, description for a person), for the Plugins page
+#: (GET /mcp/servers). Kept next to ``_TOOL_SERVER_OVERRIDES`` so a new server is
+#: added in one place; a server missing here is shown by its id with no description.
+MCP_SERVER_INFO: dict[str, tuple[str, str]] = {
+    "tavily": ("Tavily", "Tavily web search: search, extract, crawl and map web pages."),
+    "arxiv": ("arXiv", "arXiv: search, download and read research papers."),
+}
 
 
 def _extract_tool_identity(tool: types.Tool) -> tuple[str, str, str]:

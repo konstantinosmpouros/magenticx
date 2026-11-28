@@ -19,6 +19,7 @@ from core.security.internal_trust import internal_service_headers
 from core.settings import settings
 from engine.agents import tool_prefs as agent_tool_prefs
 from engine.agents.approval_modes import live_policy, run_mode
+from engine.agents.mcp_servers import filter_tool_config, installed_server_ids
 from core.security.tls import get_httpx_client_cert, get_httpx_verify
 from core.logging import get_context, get_logger
 from engine.agents.service_urls import build_agent_resume_url, build_agent_stream_url
@@ -425,6 +426,13 @@ class InferenceRunManager:
                     tool_config = {"enabled": [], "disabled": [], "approvals": {}}
                 else:
                     tool_config = await agent_tool_prefs.read_config(db, str(user_id), agent.slug)
+                    # Plan 39 B3: a gateway tool the user switched on reaches
+                    # the agent only while its server is in their Plugins
+                    # library. Declared tools come from the spec, not
+                    # `enabled`, so an agent-declared server still loads (Q6).
+                    tool_config = filter_tool_config(
+                        tool_config, await installed_server_ids(db, str(user_id))
+                    )
                 if trial_draft is not None:
                     # The draft's Approvals choices, for this run only.
                     tool_config = overlay_approvals(tool_config, trial_draft.approvals)

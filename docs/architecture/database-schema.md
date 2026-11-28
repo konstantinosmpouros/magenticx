@@ -1,8 +1,8 @@
 # Database Schema
 
-This document describes the bridge's **`chat_db`** database (the render + relational store), accessed through an async SQLAlchemy engine backed by asyncpg. Its schema is defined in `magenticx/dialogue_bridge/core/database/models.py` via SQLAlchemy ORM models and **versioned with Alembic** — migration files live in `magenticx/dialogue_bridge/core/database/migrations/versions/` (`0001_baseline` → `0051_attachment_pdf_previews`), applied via `alembic upgrade head` automatically on bridge startup (see the CLAUDE.md schema-change workflow). A separate **`agent_runtime`** database on the same Postgres instance is owned by the agents service and holds five things: LangGraph `AsyncPostgresSaver` checkpoints, **`agent_memories`** (per-(user, agent) long-term memory — see [agent-memory](../flows/agent-memory.md)), the **skill tables** (`skill_pool`, `skill_files`, `agent_skills`, plus the remote-skill catalogue `skill_catalogue`, `remote_skill_manifest`, `remote_skill_files` and `remote_skill_sources` — see [remote-skills](../flows/remote-skills.md)), the **agent-definition tables** (`agent_definitions`, `agent_definition_files`, and their version history `agent_definition_versions` — see [agent-version-history](../flows/agent-version-history.md)), every conversation's files, kept per branch (**`conversation_files`** + **`conversation_file_blobs`**, plan 36, with the write log **`conversation_file_writes`** and **`conversation_file_branches`**) and its canvas documents' versions (**`conversation_file_versions`**, plan 44) with what the agent last saw of each (**`conversation_file_seen`**, plan 44 Phase 4.3) the user's comments on them (**`conversation_file_comments`**, plan 44 Phase 4.4) and the user's pending suggestions on them (**`conversation_file_suggestions`**, plan 44 Phase 4.6), every conversation's citable sources (**`conversation_sources`**, plan 42), each branch's shared scratch files (**`branch_scratch_files`**, plan 41, with the write log **`branch_scratch_writes`**), the **workflow tables** (`workflow_definitions`, `workflow_versions`, `workflow_persisted_state`, plan 38 — see [workflows](../flows/workflows.md)), and the **background-task tables** (`async_tasks`, `async_task_runs`, plan 41 — see [async-subagents](../flows/async-subagents.md)). None of them is part of these ORM models; that database has no alembic chain and its tables are created by `setup()` calls on boot.
+This document describes the bridge's **`chat_db`** database (the render + relational store), accessed through an async SQLAlchemy engine backed by asyncpg. Its schema is defined in `magenticx/dialogue_bridge/core/database/models.py` via SQLAlchemy ORM models and **versioned with Alembic** — migration files live in `magenticx/dialogue_bridge/core/database/migrations/versions/` (`0001_baseline` → `0055_user_mcp_servers`), applied via `alembic upgrade head` automatically on bridge startup (see the CLAUDE.md schema-change workflow). A separate **`agent_runtime`** database on the same Postgres instance is owned by the agents service and holds five things: LangGraph `AsyncPostgresSaver` checkpoints, **`agent_memories`** (per-(user, agent) long-term memory — see [agent-memory](../flows/agent-memory.md)), the **skill tables** (`skill_pool`, `skill_files`, `agent_skills`, plus the remote-skill catalogue `skill_catalogue`, `remote_skill_manifest`, `remote_skill_files` and `remote_skill_sources` — see [remote-skills](../flows/remote-skills.md)), the **agent-definition tables** (`agent_definitions`, `agent_definition_files`, and their version history `agent_definition_versions` — see [agent-version-history](../flows/agent-version-history.md)), every conversation's files, kept per branch (**`conversation_files`** + **`conversation_file_blobs`**, plan 36, with the write log **`conversation_file_writes`** and **`conversation_file_branches`**) and its canvas documents' versions (**`conversation_file_versions`**, plan 44) with what the agent last saw of each (**`conversation_file_seen`**, plan 44 Phase 4.3) the user's comments on them (**`conversation_file_comments`**, plan 44 Phase 4.4) and the user's pending suggestions on them (**`conversation_file_suggestions`**, plan 44 Phase 4.6), every conversation's citable sources (**`conversation_sources`**, plan 42), each branch's shared scratch files (**`branch_scratch_files`**, plan 41, with the write log **`branch_scratch_writes`**), the **workflow tables** (`workflow_definitions`, `workflow_versions`, `workflow_persisted_state`, plan 38 — see [workflows](../flows/workflows.md)), and the **background-task tables** (`async_tasks`, `async_task_runs`, plan 41 — see [async-subagents](../flows/async-subagents.md)). None of them is part of these ORM models; that database has no alembic chain and its tables are created by `setup()` calls on boot.
 
-**Why those live there and not here.** The consumer owns the store. The agent reads its memory and its skills on *every run*, so putting them in the agents service's own database makes the hot path a local read and leaves the rare path — the Memories and Skills tabs — as an HTTP call the bridge already makes. Skills previously existed **twice**, as rows here and as directories on the agents volume, reconciled by a 900-second per-user pass that read and hashed every user's entire tree whether or not anything had changed — `O(content × users)`, which does not degrade gracefully. Migration `0024` dropped the four `chat_db` skill tables; there is now one copy and nothing to reconcile. The trade is that these tables have no FK to `users` (deleting a user does not cascade) and no versioned migration history. All primary keys are UUIDs generated by a server-side `gen_uuid()` helper. All timestamps are timezone-naive UTC. `updated_at` columns are maintained via SQLAlchemy's `onupdate=func.now()`.
+**Why those live there and not here.** The consumer owns the store. The agent reads its memory and its skills on *every run*, so putting them in the agents service's own database makes the hot path a local read and leaves the rare path — the Memories and Skills tabs — as an HTTP call the bridge already makes. Skills previously existed **twice**, as rows here and as directories on the agents volume, reconciled by a 900-second per-user pass that read and hashed every user's entire tree whether or not anything had changed — `O(content × users)`, which does not degrade gracefully. Migration `0024` dropped the four `chat_db` skill tables; there is now one copy and nothing to reconcile. The trade is that these tables have no FK to `users` (deleting a user does not cascade) and no versioned migration history. All primary keys are UUIDs generated by a server-side `gen_uuid()` helper. All timestamps are timezone-naive UTC, except `user_mcp_servers.installed_at` (`timestamptz`). `updated_at` columns are maintained via SQLAlchemy's `onupdate=func.now()`.
 
 ---
 
@@ -14,6 +14,7 @@ erDiagram
     users ||--o| user_preferences : "has"
     users ||--o{ agents : "authors (owner_user_id)"
     users ||--o{ user_agent_tool_prefs : "overrides"
+    users ||--o{ user_mcp_servers : "installs"
     users |o--o{ account_deletions : "requested (SET NULL on purge)"
     users ||--o{ workflow_runs : "runs"
     workflow_runs ||--o{ workflow_run_events : "emitted"
@@ -719,6 +720,26 @@ An agent declares a baseline tool set and the always-on native builtins sit on t
 
 ---
 
+### `user_mcp_servers`
+
+One MCP server a user installed into their library on the Plugins page (plan 39 B3, migration `0055`). The platform's gateway runs one fixed set of servers for everyone; this table says which of them each user wants. The bridge filters on it (`engine/agents/mcp_servers.py`): an agent's tool rows drop the undeclared tools of a server not installed, and the run's `tool_config.enabled` never carries their keys. A tool the agent **declares** always loads (Q6), shown with `serverInstalled: false`.
+
+| Column | Type | Null | Default | Notes |
+| --- | --- | --- | --- | --- |
+| `user_id` | `String` | No | — | PK part; FK → `users.id` CASCADE |
+| `server_id` | `String(64)` | No | — | PK part; the agents service's server id — the part of a tool key before `/` (`tavily`, `arxiv`). The route accepts only `^[a-z0-9][a-z0-9_-]{0,63}$` |
+| `installed_at` | `DateTime` | No | `now()` | When the user installed it; an idempotent reinstall keeps the first time |
+
+`PRIMARY KEY (user_id, server_id)` (`pk_user_mcp_servers`) — also the index for "this user's installs".
+
+**Default installs.** Migration `0055` installed every server the gateway ran then (`tavily`, `arxiv`) for every existing user, so the upgrade took no tool away. New users start with none installed.
+
+**Uninstalling deletes the install only.** The user's per-tool choices in [`user_agent_tool_prefs`](#user_agent_tool_prefs) stay, so they come back on a reinstall. Install writes `ON CONFLICT DO NOTHING`; a reinstall is a no-op.
+
+**Purge and export.** The account purge deletes the rows explicitly with the user's other preference tables; the data export writes them to `account/mcp_servers.ndjson` (`server_id`, `installed_at`).
+
+---
+
 ### `message_embeddings`
 
 One semantic embedding per message (**pgvector**), powering "most relevant conversations for a query" retrieval — the foundation for cross-chat search and memory. Kept in its own table (not a column on `messages`) so the hot message table stays lean and embeddings can be regenerated/versioned independently. Rows are written **only** by the bridge's background embedding sweeper (`engine/conversations/embeddings.py`), off the request path — never by the inference flow. A row exists only for a finalized, non-error message with non-empty content whose conversation is **not** private. Requires the `vector` extension (the Postgres image is `pgvector/pgvector:pg16`). Added in migration `0010`. See [docs/flows/conversation-embeddings.md](../flows/conversation-embeddings.md).
@@ -899,6 +920,7 @@ One "delete my account" request (plan 32): the purge's state machine **and** the
 | `attachments.blob_id` | `blobs.id` | CASCADE |
 | `attachment_pdf_previews.attachment_id` | `attachments.id` | CASCADE |
 | `scheduled_tasks.user_id` | `users.id` | CASCADE |
+| `user_mcp_servers.user_id` | `users.id` | CASCADE (the purge also deletes it explicitly) |
 | `account_deletions.user_id` | `users.id` | SET NULL — the deletion record outlives the user it deleted |
 | `scheduled_tasks.agent_id` | `agents.id` | SET NULL |
 | `scheduled_tasks.conversation_id` | `conversations.id` | SET NULL |

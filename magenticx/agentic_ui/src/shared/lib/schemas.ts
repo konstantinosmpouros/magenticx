@@ -590,6 +590,10 @@ export const AgentToolRowSchema = z.object({
   enabled: z.boolean(),
   approval: z.boolean().catch(false),
   approvalLocked: z.boolean().catch(false),
+  // An MCP row: whether its server is in the user's Plugins (plan 39). `false`
+  // means the agent's definition lists the server, so it loads anyway (Q6).
+  // Null for built-ins — and from an older bridge that does not send it.
+  serverInstalled: z.boolean().nullable().catch(null),
 });
 export const AgentToolsResponseSchema = z.object({
   agentSlug: z.string(),
@@ -597,6 +601,54 @@ export const AgentToolsResponseSchema = z.object({
 });
 export type AgentToolRow = z.infer<typeof AgentToolRowSchema>;
 export type AgentToolsResponse = z.infer<typeof AgentToolsResponseSchema>;
+
+// ---------------------------------------------------------------------------
+// Plugins → MCP servers (plan 39) — GET/PUT/DELETE /v1/plugins/{user}/mcp-servers
+// The servers the platform offers, each with your installed flag and its tools.
+// A malformed server or tool is dropped, never the whole list.
+// ---------------------------------------------------------------------------
+/** The rows of `value` that parse as `item`; anything that is not a list is empty. */
+const keepParsed = <T extends z.ZodTypeAny>(item: T) =>
+  z
+    .unknown()
+    .transform((value) =>
+      Array.isArray(value)
+        ? value.flatMap((row) => {
+            const parsed = item.safeParse(row);
+            return parsed.success ? [parsed.data as z.output<T>] : [];
+          })
+        : [],
+    );
+
+export const McpServerToolSchema = z.object({
+  key: z.string().min(1),
+  name: z.string().min(1),
+  description: z.string().catch(""),
+  // read | change | destructive from the server's hints; unknown → destructive,
+  // the cautious answer (ToolCategorySchema's own fallback).
+  category: ToolCategorySchema,
+});
+export type McpServerTool = z.infer<typeof McpServerToolSchema>;
+
+export const McpServerSchema = z
+  .object({
+    id: z.string().min(1),
+    name: z.string().catch(""),
+    description: z.string().catch(""),
+    installed: z.boolean().catch(false),
+    tools: keepParsed(McpServerToolSchema),
+  })
+  // A server with no display name still needs a heading: its id.
+  .transform((server) => ({ ...server, name: server.name.trim() || server.id }));
+export type McpServer = z.infer<typeof McpServerSchema>;
+
+export const McpServersResponseSchema = z.object({
+  // False when the agents service / gateway could not be reached: the list is
+  // then what the bridge knows (possibly empty), and the page says so calmly.
+  available: z.boolean().catch(false),
+  servers: keepParsed(McpServerSchema),
+});
+export type McpServersResponse = z.infer<typeof McpServersResponseSchema>;
 
 // ---------------------------------------------------------------------------
 // An agent's model and its reasoning-effort levels (the composer's effort

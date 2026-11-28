@@ -1,18 +1,19 @@
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
 import { AlertTriangle, Lock, Search, ShieldCheck, Wrench } from "lucide-react";
 
-import { cn } from "@/shared/lib/utils";
+import { cn, summarizeDescription } from "@/shared/lib/utils";
+import { TOOL_CATEGORY_LABELS } from "@/shared/lib/consts";
 import type { AgentToolRow } from "@/shared/lib/types";
+import { PluginsIcon } from "@/shared/ui/plugins-icon";
 import { Skeleton } from "@/shared/ui/skeleton";
 import {
   BUILT_IN_SOURCE,
-  TOOL_CATEGORY_LABELS,
   countEnabled,
   groupTools,
   isToolLocked,
   isToolOn,
-  summarizeDescription,
   toolSources,
   type ToolFilter,
   type ToolSource,
@@ -35,6 +36,10 @@ import { SoftPanel, ToggleSwitch } from "@/features/settings/components/profile_
  * it works on touch too), and whether it asks first. Built-in tools are part of
  * every agent and can't be switched off; they say so instead of showing a
  * switch that would do nothing.
+ *
+ * The servers listed are the ones you installed in Plugins, plus any the
+ * agent's own definition lists (plan 39, Q6): such a server loads whether or
+ * not it is installed, and its header says so.
  */
 
 type ToolListProps = {
@@ -46,6 +51,8 @@ type ToolListProps = {
   /** Turn every tool of one source on or off; `busyKey` is `source:<id>`. */
   onSetAll?: (busyKey: string, rows: AgentToolRow[], on: boolean) => void;
   emptyHint?: string;
+  /** Plugins → MCP servers: "Install more servers in Plugins" under the list. */
+  pluginsHref?: string;
 };
 
 const FILTERS: { id: ToolFilter; label: string }[] = [
@@ -64,6 +71,7 @@ export function ToolList({
   onToggle,
   onSetAll,
   emptyHint = "This agent has no tools to configure right now.",
+  pluginsHref,
 }: ToolListProps) {
   const reduceMotion = useReducedMotion();
   const [query, setQuery] = useState("");
@@ -98,6 +106,7 @@ export function ToolList({
         </span>
         <p className="text-sm font-semibold text-foreground">No tools</p>
         <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">{emptyHint}</p>
+        {pluginsHref ? <PluginsLink href={pluginsHref} className="mt-3" /> : null}
       </SoftPanel>
     );
   }
@@ -242,7 +251,24 @@ export function ToolList({
           </motion.div>
         </div>
       </div>
+
+      {pluginsHref ? <PluginsLink href={pluginsHref} /> : null}
     </div>
+  );
+}
+
+/** Where more servers come from: the Plugins page's MCP servers tab. */
+function PluginsLink({ href, className }: { href: string; className?: string }) {
+  return (
+    <Link
+      to={href}
+      className={cn(
+        "inline-flex min-h-8 items-center gap-1.5 rounded-lg px-1 text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+        className,
+      )}
+    >
+      <PluginsIcon className="h-3.5 w-3.5" aria-hidden /> Install more servers in Plugins
+    </Link>
   );
 }
 
@@ -258,6 +284,9 @@ function SourceHeader({
 }) {
   const allOn = source.enabled === source.total;
   const allOff = source.enabled === 0;
+  // Listed by the agent's own definition but not installed in your Plugins:
+  // it loads anyway (plan 39, Q6) — say why it is here.
+  const notInstalled = !source.builtin && source.rows.some((row) => row.serverInstalled === false);
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-1">
       <div className="min-w-0 flex-1">
@@ -265,7 +294,9 @@ function SourceHeader({
         <p className="text-xs text-muted-foreground">
           {source.builtin
             ? "Part of every agent and always on."
-            : `MCP server · ${source.enabled} of ${source.total} on`}
+            : notInstalled
+              ? "Not in your Plugins · loaded because this agent lists it"
+              : `MCP server · ${source.enabled} of ${source.total} on`}
         </p>
       </div>
       {!source.builtin && onSetAll ? (

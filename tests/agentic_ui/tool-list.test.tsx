@@ -23,6 +23,7 @@ const tool = (over: Partial<AgentToolRow> & { key: string }): AgentToolRow => ({
   enabled: true,
   approval: false,
   approvalLocked: false,
+  serverInstalled: null,
   ...over,
 });
 

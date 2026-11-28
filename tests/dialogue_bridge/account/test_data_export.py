@@ -29,7 +29,7 @@ from pydantic import ValidationError
 
 import engine.account.data_export as data_export
 from engine.conversations.attachments import generate_docx_preview_token
-from core.database import AttachmentTable, BlobTable, ConversationShareTable, MessageTable, UserTable
+from core.database import AttachmentTable, BlobTable, ConversationShareTable, MessageTable, UserMcpServerTable, UserTable
 from core.settings import ExportSettings, settings
 
 BLOB_BYTES = bytes(range(256)) * 9000  # ~2.3 MB, so it spans several slices
@@ -116,6 +116,11 @@ async def _seed(session_factory, user, agent):
                                     mime_type="application/pdf", size_bytes=len(BLOB_BYTES), blob_id=blob.id))
         session.add(ConversationShareTable(token="SHARE-TOKEN-SECRET", conversation_id=conv.id,
                                            owner_user_id=from_db.id, snapshot_json={"copy": "SNAPSHOT"}))
+        # The MCP servers installed on the Plugins page (plan 39 B3) — the other
+        # user's must not appear.
+        session.add_all([UserMcpServerTable(user_id=from_db.id, server_id="tavily"),
+                         UserMcpServerTable(user_id=from_db.id, server_id="arxiv"),
+                         UserMcpServerTable(user_id=other.id, server_id="foreign-server")])
         await session.commit()
         return conv.id
 
@@ -146,6 +151,7 @@ async def test_a_full_export_holds_the_users_data_and_nothing_else(
         manifest = json.loads(zf.read("manifest.json"))
         messages = [json.loads(l) for l in zf.read("conversations/messages.ndjson").splitlines()]
         attachments = [json.loads(l) for l in zf.read("conversations/attachments.ndjson").splitlines()]
+        servers = [json.loads(l) for l in zf.read("account/mcp_servers.ndjson").splitlines()]
         everything = b"".join(zf.read(n) for n in names)
 
         assert names[-1] == "manifest.json"                       # written last
@@ -161,10 +167,13 @@ async def test_a_full_export_holds_the_users_data_and_nothing_else(
         assert zf.read(att["archive_path"]) == BLOB_BYTES
         assert zf.read("skills/notes/logo.png") == bytes.fromhex("89504e470d0a1a0a")
         assert manifest["complete"] is True and manifest["records"]["conversations/messages.ndjson"] == 3
+        assert [s["server_id"] for s in servers] == ["arxiv", "tavily"]
+        assert all(s["installed_at"] for s in servers) and manifest["records"]["account/mcp_servers.ndjson"] == 2
 
     # Never in an export: share-link tokens and snapshots, raw event logs, and
     # anything belonging to another user.
-    for forbidden in (b"SHARE-TOKEN-SECRET", b"SNAPSHOT", b"internal-event-log", b"NOT MINE", b"FOREIGN MESSAGE"):
+    for forbidden in (b"SHARE-TOKEN-SECRET", b"SNAPSHOT", b"internal-event-log", b"NOT MINE", b"FOREIGN MESSAGE",
+                      b"foreign-server"):
         assert forbidden not in everything, forbidden
     # Text entries are deflated; attachment bytes are stored as-is.
     with zipfile.ZipFile(io.BytesIO(archive)) as zf:

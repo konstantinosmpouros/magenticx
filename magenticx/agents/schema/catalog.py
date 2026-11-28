@@ -1,6 +1,7 @@
 """Catalog DTOs: what the bridge discovers about this service — agent manifests,
-MCP tool manifests, and the in-process registry entry an agent slug resolves to."""
-from typing import Any, Callable, Dict, Optional, Type
+MCP tool manifests, the MCP servers the Plugins page installs, and the in-process
+registry entry an agent slug resolves to."""
+from typing import Any, Callable, Dict, List, Literal, Optional, Type
 from dataclasses import dataclass
 from pydantic import BaseModel
 
@@ -54,6 +55,45 @@ class ToolManifest(BaseModel):
     #: them (``harness.tools.approval_policy.mcp_category``). None = not said.
     read_only_hint: bool | None = None
     destructive_hint: bool | None = None
+
+
+class McpServerTool(BaseModel):
+    """One tool of an MCP server, as the Plugins page lists it (GET /mcp/servers)."""
+
+    #: The canonical ``server/tool`` key — the one gates and tool prefs use.
+    key: str
+    name: str
+    description: str = ""
+    #: What the tool does to the world, from its server's hints
+    #: (``harness.tools.approval_policy.category_from_hints``; none said → destructive).
+    category: Literal["read", "change", "destructive"]
+
+
+class McpServer(BaseModel):
+    """One MCP server the gateway offers, with its tools (GET /mcp/servers).
+
+    A person installs a server as a whole (plan 39 B), so its tools are grouped
+    under it rather than listed flat as GET /tools does.
+    """
+
+    #: The server id the tool keys carry (``utils.mcp_tools._TOOL_SERVER_OVERRIDES``).
+    id: str
+    name: str
+    #: A sentence or two for a person; "" when the server has no entry.
+    description: str = ""
+    tools: List[McpServerTool]
+
+
+class McpServersResponse(BaseModel):
+    """The installable MCP servers (GET /mcp/servers).
+
+    ``available`` is false when the gateway could not be read — MCP off on this
+    deployment, or the gateway down — and ``servers`` is then empty. That is a
+    state the Plugins page shows, not an error, so it comes back with 200.
+    """
+
+    available: bool
+    servers: List[McpServer]
 
 
 @dataclass(frozen=True)

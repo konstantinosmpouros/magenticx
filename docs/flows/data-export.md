@@ -106,6 +106,7 @@ account/profile.json                 profile (allowlisted columns)
 account/avatar.webp                  the profile photo, if set
 account/preferences.json             settings
 account/tool_preferences.ndjson
+account/mcp_servers.ndjson           the MCP servers installed on the Plugins page (server_id, installed_at)
 conversations/conversations.ndjson
 conversations/messages.ndjson        one message per line, with conversation_id (and any manual compaction)
 conversations/message_usage.ndjson   where each answer's tokens went: main agent and each sub-agent, by model

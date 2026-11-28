@@ -4,6 +4,7 @@ import { useLocation, useOutlet } from "react-router-dom";
 
 import type { AgentsPageContext } from "@/features/agents/context";
 import { automationsForAgentPath } from "@/features/automations/lib/routes";
+import { pluginsPath } from "@/features/plugins/lib/routes";
 
 import { useChatWorkspaceContext } from "@/app/workspaceContext";
 import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
@@ -44,6 +45,18 @@ export default function AgentsView() {
   const ws = useChatWorkspaceContext();
   const { reduceMotion, navigate, userId, mySkills, userAgents, refreshAgentCatalog } = ws;
   const { handleAgentChange } = ws;
+  const { skillSelections, loadAgentSkills, isAgentSkillLoading, toggleUserAgentSkill } = ws;
+  const { isSkillToggling } = ws;
+  const skills = useMemo(
+    () => ({
+      selections: skillSelections,
+      ensureLoaded: loadAgentSkills,
+      isLoading: isAgentSkillLoading,
+      toggleSkill: toggleUserAgentSkill,
+      isToggling: isSkillToggling,
+    }),
+    [skillSelections, loadAgentSkills, isAgentSkillLoading, toggleUserAgentSkill, isSkillToggling],
+  );
   const agents = useWorkspaceStore((s) => s.agents);
   const location = useLocation();
   const outlet = useOutlet(
@@ -52,6 +65,8 @@ export default function AgentsView() {
         userId,
         agents,
         mySkills: mySkills ?? [],
+        skills,
+        pluginsPath,
         userAgents,
         refreshCatalog: () => refreshAgentCatalog(),
         // A new chat ("/") with the agent picked: the selection is what the
@@ -65,7 +80,7 @@ export default function AgentsView() {
         onSchedule: (agentId) => navigate(automationsForAgentPath(agentId)),
         onClose: () => navigate("/"),
       }),
-      [userId, agents, mySkills, userAgents, refreshAgentCatalog, handleAgentChange, navigate],
+      [userId, agents, mySkills, skills, userAgents, refreshAgentCatalog, handleAgentChange, navigate],
     ),
   );
 

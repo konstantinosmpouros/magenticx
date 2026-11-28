@@ -22,6 +22,10 @@ class AgentToolRow(BaseModel):
     enabled: bool
     approval: bool = False
     approvalLocked: bool = False
+    # Plan 39 B3: whether this MCP tool's server is in the user's Plugins
+    # library; None for a builtin. A row shown with ``False`` is one the agent
+    # declares itself, which loads regardless (Q6).
+    serverInstalled: Optional[bool] = None
 
 
 class AgentToolsResponse(BaseModel):

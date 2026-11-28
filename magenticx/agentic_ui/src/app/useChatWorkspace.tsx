@@ -11,6 +11,7 @@ import type {
   ConversationDetail,
   ConversationSummary,
   InferenceRun,
+  PluginsTab,
   SharedConversationDetail,
 } from "@/shared/lib/types";
 import { usePreferencesHandlers } from "@/features/settings/handlers/preferences";
@@ -21,7 +22,8 @@ import {
 import { useConversationCompaction } from "@/features/chat/hooks/useConversationCompaction";
 import { useAgentMap } from "@/features/chat/hooks/useAgentMap";
 import { useConversationPlans } from "@/features/chat/hooks/useConversationPlans";
-import { useProfilePanel } from "@/features/settings/hooks/useProfilePanel";
+import { useSkillLibrary } from "@/features/plugins/hooks/useSkillLibrary";
+import { isPluginsPath, pluginsPath } from "@/features/plugins/lib/routes";
 import { useUserAgents } from "@/features/agents/hooks/useUserAgents";
 import { isAgentsPath } from "@/features/agents/lib/routes";
 import { isArtifactsPath } from "@/features/artifacts/lib/routes";
@@ -333,17 +335,20 @@ export function useChatWorkspace({
   //   "/agents…"        → the Agents pages (gallery, an agent, the builder)
   //   "/workflows/…"    → a workflow's view (its latest run, or one run)
   //   "/artifacts"      → the Artifacts page (every file, across conversations)
-  // conversationId is undefined on "/", "/automations", "/agents…", "/workflows/…"
-  // and "/artifacts".
+  //   "/plugins"        → the Plugins page (Skills, MCP servers, Connectors)
+  // conversationId is undefined on "/", "/automations", "/agents…", "/workflows/…",
+  // "/artifacts" and "/plugins".
   const { conversationId } = useParams();
   const location = useLocation();
   const isAutomationsRoute = isAutomationsPath(location.pathname);
   const isAgentsRoute = isAgentsPath(location.pathname);
   const isWorkflowsRoute = isWorkflowsPath(location.pathname);
   const isArtifactsRoute = isArtifactsPath(location.pathname);
-  // A full page over the chat (Automations, Agents, a workflow or Artifacts):
-  // no conversation surface — the page replaces the chat body.
-  const isPageRoute = isAutomationsRoute || isAgentsRoute || isWorkflowsRoute || isArtifactsRoute;
+  const isPluginsRoute = isPluginsPath(location.pathname);
+  // A full page over the chat (Automations, Agents, a workflow, Artifacts or
+  // Plugins): no conversation surface — the page replaces the chat body.
+  const isPageRoute =
+    isAutomationsRoute || isAgentsRoute || isWorkflowsRoute || isArtifactsRoute || isPluginsRoute;
   // Create toast wrapper for handlers
   const toastWrapper = useCallback(
     (opts: { title: string; description?: string; variant?: string; duration?: number }) => {
@@ -540,8 +545,17 @@ export function useChatWorkspace({
   });
 
   // Declared after `requestPersist`: opening the settings panel writes the
-  // active tab into the persisted UI snapshot.
-  const settingsPanels = useSettingsPanels({ setActiveProfileTab, requestPersist });
+  // active tab into the persisted UI snapshot. Skills, MCP servers and the old
+  // Plugins stub moved to the Plugins page: their tab ids open it instead.
+  const openPluginsPage = useCallback(
+    (tab: PluginsTab) => navigate(pluginsPath(tab)),
+    [navigate],
+  );
+  const settingsPanels = useSettingsPanels({
+    setActiveProfileTab,
+    requestPersist,
+    openPluginsPage,
+  });
   const {
     showUserProfile,
     showShortcutsPanel,
@@ -697,11 +711,12 @@ export function useChatWorkspace({
     persistUIState: requestPersist,
   });
 
-  // Per-(user, agent) skill selection + the user's pool (Phase 2 Skills
-  // feature). useProfilePanel wraps useSkills with the persist-aware mutation
-  // callbacks wired exclusively to the ProfilePanel "Skills" tab. The bridge
-  // endpoints write through to the agents service's per-user filesystem
-  // (which IS the source of truth).
+  // The user's skill library: the pool and the per-(user, agent) assignments.
+  // One instance for the workspace because two pages read it — the Plugins
+  // page's Skills tab (the pool) and an agent's Skills tab (its assignments) —
+  // and a change on one must show on the other. useSkillLibrary wraps useSkills
+  // with the persist-aware pool mutations; the bridge proxies the agents
+  // service's `agent_runtime` rows, which are the source of truth.
   const {
     selections: skillSelections,
     isLoading: isAgentSkillLoading,
@@ -717,7 +732,7 @@ export function useChatWorkspace({
     handleCreateCustomSkill,
     handleRemoveSkillFromPool,
     refreshMySkills,
-  } = useProfilePanel({
+  } = useSkillLibrary({
     userId: workspaceUserId,
     toast: toastWrapper,
     initialPool: myRegistrySkills,
@@ -1675,7 +1690,7 @@ export function useChatWorkspace({
     activeConversationRun,
     pendingRunInterrupts,
     activeHitlInterrupt,
-    // profile/skills
+    // the skill library (Plugins → Skills, an agent's Skills tab)
     skillSelections,
     loadAgentSkills,
     toggleUserAgentSkill,

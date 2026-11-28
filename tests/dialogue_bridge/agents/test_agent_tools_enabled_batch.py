@@ -12,9 +12,10 @@ from __future__ import annotations
 
 import httpx
 import pytest
+import pytest_asyncio
 from sqlalchemy import select
 
-from core.database import AgentTable, UserAgentToolPrefTable, UserTable
+from core.database import AgentTable, UserAgentToolPrefTable, UserMcpServerTable, UserTable
 from engine.agents import tool_prefs as agent_tool_prefs
 from engine.agents import tools as agent_tools_mod
 from engine.agents.tool_prefs import STATE_DISABLED, STATE_ENABLED
@@ -33,8 +34,13 @@ TOOLS = [
 GITHUB = ["github/create_issue", "github/list_issues", "github/search_code"]
 
 
-@pytest.fixture
-def tools_upstream(agents_service, seeded_user, seeded_agent):
+@pytest_asyncio.fixture
+async def tools_upstream(agents_service, seeded_user, seeded_agent, session_factory):
+    # The GitHub server is in the user's Plugins library (plan 39 B3), so its
+    # undeclared tool is listed and switchable.
+    async with session_factory() as session:
+        session.add(UserMcpServerTable(user_id=seeded_user.id, server_id="github"))
+        await session.commit()
     agents_service.on(
         "GET", f"/agents/{seeded_user.id}/{seeded_agent.slug}/tools",
         httpx.Response(200, json={"agentSlug": seeded_agent.slug, "tools": TOOLS}),

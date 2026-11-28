@@ -34,7 +34,7 @@ export function useFillAvailableHeight<T extends HTMLElement>(gap = 24) {
       : document.documentElement.clientHeight;
     const next = Math.round(bottom - el.getBoundingClientRect().top - gap);
     // A floor keeps the editor usable on a short window instead of collapsing
-    // to nothing; below this the panel's own scroll takes over.
+    // to nothing; below this the page's own scroll takes over.
     setHeight(Math.max(next, 320));
   }, [gap]);
 

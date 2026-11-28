@@ -57,6 +57,7 @@ from core.database import (
     UsageDailyGroupTable,
     UsageDailyTable,
     UserAgentToolPrefTable,
+    UserMcpServerTable,
     UserPreferencesTable,
     UserTable,
     WorkflowRunEventTable,
@@ -636,6 +637,8 @@ async def _step_user(user_id: str, deletion_id: str, counts: dict[str, Any]) -> 
         for table, column in (
             (UserPreferencesTable, UserPreferencesTable.user_id),
             (UserAgentToolPrefTable, UserAgentToolPrefTable.user_id),
+            # The MCP servers installed on the Plugins page (plan 39 B3).
+            (UserMcpServerTable, UserMcpServerTable.user_id),
             (ScheduledTaskTable, ScheduledTaskTable.user_id),
             # Mirrored background tasks (plan 41) go with their conversations;
             # this catches any written after that step ran.

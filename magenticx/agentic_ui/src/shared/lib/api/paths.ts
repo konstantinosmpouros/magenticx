@@ -20,6 +20,8 @@ export const VOICE_BASE_PATH = `${API_BASE_PATH}/voice`;
 export const SHARED_CONVERSATIONS_BASE_PATH = `${API_BASE_PATH}/shared-conversations`;
 export const SEARCH_BASE_PATH = `${API_BASE_PATH}/search`;
 export const SKILLS_BASE_PATH = `${API_BASE_PATH}/skills`;
+// The Plugins page (plan 39): per-user MCP server installs.
+export const PLUGINS_BASE_PATH = `${API_BASE_PATH}/plugins`;
 export const MEMORIES_BASE_PATH = `${API_BASE_PATH}/memories`;
 export const SCHEDULED_TASKS_BASE_PATH = `${API_BASE_PATH}/scheduled-tasks`;
 export const USAGE_BASE_PATH = `${API_BASE_PATH}/usage`;

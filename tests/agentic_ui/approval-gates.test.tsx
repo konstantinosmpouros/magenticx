@@ -44,7 +44,7 @@ describe("the agent page's rows", () => {
   const row = (over: Partial<AgentToolRow> & { key: string }): AgentToolRow => ({
     name: over.key, description: "", category: "read", kind: "builtin", group: "Filesystem",
     declared: true, available: true, unavailableReason: null, enabled: true, approval: false,
-    approvalLocked: false, ...over,
+    approvalLocked: false, serverInstalled: null, ...over,
   });
 
   it("lists only tools that are on, and marks helpers and execute", () => {

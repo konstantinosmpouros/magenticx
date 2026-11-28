@@ -1,6 +1,6 @@
 import { useOutletContext } from "react-router-dom";
 
-import type { Agent, UserSkill } from "@/shared/lib/types";
+import type { Agent, AgentSkillAssignments, PluginsTab, UserSkill } from "@/shared/lib/types";
 import type { UserAgentsHandlers } from "@/features/agents/hooks/useUserAgents";
 
 /**
@@ -14,8 +14,15 @@ export type AgentsPageContext = {
   userId: string | null;
   /** The shared catalog: platform agents and the user's own, each with `kind`. */
   agents: Agent[];
-  /** The user's skill pool, for the builder's Skills section. */
+  /** The user's skill pool, for the builder's Skills section and an agent's Skills tab. */
   mySkills: UserSkill[];
+  /** Which pool skills each agent uses — an agent's Skills tab (the shell's skill library). */
+  skills: AgentSkillAssignments;
+  /**
+   * The Plugins page's URL on a tab — where an agent's Skills and Tools tabs
+   * send you to install more. Handed in so this feature does not import another.
+   */
+  pluginsPath: (tab: PluginsTab) => string;
   userAgents: UserAgentsHandlers;
   /** Re-pull the catalog — used when a linked agent id is not in it (yet). */
   refreshCatalog: () => Promise<void>;

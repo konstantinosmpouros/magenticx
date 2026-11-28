@@ -1230,6 +1230,33 @@ class UserAgentToolPrefTable(Base):
     )
 
 
+class UserMcpServerTable(Base):
+    """One MCP server a user installed into their library (plan 39 B3, the Plugins page).
+
+    The platform's gateway runs a fixed set of servers for everyone; this table
+    says which of them each user *wants*. The bridge filters on it: an agent's
+    tool rows and the run's ``tool_config.enabled`` drop the tools of a server
+    the user has not installed — unless the agent itself declares the tool, which
+    always loads (Q6). The agents service is never told; it only ever sees the
+    already-filtered run config.
+
+    One row per installed server, keyed by ``(user_id, server_id)``: installing
+    is an idempotent upsert, uninstalling a real delete. The per-tool choices in
+    ``user_agent_tool_prefs`` are left alone on uninstall, so they come back on
+    reinstall. ``server_id`` is the agents service's server id — the part of a
+    tool key before ``/`` (``tavily``, ``arxiv``).
+
+    Migration 0055 installed every server the gateway ran then for every
+    existing user, so the upgrade took nothing away; new users start with none.
+    """
+
+    __tablename__ = "user_mcp_servers"
+    __table_args__ = (PrimaryKeyConstraint("user_id", "server_id", name="pk_user_mcp_servers"),)
+
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    server_id = Column(String(64), nullable=False)
+    installed_at = Column(DateTime, server_default=func.now(), nullable=False)
+
 
 class MessageEmbeddingTable(Base):
     """One semantic embedding per message (pgvector), used to find the most

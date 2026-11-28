@@ -18,6 +18,7 @@ from core.error_handling import upstream_error_handler
 from schema import AgentModelResponse
 from engine.agents.service_urls import AGENTS_SERVICE_URL
 from engine.agents.catalog import get_usable_agent
+from engine.agents.mcp_servers import filter_tool_rows, installed_server_ids
 
 logger = get_logger(__name__)
 
@@ -66,7 +67,9 @@ async def fetch_agent_tools(
     exist* β€” the manifest, the MCP catalogue, whether the agent declared each one
     β€” because only it can see them. The user's on/off choices come from
     ``chat_db`` and are overlaid here, so a slow agents service can no longer
-    make a user's settings look reset.
+    make a user's settings look reset. The tools of an MCP server the user has
+    not installed are left out unless the agent declares them (plan 39 B3, Q6;
+    see ``_fetch_tool_manifest``).
 
     ``agent_id`` is the catalog id from the UI, resolved here to the slug the
     agents registry and the override rows both key on.
@@ -82,7 +85,13 @@ async def fetch_agent_tools(
 
 async def _fetch_tool_manifest(db: AsyncSession, user_id: str, slug: str) -> dict[str, Any]:
     """The agents service's tool rows for this (user, agent), before any of the
-    user's choices are applied, so each row's ``approval`` is the baseline."""
+    user's per-tool choices are applied, so each row's ``approval`` is the baseline.
+
+    Already narrowed to what the user may see (plan 39 B3): an undeclared MCP
+    tool of a server not in their Plugins library is dropped here, so every
+    reader and every writer — the single and batch routes alike — treats it as
+    an unknown tool (404). Each row carries ``serverInstalled``.
+    """
     timeout = settings.http.agents_timeout
     upstream_headers = internal_service_headers(get_context().get("request_id"))
     url = _agent_tools_url(user_id, slug)
@@ -119,6 +128,7 @@ async def _fetch_tool_manifest(db: AsyncSession, user_id: str, slug: str) -> dic
             public_detail="Agent tools returned an unexpected response.",
             upstream_service="agents", operation="agent_tools_fetch",
         )
+    payload["tools"] = filter_tool_rows(payload.get("tools") or [], await installed_server_ids(db, user_id))
     return payload
 
 

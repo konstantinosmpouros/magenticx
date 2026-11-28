@@ -7,9 +7,10 @@ from core.security.internal_trust import require_internal_caller
 from core.settings import settings
 from harness.abstractions.user_agents import agent_model_options
 from harness.tools.builtins import builtin_tool_catalog
-from schema import AgentManifest, AgentModelOption, BuiltinToolInfo, ToolManifest
+from schema import AgentManifest, AgentModelOption, BuiltinToolInfo, McpServersResponse, ToolManifest
 from utils import MCPToolsClientError, get_cached_tool_manifests, list_mcp_tools
 from utils.agents import AGENT_REGISTRY
+from utils.mcp_servers import list_mcp_servers
 
 logger = get_logger(__name__)
 
@@ -69,6 +70,19 @@ async def get_available_tools() -> List[ToolManifest]:
     manifests = get_cached_tool_manifests()
     logger.info("tools_cache_filled", "Refreshed tool catalog", count=len(manifests))
     return manifests
+
+
+@router.get(
+    "/mcp/servers",
+    response_model=McpServersResponse,
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(require_internal_caller)],
+)
+async def get_mcp_servers() -> McpServersResponse:
+    """The MCP servers the gateway offers, each with its tools — the Plugins page's
+    catalog (plan 39 B). A gateway that cannot be read is ``available: false``
+    with 200, never an error: the page shows it as a state."""
+    return await list_mcp_servers()
 
 
 @router.get(

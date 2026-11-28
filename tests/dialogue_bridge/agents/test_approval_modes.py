@@ -11,7 +11,7 @@ Pinned here:
 * **the last mode** routes (the new-chat composer), kept out of the full-replace
   preferences save so a Settings save never resets it;
 * **an "Ask first" change** reaches the agent's *running* conversations only;
-* the migration is the single head.
+* the migration sits in a single-head chain.
 """
 from __future__ import annotations
 
@@ -217,7 +217,9 @@ async def test_a_gate_change_is_published_to_the_agents_running_conversations_on
 # ---------------------------------------------------------------------------
 # The migration
 # ---------------------------------------------------------------------------
-def test_the_approval_mode_migration_is_the_single_head():
+def test_the_approval_mode_migration_sits_in_a_single_head_chain():
+    """One head, with 0054 in the chain on top of 0053. Later migrations go on
+    top: the head is not pinned."""
     revisions: dict[str, str | None] = {}
     for path in VERSIONS.glob("*.py"):
         text = path.read_text(encoding="utf-8")
@@ -226,5 +228,10 @@ def test_the_approval_mode_migration_is_the_single_head():
         revisions[revision] = down.group(1) if down else None
     parents = {down for down in revisions.values() if down}
     heads = [rev for rev in revisions if rev not in parents]
-    assert heads == ["0054_approval_modes"]
+    assert len(heads) == 1, f"the migration chain forks: {heads}"
+    chain, current = [], heads[0]
+    while current:
+        chain.append(current)
+        current = revisions[current]
+    assert "0054_approval_modes" in chain
     assert revisions["0054_approval_modes"] == "0053_queued_messages_list"

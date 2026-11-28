@@ -8,6 +8,14 @@ on the shared building blocks in ``base``. Re-exported so callers keep the
 stable ``from schema import ...`` import surface regardless of which module
 a DTO lives in.
 """
+from schema.agents.mcp_servers import (
+    MCP_SERVER_ID_PATTERN,
+    McpCatalog,
+    McpCatalogServer,
+    McpServerOut,
+    McpServerToolOut,
+    McpServersResponse,
+)
 from schema.agents.tools import (
     AgentModelResponse,
     AgentToolRow,
@@ -307,6 +315,12 @@ __all__ = [
     "AgentPublic",
     "AgentToolRow",
     "AgentToolsResponse",
+    "MCP_SERVER_ID_PATTERN",
+    "McpCatalog",
+    "McpCatalogServer",
+    "McpServerOut",
+    "McpServerToolOut",
+    "McpServersResponse",
     "AgentModelResponse",
     "BuiltinToolInfo",
     "AttachmentIn",

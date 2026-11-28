@@ -1,9 +1,18 @@
 import { useCallback, useState } from "react";
 
+import { pluginsTabForSettingsTab } from "@/features/settings/lib/settingsTabs";
+import type { PluginsTab } from "@/shared/lib/types";
+
 type UseSettingsPanelsOptions = {
   /** Store setter — the active tab is persisted, so it lives outside this hook. */
   setActiveProfileTab: (tab: string) => void;
   requestPersist: () => void;
+  /**
+   * Open the Plugins page on a tab. Skills, MCP servers and the Plugins stub
+   * left Settings for that page (plan 39); opening Settings on one of their old
+   * ids goes there instead. The shell owns routing, so it hands this in.
+   */
+  openPluginsPage: (tab: PluginsTab) => void;
 };
 
 /**
@@ -20,6 +29,7 @@ type UseSettingsPanelsOptions = {
 export function useSettingsPanels({
   setActiveProfileTab,
   requestPersist,
+  openPluginsPage,
 }: UseSettingsPanelsOptions) {
   const [showUserProfile, setShowUserProfile] = useState(false);
   // The small "Edit profile" dialog opened from the sidebar profile menu —
@@ -32,11 +42,19 @@ export function useSettingsPanels({
 
   const openProfilePanel = useCallback(
     (tab: string = "general") => {
+      // A tab that moved to the Plugins page opens that page, not an empty
+      // Settings panel on General.
+      const pluginsTab = pluginsTabForSettingsTab(tab);
+      if (pluginsTab) {
+        setShowUserProfile(false);
+        openPluginsPage(pluginsTab);
+        return;
+      }
       setActiveProfileTab(tab);
       setShowUserProfile(true);
       requestPersist();
     },
-    [requestPersist, setActiveProfileTab],
+    [requestPersist, setActiveProfileTab, openPluginsPage],
   );
 
   const closeProfilePanel = useCallback(() => setShowUserProfile(false), []);

@@ -2,6 +2,7 @@ from router.account.auth import router as auth_router
 from router.agents.catalog import router as catalog_router
 from router.agents.user_agents import router as user_agents_router
 from router.agents.tools import router as agent_tools_router
+from router.agents.mcp_servers import router as mcp_servers_router
 from router.inference.runs import router as inference_router
 from router.account.preferences import router as preferences_router
 from router.conversations.conversations import router as conversations_router
@@ -46,6 +47,7 @@ __all__ = [
     "inference_router",
     "internal_conversations_router",
     "internal_memory_router",
+    "mcp_servers_router",
     "memories_router",
     "messages_router",
     "preferences_router",

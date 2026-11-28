@@ -414,3 +414,25 @@ export const normalizeBulletMarkdown = (text: string): string =>
       return `${indent}- ${line.slice(bulletMatch[0].length)}`;
     })
     .join("\n");
+
+/** How long a tool's one-line summary may run (an agent's Tools tab, a Plugins server card). */
+const SUMMARY_MAX = 140;
+
+/**
+ * A tool's description cut to something a person scans: its first sentence,
+ * or the first ~140 characters at a word boundary. The stored text is the
+ * model's prompt — an MCP server's can run to hundreds of words — so the row
+ * shows the summary and offers the rest on request.
+ */
+export const summarizeDescription = (text: string): { summary: string; truncated: boolean } => {
+  const flat = text.replace(/\s+/g, " ").trim();
+  if (!flat) return { summary: "", truncated: false };
+  const sentence = flat.match(/^.+?[.!?](?=\s|$)/)?.[0];
+  if (sentence && sentence.length <= SUMMARY_MAX) {
+    return { summary: sentence, truncated: sentence.length < flat.length };
+  }
+  if (flat.length <= SUMMARY_MAX) return { summary: flat, truncated: false };
+  const cut = flat.slice(0, SUMMARY_MAX);
+  const space = cut.lastIndexOf(" ");
+  return { summary: `${(space > 80 ? cut.slice(0, space) : cut).replace(/[,;:]$/, "")}…`, truncated: true };
+};

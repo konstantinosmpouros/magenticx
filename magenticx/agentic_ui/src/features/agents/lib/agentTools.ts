@@ -1,4 +1,4 @@
-import type { AgentToolRow, ToolCategory } from "@/shared/lib/types";
+import type { AgentToolRow } from "@/shared/lib/types";
 
 /**
  * Grouping, filtering and tallying for an agent's Tools list: whether the agent
@@ -80,15 +80,6 @@ export const groupTools = (
   return groups;
 };
 
-/** What each tool category is called on a row (Tools and Approvals tabs). */
-export const TOOL_CATEGORY_LABELS: Record<ToolCategory, string> = {
-  read: "Read",
-  change: "Change",
-  destructive: "Destructive",
-  execute: "Runs code",
-  ux: "Helper",
-};
-
 /** One entry of the Tools tab's source rail: an MCP server, or every built-in. */
 export type ToolSource = {
   /** `BUILT_IN_SOURCE` for the built-ins, else the MCP server id. */
@@ -128,27 +119,6 @@ export const toolSources = (rows: AgentToolRow[]): ToolSource[] => {
       .map(([id, list]) => entry(id, id, false, list)),
     ...(builtins.length ? [entry(BUILT_IN_SOURCE, "Built-in", true, builtins)] : []),
   ];
-};
-
-const SUMMARY_MAX = 140;
-
-/**
- * A tool's description cut to something a person scans: its first sentence,
- * or the first ~140 characters at a word boundary. The stored text is the
- * model's prompt — an MCP server's can run to hundreds of words — so the row
- * shows the summary and offers the rest on request.
- */
-export const summarizeDescription = (text: string): { summary: string; truncated: boolean } => {
-  const flat = text.replace(/\s+/g, " ").trim();
-  if (!flat) return { summary: "", truncated: false };
-  const sentence = flat.match(/^.+?[.!?](?=\s|$)/)?.[0];
-  if (sentence && sentence.length <= SUMMARY_MAX) {
-    return { summary: sentence, truncated: sentence.length < flat.length };
-  }
-  if (flat.length <= SUMMARY_MAX) return { summary: flat, truncated: false };
-  const cut = flat.slice(0, SUMMARY_MAX);
-  const space = cut.lastIndexOf(" ");
-  return { summary: `${(space > 80 ? cut.slice(0, space) : cut).replace(/[,;:]$/, "")}…`, truncated: true };
 };
 
 /** Overall tally for the section header, over the unfiltered set. */

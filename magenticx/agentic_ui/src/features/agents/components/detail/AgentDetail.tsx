@@ -23,7 +23,8 @@ import { SoftPanel } from "@/features/settings/components/profile_parts/shared";
  * section of one agent.
  *
  * Tools lists whether the agent may use each tool (ToolList; prebuilt tools are
- * locked on). Approvals is the "Ask first" table (ApprovalsTable, plan 39): only
+ * locked on). Skills is which installed skills it uses (AgentSkills, plan 39).
+ * Approvals is the "Ask first" table (ApprovalsTable, plan 39): only
  * the tools that are on, each with what happens under your current mode.
  */
 
@@ -57,9 +58,12 @@ export function AgentDetail({
   onSectionChange,
   notice,
   summary = null,
+  skills = null,
+  skillCount = null,
   memory = null,
   history = null,
   versionLabel = null,
+  pluginsHref,
 }: {
   agent: Agent;
   mine: boolean;
@@ -86,6 +90,10 @@ export function AgentDetail({
   notice?: string | null;
   /** A custom agent's model and counts, when the list summary has them. */
   summary?: CustomAgentSummary | null;
+  /** The Skills section's body (the page owns its data); deep agents only. */
+  skills?: ReactNode;
+  /** How many installed skills this agent uses, for the tab's count; null until known. */
+  skillCount?: number | null;
   /** The Memory section's body (the page owns its data); deep agents only. */
   memory?: ReactNode;
   /** The History section's body (the page owns its data); your own agents only. */
@@ -96,6 +104,8 @@ export function AgentDetail({
    * version is always 1.0.0, which reads as if no save had ever happened.
    */
   versionLabel?: string | null;
+  /** Plugins → MCP servers, linked from the Tools tab ("Install more servers"). */
+  pluginsHref?: string;
 }) {
   const reduceMotion = useReducedMotion();
   const models = useModelOptions();
@@ -107,6 +117,8 @@ export function AgentDetail({
   const tabs: SectionTab<DetailSection>[] = [
     { id: "overview", label: "Overview" },
     { id: "tools", label: "Tools", count: enabledCount },
+    // Which installed skills it uses — a deep-agent concept, like its tools.
+    ...(configurable ? [{ id: "skills" as const, label: "Skills", count: skillCount }] : []),
     { id: "approvals", label: "Approvals", count: gatedCount },
     // What it remembers about the user — a deep-agent concept, like its tools.
     ...(configurable ? [{ id: "memory" as const, label: "Memory" }] : []),
@@ -169,7 +181,8 @@ export function AgentDetail({
               togglingKey={togglingKey}
               onToggle={onToggleTool}
               onSetAll={onSetToolsEnabled}
-              emptyHint="Connect an MCP server, or give this agent tools when you edit it."
+              emptyHint="Install an MCP server in Plugins, or give this agent tools when you edit it."
+              pluginsHref={pluginsHref}
             />
           ) : null}
 
@@ -239,6 +252,8 @@ export function AgentDetail({
               )}
             </div>
           ) : null}
+
+          {section === "skills" && configurable ? skills : null}
 
           {section === "memory" && configurable ? memory : null}
 
