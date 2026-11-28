@@ -13,7 +13,7 @@ import {
 
 import { cn } from "@/shared/lib/utils";
 import { mapIcon } from "@/shared/lib/consts";
-import { ToggleSwitch } from "@/features/settings/components/profile_parts/shared";
+import { ToggleSwitch } from "@/shared/ui/surfaces";
 import type { AgentDraftFile, AgentDraftSubAgent } from "@/shared/lib/types";
 import {
   FILE_EXTENSIONS,

@@ -3,7 +3,7 @@ import { ArrowDownToLine, Clock, FileText, FolderArchive, Loader2, type LucideIc
 import { cn } from "@/shared/lib/utils";
 import { useDataExport } from "@/features/settings/hooks/useDataExport";
 import { describeCooldownWindow, formatAvailableAt } from "@/features/settings/lib/exportCooldown";
-import { InfoCard, SoftPanel } from "./shared";
+import { InfoCard, SoftPanel } from "@/shared/ui/surfaces";
 
 // Data controls → "Export data" (plan 27).
 //

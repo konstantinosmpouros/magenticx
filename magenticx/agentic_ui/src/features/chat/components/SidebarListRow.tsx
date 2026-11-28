@@ -1,9 +1,9 @@
 import * as React from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
 
 import { cn } from "@/shared/lib/utils";
 import { SidebarMenuButton, SidebarMenuItem } from "@/shared/ui/sidebar";
-import { ROW_SPRING, SIDEBAR_ROW_LAYOUT_ID } from "@/features/chat/lib/sidebarMotion";
+import { SelectedIndicator } from "@/shared/ui/selected-indicator";
 
 /**
  * The row primitives of the main sidebar's lists (Workflows, Pinned, Chats),
@@ -13,15 +13,14 @@ import { ROW_SPRING, SIDEBAR_ROW_LAYOUT_ID } from "@/features/chat/lib/sidebarMo
 
 // List rows are motion <li>s: they fade in with a short stagger (also when the
 // rail opens and the list mounts), slide to their new place when the list
-// reorders (a pin, a new chat on top), and the selected row's highlight glides
-// from row to row.
+// reorders (a pin, a new chat on top); the selected row's highlight appears in
+// place.
 export const MotionMenuItem = motion.create(SidebarMenuItem);
 
 /**
  * The one row of the sidebar's lists (Workflows, Pinned, Chats): the same
  * chrome, hover/press/focus surfaces, nudge-on-hover title, and the selected
- * row's highlight. The highlight shares one layoutId across every list, so it
- * glides between a chat and a workflow exactly as it does between two chats.
+ * row's highlight, which appears in place on the selected row (SelectedIndicator).
  *
  * `reserveActionSpace` keeps a row with no actions menu (a workflow) aligned
  * with the rows that have one: SidebarMenuButton pads itself (pr-8) only when
@@ -34,14 +33,13 @@ export const SidebarListRow = React.forwardRef<
     reserveActionSpace?: boolean;
   }
 >(({ isActive, reserveActionSpace = false, className, children, ...props }, ref) => {
-  const reduceMotion = useReducedMotion();
   return (
     <SidebarMenuButton
       ref={ref}
       size="lg"
       isActive={isActive}
-      // Overflow stays visible so the gliding highlight is not clipped while
-      // it moves in; titles sit above it (z-[1]) in every row it passes.
+      // Overflow stays visible so the highlight's ring is not clipped; titles
+      // sit above it (z-[1]).
       className={cn(
         "group/row relative !h-auto min-h-[2rem] items-center !overflow-visible rounded-xl bg-transparent px-2.5 py-1 text-left text-muted-foreground shadow-none transition-colors duration-150 supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))] supports-[hover:hover]:hover:text-foreground active:bg-[hsl(var(--hover-surface-strong))] focus-visible:bg-[hsl(var(--hover-surface))] focus-visible:text-foreground focus-visible:ring-2 data-[active=true]:font-medium data-[active=true]:text-foreground",
         reserveActionSpace && "pr-8",
@@ -50,22 +48,14 @@ export const SidebarListRow = React.forwardRef<
       {...props}
     >
       {isActive && (
-        // The selected row's highlight, shared across rows (and sections), so it
-        // glides to the newly selected row; a short bar of the brand gradient
-        // marks it.
-        <motion.span
-          layoutId={SIDEBAR_ROW_LAYOUT_ID}
-          data-layout-id={SIDEBAR_ROW_LAYOUT_ID}
-          aria-hidden
-          data-indicator="row"
-          className="absolute inset-0 z-0 rounded-xl bg-[hsl(var(--hover-surface))]"
-          transition={reduceMotion ? { duration: 0 } : ROW_SPRING}
-        >
+        // The selected row's highlight, in place; a short bar of the brand
+        // gradient marks it.
+        <SelectedIndicator className="absolute inset-0 z-0 rounded-xl bg-[hsl(var(--hover-surface))]" data-indicator="row">
           <span
             className="absolute left-[3px] top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-full"
             style={{ background: "var(--gradient-primary)" }}
           />
-        </motion.span>
+        </SelectedIndicator>
       )}
       {children}
     </SidebarMenuButton>

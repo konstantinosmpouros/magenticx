@@ -30,7 +30,7 @@ import SecurityTab from "./profile_parts/SecurityTab";
 import DataControlsTab from "./profile_parts/DataControlsTab";
 import UsageTab from "./profile_parts/UsageTab";
 import { PanelHeaderAction } from "./PanelHeaderAction";
-import ComingSoon from "./profile_parts/ComingSoon";
+import ComingSoon from "@/shared/ui/coming-soon";
 import CustomInstructionsDialog from "./profile_parts/CustomInstructionsDialog";
 import { useUsageSummary } from "@/features/settings/hooks/useUsageSummary";
 

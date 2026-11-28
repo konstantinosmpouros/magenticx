@@ -2,7 +2,7 @@ import { CloudOff, Plug, RotateCw } from "lucide-react";
 
 import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/skeleton";
-import { SoftPanel } from "@/features/settings/components/profile_parts/shared";
+import { SoftPanel } from "@/shared/ui/surfaces";
 
 /**
  * The MCP servers tab's non-list states: the first load (skeleton cards in the

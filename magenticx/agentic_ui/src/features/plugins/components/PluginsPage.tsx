@@ -5,7 +5,7 @@ import { Cable } from "lucide-react";
 import { ScrollArea } from "@/shared/ui/scroll-area";
 import { SidebarTrigger } from "@/shared/ui/sidebar";
 import type { PluginsTab } from "@/shared/lib/types";
-import ComingSoon from "@/features/settings/components/profile_parts/ComingSoon";
+import ComingSoon from "@/shared/ui/coming-soon";
 import { PLUGINS_PANEL_ID, PLUGINS_TAB_ITEMS, pluginsTabId } from "@/features/plugins/lib/tabs";
 import { PluginsTabs } from "./plugins_parts/PluginsTabs";
 import SkillsTab from "./SkillsTab";

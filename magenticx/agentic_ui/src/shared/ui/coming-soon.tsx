@@ -2,7 +2,7 @@ import type { ComponentType } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { Hourglass, type LucideProps } from "lucide-react";
 
-import { SoftPanel } from "./shared";
+import { SoftPanel } from "./surfaces";
 
 /**
  * ComingSoon — the "not implemented yet" settings surface.

@@ -24,7 +24,7 @@ import {
 } from "@/shared/lib/consts";
 import { generateReadAloudPreviewAudio } from "@/shared/lib/api";
 import type { UserPreferences, UserProfile } from "@/shared/lib/types";
-import { InfoCard, SoftPanel } from "./shared";
+import { InfoCard, SoftPanel } from "@/shared/ui/surfaces";
 import { VoiceGenderIcon } from "./icons";
 
 /**

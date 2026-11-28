@@ -8,7 +8,7 @@ import {
   type ShortcutCategory,
   type ShortcutPlatform,
 } from "@/shared/lib/shortcuts";
-import { InfoCard, SoftPanel } from "./shared";
+import { InfoCard, SoftPanel } from "@/shared/ui/surfaces";
 
 export default function ShortcutsTab() {
   const [shortcutPlatform, setShortcutPlatform] = useState<ShortcutPlatform>(() =>

@@ -18,7 +18,7 @@ import {
   timePerAnswer,
   engineLabel,
 } from "@/features/settings/lib/usageMetrics";
-import { SoftPanel } from "../shared";
+import { SoftPanel } from "@/shared/ui/surfaces";
 import {
   AgentKindBadge,
   RangeSelect,

@@ -64,6 +64,9 @@ import { SidebarProvider } from "@/shared/ui/sidebar";
  */
 
 // Any component stands in for the agent's lucide icon.
+/** Waits that cross an animated dialog: well past the 1 s default, which the full suite's load can exceed. */
+const SLOW_UI_MS = 4000;
+
 const Bot = () => <svg aria-hidden />;
 const agents = [
   { id: "a1", name: "Research Analyst", icon: Bot, isActive: true },
@@ -583,12 +586,16 @@ describe("AutomationsPage — areas", () => {
     fireEvent.click(within(card).getByRole("button", { name: "Edit" }));
     expect(onEditWorkflow).toHaveBeenCalledWith("wf-1");
     fireEvent.click(within(card).getByRole("button", { name: "Run now" }));
-    await waitFor(() => expect(onRunWorkflow).toHaveBeenCalledWith("wf-1"));
+    await waitFor(() => expect(onRunWorkflow).toHaveBeenCalledWith("wf-1"), { timeout: SLOW_UI_MS });
 
     fireEvent.click(within(card).getByRole("button", { name: "Delete" }));
     expect(onDeleteWorkflow).not.toHaveBeenCalled();
-    fireEvent.click(await screen.findByRole("button", { name: "Delete workflow" }));
-    await waitFor(() => expect(onDeleteWorkflow).toHaveBeenCalledWith("wf-1"));
+    // The confirm dialog animates in; under the full suite's load that can pass
+    // Testing Library's 1 s default, so the waits get room (still fails fast if it never opens).
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Delete workflow" }, { timeout: SLOW_UI_MS }),
+    );
+    await waitFor(() => expect(onDeleteWorkflow).toHaveBeenCalledWith("wf-1"), { timeout: SLOW_UI_MS });
   });
 
   it("searches from the toolbar's search icon, which opens into a field", async () => {

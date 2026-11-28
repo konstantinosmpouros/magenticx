@@ -1,5 +1,5 @@
 /**
- * A segmented control whose selection pill glides between options — the
+ * A segmented control whose selection pill appears in place on the chosen option — the
  * schedule editors' kind and unit pickers (Automations → Schedules, the
  * workflow builder's schedule trigger).
  *
@@ -8,9 +8,9 @@
  * arrow-free Tab order and Space/Enter activation of native buttons apply.
  */
 import * as React from "react";
-import { motion, useReducedMotion } from "framer-motion";
 
 import { cn } from "@/shared/lib/utils";
+import { SelectedIndicator } from "@/shared/ui/selected-indicator";
 
 export function Segmented<T extends string>({
   value,
@@ -28,8 +28,6 @@ export function Segmented<T extends string>({
   /** A DOM id for the group, so an issue can focus it. */
   idPrefix?: string;
 }) {
-  const id = React.useId();
-  const reduceMotion = useReducedMotion();
   return (
     <div
       id={idPrefix}
@@ -56,15 +54,7 @@ export function Segmented<T extends string>({
             )}
           >
             {active ? (
-              <motion.span
-                layoutId={`seg-${id}`}
-                transition={
-                  reduceMotion
-                    ? { duration: 0 }
-                    : { type: "spring", stiffness: 520, damping: 42, mass: 0.8 }
-                }
-                className="absolute inset-0 rounded-lg bg-card shadow-[0_1px_3px_hsl(var(--foreground)/0.12)] ring-1 ring-border/60"
-              />
+              <SelectedIndicator className="absolute inset-0 rounded-lg bg-card shadow-[0_1px_3px_hsl(var(--foreground)/0.12)] ring-1 ring-border/60" />
             ) : null}
             {opt.icon ? (
               <span className={cn("relative max-[420px]:hidden", active && "text-primary")}>

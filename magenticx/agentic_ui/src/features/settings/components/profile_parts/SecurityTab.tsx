@@ -6,7 +6,7 @@ import { revokeAllSessions } from "@/shared/lib/api";
 import { toastError } from "@/shared/lib/toast";
 import { useToast } from "@/shared/hooks/use-toast";
 
-import { DangerButton, InfoCard, SoftPanel } from "./shared";
+import { DangerButton, InfoCard, SoftPanel } from "@/shared/ui/surfaces";
 
 /**
  * SecurityTab — "Security and login": per-device sign-out, revoke-everywhere,

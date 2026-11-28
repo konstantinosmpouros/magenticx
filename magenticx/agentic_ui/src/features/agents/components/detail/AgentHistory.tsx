@@ -15,7 +15,7 @@ import {
   versionSummary,
 } from "@/features/agents/lib/agentHistory";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/features/agents/lib/styles";
-import { SoftPanel } from "@/features/settings/components/profile_parts/shared";
+import { SoftPanel } from "@/shared/ui/surfaces";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { formatVersionTime, layoutVersionGraph, railWidth } from "@/shared/lib/versionHistory";
 import { VersionGraphRail } from "@/shared/ui/version-graph-rail";

@@ -16,11 +16,6 @@ vi.mock("@/features/chat/lib/sidebarMotion", async (importOriginal) => {
 });
 
 import ChatSidebar from "@/features/chat/components/ChatSidebar";
-import {
-  PAGE_GLIDE,
-  SIDEBAR_PAGE_LAYOUT_ID,
-  SIDEBAR_ROW_LAYOUT_ID,
-} from "@/features/chat/lib/sidebarMotion";
 import type { Agent, ConversationSummary, Workflow } from "@/shared/lib/types";
 import { SidebarProvider } from "@/shared/ui/sidebar";
 import { TooltipProvider } from "@/shared/ui/tooltip";
@@ -181,7 +176,7 @@ describe("sidebar sections expand alike", () => {
     expect(screen.getByRole("button", { name: "Workflows" })).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("keeps the open page's highlight apart from the selected row's", () => {
+  it("marks the open page and the selected row each in place, apart", () => {
     renderSidebar({
       workflows: [workflow("wf-1", "Deploy")],
       activeWorkflowId: "wf-1",
@@ -192,12 +187,8 @@ describe("sidebar sections expand alike", () => {
     const row = document.querySelector<HTMLElement>('[data-indicator="row"]');
     expect(page).not.toBeNull();
     expect(row).not.toBeNull();
-    expect(SIDEBAR_PAGE_LAYOUT_ID).not.toBe(SIDEBAR_ROW_LAYOUT_ID);
-    expect(page!.dataset.layoutId).toBe(SIDEBAR_PAGE_LAYOUT_ID);
-    expect(row!.dataset.layoutId).toBe(SIDEBAR_ROW_LAYOUT_ID);
-    // A short ease-out glide: no spring, so no bounce or overshoot.
-    expect(PAGE_GLIDE.type).toBe("tween");
-    expect(PAGE_GLIDE.duration).toBeGreaterThanOrEqual(0.18);
-    expect(PAGE_GLIDE.duration).toBeLessThanOrEqual(0.22);
+    // Each sits inside its own entry — nothing shared that could slide between them.
+    expect(page).not.toBe(row);
+    expect(page!.closest("button")).not.toBe(row!.closest("button"));
   });
 });

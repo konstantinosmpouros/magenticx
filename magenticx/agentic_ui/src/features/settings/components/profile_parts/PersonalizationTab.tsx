@@ -14,7 +14,8 @@ import {
 import { PERSONALITY_PRESETS, type PersonalityId } from "@/shared/lib/consts";
 import { cn, normalizeCustomInstructions, normalizePersonality } from "@/shared/lib/utils";
 import type { UserPreferences } from "@/shared/lib/types";
-import { InfoCard, PrefToggleRow, SoftPanel } from "./shared";
+import { PrefToggleRow } from "./shared";
+import { InfoCard, SoftPanel } from "@/shared/ui/surfaces";
 
 /**
  * PersonalizationTab — how agents adapt to the user, mirroring ChatGPT's

@@ -5,7 +5,7 @@ import { ChevronDown, FileStack, Lock, RotateCw } from "lucide-react";
 import { Button } from "@/shared/ui/button";
 import { cn } from "@/shared/lib/utils";
 import type { PlatformSkillsState } from "@/shared/hooks/usePlatformSkills";
-import { InfoCard, SoftPanel } from "@/features/settings/components/profile_parts/shared";
+import { InfoCard, SoftPanel } from "@/shared/ui/surfaces";
 import SkillFilesViewer from "./SkillFilesViewer";
 import SkillProvenance from "./SkillProvenance";
 

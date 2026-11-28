@@ -3,7 +3,7 @@ import { AppWindow, Archive, ExternalLink, MoonStar, Sparkles } from "lucide-rea
 
 import type { ConversationSummary, HelpCard, ToolWithStatus } from "@/shared/lib/types";
 import { themeFor } from "@/styles/theme/themes";
-import { InfoCard, SoftPanel } from "./shared";
+import { InfoCard, SoftPanel } from "@/shared/ui/surfaces";
 
 const HELP_CARDS: HelpCard[] = [
   {

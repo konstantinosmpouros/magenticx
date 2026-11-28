@@ -27,7 +27,7 @@ import type {
 } from "@/shared/lib/types";
 import { usePlatformSkills } from "@/shared/hooks/usePlatformSkills";
 import { useCatalogueSearch } from "@/features/plugins/hooks/useCatalogueSearch";
-import { InfoCard, SoftPanel } from "@/features/settings/components/profile_parts/shared";
+import { InfoCard, SoftPanel } from "@/shared/ui/surfaces";
 import PlatformSkillsView from "./skills_parts/PlatformSkillsView";
 import SkillBuilder from "./skills_parts/SkillBuilder";
 import SkillFilesViewer from "./skills_parts/SkillFilesViewer";

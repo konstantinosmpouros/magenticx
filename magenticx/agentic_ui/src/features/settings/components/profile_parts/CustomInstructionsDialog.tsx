@@ -6,7 +6,7 @@ import { PremiumModalShell } from "@/shared/ui/premium-modal-shell";
 import { CUSTOM_INSTRUCTIONS_LIMITS } from "@/shared/lib/consts";
 import { cn } from "@/shared/lib/utils";
 import type { CustomInstructions } from "@/shared/lib/types";
-import { ToggleSwitch } from "./shared";
+import { ToggleSwitch } from "@/shared/ui/surfaces";
 
 /**
  * CustomInstructionsDialog — the "Custom instructions" editor opened from

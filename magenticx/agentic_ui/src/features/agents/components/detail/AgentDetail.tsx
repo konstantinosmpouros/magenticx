@@ -10,7 +10,7 @@ import type { DetailSection } from "@/features/agents/lib/routes";
 import { SectionTabs, type SectionTab } from "./SectionTabs";
 import { ToolList } from "./ToolList";
 import { ApprovalsTable } from "./ApprovalsTable";
-import { SoftPanel } from "@/features/settings/components/profile_parts/shared";
+import { SoftPanel } from "@/shared/ui/surfaces";
 
 /**
  * One agent's configuration, as sections rather than a stack of cards — the
@@ -133,7 +133,6 @@ export function AgentDetail({
           tabs={tabs}
           active={section}
           onSelect={onSectionChange}
-          idPrefix="agent-detail"
         />
       </div>
 

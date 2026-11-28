@@ -17,7 +17,7 @@ import {
   toolsPerAnswer,
   engineLabel,
 } from "@/features/settings/lib/usageMetrics";
-import { SoftPanel } from "../shared";
+import { SoftPanel } from "@/shared/ui/surfaces";
 import { AgentKindBadge } from "./UsageParts";
 
 // Two or three agents side by side, one row per measure. Per-answer measures

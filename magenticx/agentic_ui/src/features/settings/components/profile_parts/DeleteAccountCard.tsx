@@ -5,7 +5,7 @@ import { beginReauthentication } from "@/shared/lib/api";
 import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
 import { useAccountDeletion } from "@/features/settings/hooks/useAccountDeletion";
 import { DeleteAccountDialog } from "./DeleteAccountDialog";
-import { DangerButton, InfoCard, SoftPanel } from "./shared";
+import { DangerButton, InfoCard, SoftPanel } from "@/shared/ui/surfaces";
 
 // Data controls → "Delete account" (plan 32): the danger zone row and its dialog.
 //

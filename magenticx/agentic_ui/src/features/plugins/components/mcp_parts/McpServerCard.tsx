@@ -8,7 +8,7 @@ import { cn, summarizeDescription } from "@/shared/lib/utils";
 import { TOOL_CATEGORY_LABELS } from "@/shared/lib/consts";
 import type { McpServer, McpServerTool } from "@/shared/lib/types";
 import { themeFor } from "@/styles/theme/themes";
-import { SoftPanel } from "@/features/settings/components/profile_parts/shared";
+import { SoftPanel } from "@/shared/ui/surfaces";
 import { countToolCategories } from "@/features/plugins/lib/mcpServers";
 import { McpIcon } from "./McpIcon";
 

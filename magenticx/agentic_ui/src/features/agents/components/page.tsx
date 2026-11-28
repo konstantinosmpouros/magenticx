@@ -3,7 +3,7 @@ import { ArrowLeft, SearchX } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
 import { SidebarTrigger } from "@/shared/ui/sidebar";
-import { SoftPanel } from "@/features/settings/components/profile_parts/shared";
+import { SoftPanel } from "@/shared/ui/surfaces";
 import { PRIMARY_BUTTON } from "@/features/agents/lib/styles";
 
 /**

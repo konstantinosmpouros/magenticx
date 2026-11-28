@@ -7,7 +7,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 import { cn } from "@/shared/lib/utils";
 import { toast } from "@/shared/hooks/use-toast";
 import { useMemories } from "@/features/agents/hooks/useMemories";
-import { DangerButton, SoftPanel } from "@/features/settings/components/profile_parts/shared";
+import { DangerButton, SoftPanel } from "@/shared/ui/surfaces";
 
 const detailKey = (agentId: string, name: string) => `${agentId}::${name}`;
 

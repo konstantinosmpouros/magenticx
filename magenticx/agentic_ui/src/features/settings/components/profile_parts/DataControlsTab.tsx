@@ -5,7 +5,8 @@ import { Button } from "@/shared/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 import { cn, fmtDate } from "@/shared/lib/utils";
 import type { ConversationShareListItem, ConversationSummary } from "@/shared/lib/types";
-import { InfoCard, MetricCard, PrefToggleRow, SoftPanel } from "./shared";
+import { MetricCard, PrefToggleRow } from "./shared";
+import { InfoCard, SoftPanel } from "@/shared/ui/surfaces";
 import { DeleteAccountCard } from "./DeleteAccountCard";
 import { ExportDataCard } from "./ExportDataCard";
 

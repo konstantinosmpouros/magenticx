@@ -10,7 +10,7 @@ import { getUsageConversation } from "@/shared/lib/api";
 import type { UsageAgentGroup, UsageAnswerPoint } from "@/shared/lib/types";
 import { useUsageQuery } from "@/features/settings/hooks/useUsageQuery";
 import { cacheHitRate, contextFill, costOf, formatPercent, ratio, timePerAnswer } from "@/features/settings/lib/usageMetrics";
-import { SoftPanel } from "../shared";
+import { SoftPanel } from "@/shared/ui/surfaces";
 import {
   AgentGroupTable,
   CoverageNote,

@@ -17,6 +17,7 @@ import { StatusChip } from "./StatusChip";
 import { ToolCallList } from "./ToolCallList";
 import { StepInput, StepOutput } from "./StepOutput";
 import { ValueTree } from "./ValueTree";
+import { SelectedIndicator } from "@/shared/ui/selected-indicator";
 
 type ExecutionDetailsProps = {
   execution: WorkflowExecution;
@@ -227,14 +228,7 @@ export function ExecutionDetails({
                   </span>
                 ) : null}
                 {active ? (
-                  <motion.span
-                    layoutId={`detail-tab-${tabsId}`}
-                    aria-hidden
-                    className="absolute inset-x-1 bottom-0 h-0.5 rounded-full bg-primary"
-                    transition={
-                      reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 520, damping: 40, mass: 0.6 }
-                    }
-                  />
+                  <SelectedIndicator className="absolute inset-x-1 bottom-0 h-0.5 rounded-full bg-primary" />
                 ) : null}
               </button>
             );

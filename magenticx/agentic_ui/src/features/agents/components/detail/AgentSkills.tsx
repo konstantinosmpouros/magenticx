@@ -8,7 +8,7 @@ import { PluginsIcon } from "@/shared/ui/plugins-icon";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { usePlatformSkills, type PlatformSkillsState } from "@/shared/hooks/usePlatformSkills";
 import { PRIMARY_BUTTON } from "@/features/agents/lib/styles";
-import { SoftPanel, ToggleSwitch } from "@/features/settings/components/profile_parts/shared";
+import { SoftPanel, ToggleSwitch } from "@/shared/ui/surfaces";
 
 /**
  * An agent's Skills tab (plan 39): which of your installed skills this agent

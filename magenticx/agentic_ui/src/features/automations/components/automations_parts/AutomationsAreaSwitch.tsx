@@ -1,13 +1,13 @@
 import * as React from "react";
-import { motion, useReducedMotion } from "framer-motion";
 
 import type { AutomationsArea } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
 import { AUTOMATION_AREAS } from "@/features/automations/lib/kinds";
+import { SelectedIndicator } from "@/shared/ui/selected-indicator";
 
 /**
  * The Automations page's tabs: "Schedules" | "Workflows" as quiet text tabs,
- * the chosen one on a soft fill that glides between them (the toolbar sits
+ * the chosen one on a soft fill that appears in place (the toolbar sits
  * on the same row, to the right). A radio group — one tab stop on the chosen
  * area, arrow keys move the choice. The chosen area lives in the URL
  * (`?view=`), so the parent owns it.
@@ -21,7 +21,6 @@ export function AutomationsAreaSwitch({
   onChange: (area: AutomationsArea) => void;
   className?: string;
 }) {
-  const reduceMotion = useReducedMotion();
   const refs = React.useRef(new Map<AutomationsArea, HTMLButtonElement>());
   const index = Math.max(
     0,
@@ -74,13 +73,8 @@ export function AutomationsAreaSwitch({
             )}
           >
             {checked ? (
-              // The chosen tab's soft fill, gliding to the next one.
-              <motion.span
-                layoutId="automations-area-tab"
-                aria-hidden
-                className="absolute inset-0 rounded-lg bg-secondary shadow-[inset_0_0_0_1px_hsl(var(--border)/0.6)]"
-                transition={reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 520, damping: 40 }}
-              />
+              // The chosen tab's soft fill, in place.
+              <SelectedIndicator className="absolute inset-0 rounded-lg bg-secondary shadow-[inset_0_0_0_1px_hsl(var(--border)/0.6)]" />
             ) : null}
             <span className="relative">{area.label}</span>
           </button>

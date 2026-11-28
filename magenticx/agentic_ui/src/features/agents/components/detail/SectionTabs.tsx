@@ -1,9 +1,8 @@
-import { motion, useReducedMotion } from "framer-motion";
-
 import { cn } from "@/shared/lib/utils";
+import { SelectedIndicator } from "@/shared/ui/selected-indicator";
 
 /**
- * Horizontal section nav with an animated active indicator.
+ * Horizontal section nav; the chosen section is underlined in place (SelectedIndicator).
  *
  * Horizontal on purpose: the app's sidebar is already a vertical rail on the
  * left, so a second one beside it would put two nav columns side by side.
@@ -27,16 +26,11 @@ export function SectionTabs<T extends string>({
   tabs,
   active,
   onSelect,
-  idPrefix,
 }: {
   tabs: SectionTab<T>[];
   active: T;
   onSelect: (id: T) => void;
-  /** Namespaces the shared layoutId so two mounted navs don't animate into each other. */
-  idPrefix: string;
 }) {
-  const reduceMotion = useReducedMotion();
-
   return (
     <nav
       aria-label="Sections"
@@ -71,16 +65,7 @@ export function SectionTabs<T extends string>({
               ) : null}
             </span>
             {selected ? (
-              <motion.span
-                aria-hidden
-                layoutId={`${idPrefix}-section-underline`}
-                transition={
-                  reduceMotion
-                    ? { duration: 0 }
-                    : { type: "spring", stiffness: 420, damping: 34, mass: 0.7 }
-                }
-                className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-primary"
-              />
+              <SelectedIndicator className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-primary" />
             ) : null}
           </button>
         );

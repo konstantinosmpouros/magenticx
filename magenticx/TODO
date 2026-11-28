@@ -31,6 +31,7 @@
 
 ## Agentic UI
 
+- Audit the frontend against basic UI principles and fix the gaps: one icon size per area (sidebar, toolbars, rows, menus), consistent spacing, type scale and touch targets.
 - Give the Plugins page a professional UI uplift.
 - Give the Schedules page and its panel a professional UI uplift.
 - Give the Workflows list page (not the graph builder) a professional UI uplift.

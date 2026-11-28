@@ -31,7 +31,7 @@ import {
   toolErrorRate,
   truncationRate,
 } from "@/features/settings/lib/usageMetrics";
-import { SoftPanel } from "../shared";
+import { SoftPanel } from "@/shared/ui/surfaces";
 
 // The pieces every page of the Usage tab is built from, so the Overview, the
 // lists and the two drill-downs read as one design: tiles, ranking bars, the

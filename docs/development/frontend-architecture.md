@@ -264,6 +264,13 @@ src/
 - **Dedicated**: everything under a `features/<feature>/` folder is used by exactly
   that feature. This is what makes "what does `/automations` own?" answerable — it's
   `features/automations/`, nothing else.
+- **Settings-style surfaces** (`shared/ui/surfaces.tsx`: `InfoCard`, `SoftPanel`,
+  `ToggleSwitch`, `DangerButton`; `shared/ui/coming-soon.tsx`) moved out of
+  `features/settings` once the Agents and Plugins pages used them too.
+- **Selection is shown in place.** Every tab row, segmented control and sidebar
+  highlight marks the chosen item with `shared/ui/selected-indicator.tsx`: the fill
+  or underline fades in on the chosen item and never slides from the previous one.
+  Don't bring back a shared framer-motion `layoutId` for this.
 
 ## Inline citations (plan 42)
 
@@ -314,15 +321,16 @@ coming-soon card.
 
 | Piece | File | Role |
 | --- | --- | --- |
-| Route + tab | `pages/PluginsView.tsx`, `features/plugins/lib/routes.ts` | `?tab=skills\|mcp\|connectors` (missing or unknown → Skills), switched with `replace`; hands the page the shell's skill library |
+| Route + tab | `pages/PluginsView.tsx`, `features/plugins/lib/routes.ts` | `?tab=skills\|mcp\|connectors` (missing or unknown → Skills) and the Skills inner page `?view=platform\|catalogue\|mine\|create`; each switch pushes a history entry, so the browser's Back and Forward move between them, and the in-page Back steps back (or replaces with the hub when opened from a link); hands the page the shell's skill library |
 | Skill library | `features/plugins/hooks/useSkillLibrary.ts` → `useSkills.ts` | One instance in `app/useChatWorkspace`: the pool (Plugins → Skills) and the per-agent assignments (an agent's Skills tab, through `AgentsPageContext.skills`), so a change on one shows on the other |
 | MCP servers | `shared/lib/api/plugins.ts` (`getMcpServers`, `installMcpServer`, `removeMcpServer`), `McpServersResponseSchema`, `features/plugins/hooks/useMcpServers.ts` | `GET/PUT/DELETE /api/v1/plugins/{user}/mcp-servers[/{id}]`, each answering the refreshed list; writes are optimistic, rolled back with a toast, and every write still in flight is laid back over a list that arrives meanwhile. `available: false` → a calm "can't be reached" notice |
 | Agent side | `AgentToolRow.serverInstalled` (`null` for built-ins and from an older bridge), `features/agents/components/detail/ToolList.tsx`, `AgentSkills.tsx` | A server the agent's definition lists loads even when not installed (Q6): its source header says "Not in your Plugins · loaded because this agent lists it"; both tabs link to Plugins |
 | Old links | `features/settings/lib/settingsTabs.ts` (`PLUGINS_TAB_FOR_SETTINGS_TAB`), `useSettingsPanels` | Opening Settings on `skills`, `mcp` or `plugins` (a link, `/skills`, a stored id) navigates to `/plugins?tab=…` instead; the shell hands in `openPluginsPage` |
 
-The skill parts still wear the settings panel's `InfoCard` / `SoftPanel` chrome
-(`features/settings/components/profile_parts/shared.tsx`, already used by the
-Agents pages too); the inner pages name themselves with `SkillsSubviewHeader`,
+The skill parts wear the shared `InfoCard` / `SoftPanel` chrome
+(`shared/ui/surfaces.tsx`, with `ToggleSwitch` and `DangerButton`; the Settings,
+Agents and Plugins pages all use it, and `ComingSoon` sits beside it in
+`shared/ui/coming-soon.tsx`); the inner pages name themselves with `SkillsSubviewHeader`,
 since the panel header that used to do it is not on this page. The body is a
 Radix `ScrollArea` because `SkillBuilder` sizes itself to the room left in the
 nearest Radix viewport.

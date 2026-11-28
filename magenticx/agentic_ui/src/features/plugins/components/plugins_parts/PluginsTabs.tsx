@@ -3,17 +3,17 @@
  *
  * Written here rather than taken from shadcn's Tabs (not in shared/ui) so it
  * reads exactly like the Automations page's area switch beside it — quiet text
- * tabs, the chosen one on a soft fill that glides — while carrying real tab
+ * tabs, the chosen one on a soft fill that appears in place — while carrying real tab
  * semantics: a `tablist`, one tab stop on the chosen tab, arrow keys and
  * Home / End move the choice, each tab controls the page's one `tabpanel`. The
  * chosen tab lives in the URL (`?tab=`), so the page owns it.
  */
 import * as React from "react";
-import { motion, useReducedMotion } from "framer-motion";
 
 import { cn } from "@/shared/lib/utils";
 import type { PluginsTab, PluginsTabItem } from "@/shared/lib/types";
 import { PLUGINS_PANEL_ID, pluginsTabId } from "@/features/plugins/lib/tabs";
+import { SelectedIndicator } from "@/shared/ui/selected-indicator";
 
 export function PluginsTabs({
   tabs,
@@ -24,7 +24,6 @@ export function PluginsTabs({
   value: PluginsTab;
   onChange: (tab: PluginsTab) => void;
 }) {
-  const reduceMotion = useReducedMotion();
   const refs = React.useRef(new Map<PluginsTab, HTMLButtonElement>());
   const index = Math.max(
     0,
@@ -80,15 +79,8 @@ export function PluginsTabs({
             )}
           >
             {selected ? (
-              // The chosen tab's soft fill, gliding to the next one.
-              <motion.span
-                layoutId="plugins-tab"
-                aria-hidden
-                className="absolute inset-0 rounded-lg bg-secondary shadow-[inset_0_0_0_1px_hsl(var(--border)/0.6)]"
-                transition={
-                  reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 520, damping: 40 }
-                }
-              />
+              // The chosen tab's soft fill, in place.
+              <SelectedIndicator className="absolute inset-0 rounded-lg bg-secondary shadow-[inset_0_0_0_1px_hsl(var(--border)/0.6)]" />
             ) : null}
             <span className="relative">{tab.label}</span>
             {tab.badge ? (

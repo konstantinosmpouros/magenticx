@@ -18,6 +18,7 @@ import {
 } from "./MainSections";
 import { ApprovalsSection } from "./ApprovalsSection";
 import { SubagentForm } from "./SubagentForm";
+import { SelectedIndicator } from "@/shared/ui/selected-indicator";
 
 const SECTION_LABELS: Record<BuilderSection, string> = {
   identity: "Identity",
@@ -192,7 +193,6 @@ function InspectorTabs({
   active: BuilderSection;
   onSelect: (id: BuilderSection) => void;
 }) {
-  const reduceMotion = useReducedMotion();
   return (
     <nav aria-label="Main agent sections" className="mb-3.5 grid grid-cols-3 gap-0.5 rounded-xl bg-muted/45 p-0.5">
       {tabs.map((tab) => {
@@ -209,12 +209,7 @@ function InspectorTabs({
             )}
           >
             {selected ? (
-              <motion.span
-                layoutId="agent-inspector-tab"
-                className="absolute inset-0 rounded-[0.6rem] bg-background shadow-[0_1px_3px_hsl(var(--foreground)/0.12)]"
-                transition={reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 520, damping: 40 }}
-                aria-hidden
-              />
+              <SelectedIndicator className="absolute inset-0 rounded-[0.6rem] bg-background shadow-[0_1px_3px_hsl(var(--foreground)/0.12)]" />
             ) : null}
             <span className="relative">{tab.label}</span>
             {tab.count ? (

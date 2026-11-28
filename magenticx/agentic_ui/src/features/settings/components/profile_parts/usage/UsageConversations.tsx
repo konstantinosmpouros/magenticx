@@ -8,7 +8,7 @@ import { mapIcon } from "@/shared/lib/consts";
 import type { UsageConversationSort, UsageRange } from "@/shared/lib/api";
 import { useUsageConversationList } from "@/features/settings/hooks/useUsageConversationList";
 import { rangeLabel } from "@/features/settings/lib/usageMetrics";
-import { SoftPanel } from "../shared";
+import { SoftPanel } from "@/shared/ui/surfaces";
 import { FillBar, RangeSelect, RowsSkeleton, TokensWithCost, TruncatedMark, UsageEmpty, UsageError } from "./UsageParts";
 
 // Level 1a of the Usage tab: every conversation ranked by what it spent (or by

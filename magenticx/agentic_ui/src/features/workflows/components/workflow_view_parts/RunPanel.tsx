@@ -15,6 +15,7 @@ import { ExecutionDetails } from "./ExecutionDetails";
 import { ExecutionTimeline } from "./ExecutionTimeline";
 import { RunResult } from "./RunResult";
 import { SectionBoundary } from "@/shared/ui/SectionBoundary";
+import { SelectedIndicator } from "@/shared/ui/selected-indicator";
 
 type RunPanelProps = {
   run: WorkflowRun;
@@ -50,8 +51,8 @@ const viewRank = (tab: WorkflowRunPanelTab, stepOpen: boolean, index: number) =>
 /**
  * The run panel beside the graph: **Result** (the outcome, what matters) and
  * **Steps** (the timeline; a step — picked there or on the graph — opens its
- * details in place, with a way back and to its neighbours). The tab underline
- * glides, and views slide in the direction the user went.
+ * details in place, with a way back and to its neighbours). The chosen tab is
+ * underlined in place, and views slide in the direction the user went.
  */
 export function RunPanel({
   run,
@@ -226,14 +227,7 @@ export function RunPanel({
                 </span>
               ) : null}
               {active ? (
-                <motion.span
-                  layoutId={`run-tab-${tabsId}`}
-                  aria-hidden
-                  className="absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-primary"
-                  transition={
-                    reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 520, damping: 40, mass: 0.6 }
-                  }
-                />
+                <SelectedIndicator className="absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-primary" />
               ) : null}
             </button>
           );

@@ -1,5 +1,4 @@
-import { useEffect, useId, useRef } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { useEffect, useRef } from "react";
 import { LayoutGrid, List, Search, X } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
@@ -11,8 +10,8 @@ import {
   type TypeFilter,
 } from "@/features/artifacts/lib/fileFilters";
 import type { ArtifactsView } from "@/features/artifacts/hooks/useArtifactsView";
+import { SelectedIndicator } from "@/shared/ui/selected-indicator";
 
-const PILL_SPRING = { type: "spring", stiffness: 520, damping: 40, mass: 0.8 } as const;
 
 /** Typing in a field (or an editor) keeps "/" for itself. */
 function isTypingTarget(target: EventTarget | null): boolean {
@@ -28,8 +27,8 @@ function isTypingTarget(target: EventTarget | null): boolean {
  * - Search: "/" focuses it from anywhere on the page; Escape clears it, then
  *   leaves it.
  * - Kind (All / Inputs / Outputs) and type chips: toggle buttons
- *   (`aria-pressed`) whose selection is a pill that glides to the chosen one
- *   (a shared framer-motion layout id). Each type chip carries its family's
+ *   (`aria-pressed`) whose selection is a pill that appears in place on the chosen one
+ *   (SelectedIndicator). Each type chip carries its family's
  *   colour, the same as the cards. The chips scroll sideways on a phone
  *   instead of wrapping into a wall.
  * - Grid / List.
@@ -57,9 +56,6 @@ export function ArtifactsToolbar({
   view: ArtifactsView;
   onViewChange: (view: ArtifactsView) => void;
 }) {
-  const reduceMotion = useReducedMotion();
-  const pillTransition = reduceMotion ? { duration: 0 } : PILL_SPRING;
-  const id = useId();
   const searchRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -142,11 +138,7 @@ export function ArtifactsToolbar({
                 )}
               >
                 {active ? (
-                  <motion.span
-                    layoutId={`${id}-kind`}
-                    transition={pillTransition}
-                    className="absolute inset-0 rounded-lg bg-background shadow-sm ring-1 ring-border/50"
-                  />
+                  <SelectedIndicator className="absolute inset-0 rounded-lg bg-background shadow-sm ring-1 ring-border/50" />
                 ) : null}
                 <Icon size={14} aria-hidden className={cn("relative", active && option.id === "output" && "text-primary")} />
                 <span className="relative">{option.label}</span>
@@ -179,11 +171,7 @@ export function ArtifactsToolbar({
                 )}
               >
                 {active ? (
-                  <motion.span
-                    layoutId={`${id}-view`}
-                    transition={pillTransition}
-                    className="absolute inset-0 rounded-lg bg-background shadow-sm ring-1 ring-border/50"
-                  />
+                  <SelectedIndicator className="absolute inset-0 rounded-lg bg-background shadow-sm ring-1 ring-border/50" />
                 ) : null}
                 <Icon size={16} aria-hidden className="relative" />
               </button>
@@ -215,11 +203,7 @@ export function ArtifactsToolbar({
               )}
             >
               {active ? (
-                <motion.span
-                  layoutId={`${id}-type`}
-                  transition={pillTransition}
-                  className="absolute inset-0 rounded-full bg-primary/10 ring-1 ring-inset ring-primary/25"
-                />
+                <SelectedIndicator className="absolute inset-0 rounded-full bg-primary/10 ring-1 ring-inset ring-primary/25" />
               ) : null}
               {option.id === "all" ? null : (
                 <span aria-hidden className={cn("relative h-1.5 w-1.5 rounded-full", typeAccent(option.id).dot)} />

@@ -18,7 +18,7 @@ import {
   type ToolFilter,
   type ToolSource,
 } from "@/features/agents/lib/agentTools";
-import { SoftPanel, ToggleSwitch } from "@/features/settings/components/profile_parts/shared";
+import { SoftPanel, ToggleSwitch } from "@/shared/ui/surfaces";
 
 /**
  * The agent's Tools tab: whether the agent may use each tool.

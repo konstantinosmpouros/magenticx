@@ -57,8 +57,6 @@ import { useVirtualList } from "@/shared/hooks/useVirtualList";
 import { loadSidebarSectionOpen, saveSidebarSectionOpen } from "@/shared/lib/sidebarStorage";
 import { RADIX_MOTION } from "@/shared/lib/motion/panels";
 import {
-  PAGE_GLIDE,
-  SIDEBAR_PAGE_LAYOUT_ID,
   rowMotion,
   sectionListMotion,
 } from "@/features/chat/lib/sidebarMotion";
@@ -68,6 +66,7 @@ import {
   SidebarListRowTitle,
 } from "@/features/chat/components/SidebarListRow";
 import { ConversationRow, type RowFocusHandoff } from "@/features/chat/components/ConversationRow";
+import { SelectedIndicator } from "@/shared/ui/selected-indicator";
 
 type ChatSidebarProps = {
   conversations: ConversationSummary[];
@@ -559,24 +558,12 @@ function ChatSidebar({
     }
   }, [onOpenPlugins, isMobile, setOpenMobile]);
 
-  // The open page's entry wears the selected conversation row's highlight (the
-  // hover surface and the brand bar), gliding between the pages. Its
-  // own layoutId: a page and a chat are never open at once, but the two lists
-  // animate independently.
+  // The open page's entry: its highlight appears in place (SelectedIndicator).
   const pageHighlight = (page: SidebarPage) =>
     activePage === page ? (
       // A soft pill in the theme's colour (no side bar): it reads at a glance in
-      // the open rail and in the collapsed one. Between the pages it glides on a
-      // short ease-out tween, position only: no spring overshoot, no stretch.
-      <motion.span
-        layoutId={SIDEBAR_PAGE_LAYOUT_ID}
-        data-layout-id={SIDEBAR_PAGE_LAYOUT_ID}
-        layout="position"
-        aria-hidden
-        data-indicator="page"
-        className="absolute inset-0 z-0 rounded-xl bg-[hsl(var(--primary)/0.1)] ring-1 ring-inset ring-[hsl(var(--primary)/0.16)]"
-        transition={reduceMotion ? { duration: 0 } : PAGE_GLIDE}
-      />
+      // the open rail and in the collapsed one.
+      <SelectedIndicator className="absolute inset-0 z-0 rounded-xl bg-[hsl(var(--primary)/0.1)] ring-1 ring-inset ring-[hsl(var(--primary)/0.16)]" data-indicator="page" />
     ) : null;
 
   // Profile popover (the ChatGPT-style menu on the footer account button).
@@ -801,7 +788,7 @@ function ChatSidebar({
     !showInitialSkeleton && !showEmptyState && !isLoadingMore && chatConversations.length === 0;
 
   // A workflow's entry: the conversation row itself (SidebarListRow, whose
-  // gliding highlight is shared with the chat rows), with no actions menu —
+  // highlight is the chat rows' one), with no actions menu —
   // the workflow view is where a workflow is acted on — but the menu's space
   // kept, so titles truncate at the same edge.
   const renderWorkflowRow = (workflow: WorkflowSummary, index: number) => {

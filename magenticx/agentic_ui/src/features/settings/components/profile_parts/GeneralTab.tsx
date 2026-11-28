@@ -5,8 +5,9 @@ import { cn } from "@/shared/lib/utils";
 import type { UserPreferences } from "@/shared/lib/types";
 import { THEMES, themeFor } from "@/styles/theme/themes";
 import { BrandLogo } from "@/shared/ui/brand-logo";
-import { InfoCard, PrefToggleRow, SoftPanel } from "./shared";
-import { ComingSoonRow } from "./ComingSoon";
+import { PrefToggleRow } from "./shared";
+import { InfoCard, SoftPanel } from "@/shared/ui/surfaces";
+import { ComingSoonRow } from "@/shared/ui/coming-soon";
 
 /**
  * GeneralTab — the workspace-wide basics, mirroring ChatGPT's "General"

@@ -7,7 +7,7 @@ import { cn } from "@/shared/lib/utils";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { TOOL_CATEGORY_LABELS } from "@/shared/lib/consts";
 import { GATED_MODES, gateOutcome, type GateOutcome, type GateRow } from "@/features/agents/lib/approvalGates";
-import { SoftPanel, ToggleSwitch } from "@/features/settings/components/profile_parts/shared";
+import { SoftPanel, ToggleSwitch } from "@/shared/ui/surfaces";
 
 /**
  * "Ask first" per tool (plan 39 A4): which tools pause for you in the two
