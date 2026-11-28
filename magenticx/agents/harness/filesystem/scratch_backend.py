@@ -24,10 +24,7 @@ another agent changed the file in between, the edit fails with a message
 telling the agent to read the file again; nothing is overwritten.
 
 **Still a** ``StateBackend``. A run with no thread at all (no checkpointer, so
-no branch to key on) falls back to the old in-state behaviour, unchanged. The
-subclass is also what keeps deepagents declaring the ``files`` channel, which
-the one-shot import (:mod:`harness.filesystem.scratch_migration`) and forks
-of not-yet-imported branches still read.
+no branch to key on) falls back to the old in-state behaviour, unchanged.
 
 **Never logged:** file contents or paths (paths can carry user data) — only
 counts, sizes and the kind of failure.
@@ -78,7 +75,6 @@ from harness.conversation_files.backend import (
     GREP_MAX_TOTAL_BYTES,
 )
 from harness.conversation_files.paths import InvalidPath
-from harness.filesystem import scratch_migration
 from harness.filesystem.scratch_store import (
     BranchScratchStore,
     Encoding,
@@ -213,8 +209,6 @@ class BranchScratchBackend(StateBackend):
         # The version this backend last saw per (branch, path) — what an edit
         # must still find to apply.
         self._seen: dict[tuple[str, str], str] = {}
-        # Branches whose table setup + one-shot import already ran here.
-        self._prepared: set[str] = set()
 
     # -- scope -------------------------------------------------------------------
     def _scope(self) -> ScratchScope | None:
@@ -227,24 +221,6 @@ class BranchScratchBackend(StateBackend):
         if branch is None:
             return None
         return ScratchScope(self._user_id, self._conversation_id, checked_branch_thread_id(branch))
-
-    async def _ready_branch(self, scope: ScratchScope) -> None:
-        """Make sure the table exists and the branch's legacy files are imported."""
-        if scope.branch_thread_id in self._prepared:
-            return
-        await self._store.ensure_setup()
-        try:
-            await scratch_migration.import_legacy_scratch(self._store, scope, agent_slug=self._agent_slug)
-        except scratch_migration.IMPORT_ERRORS as exc:
-            # The branch still works on whatever the store has; the import is
-            # retried on the next build, since the marker was not written.
-            logger.warning(
-                "branch_scratch_legacy_import_failed",
-                "Could not import a branch's checkpoint scratch files; continuing without them",
-                conversation_id=self._conversation_id,
-                error_type=type(exc).__name__,
-            )
-        self._prepared.add(scope.branch_thread_id)
 
     def _unavailable(self, operation: str, exc: Exception) -> None:
         logger.warning(
@@ -270,7 +246,7 @@ class BranchScratchBackend(StateBackend):
         except InvalidPath as exc:
             return LsResult(error=f"Cannot list '{path}': {exc}")
         try:
-            await self._ready_branch(scope)
+            await self._store.ensure_setup()
             entries = await self._store.list_files(scope, directory)
         except _STORE_ERRORS as exc:
             self._unavailable("ls", exc)
@@ -302,7 +278,7 @@ class BranchScratchBackend(StateBackend):
         except InvalidPath as exc:
             return ReadResult(error=f"Error reading file '{file_path}': {exc}")
         try:
-            await self._ready_branch(scope)
+            await self._store.ensure_setup()
             file = await self._store.get(scope, path)
         except _STORE_ERRORS as exc:
             self._unavailable("read", exc)
@@ -327,7 +303,7 @@ class BranchScratchBackend(StateBackend):
             return WriteResult(error=f"Error writing file '{file_path}': {exc}")
         data = content.encode("utf-8")
         try:
-            await self._ready_branch(scope)
+            await self._store.ensure_setup()
             version = await self._store.put(scope, path, data, encoding="utf-8", agent_slug=self._agent_slug,
                                             message_id=self._message_id)
         except ScratchFileTooLarge as exc:
@@ -357,7 +333,7 @@ class BranchScratchBackend(StateBackend):
             return EditResult(error=f"Error editing file '{file_path}': {exc}")
         key = (scope.branch_thread_id, path)
         try:
-            await self._ready_branch(scope)
+            await self._store.ensure_setup()
             current = await self._store.get(scope, path)
             if current is None:
                 return EditResult(error=f"Error: File '{file_path}' not found")
@@ -410,7 +386,7 @@ class BranchScratchBackend(StateBackend):
         except InvalidPath:
             return GlobResult(matches=[])
         try:
-            await self._ready_branch(scope)
+            await self._store.ensure_setup()
             entries = await self._store.list_files(scope, base)
         except _STORE_ERRORS as exc:
             self._unavailable("glob", exc)
@@ -455,7 +431,7 @@ class BranchScratchBackend(StateBackend):
         except InvalidPath:
             return GrepResult(matches=[])
         try:
-            await self._ready_branch(scope)
+            await self._store.ensure_setup()
             entries = await self._store.list_files(scope, base)
             candidates = [e for e in entries if e.encoding == "utf-8" and e.size <= GREP_MAX_FILE_BYTES]
             searched, truncated = _within_grep_budget(candidates)
@@ -478,7 +454,7 @@ class BranchScratchBackend(StateBackend):
     async def _upload(self, scope: ScratchScope, files: list[tuple[str, bytes]]) -> list[FileUploadResponse]:
         responses: list[FileUploadResponse] = []
         try:
-            await self._ready_branch(scope)
+            await self._store.ensure_setup()
             for file_path, content in files:
                 try:
                     path = self._path(file_path)
@@ -510,7 +486,7 @@ class BranchScratchBackend(StateBackend):
             except InvalidPath:
                 continue
         try:
-            await self._ready_branch(scope)
+            await self._store.ensure_setup()
             found = await self._store.read_many(scope, sorted(set(normalised.values())))
         except _STORE_ERRORS as exc:
             self._unavailable("download", exc)

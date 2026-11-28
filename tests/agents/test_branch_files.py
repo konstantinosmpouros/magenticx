@@ -8,9 +8,7 @@ Pinned here, against Postgres:
   edit replaces leaves nothing behind, and a fork of a fork cuts the same way;
 * **the documents come along on the same cut** — versions, the comments and
   suggestions on them, and the seen marker clamped to what came;
-* **legacy rows** — files from before branches reach every branch once;
-* **the boot migration** — tables in the old shape get the branch column and
-  keys, their rows becoming the legacy branch.
+* **legacy rows** — files from before branches reach every branch once.
 
 Needs ``CONVERSATION_FILES_TEST_DSN`` (see ``test_conversation_file_store.py``);
 skipped otherwise.
@@ -177,7 +175,7 @@ async def test_versions_comments_suggestions_and_seen_follow_the_cut(files, stor
 
 
 # ---------------------------------------------------------------------------
-# Legacy rows and the boot migration
+# Legacy rows
 # ---------------------------------------------------------------------------
 async def test_legacy_files_reach_every_branch_once(files):
     await files("").create("u1", "c1", REPORT, b"from before", agent_slug="omni")
@@ -186,72 +184,3 @@ async def test_legacy_files_reach_every_branch_once(files):
     await files("b1", "a1").replace("u1", "c1", REPORT, b"b1's", agent_slug="omni")
     assert await files("b2").read("u1", "c1", REPORT) == b"from before"
     assert await files("").read("u1", "c1", REPORT) == b"from before"
-
-
-OLD_SHAPE = (
-    "CREATE TABLE conversation_file_blobs (user_id text NOT NULL, sha256 text NOT NULL, "
-    "size_bytes bigint NOT NULL, cipher text NOT NULL, data bytea NOT NULL, "
-    "created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (user_id, sha256))",
-    "CREATE TABLE conversation_files (conversation_id text NOT NULL, path text COLLATE \"C\" NOT NULL, "
-    "user_id text NOT NULL, sha256 text NOT NULL, size_bytes bigint NOT NULL, agent_slug text NOT NULL, "
-    "source_run_id text, created_at timestamptz NOT NULL DEFAULT now(), "
-    "updated_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (conversation_id, path))",
-    "CREATE TABLE conversation_file_versions (id bigserial PRIMARY KEY, user_id text NOT NULL, "
-    "conversation_id text NOT NULL, path text COLLATE \"C\" NOT NULL, version integer NOT NULL, "
-    "sha256 text NOT NULL, size_bytes bigint NOT NULL, author text NOT NULL, base_version integer, "
-    "source_run_id text, created_at timestamptz NOT NULL DEFAULT now(), "
-    "CONSTRAINT conversation_file_versions_unique UNIQUE (conversation_id, path, version))",
-    "CREATE TABLE conversation_file_seen (conversation_id text NOT NULL, path text COLLATE \"C\" NOT NULL, "
-    "user_id text NOT NULL, agent_seen_version integer NOT NULL, updated_at timestamptz NOT NULL DEFAULT now(), "
-    "PRIMARY KEY (conversation_id, path))",
-    "CREATE TABLE conversation_file_comments (id uuid PRIMARY KEY, user_id text NOT NULL, "
-    "conversation_id text NOT NULL, path text COLLATE \"C\" NOT NULL, version integer NOT NULL, parent_id uuid, "
-    "cipher text NOT NULL, anchor bytea, body bytea NOT NULL, author text NOT NULL, status text, "
-    "resolved_by text, resolution_note bytea, created_at timestamptz NOT NULL DEFAULT now(), "
-    "updated_at timestamptz NOT NULL DEFAULT now(), "
-    "CONSTRAINT conversation_file_comments_conversation_id_key UNIQUE (conversation_id, id), "
-    "CONSTRAINT conversation_file_comments_version_fk FOREIGN KEY (conversation_id, path, version) "
-    "REFERENCES conversation_file_versions (conversation_id, path, version) ON DELETE CASCADE)",
-    "CREATE TABLE conversation_file_suggestions (conversation_id text NOT NULL, path text COLLATE \"C\" NOT NULL, "
-    "user_id text NOT NULL, base_version integer NOT NULL, cipher text NOT NULL, content bytea NOT NULL, "
-    "size_bytes bigint NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), "
-    "updated_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (conversation_id, path), "
-    "CONSTRAINT conversation_file_suggestions_version_fk FOREIGN KEY (conversation_id, path, base_version) "
-    "REFERENCES conversation_file_versions (conversation_id, path, version) ON DELETE CASCADE)",
-)
-
-
-@pytest.mark.parametrize("had_suggestions", [True, False], ids=["with-suggestions", "before-suggestions"])
-async def test_the_boot_moves_tables_of_the_old_shape_onto_branches(pg_pool, stores, had_suggestions):
-    """Also from a database older than the suggestions table (Dennis on 2026-11-28):
-    that table is new to it, and its key to the versions must not be created before
-    the versions have the branch column, or the boot fails and the service never starts."""
-    async with pg_pool.connection() as conn:
-        for statement in OLD_SHAPE if had_suggestions else OLD_SHAPE[:-1]:
-            await conn.execute(statement)
-        await conn.execute("INSERT INTO conversation_file_blobs VALUES ('u1', 'sha', 3, 'none', 'old')")
-        await conn.execute("INSERT INTO conversation_files (conversation_id, path, user_id, sha256, size_bytes, "
-                           "agent_slug) VALUES ('c1', %s, 'u1', 'sha', 3, 'omni')", (REPORT,))
-        await conn.execute("INSERT INTO conversation_file_versions (user_id, conversation_id, path, version, "
-                           "sha256, size_bytes, author) VALUES ('u1', 'c1', %s, 1, 'sha', 3, 'agent')", (REPORT,))
-    store = stores(_mod("versions").DocumentVersionStore, "b1")
-    await store.setup()
-    await store.setup()  # every boot runs it; the second changes nothing
-
-    async with pg_pool.connection() as conn:
-        cur = await conn.execute(
-            "SELECT a.attname FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid "
-            "AND a.attnum = ANY (c.conkey) WHERE c.conname = 'conversation_files_pkey'")
-        assert {row["attname"] for row in await cur.fetchall()} == {"conversation_id", "branch_thread_id", "path"}
-        cur = await conn.execute("SELECT branch_thread_id FROM conversation_files")
-        assert [row["branch_thread_id"] for row in await cur.fetchall()] == [""]
-        # Both version keys, on the branch column, whichever shape the boot started from.
-        cur = await conn.execute(
-            "SELECT c.conname, array_agg(a.attname::text ORDER BY a.attname) AS cols FROM pg_constraint c "
-            "JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey) "
-            "WHERE c.conname LIKE 'conversation_file_%version_fk' GROUP BY c.conname ORDER BY c.conname")
-        keys = {row["conname"]: row["cols"] for row in await cur.fetchall()}
-        assert set(keys) == {"conversation_file_comments_version_fk", "conversation_file_suggestions_version_fk"}
-        assert all("branch_thread_id" in cols for cols in keys.values())
-    assert await store.read("u1", "c1", REPORT) == b"old"
-    assert (await store.latest("u1", "c1", REPORT)).version == 1

@@ -7,8 +7,7 @@ assembles what a deep agent sees — virtual routes over ``agent_runtime``
 write-deny ladder that goes with it; ``middleware`` is the filesystem
 middleware every stack runs those through. ``scratch_store`` /
 ``scratch_backend`` are the workspace's default route — one branch's scratch
-files as rows, shared live by the orchestrator and its async tasks (plan 41) —
-and ``scratch_migration`` the one-shot import of the old in-state scratch.
+files as rows, shared live by the orchestrator and its async tasks (plan 41).
 Nothing a user or a run produces is a directory any more; see
 :mod:`harness.conversation_files`.
 """

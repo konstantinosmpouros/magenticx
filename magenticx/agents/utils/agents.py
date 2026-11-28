@@ -15,12 +15,6 @@ sources, hybrid during the migration to declarative agents:
 No platform agent ships in YAML form any more (the image's ``agents_seed/``
 and its boot-time copy are gone); the scan stays for a folder placed on the
 volume out of band.
-
-The registry is **refreshable**, not frozen at import: the service lifespan
-may change the volume after import (today: the one-shot prune of retired
-platform agents), so :func:`refresh_registry` re-scans once that is done.
-It mutates ``AGENT_REGISTRY`` **in place** so modules that did
-``from utils.agents import AGENT_REGISTRY`` observe the update.
 """
 import hashlib
 import inspect
@@ -28,7 +22,7 @@ import json
 from collections import OrderedDict
 from pathlib import Path
 from collections.abc import AsyncIterator
-from typing import Any, Dict, Optional, Set
+from typing import Any, Dict, Set
 
 import yaml
 
@@ -36,7 +30,6 @@ import langgraph_agents
 import deep_agents
 from harness.abstractions import AgentSpec, DeepAgent, LangGraphAgent, YamlDeepAgent
 from harness.agent_registry.store import AgentDefinitionStore
-from harness.filesystem import layout
 from harness.memory import get_memory_pool
 from harness.tools.registry import is_known_native_tool
 from utils.declarative import manifest_from_spec
@@ -377,15 +370,3 @@ async def definition_candidates(
         files = {path: content for path, (content, _enc) in (version.get("files") or {}).items()}
         yield _user_definition(spec, owner_user_id, files)
 
-
-def refresh_registry() -> Dict[str, AgentDefinition]:
-    """Re-scan sources and update ``AGENT_REGISTRY`` **in place**.
-
-    Called from the service lifespan once it has changed the global volume (the
-    one-shot prune of retired platform agents), so the registry matches what
-    is on disk. Mutating in place keeps existing ``AGENT_REGISTRY`` references
-    valid."""
-    fresh = _build_registry()
-    AGENT_REGISTRY.clear()
-    AGENT_REGISTRY.update(fresh)
-    return AGENT_REGISTRY

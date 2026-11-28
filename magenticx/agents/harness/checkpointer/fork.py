@@ -26,9 +26,7 @@ migration plan. Keep that swap localized to this module.
 by branch thread (:mod:`harness.filesystem.scratch_store`), so the seed alone
 would start the new branch with none. :func:`copy_branch_scratch` gives the
 target each file as the latest answer up to the fork point wrote it (the
-store's write log) — copy-on-fork, rows only, idempotent. A source branch not
-yet imported from its legacy ``files`` state still forks correctly, because
-that state rides the seed and the target's own one-shot import picks it up.
+store's write log) — copy-on-fork, rows only, idempotent.
 """
 
 from __future__ import annotations

@@ -86,77 +86,6 @@ WriteOutcome = Literal["ok", "exists", "is_directory", "parent_is_file"]
 #: branch copies them once, the first time it touches its files.
 LEGACY_BRANCH = ""
 
-#: Tables from before branches get the column (legacy rows: ``''``), then their
-#: keys are rebuilt with it — in one block, guarded by whether the files' key
-#: already has the column, so a second boot changes nothing. A fresh database
-#: is created in the new shape by the statements above and skips the block.
-_BRANCH_MIGRATION = (
-    *(
-        f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS branch_thread_id text NOT NULL DEFAULT ''"
-        for table in ("conversation_files", "conversation_file_versions", "conversation_file_seen",
-                      "conversation_file_comments", "conversation_file_suggestions")
-    ),
-    "ALTER TABLE conversation_file_versions ADD COLUMN IF NOT EXISTS message_id text",
-    """
-    DO $$
-    BEGIN
-        IF NOT EXISTS (
-            SELECT 1 FROM pg_constraint c
-            JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey)
-            WHERE c.conname = 'conversation_files_pkey' AND a.attname = 'branch_thread_id'
-        ) THEN
-            ALTER TABLE conversation_file_comments DROP CONSTRAINT IF EXISTS conversation_file_comments_version_fk;
-            ALTER TABLE conversation_file_suggestions
-                DROP CONSTRAINT IF EXISTS conversation_file_suggestions_version_fk;
-            ALTER TABLE conversation_files DROP CONSTRAINT conversation_files_pkey,
-                ADD PRIMARY KEY (conversation_id, branch_thread_id, path);
-            ALTER TABLE conversation_file_versions DROP CONSTRAINT conversation_file_versions_unique,
-                ADD CONSTRAINT conversation_file_versions_unique
-                UNIQUE (conversation_id, branch_thread_id, path, version);
-            ALTER TABLE conversation_file_seen DROP CONSTRAINT conversation_file_seen_pkey,
-                ADD PRIMARY KEY (conversation_id, branch_thread_id, path);
-            ALTER TABLE conversation_file_suggestions DROP CONSTRAINT conversation_file_suggestions_pkey,
-                ADD PRIMARY KEY (conversation_id, branch_thread_id, path);
-            ALTER TABLE conversation_file_comments ADD CONSTRAINT conversation_file_comments_version_fk
-                FOREIGN KEY (conversation_id, branch_thread_id, path, version)
-                REFERENCES conversation_file_versions (conversation_id, branch_thread_id, path, version)
-                ON DELETE CASCADE;
-            ALTER TABLE conversation_file_suggestions ADD CONSTRAINT conversation_file_suggestions_version_fk
-                FOREIGN KEY (conversation_id, branch_thread_id, path, base_version)
-                REFERENCES conversation_file_versions (conversation_id, branch_thread_id, path, version)
-                ON DELETE CASCADE;
-        END IF;
-    END $$
-    """,
-)
-
-#: The comments' and suggestions' keys to the version they sit on, added after
-#: the tables and the branch migration rather than inside the CREATE TABLEs:
-#: they reference ``conversation_file_versions (…, branch_thread_id, …)``, and
-#: on a database from before branches that column exists only once
-#: ``_BRANCH_MIGRATION`` has run. Created inline, a table new to that database
-#: (the suggestions, on one that never had them) failed its CREATE and the
-#: service could not boot. Each key is added only when missing, so a fresh
-#: database gets both here, a migrated one keeps the ones the migration re-added,
-#: and a second boot changes nothing.
-_VERSION_FOREIGN_KEYS = """
-    DO $$
-    BEGIN
-        IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'conversation_file_comments_version_fk') THEN
-            ALTER TABLE conversation_file_comments ADD CONSTRAINT conversation_file_comments_version_fk
-                FOREIGN KEY (conversation_id, branch_thread_id, path, version)
-                REFERENCES conversation_file_versions (conversation_id, branch_thread_id, path, version)
-                ON DELETE CASCADE;
-        END IF;
-        IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'conversation_file_suggestions_version_fk') THEN
-            ALTER TABLE conversation_file_suggestions ADD CONSTRAINT conversation_file_suggestions_version_fk
-                FOREIGN KEY (conversation_id, branch_thread_id, path, base_version)
-                REFERENCES conversation_file_versions (conversation_id, branch_thread_id, path, version)
-                ON DELETE CASCADE;
-        END IF;
-    END $$
-"""
-
 _DDL = (
     """
     CREATE TABLE IF NOT EXISTS conversation_file_blobs (
@@ -302,6 +231,10 @@ _DDL = (
         CONSTRAINT conversation_file_comments_conversation_id_key UNIQUE (conversation_id, id),
         CONSTRAINT conversation_file_comments_parent_fk FOREIGN KEY (conversation_id, parent_id)
             REFERENCES conversation_file_comments (conversation_id, id) ON DELETE CASCADE,
+        CONSTRAINT conversation_file_comments_version_fk
+            FOREIGN KEY (conversation_id, branch_thread_id, path, version)
+            REFERENCES conversation_file_versions (conversation_id, branch_thread_id, path, version)
+            ON DELETE CASCADE,
         CONSTRAINT conversation_file_comments_author_ck CHECK (author IN ('agent', 'user')),
         CONSTRAINT conversation_file_comments_shape_ck CHECK (
             (parent_id IS NULL) = (anchor IS NOT NULL) AND (parent_id IS NULL) = (status IS NOT NULL)
@@ -337,14 +270,16 @@ _DDL = (
         created_at      timestamptz NOT NULL DEFAULT now(),
         updated_at      timestamptz NOT NULL DEFAULT now(),
         PRIMARY KEY (conversation_id, branch_thread_id, path),
+        CONSTRAINT conversation_file_suggestions_version_fk
+            FOREIGN KEY (conversation_id, branch_thread_id, path, base_version)
+            REFERENCES conversation_file_versions (conversation_id, branch_thread_id, path, version)
+            ON DELETE CASCADE,
         CONSTRAINT conversation_file_suggestions_path_ck CHECK (path ~ '^/conversation/output/.+[.]md$')
     )
     """,
     "ALTER TABLE conversation_file_suggestions ALTER COLUMN content SET STORAGE EXTERNAL",
     # The account purge.
     "CREATE INDEX IF NOT EXISTS conversation_file_suggestions_user_idx ON conversation_file_suggestions (user_id)",
-    *_BRANCH_MIGRATION,
-    _VERSION_FOREIGN_KEYS,
 )
 
 _COMMENTS = (

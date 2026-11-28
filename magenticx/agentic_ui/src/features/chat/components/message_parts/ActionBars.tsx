@@ -9,6 +9,7 @@ import {
   Check,
   Pencil,
   MoreHorizontal,
+  RefreshCw,
 } from "lucide-react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { motion, useAnimationControls } from "framer-motion";
@@ -20,7 +21,6 @@ import { useEffect, useState } from "react";
 const TAP_PULSE: TargetAndTransition = { scale: [1, 1.28, 1] };
 const TAP_PULSE_TRANSITION: Transition = { duration: 0.36, ease: [0.34, 1.56, 0.64, 1] };
 import { LuFlag } from "react-icons/lu";
-import { PiArrowsCounterClockwise } from "react-icons/pi";
 import { BiGitRepoForked } from "react-icons/bi";
 import { HiOutlineUpload } from "react-icons/hi";
 import { HiOutlineSpeakerWave } from "react-icons/hi2";
@@ -335,20 +335,27 @@ export const AIActionBar = ({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="
-                  h-8 w-8 text-muted-foreground
-                  hover:bg-[hsl(var(--hover-surface))] hover:text-muted-foreground
-                  active:bg-[hsl(var(--hover-surface-strong))] active:text-muted-foreground
-                  focus-visible:bg-[hsl(var(--hover-surface-strong))] focus-visible:text-muted-foreground focus:outline-none
+                  className={`
+                  h-8 w-8
+                  hover:bg-[hsl(var(--hover-surface))]
+                  active:bg-[hsl(var(--hover-surface-strong))]
+                  focus-visible:bg-[hsl(var(--hover-surface-strong))] focus:outline-none
                   focus:ring-0 focus-visible:ring-0 transition-colors
                   [&_svg]:!size-[18px]
-                "
+                  ${isSpeaking
+                    ? "text-[#de8bff] hover:text-[#de8bff] active:text-[#de8bff] focus-visible:text-[#de8bff]"
+                    : "text-muted-foreground hover:text-muted-foreground active:text-muted-foreground focus-visible:text-muted-foreground"}
+                `}
                   onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => onShareMessage?.(message)}
-                  disabled={!onShareMessage || isStreaming}
-                  aria-label="Share conversation"
+                  onClick={() => onReadAloud?.(message)}
+                  disabled={!onReadAloud || isStreaming}
+                  aria-label={isSpeaking ? "Stop reading" : "Read aloud"}
                 >
-                  <HiOutlineUpload className="size-[18px]" />
+                  {isSpeaking ? (
+                    <BsStopCircleFill className="size-[18px]" />
+                  ) : (
+                    <HiOutlineSpeakerWave className="size-[18px]" />
+                  )}
                 </Button>
               </TooltipTrigger>
               <TooltipContent
@@ -356,7 +363,40 @@ export const AIActionBar = ({
                 align="center"
                 className="!opacity-100 bg-background text-foreground border border-border shadow-card px-2 py-1 rounded-md"
               >
-                <p>Share</p>
+                <p>{isSpeaking ? "Stop reading" : "Read aloud"}</p>
+              </TooltipContent>
+            </Tooltip>
+          </div>
+        )}
+
+        {!readOnly && (
+          <div className="mt-1">
+            <Tooltip delayDuration={0}>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="
+                  h-8 w-8 text-muted-foreground
+                  hover:bg-[hsl(var(--hover-surface))] hover:text-muted-foreground
+                  active:bg-[hsl(var(--hover-surface-strong))] active:text-muted-foreground
+                  focus-visible:bg-[hsl(var(--hover-surface-strong))] focus-visible:text-muted-foreground focus:outline-none
+                  focus:ring-0 focus-visible:ring-0 transition-colors
+                "
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => onRetryMessage?.(message)}
+                  disabled={!onRetryMessage || isStreaming}
+                  aria-label="Try again"
+                >
+                  <RefreshCw className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent
+                side="bottom"
+                align="center"
+                className="!opacity-100 bg-background text-foreground border border-border shadow-card px-2 py-1 rounded-md"
+              >
+                <p>Try again</p>
               </TooltipContent>
             </Tooltip>
           </div>
@@ -409,11 +449,11 @@ export const AIActionBar = ({
                 >
                   <DropdownMenu.Item
                     className={moreMenuItemClass}
-                    disabled={!onRetryMessage || isStreaming}
-                    onSelect={() => onRetryMessage?.(message)}
+                    disabled={!onShareMessage || isStreaming}
+                    onSelect={() => onShareMessage?.(message)}
                   >
-                    <PiArrowsCounterClockwise className="h-4 w-4" />
-                    <span>Try again</span>
+                    <HiOutlineUpload className="h-4 w-4" />
+                    <span>Share conversation</span>
                   </DropdownMenu.Item>
 
                   <DropdownMenu.Item
@@ -425,22 +465,6 @@ export const AIActionBar = ({
                   >
                     <BiGitRepoForked className="h-4 w-4" />
                     <span>Fork conversation</span>
-                  </DropdownMenu.Item>
-
-                  <DropdownMenu.Item
-                    className={moreMenuItemClass}
-                    disabled={!onReadAloud || isStreaming}
-                    onSelect={(event) => {
-                      event.preventDefault();
-                      onReadAloud?.(message);
-                    }}
-                  >
-                    {isSpeaking ? (
-                      <BsStopCircleFill className="h-4 w-4 text-[#de8bff]" />
-                    ) : (
-                      <HiOutlineSpeakerWave className="h-4 w-4" />
-                    )}
-                    <span>{isSpeaking ? "Stop reading" : "Read aloud"}</span>
                   </DropdownMenu.Item>
 
                   {onOpenSources ? (

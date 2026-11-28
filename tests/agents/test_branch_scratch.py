@@ -5,7 +5,7 @@ Pinned here:
 * the **store contract** — last-write-wins ``put``, a compare-and-set that
   refuses a stale version, scoping by (user, conversation, branch),
   copy-on-fork cut at the fork point by the write log, deletion by
-  conversation and by user, the one-shot import —
+  conversation and by user —
   run against an in-memory twin *and* Postgres, so the two cannot drift;
 * the **backend**: two backends on one branch (an orchestrator and its task,
   on different threads) see each other's writes live; another branch does
@@ -13,8 +13,6 @@ Pinned here:
 * **which branch**: the run context's ``branch_thread_id``, else the run's
   ``thread_id`` — bound at build time or read from the live LangGraph run;
 * **copy-on-fork** through ``harness.checkpointer.fork``;
-* the **one-shot import** of legacy ``files`` checkpoint state: read through
-  deepagents' own channel, idempotent, never overwriting the store;
 * the **sandbox** default reads and writes the same rows.
 
 The Postgres half needs a server: set ``CONVERSATION_FILES_TEST_DSN`` to a
@@ -25,7 +23,6 @@ skipped otherwise.
 from __future__ import annotations
 
 import asyncio
-import base64
 import hashlib
 import importlib
 import json
@@ -41,7 +38,6 @@ import psycopg
 import pytest
 import pytest_asyncio
 from deepagents.backends.protocol import SandboxBackendProtocol
-from deepagents.backends.utils import create_file_data
 from deepagents.middleware.filesystem import FilesystemState
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.checkpoint.serde.encrypted import EncryptedSerializer
@@ -83,7 +79,6 @@ class MemoryScratchStore:
         self.rows: dict[tuple[str, str, str], dict] = {}
         # (conversation, branch, path, answer) -> that answer's latest write, with its seq.
         self.writes: dict[tuple[str, str, str, str], dict] = {}
-        self.imported: dict[tuple[str, str], str] = {}
         self.setups = 0
         self._seq = 0
 
@@ -177,8 +172,6 @@ class MemoryScratchStore:
             del self.rows[key]
         for key in [k for k, r in self.writes.items() if k[0] == conversation_id and r["user_id"] == user_id]:
             del self.writes[key]
-        for key in [k for k, u in self.imported.items() if k[0] == conversation_id and u == user_id]:
-            del self.imported[key]
         return len(doomed)
 
     async def purge_user(self, user_id):
@@ -187,22 +180,8 @@ class MemoryScratchStore:
             del self.rows[key]
         for key in [k for k, r in self.writes.items() if r["user_id"] == user_id]:
             del self.writes[key]
-        for key in [k for k, u in self.imported.items() if u == user_id]:
-            del self.imported[key]
         return {"branch_scratch_files": len(doomed)}
 
-    async def is_imported(self, scope):
-        return (scope.conversation_id, scope.branch_thread_id) in self.imported
-
-    async def import_legacy(self, scope, files, *, agent_slug):
-        inserted = 0
-        for path, (data, encoding) in files.items():
-            self._checked(data, encoding)
-            if (scope.conversation_id, scope.branch_thread_id, path) not in self.rows:
-                self._write(scope, path, data, encoding, agent_slug)
-                inserted += 1
-        self.imported.setdefault((scope.conversation_id, scope.branch_thread_id), scope.user_id)
-        return inserted
 
 
 @pytest.fixture(scope="module")
@@ -211,15 +190,6 @@ def event_loop_policy():
     if sys.platform == "win32":
         return asyncio.WindowsSelectorEventLoopPolicy()
     return asyncio.DefaultEventLoopPolicy()
-
-
-@pytest.fixture(autouse=True)
-def _fresh_import_cache(agents_service):
-    """The one-shot import remembers imported branches per process."""
-    migration = _mod("harness.filesystem.scratch_migration")
-    migration._IMPORTED.clear()
-    yield
-    migration._IMPORTED.clear()
 
 
 @pytest.fixture
@@ -382,27 +352,11 @@ async def test_conversation_delete_and_account_purge_take_only_their_own(store):
     await store.put(_scope(branch="b2"), "/b.md", b"b", encoding="utf-8", agent_slug="o")
     await store.put(_scope(conversation="c2"), "/c.md", b"c", encoding="utf-8", agent_slug="o")
     await store.put(_scope(user="u2", conversation="c9"), "/d.md", b"d", encoding="utf-8", agent_slug="o")
-    await store.import_legacy(_scope(branch="b1"), {}, agent_slug="o")
 
     assert await store.delete_conversation("u1", "c1") == 2
-    assert not await store.is_imported(_scope(branch="b1"))
     assert await store.get(_scope(conversation="c2"), "/c.md") is not None
     assert await store.purge_user("u1") == {"branch_scratch_files": 1}
     assert (await store.get(_scope(user="u2", conversation="c9"), "/d.md")).data == b"d"
-
-
-async def test_legacy_import_marks_the_branch_and_never_overwrites(store):
-    scope = _scope()
-    await store.put(scope, "/kept.md", b"newer", encoding="utf-8", agent_slug="omni")
-    assert not await store.is_imported(scope)
-
-    inserted = await store.import_legacy(
-        scope, {"/kept.md": (b"older", "utf-8"), "/new.md": (b"legacy", "utf-8")}, agent_slug="omni"
-    )
-
-    assert inserted == 1 and await store.is_imported(scope)
-    assert (await store.get(scope, "/kept.md")).data == b"newer"
-    assert (await store.get(scope, "/new.md")).data == b"legacy"
 
 
 async def test_a_file_over_the_cap_is_refused(store, agents_service, monkeypatch):
@@ -443,25 +397,6 @@ async def test_the_log_keeps_one_row_per_answer_and_path(pg_store, pg_pool):
     assert all(row["cipher"] == "aes" and b"by a2" not in bytes(row["data"]) for row in rows)
     await pg_store.copy_branch("b1", "b2", ["a1"])
     assert (await pg_store.get(_scope(branch="b2"), "/a.md")).data == b"v4"
-
-
-async def test_setup_backfills_files_written_before_the_log(pg_store, pg_pool):
-    await pg_store.put(_scope(), "/pre-log.md", b"old", encoding="utf-8", agent_slug="o", message_id="a1")
-    await pg_store.put(_scope(), "/logged.md", b"new", encoding="utf-8", agent_slug="o", message_id="a9")
-    async with pg_pool.connection() as conn:  # as if /pre-log.md was written before the log existed
-        await conn.execute("DELETE FROM branch_scratch_writes WHERE path = '/pre-log.md'")
-
-    await pg_store.setup()
-    await pg_store.setup()  # a rerun adds nothing
-
-    async with pg_pool.connection() as conn:
-        cur = await conn.execute("SELECT path, message_id FROM branch_scratch_writes ORDER BY path")
-        assert [(r["path"], r["message_id"]) for r in await cur.fetchall()] == [
-            ("/logged.md", "a9"), ("/pre-log.md", ""),
-        ]
-    await pg_store.copy_branch("b1", "b2", ["a1"])
-    assert (await pg_store.get(_scope(branch="b2"), "/pre-log.md")).data == b"old"
-    assert await pg_store.get(_scope(branch="b2"), "/logged.md") is None
 
 
 async def test_reap_and_purge_take_the_log_too(pg_store, pg_pool):
@@ -518,8 +453,7 @@ async def test_two_agents_on_one_branch_see_each_others_writes(memory_store):
     assert [m["path"] for m in (await orchestrator.aglob("**/*.md")).matches] == ["/findings/a.md", "/plan.md"]
     grep = await orchestrator.agrep("TODO")
     assert [(m["path"], m["line"]) for m in grep.matches] == [("/findings/a.md", 1)]
-    # Both backends ran the setup + one-shot import once for the branch.
-    assert memory_store.setups == 2
+    assert memory_store.setups > 0  # the table is made sure of before the first query
 
 
 async def test_two_agents_share_and_conflict_on_postgres(pg_store):
@@ -649,91 +583,6 @@ async def test_a_thread_less_run_keeps_the_in_state_scratch(memory_store):
 
     assert memory_store.rows == {}
     assert result["files"]["/eph.md"]["content"] == "in state"
-
-
-# ---------------------------------------------------------------------------
-# The one-shot import of legacy checkpoint state
-# ---------------------------------------------------------------------------
-async def _legacy_thread(saver, thread_id, *batches):
-    """A thread whose ``files`` channel was written the way deepagents did."""
-    steps = iter(batches)
-
-    def write(state):
-        return {"files": next(steps)}
-
-    builder = StateGraph(_FilesState)
-    builder.add_node("write", write)
-    builder.add_edge(START, "write")
-    builder.add_edge("write", END)
-    graph = builder.compile(checkpointer=saver)
-    for _ in batches:
-        await graph.ainvoke({}, {"configurable": {"thread_id": thread_id}})
-
-
-async def test_legacy_files_are_read_through_deepagents_channel(agents_service):
-    migration = _mod("harness.filesystem.scratch_migration")
-    saver = InMemorySaver()
-    await _legacy_thread(saver, "legacy-1",
-                         {"/a.md": create_file_data("first")},
-                         {"/b.md": create_file_data("second"), "/a.md": create_file_data("first, edited")})
-
-    files = await migration.read_legacy_files(saver, "legacy-1")
-
-    assert {path: data["content"] for path, data in files.items()} == {
-        "/a.md": "first, edited", "/b.md": "second",
-    }
-    assert await migration.read_legacy_files(saver, "no-such-thread") == {}
-
-
-async def test_legacy_rows_skip_what_cannot_be_stored(agents_service):
-    migration = _mod("harness.filesystem.scratch_migration")
-    rows, skipped = migration.legacy_to_rows({
-        "/ok.md": create_file_data("text"),
-        "/img.png": create_file_data(base64.b64encode(b"\x89PNG").decode(), encoding="base64"),
-        "/legacy-lines.md": {"content": ["line 1", "line 2"], "encoding": "utf-8"},
-        "/.hidden/x": create_file_data("hidden"),
-        "/bad.bin": {"content": "!!not base64!!", "encoding": "base64"},
-        "/deleted.md": None,
-    })
-
-    assert rows == {
-        "/ok.md": (b"text", "utf-8"),
-        "/img.png": (b"\x89PNG", "base64"),
-        "/legacy-lines.md": (b"line 1\nline 2", "utf-8"),
-    }
-    assert skipped == 2
-
-
-async def test_the_first_use_of_a_branch_imports_its_checkpoint_files_once(memory_store, monkeypatch):
-    saver = InMemorySaver()
-    await _legacy_thread(saver, "b1", {"/old.md": create_file_data("from the checkpoint"),
-                                       "/both.md": create_file_data("checkpoint copy")})
-    monkeypatch.setattr(_mod("harness.checkpointer.store"), "_checkpointer", saver)
-    await memory_store.put(_scope(), "/both.md", b"store copy", encoding="utf-8", agent_slug="omni")
-
-    first = _backend(memory_store)
-    assert (await first.aread("/old.md")).file_data["content"] == "from the checkpoint"
-    assert (await first.aread("/both.md")).file_data["content"] == "store copy"  # never overwritten
-    assert memory_store.imported == {("c1", "b1"): "u1"}
-
-    # Idempotent: a new run (new backend, cache cleared) finds the marker and
-    # imports nothing, even after the file was changed in the store.
-    await first.awrite("/old.md", "changed after the import")
-    _mod("harness.filesystem.scratch_migration")._IMPORTED.clear()
-    again = _backend(memory_store, agent="helper")
-    assert (await again.aread("/old.md")).file_data["content"] == "changed after the import"
-
-
-async def test_a_failed_import_leaves_the_branch_unmarked_and_usable(memory_store, monkeypatch):
-    class _BrokenSaver:
-        async def aget_tuple(self, config):
-            raise ValueError("unreadable checkpoint")
-
-    monkeypatch.setattr(_mod("harness.checkpointer.store"), "_checkpointer", _BrokenSaver())
-    backend = _backend(memory_store)
-
-    assert (await backend.awrite("/a.md", "works anyway")).error is None
-    assert memory_store.imported == {}
 
 
 # ---------------------------------------------------------------------------

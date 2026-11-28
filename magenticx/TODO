@@ -10,8 +10,7 @@
 - Check Postgres `LISTEN` / `NOTIFY` for live updates between services.
 - Check `pg_cron` for scheduled jobs.
 - Add a header button that opens a conversation overview panel: the files the agent produced (with previews), the files the user attached, and what the run used (web searches with their sources, memory reads, other tools), grouped and counted.
-- SSE streams and steering ([change plan](../docs/draft/sse-streaming-and-steering-change-plan.md)). Done and released: every phase (SSE only, WebSockets removed; steering, saved as its own message; live thinking; Send now; a queue of up to 5 messages, sent stacked), with migrations `0052`, `0053`. Remains: the §6 acceptance test through Cloudflare on agents.magenticx.com.
-- Once agents `v1.23.26`+ has run on Dennis, delete the one-shot legacy scratch import: agents `harness/filesystem/scratch_migration.py`, `router/scratch_import.py`, `schema/scratch_import.py`, `BranchScratchStore.is_imported` / `import_legacy` / `_BACKFILL` and the `branch_scratch_imports` table (drop it), the lazy import call in `scratch_backend.py`; bridge `engine/conversations/legacy_scratch_import.py` and its start in `main.py`; their tests.
+- Once the next agents release has run on Dennis, delete the one-shot `DROP TABLE IF EXISTS branch_scratch_imports` in `harness/filesystem/scratch_store.py`.
 
 ## New Features
 

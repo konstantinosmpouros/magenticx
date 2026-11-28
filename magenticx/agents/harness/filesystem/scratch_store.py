@@ -34,12 +34,6 @@ write the same files, live.
 * **Lifetime = the conversation.** :meth:`delete_conversation` (conversation
   reap) and :meth:`purge_user` (account deletion) remove the rows.
 
-``branch_scratch_imports`` records, per branch, that the one-shot import of the
-legacy ``files`` state key has run (:mod:`harness.filesystem.scratch_migration`).
-It and the import methods here go away with that module in the next release.
-So does :data:`_BACKFILL`: the one-shot that gives every file written before
-the log a no-answer row, so it still comes along on a fork, as it did before.
-
 The service is this table's only reader and writer, so — like the conversation
 files, memory and skills — it owns the DDL and creates it idempotently.
 """
@@ -90,19 +84,9 @@ _DDL = (
     # The account purge deletes by user; copy-on-fork reads by source thread.
     "CREATE INDEX IF NOT EXISTS branch_scratch_files_user_idx ON branch_scratch_files (user_id)",
     "CREATE INDEX IF NOT EXISTS branch_scratch_files_thread_idx ON branch_scratch_files (branch_thread_id)",
-    # One-shot (plan 41 §3.7): which branches already had their legacy `files`
-    # state imported. Dropped with harness/filesystem/scratch_migration.py.
-    """
-    CREATE TABLE IF NOT EXISTS branch_scratch_imports (
-        conversation_id   text NOT NULL,
-        branch_thread_id  text NOT NULL,
-        user_id           text NOT NULL,
-        files             integer NOT NULL,
-        imported_at       timestamptz NOT NULL DEFAULT now(),
-        PRIMARY KEY (conversation_id, branch_thread_id)
-    )
-    """,
-    "CREATE INDEX IF NOT EXISTS branch_scratch_imports_user_idx ON branch_scratch_imports (user_id)",
+    # One-shot: the marker table of the legacy in-state scratch import, which
+    # has run and is gone. Delete this statement in the release after it ran.
+    "DROP TABLE IF EXISTS branch_scratch_imports",
     # What a fork cuts on: per (branch, path, answer), that answer's latest
     # write, bytes included (the files table keeps only the newest). seq orders
     # the writes; message_id '' is a write no answer made.
@@ -130,20 +114,6 @@ _DDL = (
     "CREATE INDEX IF NOT EXISTS branch_scratch_writes_thread_idx ON branch_scratch_writes (branch_thread_id)",
 )
 
-#: One-shot (removed with :mod:`harness.filesystem.scratch_migration`): every
-#: file with no log row yet — written before the log — gets a no-answer row, so
-#: a fork still takes it, as before. A file written since always has a row, so
-#: a rerun adds nothing.
-_BACKFILL = (
-    "INSERT INTO branch_scratch_writes (conversation_id, branch_thread_id, path, message_id, user_id, sha256, "
-    "size_bytes, encoding, cipher, data, agent_slug, created_at, updated_at) "
-    "SELECT f.conversation_id, f.branch_thread_id, f.path, '', f.user_id, f.sha256, f.size_bytes, f.encoding, "
-    "f.cipher, f.data, f.agent_slug, f.created_at, f.updated_at FROM branch_scratch_files f "
-    "WHERE NOT EXISTS (SELECT 1 FROM branch_scratch_writes w WHERE w.conversation_id = f.conversation_id "
-    "AND w.branch_thread_id = f.branch_thread_id AND w.path = f.path) "
-    "ON CONFLICT DO NOTHING"
-)
-
 #: Log one write: the answer's row for the path takes the new content and the
 #: next ``seq``. Runs in the same transaction as the write it logs.
 _LOG_WRITE = (
@@ -166,9 +136,6 @@ _COMMENTS = (
     "'sha256 of the plaintext; the row version edit_file compares-and-sets on.'",
     "COMMENT ON COLUMN branch_scratch_files.cipher IS "
     "'none, or the LangGraph cipher name (aes) that encrypted data with LANGGRAPH_AES_KEY.'",
-    "COMMENT ON TABLE branch_scratch_imports IS "
-    "'One-shot marker: the legacy checkpoint files of this branch were imported (plan 41). "
-    "Dropped in the release after.'",
     "COMMENT ON TABLE branch_scratch_writes IS "
     "'Per branch, path and answer, the latest scratch write that answer made; a fork cuts on it.'",
     "COMMENT ON COLUMN branch_scratch_writes.message_id IS "
@@ -280,7 +247,7 @@ class BranchScratchStore:
         """Create the tables if absent — ``agent_runtime`` has no alembic chain."""
         async with self.pool.connection() as conn, conn.transaction():
             await conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (_SETUP_LOCK_KEY,))
-            for statement in (*_DDL, *_COMMENTS, _BACKFILL):
+            for statement in (*_DDL, *_COMMENTS):
                 await conn.execute(statement)
 
     async def ensure_setup(self) -> None:
@@ -487,10 +454,6 @@ class BranchScratchStore:
                 "DELETE FROM branch_scratch_writes WHERE conversation_id = %s AND user_id = %s",
                 (conversation_id, user_id),
             )
-            await conn.execute(
-                "DELETE FROM branch_scratch_imports WHERE conversation_id = %s AND user_id = %s",
-                (conversation_id, user_id),
-            )
         logger.info("branch_scratch_reaped", "Deleted a conversation's scratch files", files=removed)
         return removed
 
@@ -499,58 +462,9 @@ class BranchScratchStore:
         async with self.pool.connection() as conn, conn.transaction():
             files = await conn.execute("DELETE FROM branch_scratch_files WHERE user_id = %s", (user_id,))
             await conn.execute("DELETE FROM branch_scratch_writes WHERE user_id = %s", (user_id,))
-            await conn.execute("DELETE FROM branch_scratch_imports WHERE user_id = %s", (user_id,))
         counts = {"branch_scratch_files": files.rowcount or 0}
         logger.info("branch_scratch_purged", "Deleted a user's scratch files", **counts)
         return counts
-
-    # -- the one-shot legacy import (plan 41 §3.7; removed in the next release) --
-    async def is_imported(self, scope: ScratchScope) -> bool:
-        """Whether this branch's legacy ``files`` state was already imported."""
-        async with self.pool.connection() as conn:
-            cur = await conn.execute(
-                "SELECT 1 FROM branch_scratch_imports WHERE conversation_id = %(conversation_id)s "
-                "AND branch_thread_id = %(branch_thread_id)s",
-                scope.params(),
-            )
-            return await cur.fetchone() is not None
-
-    async def import_legacy(
-        self, scope: ScratchScope, files: Mapping[str, tuple[bytes, Encoding]], *, agent_slug: str
-    ) -> int:
-        """Insert the legacy files the branch does not have yet, and mark it imported.
-
-        One transaction, so a crash leaves the branch unmarked and the next use
-        tries again. A path already in the store is newer than any checkpoint
-        value (it was written after the deploy, or copied from a fork's source)
-        and is kept. Returns how many files were inserted.
-        """
-        inserted = 0
-        async with self.pool.connection() as conn, conn.transaction():
-            for path, (data, encoding) in files.items():
-                self._checked(data, encoding)
-                cipher_name, stored = self.cipher.encrypt(data)
-                cur = await conn.execute(
-                    "INSERT INTO branch_scratch_files (conversation_id, branch_thread_id, path, user_id, "
-                    "sha256, size_bytes, encoding, cipher, data, agent_slug) "
-                    "VALUES (%(conversation_id)s, %(branch_thread_id)s, %(path)s, %(user_id)s, %(sha256)s, "
-                    "%(size)s, %(encoding)s, %(cipher)s, %(data)s, %(agent_slug)s) "
-                    "ON CONFLICT (conversation_id, branch_thread_id, path) DO NOTHING",
-                    scope.params(path=path, sha256=content_hash(data), size=len(data), encoding=encoding,
-                                 cipher=cipher_name, data=stored, agent_slug=agent_slug),
-                )
-                if cur.rowcount:
-                    # No answer is known for a checkpoint value: a fork always takes it.
-                    await self._log_write(conn, scope, path, content_hash(data), len(data), encoding,
-                                          cipher_name, stored, agent_slug, None)
-                inserted += cur.rowcount or 0
-            await conn.execute(
-                "INSERT INTO branch_scratch_imports (conversation_id, branch_thread_id, user_id, files) "
-                "VALUES (%(conversation_id)s, %(branch_thread_id)s, %(user_id)s, %(files)s) "
-                "ON CONFLICT (conversation_id, branch_thread_id) DO NOTHING",
-                scope.params(files=inserted),
-            )
-        return inserted
 
 
 __all__ = [
