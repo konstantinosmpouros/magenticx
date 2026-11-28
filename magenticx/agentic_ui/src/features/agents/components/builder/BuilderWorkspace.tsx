@@ -58,6 +58,8 @@ import { BuilderContext, type BuilderContextValue } from "./builderContext";
 import { Inspector } from "./inspector/Inspector";
 import { IssuesMenu } from "./IssuesMenu";
 import { YamlPanel } from "./YamlPanel";
+import { useLastApprovalMode } from "@/shared/hooks/useLastApprovalMode";
+import { DEFAULT_APPROVAL_MODE } from "@/shared/lib/consts";
 
 /**
  * The inspector's sizing: below an 880px builder it slides over the canvas;
@@ -208,6 +210,7 @@ export function BuilderWorkspace({
   );
   // The server checks on Create / Save only; between saves the builder's own rules run live.
   const server = useServerValidation({ userId, draft, payload });
+  const lastApprovalMode = useLastApprovalMode(userId);
   // An import's issues stand until the server's own first answer replaces them.
   const serverIssues = server.checked ? server.issues : initialServerIssues;
   const allIssues = React.useMemo(
@@ -498,6 +501,7 @@ export function BuilderWorkspace({
   };
 
   const context: BuilderContextValue = {
+    approvalMode: lastApprovalMode ?? DEFAULT_APPROVAL_MODE,
     draft,
     dispatch,
     mode: savedRef.current?.created ? "edit" : mode,

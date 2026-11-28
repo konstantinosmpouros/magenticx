@@ -50,6 +50,10 @@ class ToolManifest(BaseModel):
     tool_name: str
     description: str = ""
     parameter_count: int = 0
+    #: The server's own hints (MCP ``ToolAnnotations``); the approval modes read
+    #: them (``harness.tools.approval_policy.mcp_category``). None = not said.
+    read_only_hint: bool | None = None
+    destructive_hint: bool | None = None
 
 
 @dataclass(frozen=True)

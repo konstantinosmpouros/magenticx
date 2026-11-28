@@ -1,3 +1,4 @@
+import { APPROVAL_MODES, DEFAULT_APPROVAL_MODE } from "../approvalModes";
 import type { ScheduledTask } from "../../types/tasks";
 import { toDate } from "./base";
 
@@ -16,6 +17,7 @@ export const transformScheduledTask = (task: Record<string, any>): ScheduledTask
     title: task.title ?? null,
     prompt: task.prompt ?? "",
     targetMode: task.targetMode ?? task.target_mode ?? "fresh",
+    approvalMode: APPROVAL_MODES.includes(task.approvalMode) ? task.approvalMode : DEFAULT_APPROVAL_MODE,
     scheduleKind: task.scheduleKind ?? task.schedule_kind ?? "interval",
     scheduleSpec: spec && typeof spec === "object" ? spec : {},
     timezone: task.timezone ?? null,

@@ -85,6 +85,27 @@ export async function setAgentToolEnabled(
   });
 }
 
+/**
+ * Switch several tools on or off in one request — the Tools tab's "Turn all
+ * on/off" for one MCP server. All or nothing on the server: a built-in or an
+ * unknown key refuses the whole batch.
+ */
+export async function setAgentToolsEnabled(
+  userId: string,
+  agentId: string,
+  toolKeys: string[],
+  enabled: boolean,
+) {
+  const url = `${AGENTS_BASE_PATH}/${encodeURIComponent(userId)}/${encodeURIComponent(agentId)}/tools/enabled`;
+  return requestJson(url, {
+    method: "PUT",
+    csrf: true,
+    body: { toolKeys, enabled },
+    schema: AgentToolsResponseSchema,
+    fallbackMessage: "Failed to update tools",
+  });
+}
+
 export async function setAgentToolApproval(
   userId: string,
   agentId: string,

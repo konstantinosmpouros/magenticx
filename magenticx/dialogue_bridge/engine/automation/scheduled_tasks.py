@@ -165,6 +165,7 @@ async def create_scheduled_task(
         agent_name=agent.name,
         agent_slug=agent.slug,
         target_mode=create.targetMode,
+        approval_mode=create.approvalMode,
         title=create.title,
         prompt=create.prompt,
         schedule_kind=create.scheduleKind,
@@ -212,6 +213,8 @@ async def update_scheduled_task(
         task.agent_id = agent.id
         task.agent_name = agent.name
         task.agent_slug = agent.slug
+    if update.approvalMode is not None:
+        task.approval_mode = update.approvalMode
     if update.targetMode is not None:
         task.target_mode = update.targetMode
         # Switching back to 'fresh' drops the bound pointer so each fire mints its own conversation.

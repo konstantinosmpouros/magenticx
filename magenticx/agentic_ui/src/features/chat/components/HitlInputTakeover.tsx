@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion, type Variants } from "framer-motion";
-import { Check, ChevronDown, Loader2, ShieldAlert, X } from "lucide-react";
+import { Check, CheckCheck, ChevronDown, Loader2, ShieldAlert, X } from "lucide-react";
 import { Button } from "@/shared/ui/button";
 import type { HitlInterrupt } from "@/features/chat/components/message_parts/HitlInterruptCard";
 import { HitlActionSummary } from "@/features/chat/components/message_parts/HitlActionSummary";
@@ -16,6 +16,10 @@ type HitlInputTakeoverProps = {
   // One decision per action_request, in order. A single-action interrupt sends
   // a one-element list; a batched interrupt sends one entry per gated tool call.
   onResolve: (decisions: HitlActionDecision[]) => Promise<void>;
+  /** The chat's approval-mode chip (plan 39): the composer it replaces had it. */
+  modeControl?: ReactNode;
+  /** The chat is on Autopilot: these calls were asked before the switch. */
+  autopilot?: boolean;
 };
 
 // Compact approval surface that takes over the composer slot while a HITL
@@ -23,8 +27,15 @@ type HitlInputTakeoverProps = {
 // in one turn) is presented as a STACKED DECK: the user decides one card at a
 // time, each swipes away to reveal the next, and only after the last card are
 // all decisions submitted together (LangChain resolves the batch atomically) —
-// so the user can approve some and reject others, never "approve all".
-export function HitlInputTakeover({ interrupt, pendingCount, onResolve }: HitlInputTakeoverProps) {
+// so the user can approve some and reject others. The one "approve all" is
+// offered only once the chat is on Autopilot (plan 39), as an explicit click.
+export function HitlInputTakeover({
+  interrupt,
+  pendingCount,
+  onResolve,
+  modeControl = null,
+  autopilot = false,
+}: HitlInputTakeoverProps) {
   const reduceMotion = useReducedMotion();
   const [busy, setBusy] = useState<"approve" | "reject" | "submit" | null>(null);
   const [reason, setReason] = useState("");
@@ -111,6 +122,11 @@ export function HitlInputTakeover({ interrupt, pendingCount, onResolve }: HitlIn
   const rejectedCount = decisions.filter((d) => d === "reject").length;
   const allDecided = decidedCount === total;
   const currentDecision = decisions[index];
+
+  // Switched to Autopilot while these waited: nothing is approved silently, but
+  // one explicit click approves them all instead of a card at a time.
+  const handleApproveAll = () =>
+    void submit(actions.map(() => ({ decision: "approve" as const })), "submit");
 
   const handleSubmitAll = () => {
     if (!allDecided) return;
@@ -294,6 +310,32 @@ export function HitlInputTakeover({ interrupt, pendingCount, onResolve }: HitlIn
                 </motion.div>
               )}
             </AnimatePresence>
+          </div>
+        ) : null}
+
+        {/* ---- the chat's approval mode, switchable while this waits ---- */}
+        {modeControl ? (
+          <div className="relative flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 px-2.5 pt-2 sm:px-3.5">
+            {modeControl}
+            {autopilot ? (
+              <span className="flex min-w-0 flex-1 items-center justify-end gap-2">
+                <span className="hidden truncate text-xs text-muted-foreground sm:inline">
+                  {isBatch ? "Asked before you switched." : "Asked before you switched to Autopilot."}
+                </span>
+                {isBatch ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleApproveAll}
+                    disabled={busy !== null}
+                    className="h-8 shrink-0 gap-1.5 rounded-full px-3 text-xs"
+                  >
+                    <CheckCheck className="h-3.5 w-3.5" />
+                    Approve all {total} waiting
+                  </Button>
+                ) : null}
+              </span>
+            ) : null}
           </div>
         ) : null}
 

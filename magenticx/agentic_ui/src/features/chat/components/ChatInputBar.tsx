@@ -65,6 +65,10 @@ export type ChatInputBarProps = {
   agentMapControl?: React.ReactNode;
   /** The plan button, placed right of the agent-map button. */
   planControl?: React.ReactNode;
+  /** The approval-mode chip (plan 39), placed right of the plan button. */
+  approvalControl?: React.ReactNode;
+  /** Shift+Tab in the draft: the next approval mode. */
+  onCycleApprovalMode?: () => void;
   currentMessage: string;
   setCurrentMessage: (v: string) => void;
   handlePaste: React.ClipboardEventHandler<HTMLTextAreaElement>;
@@ -159,6 +163,8 @@ export function ChatInputBar(props: ChatInputBarProps) {
     effortControl = null,
     agentMapControl = null,
     planControl = null,
+    approvalControl = null,
+    onCycleApprovalMode,
     currentMessage,
     setCurrentMessage,
     handlePaste,
@@ -982,6 +988,19 @@ export function ChatInputBar(props: ChatInputBarProps) {
                             aria-controls={slash?.open ? "slash-command-menu" : undefined}
                             onKeyDown={(e: any) => {
                               if (slash?.onKeyDown(e)) return;
+                              // Shift+Tab cycles the approval mode, as in Claude Code.
+                              if (
+                                e.key === "Tab" &&
+                                e.shiftKey &&
+                                !e.altKey &&
+                                !e.ctrlKey &&
+                                !e.metaKey &&
+                                onCycleApprovalMode
+                              ) {
+                                e.preventDefault();
+                                onCycleApprovalMode();
+                                return;
+                              }
                               const shouldSubmit =
                                 e.key === "Enter" &&
                                 !e.shiftKey &&
@@ -1047,6 +1066,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                           </Tooltip>
                           {agentMapControl}
                           {planControl}
+                          {approvalControl}
                         </div>
 
                         {dictationStatus === "idle" ? (

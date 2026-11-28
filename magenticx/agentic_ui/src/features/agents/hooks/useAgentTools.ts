@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { getAgentTools, setAgentToolApproval, setAgentToolEnabled } from "@/shared/lib/api";
+import { getAgentTools, setAgentToolApproval, setAgentToolEnabled, setAgentToolsEnabled } from "@/shared/lib/api";
 import type { AgentToolRow, AgentToolsResponse } from "@/shared/lib/types";
 
 /**
@@ -86,6 +86,38 @@ export function useAgentTools({
     [userId, agentId, togglingKey],
   );
 
+  /**
+   * Turn several tools on or off in one request (a server's "Turn all on/off").
+   * Only the rows that would change are sent; built-ins never are. The busy
+   * marker is the group's key, so the whole group's switches go busy together.
+   */
+  const setToolsEnabled = useCallback(
+    async (busyKey: string, rows: AgentToolRow[], on: boolean) => {
+      if (!userId || !agentId || togglingKey) return;
+      const changing = rows.filter((row) => row.kind !== "builtin" && row.enabled !== on);
+      if (changing.length === 0) return;
+      const keys = new Set(changing.map((row) => row.key));
+      const flip = (value: boolean) =>
+        setResp((prev) =>
+          prev
+            ? { ...prev, tools: prev.tools.map((t) => (keys.has(t.key) ? { ...t, enabled: value } : t)) }
+            : prev,
+        );
+      setTogglingKey(busyKey);
+      setError(null);
+      flip(on);
+      try {
+        setResp(await setAgentToolsEnabled(userId, agentId, [...keys], on));
+      } catch (err) {
+        flip(!on);
+        setError(err instanceof Error ? err.message : "Failed to update tools.");
+      } finally {
+        setTogglingKey(null);
+      }
+    },
+    [userId, agentId, togglingKey],
+  );
+
   const toggleApproval = useCallback(
     async (row: AgentToolRow) => {
       if (!userId || !agentId || togglingKey) return;
@@ -113,6 +145,7 @@ export function useAgentTools({
     error,
     togglingKey,
     toggleTool,
+    setToolsEnabled,
     toggleApproval,
   };
 }

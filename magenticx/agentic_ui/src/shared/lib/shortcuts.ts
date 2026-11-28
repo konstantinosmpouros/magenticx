@@ -12,6 +12,7 @@ export type ShortcutId =
   | "ui.escape"
   | "composer.send"
   | "composer.newline"
+  | "composer.approvalMode"
   | "voice.mode";
 
 export type ShortcutPlatform = "mac" | "win";
@@ -312,6 +313,23 @@ export const SHORTCUTS: ShortcutDefinition[] = [
     labels: {
       mac: "Shift+Enter",
       win: "Shift+Enter",
+    },
+  },
+  {
+    id: "composer.approvalMode",
+    title: "Switch approval mode",
+    description:
+      "Cycle which tool calls ask first: Always ask, Ask before changes, Ask for selected tools, Autopilot. Works while the agent is working.",
+    category: "Composer",
+    scope: "Composer",
+    implementation: "local",
+    combos: {
+      mac: [{ key: "tab", shift: true }],
+      win: [{ key: "tab", shift: true }],
+    },
+    labels: {
+      mac: "Shift+Tab",
+      win: "Shift+Tab",
     },
   },
 ];

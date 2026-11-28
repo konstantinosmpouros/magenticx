@@ -370,10 +370,10 @@ describe("the spec round trip at three levels", () => {
 // ---------------------------------------------------------------------------
 describe("approvals, saved after the agent", () => {
   const builtins: BuiltinToolInfo[] = [
-    { name: "write_file", description: "", group: "Filesystem", hitlDefault: true, locked: false, gateable: true, mainOnly: false },
-    { name: "read_file", description: "", group: "Filesystem", hitlDefault: false, locked: false, gateable: true, mainOnly: false },
-    { name: "execute", description: "", group: "Execution", hitlDefault: true, locked: true, gateable: true, mainOnly: false },
-    { name: "ask_user", description: "", group: "Interaction", hitlDefault: false, locked: false, gateable: false, mainOnly: true },
+    { name: "write_file", description: "", category: "change", group: "Filesystem", hitlDefault: true, locked: false, gateable: true, mainOnly: false },
+    { name: "read_file", description: "", category: "read", group: "Filesystem", hitlDefault: false, locked: false, gateable: true, mainOnly: false },
+    { name: "execute", description: "", category: "execute", group: "Execution", hitlDefault: true, locked: true, gateable: true, mainOnly: false },
+    { name: "ask_user", description: "", category: "ux", group: "Interaction", hitlDefault: false, locked: false, gateable: false, mainOnly: true },
   ];
   const rowsFor = (draft: AgentDraft, liveRows: AgentToolRow[] | null = null) =>
     approvalRows({ draft, builtins, catalog: [], liveRows });

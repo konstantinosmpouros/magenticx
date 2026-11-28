@@ -1,99 +1,90 @@
 import { useMemo, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { ChevronDown, Lock, Search, Wrench } from "lucide-react";
+import { AlertTriangle, Lock, Search, ShieldCheck, Wrench } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
 import type { AgentToolRow } from "@/shared/lib/types";
 import { Skeleton } from "@/shared/ui/skeleton";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/shared/ui/tooltip";
 import {
+  BUILT_IN_SOURCE,
+  TOOL_CATEGORY_LABELS,
   countEnabled,
   groupTools,
   isToolLocked,
   isToolOn,
-  type ToolAxis,
+  summarizeDescription,
+  toolSources,
   type ToolFilter,
+  type ToolSource,
 } from "@/features/agents/lib/agentTools";
 import { SoftPanel, ToggleSwitch } from "@/features/settings/components/profile_parts/shared";
 
 /**
- * The agent's tool list: one line per tool, grouped by source, searchable.
+ * The agent's Tools tab: whether the agent may use each tool.
  *
- * Replaces a flat stack of ~100px rows that showed the tool's full LLM-facing
- * prompt text truncated mid-word. That text is written for the model, not for
- * someone scanning a list, and at four lines per tool a gateway with two dozen
- * tools was an unbounded scroll with no way to find anything.
+ * Laid out like the Approvals tab beside it, so the two read as one page:
+ * sources on the left (each MCP server, then Built-in), the chosen source's
+ * tools on the right, and one search that runs across every source. Each MCP
+ * server can be switched as a whole ("Turn all on / off", one request), which
+ * is what someone switching off a gateway they don't need wants, instead of
+ * flipping two dozen switches.
  *
- * Here each tool is a single line, the description is clamped to one line with
- * the full text on hover, and tools are grouped by where they come from — with
- * a per-group tally so a collapsed group still says whether anything inside is
- * on. Groups with nothing enabled start collapsed, because the common case is
- * scanning what an agent *has*, not what it could have.
- *
- * The same list renders either of a tool's two independent switches — whether
- * the agent may use it (`enable`) or whether it pauses for approval first
- * (`approval`) — and both kinds of tool. Only the wording, the tally and which
- * rows are locked differ, so `axis` is a parameter rather than a near-copy of
- * this file that would drift the first time the grouping rules changed.
- *
- * A prebuilt tool is locked on the enable axis (the framework builds it
- * downstream of the tool list, so nothing could switch it off) and a mandated
- * gate is locked on the approval axis.
+ * A row says what the tool is in words a person scans: its name, what kind of
+ * tool it is, the first sentence of its description (the full text — written
+ * for the model, sometimes hundreds of words — is one click away, inline, so
+ * it works on touch too), and whether it asks first. Built-in tools are part of
+ * every agent and can't be switched off; they say so instead of showing a
+ * switch that would do nothing.
  */
 
 type ToolListProps = {
   tools: AgentToolRow[];
   loading?: boolean;
-  /** Key of the row currently being written, so only that switch goes busy. */
+  /** The row (its key) or the source (`source:<id>`) being saved. */
   togglingKey?: string | null;
   onToggle?: (row: AgentToolRow) => void;
-  /** Which switch this list shows. Defaults to availability. */
-  axis?: ToolAxis;
+  /** Turn every tool of one source on or off; `busyKey` is `source:<id>`. */
+  onSetAll?: (busyKey: string, rows: AgentToolRow[], on: boolean) => void;
   emptyHint?: string;
 };
 
-/** Filter labels read differently per axis; the semantics are identical. */
-const FILTERS: Record<ToolAxis, { id: ToolFilter; label: string }[]> = {
-  enable: [
-    { id: "all", label: "All" },
-    { id: "on", label: "On" },
-    { id: "off", label: "Off" },
-  ],
-  approval: [
-    { id: "all", label: "All" },
-    { id: "on", label: "Asks" },
-    { id: "off", label: "Never" },
-  ],
-};
+const FILTERS: { id: ToolFilter; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "on", label: "On" },
+  { id: "off", label: "Off" },
+];
+
+const sourceBusyKey = (id: string) => `source:${id}`;
+const sourceIdOf = (row: AgentToolRow) => (row.kind === "builtin" ? BUILT_IN_SOURCE : row.group);
 
 export function ToolList({
   tools,
   loading = false,
   togglingKey = null,
   onToggle,
-  axis = "enable",
+  onSetAll,
   emptyHint = "This agent has no tools to configure right now.",
 }: ToolListProps) {
   const reduceMotion = useReducedMotion();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<ToolFilter>("all");
-  // Only holds groups the user explicitly toggled; everything else follows the
-  // "collapsed when nothing is on" default, so the list re-settles sensibly as
-  // tools are switched rather than freezing whatever state it opened in.
-  const [overrides, setOverrides] = useState<Record<string, boolean>>({});
+  const [sourceId, setSourceId] = useState<string | null>(null);
 
-  const groups = useMemo(
-    () => groupTools(tools, { query, filter, axis }),
-    [tools, query, filter, axis],
+  const sources = useMemo(() => toolSources(tools), [tools]);
+  const totals = useMemo(() => countEnabled(tools), [tools]);
+  const active = sources.find((entry) => entry.id === sourceId) ?? sources[0];
+  const q = query.trim();
+  // Search runs across every source; without one, the chosen source's tools.
+  const sections = useMemo(
+    () => groupTools(q ? tools : (active?.rows ?? []), { query: q, filter }),
+    [tools, active, q, filter],
   );
-  const totals = useMemo(() => countEnabled(tools, axis), [tools, axis]);
-  const onWord = axis === "approval" ? "ask first" : "on";
 
   if (loading) {
     return (
       <div className="space-y-2" aria-busy="true" aria-label="Loading tools">
         {Array.from({ length: 5 }).map((_, i) => (
-          <Skeleton key={i} className="h-12 rounded-xl" />
+          <Skeleton key={i} className="h-14 rounded-xl" />
         ))}
       </div>
     );
@@ -111,203 +102,272 @@ export function ToolList({
     );
   }
 
+  const pick = (id: string) => {
+    setSourceId(id);
+    setQuery("");
+  };
+
   return (
-    <TooltipProvider delayDuration={300}>
-      <div className="space-y-4">
-        {/* Search + filter + running tally */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-[12rem] flex-1">
-            <Search
-              size={14}
-              aria-hidden
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-            />
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search tools…"
-              aria-label="Search tools"
-              className="h-9 w-full rounded-xl border border-border/60 bg-background/60 pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
-            />
-          </div>
-
-          <div
-            role="group"
-            aria-label="Filter tools"
-            className="inline-flex items-center gap-0.5 rounded-xl bg-muted/40 p-0.5"
-          >
-            {FILTERS[axis].map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => setFilter(f.id)}
-                aria-pressed={filter === f.id}
-                className={cn(
-                  "rounded-[0.6rem] px-2.5 py-1.5 text-xs font-medium transition-all active:scale-[0.97]",
-                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
-                  filter === f.id
-                    ? "bg-background text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
-
-          <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-            {totals.enabled} of {totals.total} {onWord}
-          </span>
-        </div>
-
-        {groups.length === 0 ? (
-          <SoftPanel className="px-6 py-8 text-center">
-            <p className="text-sm text-muted-foreground">
-              No tools match{" "}
-              {query ? <span className="text-foreground">“{query}”</span> : "that filter"}.
-            </p>
-          </SoftPanel>
-        ) : null}
-
-        {groups.map((group, groupIndex) => {
-          const open = overrides[group.id] ?? group.enabled > 0;
-          return (
-            <motion.section
-              key={group.id}
-              initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.2, ease: "easeOut", delay: groupIndex * 0.04 }}
-              className="space-y-2"
+    <div className="space-y-3">
+      {/* The tally, what a switch does, and the On / Off filter. */}
+      <SoftPanel className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+        <Wrench size={16} className="shrink-0 text-primary" aria-hidden />
+        <p className="min-w-0 flex-1 text-sm text-muted-foreground">
+          <span className="font-medium tabular-nums text-foreground">
+            {totals.enabled} of {totals.total} tools on.
+          </span>{" "}
+          <span className="max-sm:hidden">A switch applies from the agent's next message.</span>
+        </p>
+        <div role="group" aria-label="Filter tools" className="inline-flex items-center gap-0.5 rounded-xl bg-background/60 p-0.5">
+          {FILTERS.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => setFilter(f.id)}
+              aria-pressed={filter === f.id}
+              className={cn(
+                "rounded-[0.6rem] px-3 py-1.5 text-xs font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.97]",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
+                filter === f.id ? "bg-muted text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+              )}
             >
-              <button
-                type="button"
-                onClick={() => setOverrides((prev) => ({ ...prev, [group.id]: !open }))}
-                aria-expanded={open}
-                className="group flex w-full items-center gap-2 rounded-lg px-1 py-1 text-left transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
-              >
-                <ChevronDown
-                  size={14}
-                  aria-hidden
-                  className={cn(
-                    "shrink-0 text-muted-foreground transition-transform duration-200",
-                    open ? "rotate-0" : "-rotate-90",
-                  )}
-                />
-                <span className="text-sm font-semibold text-foreground">{group.id}</span>
-                <span className="text-xs tabular-nums text-muted-foreground">
-                  {group.builtin ? "Built in · " : "MCP · "}
-                  {group.enabled} of {group.total} {onWord}
-                </span>
-              </button>
+              {f.label}
+            </button>
+          ))}
+        </div>
+      </SoftPanel>
 
-              {open ? (
-                <SoftPanel className="overflow-hidden">
-                  <ul className="divide-y divide-border/30" aria-label={`${group.id} tools`}>
-                  {group.tools.map((row) => {
-                    const on = isToolOn(row, axis);
-                    const locked = isToolLocked(row, axis);
-                    // On the availability axis the lock badge marks a tool that
-                    // asks before running; on the approval axis it IS the
-                    // control, and there is no switch.
-                    const gated = axis === "enable" && row.approval;
-                    return (
-                      <li
+      <div className="grid gap-3 sm:grid-cols-[11rem_minmax(0,1fr)]">
+        {/* Sources: a list on wide screens, a select on a phone. */}
+        <label className="sm:hidden">
+          <span className="sr-only">Source</span>
+          <select
+            value={active?.id}
+            onChange={(event) => pick(event.target.value)}
+            className="h-10 w-full rounded-xl border border-border/70 bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+          >
+            {sources.map((entry) => (
+              <option key={entry.id} value={entry.id}>
+                {entry.label} ({entry.builtin ? "always on" : `${entry.enabled}/${entry.total} on`})
+              </option>
+            ))}
+          </select>
+        </label>
+        <nav aria-label="Sources" className="hidden sm:block">
+          <ul className="space-y-0.5">
+            {sources.map((entry) => {
+              const selected = !q && entry.id === active?.id;
+              return (
+                <li key={entry.id}>
+                  <button
+                    type="button"
+                    aria-current={selected ? "true" : undefined}
+                    onClick={() => pick(entry.id)}
+                    className={cn(
+                      "flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                      selected
+                        ? "bg-[hsl(var(--hover-surface-strong))] font-medium text-foreground"
+                        : "text-muted-foreground hover:bg-[hsl(var(--hover-surface))] hover:text-foreground",
+                    )}
+                  >
+                    <span className="truncate">{entry.label}</span>
+                    {entry.builtin ? (
+                      <Lock size={12} className="shrink-0 text-muted-foreground" aria-label="Always on" />
+                    ) : (
+                      <span className="shrink-0 tabular-nums text-xs text-muted-foreground">
+                        {entry.enabled}/{entry.total}
+                      </span>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+
+        <div className="min-w-0 space-y-3">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search every tool"
+              aria-label="Search tools"
+              className="h-10 w-full rounded-xl border border-border/70 bg-background pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            />
+          </div>
+
+          {!q && active ? (
+            <SourceHeader
+              source={active}
+              busy={togglingKey === sourceBusyKey(active.id)}
+              onSetAll={onSetAll}
+            />
+          ) : null}
+
+          <motion.div
+            key={q ? "search" : active?.id}
+            initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.18, ease: "easeOut" }}
+            className="space-y-3"
+          >
+            {sections.length === 0 ? (
+              <p className="px-1 text-sm text-muted-foreground">
+                {q ? `No tool matches “${q}”.` : filter === "on" ? "Nothing here is on." : "Nothing here is off."}
+              </p>
+            ) : (
+              sections.map((section) => (
+                <section key={section.id} aria-label={`${section.id} tools`}>
+                  {/* A heading only where it tells you something: built-in
+                      families, or a search spanning sources. */}
+                  {q || section.builtin ? (
+                    <p className="mb-1.5 px-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                      {section.id}
+                    </p>
+                  ) : null}
+                  <ul className="divide-y divide-border/40 overflow-hidden rounded-2xl border border-border/60 bg-background/50">
+                    {section.tools.map((row) => (
+                      <ToolItem
                         key={row.key}
-                        className={cn(
-                          "flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/30",
-                          !row.available && "opacity-55",
-                        )}
-                      >
-                        <div className="flex min-w-0 flex-1 items-baseline gap-2.5">
-                          <span className="shrink-0 text-sm font-medium text-foreground">
-                            {row.name}
-                          </span>
-                          {gated ? (
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <span className="shrink-0 text-muted-foreground">
-                                  <Lock size={11} aria-label="Asks for approval" />
-                                </span>
-                              </TooltipTrigger>
-                              <TooltipContent>Asks for your approval first</TooltipContent>
-                            </Tooltip>
-                          ) : null}
-                          {!row.available && row.unavailableReason ? (
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <span className="shrink-0 rounded bg-muted/60 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-                                  Unavailable
-                                </span>
-                              </TooltipTrigger>
-                              <TooltipContent>{row.unavailableReason}</TooltipContent>
-                            </Tooltip>
-                          ) : null}
-                          {row.description ? (
-                            // One line, full text on hover: the stored copy is
-                            // the model's prompt, useful to read but not to scan.
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <span className="truncate text-xs text-muted-foreground">
-                                  {row.description}
-                                </span>
-                              </TooltipTrigger>
-                              {/* MCP servers ship enormous prompt text — one
-                                  arXiv tool runs to several hundred words — so
-                                  the panel is capped and scrolls instead of
-                                  growing past the viewport. The scroll sits on
-                                  an inner element because TooltipContent keeps
-                                  `overflow-hidden` for its rounded corners. */}
-                              <TooltipContent
-                                side="top"
-                                align="start"
-                                collisionPadding={12}
-                                className="max-w-sm p-0"
-                              >
-                                <div className="scrollbar-muted max-h-64 overflow-y-auto overscroll-contain px-3 py-2 text-xs leading-relaxed [overflow-wrap:anywhere]">
-                                  {row.description}
-                                </div>
-                              </TooltipContent>
-                            </Tooltip>
-                          ) : null}
-                        </div>
-                        {locked ? (
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
-                                <Lock size={11} aria-hidden />
-                                {axis === "approval" ? "Always" : "Built in"}
-                              </span>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                              {axis === "approval"
-                                ? "Required by the platform, so it cannot be turned off."
-                                : "A built-in tool: always available, and not switchable."}
-                            </TooltipContent>
-                          </Tooltip>
-                        ) : (
-                          <ToggleSwitch
-                            size="sm"
-                            checked={on}
-                            disabled={togglingKey === row.key || !onToggle}
-                            onToggle={() => onToggle?.(row)}
-                            label={
-                              axis === "approval"
-                                ? `${on ? "Stop asking" : "Ask"} before running ${row.name}`
-                                : `${on ? "Disable" : "Enable"} ${row.name}`
-                            }
-                          />
-                        )}
-                      </li>
-                    );
-                  })}
+                        row={row}
+                        busy={togglingKey === row.key || togglingKey === sourceBusyKey(sourceIdOf(row))}
+                        onToggle={onToggle}
+                      />
+                    ))}
                   </ul>
-                </SoftPanel>
-              ) : null}
-            </motion.section>
-          );
-        })}
+                </section>
+              ))
+            )}
+          </motion.div>
+        </div>
       </div>
-    </TooltipProvider>
+    </div>
+  );
+}
+
+/** The chosen source's name, what it is, and (an MCP server) its all-on / all-off. */
+function SourceHeader({
+  source,
+  busy,
+  onSetAll,
+}: {
+  source: ToolSource;
+  busy: boolean;
+  onSetAll?: ToolListProps["onSetAll"];
+}) {
+  const allOn = source.enabled === source.total;
+  const allOff = source.enabled === 0;
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-1">
+      <div className="min-w-0 flex-1">
+        <h3 className="truncate text-sm font-semibold text-foreground">{source.label}</h3>
+        <p className="text-xs text-muted-foreground">
+          {source.builtin
+            ? "Part of every agent and always on."
+            : `MCP server · ${source.enabled} of ${source.total} on`}
+        </p>
+      </div>
+      {!source.builtin && onSetAll ? (
+        <div className="flex shrink-0 items-center gap-1.5">
+          <BulkButton disabled={busy || allOn} onClick={() => onSetAll(sourceBusyKey(source.id), source.rows, true)}>
+            Turn all on
+          </BulkButton>
+          <BulkButton disabled={busy || allOff} onClick={() => onSetAll(sourceBusyKey(source.id), source.rows, false)}>
+            Turn all off
+          </BulkButton>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function BulkButton({ disabled, onClick, children }: { disabled: boolean; onClick: () => void; children: string }) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className="h-8 rounded-full border border-border/70 px-3 text-xs font-medium text-foreground transition-[background-color,opacity,transform] duration-150 hover:bg-[hsl(var(--hover-surface))] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:pointer-events-none disabled:opacity-45"
+    >
+      {children}
+    </button>
+  );
+}
+
+function ToolItem({
+  row,
+  busy,
+  onToggle,
+}: {
+  row: AgentToolRow;
+  busy: boolean;
+  onToggle?: (row: AgentToolRow) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const on = isToolOn(row);
+  const locked = isToolLocked(row);
+  const { summary, truncated } = useMemo(() => summarizeDescription(row.description), [row.description]);
+
+  return (
+    <li className={cn("flex items-start gap-3 px-4 py-3", !row.available && "bg-muted/20")}>
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className={cn("text-sm font-medium", on ? "text-foreground" : "text-muted-foreground")}>
+            {row.name}
+          </span>
+          <span className="rounded-full bg-muted/60 px-2 py-0.5 text-[11px] text-muted-foreground">
+            {TOOL_CATEGORY_LABELS[row.category]}
+          </span>
+          {row.approval ? (
+            <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground" title="Set in the Approvals tab">
+              <ShieldCheck size={12} aria-hidden /> Asks first
+            </span>
+          ) : null}
+          {!row.available ? (
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-warning">
+              <AlertTriangle size={12} aria-hidden /> Unavailable
+            </span>
+          ) : null}
+        </div>
+        {summary ? (
+          expanded ? (
+            <div className="scrollbar-muted mt-1 max-h-48 overflow-y-auto overscroll-contain whitespace-pre-line text-xs leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
+              {row.description.trim()}
+            </div>
+          ) : (
+            <p className="mt-1 text-xs leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{summary}</p>
+          )
+        ) : null}
+        {truncated ? (
+          <button
+            type="button"
+            onClick={() => setExpanded((v) => !v)}
+            aria-expanded={expanded}
+            className="mt-1 rounded text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+          >
+            {expanded ? "Show less" : "Show more"}
+          </button>
+        ) : null}
+        {!row.available && row.unavailableReason ? (
+          <p className="mt-1 text-xs text-warning">{row.unavailableReason}</p>
+        ) : null}
+      </div>
+      {locked ? (
+        <span className="mt-0.5 inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground" title="Built-in tools are part of every agent and can't be switched off.">
+          <Lock size={12} aria-hidden /> Always on
+        </span>
+      ) : (
+        <span className="mt-0.5 flex shrink-0">
+          <ToggleSwitch
+            size="sm"
+            checked={on}
+            disabled={busy || !onToggle}
+            onToggle={() => onToggle?.(row)}
+            label={`${on ? "Disable" : "Enable"} ${row.name}`}
+          />
+        </span>
+      )}
+    </li>
   );
 }

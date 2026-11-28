@@ -1,15 +1,17 @@
 """Per-agent endpoints (Agents tab tools, the composer's effort picker) — thin proxy to the agents service.
 
-Lists the tools an agent can use with their per-(user, agent) state, toggles one
-on or off, and sets whether one pauses for human approval (one tool, or every
-choice at once for the builder's save). User-scoped (``validate_userId`` ensures
+Lists the tools an agent can use with their per-(user, agent) state, switches
+MCP tools on or off (one tool, or several at once for the Tools tab's per-server
+switch), and sets whether one pauses for human approval (one tool, or every
+choice at once for the builder's save). The batch routes are all or nothing. User-scoped (``validate_userId`` ensures
 the path user matches the session); every mutating route additionally requires a
 CSRF token.
 
 No longer a pure proxy: the *manifest* still comes from the agents service (only
 it can see which tools exist), while the user's on/off choices are owned by
-``chat_db``. Business logic lives in ``engine.agents.catalog`` (``fetch_agent_tools`` /
-``set_agent_tool_disabled``) over ``engine.agents.tool_prefs``.
+``chat_db``. Business logic lives in ``engine.agents.tools`` (``fetch_agent_tools``,
+``set_agent_tool_enabled`` / ``set_agent_tools_enabled``, the approval setters)
+over ``engine.agents.tool_prefs``.
 
 ``GET …/model`` is a pure proxy: the agent's model and the reasoning efforts it
 accepts (``engine.agents.catalog.fetch_agent_model``), so the composer offers only levels
@@ -21,13 +23,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.database import get_db
 from core.logging import get_logger, set_context
 from core.auth.session import AuthUser, require_csrf_protection
-from schema import AgentModelResponse, AgentToolsResponse, ToolApprovalRequest, ToolApprovalsRequest, ToolEnabledRequest
+from schema import AgentModelResponse, AgentToolsResponse, ToolApprovalRequest, ToolApprovalsRequest, ToolEnabledRequest, ToolsEnabledRequest
+from engine.agents.approval_modes import publish_gates_to_running
 from engine.agents.tools import (
     fetch_agent_model,
     fetch_agent_tools,
     set_agent_tool_approval,
     set_agent_tool_approvals,
     set_agent_tool_enabled,
+    set_agent_tools_enabled,
 )
 from utils.validators import validate_userId
 
@@ -94,6 +98,32 @@ async def set_agent_tool_enabled_state(
     return AgentToolsResponse.model_validate(payload)
 
 
+@router.put(
+    "/{user_id}/{agent_id}/tools/enabled",
+    response_model=AgentToolsResponse,
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(require_csrf_protection)],
+)
+async def set_agent_tools_enabled_state(
+    user_id: str,
+    agent_id: str,
+    body: ToolsEnabledRequest,
+    _: AuthUser = Depends(validate_userId),
+    db: AsyncSession = Depends(get_db),
+) -> AgentToolsResponse:
+    """Switch several MCP tools (one server's) on or off at once; all or nothing."""
+    set_context(user_id=user_id)
+    payload = await set_agent_tools_enabled(db, user_id, agent_id, body.toolKeys, body.enabled)
+    logger.info(
+        "agent_tools_enabled_set",
+        "Set per-agent MCP tool enablement in one batch",
+        agent_id=agent_id,
+        tool_count=len(body.toolKeys),
+        enabled=body.enabled,
+    )
+    return AgentToolsResponse.model_validate(payload)
+
+
 @router.post(
     "/{user_id}/{agent_id}/tools/approval",
     response_model=AgentToolsResponse,
@@ -112,6 +142,8 @@ async def set_agent_tool_approval_gate(
     payload = await set_agent_tool_approval(
         db, user_id, agent_id, body.toolKey, body.approval
     )
+    # Plan 39: a running agent picks the new gate up at its next step.
+    await publish_gates_to_running(db, user_id, agent_id)
     logger.info(
         "agent_tool_approval_set",
         "Set per-agent tool approval gate",
@@ -138,6 +170,7 @@ async def set_agent_tool_approval_gates(
     """Apply every approval choice at once (the builder's save); all or nothing."""
     set_context(user_id=user_id)
     payload = await set_agent_tool_approvals(db, user_id, agent_id, body.approvals)
+    await publish_gates_to_running(db, user_id, agent_id)
     logger.info(
         "agent_tool_approvals_set",
         "Set per-agent tool approval gates in one batch",

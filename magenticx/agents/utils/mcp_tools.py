@@ -112,11 +112,15 @@ def _build_manifest(tool: types.Tool) -> ToolManifest:
 
     server_id, tool_name = _extract_tool_identity(tool)
 
+    read_only = annotations.get("readOnlyHint") if isinstance(annotations, dict) else None
+    destructive = annotations.get("destructiveHint") if isinstance(annotations, dict) else None
     return ToolManifest(
         server_id=server_id,
         tool_name=tool_name,
         description=description,
         parameter_count=parameter_count,
+        read_only_hint=read_only if isinstance(read_only, bool) else None,
+        destructive_hint=destructive if isinstance(destructive, bool) else None,
     )
 
 

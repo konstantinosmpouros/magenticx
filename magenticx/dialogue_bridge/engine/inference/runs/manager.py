@@ -18,6 +18,7 @@ from core.database import (
 from core.security.internal_trust import internal_service_headers
 from core.settings import settings
 from engine.agents import tool_prefs as agent_tool_prefs
+from engine.agents.approval_modes import live_policy, run_mode
 from core.security.tls import get_httpx_client_cert, get_httpx_verify
 from core.logging import get_context, get_logger
 from engine.agents.service_urls import build_agent_resume_url, build_agent_stream_url
@@ -427,6 +428,13 @@ class InferenceRunManager:
                 if trial_draft is not None:
                     # The draft's Approvals choices, for this run only.
                     tool_config = overlay_approvals(tool_config, trial_draft.approvals)
+                # Plan 39: the mode this run starts in (a scheduled task's own,
+                # else the conversation's, else the person's last), and the live
+                # value the agent re-reads before every step — written now, so it
+                # matches the run that is working.
+                approval_mode = await run_mode(db, conversation, run.scheduled_task_id)
+                await live_policy.publish(str(run.conversation_id), approval_mode,
+                                          tool_config.get("approvals") or {})
 
                 # Shared config block forwarded to both the initial /stream call
                 # and any /resume legs. thread_id keys the durable saver (branch-
@@ -445,6 +453,9 @@ class InferenceRunManager:
                         # scheduled task's run has nobody to resume a pause,
                         # so its agent never gets `ask_user`.
                         "interactive": run_is_interactive(run),
+                        # Which tool calls ask first (plan 39); the agent prefers
+                        # the live value in Redis, this is its fallback.
+                        "approval_mode": approval_mode,
                         # The user's per-agent tool choices, from chat_db,
                         # decoded once by the agent's abstraction layer. They
                         # ride the run config rather than being materialised on

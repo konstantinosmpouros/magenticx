@@ -76,6 +76,7 @@ const task = (over: Partial<ScheduledTask> = {}): ScheduledTask => ({
   title: "Morning briefing",
   prompt: "Brief me",
   targetMode: "bound",
+  approvalMode: "ask_selected",
   scheduleKind: "cron",
   scheduleSpec: { cron_expr: "0 9 * * 1-5" },
   timezone: "UTC",
@@ -465,12 +466,15 @@ describe("AutomationsPage", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: /Create automation/ }));
     expect(await within(dialog).findByText("Enter the instruction to run.")).toBeInTheDocument();
     expect(within(dialog).getByText("The minimum interval is 5 minutes.")).toBeInTheDocument();
+    // Plan 39: no mode is preselected for a run nobody is watching — you choose.
+    expect(within(dialog).getByText("Choose when a run asks first.")).toBeInTheDocument();
     expect(h.onCreate).not.toHaveBeenCalled();
 
     fireEvent.change(within(dialog).getByLabelText("Instruction"), {
       target: { value: "  Summarise the news  " },
     });
     fireEvent.click(within(dialog).getByRole("radio", { name: "Hours" }));
+    fireEvent.click(within(dialog).getByRole("radio", { name: /Ask for selected tools/ }));
     fireEvent.click(within(dialog).getByRole("button", { name: /Create automation/ }));
     await waitFor(() =>
       expect(h.onCreate).toHaveBeenCalledWith({
@@ -478,6 +482,7 @@ describe("AutomationsPage", () => {
         prompt: "Summarise the news",
         title: undefined,
         targetMode: "fresh",
+        approvalMode: "ask_selected",
         scheduleKind: "interval",
         intervalSeconds: 7200,
       }),
@@ -491,6 +496,7 @@ describe("AutomationsPage", () => {
     fireEvent.click(screen.getByRole("button", { name: /New schedule/ }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.change(within(dialog).getByLabelText("Instruction"), { target: { value: "Go" } });
+    fireEvent.click(within(dialog).getByRole("radio", { name: /Autopilot/ }));
     fireEvent.click(within(dialog).getByRole("button", { name: /Create automation/ }));
     expect(await within(dialog).findByText("Invalid cron expression.")).toBeInTheDocument();
     expect(screen.getByRole("dialog")).toBeInTheDocument();

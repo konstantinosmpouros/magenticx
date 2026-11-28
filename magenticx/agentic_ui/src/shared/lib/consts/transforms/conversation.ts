@@ -1,9 +1,16 @@
-import type { ConversationDetail, ConversationSummary } from "../../types/conversations";
+import type { ApprovalMode, ConversationDetail, ConversationSummary } from "../../types/conversations";
+import { APPROVAL_MODES } from "../approvalModes";
 import { transformAgent } from "./agent";
 import { toDate } from "./base";
 import { transformMessage } from "./message";
 
 // Transform conversation summary object from backend to frontend type
+/** A mode the client knows, else null (the person's last mode then applies). */
+const toApprovalMode = (value: unknown): ApprovalMode | null =>
+  typeof value === "string" && (APPROVAL_MODES as readonly string[]).includes(value)
+    ? (value as ApprovalMode)
+    : null;
+
 export const transformConversationSummary = (summary: Record<string, any>): ConversationSummary => {
   const archivedAt = summary.archivedAt ?? summary.archived_at;
   const pinnedAt = summary.pinnedAt ?? summary.pinned_at;
@@ -35,6 +42,7 @@ export const transformConversationSummary = (summary: Record<string, any>): Conv
     reportedAt: reportedAt ? toDate(reportedAt) : null,
     activeRunId: summary.activeRunId ?? null,
     isStreaming: Boolean(summary.isStreaming ?? summary.activeRunId),
+    approvalMode: toApprovalMode(summary.approvalMode),
     hasActiveTasks: Boolean(summary.hasActiveTasks ?? summary.has_active_tasks),
     lastMessage: summary.lastMessage ?? undefined,
     created_at: summary.created_at ?? "",
@@ -68,6 +76,7 @@ export const transformConversationDetail = (detail: Record<string, any>): Conver
     reportedAt: reportedAt ? toDate(reportedAt) : null,
     activeRunId: detail.activeRunId ?? null,
     isStreaming: Boolean(detail.isStreaming ?? detail.activeRunId),
+    approvalMode: toApprovalMode(detail.approvalMode),
     hasActiveTasks: Boolean(detail.hasActiveTasks ?? detail.has_active_tasks),
     activeTaskMessageId: detail.activeTaskMessageId ?? detail.active_task_message_id ?? null,
     created_at: toDate(detail.created_at),

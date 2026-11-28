@@ -4,13 +4,45 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.auth.session import AuthUser, require_csrf_protection
 from core.database import get_db
-from schema import UserPreferences
+from schema import ApprovalModeIn, ApprovalModeOut, UserPreferences
 from engine.account.preferences import load_preferences, save_preferences
+from engine.agents.approval_modes import last_mode, set_last_mode
 from utils.validators import validate_userId
 
 
 router = APIRouter()
 logger = get_logger(__name__)
+
+
+@router.get("/{user_id}/approval-mode", response_model=ApprovalModeOut, status_code=status.HTTP_200_OK)
+async def get_last_approval_mode(
+    user_id: str,
+    _: AuthUser = Depends(validate_userId),
+    db: AsyncSession = Depends(get_db),
+):
+    """The approval mode the person last used: a new chat starts in it (plan 39)."""
+    set_context(user_id=user_id)
+    return ApprovalModeOut(mode=await last_mode(db, user_id))
+
+
+@router.put(
+    "/{user_id}/approval-mode",
+    response_model=ApprovalModeOut,
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(require_csrf_protection)],
+)
+async def set_last_approval_mode(
+    user_id: str,
+    payload: ApprovalModeIn,
+    _: AuthUser = Depends(validate_userId),
+    db: AsyncSession = Depends(get_db),
+):
+    """Pick the mode before a chat exists (the new-chat composer); the first run starts in it."""
+    set_context(user_id=user_id)
+    await set_last_mode(db, user_id, payload.mode)
+    await db.commit()
+    logger.info("approval_mode_last_set", "Set the approval mode a new chat starts in", mode=payload.mode)
+    return ApprovalModeOut(mode=payload.mode)
 
 
 @router.get("/{user_id}", response_model=UserPreferences, status_code=status.HTTP_200_OK)

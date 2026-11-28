@@ -38,6 +38,8 @@ from harness.prompt_engineering import (
 )
 from harness.prompt_engineering.prompts.capabilities_prompt import delegating_subagent_prompt
 from harness.tools.ask_user import ASK_USER_TOOL_NAME
+from harness.tools.approval_policy import ApprovalModeMiddleware, build_policy
+from harness.tools.builtins import BUILTIN_BY_NAME
 from harness.tools.gates import resolve_interrupt_on, strip_reserved_names, trust_level
 from harness.tools.canvas_comments import CommentWriteBudget
 from harness.tools.registry import NativeToolContext, build_auto_attach_tools
@@ -793,12 +795,11 @@ class DeepAgent(BaseAgent, ABC):
             has_custom_instructions=self.personalization.has_custom_instructions,
         )
 
-        resolved_interrupt_on = resolve_interrupt_on(
-            resolved_tools,
-            own_gates=own_gates,
-            approvals=self.tool_config.approvals,
-            agent_slug=self.name,
-        )
+        # The approval modes (plan 39 A): every tool reaches deepagents' approval
+        # middleware with a per-call rule, and the mode is pinned into the state
+        # before each model call. Today's merged map stays the fallback for a run
+        # that got no mode.
+        interrupt_on = self._approval_wiring(resolved_tools, own_gates, stack)
         stack = ensure_planning_and_filesystem(stack, backend, permissions)
 
         # Every sub-agent, the general-purpose one included, is a background
@@ -820,7 +821,7 @@ class DeepAgent(BaseAgent, ABC):
             # Exactly what deepagents 0.6.x assembled: ours, then its base prompt.
             system_prompt=f"{system_prompt}\n\n{_LEGACY_BASE_AGENT_PROMPT}",
             subagents=None,
-            interrupt_on=resolved_interrupt_on,
+            interrupt_on=interrupt_on,
             middleware=stack,
             # Fixed filesystem — same mounts + permissions for every deep agent.
             memory=self.agent_md_paths,
@@ -1001,6 +1002,10 @@ class DeepAgent(BaseAgent, ABC):
         prompt_context = self.prompt_context(has_subagents=bool(children), tools=node_tools)
         system_prompt = compose_task_prompt(system_prompt, prompt_context)
         stack = self._run_middleware(ensure_planning_and_filesystem(stack, backend, permissions))
+        # The same live approval mode as the main agent: a background task follows
+        # the conversation's mode from its next model call.
+        gates = self._approval_wiring(node_tools, {**(own_gates or {}), **(spec.get("interrupt_on") or {})},
+                                      stack, legacy=gates)
         self.summarizer = find_summarizer(stack)
         exclude_stock_summarization(node_model if isinstance(node_model, str) else "")
         disable_blocking_general_purpose(node_model)
@@ -1030,6 +1035,44 @@ class DeepAgent(BaseAgent, ABC):
             store=None,
         )
 
+
+    # ---------------------------------------------------------------------
+    # Approval modes (plan 39 A)
+    # ---------------------------------------------------------------------
+    def _approval_wiring(
+        self,
+        tools: Sequence[Any],
+        own_gates: Mapping[str, Any] | None,
+        stack: list[Any],
+        *,
+        legacy: Mapping[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """The ``interrupt_on`` for one build, and the mode middleware added to ``stack``.
+
+        Every tool the build can have (its tools and the prebuilt roster) gets a
+        per-call rule (:meth:`ApprovalPolicy.should_ask`); the mode it reads is
+        pinned into the state by :class:`ApprovalModeMiddleware`. ``legacy`` is
+        what the build gated before modes — the decision when no mode reached
+        the run; resolved here for the main agent when not given.
+        """
+        if legacy is None:
+            legacy = resolve_interrupt_on(
+                tools, own_gates=own_gates, approvals=self.tool_config.approvals, agent_slug=self.name,
+            )
+        policy = build_policy(
+            tools,
+            builtin_names=list(BUILTIN_BY_NAME),
+            author_gates=own_gates,
+            legacy_gated=legacy,
+            context=self.context,
+            approvals=self.tool_config.approvals,
+        )
+        stack.append(ApprovalModeMiddleware(policy, conversation_id=self.context.get("conversation_id")))
+        # Every name the legacy map gates too, so a run without a mode stops for
+        # exactly what it did before (a gate on a name outside the roster and
+        # the tool list still reaches the middleware).
+        names = [*BUILTIN_BY_NAME, *(getattr(tool, "name", "") for tool in tools), *legacy]
+        return policy.interrupt_on([name for name in names if name])
 
     # ---------------------------------------------------------------------
     # Sub-agent gates

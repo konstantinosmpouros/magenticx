@@ -191,7 +191,13 @@ class UserTable(Base):
 
 class UserPreferencesTable(Base):
     __tablename__ = "user_preferences"
-    __table_args__ = (UniqueConstraint("user_id", name="uq_user_preferences_user_id"),)
+    __table_args__ = (
+        UniqueConstraint("user_id", name="uq_user_preferences_user_id"),
+        CheckConstraint(
+            "last_approval_mode IS NULL OR last_approval_mode IN ('always_ask', 'ask_changes', 'ask_selected', 'autopilot')",
+            name="ck_user_preferences_last_approval_mode",
+        ),
+    )
 
     id = Column(String, primary_key=True, default=gen_uuid)
     user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
@@ -219,6 +225,11 @@ class UserPreferencesTable(Base):
     custom_instructions = Column(JSON, nullable=False, default=dict, server_default="{}")
     voice_mode_voice = Column(String, nullable=False, server_default="alloy")
     voice_mode_language = Column(String, nullable=False, server_default="english")
+    # The approval mode the person last used (plan 39): a new conversation
+    # starts in it. NULL = never switched, i.e. "ask_changes". Kept out of the
+    # full-replace preferences payload; written by the mode routes only
+    # (engine/agents/approval_modes.py).
+    last_approval_mode = Column(String, nullable=True)
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now(), nullable=False)
 
     user = relationship("UserTable", back_populates="preferences")
@@ -246,6 +257,10 @@ class ConversationTable(Base):
         # agent row: a never-created draft has none yet. Every other
         # conversation keeps its agent.
         CheckConstraint("agent_id IS NOT NULL OR is_trial", name="ck_conversations_agent_or_trial"),
+        CheckConstraint(
+            "approval_mode IS NULL OR approval_mode IN ('always_ask', 'ask_changes', 'ask_selected', 'autopilot')",
+            name="ck_conversations_approval_mode",
+        ),
         # The trial sweeper's scan: trials are few and short-lived, so the
         # partial index stays tiny however long the history grows.
         Index(
@@ -323,6 +338,10 @@ class ConversationTable(Base):
     # Text and a slash command only, never attachment bytes
     # (engine/inference/composer_queue.py).
     queued_messages = Column(_nullable_jsonb(), nullable=True)
+    # The conversation's approval mode (plan 39): which tool calls ask first.
+    # NULL until the person switches it: the run then starts in their last
+    # mode (engine/agents/approval_modes.py).
+    approval_mode = Column(String, nullable=True)
 
     created_at = Column(DateTime, server_default=func.now(), nullable=False)
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now(), nullable=False)
@@ -769,6 +788,10 @@ class ScheduledTaskTable(Base):
     """
     __tablename__ = "scheduled_tasks"
     __table_args__ = (
+        CheckConstraint(
+            "approval_mode IN ('always_ask', 'ask_changes', 'ask_selected', 'autopilot')",
+            name="ck_scheduled_tasks_approval_mode",
+        ),
         # The scheduler's hot poll: due active tasks. Partial so only firable
         # rows are indexed (mirrors ix_messages_streaming_status's style).
         Index(
@@ -797,6 +820,9 @@ class ScheduledTaskTable(Base):
     title = Column(String, nullable=True)
     # The instruction fed to the agent on every fire (the synthetic user turn).
     prompt = Column(Text, nullable=False)
+    # The approval mode every fire runs in (plan 39), chosen in the task's form:
+    # nobody is there to answer, so a call that still asks pauses the run.
+    approval_mode = Column(String, nullable=False, server_default="ask_changes")
 
     # 'fresh' = new conversation each fire (isolated); 'bound' = one dedicated
     # conversation, append each fire (cross-fire memory via the durable checkpointer).

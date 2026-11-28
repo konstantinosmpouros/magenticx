@@ -185,7 +185,9 @@ export const ToggleSwitch = ({
           )
         : cn(
             "h-5 w-9 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
-            checked ? "bg-primary" : "bg-muted",
+            // The off track gets an inset outline: bare `bg-muted` all but
+            // vanishes on a light list row.
+            checked ? "bg-primary" : "bg-muted ring-1 ring-inset ring-border",
             "disabled:cursor-wait disabled:opacity-70",
           ),
     )}

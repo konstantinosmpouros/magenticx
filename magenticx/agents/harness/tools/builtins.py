@@ -7,8 +7,14 @@ tools are ours (``harness/tools/registry.py`` owns their builders), but the
 Agents tab is not where their presence is decided either.
 
 That is why a builtin's approval is configurable and its enablement never is —
-with one exception: a tool whose call *is* the human step (``ask_user``) is
-never gated, since an approval in front of a question would ask twice.
+with one exception: the **UX tools** (``ask_user``, ``present_artifact``,
+``write_todos``, ``render_chart`` and the canvas tools) never ask, in any mode:
+they only help the person follow the run, and ``ask_user`` *is* the human step,
+so an approval in front of it would ask twice.
+
+Each tool has a **category** — what it does to the world — which the approval
+modes read (``harness.tools.approval_policy``): a read, a change, code
+execution, or a UX helper.
 
 Descriptions for native tools are not duplicated here — the catalog reads them
 from the registry, which owns them.
@@ -30,6 +36,21 @@ class Availability(str, Enum):
     SANDBOX = "sandbox"
 
 
+class ToolCategory(str, Enum):
+    """What a tool does to the world, as the approval modes see it.
+
+    ``DESTRUCTIVE`` is only ever an MCP tool's (from its server's hints, or its
+    lack of them); no prebuilt tool is destructive.
+    """
+
+    READ = "read"
+    CHANGE = "change"
+    DESTRUCTIVE = "destructive"
+    EXECUTE = "execute"
+    #: Helps the person follow the run and changes nothing outside it: never asks.
+    UX = "ux"
+
+
 _UNAVAILABLE_REASON: dict[Availability, str] = {
     Availability.USE_MEMORY: "Memory is off in Personalization.",
     Availability.SEARCH_PAST_CONVS: "Past-conversation search is off in Personalization.",
@@ -48,10 +69,15 @@ class BuiltinTool:
     hitl_default: bool = False
     #: Approval cannot be turned off by anyone. Enforced last in the merge.
     locked: bool = False
-    #: Approval can never be turned on: the call is itself a pause for the user.
-    #: Stripped after every layer of the merge, so no gate can reach it.
-    gateable: bool = True
     availability: Availability = Availability.ALWAYS
+    category: ToolCategory = ToolCategory.READ
+
+    @property
+    def gateable(self) -> bool:
+        """Whether approval can be turned on at all: never for a UX tool, whose
+        call only helps the person follow the run (``ask_user`` is itself the
+        pause). Stripped after every layer of the merge, so no gate reaches it."""
+        return self.category is not ToolCategory.UX
 
 
 #: deepagents' tool that starts a background sub-agent (plan 41) — the only
@@ -71,13 +97,15 @@ DEPRECATED_GATE_KEYS: dict[str, str] = {"task": START_ASYNC_TASK_TOOL_NAME}
 EXECUTE_TOOL_NAME = "execute"
 
 BUILTIN_TOOLS: tuple[BuiltinTool, ...] = (
-    BuiltinTool("write_todos", "Planning", "Track a structured task list for the run."),
+    BuiltinTool("write_todos", "Planning", "Track a structured task list for the run.", category=ToolCategory.UX),
     BuiltinTool("ls", "Filesystem", "List a directory."),
     BuiltinTool("read_file", "Filesystem", "Read a file, including images and PDFs."),
     BuiltinTool("glob", "Filesystem", "Find files by pattern."),
     BuiltinTool("grep", "Filesystem", "Search text across files."),
-    BuiltinTool("write_file", "Filesystem", "Create a file in the conversation workspace.", hitl_default=True),
-    BuiltinTool("edit_file", "Filesystem", "Replace text in an existing file.", hitl_default=True),
+    BuiltinTool("write_file", "Filesystem", "Create a file in the conversation workspace.", hitl_default=True,
+                category=ToolCategory.CHANGE),
+    BuiltinTool("edit_file", "Filesystem", "Replace text in an existing file.", hitl_default=True,
+                category=ToolCategory.CHANGE),
     BuiltinTool(
         EXECUTE_TOOL_NAME,
         "Execution",
@@ -86,6 +114,7 @@ BUILTIN_TOOLS: tuple[BuiltinTool, ...] = (
         hitl_default=True,
         locked=True,
         availability=Availability.SANDBOX,
+        category=ToolCategory.EXECUTE,
     ),
     # deepagents' async sub-agent tools (plan 41): every deep agent has them,
     # for its general-purpose sub-agent at least. Starting a task is the
@@ -96,21 +125,24 @@ BUILTIN_TOOLS: tuple[BuiltinTool, ...] = (
         "Delegation",
         "Start a sub-agent in the background; it returns at once.",
         hitl_default=True,
+        category=ToolCategory.CHANGE,
     ),
     BuiltinTool("check_async_task", "Delegation", "Check a background sub-agent's status and result."),
-    BuiltinTool("update_async_task", "Delegation", "Send a background sub-agent a follow-up instruction."),
-    BuiltinTool("cancel_async_task", "Delegation", "Stop a background sub-agent."),
+    BuiltinTool("update_async_task", "Delegation", "Send a background sub-agent a follow-up instruction.",
+                category=ToolCategory.CHANGE),
+    BuiltinTool("cancel_async_task", "Delegation", "Stop a background sub-agent.", category=ToolCategory.CHANGE),
     BuiltinTool("list_async_tasks", "Delegation", "List the background sub-agents and their status."),
-    BuiltinTool("remember", "Memory", availability=Availability.USE_MEMORY),
-    BuiltinTool("forget", "Memory", hitl_default=True, availability=Availability.USE_MEMORY),
+    BuiltinTool("remember", "Memory", availability=Availability.USE_MEMORY, category=ToolCategory.CHANGE),
+    BuiltinTool("forget", "Memory", hitl_default=True, availability=Availability.USE_MEMORY,
+                category=ToolCategory.CHANGE),
     BuiltinTool(
         "search_past_conversations", "Memory", availability=Availability.SEARCH_PAST_CONVS
     ),
     BuiltinTool("view_image", "Filesystem", availability=Availability.CONVERSATION),
-    BuiltinTool("render_chart", "Output"),
-    BuiltinTool("present_artifact", "Output", availability=Availability.CONVERSATION),
-    BuiltinTool("create_skill", "Skills", hitl_default=True),
-    BuiltinTool("ask_user", "Interaction", gateable=False, availability=Availability.CONVERSATION),
+    BuiltinTool("render_chart", "Output", category=ToolCategory.UX),
+    BuiltinTool("present_artifact", "Output", availability=Availability.CONVERSATION, category=ToolCategory.UX),
+    BuiltinTool("create_skill", "Skills", hitl_default=True, category=ToolCategory.CHANGE),
+    BuiltinTool("ask_user", "Interaction", availability=Availability.CONVERSATION, category=ToolCategory.UX),
     # The canvas comment tools (plan 44 v2): attached only when the
     # conversation has a canvas document (a per-run fact the catalog cannot
     # know, so it lists them under the conversation gate). Not gated by
@@ -118,13 +150,13 @@ BUILTIN_TOOLS: tuple[BuiltinTool, ...] = (
     # There is no resolve tool: resolving a thread is the user's call.
     # `list_comments` is the one read (open / resolved / all), never counted
     # against the write cap.
-    BuiltinTool("list_comments", "Canvas", availability=Availability.CONVERSATION),
-    BuiltinTool("reply_to_comment", "Canvas", availability=Availability.CONVERSATION),
-    BuiltinTool("add_comment", "Canvas", availability=Availability.CONVERSATION),
+    BuiltinTool("list_comments", "Canvas", availability=Availability.CONVERSATION, category=ToolCategory.UX),
+    BuiltinTool("reply_to_comment", "Canvas", availability=Availability.CONVERSATION, category=ToolCategory.UX),
+    BuiltinTool("add_comment", "Canvas", availability=Availability.CONVERSATION, category=ToolCategory.UX),
     # The user's pending suggestions (plan 44, Phase 4.6): accept or reject the
     # set, only when the user asks. Same gate as the comment tools; not gated
     # (it runs on the user's request) and not counted against the comment cap.
-    BuiltinTool("review_suggestions", "Canvas", availability=Availability.CONVERSATION),
+    BuiltinTool("review_suggestions", "Canvas", availability=Availability.CONVERSATION, category=ToolCategory.UX),
 )
 
 BUILTIN_BY_NAME: dict[str, BuiltinTool] = {t.name: t for t in BUILTIN_TOOLS}
@@ -167,6 +199,7 @@ def builtin_tool_catalog(*, sandbox_enabled: bool = False) -> list[dict[str, Any
             "hitlDefault": t.hitl_default or t.locked,
             "locked": t.locked,
             "gateable": t.gateable,
+            "category": t.category.value,
             "mainOnly": t.name in MAIN_ONLY_TOOLS,
         }
         for t in BUILTIN_TOOLS
@@ -207,6 +240,7 @@ __all__ = [
     "DEPRECATED_GATE_KEYS",
     "EXECUTE_TOOL_NAME",
     "START_ASYNC_TASK_TOOL_NAME",
+    "ToolCategory",
     "builtin_hitl_defaults",
     "builtin_tool_catalog",
     "is_builtin",

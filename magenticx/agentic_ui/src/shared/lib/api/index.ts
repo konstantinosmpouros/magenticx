@@ -24,12 +24,19 @@ export {
 } from "./auth";
 
 export {
+  setConversationApprovalMode,
+  getLastApprovalMode,
+  setLastApprovalMode,
+} from "./approvalModes";
+
+export {
   getAgents,
   getAgentTools,
   getAgentModelInfo,
   setAgentToolApproval,
   setAgentToolApprovals,
   setAgentToolEnabled,
+  setAgentToolsEnabled,
   getMyAgents,
   getMyAgentDetail,
   validateMyAgent,

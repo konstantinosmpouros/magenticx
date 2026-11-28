@@ -24,6 +24,8 @@ vi.mock("@/shared/lib/api", async (importOriginal) => ({
   // A custom agent's page loads its version list (the Overview's Version row).
   listMyAgentVersions: vi.fn(async () => []),
   getBuiltinTools: vi.fn(async () => []),
+  // The Approvals tab reads "Now" under your last approval mode (plan 39).
+  getLastApprovalMode: vi.fn(async () => "ask_changes"),
 }));
 
 import AgentsGallery from "@/features/agents/pages/AgentsGallery";
@@ -44,6 +46,7 @@ import {
 import { AgentSearchDialog } from "@/features/chat/components/AgentSearchDialog";
 import ChatHeader from "@/features/chat/components/ChatHeader";
 import { SidebarProvider } from "@/shared/ui/sidebar";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@/shared/ui/tooltip";
 import type { Agent, CustomAgentDetail, MyAgent } from "@/shared/lib/types";
 
@@ -103,6 +106,7 @@ function Where() {
 /** The section's routes as App.tsx declares them, under a stand-in for AgentsView. */
 function renderAt(path: string, ctx: AgentsPageContext = context()) {
   render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <SidebarProvider>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
@@ -115,7 +119,8 @@ function renderAt(path: string, ctx: AgentsPageContext = context()) {
         </Routes>
         <Where />
       </MemoryRouter>
-    </SidebarProvider>,
+    </SidebarProvider>
+    </QueryClientProvider>,
   );
   return ctx;
 }

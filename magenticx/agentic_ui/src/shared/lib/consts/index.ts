@@ -25,6 +25,7 @@ export * from "./personalization";
 export * from "./ui";
 export * from "./schedule";
 export * from "./effort";
+export * from "./approvalModes";
 
 export { transformAgent } from "./transforms/agent";
 export { transformMessage } from "./transforms/message";

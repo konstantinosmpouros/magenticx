@@ -9,6 +9,8 @@ from datetime import datetime, timezone
 
 from core.database import ConversationTable, get_db
 from schema import (
+    ApprovalModeIn,
+    ApprovalModeOut,
     CompactConversationIn,
     CompactConversationOut,
     ConversationDetail,
@@ -33,6 +35,7 @@ from core.security.rate_limit import (
     share_create_rate_limit,
     sources_read_rate_limit,
 )
+from engine.agents.approval_modes import set_conversation_mode
 from engine.conversations.sources import (
     copy_conversation_files,
     copy_conversation_sources,
@@ -524,6 +527,30 @@ async def renameConversation(
     await db.refresh(current_conv, attribute_names=["title", "updated_at", "last_message_preview", "agent"])
     logger.info("conversation_renamed", "Conversation title updated", title_length=len(_preview(payload.title)), new_title=_preview(payload.title), conversation_id=conversation_id, agent_id=current_conv.agent_id)
     return ConversationSummary.model_validate(current_conv)
+
+
+@router.put(
+    "/{user_id}/{conversation_id}/approval-mode",
+    response_model=ApprovalModeOut,
+    status_code=status.HTTP_200_OK,
+    summary="Switch a conversation's approval mode",
+)
+async def switchConversationApprovalMode(
+    user_id: str,
+    conversation_id: str,
+    payload: ApprovalModeIn,
+    current_user: AuthUser = Depends(validate_userId),
+    current_conv: ConversationTable = Depends(validate_convId),
+    _: None = Depends(require_csrf_protection),
+    db: AsyncSession = Depends(get_db),
+):
+    """Switch the mode (plan 39); a running agent applies it from its next step.
+
+    It also becomes the person's last mode, the one a new chat starts in.
+    """
+    set_context(user_id=user_id, conversation_id=conversation_id)
+    mode = await set_conversation_mode(db, user_id, current_conv, payload.mode)
+    return ApprovalModeOut(mode=mode)
 
 
 @router.patch(

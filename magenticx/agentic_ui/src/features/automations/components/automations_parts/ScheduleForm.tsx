@@ -13,6 +13,7 @@ import {
 
 import type {
   Agent,
+  ApprovalMode,
   CronBuilder,
   CronPreset,
   ScheduleFormInitial,
@@ -21,7 +22,13 @@ import type {
   ScheduleKind,
   TaskTargetMode,
 } from "@/shared/lib/types";
-import { INTERVAL_UNITS, MIN_SCHEDULE_INTERVAL_SECONDS } from "@/shared/lib/consts";
+import {
+  APPROVAL_MODES,
+  APPROVAL_MODE_HINTS,
+  APPROVAL_MODE_LABELS,
+  INTERVAL_UNITS,
+  MIN_SCHEDULE_INTERVAL_SECONDS,
+} from "@/shared/lib/consts";
 import {
   browserTimezone,
   builderFromCron,
@@ -169,7 +176,7 @@ function Field({
 }
 
 type Errors = Partial<
-  Record<"agent" | "prompt" | "interval" | "cron" | "timezone" | "runAt", string>
+  Record<"agent" | "prompt" | "interval" | "cron" | "timezone" | "runAt" | "approval", string>
 >;
 
 /**
@@ -201,6 +208,9 @@ export default function ScheduleForm({
   const [targetMode, setTargetMode] = React.useState<TaskTargetMode>(
     (init?.targetMode as TaskTargetMode) ?? "fresh",
   );
+  // No default for a new automation: you decide which tool calls may pause a
+  // run nobody is watching (plan 39). An edited one opens on its own.
+  const [approvalMode, setApprovalMode] = React.useState<ApprovalMode | null>(init?.approvalMode ?? null);
   const [scheduleKind, setScheduleKind] = React.useState<ScheduleKind>(
     (init?.scheduleKind as ScheduleKind) ?? "interval",
   );
@@ -244,6 +254,7 @@ export default function ScheduleForm({
   const errors: Errors = {};
   if (!agentId) errors.agent = "Pick an agent.";
   if (!prompt.trim()) errors.prompt = "Enter the instruction to run.";
+  if (!approvalMode) errors.approval = "Choose when a run asks first.";
   if (scheduleKind === "interval" && intervalSeconds < MIN_SCHEDULE_INTERVAL_SECONDS)
     errors.interval = "The minimum interval is 5 minutes.";
   if (scheduleKind === "cron") {
@@ -289,6 +300,7 @@ export default function ScheduleForm({
       prompt: prompt.trim(),
       title: title.trim() || undefined,
       targetMode,
+      approvalMode: approvalMode ?? "ask_changes",
       scheduleKind,
     };
     if (scheduleKind === "interval") {
@@ -578,6 +590,43 @@ export default function ScheduleForm({
             />
             {targetHint ? <p className="text-xs text-muted-foreground">{targetHint}</p> : null}
           </div>
+        </Section>
+
+        <Section
+          step={4}
+          title="When it asks"
+          description="Nobody is watching a scheduled run: a tool call that asks first pauses it until you answer."
+        >
+          <div
+            role="radiogroup"
+            aria-label="Approval mode"
+            aria-invalid={Boolean(shown.approval)}
+            tabIndex={-1}
+            className="grid gap-2 focus-visible:outline-none sm:grid-cols-2"
+          >
+            {APPROVAL_MODES.map((mode) => {
+              const selected = approvalMode === mode;
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => setApprovalMode(mode)}
+                  className={cn(
+                    "rounded-xl border px-3.5 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
+                    selected
+                      ? "border-primary/60 bg-primary/[0.06]"
+                      : "border-border/70 supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))]",
+                  )}
+                >
+                  <span className="block text-sm font-medium text-foreground">{APPROVAL_MODE_LABELS[mode]}</span>
+                  <span className="mt-0.5 block text-xs text-muted-foreground">{APPROVAL_MODE_HINTS[mode]}</span>
+                </button>
+              );
+            })}
+          </div>
+          {shown.approval ? <p className="text-xs text-destructive">{shown.approval}</p> : null}
         </Section>
       </div>
 

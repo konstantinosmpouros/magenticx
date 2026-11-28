@@ -61,6 +61,9 @@ class ConversationSummary(BaseModel):
     isReported: bool = Field(False, validation_alias="is_reported")
     reportedAt: Optional[UTCDateTime] = Field(None, validation_alias="reported_at")
     activeRunId: Optional[str] = Field(None, validation_alias="active_assistant_message_id")
+    # Plan 39: the conversation's approval mode; None until switched (the
+    # composer then shows the person's last mode).
+    approvalMode: Optional[str] = Field(None, validation_alias="approval_mode")
     # Background sub-agent tasks still working (plan 41): the row spins like a
     # streaming answer even after the orchestrator's own run ended.
     hasActiveTasks: bool = Field(False, validation_alias="has_active_tasks")
@@ -99,6 +102,9 @@ class ConversationDetail(BaseModel):
     isReported: bool = Field(False, validation_alias="is_reported")
     reportedAt: Optional[UTCDateTime] = Field(None, validation_alias="reported_at")
     activeRunId: Optional[str] = Field(None, validation_alias="active_assistant_message_id")
+    # Plan 39: the conversation's approval mode; None until switched (the
+    # composer then shows the person's last mode).
+    approvalMode: Optional[str] = Field(None, validation_alias="approval_mode")
     # Background sub-agent tasks still working, and the answer that started the
     # latest of them: opening the conversation lands on that answer's branch.
     hasActiveTasks: bool = Field(False, validation_alias="has_active_tasks")
@@ -148,6 +154,20 @@ class TitleOut(BaseModel):
 
 class SuggestionsOut(BaseModel):
     suggestions: List[str]
+
+
+#: Plan 39's approval modes, most careful first.
+ApprovalModeName = Literal["always_ask", "ask_changes", "ask_selected", "autopilot"]
+
+
+class ApprovalModeIn(BaseModel):
+    """Switch a conversation's approval mode, or set the person's last mode."""
+    mode: ApprovalModeName
+
+
+class ApprovalModeOut(BaseModel):
+    """A conversation's approval mode, or the person's last one."""
+    mode: ApprovalModeName
 
 
 class ConversationTitleUpdate(BaseModel):

@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  BUILT_IN_SOURCE,
   countEnabled,
+  summarizeDescription,
+  toolSources,
   groupTools,
   isToolLocked,
   isToolOn,
@@ -11,26 +14,16 @@ import {
 import type { AgentToolRow } from "@/shared/lib/types";
 
 /**
- * An agent's page shows two kinds of tool and two independent switches, and the
- * same list renders every combination.
- *
- * **Kinds.** A prebuilt tool is constructed by the framework downstream of the
- * tool list the runtime is handed, so nothing stored could switch it off — only
- * its approval is configurable. An MCP tool is configurable on both axes.
- *
- * **Axes.** Availability and approval are independent facts about one row, so
- * every helper takes the axis it reports on. Reading the wrong field gives a
- * switch that shows one thing and writes the other, which is invisible from the
- * screen until someone notices the agent behaving differently from its settings.
- *
- * The floor used to be a hardcoded name list here, mirroring the server with
- * nothing enforcing the match — a gate present there but missing here once made
- * every agent save fail. The server reports it per row now.
+ * The agent page's Tools list: whether the agent may use each tool. A prebuilt
+ * tool is constructed by the framework downstream of the tool list the runtime
+ * is handed, so nothing stored could switch it off; an MCP tool can be. ("Ask
+ * first" is its own table — approval-gates.test.ts.)
  */
 
 const tool = (over: Partial<AgentToolRow> & { key: string }): AgentToolRow => ({
   name: over.key.split("/").pop() ?? over.key,
   description: "",
+  category: "read",
   kind: over.key.includes("/") ? "mcp" : "builtin",
   group: over.key.includes("/") ? (over.key.split("/")[0] ?? "mcp") : "Filesystem",
   declared: true,
@@ -42,55 +35,23 @@ const tool = (over: Partial<AgentToolRow> & { key: string }): AgentToolRow => ({
   ...over,
 });
 
-describe("axes", () => {
-  it("reads availability on the enable axis", () => {
-    expect(isToolOn(tool({ key: "rag/a", enabled: true }), "enable")).toBe(true);
-    expect(isToolOn(tool({ key: "rag/a", enabled: false }), "enable")).toBe(false);
+describe("on and locked", () => {
+  it("reads whether the agent may use the tool", () => {
+    expect(isToolOn(tool({ key: "rag/a", enabled: true }))).toBe(true);
+    expect(isToolOn(tool({ key: "rag/a", enabled: false, approval: true }))).toBe(false);
   });
 
-  it("reads the gate on the approval axis", () => {
-    expect(isToolOn(tool({ key: "rag/a", approval: true }), "approval")).toBe(true);
-    expect(isToolOn(tool({ key: "rag/a", approval: false }), "approval")).toBe(false);
-  });
-
-  it("defaults to the enable axis", () => {
-    // Existing callers pass no axis and must keep meaning availability.
-    expect(isToolOn(tool({ key: "rag/a", enabled: false }))).toBe(false);
-  });
-
-  it("treats the two axes as independent", () => {
-    // "Give this agent the tool, but ask me first" is a real state.
-    const both = tool({ key: "arxiv/download_paper", enabled: true, approval: true });
-    expect(isToolOn(both, "enable")).toBe(true);
-    expect(isToolOn(both, "approval")).toBe(true);
-  });
-});
-
-describe("locks", () => {
-  it("locks a prebuilt tool on the enable axis only", () => {
-    // Its approval is still the user's to set.
-    const builtin = tool({ key: "write_file", kind: "builtin" });
-    expect(isToolLocked(builtin, "enable")).toBe(true);
-    expect(isToolLocked(builtin, "approval")).toBe(false);
-  });
-
-  it("locks a mandated gate on the approval axis only", () => {
-    const locked = tool({ key: "execute", kind: "builtin", approvalLocked: true });
-    expect(isToolLocked(locked, "approval")).toBe(true);
-  });
-
-  it("never locks an MCP tool on the enable axis", () => {
-    expect(isToolLocked(tool({ key: "rag/a" }), "enable")).toBe(false);
+  it("locks a prebuilt tool and never an MCP one", () => {
+    expect(isToolLocked(tool({ key: "write_file", kind: "builtin" }))).toBe(true);
+    expect(isToolLocked(tool({ key: "rag/a" }))).toBe(false);
   });
 });
 
 describe("filtering", () => {
-  it("filters on the axis being shown", () => {
-    // A row that differs between axes proves the filter is not reading one
-    // field twice.
+  it("filters on whether the tool is on, never on its gate", () => {
     const gatedButOff = tool({ key: "rag/x", enabled: false, approval: true });
-    expect(passesToolFilter(gatedButOff, "on", "enable")).toBe(false);
-    expect(passesToolFilter(gatedButOff, "on", "approval")).toBe(true);
+    expect(passesToolFilter(gatedButOff, "on")).toBe(false);
+    expect(passesToolFilter(gatedButOff, "off")).toBe(true);
   });
 
   it("passes everything on 'all'", () => {
@@ -129,21 +90,62 @@ describe("grouping", () => {
     expect(arxiv?.builtin).toBe(false);
   });
 
-  it("counts on the axis being shown", () => {
+  it("counts the tools that are on", () => {
     const mixed = [
       tool({ key: "rag/a", enabled: true, approval: false }),
-      tool({ key: "rag/b", enabled: true, approval: true }),
+      tool({ key: "rag/b", enabled: false, approval: true }),
     ];
-    const [byEnable] = groupTools(mixed, { axis: "enable" });
-    const [byApproval] = groupTools(mixed, { axis: "approval" });
-    expect(byEnable.enabled).toBe(2);
-    expect(byApproval.enabled).toBe(1);
+    const [group] = groupTools(mixed);
+    expect(group.enabled).toBe(1);
   });
 
   it("drops a group whose every tool was filtered out", () => {
     // A server with nothing on screen is noise, not information.
     const groups = groupTools(rows, { query: "search_papers" });
     expect(groups.map((g) => g.id)).toEqual(["arxiv"]);
+  });
+});
+
+describe("sources", () => {
+  it("lists MCP servers alphabetically, then one Built-in entry", () => {
+    const sources = toolSources([
+      tool({ key: "write_file", kind: "builtin", group: "Filesystem" }),
+      tool({ key: "tavily/search", enabled: false }),
+      tool({ key: "arxiv/search_papers" }),
+      tool({ key: "task", kind: "builtin", group: "Delegation" }),
+    ]);
+    expect(sources.map((s) => s.id)).toEqual(["arxiv", "tavily", BUILT_IN_SOURCE]);
+    expect(sources.find((s) => s.id === "tavily")).toMatchObject({ enabled: 0, total: 1, builtin: false });
+    expect(sources.at(-1)).toMatchObject({ label: "Built-in", total: 2, builtin: true });
+  });
+
+  it("has no Built-in entry when there are no built-ins", () => {
+    expect(toolSources([tool({ key: "rag/a" })]).map((s) => s.id)).toEqual(["rag"]);
+  });
+});
+
+describe("summarizeDescription", () => {
+  it("keeps the first sentence and says there is more", () => {
+    expect(summarizeDescription("Search the web. Returns up to ten results with snippets.")).toEqual({
+      summary: "Search the web.",
+      truncated: true,
+    });
+  });
+
+  it("keeps a short description whole", () => {
+    expect(summarizeDescription("  Reads a   file\n")).toEqual({ summary: "Reads a file", truncated: false });
+  });
+
+  it("cuts a long first sentence at a word boundary", () => {
+    const long = `${"word ".repeat(60)}end.`;
+    const { summary, truncated } = summarizeDescription(long);
+    expect(truncated).toBe(true);
+    expect(summary.endsWith("word…")).toBe(true);
+    expect(summary.length).toBeLessThanOrEqual(141);
+  });
+
+  it("is empty for no description", () => {
+    expect(summarizeDescription("")).toEqual({ summary: "", truncated: false });
   });
 });
 
@@ -154,12 +156,7 @@ describe("countEnabled", () => {
     tool({ key: "write_file", kind: "builtin", enabled: true, approval: true }),
   ];
 
-  it("tallies the axis being shown, over the unfiltered set", () => {
-    expect(countEnabled(rows, "enable")).toEqual({ enabled: 2, total: 3 });
-    expect(countEnabled(rows, "approval")).toEqual({ enabled: 2, total: 3 });
-  });
-
-  it("defaults to the enable axis", () => {
-    expect(countEnabled(rows).enabled).toBe(2);
+  it("tallies the tools that are on, over the unfiltered set", () => {
+    expect(countEnabled(rows)).toEqual({ enabled: 2, total: 3 });
   });
 });

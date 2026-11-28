@@ -29,6 +29,7 @@ export type {
   CustomAgentValidation,
   AgentToolRow,
   AgentToolsResponse,
+  ToolCategory,
   AgentModelInfo,
   EffortLevel,
 } from "../schemas";

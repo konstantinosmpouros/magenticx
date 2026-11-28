@@ -149,15 +149,3 @@ export function approvalChanges(rows: ApprovalRow[]): Record<string, boolean | n
   }
   return changes;
 }
-
-/** Rows grouped for the list: built-in families first, then MCP servers. */
-export function groupApprovalRows(rows: ApprovalRow[]): Array<{ id: string; builtin: boolean; rows: ApprovalRow[] }> {
-  const groups = new Map<string, { id: string; builtin: boolean; rows: ApprovalRow[] }>();
-  for (const row of rows) {
-    const id = `${row.builtin ? "b" : "m"}:${row.group}`;
-    const group = groups.get(id) ?? { id: row.group, builtin: row.builtin, rows: [] };
-    group.rows.push(row);
-    groups.set(id, group);
-  }
-  return [...groups.values()];
-}

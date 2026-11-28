@@ -508,6 +508,13 @@ export type AgentModelOption = z.infer<typeof AgentModelOptionSchema>;
 // `hitlDefault` (asks before anyone chooses), `locked` (can't be changed:
 // `execute`), `gateable` (false for `ask_user`, itself a question), `mainOnly`
 // (only the top-level agent has it).
+// What a tool does, as the approval modes see it (plan 39). Unknown → the
+// cautious answer, as the agents service gives a tool with no hints.
+export const ToolCategorySchema = z
+  .enum(["read", "change", "destructive", "execute", "ux"])
+  .catch("destructive");
+export type ToolCategory = z.infer<typeof ToolCategorySchema>;
+
 export const BuiltinToolInfoSchema = z.object({
   name: z.string(),
   description: z.string().catch(""),
@@ -516,6 +523,7 @@ export const BuiltinToolInfoSchema = z.object({
   locked: z.boolean().catch(false),
   gateable: z.boolean().catch(true),
   mainOnly: z.boolean().catch(false),
+  category: ToolCategorySchema,
 });
 export const BuiltinToolInfoListSchema = z.array(BuiltinToolInfoSchema).catch([]);
 export type BuiltinToolInfo = z.infer<typeof BuiltinToolInfoSchema>;
@@ -575,6 +583,7 @@ export const AgentToolRowSchema = z.object({
   kind: z.enum(["builtin", "mcp"]).catch("mcp"),
   // Display grouping: a builtin's family, or the MCP server id.
   group: z.string().catch("mcp"),
+  category: ToolCategorySchema,
   declared: z.boolean().catch(true),
   available: z.boolean().catch(true),
   unavailableReason: z.string().nullable().catch(null),
@@ -2042,3 +2051,8 @@ export const toCitationSources = (value: unknown): CitationSource[] => {
 export const ConversationSourcesSchema = z
   .record(z.unknown())
   .transform((raw) => toCitationSources(raw.sources));
+
+// `{"mode": …}` from the approval-mode routes (plan 39).
+export const ApprovalModeResponseSchema = z.object({
+  mode: z.enum(["always_ask", "ask_changes", "ask_selected", "autopilot"]),
+});

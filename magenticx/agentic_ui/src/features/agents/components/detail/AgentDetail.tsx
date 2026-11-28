@@ -2,12 +2,14 @@ import { type ReactNode, useMemo } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { AlertCircle, CheckCircle2, ShieldCheck, Wrench } from "lucide-react";
 
-import type { Agent, AgentToolRow, CustomAgentSummary } from "@/shared/lib/types";
+import type { Agent, AgentToolRow, ApprovalMode, CustomAgentSummary } from "@/shared/lib/types";
+import { gateRowsFromTools } from "@/features/agents/lib/approvalGates";
 import { modelLabel } from "@/features/agents/lib/agentSpec";
 import { useModelOptions } from "@/features/agents/hooks/useModelOptions";
 import type { DetailSection } from "@/features/agents/lib/routes";
 import { SectionTabs, type SectionTab } from "./SectionTabs";
 import { ToolList } from "./ToolList";
+import { ApprovalsTable } from "./ApprovalsTable";
 import { SoftPanel } from "@/features/settings/components/profile_parts/shared";
 
 /**
@@ -20,10 +22,9 @@ import { SoftPanel } from "@/features/settings/components/profile_parts/shared";
  * off) in front of the primary one (seeing what agents exist). Here it is one
  * section of one agent.
  *
- * Tools and Approvals render the same rows through one ToolList, differing only
- * by axis. Prebuilt tools are locked on the enable axis and mandated gates are
- * locked on the approval axis, because a live switch for either would be a
- * control that silently does nothing.
+ * Tools lists whether the agent may use each tool (ToolList; prebuilt tools are
+ * locked on). Approvals is the "Ask first" table (ApprovalsTable, plan 39): only
+ * the tools that are on, each with what happens under your current mode.
  */
 
 export type { DetailSection };
@@ -49,7 +50,9 @@ export function AgentDetail({
   error,
   togglingKey,
   onToggleTool,
+  onSetToolsEnabled,
   onToggleApproval,
+  approvalMode,
   section,
   onSectionChange,
   notice,
@@ -71,7 +74,11 @@ export function AgentDetail({
   error: string | null;
   togglingKey: string | null;
   onToggleTool: (row: AgentToolRow) => void;
+  /** Turn a whole source on or off; `busyKey` marks it busy while it saves. */
+  onSetToolsEnabled?: (busyKey: string, rows: AgentToolRow[], on: boolean) => void;
   onToggleApproval: (row: AgentToolRow) => void;
+  /** Your current approval mode (plan 39): what the Approvals tab's "Now" reads under. */
+  approvalMode: ApprovalMode;
   /** The open section; the page keeps it in the URL. */
   section: DetailSection;
   onSectionChange: (section: DetailSection) => void;
@@ -95,6 +102,7 @@ export function AgentDetail({
 
   const enabledCount = useMemo(() => tools.filter((t) => t.enabled).length, [tools]);
   const gatedCount = useMemo(() => tools.filter((t) => t.approval).length, [tools]);
+  const gateRows = useMemo(() => gateRowsFromTools(tools), [tools]);
 
   const tabs: SectionTab<DetailSection>[] = [
     { id: "overview", label: "Overview" },
@@ -160,6 +168,7 @@ export function AgentDetail({
               loading={loading && tools.length === 0}
               togglingKey={togglingKey}
               onToggle={onToggleTool}
+              onSetAll={onSetToolsEnabled}
               emptyHint="Connect an MCP server, or give this agent tools when you edit it."
             />
           ) : null}
@@ -238,18 +247,21 @@ export function AgentDetail({
           {section === "approvals" ? (
             configurable ? (
               <div className="space-y-2">
-                <ToolList
-                  tools={tools}
-                  axis="approval"
+                <ApprovalsTable
+                  rows={gateRows}
+                  mode={approvalMode}
                   loading={loading && tools.length === 0}
                   togglingKey={togglingKey}
-                  onToggle={onToggleApproval}
-                  emptyHint="This agent has no tools to gate."
+                  onToggle={(gate, on) => {
+                    const row = tools.find((tool) => tool.key === gate.key);
+                    if (row && row.approval !== on) onToggleApproval(row);
+                  }}
+                  emptyHint="This agent has no tools on to gate. Turn some on in Tools."
                 />
                 <p className="px-1 text-xs leading-relaxed text-muted-foreground">
-                  A tool set to ask pauses the run every time it is called, so gating one the agent
-                  uses constantly will interrupt you a lot. Scheduled runs have nobody to ask and
-                  will time out instead.
+                  Ask first pauses the run every time that tool is called, so gating one the agent
+                  uses constantly will interrupt you a lot. Switch the mode itself from the chip in
+                  the composer (Shift+Tab). Scheduled runs use the mode set on the task.
                 </p>
               </div>
             ) : (

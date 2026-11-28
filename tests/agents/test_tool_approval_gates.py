@@ -21,7 +21,19 @@ from __future__ import annotations
 import importlib
 
 import pytest
+from types import SimpleNamespace
 
+
+
+def _stops(interrupt_on: dict) -> dict:
+    """Which tools the built ``interrupt_on`` stops for, run without an approval mode
+    (plan 39): every entry is a per-call rule now, so ask each one."""
+    stops = {}
+    for name, config in (interrupt_on or {}).items():
+        request = SimpleNamespace(tool_call={"name": name, "args": {}, "id": "c1"}, state={})
+        if config is True or (isinstance(config, dict) and config["when"](request)):
+            stops[name] = True
+    return stops
 
 @pytest.fixture
 def deep_agent_module(agents_service):
@@ -185,7 +197,7 @@ def built(
         monkeypatch.setattr(type(agent), "reference_dir", property(lambda self: None))
         monkeypatch.setattr(type(agent), "default_skills_dir", property(lambda self: None))
         agent.build_deep_agent(model="stub-model", interrupt_on=interrupt_on)
-        return captured["interrupt_on"]
+        return _stops(captured["interrupt_on"])
 
     return _build
 

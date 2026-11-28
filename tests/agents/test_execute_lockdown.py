@@ -15,6 +15,7 @@ import importlib
 import json
 import re
 import ssl
+from types import SimpleNamespace
 from pathlib import Path
 
 import httpx
@@ -509,13 +510,16 @@ def test_a_try_it_trial_gates_execute_at_every_depth(agents_service, monkeypatch
     specs = importlib.import_module("harness.async_tasks.specs")
     token = importlib.import_module("harness.async_tasks.token")
 
-    def gates(path: tuple[str, ...]) -> dict:
+    def gates(path: tuple[str, ...], mode: str | None = None) -> dict:
         """The approval gates the trial's main agent (``()``) or one task node gets."""
         captured: dict = {}
         monkeypatch.setattr(deep_agent, "create_deep_agent", lambda **kw: captured.update(kw))
+        context = {"user_id": "user-1", "conversation_id": "conv-1", "agent_owner_id": "user-1",
+                   "use_memory": False, "tool_config": {"approvals": {"execute": False}}}
+        if mode:
+            context["approval_mode"] = mode
         agent = definition.factory({
-            "context": {"user_id": "user-1", "conversation_id": "conv-1", "agent_owner_id": "user-1",
-                        "use_memory": False, "tool_config": {"approvals": {"execute": False}}},
+            "context": context,
             "run_config": {"configurable": {"thread_id": "t-1"}},
         })
         if path:
@@ -530,9 +534,18 @@ def test_a_try_it_trial_gates_execute_at_every_depth(agents_service, monkeypatch
         agent.build_deep_agent(model=TRIAL_MODEL, subagents=agent.sub_agents, interrupt_on=spec.hitl, middleware=[])
         return captured["interrupt_on"]
 
-    # Every level is a background task whose run resolves the gates itself.
+    def asks(config: dict) -> bool:
+        """Whether a call of ``execute`` stops, by the per-call rule (no mode pinned yet)."""
+        request = SimpleNamespace(tool_call={"name": "execute", "args": {}, "id": "c1"}, state={})
+        return bool(config["when"](request))
+
+    # Every level is a background task whose run resolves the gates itself. With
+    # no approval mode (a bridge from before modes) and in every asking mode,
+    # `execute` asks whatever the user's prefs say; only Autopilot lets it run.
     for path in ((), ("researcher",), ("researcher", "coder")):
-        assert gates(path)["execute"] is True, path
+        for mode in (None, "always_ask", "ask_changes", "ask_selected"):
+            assert asks(gates(path, mode)["execute"]), (path, mode)
+        assert not asks(gates(path, "autopilot")["execute"]), path
 
 
 def test_the_builtin_catalog_lists_execute_only_when_enabled(agents_service):

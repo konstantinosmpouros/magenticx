@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Outlet, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -30,6 +31,8 @@ const api = vi.hoisted(() => ({
 
 vi.mock("@/shared/lib/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/shared/lib/api")>()),
+  // The builder's Approvals read "Now" under your last approval mode (plan 39).
+  getLastApprovalMode: vi.fn(async () => "ask_changes"),
   ...api,
 }));
 
@@ -138,6 +141,7 @@ const context = (over: Partial<AgentsPageContext> = {}): AgentsPageContext => ({
 
 function renderAt(path: string, ctx: AgentsPageContext = context()) {
   const view = render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <SidebarProvider>
       <TooltipProvider>
         <MemoryRouter initialEntries={[path]}>
@@ -149,7 +153,8 @@ function renderAt(path: string, ctx: AgentsPageContext = context()) {
           </Routes>
         </MemoryRouter>
       </TooltipProvider>
-    </SidebarProvider>,
+    </SidebarProvider>
+    </QueryClientProvider>,
   );
   return { ctx, view };
 }

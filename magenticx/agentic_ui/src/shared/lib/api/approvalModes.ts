@@ -1,0 +1,42 @@
+import { requestJson } from "../http";
+import { ApprovalModeResponseSchema } from "../schemas";
+import type { ApprovalMode } from "../types/conversations";
+import { CONVERSATIONS_BASE_PATH, PREFERENCES_BASE_PATH } from "./paths";
+
+/** Switch a conversation's approval mode (plan 39). A running agent applies it
+ *  from its next step; it also becomes your last mode. */
+export async function setConversationApprovalMode(
+  userId: string,
+  conversationId: string,
+  mode: ApprovalMode,
+): Promise<ApprovalMode> {
+  const data = await requestJson(`${CONVERSATIONS_BASE_PATH}/${userId}/${conversationId}/approval-mode`, {
+    method: "PUT",
+    csrf: true,
+    body: { mode },
+    schema: ApprovalModeResponseSchema,
+    fallbackMessage: "Could not switch the approval mode",
+  });
+  return data.mode;
+}
+
+/** The mode you last used: a new chat starts in it. */
+export async function getLastApprovalMode(userId: string): Promise<ApprovalMode> {
+  const data = await requestJson(`${PREFERENCES_BASE_PATH}/${userId}/approval-mode`, {
+    schema: ApprovalModeResponseSchema,
+    fallbackMessage: "Could not load the approval mode",
+  });
+  return data.mode;
+}
+
+/** Pick the mode before the chat exists (the new-chat composer). */
+export async function setLastApprovalMode(userId: string, mode: ApprovalMode): Promise<ApprovalMode> {
+  const data = await requestJson(`${PREFERENCES_BASE_PATH}/${userId}/approval-mode`, {
+    method: "PUT",
+    csrf: true,
+    body: { mode },
+    schema: ApprovalModeResponseSchema,
+    fallbackMessage: "Could not switch the approval mode",
+  });
+  return data.mode;
+}

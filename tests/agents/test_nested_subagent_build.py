@@ -20,6 +20,7 @@ import importlib
 from typing import Any
 
 import pytest
+from types import SimpleNamespace
 from deepagents.backends import StateBackend
 from deepagents.middleware.filesystem import FilesystemMiddleware
 from langchain.agents.middleware import TodoListMiddleware
@@ -47,6 +48,17 @@ def ask_user(question: str) -> str:
 
 MODEL = "openai:gpt-4.1-mini"
 
+
+
+def _stops(interrupt_on: dict) -> dict:
+    """Which tools the built ``interrupt_on`` stops for, run without an approval mode
+    (plan 39): every entry is a per-call rule now, so ask each one."""
+    stops = {}
+    for name, config in (interrupt_on or {}).items():
+        request = SimpleNamespace(tool_call={"name": name, "args": {}, "id": "c1"}, state={})
+        if config is True or (isinstance(config, dict) and config["when"](request)):
+            stops[name] = True
+    return stops
 
 @pytest.fixture
 def spec_module(agents_service):
@@ -367,7 +379,7 @@ def test_no_node_at_any_depth_has_ask_user(build, tree_module):
 
 def test_gates_apply_at_every_depth_and_a_locked_one_cannot_be_cleared(build, tree_module):
     def gates(path):
-        return build(_tree(tree_module), path, interrupt_on={"search": True})["interrupt_on"]
+        return _stops(build(_tree(tree_module), path, interrupt_on={"search": True})["interrupt_on"])
 
     checker, verifier = gates(("researcher", "fact-checker")), gates(("researcher", "fact-checker", "source-verifier"))
     # The run's gates reach depth 3 (the agent's own `search`, the builtin

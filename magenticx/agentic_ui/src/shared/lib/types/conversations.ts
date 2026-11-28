@@ -4,6 +4,9 @@
 import type { Agent } from "./agents";
 import type { MessageIn, MessageOut } from "./messages";
 
+/** Which tool calls ask first (plan 39), most careful first. */
+export type ApprovalMode = "always_ask" | "ask_changes" | "ask_selected" | "autopilot";
+
 // Raw shape returned by backend for conversations
 export type ConversationSummary = {
   id: string;
@@ -21,6 +24,8 @@ export type ConversationSummary = {
   reportedAt?: Date | null;
   activeRunId?: string | null;
   isStreaming?: boolean;
+  /** The conversation's approval mode; null until switched (your last mode applies). */
+  approvalMode?: ApprovalMode | null;
   /** Background sub-agent tasks still working (plan 41): busy like a streaming answer. */
   hasActiveTasks?: boolean;
   lastMessage?: string;
@@ -45,6 +50,8 @@ export type ConversationDetail = {
   reportedAt?: Date | null;
   activeRunId?: string | null;
   isStreaming?: boolean;
+  /** The conversation's approval mode; null until switched (your last mode applies). */
+  approvalMode?: ApprovalMode | null;
   /** Background sub-agent tasks still working (plan 41). */
   hasActiveTasks?: boolean;
   /** The answer that started the latest working task: opening the conversation lands on its branch. */

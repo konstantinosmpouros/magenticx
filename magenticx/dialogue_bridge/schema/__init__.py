@@ -15,6 +15,7 @@ from schema.agents.tools import (
     ToolApprovalRequest,
     ToolApprovalsRequest,
     ToolEnabledRequest,
+    ToolsEnabledRequest,
 )
 from schema.conversations.attachments import (
     AttachmentIn,
@@ -54,6 +55,8 @@ from schema.conversations.conversations import (
     ConversationTitleUpdate,
     ConversationVisibilityUpdate,
     CreateConversationResponse,
+    ApprovalModeIn,
+    ApprovalModeOut,
     SuggestionsOut,
     TitleOut,
     UpdateConversationResponse,
@@ -323,6 +326,8 @@ __all__ = [
     "ConversationShareResponse",
     "ConversationSummary",
     "ConversationTitleUpdate",
+    "ApprovalModeIn",
+    "ApprovalModeOut",
     "ConversationVisibilityUpdate",
     "CreateConversationResponse",
     "CustomAgentDetail",
@@ -383,6 +388,7 @@ __all__ = [
     "ToolApprovalRequest",
     "ToolApprovalsRequest",
     "ToolEnabledRequest",
+    "ToolsEnabledRequest",
     "ModelChoice",
     "ToolManifest",
     "UTCDateTime",

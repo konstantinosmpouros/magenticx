@@ -104,6 +104,8 @@ class ScheduledTaskCreate(BaseModel):
     prompt: str
     title: Optional[str] = None
     targetMode: TaskTargetMode = "fresh"
+    # Plan 39: the approval mode every fire runs in (nobody is there to answer).
+    approvalMode: Literal["always_ask", "ask_changes", "ask_selected", "autopilot"] = "ask_changes"
     scheduleKind: ScheduleKind
     runAt: Optional[datetime] = None
     intervalSeconds: Optional[int] = None
@@ -146,6 +148,7 @@ class ScheduledTaskUpdate(BaseModel):
     status: Optional[Literal["active", "paused"]] = None
     agentId: Optional[str] = None
     targetMode: Optional[TaskTargetMode] = None
+    approvalMode: Optional[Literal["always_ask", "ask_changes", "ask_selected", "autopilot"]] = None
     maxRuns: Optional[int] = Field(None, ge=1)
     expiresAt: Optional[datetime] = None
     scheduleKind: Optional[ScheduleKind] = None
@@ -197,6 +200,7 @@ class ScheduledTaskOut(BaseModel):
     title: Optional[str] = None
     prompt: str
     targetMode: str = Field("fresh", validation_alias="target_mode")
+    approvalMode: str = Field("ask_changes", validation_alias="approval_mode")
     scheduleKind: str = Field(..., validation_alias="schedule_kind")
     scheduleSpec: dict = Field(default_factory=dict, validation_alias="schedule_spec")
     timezone: Optional[str] = None

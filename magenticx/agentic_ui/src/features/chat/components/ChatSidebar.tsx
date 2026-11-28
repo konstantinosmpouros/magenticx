@@ -917,6 +917,19 @@ function ChatSidebar({
     </>
   );
 
+  // Its own row, just above Help: shortcuts are used often, the Help flyout is not.
+  const shortcutsMenuItem = (
+    <DropdownMenu.Item
+        onSelect={() => handleProfileMenuAction(onOpenShortcuts)}
+        className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1 transition-colors data-[highlighted]:bg-[hsl(var(--hover-surface))] focus-visible:outline-none data-[highlighted]:outline-none"
+      >
+        <div className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground">
+          <Keyboard size={15} />
+        </div>
+        <span>Keyboard shortcuts</span>
+      </DropdownMenu.Item>
+  );
+
   const helpMenuItems = (
     <>
       <DropdownMenu.Item
@@ -927,15 +940,6 @@ function ChatSidebar({
           <HelpCircle size={15} />
         </div>
         <span>Help center</span>
-      </DropdownMenu.Item>
-      <DropdownMenu.Item
-        onSelect={() => handleProfileMenuAction(onOpenShortcuts)}
-        className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1 transition-colors data-[highlighted]:bg-[hsl(var(--hover-surface))] focus-visible:outline-none data-[highlighted]:outline-none"
-      >
-        <div className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground">
-          <Keyboard size={15} />
-        </div>
-        <span>Keyboard shortcuts</span>
       </DropdownMenu.Item>
       <DropdownMenu.Separator className="my-1 h-px bg-border/60" />
       <DropdownMenu.Item asChild>
@@ -1491,6 +1495,7 @@ function ChatSidebar({
 
                   <DropdownMenu.Separator className="my-1 h-px bg-border/60" />
 
+                  {shortcutsMenuItem}
                   {isMobile ? (
                     helpMenuItems
                   ) : (

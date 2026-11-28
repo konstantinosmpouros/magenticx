@@ -120,6 +120,7 @@ from engine.agents.trial_drafts import trial_drafts
 from engine.automation.workflow_runs import workflow_event_log
 from engine.inference.channel import conversation_channel
 from engine.inference.steering import steer_doorbell
+from engine.agents.approval_modes import live_policy
 from engine.inference.tasks.streams import task_streams
 from engine.conversations.favicons import favicon_cache
 
@@ -130,7 +131,7 @@ from engine.conversations.favicons import favicon_cache
 # still swap their own in (test_event_log, test_multi_account).
 _REDIS_HOLDERS = (
     logout_denylist, session_revocation, refresh_guard, parked_sessions, compaction_locks, run_event_log, trial_drafts,
-    workflow_event_log, conversation_channel, task_streams, favicon_cache, steer_doorbell,
+    workflow_event_log, conversation_channel, task_streams, favicon_cache, steer_doorbell, live_policy,
 )
 # Holders with a second pool for blocking stream reads.
 _REDIS_READERS = (run_event_log, workflow_event_log, conversation_channel, task_streams)

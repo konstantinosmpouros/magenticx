@@ -1,3 +1,4 @@
+import type { ApprovalMode } from "./conversations";
 // ------------------------------------------------------
 // Automations — the UI's name for something that runs without you: a trigger
 // plus a target. Two kinds: `schedule` (an agent + prompt on a clock, stored
@@ -54,6 +55,8 @@ export type ScheduleFormInitial = {
   title?: string | null;
   prompt?: string;
   targetMode?: TaskTargetMode | string;
+  /** Unset for a new automation: the form asks you to pick one (plan 39). */
+  approvalMode?: ApprovalMode | null;
   scheduleKind?: ScheduleKind | string;
   scheduleSpec?: Record<string, unknown>;
   timezone?: string | null;

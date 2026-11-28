@@ -15,6 +15,7 @@ import { isAskUserInterrupt } from "@/features/inference";
 import { AgentMapButton } from "@/features/chat/components/agent_map/AgentMapButton";
 import { PlanButton } from "@/features/chat/components/plan/PlanButton";
 import { EffortPicker } from "@/features/chat/components/EffortPicker";
+import { ApprovalModePicker } from "@/features/chat/components/ApprovalModePicker";
 import { createCommandActions } from "@/features/chat/handlers/commandActions";
 import { Loader } from "@/shared/ui/shadcn-io/loader";
 import { CanvasDock } from "@/features/canvas/components/CanvasDock";
@@ -95,6 +96,7 @@ export default function ChatView() {
     toast,
     inputBarAgent,
     agentEffort,
+    approvalMode,
     activeHitlInterrupt,
     activeConversationRun,
     pendingRunInterrupts,
@@ -333,6 +335,10 @@ export default function ChatView() {
             isStreaming={isCurrentConversationBusy}
             slashOptions={slashOptions}
             slashEnabled={!voiceSession.isActive}
+            approvalControl={
+              <ApprovalModePicker mode={approvalMode.mode} onChange={approvalMode.setMode} />
+            }
+            onCycleApprovalMode={approvalMode.cycle}
             effortControl={
               <EffortPicker
                 efforts={agentEffort.efforts}
@@ -421,6 +427,10 @@ export default function ChatView() {
                     content: activeHitlInterrupt.content,
                   }}
                   pendingCount={pendingRunInterrupts.length}
+                  modeControl={
+                    <ApprovalModePicker mode={approvalMode.mode} onChange={approvalMode.setMode} side="bottom" />
+                  }
+                  autopilot={approvalMode.mode === "autopilot"}
                   onResolve={(decisions) =>
                     resumeInferenceRunHandler(activeConversationRun.id, {
                       interruptId: activeHitlInterrupt.id,

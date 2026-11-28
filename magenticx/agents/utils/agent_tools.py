@@ -23,6 +23,7 @@ from typing import Dict, List, Optional, Set
 
 from core.settings import settings
 from harness.models import default_effort, supported_efforts
+from harness.tools.approval_policy import category_from_hints
 from harness.tools.builtins import BUILTIN_TOOLS, resolve_availability
 from harness.tools.registry import NATIVE_TOOLS, native_hitl_defaults
 from schema import AgentModelResponse, AgentToolRow
@@ -87,17 +88,26 @@ def _builtin_rows(gates: Set[str], *, use_memory: bool, search_past_convs: bool)
                 description=tool.description or (native.description if native else ""),
                 kind="builtin",
                 group=tool.group,
+                category=tool.category.value,
                 declared=True,
                 available=available,
                 unavailableReason=reason,
                 enabled=True,
-                # An ungateable tool (`ask_user`, itself the pause) reports a
-                # fixed "off": locked, so no switch is offered for it.
+                # An ungateable tool — a UX helper (`ask_user`, itself the pause;
+                # `present_artifact`, `write_todos`, `render_chart`, the canvas
+                # tools) — reports a fixed "off": locked, so no switch is offered.
                 approval=tool.gateable and tool.name in gates,
                 approvalLocked=tool.locked or not tool.gateable,
             )
         )
     return rows
+
+
+def _mcp_category(manifest) -> str:
+    """An MCP tool's category from its manifest's hints; unknown → destructive."""
+    return category_from_hints(
+        getattr(manifest, "read_only_hint", None), getattr(manifest, "destructive_hint", None)
+    ).value
 
 
 #: Why a declared MCP tool is unavailable when the deployment runs without MCP.
@@ -129,6 +139,7 @@ def _mcp_rows(definition, gates: Set[str]) -> List[AgentToolRow]:
             description=(getattr(manifest, "description", "") or "") if manifest else "",
             kind="mcp",
             group=ref.server_id or "mcp",
+            category=_mcp_category(manifest),
             declared=True,
             available=mcp_enabled,
             unavailableReason=None if mcp_enabled else MCP_DISABLED_REASON,
@@ -147,6 +158,7 @@ def _mcp_rows(definition, gates: Set[str]) -> List[AgentToolRow]:
             description=getattr(manifest, "description", "") or "",
             kind="mcp",
             group=getattr(manifest, "server_id", "") or "mcp",
+            category=_mcp_category(manifest),
             declared=False,
             available=True,
             unavailableReason=None,

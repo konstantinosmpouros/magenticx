@@ -1,7 +1,7 @@
 """Per-agent DTOs (Agents tab tools, the composer's effort picker), mirroring the agents-service shapes."""
-from typing import Literal, Optional
+from typing import Annotated, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from schema.base import EffortLevel
 
@@ -14,6 +14,8 @@ class AgentToolRow(BaseModel):
     description: str = ""
     kind: Literal["builtin", "mcp"]
     group: str
+    # Plan 39: read · change · destructive · execute · ux (the agents service's).
+    category: str = "destructive"
     declared: bool = True
     available: bool = True
     unavailableReason: Optional[str] = None
@@ -34,6 +36,35 @@ class ToolEnabledRequest(BaseModel):
 
     toolKey: str
     enabled: bool
+
+
+#: More tool keys than one MCP server (or one agent) exposes; bounds the body.
+TOOLS_ENABLED_MAX_KEYS = 500
+#: A tool key is ``<server>/<tool>``; no real one comes near this.
+TOOL_KEY_MAX_CHARS = 256
+
+
+class ToolsEnabledRequest(BaseModel):
+    """Switch several MCP tools on or off for one agent in a single request.
+
+    The Tools tab's per-server switch: every tool of one MCP server flips
+    together, so one round trip (and one upstream manifest fetch) replaces one
+    per tool. All or nothing on the bridge side. Duplicate keys are collapsed,
+    first occurrence kept, rather than refused: sending a key twice asks for
+    the same state twice, which is harmless, and the count logged stays honest.
+    """
+    model_config = ConfigDict(populate_by_name=True)
+
+    toolKeys: list[Annotated[str, StringConstraints(min_length=1, max_length=TOOL_KEY_MAX_CHARS)]] = Field(
+        ..., min_length=1, max_length=TOOLS_ENABLED_MAX_KEYS
+    )
+    enabled: bool
+
+    @field_validator("toolKeys")
+    @classmethod
+    def _dedupe(cls, keys: list[str]) -> list[str]:
+        """Drop repeated keys, keeping the order the client sent."""
+        return list(dict.fromkeys(keys))
 
 
 class ToolApprovalRequest(BaseModel):

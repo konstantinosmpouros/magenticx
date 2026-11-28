@@ -30,6 +30,8 @@ import { useAttachmentPreview } from "@/features/attachments/hooks/useAttachment
 import { useOverlayMenus } from "@/features/chat/hooks/useOverlayMenus";
 import { useComposer } from "@/features/chat/hooks/useComposer";
 import { useAgentEffort } from "@/features/chat/hooks/useAgentEffort";
+import { useApprovalMode } from "@/features/chat/hooks/useApprovalMode";
+import { toastError } from "@/shared/lib/toast";
 import {
   useMessageInteraction,
   ROOT_BRANCH_KEY,
@@ -885,6 +887,14 @@ export function useChatWorkspace({
     agents.find((a) => a.id === selectedAgent)?.id ?? currentConversation?.agent?.id ?? null;
   const agentEffort = useAgentEffort({ userId, agentId: effortAgentId });
 
+  // The approval mode (plan 39) of the chat in view, else your last one.
+  const approvalMode = useApprovalMode({
+    userId,
+    conversationId: currentConversation?.id ?? null,
+    conversationMode: currentConversation?.approvalMode,
+    onError: (error) => toastError(toastWrapper, "Could not switch the approval mode", error),
+  });
+
   // Message edit handlers
   const { handleConfirmEditMessage } = createMessageEditHandlers({
     userId,
@@ -1689,6 +1699,7 @@ export function useChatWorkspace({
     // derived
     inputBarAgent,
     agentEffort,
+    approvalMode,
     settledVoiceActive,
     isCurrentConversationBusy,
     canShareFullConversation,

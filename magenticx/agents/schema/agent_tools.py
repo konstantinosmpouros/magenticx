@@ -19,6 +19,9 @@ class AgentToolRow(BaseModel):
     kind: Literal["builtin", "mcp"]
     #: Display grouping: a builtin's family, or the MCP server id.
     group: str
+    #: What the tool does, as the approval modes see it (plan 39):
+    #: read · change · destructive · execute · ux.
+    category: str = "destructive"
     #: MCP: part of the agent's declared baseline. Always true for a builtin.
     declared: bool = True
     #: Whether this run/user actually has the tool (see harness/tools/builtins).

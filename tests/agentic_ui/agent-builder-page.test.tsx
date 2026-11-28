@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -31,6 +32,8 @@ const api = vi.hoisted(() => ({
 
 vi.mock("@/shared/lib/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/shared/lib/api")>()),
+  // The builder's Approvals read "Now" under your last approval mode (plan 39).
+  getLastApprovalMode: vi.fn(async () => "ask_changes"),
   ...api,
 }));
 
@@ -128,6 +131,7 @@ function Where() {
 
 function renderAt(path: string, ctx: AgentsPageContext = context()) {
   render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <SidebarProvider>
       <TooltipProvider>
         <MemoryRouter initialEntries={[path]}>
@@ -142,7 +146,8 @@ function renderAt(path: string, ctx: AgentsPageContext = context()) {
           <Where />
         </MemoryRouter>
       </TooltipProvider>
-    </SidebarProvider>,
+    </SidebarProvider>
+    </QueryClientProvider>,
   );
   return ctx;
 }
@@ -241,8 +246,8 @@ describe("saving", () => {
       target: { value: "You research." },
     });
     fireEvent.click(screen.getByRole("button", { name: /Approvals/ }));
-    const row = (await screen.findByRole("radiogroup", { name: /write_file/ })) as HTMLElement;
-    fireEvent.click(within(row).getByRole("radio", { name: "Don't ask" }));
+    // Plan 39: one "Ask first" switch per tool; write_file starts on.
+    fireEvent.click(await screen.findByRole("switch", { name: "write_file: ask first" }));
     expect(screen.getByText("This agent will write files without asking.")).toBeInTheDocument();
   };
 

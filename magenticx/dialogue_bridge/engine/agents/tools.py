@@ -25,7 +25,7 @@ logger = get_logger(__name__)
 async def _memory_prefs(db: AsyncSession, user_id: str) -> Dict[str, str]:
     """The two preference flags that decide whether the memory builtins exist.
 
-    The agents service cannot see them — they live here — so they are passed on
+    The agents service cannot see them β€” they live here β€” so they are passed on
     the catalog request rather than guessed at on the far side.
     """
     row = (
@@ -63,8 +63,8 @@ async def fetch_agent_tools(
     """The tools this agent can use, with the user's overrides applied.
 
     Split ownership, deliberately: the agents service still answers *which tools
-    exist* — the manifest, the MCP catalogue, whether the agent declared each one
-    — because only it can see them. The user's on/off choices come from
+    exist* β€” the manifest, the MCP catalogue, whether the agent declared each one
+    β€” because only it can see them. The user's on/off choices come from
     ``chat_db`` and are overlaid here, so a slow agents service can no longer
     make a user's settings look reset.
 
@@ -192,8 +192,8 @@ async def fetch_agent_model(db: AsyncSession, user_id: str, agent_id: str) -> Ag
 async def _write_and_refresh(db: AsyncSession, user_id: str, agent_id: str, tool_key: str, write):
     """Locate the row, let ``write`` record the choice, return refreshed rows.
 
-    Both setters share this because the sequence — resolve the slug, read the
-    manifest to learn what the tool *is*, write, re-overlay — is the same, and
+    Both setters share this because the sequence β€” resolve the slug, read the
+    manifest to learn what the tool *is*, write, re-overlay β€” is the same, and
     only the decision in the middle differs.
     """
     slug = await _resolve_agent_slug(db, user_id, agent_id)
@@ -240,6 +240,59 @@ async def set_agent_tool_enabled(
         )
 
     return await _write_and_refresh(db, user_id, agent_id, tool_key, write)
+
+
+async def set_agent_tools_enabled(
+    db: AsyncSession, user_id: str, agent_id: str, tool_keys: list[str], enabled: bool
+) -> dict[str, Any]:
+    """Switch several MCP tools on or off for this (user, agent) in one transaction.
+
+    The Tools tab's per-server switch: every tool of one MCP server flips at
+    once, so the manifest is fetched from the agents service once instead of
+    once per tool.
+
+    All or nothing. Every key is checked against the agent's tool rows before
+    anything is written, with the single-row route's refusals: an unknown key
+    is a 404 and a builtin a 400. ``declared`` comes from the agents service's
+    manifest rows, which is all ``set_enabled`` needs to decide whether the
+    choice is an override or a return to the default.
+    """
+    slug = await _resolve_agent_slug(db, user_id, agent_id)
+    manifest = await _fetch_tool_manifest(db, user_id, slug)
+    rows = {str(r.get("key")): r for r in (manifest.get("tools") or [])}
+
+    writes: list[tuple[str, bool]] = []
+    for tool_key in tool_keys:
+        row = rows.get(tool_key)
+        if row is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="That tool is not available for this agent.",
+            )
+        if row.get("kind") == "builtin":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Built-in tools are always available and cannot be switched off.",
+            )
+        writes.append((tool_key, bool(row.get("declared", True))))
+
+    try:
+        for tool_key, declared in writes:
+            await agent_tool_prefs.set_enabled(
+                db, user_id, slug, tool_key, enabled=enabled, declared=declared
+            )
+        await db.commit()
+    except Exception:
+        # Re-raised: the rollback only keeps a half-applied batch out of the
+        # session, the caller still sees the failure.
+        await db.rollback()
+        raise
+
+    disabled, enabled_keys, approvals = await agent_tool_prefs.read_prefs(db, user_id, slug)
+    manifest["tools"] = agent_tool_prefs.apply_to_rows(
+        manifest.get("tools") or [], disabled, enabled_keys, approvals
+    )
+    return manifest
 
 
 async def set_agent_tool_approval(

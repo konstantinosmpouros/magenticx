@@ -1,3 +1,4 @@
+import type { ApprovalMode } from "./conversations";
 // ------------------------------------------------------
 // Scheduled Tasks — recurring/one-off agent jobs that fire headlessly.
 // ------------------------------------------------------
@@ -16,6 +17,8 @@ export type ScheduledTask = {
   title?: string | null;
   prompt: string;
   targetMode: TaskTargetMode | string;
+  /** Which tool calls ask first on every fire (plan 39); nobody is there to answer. */
+  approvalMode: ApprovalMode;
   scheduleKind: ScheduleKind | string;
   scheduleSpec: Record<string, any>;
   timezone?: string | null;
@@ -41,6 +44,7 @@ export type ScheduledTaskCreatePayload = {
   prompt: string;
   title?: string;
   targetMode: TaskTargetMode;
+  approvalMode: ApprovalMode;
   scheduleKind: ScheduleKind;
   runAt?: string; // ISO-8601 UTC (one_off)
   intervalSeconds?: number; // interval
@@ -56,6 +60,7 @@ export type ScheduledTaskUpdatePayload = {
   status?: "active" | "paused";
   agentId?: string;
   targetMode?: TaskTargetMode;
+  approvalMode?: ApprovalMode;
   maxRuns?: number;
   expiresAt?: string; // ISO-8601 UTC
   scheduleKind?: ScheduleKind;

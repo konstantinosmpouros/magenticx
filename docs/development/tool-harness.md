@@ -162,11 +162,11 @@ tool the agent lacks, gates `ask_user`, or clears `execute`.
 
 ## Phase 4 — What a user can change, and how
 
-The **Tools** section of an agent's page switches **MCP tools only**, and in two directions: **disable** a tool the agent declares, or **enable** any other tool from the gateway catalog for just this agent. Builtins show there but cannot be switched (they're managed as in Phase 3). The choices are rows in the bridge's `chat_db`, sent to the agents service on the next run's config. Matching is by the canonical cache key.
+The **Tools** section of an agent's page switches **MCP tools only**, and in two directions: **disable** a tool the agent declares, or **enable** any other tool from the gateway catalog for just this agent. Builtins show there but cannot be switched (they're managed as in Phase 3). The choices are rows in the bridge's `chat_db`, sent to the agents service on the next run's config. Matching is by the canonical cache key. One tool is switched with `POST …/tools/enabled` (`{toolKey, enabled}`); a server's switch flips all its tools with `PUT …/tools/enabled` (`{toolKeys, enabled}`, up to 500 keys), one manifest fetch and one transaction — an unknown key (404) or a builtin (400) refuses the whole batch and stores nothing.
 
 ```mermaid
 flowchart LR
-    UI["Agent page → Tools<br/>switch an MCP tool"] --> BR["bridge<br/>POST /v1/agents/.../tools/enabled<br/>CSRF + validate_userId"]
+    UI["Agent page → Tools<br/>switch an MCP tool or a whole server"] --> BR["bridge<br/>POST /v1/agents/.../tools/enabled (one)<br/>PUT /v1/agents/.../tools/enabled (batch)<br/>CSRF + validate_userId"]
     BR --> TP["user_agent_tool_prefs<br/>one row per override"]
     TP -. next run, on the run config .-> RD["context.tool_config<br/>enabled / disabled / approvals"]
     RD --> APD["(declared ∪ enabled) − disabled<br/>BaseAgent._filter_live_tools"]
@@ -377,7 +377,7 @@ A tool whose result lists web pages can make them **citable**: the agent ends a 
 | Per-(user, agent) override store | [magenticx/dialogue_bridge/engine/agents/tool_prefs.py](../../magenticx/dialogue_bridge/engine/agents/tool_prefs.py) | `read_prefs`, `read_config`, `set_enabled`, `set_approval`, `apply_to_rows` |
 | Baseline tool rows | [magenticx/agents/utils/agent_tools.py](../../magenticx/agents/utils/agent_tools.py) · [router/agent_tools.py](../../magenticx/agents/router/agent_tools.py) | `list_agent_tools`, `baseline_gates` |
 | Live MCP manifest load | [magenticx/agents/utils/mcp_tools.py](../../magenticx/agents/utils/mcp_tools.py) · [router/inference.py](../../magenticx/agents/router/inference.py) | `load_mcp_tools`, `optional_mcp_session`, `attach_tools` call |
-| Bridge proxy | [magenticx/dialogue_bridge/router/agents/tools.py](../../magenticx/dialogue_bridge/router/agents/tools.py) | GET list, POST `tools/enabled` + `tools/approval`, PUT `tools/approvals` (CSRF) |
+| Bridge proxy | [magenticx/dialogue_bridge/router/agents/tools.py](../../magenticx/dialogue_bridge/router/agents/tools.py) | GET list, POST `tools/enabled` + `tools/approval`, PUT `tools/enabled` + `tools/approvals` (batches; CSRF) |
 | User-agent spec validation (tool refs, gate keys, quotas), YAML import/export | [magenticx/agents/harness/abstractions/user_agents.py](../../magenticx/agents/harness/abstractions/user_agents.py) | `validate_definition`, `parse_agent_yaml`, `render_agent_yaml`, `_ALLOWED_EXTENSIONS` |
 | Ownership-aware resolution | [magenticx/agents/utils/agents.py](../../magenticx/agents/utils/agents.py) | `resolve_agent_definition`, `_load_user_agent`, `_USER_AGENT_CACHE` |
 | Frontend tool switches (agent page) | [magenticx/agentic_ui/src/features/agents/hooks/useAgentTools.ts](../../magenticx/agentic_ui/src/features/agents/hooks/useAgentTools.ts) | optimistic toggle, `getAgentTools` / `setAgentToolEnabled` / `setAgentToolApproval` |
@@ -451,6 +451,46 @@ default to gated, so `False` has to mean "clear that default". `locked_gates()`
 is applied last, which is the enforcement point for `execute` — it replaced a
 save-time floor check whose client-side copy drifted and broke every agent save
 twice.
+
+This merge is now the **fallback**: what a run gates when no approval mode
+reached it (a bridge from before modes). With a mode, the decision is made at
+every tool call — next section.
+
+## Approval modes: decided at every call (plan 39 A)
+
+[`harness/tools/approval_policy.py`](../../magenticx/agents/harness/tools/approval_policy.py).
+A conversation runs in one of four modes (`context.approval_mode`, live in Redis
+`approval:{conversation_id}`):
+
+| Mode | Asks first |
+| --- | --- |
+| `always_ask` | every tool call |
+| `ask_changes` | changes, destructive MCP tools, `execute`, plus the tools gated "Ask first" |
+| `ask_selected` | `execute` plus the tools gated "Ask first" |
+| `autopilot` | nothing |
+
+- **Categories** (`BuiltinTool.category`, `ToolCategory`): read · change ·
+  destructive · execute · ux. MCP tools take theirs from the server's hints
+  (`tool.metadata`: `readOnlyHint` → read, `destructiveHint` → destructive, both
+  false → change, **none → destructive**). The hints also ride `ToolManifest`
+  (`read_only_hint`, `destructive_hint`).
+- **UX tools never ask, in any mode** (`ask_user`, `present_artifact`,
+  `write_todos`, `render_chart`, the canvas comment/suggestion tools):
+  `gateable` is derived from the category, so they are also stripped from the
+  legacy merge and their Agents-tab rows are `approvalLocked`.
+- **"Ask first" gates** count only in `ask_changes` / `ask_selected`: the
+  person's choice (`tool_config.approvals`, or the live Redis value), else the
+  agent author's (`spec.hitl` / `hitl_gates`).
+- **Wiring** (`DeepAgent._approval_wiring`, main agent and every task node):
+  deepagents still builds `HumanInTheLoopMiddleware`, but every tool gets
+  `InterruptOnConfig(when=ApprovalPolicy.should_ask)`; `ApprovalModeMiddleware`
+  pins the mode into the private state key `approval_policy` before each model
+  call (Redis first, the run's snapshot when Redis has nothing or is down).
+- **Why pinned in the state:** on resume LangGraph re-runs the step and the stock
+  middleware recomputes which calls are gated, needing one decision per gated
+  call. The re-run step has the state it paused with, so a mode switched during
+  the pause cannot change that count; the switch applies from the next model
+  call. Tested through a real deepagents agent (`tests/agents/test_approval_modes.py`).
 
 ## Sharp edges
 
