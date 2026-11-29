@@ -45,6 +45,13 @@ export function CookieConsentBanner({ onAccept }: CookieConsentBannerProps) {
                   className="font-semibold text-primary underline-offset-2 hover:underline"
                 >
                   Privacy Policy
+                </Link>
+                ,{" "}
+                <Link
+                  to="/cookies"
+                  className="font-semibold text-primary underline-offset-2 hover:underline"
+                >
+                  Cookie Policy
                 </Link>{" "}
                 and{" "}
                 <Link

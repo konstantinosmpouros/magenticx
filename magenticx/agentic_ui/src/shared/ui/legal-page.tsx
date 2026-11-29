@@ -20,6 +20,8 @@ const ease: [number, number, number, number] = [0.22, 1, 0.36, 1];
 export type LegalSection = {
   title: string;
   body: string;
+  /** An optional table under the text, e.g. the Cookie Policy's list of cookies. */
+  table?: { columns: string[]; rows: string[][] };
 };
 
 type LegalPageProps = {
@@ -178,9 +180,42 @@ export function LegalPage({
                     <span className="mt-0.5 shrink-0 text-[0.6rem] font-bold uppercase tracking-[0.18em] text-primary/60">
                       {String(i + 1).padStart(2, "0")}
                     </span>
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <h2 className="text-base font-semibold text-foreground">{section.title}</h2>
                       <p className="mt-3 text-sm leading-7 text-muted-foreground">{section.body}</p>
+                      {section.table ? (
+                        // Scrolls sideways on a phone rather than squeezing the columns.
+                        <div className="mt-4 overflow-x-auto rounded-xl border border-border/60">
+                          <table className="w-full min-w-[34rem] text-left text-xs">
+                            <thead className="bg-muted/40 text-muted-foreground">
+                              <tr>
+                                {section.table.columns.map((column) => (
+                                  <th key={column} scope="col" className="px-3 py-2 font-semibold">
+                                    {column}
+                                  </th>
+                                ))}
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-border/50">
+                              {section.table.rows.map((row) => (
+                                <tr key={row[0]} className="align-top">
+                                  {row.map((cell, c) => (
+                                    <td
+                                      key={c}
+                                      className={cn(
+                                        "px-3 py-2 leading-5 text-muted-foreground",
+                                        c === 0 && "whitespace-nowrap font-mono text-[11px] text-foreground",
+                                      )}
+                                    >
+                                      {cell}
+                                    </td>
+                                  ))}
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      ) : null}
                     </div>
                   </div>
                 </section>

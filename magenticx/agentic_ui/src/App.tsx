@@ -20,6 +20,7 @@ import {
   loadNotFound,
   loadPluginsView,
   loadPrivacyPolicy,
+  loadCookiePolicy,
   loadSharedConversationPage,
   loadTermsAndConditions,
   loadWorkflowBuilderView,
@@ -62,6 +63,7 @@ const Login = lazy(loadLogin);
 const SharedConversationPage = lazy(loadSharedConversationPage);
 const TermsAndConditions = lazy(loadTermsAndConditions);
 const PrivacyPolicy = lazy(loadPrivacyPolicy);
+const CookiePolicy = lazy(loadCookiePolicy);
 const NotFound = lazy(loadNotFound);
 
 // The stored theme as an explicit choice (theme-init.js has normally done this
@@ -135,6 +137,7 @@ const App = () => {
                 <Route path="/share/:token" element={<SharedConversationPage />} />
                 <Route path="/terms" element={<TermsAndConditions />} />
                 <Route path="/privacy" element={<PrivacyPolicy />} />
+                <Route path="/cookies" element={<CookiePolicy />} />
                 {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
                 <Route path="*" element={<NotFound />} />
               </Routes>
@@ -142,6 +145,7 @@ const App = () => {
               <Routes>
                 <Route path="/terms" element={<TermsAndConditions />} />
                 <Route path="/privacy" element={<PrivacyPolicy />} />
+                <Route path="/cookies" element={<CookiePolicy />} />
                 <Route
                   path="*"
                   element={

@@ -25,7 +25,7 @@ const sections: LegalSection[] = [
   },
   {
     title: "Cookies and Session Data",
-    body: "We use session cookies to maintain your authenticated state across requests. These cookies are HTTP-only, secure, and scoped to this platform only. We do not use tracking cookies, third-party advertising cookies, or any form of cross-site tracking. Cookie preferences may be managed through your browser settings.",
+    body: "We use session cookies to maintain your authenticated state across requests. These cookies are HTTP-only, secure, and scoped to this platform only. We do not use tracking cookies, third-party advertising cookies, or any form of cross-site tracking. Cookie preferences may be managed through your browser settings. The Cookie Policy (/cookies) lists every cookie and browser-storage item the platform uses, with its purpose and lifetime.",
   },
   {
     title: "Data Security",

@@ -1,7 +1,9 @@
 ﻿import * as React from "react";
 import {
+  ArrowUpRight,
   ChevronRight,
   ChevronsUpDown,
+  Cookie,
   FileText,
   HelpCircle,
   Keyboard,
@@ -954,6 +956,9 @@ function ChatSidebar({
             <FileText size={16} />
           </div>
           <span>Terms of Service</span>
+          {/* Opens in a new tab: say so, to the eye and to a screen reader. */}
+          <ArrowUpRight size={14} aria-hidden className="ml-auto text-muted-foreground" />
+          <span className="sr-only">(opens in a new tab)</span>
         </a>
       </DropdownMenu.Item>
       <DropdownMenu.Item asChild>
@@ -967,6 +972,24 @@ function ChatSidebar({
             <ShieldCheck size={16} />
           </div>
           <span>Privacy Policy</span>
+          {/* Opens in a new tab: say so, to the eye and to a screen reader. */}
+          <ArrowUpRight size={14} aria-hidden className="ml-auto text-muted-foreground" />
+          <span className="sr-only">(opens in a new tab)</span>
+        </a>
+      </DropdownMenu.Item>
+      <DropdownMenu.Item asChild>
+        <a
+          href="/cookies"
+          target="_blank"
+          rel="noreferrer"
+          className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1 transition-colors data-[highlighted]:bg-[hsl(var(--hover-surface))] focus-visible:outline-none data-[highlighted]:outline-none"
+        >
+          <div className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground">
+            <Cookie size={16} />
+          </div>
+          <span>Cookie Policy</span>
+          <ArrowUpRight size={14} aria-hidden className="ml-auto text-muted-foreground" />
+          <span className="sr-only">(opens in a new tab)</span>
         </a>
       </DropdownMenu.Item>
     </>
