@@ -60,7 +60,7 @@ const SafeLink = ({ href, children, className }: { href: string | null; children
       href={href}
       target="_blank"
       rel="noopener noreferrer nofollow"
-      className={cn("rounded-sm text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", className)}
+      className={cn("rounded-sm text-primary underline-offset-2 hover:underline focus-ring", className)}
     >
       {children}
     </a>

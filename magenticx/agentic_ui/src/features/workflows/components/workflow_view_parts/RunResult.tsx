@@ -131,7 +131,7 @@ function StepBanner({
           <button
             type="button"
             onClick={onOpen}
-            className="inline-flex flex-shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 supports-[hover:hover]:hover:bg-primary/10 [@media(pointer:coarse)]:min-h-11"
+            className="inline-flex flex-shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-primary transition-colors focus-ring supports-[hover:hover]:hover:bg-primary/10 [@media(pointer:coarse)]:min-h-11"
           >
             Open step
             <ArrowRight className="h-3.5 w-3.5" aria-hidden />
@@ -293,7 +293,7 @@ export function RunResult({
         <button
           type="button"
           onClick={onShowSteps}
-          className="group flex w-full min-w-0 items-center gap-3 rounded-xl bg-muted/25 px-3.5 py-3 text-left ring-1 ring-inset ring-border/40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))]"
+          className="group flex w-full min-w-0 items-center gap-3 rounded-xl bg-muted/25 px-3.5 py-3 text-left ring-1 ring-inset ring-border/40 transition-colors focus-ring supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))]"
         >
           <ListTree className="h-4 w-4 flex-shrink-0 text-muted-foreground" aria-hidden />
           <span className="min-w-0 flex-1">

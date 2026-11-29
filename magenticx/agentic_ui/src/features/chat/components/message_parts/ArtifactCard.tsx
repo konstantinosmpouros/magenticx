@@ -85,7 +85,7 @@ export function ArtifactCard({ block, message, onDownload, onPreview, onLoad }: 
               type="button"
               onClick={() => setExpanded(true)}
               aria-label={`View ${primary} larger`}
-              className="block cursor-zoom-in rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+              className="block cursor-zoom-in rounded-2xl focus-ring"
             >
               <img
                 src={imageUrl}
@@ -133,7 +133,7 @@ export function ArtifactCard({ block, message, onDownload, onPreview, onLoad }: 
               }
             : undefined
         }
-        className={`group/artifact relative overflow-hidden rounded-2xl border border-border/50 bg-gradient-to-br from-muted/40 to-muted/5 p-3.5 transition-all duration-200 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${
+        className={`group/artifact relative overflow-hidden rounded-2xl border border-border/50 bg-gradient-to-br from-muted/40 to-muted/5 p-3.5 transition-all duration-200 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5 focus-ring ${
           ready ? "cursor-pointer" : ""
         }`}
       >
@@ -172,7 +172,7 @@ export function ArtifactCard({ block, message, onDownload, onPreview, onLoad }: 
               <button
                 type="button"
                 aria-label={`Open ${primary} in canvas`}
-                className="flex h-7 w-7 items-center justify-center rounded-full border border-border/50 bg-background/90 text-foreground shadow-sm backdrop-blur-sm transition hover:scale-105 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                className="flex h-7 w-7 items-center justify-center rounded-full border border-border/50 bg-background/90 text-foreground shadow-sm backdrop-blur-sm transition hover:scale-105 hover:text-primary focus-ring"
                 onClick={(e) => {
                   e.stopPropagation();
                   openCanvas(canvasPath, e.currentTarget);
@@ -185,7 +185,7 @@ export function ArtifactCard({ block, message, onDownload, onPreview, onLoad }: 
               <button
                 type="button"
                 aria-label={`Preview ${primary}`}
-                className="flex h-7 w-7 items-center justify-center rounded-full border border-border/50 bg-background/90 text-foreground shadow-sm backdrop-blur-sm transition hover:scale-105 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                className="flex h-7 w-7 items-center justify-center rounded-full border border-border/50 bg-background/90 text-foreground shadow-sm backdrop-blur-sm transition hover:scale-105 hover:text-primary focus-ring"
                 onClick={(e) => {
                   e.stopPropagation();
                   preview();
@@ -197,7 +197,7 @@ export function ArtifactCard({ block, message, onDownload, onPreview, onLoad }: 
             <button
               type="button"
               aria-label={`Download ${primary}`}
-              className="flex h-7 w-7 items-center justify-center rounded-full border border-border/50 bg-background/90 text-foreground shadow-sm backdrop-blur-sm transition hover:scale-105 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+              className="flex h-7 w-7 items-center justify-center rounded-full border border-border/50 bg-background/90 text-foreground shadow-sm backdrop-blur-sm transition hover:scale-105 hover:text-primary focus-ring"
               onClick={(e) => {
                 e.stopPropagation();
                 download();

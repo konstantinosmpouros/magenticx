@@ -204,7 +204,7 @@ export function NodeInspector({
               aria-controls={`${labelId}-about`}
               aria-label={`About ${kindLabel}`}
               className={cn(
-                "relative flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground/70 transition-colors after:absolute after:-inset-2.5 after:content-[''] hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
+                "relative flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground/70 transition-colors after:absolute after:-inset-2.5 after:content-[''] hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring",
                 aboutOpen && "text-primary",
               )}
             >

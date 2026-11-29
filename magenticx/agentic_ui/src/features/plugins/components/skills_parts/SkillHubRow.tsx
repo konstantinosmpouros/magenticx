@@ -31,7 +31,7 @@ const SkillHubRow = ({
     animate={reduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
     transition={{ duration: 0.22, ease: "easeOut", delay: index * 0.05 }}
     whileTap={reduceMotion ? undefined : { scale: 0.99 }}
-    className="group flex w-full items-center gap-4 rounded-[1.4rem] bg-muted/30 px-5 py-4 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-[639px]:gap-3 max-[639px]:px-4"
+    className="group flex w-full items-center gap-4 rounded-[1.4rem] bg-muted/30 px-5 py-4 text-left transition-colors hover:bg-muted/50 focus-ring max-[639px]:gap-3 max-[639px]:px-4"
   >
     <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-background/60 text-primary">
       {icon}

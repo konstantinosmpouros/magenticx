@@ -151,7 +151,7 @@ export function UsageAgentDetail({
             <button
               type="button"
               onClick={onManageAgents}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-background/70 px-3 text-xs font-semibold text-foreground transition-colors hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-background/70 px-3 text-xs font-semibold text-foreground transition-colors hover:bg-background focus-ring"
             >
               Manage in Agents
               <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />

@@ -96,7 +96,7 @@ export function EditAttachmentStrip({ message, value, onChange, disabled }: Edit
               type="button"
               onClick={chip.onRemove}
               disabled={disabled}
-              className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-background/90 text-destructive shadow-sm ring-1 ring-border/70 backdrop-blur transition-smooth after:absolute after:-inset-1.5 hover:text-destructive/80 max-md:after:-inset-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:opacity-50"
+              className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-background/90 text-destructive shadow-sm ring-1 ring-border/70 backdrop-blur transition-smooth after:absolute after:-inset-1.5 hover:text-destructive/80 max-md:after:-inset-3 focus-ring disabled:opacity-50"
               aria-label={`Remove ${chip.name}`}
             >
               <X size={12} strokeWidth={2.5} className="pointer-events-none" aria-hidden="true" />

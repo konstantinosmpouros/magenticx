@@ -343,7 +343,7 @@ function ConversationRowImpl({
                     void onSubmitRename();
                   }}
                   disabled={!canSubmitRename || isSubmittingRename}
-                  className="grid size-7 flex-shrink-0 place-items-center rounded-full bg-primary text-primary-foreground shadow-md transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="grid size-7 flex-shrink-0 place-items-center rounded-full bg-primary text-primary-foreground shadow-md transition hover:opacity-90 focus-ring disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {isSubmittingRename ? (
                     <Loader size={14} className="text-primary-foreground" />

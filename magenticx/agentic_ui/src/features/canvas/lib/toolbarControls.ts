@@ -21,7 +21,7 @@ import { rememberSelection } from "./selectionMemory";
  * current list or text style — `aria-pressed` or `data-active`).
  */
 const TOOL_BASE =
-  "flex shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 motion-reduce:transition-none [touch-action:manipulation] hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-35 data-[state=open]:bg-muted data-[state=open]:text-foreground aria-pressed:bg-primary/12 aria-pressed:text-primary data-[active]:bg-primary/12 data-[active]:text-primary [&_svg]:size-[18px] [@media(pointer:fine)]:[&_svg]:size-4";
+  "flex shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 motion-reduce:transition-none [touch-action:manipulation] hover:bg-muted hover:text-foreground focus-ring disabled:pointer-events-none disabled:opacity-35 data-[state=open]:bg-muted data-[state=open]:text-foreground aria-pressed:bg-primary/12 aria-pressed:text-primary data-[active]:bg-primary/12 data-[active]:text-primary [&_svg]:size-[18px] [@media(pointer:fine)]:[&_svg]:size-4";
 
 /** An icon button of the pill or the selection bar: 32px with a mouse, 44px on touch. */
 export const CANVAS_TOOL_BUTTON = `${TOOL_BASE} size-9 [@media(pointer:coarse)]:size-11 [@media(pointer:fine)]:size-8`;

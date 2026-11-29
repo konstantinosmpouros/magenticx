@@ -77,7 +77,7 @@ export function CanvasEditChip({ edit }: { edit: CanvasEditRef }) {
       title={`Open ${title} · v${edit.version}`}
       className={cn(
         card,
-        "transition-colors duration-150 hover:border-border hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "transition-colors duration-150 hover:border-border hover:bg-muted/60 focus-ring",
       )}
     >
       {content}

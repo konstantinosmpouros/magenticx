@@ -63,7 +63,7 @@ export function StartScreen({
           {...rise(2)}
           type="button"
           onClick={onResume}
-          className="mx-auto inline-flex items-center gap-2 rounded-full border border-border/60 bg-muted/30 px-4 py-2 text-[13px] text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+          className="mx-auto inline-flex items-center gap-2 rounded-full border border-border/60 bg-muted/30 px-4 py-2 text-[13px] text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring"
         >
           <History className="h-3.5 w-3.5 text-primary" aria-hidden />
           Continue the agent you left unsaved at {leftover}
@@ -112,7 +112,7 @@ function StartCard({
         "group relative flex h-full w-full flex-col overflow-hidden rounded-[1.75rem] border border-border/70 bg-card text-left",
         "shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_18px_40px_-28px_hsl(var(--foreground)/0.4)]",
         "transition-[border-color,box-shadow,transform] duration-300 ease-out hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_24px_50px_-26px_hsl(var(--primary)/0.45)]",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:transform-none motion-reduce:transition-none",
+        "focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:transform-none motion-reduce:transition-none",
       )}
     >
       <div className="relative h-40 overflow-hidden border-b border-border/50 bg-[radial-gradient(ellipse_at_top,hsl(var(--primary)/0.10),transparent_70%)]">
@@ -152,7 +152,7 @@ function TemplateCard({ template, onClick }: { template: AgentTemplate; onClick:
       className={cn(
         "group flex h-full w-full items-start gap-3 rounded-2xl border border-border/70 bg-card px-3.5 py-3 text-left",
         "transition-[border-color,box-shadow] duration-200 ease-out hover:border-primary/40 hover:shadow-[0_12px_28px_-22px_hsl(var(--primary)/0.5)]",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        "focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
       )}
     >
       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary/[0.1] text-primary">

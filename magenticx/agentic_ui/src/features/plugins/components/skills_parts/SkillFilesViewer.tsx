@@ -111,7 +111,7 @@ export default function SkillFilesViewer({
                 onClick={() => setCollapsed((prev) => ({ ...prev, [node.path]: !prev[node.path] }))}
                 style={indent}
                 aria-expanded={!isCollapsed}
-                className="flex w-full items-center gap-1.5 rounded-md py-1 pr-2 text-left text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 [@media(pointer:coarse)]:min-h-11"
+                className="flex w-full items-center gap-1.5 rounded-md py-1 pr-2 text-left text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-ring [@media(pointer:coarse)]:min-h-11"
               >
                 <FolderGlyph className="h-3.5 w-3.5 shrink-0" aria-hidden />
                 <span className="truncate">{node.name}</span>
@@ -127,7 +127,7 @@ export default function SkillFilesViewer({
               onClick={() => setActivePath(node.path)}
               style={indent}
               className={cn(
-                "flex w-full items-center gap-1.5 rounded-md py-1 pr-2 text-left text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 [@media(pointer:coarse)]:min-h-11",
+                "flex w-full items-center gap-1.5 rounded-md py-1 pr-2 text-left text-xs transition-colors focus-ring [@media(pointer:coarse)]:min-h-11",
                 isActive
                   ? "bg-primary/10 text-primary"
                   : "text-foreground hover:bg-[hsl(var(--hover-surface))]",

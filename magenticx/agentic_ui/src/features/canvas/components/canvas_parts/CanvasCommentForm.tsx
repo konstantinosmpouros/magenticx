@@ -192,7 +192,7 @@ export function CanvasCommentForm({
           placeholder={placeholder}
           className={cn(
             FIELD_TEXT,
-            "relative block [field-sizing:content] max-h-40 min-h-[4.25rem] w-full resize-none rounded-xl border border-input bg-transparent text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "relative block [field-sizing:content] max-h-40 min-h-[4.25rem] w-full resize-none rounded-xl border border-input bg-transparent text-foreground placeholder:text-muted-foreground focus-ring",
           )}
         />
       </div>
@@ -231,7 +231,7 @@ export function CanvasCommentForm({
           type="button"
           variant="ghost"
           size="sm"
-          className="h-8 [@media(pointer:coarse)]:h-11"
+          className="h-8"
           onClick={onCancel}
         >
           Cancel
@@ -241,7 +241,7 @@ export function CanvasCommentForm({
             type="submit"
             size="sm"
             aria-disabled={!ready}
-            className="h-8 gap-1.5 aria-disabled:opacity-45 [@media(pointer:coarse)]:h-11"
+            className="h-8 gap-1.5 aria-disabled:opacity-45"
           >
             <ArrowUp className="size-4" aria-hidden="true" />
             {submitLabel}

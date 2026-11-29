@@ -2,6 +2,13 @@
   .sidebar-icon-badge {
     background-color: var(--sidebar-icon-bg);
   }
+
+  /* The app's keyboard focus ring, in one place: no outline, a 2px ring in the
+     brand colour, only for keyboard focus. In the components layer so a call
+     site's own `focus-visible:ring-inset` / `ring-offset-*` still applies on top. */
+  .focus-ring {
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60;
+  }
 }
 
 /* Text shimmer for the account-switch interstitial. The gradient is clipped to

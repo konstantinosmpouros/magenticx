@@ -166,7 +166,7 @@ export function MessageAttachments({
                   <div
                     role="button"
                     tabIndex={0}
-                    className="group relative cursor-pointer bg-muted/20 hover:bg-muted/30 border border-border/30 rounded-2xl px-3 py-3 transition-all duration-200 hover:shadow-md w-64 md:w-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                    className="group relative cursor-pointer bg-muted/20 hover:bg-muted/30 border border-border/30 rounded-2xl px-3 py-3 transition-all duration-200 hover:shadow-md w-64 md:w-80 focus-ring"
                     onClick={() =>
                       !isMobile && fileItem.isPreviewable
                         ? onPreviewAttachment(fileItem.attachment, message)
@@ -202,7 +202,7 @@ export function MessageAttachments({
                           <button
                             type="button"
                             aria-label={`Preview ${fileItem.fileName}`}
-                            className="rounded-full border border-border/50 bg-background/95 p-2 text-primary shadow-md transition-all hover:scale-105 hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                            className="rounded-full border border-border/50 bg-background/95 p-2 text-primary shadow-md transition-all hover:scale-105 hover:bg-background focus-ring"
                             onClick={(event) => {
                               event.stopPropagation();
                               onPreviewAttachment(fileItem.attachment, message);
@@ -214,7 +214,7 @@ export function MessageAttachments({
                         <button
                           type="button"
                           aria-label={`Download ${fileItem.fileName}`}
-                          className="rounded-full border border-border/50 bg-background/95 p-2 text-foreground shadow-md transition-all hover:scale-105 hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                          className="rounded-full border border-border/50 bg-background/95 p-2 text-foreground shadow-md transition-all hover:scale-105 hover:bg-background focus-ring"
                           onClick={(event) => {
                             event.stopPropagation();
                             onDownloadAttachment(fileItem.attachment, message);

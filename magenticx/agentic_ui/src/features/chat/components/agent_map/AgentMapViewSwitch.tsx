@@ -86,7 +86,7 @@ export function AgentMapViewSwitch({
             onClick={() => choose(option.value)}
             className={cn(
               "relative z-[1] flex h-7 items-center justify-center gap-1.5 rounded-full px-2 text-xs font-medium transition-colors sm:px-2.5",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70",
+              "focus-ring",
               checked ? "text-foreground" : "text-muted-foreground hover:text-foreground",
             )}
           >

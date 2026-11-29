@@ -99,7 +99,7 @@ export function McpServerCard({
               variant="outline"
               disabled
               aria-busy
-              className="h-8 gap-1.5 px-3 text-xs [@media(pointer:coarse)]:min-h-11"
+              className="h-8 gap-1.5 px-3 text-xs"
             >
               <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
               {server.installed ? "Installing…" : "Removing…"}
@@ -111,7 +111,7 @@ export function McpServerCard({
               variant="outline"
               onClick={() => onRemove(server)}
               aria-label={`Remove ${server.name}`}
-              className="h-8 gap-1.5 px-3 text-xs hover:border-destructive/50 hover:bg-destructive/10 hover:text-destructive [@media(pointer:coarse)]:min-h-11"
+              className="h-8 gap-1.5 px-3 text-xs hover:border-destructive/50 hover:bg-destructive/10 hover:text-destructive"
             >
               <X className="h-3.5 w-3.5" aria-hidden />
               Remove
@@ -122,7 +122,7 @@ export function McpServerCard({
               size="sm"
               onClick={() => onInstall(server)}
               aria-label={`Install ${server.name}`}
-              className="h-8 gap-1.5 px-3 text-xs [@media(pointer:coarse)]:min-h-11"
+              className="h-8 gap-1.5 px-3 text-xs"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden />
               Install
@@ -137,7 +137,7 @@ export function McpServerCard({
           onClick={() => setExpanded((open) => !open)}
           aria-expanded={expanded}
           aria-controls={listId}
-          className="mt-3 inline-flex min-h-8 items-center gap-1 rounded-lg px-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:min-h-11"
+          className="mt-3 inline-flex min-h-8 items-center gap-1 rounded-lg px-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-ring [@media(pointer:coarse)]:min-h-11"
         >
           <ChevronDown
             className={cn("h-3.5 w-3.5 transition-transform", expanded && "rotate-180")}

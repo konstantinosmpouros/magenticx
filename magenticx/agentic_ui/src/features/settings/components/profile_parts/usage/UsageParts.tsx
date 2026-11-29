@@ -105,7 +105,7 @@ export function DrillCard({
     <button
       type="button"
       onClick={onClick}
-      className="group flex w-full min-w-0 items-center gap-3 rounded-[1.4rem] bg-muted/30 px-4 py-4 text-left transition-[background-color,transform] duration-150 hover:bg-muted/50 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+      className="group flex w-full min-w-0 items-center gap-3 rounded-[1.4rem] bg-muted/30 px-4 py-4 text-left transition-[background-color,transform] duration-150 hover:bg-muted/50 active:scale-[0.99] focus-ring motion-reduce:transition-none"
     >
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
         <Icon className="h-[18px] w-[18px]" aria-hidden />
@@ -217,7 +217,7 @@ export function AgentGroupTable({
                 <button
                   type="button"
                   onClick={() => onOpenAgent?.(group)}
-                  className="min-w-0 rounded-md text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="min-w-0 rounded-md text-left hover:underline focus-ring"
                   aria-label={`Open ${group.agentName}`}
                 >
                   {name}
@@ -416,7 +416,7 @@ export function UsageError({ message, onRetry }: { message: string; onRetry: () 
       <button
         type="button"
         onClick={onRetry}
-        className="shrink-0 rounded-full bg-background/70 px-3 py-1.5 text-xs font-semibold text-foreground transition-colors hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="shrink-0 rounded-full bg-background/70 px-3 py-1.5 text-xs font-semibold text-foreground transition-colors hover:bg-background focus-ring"
       >
         Retry
       </button>

@@ -57,7 +57,7 @@ export function MarkdownBlock({ text }: { text: string }) {
           type="button"
           onClick={() => setOpen((current) => !current)}
           aria-expanded={open}
-          className="mt-2 inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 supports-[hover:hover]:hover:bg-primary/10 [@media(pointer:coarse)]:min-h-11"
+          className="mt-2 inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-primary transition-colors focus-ring supports-[hover:hover]:hover:bg-primary/10 [@media(pointer:coarse)]:min-h-11"
         >
           <ChevronDown
             className={cn("h-3.5 w-3.5 transition-transform duration-300", open && "rotate-180")}
@@ -243,7 +243,7 @@ function Items({ items, depth }: { items: readonly unknown[]; depth: number }) {
         <button
           type="button"
           onClick={() => setAll((current) => !current)}
-          className="rounded-full px-2 py-1 text-xs font-medium text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 supports-[hover:hover]:hover:bg-primary/10 [@media(pointer:coarse)]:min-h-11"
+          className="rounded-full px-2 py-1 text-xs font-medium text-primary transition-colors focus-ring supports-[hover:hover]:hover:bg-primary/10 [@media(pointer:coarse)]:min-h-11"
         >
           {all ? "Show less" : `Show all ${items.length}`}
         </button>

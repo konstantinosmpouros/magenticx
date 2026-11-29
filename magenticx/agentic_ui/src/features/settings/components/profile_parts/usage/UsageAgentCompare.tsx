@@ -99,7 +99,7 @@ export function UsageAgentCompare({
                   key={agent.key}
                   type="button"
                   onClick={() => onOpenAgent(agent)}
-                  className="flex min-w-0 flex-col items-end gap-1 rounded-lg text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex min-w-0 flex-col items-end gap-1 rounded-lg text-right focus-ring"
                 >
                   <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-background/70">
                     <Icon className="h-4 w-4" aria-hidden />

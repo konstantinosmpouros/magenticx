@@ -189,7 +189,7 @@ const defaultTrigger: RenderContextTrigger = ({ icon, title, detail, ariaLabel, 
     aria-busy={busy || undefined}
     aria-haspopup="dialog"
     onClick={onOpen}
-    className="flex items-center gap-2 rounded-xl px-1.5 text-left text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70"
+    className="flex items-center gap-2 rounded-xl px-1.5 text-left text-muted-foreground focus-ring"
   >
     {icon}
     <span className="flex min-w-0 flex-col leading-tight">

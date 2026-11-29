@@ -53,7 +53,7 @@ export default function ShortcutsTab() {
                   aria-pressed={isActive}
                   onClick={() => setShortcutPlatform(platform.id)}
                   className={cn(
-                    "rounded-xl px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] transition-colors max-md:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
+                    "rounded-xl px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] transition-colors max-md:min-h-11 focus-ring",
                     isActive
                       ? "bg-primary/15 text-primary"
                       : "text-muted-foreground hover:bg-background/60 hover:text-foreground",

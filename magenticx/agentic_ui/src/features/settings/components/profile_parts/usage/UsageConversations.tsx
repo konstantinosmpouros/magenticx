@@ -177,7 +177,7 @@ export function UsageConversations({
                 type="button"
                 onClick={list.loadMore}
                 disabled={list.loadingMore}
-                className="inline-flex h-9 items-center gap-2 rounded-xl bg-muted/40 px-4 text-xs font-semibold text-foreground transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+                className="inline-flex h-9 items-center gap-2 rounded-xl bg-muted/40 px-4 text-xs font-semibold text-foreground transition-colors hover:bg-muted/60 focus-ring disabled:opacity-60"
               >
                 {list.loadingMore ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : null}
                 Load more

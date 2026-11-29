@@ -146,7 +146,7 @@ export function CanvasExportPanel({
         <PopoverTrigger
           aria-label="Export"
           disabled={disabled}
-          className="flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 data-[state=open]:bg-muted data-[state=open]:text-foreground [@media(pointer:coarse)]:size-11"
+          className="flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-ring disabled:pointer-events-none disabled:opacity-40 data-[state=open]:bg-muted data-[state=open]:text-foreground [@media(pointer:coarse)]:size-11"
         >
           {pending ? (
             <Loader2
@@ -180,7 +180,7 @@ export function CanvasExportPanel({
               type="button"
               aria-label="Close"
               onClick={() => setOpen(false)}
-              className="-mr-1.5 -mt-0.5 flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:size-11"
+              className="-mr-1.5 -mt-0.5 flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-ring [@media(pointer:coarse)]:size-11"
             >
               <X className="size-4" />
             </button>
@@ -232,7 +232,7 @@ export function CanvasExportPanel({
                   disabled={pending !== null && !running}
                   aria-busy={running || undefined}
                   aria-label={`Download as ${label}`}
-                  className="group flex w-full items-center gap-3 rounded-lg px-3 py-1.5 text-left transition-colors duration-150 hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 [@media(pointer:coarse)]:min-h-12"
+                  className="group flex w-full items-center gap-3 rounded-lg px-3 py-1.5 text-left transition-colors duration-150 hover:bg-muted/70 focus-ring disabled:opacity-50 [@media(pointer:coarse)]:min-h-12"
                 >
                   <FileTypeIcon kind={format} />
                   <span className="flex min-w-0 flex-1 flex-col gap-px">
@@ -269,7 +269,7 @@ export function CanvasExportPanel({
           <button
             type="button"
             onClick={() => void copy()}
-            className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-[13px] text-foreground transition-colors duration-150 hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:min-h-11"
+            className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-[13px] text-foreground transition-colors duration-150 hover:bg-muted/70 focus-ring [@media(pointer:coarse)]:min-h-11"
           >
             <span className="flex size-6 shrink-0 items-center justify-center text-muted-foreground">
               {done === "copy" ? (
@@ -294,7 +294,7 @@ export function CanvasExportPanel({
             <Button
               size="sm"
               variant="outline"
-              className="h-7 shrink-0 gap-1.5 rounded-lg px-2.5 text-xs [@media(pointer:coarse)]:h-11"
+              className="h-7 shrink-0 gap-1.5 rounded-lg px-2.5 text-xs"
               disabled={saving}
               onClick={() => void saveFirst()}
             >

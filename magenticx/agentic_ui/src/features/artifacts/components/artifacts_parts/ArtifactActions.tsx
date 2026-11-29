@@ -50,7 +50,7 @@ function DockButton({
           aria-label={label}
           aria-busy={busy || undefined}
           disabled={busy}
-          className="grid h-10 w-10 place-items-center rounded-[0.65rem] text-muted-foreground transition-[background-color,color,transform] duration-150 hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:opacity-60 [@media(pointer:coarse)]:size-11"
+          className="grid h-10 w-10 place-items-center rounded-[0.65rem] text-muted-foreground transition-[background-color,color,transform] duration-150 hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:scale-[0.94] focus-ring disabled:opacity-60 [@media(pointer:coarse)]:size-11"
         >
           {children}
         </button>
@@ -136,7 +136,7 @@ export const ArtifactActionMenu = memo(function ArtifactActionMenu({
           type="button"
           aria-label={`Actions for ${file.fileName}`}
           className={cn(
-            "relative z-10 grid h-11 w-11 flex-shrink-0 place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 data-[state=open]:bg-[hsl(var(--hover-surface))] [@media(hover:hover)]:hidden",
+            "relative z-10 grid h-11 w-11 flex-shrink-0 place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring data-[state=open]:bg-[hsl(var(--hover-surface))] [@media(hover:hover)]:hidden",
             className,
           )}
         >

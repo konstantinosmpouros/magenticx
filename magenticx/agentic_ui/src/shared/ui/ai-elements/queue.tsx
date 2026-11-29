@@ -32,7 +32,7 @@ export function QueueSectionTrigger({
   return (
     <CollapsibleTrigger
       className={cn(
-        "group/queue-trigger flex min-w-0 items-center gap-1.5 rounded-full px-1.5 py-1 text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
+        "group/queue-trigger flex min-w-0 items-center gap-1.5 rounded-full px-1.5 py-1 text-muted-foreground transition-colors duration-150 hover:text-foreground focus-ring",
         className,
       )}
       {...props}

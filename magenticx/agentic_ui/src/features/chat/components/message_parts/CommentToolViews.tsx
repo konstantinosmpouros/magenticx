@@ -92,7 +92,7 @@ const CommentCard = ({ body }: { body: string }) => {
           type="button"
           onClick={() => setExpanded((open) => !open)}
           aria-expanded={expanded}
-          className="mt-1 rounded-sm font-medium text-muted-foreground text-xs transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="mt-1 rounded-sm font-medium text-muted-foreground text-xs transition-colors hover:text-foreground focus-ring"
         >
           {expanded ? "Show less" : "Show more"}
         </button>
@@ -151,7 +151,7 @@ const OpenInCanvas = ({ path, commentId }: { path: string | null; commentId?: st
       onClick={(event) =>
         openCanvas(path, event.currentTarget, commentId ? { commentId } : undefined)
       }
-      className="flex items-center gap-1.5 rounded-sm font-medium text-[11px] text-primary/80 transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="flex items-center gap-1.5 rounded-sm font-medium text-[11px] text-primary/80 transition-colors hover:text-primary focus-ring"
     >
       <PanelRight aria-hidden className="size-3" />
       Open in canvas
@@ -228,7 +228,7 @@ export const CommentListingView = ({ tool }: { tool: TimelineToolExecution }) =>
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
-        className="flex items-center gap-1 rounded-sm font-medium text-muted-foreground text-xs transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex items-center gap-1 rounded-sm font-medium text-muted-foreground text-xs transition-colors hover:text-foreground focus-ring"
       >
         {summary}
         <ChevronDown aria-hidden className={cn("size-3 transition-transform", open && "rotate-180")} />

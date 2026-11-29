@@ -128,12 +128,12 @@ export const ToggleSwitch = ({
       size === "md"
         ? cn(
             // The track is 28px tall; the slop around it makes the hit area 44px.
-            "h-7 w-12 border after:absolute after:-inset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
+            "h-7 w-12 border after:absolute after:-inset-2 focus-ring",
             checked ? "border-primary/40 bg-primary/20" : "border-transparent bg-background/80",
             disabled && "cursor-not-allowed opacity-60",
           )
         : cn(
-            "h-5 w-9 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
+            "h-5 w-9 cursor-pointer focus-ring focus-visible:ring-offset-1",
             // The off track gets an inset outline: bare `bg-muted` all but
             // vanishes on a light list row.
             checked ? "bg-primary" : "bg-muted ring-1 ring-inset ring-border",

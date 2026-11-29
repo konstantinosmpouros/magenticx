@@ -201,7 +201,7 @@ function DisclosureButton({
       onClick={onClick}
       aria-expanded={expanded}
       aria-label={title}
-      className={cn("flex w-full items-center gap-3 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60", className)}
+      className={cn("flex w-full items-center gap-3 rounded-md text-left focus-ring", className)}
     >
       <span className="min-w-0 flex-1">{children}</span>
     </button>
@@ -444,7 +444,7 @@ export function SubagentCard({
             aria-expanded={onOpen ? undefined : cardExpanded}
             aria-label={`${onOpen ? "Open " : ""}${title}${meta ? `, ${meta.label}` : ""}`}
             className={cn(
-              "relative flex min-w-0 flex-1 items-center gap-2.5 py-2.5 pl-3.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
+              "relative flex min-w-0 flex-1 items-center gap-2.5 py-2.5 pl-3.5 text-left focus-ring",
               trailing ? "pr-1.5" : "pr-3.5",
             )}
           >
@@ -543,7 +543,7 @@ export function SubagentCard({
                 <button
                   type="button"
                   onClick={() => setPromptExpanded((current) => !current)}
-                  className="mt-1 rounded text-xs font-medium text-primary transition-colors hover:text-primary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                  className="mt-1 rounded text-xs font-medium text-primary transition-colors hover:text-primary/80 focus-ring"
                 >
                   {promptExpanded ? "Show less" : "Show more"}
                 </button>

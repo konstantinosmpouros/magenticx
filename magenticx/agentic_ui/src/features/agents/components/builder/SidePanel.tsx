@@ -80,7 +80,7 @@ export function SidePanel({
             </div>
             {actions ? <div className="flex flex-shrink-0 items-center gap-1.5">{actions}</div> : null}
             <DialogPrimitive.Close
-              className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+              className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring"
               aria-label="Close"
             >
               <X className="h-4 w-4" aria-hidden />

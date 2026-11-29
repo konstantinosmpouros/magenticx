@@ -42,7 +42,7 @@ export function Disclosure({
           className={cn(
             "flex min-h-[2.25rem] min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-left text-[13px] font-medium transition-colors",
             "[@media(pointer:coarse)]:min-h-[2.75rem]",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))]",
+            "focus-ring supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))]",
             tone === "error" ? "text-destructive" : "text-foreground/85",
           )}
         >

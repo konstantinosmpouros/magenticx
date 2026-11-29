@@ -103,7 +103,7 @@ export function CanvasCaretOrb({
           style={left === null ? { top } : { top, left }}
           // Just outside the column's right edge, inside the editing
           // margin (sm:px-10 while editing); the heading chevrons are inside.
-          className="absolute left-[calc(100%+2px)] z-10 flex size-7 -translate-y-1/2 select-none items-center justify-center rounded-full transition-colors animate-in fade-in-0 zoom-in-75 duration-200 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-muted motion-reduce:zoom-in-100 sm:left-[calc(100%+8px)]"
+          className="absolute left-[calc(100%+2px)] z-10 flex size-7 -translate-y-1/2 select-none items-center justify-center rounded-full transition-colors animate-in fade-in-0 zoom-in-75 duration-200 hover:bg-muted focus-ring data-[state=open]:bg-muted motion-reduce:zoom-in-100 sm:left-[calc(100%+8px)]"
         >
           <Orb size={18} />
         </PopoverTrigger>

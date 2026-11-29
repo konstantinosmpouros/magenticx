@@ -127,7 +127,7 @@ export function InstructionsEditor({
                 aria-selected={preview === key}
                 onClick={() => setPreview(key)}
                 className={cn(
-                  "inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 [@media(pointer:coarse)]:min-h-11",
+                  "inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors focus-ring [@media(pointer:coarse)]:min-h-11",
                   preview === key
                     ? "bg-background text-foreground shadow-sm"
                     : "text-muted-foreground hover:text-foreground",

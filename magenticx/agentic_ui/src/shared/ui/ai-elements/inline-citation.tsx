@@ -178,7 +178,7 @@ export const InlineCitationCardTrigger = ({
           // underline — the pill keeps the badge's own text colour in every state.
           "!text-secondary-foreground !no-underline hover:!no-underline visited:!text-secondary-foreground",
           "hover:bg-accent data-[state=open]:bg-accent",
-          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "focus-ring",
           className,
         )}
         onClick={handleClick}
@@ -303,7 +303,7 @@ export const InlineCitationCarouselIndex = ({
 const CAROUSEL_BUTTON = cn(
   "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors",
   "hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-40",
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+  "focus-ring",
   "[@media(hover:none)]:h-11 [@media(hover:none)]:w-11",
 );
 
@@ -372,7 +372,7 @@ export const InlineCitationSource = ({
           href={safeUrl}
           target="_blank"
           rel="noopener noreferrer nofollow"
-          className="group/title flex items-start gap-1 rounded-sm text-sm font-semibold leading-snug text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="group/title flex items-start gap-1 rounded-sm text-sm font-semibold leading-snug text-foreground focus-ring"
         >
           <span className="line-clamp-2 underline-offset-2 group-hover/title:underline">{title}</span>
           <ArrowUpRight

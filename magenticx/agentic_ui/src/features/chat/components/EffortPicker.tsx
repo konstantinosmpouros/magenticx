@@ -59,7 +59,7 @@ export function EffortPicker({ efforts, effort, onChange }: EffortPickerProps) {
                   <button
                     type="button"
                     aria-label={label}
-                    className="group/effort flex h-10 min-w-10 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-full pl-3 pr-2 text-sm font-medium sm:pl-3.5 sm:pr-2.5 text-muted-foreground transition-[background-color,color,transform] duration-150 hover:text-foreground hover:bg-[hsl(var(--hover-surface))] active:scale-[0.94] focus-visible:bg-[hsl(var(--hover-surface-strong))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 data-[state=open]:bg-[hsl(var(--hover-surface))] motion-reduce:active:scale-100"
+                    className="group/effort flex h-10 min-w-10 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-full pl-3 pr-2 text-sm font-medium sm:pl-3.5 sm:pr-2.5 text-muted-foreground transition-[background-color,color,transform] duration-150 hover:text-foreground hover:bg-[hsl(var(--hover-surface))] active:scale-[0.94] focus-visible:bg-[hsl(var(--hover-surface-strong))] focus-ring data-[state=open]:bg-[hsl(var(--hover-surface))] motion-reduce:active:scale-100"
                   >
                     {/* The short name on a phone, where the toolbar is tight. */}
                     <span className="sm:hidden">{EFFORT_SHORT_LABELS[effort]}</span>

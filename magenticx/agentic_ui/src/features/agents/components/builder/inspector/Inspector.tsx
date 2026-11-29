@@ -112,7 +112,7 @@ export const Inspector = forwardRef<
                   <button
                     type="button"
                     onClick={() => select(step.uid)}
-                    className="max-w-[9rem] truncate rounded px-0.5 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                    className="max-w-[9rem] truncate rounded px-0.5 transition-colors hover:text-foreground focus-ring"
                   >
                     {step.label}
                   </button>
@@ -204,7 +204,7 @@ function InspectorTabs({
             onClick={() => onSelect(tab.id)}
             aria-current={selected ? "page" : undefined}
             className={cn(
-              "relative flex items-center justify-center gap-1.5 rounded-[0.6rem] px-2 py-1.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 [@media(pointer:coarse)]:min-h-11",
+              "relative flex items-center justify-center gap-1.5 rounded-[0.6rem] px-2 py-1.5 text-[13px] font-medium transition-colors focus-ring [@media(pointer:coarse)]:min-h-11",
               selected ? "text-foreground" : "text-muted-foreground hover:text-foreground",
             )}
           >

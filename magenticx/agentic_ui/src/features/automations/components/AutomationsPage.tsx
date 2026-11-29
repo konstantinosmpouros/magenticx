@@ -445,7 +445,7 @@ export default function AutomationsPage({
                   setFilter("all");
                   setQuery("");
                 }}
-                className="rounded-full px-3 py-1.5 text-xs font-medium text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 supports-[hover:hover]:hover:bg-primary/10 [@media(pointer:coarse)]:min-h-11"
+                className="rounded-full px-3 py-1.5 text-xs font-medium text-primary transition-colors focus-ring supports-[hover:hover]:hover:bg-primary/10 [@media(pointer:coarse)]:min-h-11"
               >
                 Show all
               </button>
@@ -504,7 +504,7 @@ export default function AutomationsPage({
                   back to the sidebar from the Automations page. */}
               <SidebarTrigger
                 aria-label="Toggle sidebar"
-                className="inline-flex h-10 w-10 flex-shrink-0 rounded-xl bg-transparent text-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:bg-[hsl(var(--hover-surface-strong))] focus-visible:ring-2 focus-visible:ring-ring md:hidden [&_svg]:size-5 [@media(pointer:coarse)]:size-11"
+                className="inline-flex h-10 w-10 flex-shrink-0 rounded-xl bg-transparent text-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:bg-[hsl(var(--hover-surface-strong))] focus-visible:ring-2 focus-visible:ring-ring md:hidden [&_svg]:size-5"
               />
               <div className="min-w-0">
                 <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">

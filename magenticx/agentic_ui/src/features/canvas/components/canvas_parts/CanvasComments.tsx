@@ -71,7 +71,7 @@ function useFocusedItem<T extends HTMLElement>(focused: boolean) {
 }
 
 const smallIconButton =
-  "flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-muted [@media(pointer:coarse)]:size-11 [&_svg]:size-4";
+  "flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-ring data-[state=open]:bg-muted [@media(pointer:coarse)]:size-11 [&_svg]:size-4";
 
 function Author({ comment }: { comment: CanvasComment }) {
   return (
@@ -181,7 +181,7 @@ function CommentItem({
           <Button
             size="sm"
             variant="ghost"
-            className="h-8 [@media(pointer:coarse)]:h-11"
+            className="h-8"
             onClick={() => setConfirming(false)}
           >
             Cancel
@@ -189,7 +189,7 @@ function CommentItem({
           <Button
             size="sm"
             variant="destructive"
-            className="h-8 [@media(pointer:coarse)]:h-11"
+            className="h-8"
             autoFocus
             onClick={() => {
               setConfirming(false);
@@ -319,7 +319,7 @@ function ThreadItem({
         <button
           type="button"
           onClick={onReplyHere}
-          className="mt-2 ml-[1.875rem] rounded-md px-1 text-[13px] font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:min-h-11"
+          className="mt-2 ml-[1.875rem] rounded-md px-1 text-[13px] font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground focus-ring [@media(pointer:coarse)]:min-h-11"
         >
           Reply here
         </button>
@@ -367,7 +367,7 @@ function ThreadComposer({
       type="button"
       onClick={() => setReplying(true)}
       className={cn(
-        "flex h-10 w-full items-center rounded-xl bg-muted/60 px-3 text-left text-[13px] text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:h-11",
+        "flex h-10 w-full items-center rounded-xl bg-muted/60 px-3 text-left text-[13px] text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-ring [@media(pointer:coarse)]:h-11",
         className,
       )}
     >
@@ -427,7 +427,7 @@ function ResolvedCard({
         <Button
           size="sm"
           variant="ghost"
-          className="h-8 gap-1.5 [@media(pointer:coarse)]:h-11"
+          className="h-8 gap-1.5"
           onClick={() => void comments.setStatus(comment, "open")}
         >
           <RotateCcw className="size-3.5" aria-hidden="true" />

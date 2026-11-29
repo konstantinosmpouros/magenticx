@@ -25,7 +25,7 @@ import { CanvasHint } from "./CanvasHint";
 import { documentTitle } from "../../lib/documentTitle";
 
 const iconButton =
-  "flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 [@media(pointer:coarse)]:size-11 [&_svg]:size-[18px]";
+  "flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-ring disabled:pointer-events-none disabled:opacity-40 [@media(pointer:coarse)]:size-11 [&_svg]:size-[18px]";
 
 export function CanvasHeader({
   title,
@@ -84,7 +84,7 @@ export function CanvasHeader({
       <DropdownMenu>
         <CanvasHint label="Switch document">
           <DropdownMenuTrigger
-            className="group flex min-w-0 items-center gap-1 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:min-h-11"
+            className="group flex min-w-0 items-center gap-1 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-muted focus-ring [@media(pointer:coarse)]:min-h-11"
             aria-label={`Document: ${title}. Switch document`}
           >
             <span className="truncate text-[15px] font-semibold text-foreground">{title}</span>

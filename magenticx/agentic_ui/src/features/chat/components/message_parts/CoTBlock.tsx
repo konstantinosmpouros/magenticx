@@ -475,7 +475,7 @@ const TimelineDelegationItem = memo(
             <button
               type="button"
               onClick={() => onOpen(item.taskId)}
-              className="rounded-sm text-left font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+              className="rounded-sm text-left font-medium text-foreground underline-offset-4 hover:underline focus-ring"
               aria-label={`Open ${title}`}
             >
               Delegated to {title}

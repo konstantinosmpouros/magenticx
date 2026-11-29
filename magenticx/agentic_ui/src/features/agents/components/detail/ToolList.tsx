@@ -136,7 +136,7 @@ export function ToolList({
               aria-pressed={filter === f.id}
               className={cn(
                 "rounded-[0.6rem] px-3 py-1.5 text-xs font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.97] [@media(pointer:coarse)]:min-h-11",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
+                "focus-ring",
                 filter === f.id ? "bg-muted text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -153,7 +153,7 @@ export function ToolList({
           <select
             value={active?.id}
             onChange={(event) => pick(event.target.value)}
-            className="h-10 w-full rounded-xl border border-border/70 bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            className="h-10 w-full rounded-xl border border-border/70 bg-background px-3 text-sm text-foreground focus-ring"
           >
             {sources.map((entry) => (
               <option key={entry.id} value={entry.id}>
@@ -173,7 +173,7 @@ export function ToolList({
                     aria-current={selected ? "true" : undefined}
                     onClick={() => pick(entry.id)}
                     className={cn(
-                      "flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                      "flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors focus-ring",
                       selected
                         ? "bg-[hsl(var(--hover-surface-strong))] font-medium text-foreground"
                         : "text-muted-foreground hover:bg-[hsl(var(--hover-surface))] hover:text-foreground",
@@ -202,7 +202,7 @@ export function ToolList({
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search every tool"
               aria-label="Search tools"
-              className="h-10 w-full rounded-xl border border-border/70 bg-background pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              className="h-10 w-full rounded-xl border border-border/70 bg-background pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground/70 focus-ring"
             />
           </div>
 
@@ -263,7 +263,7 @@ function PluginsLink({ href, className }: { href: string; className?: string }) 
     <Link
       to={href}
       className={cn(
-        "inline-flex min-h-8 items-center gap-1.5 rounded-lg px-1 text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 [@media(pointer:coarse)]:min-h-11",
+        "inline-flex min-h-8 items-center gap-1.5 rounded-lg px-1 text-xs font-medium text-primary hover:underline focus-ring [@media(pointer:coarse)]:min-h-11",
         className,
       )}
     >
@@ -319,7 +319,7 @@ function BulkButton({ disabled, onClick, children }: { disabled: boolean; onClic
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className="h-8 rounded-full border border-border/70 px-3 text-xs font-medium text-foreground transition-[background-color,opacity,transform] duration-150 hover:bg-[hsl(var(--hover-surface))] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:pointer-events-none disabled:opacity-45 [@media(pointer:coarse)]:min-h-11"
+      className="h-8 rounded-full border border-border/70 px-3 text-xs font-medium text-foreground transition-[background-color,opacity,transform] duration-150 hover:bg-[hsl(var(--hover-surface))] active:scale-[0.97] focus-ring disabled:pointer-events-none disabled:opacity-45 [@media(pointer:coarse)]:min-h-11"
     >
       {children}
     </button>
@@ -375,7 +375,7 @@ function ToolItem({
             type="button"
             onClick={() => setExpanded((v) => !v)}
             aria-expanded={expanded}
-            className="mt-1 rounded text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            className="mt-1 rounded text-xs font-medium text-primary hover:underline focus-ring"
           >
             {expanded ? "Show less" : "Show more"}
           </button>

@@ -119,7 +119,7 @@ function IssueBadge({ count, error }: { count: number; error: boolean }) {
 const own = (event: React.SyntheticEvent) => event.stopPropagation();
 
 const ACTION_BUTTON =
-  "nodrag nopan flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 [@media(pointer:coarse)]:size-11";
+  "nodrag nopan flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring [@media(pointer:coarse)]:size-11";
 
 /** Duplicate and delete, floating above a sub-agent's card. */
 function NodeToolbar({ data }: { data: BuilderNodeData }) {
@@ -163,7 +163,7 @@ function AddUnder({ data }: { data: BuilderNodeData }) {
     return (
       <button
         type="button"
-        className="agent-builder-reveal nodrag nopan absolute -bottom-3 left-1/2 z-10 flex h-6 w-6 -translate-x-1/2 items-center justify-center rounded-full border border-primary/40 bg-card text-primary shadow-[0_4px_12px_-6px_hsl(var(--primary)/0.6)] transition-colors after:absolute after:-inset-2.5 after:content-[''] hover:bg-primary hover:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+        className="agent-builder-reveal nodrag nopan absolute -bottom-3 left-1/2 z-10 flex h-6 w-6 -translate-x-1/2 items-center justify-center rounded-full border border-primary/40 bg-card text-primary shadow-[0_4px_12px_-6px_hsl(var(--primary)/0.6)] transition-colors after:absolute after:-inset-2.5 after:content-[''] hover:bg-primary hover:text-primary-foreground focus-ring"
         aria-label={`Add a sub-agent under ${name}`}
         title="Add a sub-agent"
         onClick={(event) => {
@@ -180,7 +180,7 @@ function AddUnder({ data }: { data: BuilderNodeData }) {
       <TooltipTrigger asChild>
         <span
           tabIndex={0}
-          className="agent-builder-reveal nodrag nopan absolute -bottom-2.5 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full border border-border/70 bg-card px-2 py-0.5 text-[10px] font-medium text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+          className="agent-builder-reveal nodrag nopan absolute -bottom-2.5 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full border border-border/70 bg-card px-2 py-0.5 text-[10px] font-medium text-muted-foreground focus-ring"
           aria-label="Level 3 of 3: no sub-agents below this one"
           onClick={own}
         >

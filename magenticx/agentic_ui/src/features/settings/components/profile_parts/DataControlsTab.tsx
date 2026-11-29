@@ -155,7 +155,7 @@ export default function DataControlsTab({
                     <button
                       type="button"
                       onClick={() => onSelectArchivedConversation?.(conversation)}
-                      className="min-w-0 flex-1 rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                      className="min-w-0 flex-1 rounded-2xl text-left focus-ring"
                     >
                       <div className="space-y-1.5">
                         <div className="flex flex-wrap items-center gap-2">
@@ -239,7 +239,7 @@ export default function DataControlsTab({
                       <button
                         type="button"
                         onClick={() => onSelectSharedConversation?.(share)}
-                        className="min-w-0 flex-1 rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                        className="min-w-0 flex-1 rounded-2xl text-left focus-ring"
                       >
                         <div className="space-y-1.5">
                           <div className="flex flex-wrap items-center gap-2">

@@ -33,7 +33,7 @@ function ExportOption({ icon: Icon, title, detail, emphasis = false, busy, disab
       className={cn(
         "group flex min-h-[4.5rem] w-full items-center gap-3.5 rounded-[1.1rem] border px-4 py-3.5 text-left",
         "transition-[background-color,border-color,box-shadow,transform] duration-200 ease-out",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        "focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         "enabled:active:scale-[0.99] motion-reduce:transition-none motion-reduce:enabled:active:scale-100",
         "disabled:cursor-not-allowed disabled:opacity-50",
         emphasis

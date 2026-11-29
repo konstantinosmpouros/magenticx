@@ -49,7 +49,7 @@ export function McpServersUnavailable({ onRetry }: { onRetry: () => void }) {
           size="sm"
           variant="outline"
           onClick={onRetry}
-          className="h-8 shrink-0 gap-1.5 px-3 text-xs [@media(pointer:coarse)]:min-h-11"
+          className="h-8 shrink-0 gap-1.5 px-3 text-xs"
         >
           <RotateCw className="h-3.5 w-3.5" aria-hidden />
           Check again
@@ -69,7 +69,7 @@ export function McpServersError({ message, onRetry }: { message: string; onRetry
         size="sm"
         variant="outline"
         onClick={onRetry}
-        className="h-8 gap-1.5 px-3 text-xs [@media(pointer:coarse)]:min-h-11"
+        className="h-8 gap-1.5 px-3 text-xs"
       >
         <RotateCw className="h-3.5 w-3.5" aria-hidden />
         Try again
@@ -95,7 +95,7 @@ export function McpServersEmpty({ onBrowseSkills }: { onBrowseSkills: () => void
         size="sm"
         variant="outline"
         onClick={onBrowseSkills}
-        className="mt-4 h-8 px-3 text-xs [@media(pointer:coarse)]:min-h-11"
+        className="mt-4 h-8 px-3 text-xs"
       >
         Browse skills
       </Button>

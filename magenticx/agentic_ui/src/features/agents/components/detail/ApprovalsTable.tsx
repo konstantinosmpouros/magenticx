@@ -119,7 +119,7 @@ export function ApprovalsTable({
           <select
             value={active?.id}
             onChange={(event) => setSource(event.target.value)}
-            className="h-10 w-full rounded-xl border border-border/70 bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            className="h-10 w-full rounded-xl border border-border/70 bg-background px-3 text-sm text-foreground focus-ring"
           >
             {sources.map((entry) => (
               <option key={entry.id} value={entry.id}>
@@ -143,7 +143,7 @@ export function ApprovalsTable({
                       setQuery("");
                     }}
                     className={cn(
-                      "flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                      "flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors focus-ring",
                       selected
                         ? "bg-[hsl(var(--hover-surface-strong))] font-medium text-foreground"
                         : "text-muted-foreground hover:bg-[hsl(var(--hover-surface))] hover:text-foreground",
@@ -168,7 +168,7 @@ export function ApprovalsTable({
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search every tool"
               aria-label="Search tools"
-              className="h-10 w-full rounded-xl border border-border/70 bg-background pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              className="h-10 w-full rounded-xl border border-border/70 bg-background pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground/70 focus-ring"
             />
           </div>
 

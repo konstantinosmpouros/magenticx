@@ -75,7 +75,7 @@ export function CanvasSaveStatus({
         <button
           type="button"
           onClick={onRetry}
-          className="flex h-8 items-center gap-1 rounded-md px-2 text-[13px] font-medium text-foreground transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:h-11"
+          className="flex h-8 items-center gap-1 rounded-md px-2 text-[13px] font-medium text-foreground transition-colors duration-150 hover:bg-muted focus-ring [@media(pointer:coarse)]:h-11"
         >
           <RotateCw className="size-3.5" aria-hidden="true" />
           Retry
@@ -84,7 +84,7 @@ export function CanvasSaveStatus({
         <button
           type="button"
           onClick={onResolveConflict}
-          className="flex h-8 items-center rounded-md px-2 text-[13px] font-medium text-foreground transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:h-11"
+          className="flex h-8 items-center rounded-md px-2 text-[13px] font-medium text-foreground transition-colors duration-150 hover:bg-muted focus-ring [@media(pointer:coarse)]:h-11"
         >
           Resolve
         </button>
@@ -96,7 +96,7 @@ export function CanvasSaveStatus({
               type="button"
               aria-label={`Save (${saveShortcut})`}
               onClick={onSave}
-              className="ml-1 flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-[13px] font-medium text-primary-foreground transition-colors duration-150 hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background animate-in fade-in-0 zoom-in-95 duration-150 motion-reduce:animate-none [@media(pointer:coarse)]:h-11"
+              className="ml-1 flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-[13px] font-medium text-primary-foreground transition-colors duration-150 hover:bg-primary/90 focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background animate-in fade-in-0 zoom-in-95 duration-150 motion-reduce:animate-none [@media(pointer:coarse)]:h-11"
             >
               <Save className="size-4" aria-hidden="true" />
               Save

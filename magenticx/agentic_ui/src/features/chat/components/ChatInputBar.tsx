@@ -734,7 +734,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                                 onToggleVoiceMute?.();
                                 voiceMutePulse.start(TAP_PULSE, TAP_PULSE_TRANSITION);
                               }}
-                              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border/70 bg-background/70 text-muted-foreground transition-smooth hover:bg-[hsl(var(--hover-surface))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border/70 bg-background/70 text-muted-foreground transition-smooth hover:bg-[hsl(var(--hover-surface))] focus-ring"
                               aria-label={voiceMuted ? "Unmute microphone" : "Mute microphone"}
                             >
                               <motion.span animate={voiceMutePulse} className="inline-flex">
@@ -933,7 +933,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                                       )}
                                       <button
                                         onClick={() => removeAttachment(index)}
-                                        className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-background/90 text-destructive shadow-sm ring-1 ring-border/70 backdrop-blur transition-smooth after:absolute after:-inset-1.5 hover:text-destructive/80 max-md:after:-inset-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                                        className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-background/90 text-destructive shadow-sm ring-1 ring-border/70 backdrop-blur transition-smooth after:absolute after:-inset-1.5 hover:text-destructive/80 max-md:after:-inset-3 focus-ring"
                                         aria-label="Remove attachment"
                                       >
                                         <X
@@ -1051,7 +1051,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                             <TooltipTrigger asChild>
                               <button
                                 type="button"
-                                className="w-10 h-10 rounded-full hover:bg-[hsl(var(--hover-surface))] transition-smooth cursor-pointer flex items-center justify-center active:bg-[hsl(var(--hover-surface-strong))] active:scale-110 focus-visible:bg-[hsl(var(--hover-surface-strong))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70"
+                                className="w-10 h-10 rounded-full hover:bg-[hsl(var(--hover-surface))] transition-smooth cursor-pointer flex items-center justify-center active:bg-[hsl(var(--hover-surface-strong))] active:scale-110 focus-visible:bg-[hsl(var(--hover-surface-strong))] focus-ring"
                                 onClick={() => fileInputRef.current?.click()}
                                 aria-label="Attach files"
                               >
@@ -1078,7 +1078,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                               <TooltipTrigger asChild>
                                 <button
                                   type="button"
-                                  className="w-10 h-10 rounded-full hover:bg-[hsl(var(--hover-surface))] transition-smooth cursor-pointer flex items-center justify-center active:bg-[hsl(var(--hover-surface-strong))] active:scale-110 focus-visible:bg-[hsl(var(--hover-surface-strong))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 disabled:opacity-40 disabled:cursor-not-allowed"
+                                  className="w-10 h-10 rounded-full hover:bg-[hsl(var(--hover-surface))] transition-smooth cursor-pointer flex items-center justify-center active:bg-[hsl(var(--hover-surface-strong))] active:scale-110 focus-visible:bg-[hsl(var(--hover-surface-strong))] focus-ring disabled:opacity-40 disabled:cursor-not-allowed"
                                   onClick={handleDictationRequest}
                                   disabled={isDictationBusy || isStreaming || isInDictationMode}
                                   aria-label="Start voice dictation"
@@ -1174,7 +1174,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                               <TooltipTrigger asChild>
                                 <button
                                   type="button"
-                                  className="w-10 h-10 rounded-full border border-primary/60 bg-primary/15 text-primary flex items-center justify-center transition-smooth hover:bg-primary/25 active:bg-primary/35 focus-visible:bg-primary/25 active:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:opacity-40 disabled:cursor-not-allowed"
+                                  className="w-10 h-10 rounded-full border border-primary/60 bg-primary/15 text-primary flex items-center justify-center transition-smooth hover:bg-primary/25 active:bg-primary/35 focus-visible:bg-primary/25 active:scale-105 focus-ring disabled:opacity-40 disabled:cursor-not-allowed"
                                   onClick={handleConfirmDictation}
                                   disabled={confirmButtonDisabled}
                                   aria-label="Use recording"
@@ -1241,7 +1241,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                   initial={rm ? { opacity: 0 } : { opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.3, delay: rm ? 0 : 0.04 * index, ease: [0.22, 1, 0.36, 1] }}
-                  className="inline-flex max-w-full items-center gap-2 rounded-full border border-border/70 bg-card/80 px-3.5 py-2 text-left text-sm text-muted-foreground shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 supports-[hover:hover]:hover:border-primary/30 supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))] supports-[hover:hover]:hover:text-foreground"
+                  className="inline-flex max-w-full items-center gap-2 rounded-full border border-border/70 bg-card/80 px-3.5 py-2 text-left text-sm text-muted-foreground shadow-sm transition-colors focus-ring supports-[hover:hover]:hover:border-primary/30 supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))] supports-[hover:hover]:hover:text-foreground"
                 >
                   <Sparkles className="size-4 shrink-0 text-primary" aria-hidden />
                   <span className="truncate">{suggestion}</span>

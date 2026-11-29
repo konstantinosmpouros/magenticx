@@ -128,7 +128,7 @@ export default function SearchPanel({
                 type="button"
                 aria-label="Close search"
                 onClick={onClose}
-                className="grid h-7 w-7 flex-shrink-0 place-items-center rounded-md text-muted-foreground transition hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="grid h-7 w-7 flex-shrink-0 place-items-center rounded-md text-muted-foreground transition hover:bg-muted/60 hover:text-foreground focus-ring"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -155,7 +155,7 @@ export default function SearchPanel({
                               key={`${result.kind}-${result.id}`}
                               type="button"
                               onClick={() => onSelectResult(result)}
-                              className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition hover:bg-muted/60 focus-visible:bg-muted/60 focus-ring"
                             >
                               <div className="sidebar-icon-badge grid h-9 w-9 flex-shrink-0 place-items-center rounded-xl text-primary">
                                 <ResultIcon kind={result.kind} />
@@ -198,7 +198,7 @@ export default function SearchPanel({
                             key={`${result.kind}-${result.id}`}
                             type="button"
                             onClick={() => onSelectResult(result)}
-                            className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition hover:bg-muted/60 focus-visible:bg-muted/60 focus-ring"
                           >
                             <div className="sidebar-icon-badge grid h-9 w-9 flex-shrink-0 place-items-center rounded-xl text-primary">
                               <ResultIcon kind={result.kind} />

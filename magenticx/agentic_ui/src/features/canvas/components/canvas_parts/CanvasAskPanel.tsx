@@ -47,7 +47,7 @@ export function CanvasAskPresets({
               if (!disabledReason) onPick(item.preset, item.instruction);
             }}
             className={cn(
-              "flex h-8 aria-disabled:cursor-not-allowed aria-disabled:opacity-45 shrink-0 items-center rounded-full px-2.5 text-[13px] font-medium text-foreground/85 transition-colors duration-150 [touch-action:manipulation] hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:px-3.5",
+              "flex h-8 aria-disabled:cursor-not-allowed aria-disabled:opacity-45 shrink-0 items-center rounded-full px-2.5 text-[13px] font-medium text-foreground/85 transition-colors duration-150 [touch-action:manipulation] hover:bg-muted hover:text-foreground focus-ring [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:px-3.5",
               buttonClassName,
             )}
           >
@@ -98,14 +98,14 @@ export function CanvasAskForm({
         }}
         placeholder="Ask the agent to change this…"
         // A one-line ask box beside a round send button: a pill like the composer, not a form field.
-        className="h-9 min-w-0 flex-1 rounded-full border border-input bg-background px-3.5 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm [@media(pointer:coarse)]:h-11"
+        className="h-9 min-w-0 flex-1 rounded-full border border-input bg-background px-3.5 text-base text-foreground placeholder:text-muted-foreground focus-ring sm:text-sm [@media(pointer:coarse)]:h-11"
       />
       <CanvasHint label="Send to the agent" keys="Enter" side="top">
         <button
           type="submit"
           aria-label="Send to the agent"
           aria-disabled={!ready}
-          className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-opacity duration-150 hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background aria-disabled:opacity-40 [@media(pointer:coarse)]:size-11"
+          className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-opacity duration-150 hover:bg-primary/90 focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background aria-disabled:opacity-40 [@media(pointer:coarse)]:size-11"
         >
           <ArrowUp className="size-4" aria-hidden="true" />
         </button>

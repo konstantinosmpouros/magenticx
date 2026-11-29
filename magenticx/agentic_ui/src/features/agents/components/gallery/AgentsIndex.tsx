@@ -97,7 +97,7 @@ export function AgentsIndex({
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search agents…"
             aria-label="Search agents"
-            className="h-9 w-full rounded-xl border border-border/60 bg-background/60 pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+            className="h-9 w-full rounded-xl border border-border/60 bg-background/60 pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus-ring"
           />
         </div>
         <div
@@ -113,7 +113,7 @@ export function AgentsIndex({
               aria-pressed={scope === s.id}
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-[0.6rem] px-2.5 py-1.5 text-xs font-medium transition-all active:scale-[0.97] [@media(pointer:coarse)]:min-h-11",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
+                "focus-ring",
                 scope === s.id
                   ? "bg-background text-foreground shadow-sm"
                   : "text-muted-foreground hover:text-foreground",
@@ -177,7 +177,7 @@ export function AgentsIndex({
                     // The lift follows the whole card (menu included), not just this button.
                     "group-hover/card:-translate-y-0.5 group-hover/card:border-primary/35 group-hover/card:shadow-[0_1px_2px_hsl(var(--foreground)/0.05),0_16px_32px_-18px_hsl(var(--primary)/0.4)]",
                     "active:translate-y-0 motion-reduce:transform-none",
-                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "focus-ring",
                     busy && "opacity-60",
                   )}
                 >
@@ -223,7 +223,7 @@ export function AgentsIndex({
                       <button
                         type="button"
                         aria-label={`Actions for ${agent.name}`}
-                        className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-[color,background-color,transform] duration-200 ease-out group-hover/card:-translate-y-0.5 motion-reduce:transform-none hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 data-[state=open]:bg-muted data-[state=open]:text-foreground [@media(pointer:coarse)]:size-11"
+                        className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-[color,background-color,transform] duration-200 ease-out group-hover/card:-translate-y-0.5 motion-reduce:transform-none hover:bg-muted hover:text-foreground focus-ring data-[state=open]:bg-muted data-[state=open]:text-foreground [@media(pointer:coarse)]:size-11"
                       >
                         <MoreHorizontal size={16} aria-hidden />
                       </button>

@@ -83,7 +83,7 @@ export function ExecutionTimeline({
           <button
             type="button"
             onClick={onFollow}
-            className="inline-flex min-h-[2rem] items-center gap-1 rounded-full px-2.5 text-xs font-medium text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 supports-[hover:hover]:hover:bg-primary/10"
+            className="inline-flex min-h-[2rem] items-center gap-1 rounded-full px-2.5 text-xs font-medium text-primary transition-colors focus-ring supports-[hover:hover]:hover:bg-primary/10"
           >
             <ArrowDownToLine className="h-3.5 w-3.5" aria-hidden />
             Follow live
@@ -134,7 +134,7 @@ export function ExecutionTimeline({
                 className={cn(
                   "group/row relative flex min-h-[3.5rem] cursor-pointer items-stretch rounded-xl pr-3 transition-[background-color,box-shadow] duration-200",
                   "motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-left-1 motion-safe:duration-300 motion-safe:fill-mode-both",
-                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
+                  "focus-ring",
                   selected
                     ? "bg-primary/[0.07] shadow-[inset_0_0_0_1px_hsl(var(--primary)/0.16)]"
                     : "supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))]",

@@ -98,7 +98,7 @@ export function CanvasDocBar({
             onClick={onToggleOutline}
             className={cn(
               pill,
-              "w-8 justify-center px-0 transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:w-11",
+              "w-8 justify-center px-0 transition-colors duration-150 hover:bg-muted hover:text-foreground focus-ring [@media(pointer:coarse)]:w-11",
               outlineOpen && "bg-muted text-foreground",
             )}
           >
@@ -114,7 +114,7 @@ export function CanvasDocBar({
           onClick={onToggleFind}
           className={cn(
             pill,
-            "w-8 justify-center px-0 transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:w-11",
+            "w-8 justify-center px-0 transition-colors duration-150 hover:bg-muted hover:text-foreground focus-ring [@media(pointer:coarse)]:w-11",
             findOpen && "bg-muted text-foreground",
           )}
         >
@@ -133,7 +133,7 @@ export function CanvasDocBar({
               aria-label={`Mode: ${current.label}. Change mode`}
               className={cn(
                 pill,
-                "transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-muted data-[state=open]:text-foreground",
+                "transition-colors duration-150 hover:bg-muted hover:text-foreground focus-ring data-[state=open]:bg-muted data-[state=open]:text-foreground",
                 mode !== "viewing" && "text-foreground",
               )}
             >
@@ -173,7 +173,7 @@ export function CanvasDocBar({
 
 const historyButton = cn(
   pill,
-  "w-8 justify-center px-0 transition-colors duration-150 [touch-action:manipulation] hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-35 [@media(pointer:coarse)]:w-11",
+  "w-8 justify-center px-0 transition-colors duration-150 [touch-action:manipulation] hover:bg-muted hover:text-foreground focus-ring disabled:pointer-events-none disabled:opacity-35 [@media(pointer:coarse)]:w-11",
 );
 
 /** Undo / redo of the editor's history (Ctrl/Cmd+Z and redo also work from the keyboard). */

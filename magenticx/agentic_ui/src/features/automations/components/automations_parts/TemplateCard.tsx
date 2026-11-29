@@ -33,7 +33,7 @@ export function TemplateCard({
       }
       whileHover={reduceMotion ? undefined : { y: -2 }}
       whileTap={reduceMotion ? undefined : { scale: 0.99 }}
-      className="group relative flex h-full items-start gap-3 overflow-hidden rounded-xl border border-border/70 bg-[linear-gradient(180deg,hsl(var(--card))_0%,hsl(var(--secondary)/0.55)_100%)] px-3.5 py-3 text-left shadow-[0_1px_2px_hsl(var(--foreground)/0.04)] transition-[border-color,box-shadow] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 supports-[hover:hover]:hover:border-primary/30 supports-[hover:hover]:hover:shadow-card"
+      className="group relative flex h-full items-start gap-3 overflow-hidden rounded-xl border border-border/70 bg-[linear-gradient(180deg,hsl(var(--card))_0%,hsl(var(--secondary)/0.55)_100%)] px-3.5 py-3 text-left shadow-[0_1px_2px_hsl(var(--foreground)/0.04)] transition-[border-color,box-shadow] duration-200 focus-ring supports-[hover:hover]:hover:border-primary/30 supports-[hover:hover]:hover:shadow-card"
     >
       <span className="relative flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary transition-transform duration-300 ease-out motion-safe:group-hover:scale-105">
         <Icon className="h-4 w-4" aria-hidden />

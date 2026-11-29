@@ -147,7 +147,7 @@ export function IdentitySection() {
               <button
                 type="button"
                 onClick={catalogs.retryModels}
-                className="font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                className="font-medium text-primary hover:underline focus-ring"
               >
                 Try again
               </button>
@@ -186,7 +186,7 @@ export function IdentitySection() {
                 aria-label={name.replace(/([a-z])([A-Z0-9])/g, "$1 $2")}
                 onClick={() => dispatch({ type: "set", field: "icon", value: name })}
                 className={cn(
-                  "flex aspect-square items-center justify-center rounded-xl border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
+                  "flex aspect-square items-center justify-center rounded-xl border transition-colors focus-ring",
                   on
                     ? "border-primary/50 bg-primary/12 text-primary"
                     : "border-border/60 bg-background/60 text-muted-foreground hover:bg-[hsl(var(--hover-surface))] hover:text-foreground",
@@ -384,7 +384,7 @@ export function ToolsSection() {
           type="button"
           onClick={() => setBuiltinsOpen((open) => !open)}
           aria-expanded={builtinsOpen}
-          className="flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+          className="flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left focus-ring"
         >
           <span className="min-w-0">
             <span className="block text-[13px] font-semibold text-foreground">
@@ -656,7 +656,7 @@ export function FilesSection() {
       />
 
       {/* Usage, counted as the server counts it: every prompt at every depth too. */}
-      <div id={fieldId(ROOT_UID, "files")} tabIndex={-1} className="rounded-xl border border-border/60 bg-muted/20 px-3.5 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+      <div id={fieldId(ROOT_UID, "files")} tabIndex={-1} className="rounded-xl border border-border/60 bg-muted/20 px-3.5 py-3 focus-ring">
         <div className="flex items-baseline justify-between gap-3 text-xs">
           <span className="font-medium text-foreground tabular-nums">
             {usage.fileCount} of {MAX_FILES} files
@@ -705,7 +705,7 @@ export function FilesSection() {
                     type="button"
                     onClick={() => setOpenFile(open ? null : file.path)}
                     aria-expanded={open}
-                    className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                    className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-left focus-ring"
                   >
                     <FileText className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" aria-hidden />
                     <span className="truncate font-mono text-xs text-foreground">

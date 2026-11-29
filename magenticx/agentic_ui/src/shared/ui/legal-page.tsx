@@ -141,7 +141,7 @@ export function LegalPage({
                     href={`#${sectionId(i)}`}
                     onClick={(e) => handleTocClick(e, i)}
                     className={cn(
-                      "flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
+                      "flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs transition-colors focus-ring",
                       activeSection === i
                         ? "bg-primary/8 font-semibold text-primary"
                         : "text-muted-foreground hover:bg-muted hover:text-foreground",

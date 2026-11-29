@@ -190,7 +190,7 @@ export function WorkflowNodeCard({ data, selected: flowSelected }: WorkflowNodeC
         <div className="workflow-node-reveal absolute -top-3.5 right-3 z-10 flex items-center rounded-full border border-border/70 bg-card p-0.5 shadow-[0_6px_16px_-10px_hsl(var(--foreground)/0.4)]">
           <button
             type="button"
-            className="nodrag nopan flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 [@media(pointer:coarse)]:size-11"
+            className="nodrag nopan flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-destructive focus-ring [@media(pointer:coarse)]:size-11"
             aria-label={`Delete ${label || data.nodeId}`}
             title="Delete"
             onClick={(event) => {

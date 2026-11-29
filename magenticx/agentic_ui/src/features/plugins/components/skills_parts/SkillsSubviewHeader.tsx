@@ -20,7 +20,7 @@ export default function SkillsSubviewHeader({
       <button
         type="button"
         onClick={onBack}
-        className="-ml-1.5 inline-flex min-h-8 items-center gap-1.5 rounded-lg px-1.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 [@media(pointer:coarse)]:min-h-11"
+        className="-ml-1.5 inline-flex min-h-8 items-center gap-1.5 rounded-lg px-1.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-ring [@media(pointer:coarse)]:min-h-11"
       >
         <ArrowLeft size={13} aria-hidden />
         Skills

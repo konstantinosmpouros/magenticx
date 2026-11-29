@@ -165,7 +165,7 @@ function ArtifactCardImpl({
               onClick={() => onOpenConversation(file.conversationId)}
               aria-label={`Open conversation ${view.conversation}`}
               title={view.conversation}
-              className="relative z-10 inline-flex min-w-0 items-center gap-1 rounded-md py-1 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 [@media(pointer:coarse)]:min-h-11"
+              className="relative z-10 inline-flex min-w-0 items-center gap-1 rounded-md py-1 transition-colors hover:text-foreground focus-ring [@media(pointer:coarse)]:min-h-11"
             >
               <MessageSquareText size={12} aria-hidden className="flex-shrink-0" />
               <span className="truncate">{view.conversation}</span>

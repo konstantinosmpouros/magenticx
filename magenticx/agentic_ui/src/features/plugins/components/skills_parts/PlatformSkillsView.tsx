@@ -60,7 +60,7 @@ export default function PlatformSkillsView({
               size="sm"
               variant="outline"
               onClick={platform.retry}
-              className="h-8 gap-1.5 px-3 text-xs [@media(pointer:coarse)]:min-h-11"
+              className="h-8 gap-1.5 px-3 text-xs"
             >
               <RotateCw className="h-3.5 w-3.5" aria-hidden />
               Try again
@@ -95,7 +95,7 @@ export default function PlatformSkillsView({
                     <button
                       type="button"
                       onClick={() => toggle(skill.name)}
-                      className="flex w-full items-start justify-between gap-3 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="flex w-full items-start justify-between gap-3 rounded-md text-left focus-ring"
                       aria-expanded={isOpen}
                     >
                       <div className="flex min-w-0 flex-col gap-1">
@@ -155,7 +155,7 @@ export default function PlatformSkillsView({
                               size="sm"
                               variant="ghost"
                               onClick={() => platform.loadDetail(skill.name)}
-                              className="h-7 gap-1 px-2 text-xs [@media(pointer:coarse)]:min-h-11"
+                              className="h-7 gap-1 px-2 text-xs"
                             >
                               <RotateCw className="h-3 w-3" aria-hidden />
                               Retry

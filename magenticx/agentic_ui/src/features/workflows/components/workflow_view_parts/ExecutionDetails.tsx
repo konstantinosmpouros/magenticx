@@ -240,7 +240,7 @@ export function ExecutionDetails({
           role="tabpanel"
           aria-labelledby={`${tabsId}-tab-${tab}`}
           tabIndex={0}
-          className="mt-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          className="mt-3 rounded-lg focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
           <motion.div
             key={tab}

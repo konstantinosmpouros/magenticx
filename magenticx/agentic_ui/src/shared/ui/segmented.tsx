@@ -46,7 +46,7 @@ export function Segmented<T extends string>({
             aria-checked={active}
             onClick={() => onChange(opt.id)}
             className={cn(
-              "relative flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
+              "relative flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg font-medium transition-colors focus-ring",
               size === "sm" ? "px-2 py-1 text-xs" : "px-2.5 py-1.5 text-[13px]",
               active
                 ? "text-foreground"

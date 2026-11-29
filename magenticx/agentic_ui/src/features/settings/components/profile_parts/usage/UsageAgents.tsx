@@ -214,7 +214,7 @@ export function UsageAgents({
               aria-pressed={kind === tab}
               onClick={() => setKind(tab)}
               className={cn(
-                "rounded-lg px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "rounded-lg px-3 py-1.5 text-xs font-medium transition-colors focus-ring",
                 kind === tab ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -245,7 +245,7 @@ export function UsageAgents({
                 type="button"
                 onClick={() => onCompare(agents.filter((agent) => selected.includes(agent.key)))}
                 disabled={selected.length < 2}
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground transition-[opacity,transform] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground transition-[opacity,transform] active:scale-[0.98] focus-ring disabled:opacity-50"
               >
                 Compare {selected.length ? `(${selected.length})` : ""}
               </button>
@@ -253,7 +253,7 @@ export function UsageAgents({
                 type="button"
                 onClick={stopSelecting}
                 aria-label="Stop comparing"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-muted/40 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-muted/40 text-muted-foreground transition-colors hover:text-foreground focus-ring"
               >
                 <X className="h-4 w-4" aria-hidden />
               </button>
@@ -263,7 +263,7 @@ export function UsageAgents({
               type="button"
               onClick={() => setSelecting(true)}
               disabled={agents.length < 2}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-muted/40 px-3 text-xs font-semibold text-foreground transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-muted/40 px-3 text-xs font-semibold text-foreground transition-colors hover:bg-muted/60 focus-ring disabled:opacity-50"
             >
               <GitCompareArrows className="h-3.5 w-3.5" aria-hidden />
               Compare

@@ -107,7 +107,7 @@ function SendNowButton({ onSendNow, count }: { onSendNow: () => void; count: num
       onClick={onSendNow}
       aria-label={`Send now: stop the answer and send ${what}`}
       title={`Send now — stops the answer and sends ${what}`}
-      className="relative flex h-7 flex-shrink-0 items-center gap-1 rounded-full bg-primary/10 px-2.5 font-medium text-primary transition-colors duration-150 after:absolute after:-inset-1.5 after:content-[''] hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+      className="relative flex h-7 flex-shrink-0 items-center gap-1 rounded-full bg-primary/10 px-2.5 font-medium text-primary transition-colors duration-150 after:absolute after:-inset-1.5 after:content-[''] hover:bg-primary/20 focus-ring"
     >
       <SendHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
       <span className="hidden sm:inline">Send now</span>
@@ -156,7 +156,7 @@ export function ComposerTaskNotices({ queuedMessages, onCancelQueued, onSendNow 
               type="button"
               onClick={() => tasks?.openTask(task.taskId)}
               aria-label={`Review ${task.name}'s approval`}
-              className="relative min-h-[2rem] flex-shrink-0 rounded-full px-2.5 font-medium text-primary transition-colors duration-150 after:absolute after:-inset-1.5 after:content-[''] hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+              className="relative min-h-[2rem] flex-shrink-0 rounded-full px-2.5 font-medium text-primary transition-colors duration-150 after:absolute after:-inset-1.5 after:content-[''] hover:bg-primary/10 focus-ring"
             >
               Review
             </button>

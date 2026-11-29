@@ -96,7 +96,7 @@ export function CanvasTablePicker({ triggerClassName }: { triggerClassName: stri
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => insert(row, col)}
                 className={cn(
-                  "size-6 rounded-[5px] border transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none [@media(pointer:coarse)]:size-11",
+                  "size-6 rounded-[5px] border transition-colors duration-100 focus-ring motion-reduce:transition-none [@media(pointer:coarse)]:size-11",
                   lit ? "border-primary/60 bg-primary/15" : "border-border bg-muted/50",
                 )}
               />

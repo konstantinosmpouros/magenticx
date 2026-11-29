@@ -75,7 +75,9 @@
 
     --border: var(--tint-line) 89%;
     --input: var(--tint-line) 89%;
-    --ring: transparent;
+    /* The keyboard focus ring (`ring-ring`, shadcn's Button and the like): the brand
+       colour. It was `transparent`, which `hsl()` rejects, so those rings never showed. */
+    --ring: var(--theme-primary);
 
     /* Chart series, assigned by index in ChartCard (an agent never sends a
        color), kept >= 3:1 on white. */

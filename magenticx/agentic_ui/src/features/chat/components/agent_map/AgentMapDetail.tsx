@@ -121,7 +121,7 @@ function InstructionBubble({ from, to, text }: { from: string; to: string; text:
             type="button"
             onClick={() => setOpen((value) => !value)}
             aria-expanded={open}
-            className="mt-1.5 rounded text-xs font-medium underline-offset-2 opacity-80 hover:underline hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            className="mt-1.5 rounded text-xs font-medium underline-offset-2 opacity-80 hover:underline hover:opacity-100 focus-ring"
           >
             {open ? "Show less" : "Show more"}
           </button>

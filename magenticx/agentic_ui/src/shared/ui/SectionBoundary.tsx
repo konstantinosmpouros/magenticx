@@ -36,7 +36,7 @@ export class SectionBoundary extends Component<Props, State> {
         <button
           type="button"
           onClick={() => this.setState({ error: null })}
-          className="inline-flex min-h-[2.25rem] items-center gap-1.5 rounded-full px-3 text-xs font-medium text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 supports-[hover:hover]:hover:bg-primary/10"
+          className="inline-flex min-h-[2.25rem] items-center gap-1.5 rounded-full px-3 text-xs font-medium text-primary transition-colors focus-ring supports-[hover:hover]:hover:bg-primary/10"
         >
           <RotateCcw className="h-3.5 w-3.5" aria-hidden />
           Try again

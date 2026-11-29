@@ -71,7 +71,7 @@ function FeedStep({
         onClick={onToggle}
         aria-expanded={open}
         aria-controls={panelId}
-        className="flex w-full min-w-0 items-center gap-3 rounded-2xl px-3 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+        className="flex w-full min-w-0 items-center gap-3 rounded-2xl px-3 py-2.5 text-left focus-ring"
       >
         <StepTile kind={row.kind} status={execution.status} />
         <span className="min-w-0 flex-1">

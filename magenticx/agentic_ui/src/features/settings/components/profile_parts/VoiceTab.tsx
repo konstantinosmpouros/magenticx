@@ -134,7 +134,7 @@ export default function VoiceTab({
                     type="button"
                     disabled={preferencesSaving}
                     className={cn(
-                      "flex h-11 w-full items-center justify-between gap-3 rounded-xl border border-border/60 bg-background/60 px-3 text-left text-sm transition-colors hover:bg-background/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:cursor-not-allowed disabled:opacity-60 sm:w-56 sm:shrink-0",
+                      "flex h-11 w-full items-center justify-between gap-3 rounded-xl border border-border/60 bg-background/60 px-3 text-left text-sm transition-colors hover:bg-background/80 focus-ring disabled:cursor-not-allowed disabled:opacity-60 sm:w-56 sm:shrink-0",
                       voiceSelectorOpen && "bg-background/80",
                     )}
                   >
@@ -237,7 +237,7 @@ export default function VoiceTab({
                     type="button"
                     disabled={preferencesSaving}
                     className={cn(
-                      "flex h-11 w-full items-center justify-between gap-3 rounded-xl border border-border/60 bg-background/60 px-3 text-left text-sm transition-colors hover:bg-background/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:cursor-not-allowed disabled:opacity-60 sm:w-56 sm:shrink-0",
+                      "flex h-11 w-full items-center justify-between gap-3 rounded-xl border border-border/60 bg-background/60 px-3 text-left text-sm transition-colors hover:bg-background/80 focus-ring disabled:cursor-not-allowed disabled:opacity-60 sm:w-56 sm:shrink-0",
                       languageSelectorOpen && "bg-background/80",
                     )}
                   >

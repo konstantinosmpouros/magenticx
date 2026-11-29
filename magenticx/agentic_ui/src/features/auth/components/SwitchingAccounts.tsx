@@ -51,7 +51,7 @@ export default function SwitchingAccounts({ detail, error, onRetry }: SwitchingA
             <button
               type="button"
               onClick={onRetry}
-              className="mt-3 rounded-xl border border-border/60 bg-background/60 px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+              className="mt-3 rounded-xl border border-border/60 bg-background/60 px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] focus-ring"
             >
               Go to sign in
             </button>

@@ -27,7 +27,7 @@ type AccountMenuProps = {
 };
 
 const rowBase =
-  "flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:cursor-not-allowed disabled:opacity-60";
+  "flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors focus-ring disabled:cursor-not-allowed disabled:opacity-60";
 
 function Avatar({ account }: { account: AccountSummary }) {
   const initials = (account.displayName || account.username || "?")

@@ -153,7 +153,7 @@ export function UsageConversationDetail({
         <button
           type="button"
           onClick={() => onOpenChat(detail.id)}
-          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-muted/40 px-3 text-xs font-semibold text-foreground transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-muted/40 px-3 text-xs font-semibold text-foreground transition-colors hover:bg-muted/60 focus-ring"
         >
           Open chat
           <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />

@@ -64,7 +64,7 @@ export function PendingDeletionScreen({
                 onClick={() => void cancel()}
                 disabled={cancelling}
                 aria-busy={cancelling}
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-60"
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-60"
               >
                 {cancelling ? (
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
@@ -78,7 +78,7 @@ export function PendingDeletionScreen({
               type="button"
               onClick={onLogout}
               disabled={cancelling}
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border/60 bg-background/60 px-4 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border/60 bg-background/60 px-4 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-ring disabled:opacity-60"
             >
               <LogOut className="h-4 w-4" aria-hidden />
               Sign out

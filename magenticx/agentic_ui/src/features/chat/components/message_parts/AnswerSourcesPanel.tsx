@@ -53,7 +53,7 @@ export function AnswerSourcesPanel({ sources, open, onOpenChange }: AnswerSource
                   <button
                     type="button"
                     aria-label="About sources"
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:none)]:h-11 [@media(hover:none)]:w-11"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-ring [@media(hover:none)]:h-11 [@media(hover:none)]:w-11"
                   >
                     <CircleHelp className="h-4 w-4" aria-hidden="true" />
                   </button>
@@ -97,7 +97,7 @@ function AnswerSourcesBody({ sources }: { sources: AnswerSources }) {
             <button
               type="button"
               onClick={() => setExpanded(true)}
-              className="ml-1 inline-flex h-9 items-center gap-1 rounded-md px-2 text-sm font-medium text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:none)]:h-11"
+              className="ml-1 inline-flex h-9 items-center gap-1 rounded-md px-2 text-sm font-medium text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-ring [@media(hover:none)]:h-11"
             >
               {hidden} more
               <ChevronDown className="h-4 w-4" aria-hidden="true" />

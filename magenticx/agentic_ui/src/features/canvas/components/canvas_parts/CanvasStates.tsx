@@ -130,7 +130,7 @@ export function CanvasVersionBanner({
         variant="ghost"
         size="sm"
         onClick={onShowLatest}
-        className="h-8 shrink-0 px-2 text-[13px] text-foreground [@media(pointer:coarse)]:h-11"
+        className="h-8 shrink-0 px-2 text-[13px] text-foreground"
       >
         Show the latest
       </Button>
@@ -161,7 +161,7 @@ export function CanvasIncomingBanner({
         variant="ghost"
         size="sm"
         onClick={onReview}
-        className="h-8 shrink-0 px-2 text-[13px] font-medium text-primary hover:text-primary [@media(pointer:coarse)]:h-11"
+        className="h-8 shrink-0 px-2 text-[13px] font-medium text-primary hover:text-primary"
       >
         Review
       </Button>
@@ -197,7 +197,7 @@ export function CanvasStaleSuggestionsBanner({
         variant="ghost"
         size="sm"
         onClick={onDiscard}
-        className="h-8 shrink-0 px-2 text-[13px] font-medium text-destructive hover:text-destructive [@media(pointer:coarse)]:h-11"
+        className="h-8 shrink-0 px-2 text-[13px] font-medium text-destructive hover:text-destructive"
       >
         Discard
       </Button>

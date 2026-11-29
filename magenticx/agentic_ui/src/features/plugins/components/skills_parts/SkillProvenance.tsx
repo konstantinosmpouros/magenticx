@@ -63,7 +63,7 @@ export default function SkillProvenance({
           href={upstreamUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 rounded-sm underline-offset-2 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex items-center gap-1 rounded-sm underline-offset-2 transition-colors hover:text-foreground hover:underline focus-ring"
         >
           View source
           <ExternalLink className="h-3 w-3 shrink-0" aria-hidden />

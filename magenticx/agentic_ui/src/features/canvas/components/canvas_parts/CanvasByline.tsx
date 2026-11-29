@@ -57,7 +57,7 @@ export function CanvasByline({ className }: { className?: string }) {
           aria-label={`Version ${byline.version}${byline.isLatest ? ", the latest" : ""}. Version history`}
           className={cn(
             chip,
-            "text-muted-foreground transition-colors duration-150 hover:bg-muted/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-primary/12 aria-pressed:text-primary [@media(pointer:coarse)]:h-9",
+            "text-muted-foreground transition-colors duration-150 hover:bg-muted/70 hover:text-foreground focus-ring aria-pressed:bg-primary/12 aria-pressed:text-primary [@media(pointer:coarse)]:h-9",
           )}
         >
           <History className="size-3.5" aria-hidden="true" />v{byline.version}

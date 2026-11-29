@@ -216,7 +216,7 @@ export function UsageOverview({
                   aria-pressed={chartMode === mode}
                   onClick={() => setChartMode(mode)}
                   className={cn(
-                    "rounded-lg px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "rounded-lg px-3 py-1.5 text-xs font-medium transition-colors focus-ring",
                     chartMode === mode ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
                   )}
                 >

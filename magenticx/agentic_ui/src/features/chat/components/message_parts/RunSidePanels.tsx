@@ -236,7 +236,7 @@ function TaskSidePanelBody({
                         <button
                           type="button"
                           onClick={() => openTask(step.taskId)}
-                          className="block max-w-full truncate rounded-sm hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                          className="block max-w-full truncate rounded-sm hover:text-foreground focus-ring"
                         >
                           {toTitleCase(step.name)}
                         </button>

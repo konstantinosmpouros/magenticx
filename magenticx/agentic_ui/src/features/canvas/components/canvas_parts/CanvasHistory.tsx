@@ -78,7 +78,7 @@ function Rows({
           <Button
             size="sm"
             variant="ghost"
-            className="h-8 w-full justify-start gap-1.5 text-primary hover:text-primary [@media(pointer:coarse)]:h-11"
+            className="h-8 w-full justify-start gap-1.5 text-primary hover:text-primary"
             onClick={() => onView(latest)}
           >
             <ArrowUpToLine className="size-3.5" aria-hidden="true" />
@@ -104,7 +104,7 @@ function Rows({
                   type="button"
                   onClick={() => onView(meta.version)}
                   aria-current={shown ? "true" : undefined}
-                  className="flex min-w-0 flex-1 items-start gap-3 rounded-lg px-2.5 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:py-3"
+                  className="flex min-w-0 flex-1 items-start gap-3 rounded-lg px-2.5 py-2 text-left focus-ring [@media(pointer:coarse)]:py-3"
                 >
                   <span className="mt-px w-9 shrink-0 text-sm font-semibold tabular-nums text-foreground">
                     v{meta.version}
@@ -143,7 +143,7 @@ function Rows({
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-8 gap-1.5 [@media(pointer:coarse)]:h-11"
+                    className="h-8 gap-1.5"
                     disabled={restoring || !canRestore}
                     onClick={() => onRestore(meta.version)}
                   >
@@ -165,7 +165,7 @@ function Footer({ selection, onCompare }: { selection: number[]; onCompare: () =
   return (
     <div className="border-t border-border/70 px-3 py-3">
       <Button
-        className="w-full gap-1.5 [@media(pointer:coarse)]:h-11"
+        className="w-full gap-1.5"
         variant={selection.length === 2 ? "default" : "outline"}
         disabled={selection.length !== 2}
         onClick={onCompare}
@@ -207,7 +207,7 @@ export function CanvasHistory(props: CanvasHistoryProps) {
               type="button"
               aria-label="Close version history"
               onClick={onClose}
-              className="flex size-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex size-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-ring"
             >
               <X className="size-[18px]" />
             </button>
@@ -236,7 +236,7 @@ export function CanvasHistory(props: CanvasHistoryProps) {
           type="button"
           aria-label="Close version history"
           onClick={onClose}
-          className="flex size-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:size-11"
+          className="flex size-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-ring [@media(pointer:coarse)]:size-11"
         >
           <X className="size-[18px]" />
         </button>

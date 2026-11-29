@@ -407,7 +407,7 @@ function PanelHeader({
 }) {
   const detail = view.kind === "detail" && entry !== null;
   const crumb =
-    "min-w-0 truncate rounded-md px-1.5 py-0.5 text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70";
+    "min-w-0 truncate rounded-md px-1.5 py-0.5 text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring";
   return (
     <div className="relative flex h-16 flex-shrink-0 items-center gap-3 px-4 sm:px-5">
       <AnimatePresence initial={false} mode="popLayout">
@@ -424,7 +424,7 @@ function PanelHeader({
               data-agent-map-back
               onClick={onBack}
               aria-label="Back"
-              className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full border border-border/70 bg-background/70 text-muted-foreground transition-[background-color,color,transform] hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70"
+              className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full border border-border/70 bg-background/70 text-muted-foreground transition-[background-color,color,transform] hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:scale-95 focus-ring"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden />
             </button>
@@ -512,7 +512,7 @@ function PanelHeader({
         type="button"
         onClick={onClose}
         aria-label="Close agent map"
-        className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground transition-[background-color,color,transform] hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70"
+        className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground transition-[background-color,color,transform] hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:scale-95 focus-ring"
       >
         <X className="h-4 w-4" aria-hidden />
       </button>

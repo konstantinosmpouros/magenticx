@@ -34,7 +34,7 @@ const MARK =
   // count goes under the bubble there.
   "absolute left-[calc(100%+3px)] z-10 flex -translate-y-1/2 flex-col items-center gap-px rounded-md px-0.5 py-0.5 text-[10px] font-medium tabular-nums leading-none transition-colors duration-150 " +
   "sm:left-[calc(100%+4px)] sm:flex-row sm:gap-1 sm:px-1 sm:text-xs " +
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring " +
+  "focus-ring " +
   // A finger gets a bigger target than the mark it can see.
   "before:absolute before:-left-1 before:-right-0.5 before:-inset-y-2 before:content-[''] sm:before:inset-x-0 " +
   "data-[state=open]:bg-warning/15 data-[state=open]:text-foreground";
@@ -122,7 +122,7 @@ export function CanvasOtherCommentsButton({ others }: { others: CanvasOtherComme
       <CanvasHint label="Resolved and detached comments">
         <PopoverTrigger
           aria-label={`${others.count} resolved or detached ${others.count === 1 ? "comment" : "comments"}`}
-          className="flex h-8 items-center gap-1.5 rounded-lg px-2 text-[13px] font-medium tabular-nums text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-muted data-[state=open]:text-foreground [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:justify-center"
+          className="flex h-8 items-center gap-1.5 rounded-lg px-2 text-[13px] font-medium tabular-nums text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-ring data-[state=open]:bg-muted data-[state=open]:text-foreground [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:justify-center"
         >
           <PiChatsCircle className="size-[18px] shrink-0" aria-hidden="true" />
           <span>{others.count}</span>

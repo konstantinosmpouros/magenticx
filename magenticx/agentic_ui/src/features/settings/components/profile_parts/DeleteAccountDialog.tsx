@@ -111,7 +111,7 @@ export function DeleteAccountDialog({
             <button
               type="button"
               onClick={onReauthenticate}
-              className="inline-flex h-10 items-center gap-2 rounded-xl border border-border/60 bg-background/60 px-3.5 text-sm font-medium text-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex h-10 items-center gap-2 rounded-xl border border-border/60 bg-background/60 px-3.5 text-sm font-medium text-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] focus-ring"
             >
               Sign in again
             </button>
@@ -151,7 +151,7 @@ export function DeleteAccountDialog({
             type="button"
             onClick={() => onOpenChange(false)}
             disabled={submitting}
-            className="h-10 rounded-full border border-border/60 bg-background/60 px-4 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:opacity-60"
+            className="h-10 rounded-full border border-border/60 bg-background/60 px-4 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-ring disabled:opacity-60"
           >
             Cancel
           </button>

@@ -89,7 +89,7 @@ export function TemplateHelper({
         <button
           type="button"
           className={cn(
-            "flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 relative after:absolute after:-inset-2 after:content-['']",
+            "flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-primary focus-ring relative after:absolute after:-inset-2 after:content-['']",
             className,
           )}
           aria-label={label}

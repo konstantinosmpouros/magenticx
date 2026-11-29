@@ -117,7 +117,7 @@ function StepDots({
               className={cn(
                 "relative flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums",
                 "transition-[background-color,color,box-shadow] duration-300 ease-out motion-reduce:transition-none",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 focus-visible:ring-offset-2 focus-visible:ring-offset-card",
+                "focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
                 answered
                   ? "bg-primary text-primary-foreground"
                   : current
@@ -654,7 +654,7 @@ export function AskUserTakeover({ interrupt, agentName, onResolve }: AskUserTake
                         aria-label={`Question ${index + 1}: ${text || "no answer"} — edit`}
                         className={cn(
                           "inline-flex max-w-full items-center gap-1.5 rounded-full border py-1 pl-1 pr-2.5 text-xs transition-colors duration-200",
-                          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70",
+                          "focus-ring",
                           text
                             ? "border-primary/25 bg-primary/[0.07] text-foreground hover:border-primary/45"
                             : "border-dashed border-border text-muted-foreground hover:text-foreground",

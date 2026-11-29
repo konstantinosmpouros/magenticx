@@ -250,7 +250,7 @@ export function AgentMapTree({
               <button
                 type="button"
                 onClick={onShowEarlier}
-                className="flex h-11 items-center gap-2 rounded-xl px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70"
+                className="flex h-11 items-center gap-2 rounded-xl px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring"
               >
                 <History className="h-3.5 w-3.5" aria-hidden />
                 Show {hiddenAnswers} earlier answer{hiddenAnswers === 1 ? "" : "s"}

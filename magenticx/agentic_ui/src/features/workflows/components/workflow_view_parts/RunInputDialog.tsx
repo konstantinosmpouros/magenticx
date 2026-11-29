@@ -58,7 +58,7 @@ function InputField({
           disabled={disabled}
           onChange={(event) => onChange(event.target.checked)}
           aria-describedby={describedBy}
-          className="mt-0.5 h-5 w-5 flex-shrink-0 rounded border-border accent-[hsl(var(--primary))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+          className="mt-0.5 h-5 w-5 flex-shrink-0 rounded border-border accent-[hsl(var(--primary))] focus-ring"
         />
         <div className="min-w-0">
           <label htmlFor={id} className="text-sm font-medium text-foreground">
@@ -215,7 +215,7 @@ export function RunInputDialog({
             <DialogPrimitive.Close
               aria-label="Close"
               disabled={submitting}
-              className="relative grid h-10 w-10 flex-shrink-0 place-items-center rounded-full text-muted-foreground transition-[background-color,color] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))] supports-[hover:hover]:hover:text-foreground"
+              className="relative grid h-10 w-10 flex-shrink-0 place-items-center rounded-full text-muted-foreground transition-[background-color,color] focus-ring supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))] supports-[hover:hover]:hover:text-foreground"
             >
               <X className="h-4 w-4" aria-hidden />
             </DialogPrimitive.Close>

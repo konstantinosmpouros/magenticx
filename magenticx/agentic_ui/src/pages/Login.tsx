@@ -454,7 +454,7 @@ export default function Login({ decorative = false }: LoginProps = {}) {
                     <button
                       type="button"
                       onClick={() => window.location.assign("/")}
-                      className="rounded-md px-2 py-1 text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70"
+                      className="rounded-md px-2 py-1 text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
                     >
                       Cancel — back to my workspace
                     </button>

@@ -39,7 +39,7 @@ import { isSelectingBlocks, tableAction, type CanvasTableAction } from "../../li
 import { rememberSelection, restoreSelection } from "../../lib/selectionMemory";
 
 const button =
-  "flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 motion-reduce:transition-none hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:size-11 [&_svg]:size-4";
+  "flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 motion-reduce:transition-none hover:bg-muted hover:text-foreground focus-ring [@media(pointer:coarse)]:size-11 [&_svg]:size-4";
 
 function TableButton({
   action,

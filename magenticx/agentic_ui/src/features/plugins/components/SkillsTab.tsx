@@ -191,10 +191,13 @@ export default function SkillsTab({
     />
   ) : null;
 
-  const openAddView = useCallback((prefillName?: string) => {
-    setAddPrefillName(typeof prefillName === "string" ? prefillName : "");
-    onOpenView("create");
-  }, [onOpenView]);
+  const openAddView = useCallback(
+    (prefillName?: string) => {
+      setAddPrefillName(typeof prefillName === "string" ? prefillName : "");
+      onOpenView("create");
+    },
+    [onOpenView],
+  );
 
   const cancelAddView = useCallback(() => {
     setAddPrefillName("");
@@ -351,7 +354,7 @@ export default function SkillsTab({
                       onChange={(e) => setRegistrySearch(e.target.value)}
                       placeholder="Filter your skills…"
                       aria-label="Filter your skills"
-                      className="w-full rounded-xl border border-border/60 bg-background/60 py-2 pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="w-full rounded-xl border border-border/60 bg-background/60 py-2 pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus-ring"
                     />
                   </div>
                 ) : null}
@@ -374,74 +377,74 @@ export default function SkillsTab({
                     return (
                       <motion.div key={skill.name} {...skillCardMotion(index)}>
                         <SoftPanel className="p-4">
-                          <button
-                            type="button"
-                            onClick={() => togglePoolSkill(skill.name)}
-                            className="flex w-full items-start justify-between gap-3 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                            aria-expanded={isExpanded}
-                          >
-                            <div className="flex flex-col gap-1 min-w-0">
-                              <div className="flex items-center gap-2 min-w-0">
-                                <p className="truncate text-sm font-semibold text-foreground">
-                                  {skill.name}
-                                </p>
-                                <span
-                                  className={cn(
-                                    "inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide",
-                                    skill.type === "custom"
-                                      ? "bg-primary/15 text-primary"
-                                      : "bg-muted text-muted-foreground",
-                                  )}
-                                >
-                                  {skill.type}
-                                </span>
-                                {skill.category ? (
-                                  <span className="inline-flex shrink-0 items-center rounded-md border border-border/40 bg-background/50 px-1.5 py-0.5 text-[10px] text-muted-foreground">
-                                    {skill.category}
+                          {/* The row toggle and the remove button are siblings: a
+                              button inside a button is invalid HTML and confuses
+                              screen readers and some browsers' click handling. */}
+                          <div className="flex items-start gap-2">
+                            <button
+                              type="button"
+                              onClick={() => togglePoolSkill(skill.name)}
+                              className="flex min-w-0 flex-1 items-start justify-between gap-3 rounded-lg text-left focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                              aria-expanded={isExpanded}
+                            >
+                              <div className="flex flex-col gap-1 min-w-0">
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <p className="truncate text-sm font-semibold text-foreground">
+                                    {skill.name}
+                                  </p>
+                                  <span
+                                    className={cn(
+                                      "inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide",
+                                      skill.type === "custom"
+                                        ? "bg-primary/15 text-primary"
+                                        : "bg-muted text-muted-foreground",
+                                    )}
+                                  >
+                                    {skill.type}
                                   </span>
+                                  {skill.category ? (
+                                    <span className="inline-flex shrink-0 items-center rounded-md border border-border/40 bg-background/50 px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                                      {skill.category}
+                                    </span>
+                                  ) : null}
+                                </div>
+                                <p className="text-xs text-muted-foreground line-clamp-2">
+                                  {skill.description || "No description provided."}
+                                </p>
+                                {skill.provenance ? (
+                                  <SkillProvenance
+                                    sourceLabel={skill.provenance.sourceLabel}
+                                    commit={skill.provenance.commit}
+                                    licence={skill.provenance.licence}
+                                    upstreamUrl={skill.provenance.upstreamUrl}
+                                  />
                                 ) : null}
                               </div>
-                              <p className="text-xs text-muted-foreground line-clamp-2">
-                                {skill.description || "No description provided."}
-                              </p>
-                              {skill.provenance ? (
-                                <SkillProvenance
-                                  sourceLabel={skill.provenance.sourceLabel}
-                                  commit={skill.provenance.commit}
-                                  licence={skill.provenance.licence}
-                                  upstreamUrl={skill.provenance.upstreamUrl}
-                                />
-                              ) : null}
-                            </div>
-                            <div className="flex items-center gap-1">
-                              {onRemoveSkillFromPool ? (
-                                <Tooltip delayDuration={200}>
-                                  <TooltipTrigger asChild>
-                                    <Button
-                                      type="button"
-                                      variant="ghost"
-                                      size="icon"
-                                      aria-label={`Remove ${skill.name} from your pool`}
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        void onRemoveSkillFromPool(skill.name);
-                                      }}
-                                      className="h-7 w-7 text-muted-foreground hover:bg-destructive/10 hover:text-destructive [@media(pointer:coarse)]:size-11"
-                                    >
-                                      <X className="h-3.5 w-3.5" />
-                                    </Button>
-                                  </TooltipTrigger>
-                                  <TooltipContent side="left">Remove from my pool</TooltipContent>
-                                </Tooltip>
-                              ) : null}
                               <ChevronDown
                                 className={cn(
                                   "mt-1 h-4 w-4 shrink-0 text-muted-foreground transition-transform",
                                   isExpanded && "rotate-180",
                                 )}
                               />
-                            </div>
-                          </button>
+                            </button>
+                            {onRemoveSkillFromPool ? (
+                              <Tooltip delayDuration={200}>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    aria-label={`Remove ${skill.name} from your pool`}
+                                    onClick={() => void onRemoveSkillFromPool(skill.name)}
+                                    className="h-7 w-7 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                                  >
+                                    <X className="h-3.5 w-3.5" />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent side="left">Remove from my pool</TooltipContent>
+                              </Tooltip>
+                            ) : null}
+                          </div>
                           {isExpanded ? (
                             <div className="mt-3">
                               {loadingDetail && !detail ? (
@@ -492,7 +495,7 @@ export default function SkillsTab({
                       onChange={(e) => setCatalogSearch(e.target.value)}
                       placeholder="Search skills to add…"
                       aria-label="Search the skill catalogue"
-                      className="w-full rounded-xl border border-border/60 bg-background/60 py-2 pl-9 pr-9 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="w-full rounded-xl border border-border/60 bg-background/60 py-2 pl-9 pr-9 text-sm text-foreground placeholder:text-muted-foreground focus-ring"
                     />
                     <AnimatePresence>
                       {catalogSearch ? (
@@ -506,7 +509,7 @@ export default function SkillsTab({
                           animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, scale: 1 }}
                           exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.8 }}
                           transition={{ duration: 0.15, ease: "easeOut" }}
-                          className="absolute inset-y-0 right-2 my-auto flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="absolute inset-y-0 right-2 my-auto flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring"
                         >
                           <X className="h-3.5 w-3.5" />
                         </motion.button>
@@ -527,8 +530,8 @@ export default function SkillsTab({
 
                 {!catalog.remoteEnabled ? (
                   <p className="rounded-[1.1rem] bg-muted/30 px-4 py-4 text-sm text-muted-foreground">
-                    The skill catalogue is not enabled on this server. You can still create your
-                    own skills.
+                    The skill catalogue is not enabled on this server. You can still create your own
+                    skills.
                   </p>
                 ) : catalog.error ? (
                   <div className="flex flex-col items-start gap-2 rounded-[1.1rem] bg-destructive/5 px-4 py-4">
@@ -539,7 +542,7 @@ export default function SkillsTab({
                       size="sm"
                       variant="outline"
                       onClick={catalog.retry}
-                      className="h-8 gap-1.5 px-3 text-xs [@media(pointer:coarse)]:min-h-11"
+                      className="h-8 gap-1.5 px-3 text-xs"
                     >
                       <RotateCw className="h-3.5 w-3.5" aria-hidden />
                       Try again
@@ -567,7 +570,7 @@ export default function SkillsTab({
                       size="sm"
                       variant="outline"
                       onClick={() => openAddView(catalogSearch.trim())}
-                      className="h-8 gap-1.5 px-3 text-xs [@media(pointer:coarse)]:min-h-11"
+                      className="h-8 gap-1.5 px-3 text-xs"
                     >
                       <Plus className="h-3.5 w-3.5" aria-hidden />
                       Create “{catalogSearch.trim()}” as a custom skill
@@ -622,7 +625,7 @@ export default function SkillsTab({
                                     onClick={() => void handleAddFromCatalog(skill)}
                                     disabled={!onAddRemoteSkillToPool || adding}
                                     aria-label={`Add ${skill.name} from ${skill.sourceLabel}`}
-                                    className="h-7 shrink-0 gap-1 px-2.5 text-xs [@media(pointer:coarse)]:min-h-11"
+                                    className="h-7 shrink-0 gap-1 px-2.5 text-xs"
                                   >
                                     {adding ? (
                                       <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
@@ -666,7 +669,6 @@ export default function SkillsTab({
             </InfoCard>
           </motion.div>
         ) : null}
-
       </AnimatePresence>
     </div>
   );

@@ -59,7 +59,7 @@ export default function HelpTab({ archivedConversations, availableTools }: HelpT
                   key={card.title}
                   type="button"
                   onClick={() => handleHelpCardClick(card)}
-                  className="relative rounded-[1.4rem] bg-muted/30 p-5 text-left transition hover:bg-muted/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                  className="relative rounded-[1.4rem] bg-muted/30 p-5 text-left transition hover:bg-muted/45 focus-ring"
                   aria-label={`${card.title}${card.external ? " (opens in new tab)" : ""}`}
                 >
                   <h3 className="text-sm font-semibold text-foreground">{card.title}</h3>

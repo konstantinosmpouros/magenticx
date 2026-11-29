@@ -80,7 +80,7 @@ export default function GeneralTab({
                 aria-pressed={isActive}
                 className={cn(
                   // A column, so the preview sits at the top whatever the tagline's length.
-                  "group flex flex-col rounded-[1.6rem] border p-2 text-left transition-[transform,box-shadow,border-color,background-color] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
+                  "group flex flex-col rounded-[1.6rem] border p-2 text-left transition-[transform,box-shadow,border-color,background-color] duration-200 focus-ring",
                   "motion-safe:supports-[hover:hover]:hover:-translate-y-0.5",
                   isActive
                     ? "border-primary/50 bg-primary/[0.06] shadow-lg shadow-primary/10"

@@ -86,7 +86,7 @@ function MarkerRule({
 
 /** The small italic line above the rule; a button when it does something. */
 const HEADLINE =
-  "mx-auto flex max-w-full items-center gap-1 rounded-md px-1.5 py-0.5 text-xs italic text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "mx-auto flex max-w-full items-center gap-1 rounded-md px-1.5 py-0.5 text-xs italic text-muted-foreground transition-colors focus-ring";
 const HEADLINE_ACTIVE = "hover:text-foreground";
 
 // --- Compaction ------------------------------------------------------------------

@@ -160,7 +160,7 @@ export default function ArtifactsPage({
               and Agents carry, so there is always a way back to the sidebar. */}
           <SidebarTrigger
             aria-label="Toggle sidebar"
-            className="inline-flex h-10 w-10 flex-shrink-0 self-start rounded-xl bg-transparent text-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:bg-[hsl(var(--hover-surface-strong))] focus-visible:ring-2 focus-visible:ring-ring md:hidden [&_svg]:size-5 [@media(pointer:coarse)]:size-11"
+            className="inline-flex h-10 w-10 flex-shrink-0 self-start rounded-xl bg-transparent text-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:bg-[hsl(var(--hover-surface-strong))] focus-visible:ring-2 focus-visible:ring-ring md:hidden [&_svg]:size-5"
           />
           <div className="min-w-0 flex-1">
             <motion.p
@@ -235,7 +235,7 @@ export default function ArtifactsPage({
                     type="button"
                     onClick={files.loadMore}
                     disabled={files.loadingMore}
-                    className="inline-flex h-11 items-center gap-2 rounded-full border border-border/60 bg-card/70 px-5 text-sm font-medium text-foreground transition-[background-color,transform] hover:bg-[hsl(var(--hover-surface))] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:opacity-60"
+                    className="inline-flex h-11 items-center gap-2 rounded-full border border-border/60 bg-card/70 px-5 text-sm font-medium text-foreground transition-[background-color,transform] hover:bg-[hsl(var(--hover-surface))] active:scale-[0.98] focus-ring disabled:opacity-60"
                   >
                     {files.loadingMore ? (
                       <LoaderCircle size={15} aria-hidden className="animate-spin" />

@@ -181,13 +181,13 @@ export function AgentSearchDialog({
                   resetPaging();
                 }}
                 aria-label="Clear the search"
-                className="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                className="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-ring"
               >
                 <X className="h-4 w-4" aria-hidden />
               </button>
             ) : null}
             <DialogPrimitive.Close
-              className="rounded-lg border border-border/70 px-2 py-1 text-[11px] font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+              className="rounded-lg border border-border/70 px-2 py-1 text-[11px] font-medium text-muted-foreground hover:text-foreground focus-ring"
               aria-label="Close"
             >
               Esc
@@ -208,7 +208,7 @@ export function AgentSearchDialog({
                     resetPaging();
                   }}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
+                    "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] font-medium transition-colors focus-ring",
                     on
                       ? "border-primary/40 bg-primary/[0.1] text-primary"
                       : "border-border/70 bg-background text-muted-foreground hover:text-foreground",
@@ -290,7 +290,7 @@ export function AgentSearchDialog({
                   aria-current={index === page ? "page" : undefined}
                   onClick={() => goTo(index)}
                   className={cn(
-                    "h-7 min-w-7 rounded-lg px-2 text-xs font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
+                    "h-7 min-w-7 rounded-lg px-2 text-xs font-medium tabular-nums transition-colors focus-ring",
                     index === page
                       ? "bg-primary text-primary-foreground"
                       : "text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -317,7 +317,7 @@ export function AgentSearchDialog({
                 onOpenChange(false);
                 onBrowseAll();
               }}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground focus-ring"
             >
               <AgentsIcon className="h-3.5 w-3.5" />
               Manage agents
@@ -426,7 +426,7 @@ function PagerButton({
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+      className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-40 focus-ring"
     >
       {children}
     </button>

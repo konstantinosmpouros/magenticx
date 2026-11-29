@@ -72,7 +72,7 @@ export function PluginsTabs({
             onClick={() => choose(tab.id)}
             className={cn(
               "relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-medium transition-colors [@media(pointer:coarse)]:min-h-11",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
+              "focus-ring",
               selected
                 ? "text-foreground"
                 : "text-muted-foreground supports-[hover:hover]:hover:text-foreground",

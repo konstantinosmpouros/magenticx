@@ -55,7 +55,7 @@ export function PlanButton({ plans, agentName, visible }: PlanButtonProps) {
                   aria-controls={open ? panelId : undefined}
                   data-active={working}
                   onClick={() => setOpen(true)}
-                  className="plan-glow group/plan relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full transition-[background-color,transform] duration-150 hover:bg-[hsl(var(--hover-surface))] active:scale-[0.94] focus-visible:bg-[hsl(var(--hover-surface-strong))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 motion-reduce:active:scale-100"
+                  className="plan-glow group/plan relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full transition-[background-color,transform] duration-150 hover:bg-[hsl(var(--hover-surface))] active:scale-[0.94] focus-visible:bg-[hsl(var(--hover-surface-strong))] focus-ring motion-reduce:active:scale-100"
                 >
                   <PlanIcon className="text-muted-foreground transition-[color,transform] duration-300 ease-out group-hover/plan:text-foreground motion-safe:supports-[hover:hover]:group-hover/plan:scale-110" />
                 </button>

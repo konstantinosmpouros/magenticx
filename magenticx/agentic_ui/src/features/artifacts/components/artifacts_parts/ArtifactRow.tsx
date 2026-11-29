@@ -108,7 +108,7 @@ function ArtifactRowImpl({
             onClick={() => onOpenConversation(file.conversationId)}
             aria-label={`Open conversation ${view.conversation}`}
             title={view.conversation}
-            className="relative z-10 inline-flex min-w-0 max-w-full items-center gap-1 rounded-md transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 max-sm:order-last max-sm:basis-full sm:max-w-[16rem]"
+            className="relative z-10 inline-flex min-w-0 max-w-full items-center gap-1 rounded-md transition-colors hover:text-foreground focus-ring max-sm:order-last max-sm:basis-full sm:max-w-[16rem]"
           >
             <MessageSquareText size={12} aria-hidden className="flex-shrink-0" />
             <span className="truncate">{view.conversation}</span>

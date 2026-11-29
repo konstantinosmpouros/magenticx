@@ -57,7 +57,7 @@ export function ApprovalModePicker({ mode, onChange, side = "top", className }: 
               type="button"
               aria-label={`Approval mode: ${APPROVAL_MODE_LABELS[mode]}`}
               className={cn(
-                "group/mode flex h-10 min-w-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full pl-3 pr-2 text-sm font-medium transition-[background-color,color,transform] duration-150 hover:bg-[hsl(var(--hover-surface))] active:scale-[0.94] focus-visible:bg-[hsl(var(--hover-surface-strong))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 data-[state=open]:bg-[hsl(var(--hover-surface))] motion-reduce:active:scale-100 sm:pl-3.5 sm:pr-2.5",
+                "group/mode flex h-10 min-w-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full pl-3 pr-2 text-sm font-medium transition-[background-color,color,transform] duration-150 hover:bg-[hsl(var(--hover-surface))] active:scale-[0.94] focus-visible:bg-[hsl(var(--hover-surface-strong))] focus-ring data-[state=open]:bg-[hsl(var(--hover-surface))] motion-reduce:active:scale-100 sm:pl-3.5 sm:pr-2.5",
                 autopilot ? "text-warning hover:text-warning" : "text-muted-foreground hover:text-foreground",
                 className,
               )}

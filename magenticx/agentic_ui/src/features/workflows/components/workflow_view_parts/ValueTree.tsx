@@ -31,7 +31,7 @@ const entriesOf = (value: Record<string, unknown> | unknown[]): Array<readonly [
 const ROW = "min-h-[1.75rem] [@media(pointer:coarse)]:min-h-[2.75rem]";
 /** The quiet text button (Show more, Show 20 more). */
 const TEXT_BUTTON =
-  "inline-flex items-center rounded-md px-1.5 text-xs font-medium text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 supports-[hover:hover]:hover:bg-primary/10";
+  "inline-flex items-center rounded-md px-1.5 text-xs font-medium text-primary transition-colors focus-ring supports-[hover:hover]:hover:bg-primary/10";
 
 function LongText({ text }: { text: string }) {
   const [open, setOpen] = React.useState(false);

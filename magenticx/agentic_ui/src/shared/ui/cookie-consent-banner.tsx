@@ -42,21 +42,21 @@ export function CookieConsentBanner({ onAccept }: CookieConsentBannerProps) {
                 no tracking or ads. By continuing you agree to our{" "}
                 <Link
                   to="/privacy"
-                  className="rounded-sm font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="rounded-sm font-semibold text-primary underline-offset-2 hover:underline focus-ring"
                 >
                   Privacy Policy
                 </Link>
                 ,{" "}
                 <Link
                   to="/cookies"
-                  className="rounded-sm font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="rounded-sm font-semibold text-primary underline-offset-2 hover:underline focus-ring"
                 >
                   Cookie Policy
                 </Link>{" "}
                 and{" "}
                 <Link
                   to="/terms"
-                  className="rounded-sm font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="rounded-sm font-semibold text-primary underline-offset-2 hover:underline focus-ring"
                 >
                   Terms & Conditions
                 </Link>
@@ -68,7 +68,7 @@ export function CookieConsentBanner({ onAccept }: CookieConsentBannerProps) {
           <button
             type="button"
             onClick={handleAccept}
-            className="shrink-0 rounded-xl bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:ml-auto"
+            className="shrink-0 rounded-xl bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:ml-auto"
           >
             Accept & Continue
           </button>

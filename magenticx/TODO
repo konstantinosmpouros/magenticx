@@ -29,7 +29,6 @@
 
 ## Agentic UI
 
-- Finish the UI audit's shared fixes: give the `Button` sm/icon sizes and `SidebarTrigger` a 44px hit area on touch in `shared/ui` (then drop the per-call patches), add one shared focus-ring class, and un-nest the remove button inside the Skills pool row (a button inside a button).
 - With the page uplifts, remove the copy that reads as AI-generated (sparkle-icon hint lines, taglines that restate the page, "— add or author them here, then…" explanations, e.g. under Plugins → Skills): keep only text a user needs to act.
 - Give the Plugins page a professional UI uplift.
 - Give the Schedules page and its panel a professional UI uplift.

@@ -59,7 +59,7 @@ export default function AccountLimitDialog({
                 disabled={submitting}
                 onClick={() => setSelectedId(account.id)}
                 className={cn(
-                  "flex items-center gap-3 rounded-xl px-2.5 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:opacity-60",
+                  "flex items-center gap-3 rounded-xl px-2.5 py-2.5 text-left transition-colors focus-ring disabled:opacity-60",
                   isSelected ? "bg-muted/50" : "hover:bg-[hsl(var(--hover-surface))]",
                 )}
               >
@@ -88,7 +88,7 @@ export default function AccountLimitDialog({
             type="button"
             onClick={onCancel}
             disabled={submitting}
-            className="rounded-full border border-border/60 h-10 px-4 text-sm font-medium text-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:opacity-60"
+            className="rounded-full border border-border/60 h-10 px-4 text-sm font-medium text-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] focus-ring disabled:opacity-60"
           >
             Cancel
           </button>
@@ -96,7 +96,7 @@ export default function AccountLimitDialog({
             type="button"
             onClick={() => selected && onConfirm(selected)}
             disabled={submitting || !selected}
-            className="inline-flex items-center gap-2 rounded-full bg-foreground h-10 px-4 text-sm font-semibold text-background transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-full bg-foreground h-10 px-4 text-sm font-semibold text-background transition-opacity hover:opacity-90 focus-ring disabled:opacity-60"
           >
             {submitting ? <Loader2 size={14} className="animate-spin" aria-hidden /> : null}
             Log out and continue

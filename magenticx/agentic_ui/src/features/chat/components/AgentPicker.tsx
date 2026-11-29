@@ -99,7 +99,7 @@ export function AgentPicker({
             className={cn(
               // Hugs the name, up to the header's free width (its group
               // grows; min-w-0 lets it give way before the actions do).
-              "flex h-11 w-auto min-w-0 max-w-full items-center gap-2 rounded-xl px-3 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 md:max-w-[22rem]",
+              "flex h-11 w-auto min-w-0 max-w-full items-center gap-2 rounded-xl px-3 text-foreground focus-ring md:max-w-[22rem]",
               INTERACTIVE_SURFACE,
             )}
           >

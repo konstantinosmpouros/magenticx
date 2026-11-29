@@ -271,6 +271,10 @@ src/
   highlight marks the chosen item with `shared/ui/selected-indicator.tsx`: the fill
   or underline fades in on the chosen item and never slides from the previous one.
   Don't bring back a shared framer-motion `layoutId` for this.
+- **Keyboard focus** uses the `focus-ring` class (`styles/misc.css`: no outline, a 2px ring in the brand
+  colour, keyboard focus only); add `focus-visible:ring-inset` or a ring offset on top where needed.
+- **Touch targets** come from the primitives: `Button` (every size) and `SidebarTrigger` reach 44px on a
+  touch screen (`[@media(pointer:coarse)]`), so call sites don't patch it again.
 
 ## Inline citations (plan 42)
 

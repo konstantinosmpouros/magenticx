@@ -132,7 +132,7 @@ export function CanvasBlockFrame({
               onClick={toggleFold}
               className={cn(
                 "flex size-8 items-center justify-center rounded-md text-muted-foreground/60 transition-colors duration-150",
-                "hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "hover:bg-muted hover:text-foreground focus-ring",
                 isFolded && "text-foreground",
               )}
             >

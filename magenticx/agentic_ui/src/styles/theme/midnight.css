@@ -74,7 +74,9 @@
 
     --border: 225 40% 18%;
     --input: 225 40% 18%;
-    --ring: transparent;
+    /* The keyboard focus ring (`ring-ring`, shadcn's Button and the like): the brand
+       colour. It was `transparent`, which `hsl()` rejects, so those rings never showed. */
+    --ring: var(--theme-primary);
 
     /* Chart series: the palette's hues, lifted to read on navy without glowing. */
     --chart-1: 262 94% 70%;

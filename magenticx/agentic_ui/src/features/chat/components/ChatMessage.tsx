@@ -195,7 +195,7 @@ function ChatMessageView({
       ? "chat-user-bubble ml-auto w-full max-w-full overflow-hidden border-primary/40 bg-card px-3 pb-2.5 pt-3 text-card-foreground shadow-elegant ring-4 ring-primary/10 transition-colors duration-200"
       : `chat-user-bubble overflow-hidden p-5 bg-chat-user text-chat-user-foreground ml-auto shadow-card border-border max-w-[85%] md:max-w-[75%] transition-[box-shadow,background-color] duration-200 ${
           canClickToEdit
-            ? "cursor-pointer hover:ring-2 hover:ring-primary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+            ? "cursor-pointer hover:ring-2 hover:ring-primary/30 focus-ring"
             : ""
         }`
     : "bg-gradient-card text-card-foreground bg-transparent shadow-none border-transparent w-full max-w-full";

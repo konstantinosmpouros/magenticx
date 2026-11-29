@@ -142,7 +142,7 @@ export function ImportView({
                     aria-selected={tab === id}
                     onClick={() => setTab(id)}
                     className={cn(
-                      "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 [@media(pointer:coarse)]:min-h-11",
+                      "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-colors focus-ring [@media(pointer:coarse)]:min-h-11",
                       tab === id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
                     )}
                   >
@@ -216,7 +216,7 @@ export function ImportView({
                           <span className="text-[11px] tabular-nums text-muted-foreground">{formatBytes(file.size)}</span>
                           <button
                             type="button"
-                            className="flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 relative after:absolute after:-inset-2.5 after:content-['']"
+                            className="flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring relative after:absolute after:-inset-2.5 after:content-['']"
                             aria-label={`Remove ${file.name}`}
                             onClick={() => setFiles((prev) => prev.filter((f) => f !== file))}
                           >
@@ -437,7 +437,7 @@ function ImportResult({
               {selected !== ROOT_UID ? (
                 <button
                   type="button"
-                  className="text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                  className="text-xs font-medium text-primary hover:underline focus-ring"
                   onClick={() => setSelected(ROOT_UID)}
                 >
                   Show all
@@ -511,7 +511,7 @@ function ImportIssue({
           <button
             type="button"
             onClick={onPick}
-            className="block text-left text-[11px] font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+            className="block text-left text-[11px] font-medium text-muted-foreground hover:text-foreground focus-ring"
           >
             {where}
             {issue.path ? <code className="ml-1.5 font-mono text-[11px] opacity-80">{issue.path}</code> : null}
@@ -520,7 +520,7 @@ function ImportIssue({
           <button
             type="button"
             onClick={onHelp}
-            className="mt-1 text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+            className="mt-1 text-xs font-medium text-primary hover:underline focus-ring"
           >
             What&apos;s this?
           </button>

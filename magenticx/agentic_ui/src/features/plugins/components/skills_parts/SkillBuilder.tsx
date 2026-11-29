@@ -395,7 +395,7 @@ export default function SkillBuilder({
       };
 
   const inputClass =
-    "w-full rounded-md border border-border/60 bg-background/60 px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+    "w-full rounded-md border border-border/60 bg-background/60 px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-ring";
 
   const activeExt = activeFile ? extOf(activeFile.path) : "";
   const activeIsImage = activeFile?.encoding === "base64" && activeExt in IMAGE_MIME;
@@ -532,7 +532,7 @@ export default function SkillBuilder({
                               setCollapsed((prev) => ({ ...prev, [node.path]: !prev[node.path] }))
                             }
                             aria-expanded={!isCollapsed}
-                            className="flex min-w-0 flex-1 items-center gap-1.5 rounded-sm text-left text-xs font-medium transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                            className="flex min-w-0 flex-1 items-center gap-1.5 rounded-sm text-left text-xs font-medium transition-colors hover:text-foreground focus-ring"
                           >
                             <FolderGlyph className="h-3.5 w-3.5 shrink-0" aria-hidden />
                             <span className="truncate">{node.name}</span>
@@ -566,7 +566,7 @@ export default function SkillBuilder({
                         <button
                           type="button"
                           onClick={() => setActivePath(node.path)}
-                          className="flex min-w-0 flex-1 items-center gap-1.5 rounded-sm text-left text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                          className="flex min-w-0 flex-1 items-center gap-1.5 rounded-sm text-left text-xs focus-ring"
                         >
                           <FileGlyph className="h-3.5 w-3.5 shrink-0" aria-hidden />
                           <span className="truncate">{node.name}</span>
@@ -625,7 +625,7 @@ export default function SkillBuilder({
                 }}
                 placeholder="references/api.md, or references/ for a folder"
                 aria-label="New file or folder path"
-                className="min-w-0 flex-1 rounded-md border border-border/60 bg-background/60 px-2 py-1 text-[11px] text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="min-w-0 flex-1 rounded-md border border-border/60 bg-background/60 px-2 py-1 text-[11px] text-foreground placeholder:text-muted-foreground focus-ring"
               />
               <Tooltip delayDuration={0}>
                 <TooltipTrigger asChild>
@@ -636,7 +636,7 @@ export default function SkillBuilder({
                     onClick={addEntry}
                     disabled={!newPath.trim()}
                     aria-label="Add file or folder"
-                    className="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground [@media(pointer:coarse)]:size-11"
+                    className="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground"
                   >
                     <Plus className="h-4 w-4" />
                   </Button>
@@ -682,7 +682,7 @@ export default function SkillBuilder({
                           ? "# Title\n\nDescribe when and how the agent should use this skill."
                           : "File content…"
                       }
-                      className="scrollbar-muted h-full w-full resize-none rounded-md border border-border/60 bg-background/60 p-3 font-mono text-xs leading-relaxed text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="scrollbar-muted h-full w-full resize-none rounded-md border border-border/60 bg-background/60 p-3 font-mono text-xs leading-relaxed text-foreground placeholder:text-muted-foreground focus-ring"
                     />
                   ) : (
                     <div className="flex h-full flex-col items-center justify-center gap-3 rounded-md border border-dashed border-border/60 p-4 text-center">
@@ -724,7 +724,7 @@ export default function SkillBuilder({
             variant="ghost"
             onClick={onClose}
             disabled={submitting}
-            className="inline-flex h-10 items-center justify-center rounded-xl px-3 text-sm text-foreground transition-smooth hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:bg-[hsl(var(--hover-surface-strong))] focus-visible:bg-[hsl(var(--hover-surface-strong))] focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 [@media(pointer:coarse)]:min-h-11"
+            className="inline-flex h-10 items-center justify-center rounded-xl px-3 text-sm text-foreground transition-smooth hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:bg-[hsl(var(--hover-surface-strong))] focus-visible:bg-[hsl(var(--hover-surface-strong))] focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
           >
             Cancel
           </Button>
@@ -732,7 +732,7 @@ export default function SkillBuilder({
             type="button"
             onClick={() => void handleSubmit()}
             disabled={!canSubmit}
-            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-medium transition-smooth disabled:pointer-events-none disabled:opacity-50 [@media(pointer:coarse)]:min-h-11"
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-medium transition-smooth disabled:pointer-events-none disabled:opacity-50"
           >
             {submitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
             {submitting ? "Creating…" : "Create skill"}
@@ -752,7 +752,7 @@ const TreeHeaderUploadButton = ({ label, onClick }: { label: string; onClick: ()
         type="button"
         onClick={onClick}
         aria-label={label}
-        className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:size-11"
+        className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring [@media(pointer:coarse)]:size-11"
       >
         <Upload className="h-3.5 w-3.5" />
       </button>

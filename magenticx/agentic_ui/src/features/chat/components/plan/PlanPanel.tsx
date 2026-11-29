@@ -139,7 +139,7 @@ function PanelHeader({
         type="button"
         onClick={onClose}
         aria-label="Close plan"
-        className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground transition-[background-color,color,transform] hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70"
+        className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground transition-[background-color,color,transform] hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:scale-95 focus-ring"
       >
         <X className="h-4 w-4" aria-hidden />
       </button>
@@ -169,7 +169,7 @@ function PlanSection({
           aria-expanded={open}
           aria-controls={open ? listId : undefined}
           onClick={onToggle}
-          className="group/plan flex h-11 w-full cursor-pointer items-center gap-2.5 rounded-xl px-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))]"
+          className="group/plan flex h-11 w-full cursor-pointer items-center gap-2.5 rounded-xl px-2 text-left transition-colors focus-ring supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))]"
         >
           <ChevronRight
             aria-hidden

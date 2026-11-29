@@ -154,7 +154,7 @@ export function SubagentForm({ uid }: { uid: string }) {
           <div
             id={fieldId(uid, "tools")}
             tabIndex={-1}
-            className="overflow-hidden rounded-2xl border border-border/60 bg-background/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            className="overflow-hidden rounded-2xl border border-border/60 bg-background/50 focus-ring"
           >
             <div role="radiogroup" aria-label="Its tools" className="grid grid-cols-2 gap-1 border-b border-border/50 bg-muted/20 p-1">
               {(
@@ -177,7 +177,7 @@ export function SubagentForm({ uid }: { uid: string }) {
                     })
                   }
                   className={cn(
-                    "rounded-xl px-2 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 [@media(pointer:coarse)]:min-h-11",
+                    "rounded-xl px-2 py-1.5 text-xs font-medium transition-colors focus-ring [@media(pointer:coarse)]:min-h-11",
                     inherits === value
                       ? "bg-background text-foreground shadow-sm"
                       : "text-muted-foreground hover:text-foreground",
@@ -260,7 +260,7 @@ export function SubagentForm({ uid }: { uid: string }) {
                 <button
                   type="button"
                   onClick={() => select(child.uid)}
-                  className="group flex w-full items-center gap-2.5 rounded-xl border border-border/60 bg-background/60 px-3 py-2 text-left transition-colors hover:bg-[hsl(var(--hover-surface))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                  className="group flex w-full items-center gap-2.5 rounded-xl border border-border/60 bg-background/60 px-3 py-2 text-left transition-colors hover:bg-[hsl(var(--hover-surface))] focus-ring"
                 >
                   <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
                     <Bot className="h-3.5 w-3.5" aria-hidden />

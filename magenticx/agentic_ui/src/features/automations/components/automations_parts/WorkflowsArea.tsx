@@ -95,7 +95,7 @@ export function WorkflowsArea({
             <button
               type="button"
               onClick={() => onQueryChange("")}
-              className="rounded-full px-3 py-1.5 text-xs font-medium text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 supports-[hover:hover]:hover:bg-primary/10 [@media(pointer:coarse)]:min-h-11"
+              className="rounded-full px-3 py-1.5 text-xs font-medium text-primary transition-colors focus-ring supports-[hover:hover]:hover:bg-primary/10 [@media(pointer:coarse)]:min-h-11"
             >
               Show all
             </button>

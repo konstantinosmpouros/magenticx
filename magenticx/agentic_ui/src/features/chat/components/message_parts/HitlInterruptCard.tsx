@@ -113,7 +113,7 @@ export function HitlInterruptCard({
         placeholder="Reason (optional)"
         rows={2}
         disabled={busy !== null}
-        className="relative mb-3 w-full resize-none rounded-xl border border-border bg-background px-3 py-2 text-xs leading-5 text-foreground placeholder:text-muted-foreground/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-60"
+        className="relative mb-3 w-full resize-none rounded-xl border border-border bg-background px-3 py-2 text-xs leading-5 text-foreground placeholder:text-muted-foreground/70 focus-ring disabled:opacity-60"
       />
 
       {error ? <p className="relative mb-2 text-[11px] text-destructive">{error}</p> : null}

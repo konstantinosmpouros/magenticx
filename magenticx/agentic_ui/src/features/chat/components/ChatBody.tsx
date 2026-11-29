@@ -1006,7 +1006,7 @@ export default function ChatBody({
         className={cn(
           "absolute bottom-4 left-1/2 z-20 flex h-10 w-10 -translate-x-1/2 items-center justify-center rounded-full",
           "border border-border/70 bg-background/85 text-foreground shadow-lg shadow-black/20 backdrop-blur-md",
-          "transition-[opacity,transform,background-color,color] duration-500 ease-out hover:bg-background/92 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "transition-[opacity,transform,background-color,color] duration-500 ease-out hover:bg-background/92 hover:text-primary focus-ring",
           showJumpToBottom
             ? "translate-y-0 scale-100 opacity-100"
             : "pointer-events-none translate-y-4 scale-90 opacity-0",

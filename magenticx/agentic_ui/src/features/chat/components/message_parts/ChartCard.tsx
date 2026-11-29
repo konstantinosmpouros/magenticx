@@ -418,7 +418,7 @@ export function ChartCard({ block }: ChartCardProps) {
             onClick={exportPng}
             disabled={exporting}
             aria-label={`Download ${block.title} as an image`}
-            className="flex h-7 w-7 items-center justify-center rounded-full border border-border/50 bg-background/90 text-foreground shadow-sm backdrop-blur-sm transition hover:scale-105 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex h-7 w-7 items-center justify-center rounded-full border border-border/50 bg-background/90 text-foreground shadow-sm backdrop-blur-sm transition hover:scale-105 hover:text-primary focus-ring disabled:cursor-not-allowed disabled:opacity-60"
           >
             {exporting ? (
               <Loader2 size={14} className="animate-spin" aria-hidden="true" />

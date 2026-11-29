@@ -56,7 +56,7 @@ export function CanvasSuggestionBar({
             size="sm"
             variant="outline"
             onClick={onRejectAll}
-            className="h-8 gap-1.5 px-3 [@media(pointer:coarse)]:h-11"
+            className="h-8 gap-1.5 px-3"
           >
             <PiX className="size-4" aria-hidden="true" />
             Reject all
@@ -64,7 +64,7 @@ export function CanvasSuggestionBar({
           <Button
             size="sm"
             onClick={onAcceptAll}
-            className="h-8 gap-1.5 px-3 [@media(pointer:coarse)]:h-11"
+            className="h-8 gap-1.5 px-3"
           >
             <PiCheck className="size-4" aria-hidden="true" />
             Accept all
@@ -90,7 +90,7 @@ const KIND_NAME: Record<CanvasSuggestion["kind"], string> = {
 };
 
 const pillButton =
-  "flex size-8 items-center justify-center rounded-full transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:size-11";
+  "flex size-8 items-center justify-center rounded-full transition-colors duration-150 focus-ring [@media(pointer:coarse)]:size-11";
 
 export function CanvasSuggestionControls({
   spots,

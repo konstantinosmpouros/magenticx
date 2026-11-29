@@ -89,7 +89,7 @@ function Fold({ rows }: { rows: DiffRow[] }) {
     <button
       type="button"
       onClick={() => setOpen(true)}
-      className="my-1 flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:min-h-11"
+      className="my-1 flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-ring [@media(pointer:coarse)]:min-h-11"
     >
       <ChevronsUpDown className="size-3.5" aria-hidden="true" />
       {rows.length} unchanged lines
@@ -148,7 +148,7 @@ export function CanvasCompareView({
           type="button"
           aria-label="Close compare"
           onClick={onClose}
-          className="flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:size-11"
+          className="flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-ring [@media(pointer:coarse)]:size-11"
         >
           <X className="size-4" />
         </button>

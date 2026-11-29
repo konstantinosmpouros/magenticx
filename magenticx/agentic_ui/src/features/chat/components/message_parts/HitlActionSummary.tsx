@@ -41,7 +41,7 @@ const Clipped = ({ long, children }: { long: boolean; children: ReactNode }) => 
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
-        className="mt-1 rounded text-[11px] font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+        className="mt-1 rounded text-[11px] font-medium text-primary hover:underline focus-ring"
       >
         {open ? "Show less" : "Show more"}
       </button>

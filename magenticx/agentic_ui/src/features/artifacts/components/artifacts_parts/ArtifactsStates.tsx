@@ -12,9 +12,9 @@ import type { ArtifactsView } from "@/features/artifacts/hooks/useArtifactsView"
 const PANEL =
   "relative overflow-hidden rounded-[1.6rem] border border-border/50 bg-gradient-to-b from-muted/40 to-transparent px-6 py-14 text-center";
 const PRIMARY_ACTION =
-  "mt-6 inline-flex h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/25 transition-[transform,box-shadow] duration-150 hover:-translate-y-px hover:shadow-primary/35 active:translate-y-0 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+  "mt-6 inline-flex h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/25 transition-[transform,box-shadow] duration-150 hover:-translate-y-px hover:shadow-primary/35 active:translate-y-0 active:scale-[0.98] focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 const SECONDARY_ACTION =
-  "mt-6 inline-flex h-11 items-center gap-2 rounded-full border border-border/70 bg-background/70 px-5 text-sm font-medium text-foreground transition-[background-color,transform] hover:bg-[hsl(var(--hover-surface))] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60";
+  "mt-6 inline-flex h-11 items-center gap-2 rounded-full border border-border/70 bg-background/70 px-5 text-sm font-medium text-foreground transition-[background-color,transform] hover:bg-[hsl(var(--hover-surface))] active:scale-[0.98] focus-ring";
 
 /** The first page loading: card- or row-shaped skeletons for the chosen layout. */
 export function ArtifactsSkeleton({ view }: { view: ArtifactsView }) {

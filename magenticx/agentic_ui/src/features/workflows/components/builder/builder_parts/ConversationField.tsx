@@ -63,7 +63,7 @@ export function ConversationField({
                 aria-checked={active}
                 onClick={() => onMemory(choice.value)}
                 className={cn(
-                  "flex w-full items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-[background-color,border-color] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
+                  "flex w-full items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-[background-color,border-color] focus-ring",
                   active
                     ? "border-primary/45 bg-primary/[0.06]"
                     : "border-border/60 bg-background/50 hover:border-border hover:bg-[hsl(var(--hover-surface))]",

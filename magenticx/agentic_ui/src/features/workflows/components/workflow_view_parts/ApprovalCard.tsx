@@ -84,7 +84,7 @@ export function ApprovalCard({ approval, onResolve, className }: ApprovalCardPro
         onChange={(event) => setComment(event.target.value)}
         rows={2}
         disabled={busy !== null}
-        className="relative mb-3 w-full resize-none rounded-xl border border-border bg-background px-3 py-2 text-[13px] leading-5 text-foreground placeholder:text-muted-foreground/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-60"
+        className="relative mb-3 w-full resize-none rounded-xl border border-border bg-background px-3 py-2 text-[13px] leading-5 text-foreground placeholder:text-muted-foreground/70 focus-ring disabled:opacity-60"
       />
 
       {error ? (

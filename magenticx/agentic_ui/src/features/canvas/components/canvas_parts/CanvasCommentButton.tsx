@@ -81,7 +81,7 @@ export function CanvasCommentButton({
           className={
             iconOnly
               ? CANVAS_TOOL_BUTTON
-              : "flex h-9 shrink-0 items-center gap-1.5 rounded-full pl-2.5 pr-3 text-[13px] font-semibold text-foreground/85 transition-colors duration-150 motion-reduce:transition-none [touch-action:manipulation] hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-muted [@media(pointer:coarse)]:h-11 [@media(pointer:fine)]:h-8 [&_svg]:size-[18px]"
+              : "flex h-9 shrink-0 items-center gap-1.5 rounded-full pl-2.5 pr-3 text-[13px] font-semibold text-foreground/85 transition-colors duration-150 motion-reduce:transition-none [touch-action:manipulation] hover:bg-muted focus-ring data-[state=open]:bg-muted [@media(pointer:coarse)]:h-11 [@media(pointer:fine)]:h-8 [&_svg]:size-[18px]"
           }
         >
           <PiChatCircle aria-hidden="true" />

@@ -132,7 +132,7 @@ export function ContextField({
               aria-checked={active}
               onClick={() => set({ mode: mode.value })}
               className={cn(
-                "min-h-[36px] truncate rounded-lg px-2 py-1.5 text-xs font-medium transition-[background-color,color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 [@media(pointer:coarse)]:min-h-11",
+                "min-h-[36px] truncate rounded-lg px-2 py-1.5 text-xs font-medium transition-[background-color,color,box-shadow] focus-ring [@media(pointer:coarse)]:min-h-11",
                 active
                   ? "bg-background text-foreground shadow-[0_1px_2px_hsl(var(--foreground)/0.08)]"
                   : "text-muted-foreground hover:bg-background/60 hover:text-foreground",

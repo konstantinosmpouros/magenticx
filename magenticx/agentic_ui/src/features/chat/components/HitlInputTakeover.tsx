@@ -215,7 +215,7 @@ export function HitlInputTakeover({
                       onClick={() => goTo(i, i > index ? "next" : "prev")}
                       disabled={busy !== null}
                       className={cn(
-                        "flex h-7 min-w-7 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                        "flex h-7 min-w-7 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums transition-colors focus-ring",
                         decided === "approve"
                           ? "bg-success/15 text-success"
                           : decided === "reject"

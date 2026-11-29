@@ -41,7 +41,7 @@ const on = (issues: Issues, field: string) => issues.filter((issue) => issue.fie
 /** A chip button (the Schedules form's quick picks). */
 const chipClass = (active: boolean) =>
   cn(
-    "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
+    "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors focus-ring",
     active
       ? "border-primary/40 bg-primary/10 text-primary"
       : "border-border/70 text-muted-foreground supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))] supports-[hover:hover]:hover:text-foreground",

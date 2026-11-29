@@ -233,7 +233,7 @@ function AskAgentButton({ ask, compact }: { ask: CanvasAskControl; compact: bool
           }}
           onMouseDown={keepSelection}
           className={cn(
-            "flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-foreground text-[13px] font-medium text-background shadow-sm transition-[background-color,opacity] duration-150 motion-reduce:transition-none [touch-action:manipulation] hover:bg-foreground/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background aria-disabled:bg-muted aria-disabled:text-muted-foreground aria-disabled:shadow-none aria-disabled:hover:bg-muted data-[state=open]:bg-foreground/85",
+            "flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-foreground text-[13px] font-medium text-background shadow-sm transition-[background-color,opacity] duration-150 motion-reduce:transition-none [touch-action:manipulation] hover:bg-foreground/85 focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background aria-disabled:bg-muted aria-disabled:text-muted-foreground aria-disabled:shadow-none aria-disabled:hover:bg-muted data-[state=open]:bg-foreground/85",
             "h-9 [@media(pointer:coarse)]:h-11 [@media(pointer:fine)]:h-8",
             compact
               ? "w-9 [@media(pointer:coarse)]:w-11 [@media(pointer:fine)]:w-8"

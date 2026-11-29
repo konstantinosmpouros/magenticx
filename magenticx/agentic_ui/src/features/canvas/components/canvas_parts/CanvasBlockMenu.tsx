@@ -266,7 +266,7 @@ export function CanvasBlockHandle({ id }: { id: string }) {
           }}
           className={cn(
             "flex h-7 w-6 items-center justify-center rounded-md text-muted-foreground/70 opacity-0 transition-opacity duration-150",
-            "hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-ring",
             "group-hover/block:opacity-100 data-[state=open]:bg-muted data-[state=open]:opacity-100 motion-reduce:transition-none",
           )}
         >

@@ -45,7 +45,7 @@ export function IssuesMenu({
         <button
           type="button"
           className={cn(
-            "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 [@media(pointer:coarse)]:min-h-11",
+            "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors focus-ring [@media(pointer:coarse)]:min-h-11",
             errors
               ? "border-destructive/35 bg-destructive/[0.08] text-destructive hover:bg-destructive/[0.13]"
               : "border-[hsl(var(--warning)/0.35)] bg-[hsl(var(--warning)/0.08)] text-[hsl(var(--warning))] hover:bg-[hsl(var(--warning)/0.13)]",
