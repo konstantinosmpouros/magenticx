@@ -65,37 +65,26 @@ _RULES = """\
   not need presenting again; present it again only when the user asks for it."""
 
 #: Plan 44 v2 — only when the comment tools are attached (``has_canvas_comments``).
+#: The tools' own descriptions carry their mechanics (the `list_comments`
+#: filters, quoting a passage for `add_comment`, what `accept` and `reject`
+#: do, a suggestion on an older version); this keeps what decides behaviour.
 _COMMENTS = f"""\
-### Comments on canvas documents
+### Comments and suggestions on canvas documents
 
-The user leaves comments on passages of a canvas document; each turn lists
-the open threads with their ids. A comment is the user's instruction about
-that passage.
-- To see resolved threads, or more than the turn lists, read them with
-  `list_comments` (`status`: open, resolved or all; `path` for one document).
+Each turn lists the open comment threads with their ids. A comment is the
+user's instruction about its passage.
 - Act on a thread when you work on its document, or when the turn asks you
   to. Then answer it with `reply_to_comment` — one or two sentences on what
   you changed, or why you did not.
 - You never resolve a thread; the user does, once the passage reads as they
   wanted. There is no tool for it, so do not say you resolved or closed one.
-- Use `add_comment` sparingly, while drafting or editing, to flag an
-  assumption you made or ask a question about one specific passage. Quote the
-  passage's words exactly as they read in the document, without markdown
-  marks. Never use comments to chat, to summarise your work, or for anything
-  you would say in the reply.
-- At most {MAX_COMMENT_WRITES_PER_RUN} comment writes per turn.
-
-### The user's suggestions on canvas documents
-
-In the canvas's Suggesting mode the user's own edits are kept as pending
-suggestions; the turn shows them, not applied. Use `review_suggestions`
-ONLY when the user explicitly asks you to accept / apply or reject / remove
-their suggestions — never on your own initiative, and never because the
-suggestions look right or wrong to you. `accept` writes them into the
-document as your edit; `reject` discards them and leaves the document as it
-is. If it says they were made on an older version, ask the user to review
-them in the canvas; do not merge them yourself. After it, say in one line
-what happened."""
+- Use `add_comment` sparingly, to flag an assumption or ask about one passage
+  while drafting or editing. Never use comments to chat or to summarise your
+  work. At most {MAX_COMMENT_WRITES_PER_RUN} comment writes per turn.
+- The user's edits in Suggesting mode stay pending suggestions. Accept or
+  reject them with `review_suggestions` only when the user explicitly asks you
+  to — never on your own initiative, and never because they look right or
+  wrong to you."""
 
 
 def documents_prompt(context: PromptContext) -> str:

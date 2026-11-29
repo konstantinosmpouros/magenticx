@@ -13,32 +13,30 @@ from harness.prompt_engineering.context import PromptContext
 
 _HEADER = "## Your Long-Term Memory"
 
+#: The index the model reads (``harness.memory.template``) already explains its
+#: rows and the `remember` call; this adds what it cannot: the scope, what
+#: outlives a conversation, and that the index is derived — deepagents' memory
+#: guidelines, appended after it, tell the model to save by editing the file,
+#: which our store silently ignores (``AgentMemoryStore._put``).
 _BODY = """\
 You have a persistent memory about THIS user, private to you and carried across
-every conversation you have with them:
+every conversation you have with them; it is the only thing that outlives this
+conversation (your `/conversation/` workspace does not carry over).
 
-- `/memories/AGENTS.md` — your memory **index**, loaded into your context
-  automatically at the start of each conversation. Each row is
-  `- **<name>** — <summary>`, one per saved memory.
-- When a row looks relevant, read its full detail with
+- `/memories/AGENTS.md` is your memory index, loaded into your context at the
+  start of each conversation. When a row looks relevant, read its detail with
   `read_file /memories/entries/<name>.yml`.
-- To save something durable (a preference, an ongoing project, a key person, a
-  decision, an important date), call `remember` with a short `name`, a one-line
-  `summary`, and the full `content`. Re-using a `name` updates that memory in
-  place.
-- To drop one that is wrong or obsolete, call `forget` with its `name`. That is
-  permanent — to correct a memory instead, `remember` it again under the same
-  name.
-
-Save only durable, reusable facts — never transient chatter. This memory is the
-only thing that outlives the current conversation (your `/conversation/`
-workspace does not carry over)."""
+- Save a durable fact (a preference, an ongoing project, a key person, a
+  decision, an important date) with `remember`; the same `name` updates it.
+  `forget` deletes one for good, so correct a memory with `remember` instead.
+- The index is rebuilt from what you saved, so editing `/memories/AGENTS.md`
+  with `write_file` or `edit_file` saves nothing: use `remember`."""
 
 _PAST_CONVERSATIONS = """\
 
 You can also search what you and this user said in **earlier conversations**
-with `search_past_conversations`. Reach for it when they refer back to
-something that is not in your memory index and not in this chat."""
+with `search_past_conversations`, when they refer back to something that is
+neither in your memory index nor in this chat."""
 
 
 def memory_prompt(context: PromptContext) -> str:

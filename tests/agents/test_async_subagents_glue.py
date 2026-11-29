@@ -622,12 +622,22 @@ def test_the_async_delegation_rules_appear_only_when_the_agent_delegates(pe):
     assert "keep talking with the user" in on
 
 
+def test_every_delegating_level_is_told_what_a_brief_carries(pe, caps):
+    # A sub-agent starts with nothing but its description: the orchestrator
+    # and every sub-agent that delegates are told the same brief, once.
+    brief = ("the objective, what the result is for, what is already known, what to "
+             "leave out, what to return and in what shape, and when to stop")
+    on = pe.compose_system_prompt("x", pe.PromptContext(has_conversation=True, has_subagents=True))
+    assert brief in on.replace("\n  ", " ").replace("\n", " ")
+    assert brief in caps.DELEGATING_SUBAGENT_PROMPT.replace("\n", " ")
+
+
 def test_resuming_a_task_goes_through_update_not_a_new_task(pe):
     # "Resume it" must continue the same task (same thread, its work so far),
     # never launch a duplicate.
     on = pe.compose_system_prompt("x", pe.PromptContext(has_conversation=True, has_subagents=True))
-    assert "**resume, continue or restart**" in on
-    assert "Never start a new task with `start_async_task` for work an existing task" in on
+    assert "also resumes,\n    continues or restarts one that was stopped, failed or finished" in on
+    assert "Start a new task for the same work only when\n    the user asks for a separate one" in on
     nested = importlib.import_module("harness.prompt_engineering.prompts.capabilities_prompt")
     assert "resume or continue a task" in nested.DELEGATING_SUBAGENT_PROMPT
 

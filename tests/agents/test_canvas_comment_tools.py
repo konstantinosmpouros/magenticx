@@ -256,12 +256,12 @@ async def test_the_prompt_explains_comments_only_with_the_tools(agents_service):
     with_tools = documents.documents_prompt(context.PromptContext(has_conversation=True, has_canvas_comments=True))
 
     assert "reply_to_comment" not in without
-    assert "### Comments on canvas documents" in with_tools
-    assert "list_comments" not in without
+    assert "### Comments and suggestions on canvas documents" in with_tools
     for phrase in ("`reply_to_comment`", "You never resolve a thread; the user does", "`add_comment` sparingly",
-                   "read them with\n  `list_comments`",
                    "Never use comments to chat", "At most 10 comment writes per turn"):
         assert phrase in with_tools
+    # How to filter the threads is `list_comments`' own description, not the prompt's.
+    assert "list_comments" not in with_tools
     assert "resolve_comment" not in with_tools
     assert "close it" not in with_tools
 

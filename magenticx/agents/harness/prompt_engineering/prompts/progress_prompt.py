@@ -11,9 +11,10 @@ tool rows with no extra plumbing. The wording keeps them short and tied to real
 progress, so the habit does not turn into filler or repeat the final answer.
 
 Gated on ``narrate_progress``: every deep agent run in a conversation. A
-background task (``narrate_as_subagent``) narrates too, for its task panel, in
-its own wording: its last message is the result handed back to its parent, not
-an answer in the user's chat.
+background task (``is_subagent``) narrates too, for its task panel, in its own
+wording: its last message is the result handed back to its parent, not an
+answer in the user's chat. When not to use tools at all is the working
+method's (``method_prompt``), so neither wording repeats it.
 """
 from __future__ import annotations
 
@@ -42,8 +43,7 @@ speaking only at the end.
 
 Keep the updates short, concrete and in the user's language. They are for a
 person following along, not a log: no filler such as "Let me now…" or "Great!",
-and no restating of the request. For a simple question you can answer without
-tools, just answer."""
+and no restating of the request."""
 
 
 _SUBAGENT_HEADER = "## Narrate Your Work as You Go"
@@ -65,19 +65,19 @@ there. Narrate it briefly instead of working in silence.
 - **When the plan changes**, because a result surprised you or something
   failed, say so and say what you will try instead.
 - **Your final message is your result**: it is handed back to the agent that
-  started you. Make it complete and self-contained, in the format you were
-  asked for, and don't repeat the progress updates in it.
+  started you, which sees nothing else. Make it complete and self-contained, in
+  the format you were asked for, with the source or file behind each key claim
+  and what is still open; don't repeat the progress updates in it.
 
 Keep the updates short and concrete, in the language of your task. No filler
-such as "Let me now…" or "Great!". For a task you can finish without tools,
-just return the result."""
+such as "Let me now…" or "Great!"."""
 
 
 def progress_prompt(context: PromptContext) -> str:
     """The narrate-your-work block for this run. Empty when it is off."""
     if not context.narrate_progress:
         return ""
-    if context.narrate_as_subagent:
+    if context.is_subagent:
         return f"{_SUBAGENT_HEADER}\n\n{_SUBAGENT_BODY}"
     return f"{_HEADER}\n\n{_BODY}"
 

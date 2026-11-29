@@ -8,7 +8,8 @@ inherits nothing.
 
 Deliberately not a tool manual. The file tools carry their own descriptions, so
 restating them burns context for nothing; what the model cannot infer is the
-*layout* — which route holds what, and which ones refuse writes.
+*layout* — which route holds what, and which ones refuse writes. When to look
+in them ("start from what exists") is the working method's: ``method_prompt``.
 """
 from __future__ import annotations
 
@@ -47,13 +48,6 @@ _PLATFORM_SKILLS = """\
 _SKILLS = """\
 - `/skills/` — skills the user enabled for you. **Read-only.**"""
 
-_OUTRO = (
-    "Before starting a task, `ls /conversation/input/` to see what the user "
-    "gave you, and `ls /conversation/output/` for work already done in this "
-    "chat."
-)
-
-
 def filesystem_prompt(context: PromptContext) -> str:
     """Describe the mounts this run has. Empty when it has none."""
     lines: list[str] = []
@@ -73,8 +67,7 @@ def filesystem_prompt(context: PromptContext) -> str:
         return ""
 
     body = "\n".join(lines)
-    outro = f"\n\n{_OUTRO}" if context.has_conversation else ""
-    return f"{_HEADER}\n\n{_INTRO}\n\n{body}{outro}"
+    return f"{_HEADER}\n\n{_INTRO}\n\n{body}"
 
 
 __all__ = ["filesystem_prompt"]

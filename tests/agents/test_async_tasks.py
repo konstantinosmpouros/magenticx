@@ -838,11 +838,13 @@ async def test_a_task_node_is_built_with_its_own_platform_sections(env, monkeypa
     # narration (and file-work) rules never reached a background sub-agent.
     deep_agent_module = importlib.import_module("harness.abstractions.deep_agent")
     prompts: dict[str, str] = {}
+    built: list[str] = []
     real = deep_agent_module.create_deep_agent
 
     def capture(*args, **kwargs):
         prompts[kwargs.get("name") or "?"] = kwargs.get("system_prompt") or ""
         prompts["last"] = kwargs.get("system_prompt") or ""
+        built.append(kwargs.get("system_prompt") or "")
         return real(*args, **kwargs)
 
     monkeypatch.setattr(deep_agent_module, "create_deep_agent", capture)
@@ -854,6 +856,14 @@ async def test_a_task_node_is_built_with_its_own_platform_sections(env, monkeypa
     assert "## Narrate Your Work as You Go" in task_prompt
     assert "## Work Efficiently With Files" in task_prompt
     assert "Keep the User in the Loop" not in task_prompt
+    # The same method as the orchestrator, in the sub-agent wording.
+    assert task_prompt.startswith("Research.")
+    assert "**Pin down the task.**" in task_prompt and "ask_user" not in task_prompt
+    # The orchestrator: its instructions, then the method; deepagents' legacy
+    # base prompt is no longer appended.
+    main_prompt = built[0]
+    assert main_prompt.startswith("Orchestrate.\n\n## How to Work")
+    assert "You are a deep agent" not in main_prompt and "## Core Behavior" not in main_prompt
     open_gate("researcher")
     await settle(env)
 

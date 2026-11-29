@@ -147,12 +147,12 @@ async def test_the_prompt_says_only_when_the_user_asks(agents_service):
     with_tools = documents.documents_prompt(context.PromptContext(has_conversation=True, has_canvas_comments=True))
 
     assert NAME not in without
-    assert "### The user's suggestions on canvas documents" in with_tools
-    for phrase in ("Use `review_suggestions`\nONLY when the user explicitly asks you to accept / apply or reject / "
-                   "remove\ntheir suggestions — never on your own initiative",
-                   "ask the user to review\nthem in the canvas; do not merge them yourself",
-                   "After it, say in one line\nwhat happened."):
-        assert phrase in with_tools
+    assert "### Comments and suggestions on canvas documents" in with_tools
+    assert ("Accept or\n  reject them with `review_suggestions` only when the user explicitly asks you\n"
+            "  to — never on your own initiative") in with_tools
+    # What accept and reject do, and an older version's suggestions, are the
+    # tool's own description; the prompt keeps only when to use it.
+    assert "older version" not in with_tools
 
 
 async def test_the_notes_lead_says_only_when_the_user_asks(agents_service):

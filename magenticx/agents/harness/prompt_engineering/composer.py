@@ -1,4 +1,4 @@
-"""Assemble a deep agent's system prompt: the user's instructions, plus ours.
+"""Assemble a deep agent's system prompt: the agent's instructions, plus ours.
 
 The instructions are the base and stay first. Everything this module adds is
 appended after them, so a user-authored agent keeps its own voice at the top of
@@ -8,10 +8,12 @@ Section order is fixed here rather than at each call site, so there is exactly
 one answer to "what does the prompt look like":
 
 1. the agent's own instructions (``AGENT.md``, or a code agent's constant)
-2. personalization — the user's preset + custom instructions
+2. how to work — which source wins (the one precedence statement), then the
+   working method: goal, what exists, when to ask, effort, tools, checks, stop
 3. the workspace — which mounts exist, which refuse writes
-4. the platform verbs — ``view_image`` / ``present_artifact`` / ``render_chart`` / ``ask_user``,
-   and background delegation (``start_async_task``) when async sub-agents are on
+4. the platform verbs — ``view_image`` / ``present_artifact`` / ``render_chart``,
+   the sandbox, and background delegation (``start_async_task``) when the
+   agent has sub-agents
 5. documents — when to make a canvas document, a file, or just answer, and
    how to edit a document the user edits too (plan 44)
 6. citations — how to cite the ``[src:ID]`` sources a search tool returns
@@ -19,11 +21,15 @@ one answer to "what does the prompt look like":
 8. working out loud — short updates to the user between tool calls
 9. messages the user sends while the agent works (steering)
 10. long-term memory
-11. the current date and time
+11. personalization — the user's preset + custom instructions
+12. the current date and time
 
-Stable sections first, volatile last: 1-10 are fixed for a given agent and run,
-so a provider can cache that prefix, while 11 changes every minute. Reversing
-those two would cost the cache on every request — see ``temporal_prompt``.
+Stable first, per-user later, volatile last. 1-10 depend only on the agent and
+the run's flags, so that prefix is the same for every user of an agent and a
+provider can cache it across users; 11 differs per user, so it comes after
+them; 12 changes every minute, so it is last — see ``temporal_prompt``.
+deepagents' middleware appends its own text (the to-do list, skills, the
+memory index) after all of this at request time.
 
 Every section returns "" when its feature is off, so an agent with nothing
 enabled composes to exactly its own instructions.
@@ -37,14 +43,18 @@ from harness.prompt_engineering.prompts.documents_prompt import documents_prompt
 from harness.prompt_engineering.prompts.efficiency_prompt import efficiency_prompt
 from harness.prompt_engineering.prompts.filesystem_prompt import filesystem_prompt
 from harness.prompt_engineering.prompts.memory_prompt import memory_prompt
+from harness.prompt_engineering.prompts.method_prompt import method_prompt
 from harness.prompt_engineering.prompts.progress_prompt import progress_prompt
 from harness.prompt_engineering.prompts.steering_prompt import steering_prompt
 from harness.prompt_engineering.prompts.temporal_prompt import temporal_prompt
 
-#: The platform sections, in composition order. A section is `(name, builder)`;
-#: the name is what `describe_sections` reports, which is what makes "why does
-#: this agent's prompt say X" answerable without re-deriving the order.
+#: The stable platform sections, in composition order. A section is
+#: `(name, builder)`; the name is what `describe_sections` reports, which is
+#: what makes "why does this agent's prompt say X" answerable without
+#: re-deriving the order. Personalization and the clock follow them (see
+#: `platform_sections`).
 _SECTIONS = (
+    ("method", method_prompt),
     ("filesystem", filesystem_prompt),
     ("capabilities", capabilities_prompt),
     ("documents", documents_prompt),
@@ -53,19 +63,22 @@ _SECTIONS = (
     ("progress", progress_prompt),
     ("steering", steering_prompt),
     ("memory", memory_prompt),
-    ("temporal", temporal_prompt),
 )
 
 
 def platform_sections(context: PromptContext) -> list[tuple[str, str]]:
-    """The non-empty platform sections for this run, in order, with their names."""
-    out: list[tuple[str, str]] = []
+    """The non-empty platform sections for this run, in order, with their names.
+
+    The stable sections first; then the user's personalization, the only
+    per-user text we add, so everything above it stays one cacheable prefix
+    for every user of the agent; then the clock, the only text that changes
+    from call to call.
+    """
+    out = [(name, text) for name, build in _SECTIONS if (text := build(context))]
     if context.personalization:
         out.append(("personalization", context.personalization))
-    for name, build in _SECTIONS:
-        text = build(context)
-        if text:
-            out.append((name, text))
+    if stamp := temporal_prompt(context):
+        out.append(("temporal", stamp))
     return out
 
 
@@ -86,10 +99,13 @@ def compose_system_prompt(instructions: str | None, context: PromptContext) -> s
 #: What a background sub-agent task adds to its own instructions. Not the main
 #: agent's whole set: the workspace, the platform verbs (``present_artifact``
 #: is ignored from a sub-agent) and memory are the main agent's; a task gets
-#: how to cite what it searched (its result keeps the markers, so the
-#: orchestrator can carry them into its answer), how to work with the shared
-#: files and how to narrate for its task panel.
+#: the same working method and precedence as the main agent, in its sub-agent
+#: wording (its goal is its brief, it cannot ask the user), how to cite what it
+#: searched (its result keeps the markers, so the orchestrator can carry them
+#: into its answer), how to work with the shared files and how to narrate for
+#: its task panel.
 _TASK_SECTIONS = (
+    ("method", method_prompt),
     ("citations", citations_prompt),
     ("efficiency", efficiency_prompt),
     ("progress", progress_prompt),

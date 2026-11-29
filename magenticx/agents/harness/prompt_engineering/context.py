@@ -50,14 +50,21 @@ class PromptContext:
     #: The canvas comment tools are attached (plan 44 v2): the conversation
     #: has a canvas document and the run is not a background task.
     has_canvas_comments: bool = False
-    #: The user follows this agent's work live in a conversation, so it should
-    #: narrate between tool calls (``progress_prompt``). Off for a background
-    #: task's run, whose text is its parent's input, not the user's chat.
+    #: The working method is stated (``method_prompt``): how to approach a
+    #: task, use tools, check the result and stop, plus the one statement of
+    #: how the prompt's sources rank. On for every deep agent run; an agent
+    #: whose own instructions carry a complete method of their own can switch
+    #: it off in ``DeepAgent.prompt_context()``.
+    working_method: bool = False
+    #: Every deep agent run in a conversation narrates its work between tool
+    #: calls (``progress_prompt``): the user follows it live, in the chat or,
+    #: for a background task, in its task panel.
     narrate_progress: bool = False
-    #: The run is a background sub-agent task: it narrates too, but its text is
-    #: shown in its task panel (the drill-down) and its last message is the
-    #: result handed back to its parent, so it gets the sub-agent wording.
-    narrate_as_subagent: bool = False
+    #: The run is a background sub-agent task. Its goal is the brief it was
+    #: given, it cannot ask the user, its text is shown in its task panel and
+    #: its last message is the result handed back to its parent, so the method
+    #: and the narration sections use their sub-agent wording.
+    is_subagent: bool = False
     #: The user can send messages while this run works and the run reads them
     #: at its next step (``harness.middlewares.steering``), so how to treat
     #: one is worth explaining (``steering_prompt``).

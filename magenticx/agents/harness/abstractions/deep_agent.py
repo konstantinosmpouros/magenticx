@@ -6,10 +6,6 @@ from abc import abstractmethod, ABC
 
 from deepagents import ProviderProfile, create_deep_agent, register_provider_profile
 from deepagents.backends import CompositeBackend
-# Private and deprecated (removed in deepagents 0.9): the base prompt 0.6.x
-# appended to every main agent's system prompt. 0.7 dropped it; we keep
-# appending it so the model's instructions do not change with the upgrade.
-from deepagents.graph import _LEGACY_BASE_AGENT_PROMPT
 from deepagents.middleware.filesystem import FilesystemMiddleware
 from langchain.agents.middleware import TodoListMiddleware
 from langgraph.checkpoint.memory import MemorySaver
@@ -648,7 +644,10 @@ class DeepAgent(BaseAgent, ABC):
             # user talks to in the chat, a background task in its drill-down
             # (whose last message is still the result for its parent).
             narrate_progress=bool(ctx.get("conversation_id")),
-            narrate_as_subagent=self.async_task_id is not None,
+            is_subagent=self.async_task_id is not None,
+            # Every deep agent, main or task, works by the same method; its
+            # clauses follow the other flags here, so it names only what exists.
+            working_method=True,
             # The same gate as the tool's builder (a user, a conversation, an
             # interactive run): the rule never describes a tool the run lacks.
             has_ask_user=(
@@ -818,8 +817,11 @@ class DeepAgent(BaseAgent, ABC):
             model=model,
             name=self.name,
             tools=resolved_tools,
-            # Exactly what deepagents 0.6.x assembled: ours, then its base prompt.
-            system_prompt=f"{system_prompt}\n\n{_LEGACY_BASE_AGENT_PROMPT}",
+            # Ours alone. deepagents 0.6.x appended its base prompt here, and the
+            # build kept it through 0.7; the working method (``method_prompt``)
+            # now owns what it said, and it contradicted the narration section
+            # ("don't say 'I'll now do X'") and repeated the ask and progress rules.
+            system_prompt=system_prompt,
             subagents=None,
             interrupt_on=interrupt_on,
             middleware=stack,
@@ -996,9 +998,9 @@ class DeepAgent(BaseAgent, ABC):
         if children:
             stack.append(self._task_middleware(children, parent_path=node.path, launch_token=self._launch_token()))
             system_prompt = delegating_subagent_prompt(system_prompt)
-        # The task's own platform sections: how to work with the shared files
-        # and how to narrate for its task panel (its last message stays the
-        # result handed back to its parent).
+        # The task's own platform sections: the working method in its sub-agent
+        # wording, how to work with the shared files and how to narrate for its
+        # task panel (its last message stays the result handed back to its parent).
         prompt_context = self.prompt_context(has_subagents=bool(children), tools=node_tools)
         system_prompt = compose_task_prompt(system_prompt, prompt_context)
         stack = self._run_middleware(ensure_planning_and_filesystem(stack, backend, permissions))

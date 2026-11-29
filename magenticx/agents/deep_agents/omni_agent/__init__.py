@@ -112,23 +112,28 @@ class OmniAgent(DeepAgent):
             general_purpose["skills"] = list(self.skills_paths)
         return [
             general_purpose,
+            # No `tools` key: the researcher inherits the tools Omni's run has
+            # (its search and MCP tools among them). An explicit `tools=[]`
+            # meant "no tools", so the sub-agent described as the one that looks
+            # things up had nothing to look them up with.
             SubAgent(
                 model=omni.researcher_model,
                 name="researcher",
                 description=(
-                    "Deep-dives a topic, looks up facts, gathers and verifies "
-                    "sources. Returns structured findings ready to act on."
+                    "Finds and checks facts across several sources and returns "
+                    "the findings with their sources and what is still open."
                 ),
                 system_prompt=RESEARCHER_SYSTEM_PROMPT,
-                tools=[],
                 **{SUBAGENTS_KEY: _helpers()},
             ),
+            # The writer works from the brief and the shared files alone, so it
+            # keeps the file tools every node gets and nothing else.
             SubAgent(
                 model=omni.writer_model,
                 name="writer",
                 description=(
-                    "Formats, polishes, and produces structured written output. "
-                    "Saves the final document to the store and returns the filename."
+                    "Turns a brief and findings into a finished document in "
+                    "/conversation/output/ and returns its path."
                 ),
                 system_prompt=WRITER_SYSTEM_PROMPT,
                 tools=[],
