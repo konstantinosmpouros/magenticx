@@ -71,7 +71,7 @@ export function ActionButton({
           onClick={onClick}
           disabled={disabled}
           className={cn(
-            "grid h-8 w-8 place-items-center rounded-full text-muted-foreground transition-[background-color,color,transform] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:pointer-events-none disabled:opacity-50",
+            "grid h-8 w-8 place-items-center rounded-full text-muted-foreground transition-[background-color,color,transform] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:pointer-events-none disabled:opacity-50 [@media(pointer:coarse)]:size-11",
             danger
               ? "supports-[hover:hover]:hover:bg-destructive/10 supports-[hover:hover]:hover:text-destructive"
               : "supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))] supports-[hover:hover]:hover:text-foreground",

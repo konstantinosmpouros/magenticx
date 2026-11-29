@@ -31,7 +31,7 @@ const entriesOf = (value: Record<string, unknown> | unknown[]): Array<readonly [
 const ROW = "min-h-[1.75rem] [@media(pointer:coarse)]:min-h-[2.75rem]";
 /** The quiet text button (Show more, Show 20 more). */
 const TEXT_BUTTON =
-  "inline-flex items-center rounded-md px-1.5 text-[11.5px] font-medium text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 supports-[hover:hover]:hover:bg-primary/10";
+  "inline-flex items-center rounded-md px-1.5 text-xs font-medium text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 supports-[hover:hover]:hover:bg-primary/10";
 
 function LongText({ text }: { text: string }) {
   const [open, setOpen] = React.useState(false);
@@ -40,7 +40,7 @@ function LongText({ text }: { text: string }) {
     <span className="block min-w-0">
       <span
         className={cn(
-          "block whitespace-pre-wrap break-words text-[12.5px] leading-5 text-foreground [overflow-wrap:anywhere]",
+          "block whitespace-pre-wrap break-words text-[13px] leading-5 text-foreground [overflow-wrap:anywhere]",
           long && !open && "line-clamp-4",
         )}
       >
@@ -63,7 +63,7 @@ function LongText({ text }: { text: string }) {
 /** One plain value, by its type. */
 export function TreeLeaf({ value }: { value: unknown }) {
   if (value === null || value === undefined) {
-    return <span className="font-mono text-[12px] italic leading-5 text-muted-foreground/80">null</span>;
+    return <span className="font-mono text-xs italic leading-5 text-muted-foreground/80">null</span>;
   }
   if (typeof value === "boolean") {
     const Icon = value ? Check : X;
@@ -80,13 +80,13 @@ export function TreeLeaf({ value }: { value: unknown }) {
     );
   }
   if (typeof value === "number") {
-    return <span className="font-mono text-[12px] leading-5 tabular-nums text-primary">{formatNumber(value)}</span>;
+    return <span className="font-mono text-xs leading-5 tabular-nums text-primary">{formatNumber(value)}</span>;
   }
   if (typeof value === "string") {
-    if (!value) return <span className="font-mono text-[12px] leading-5 text-muted-foreground/80">&quot;&quot;</span>;
+    if (!value) return <span className="font-mono text-xs leading-5 text-muted-foreground/80">&quot;&quot;</span>;
     if (isHttpUrl(value)) {
       return (
-        <span className="block truncate text-[12.5px] leading-5 text-foreground" title={value}>
+        <span className="block truncate text-[13px] leading-5 text-foreground" title={value}>
           {value}
         </span>
       );
@@ -96,17 +96,17 @@ export function TreeLeaf({ value }: { value: unknown }) {
   if (isBranch(value)) {
     // Only an empty object / list reaches here.
     return (
-      <span className="font-mono text-[12px] leading-5 text-muted-foreground/80">{Array.isArray(value) ? "[]" : "{}"}</span>
+      <span className="font-mono text-xs leading-5 text-muted-foreground/80">{Array.isArray(value) ? "[]" : "{}"}</span>
     );
   }
-  return <span className="text-[12.5px] text-foreground">{String(value)}</span>;
+  return <span className="text-[13px] text-foreground">{String(value)}</span>;
 }
 
 function Key({ name, index }: { name: string; index: boolean }) {
   return (
     <span
       className={cn(
-        "min-w-0 flex-shrink-0 truncate font-mono text-[12px] leading-5",
+        "min-w-0 flex-shrink-0 truncate font-mono text-xs leading-5",
         // A list's index is short: a narrow column, so the items keep the width.
         index ? "min-w-[1.25rem] basis-auto text-muted-foreground/70" : "max-w-[10rem] basis-[36%] text-muted-foreground",
       )}
@@ -185,7 +185,7 @@ function TreeRow({
     return (
       <li
         className={cn(
-          "flex min-h-[1.75rem] min-w-0 items-start gap-3 rounded-md py-1 pr-1.5 text-[12.5px] leading-5",
+          "flex min-h-[1.75rem] min-w-0 items-start gap-3 rounded-md py-1 pr-1.5 text-[13px] leading-5",
           gutter ? "pl-[1.625rem]" : "pl-1.5",
         )}
       >
@@ -220,7 +220,7 @@ function TreeRow({
         />
         <span className="flex min-w-0 flex-1 items-center gap-3">
           <Key name={name} index={index} />
-          <span className="min-w-0 truncate font-mono text-[11.5px] leading-5 text-muted-foreground/70">
+          <span className="min-w-0 truncate font-mono text-xs leading-5 text-muted-foreground/70">
             {branchPreview(value as object)}
           </span>
         </span>

@@ -85,9 +85,9 @@ function PaletteItem({ entry, onAdd }: { entry: WorkflowNodeKindInfo; onAdd: (ki
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[13px] font-medium leading-5 text-foreground">{entry.label}</span>
               {unavailable ? (
-                <span className="block truncate text-[11.5px] font-medium leading-4 text-muted-foreground">Unavailable</span>
+                <span className="block truncate text-xs font-medium leading-4 text-muted-foreground">Unavailable</span>
               ) : entry.description ? (
-                <span className="block truncate text-[11.5px] leading-4 text-muted-foreground">
+                <span className="block truncate text-xs leading-4 text-muted-foreground">
                   {kindBlurb(entry.kind, entry.description)}
                 </span>
               ) : null}
@@ -207,7 +207,7 @@ export function NodePalette({
                 searchRef.current?.focus();
               }}
               aria-label="Clear the search"
-              className={cn(ICON_BUTTON, "absolute right-1 top-1/2 h-7 w-7 -translate-y-1/2")}
+              className={cn(ICON_BUTTON, "absolute right-1 top-1/2 h-7 w-7 -translate-y-1/2 [@media(pointer:coarse)]:size-7 after:absolute after:-inset-2 after:content-['']")}
             >
               <X className="h-3.5 w-3.5" aria-hidden />
             </button>
@@ -245,7 +245,7 @@ export function NodePalette({
                     aria-controls={itemsId}
                     aria-label={`${group.label}, ${group.items.length} step${group.items.length === 1 ? "" : "s"}`}
                     title={searching ? undefined : open ? `Fold ${group.label}` : `Show ${group.label}`}
-                    className="group/heading flex h-[30px] w-full items-center gap-1.5 rounded-lg px-2 pt-3 pb-1.5 text-left outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/50 disabled:cursor-default"
+                    className="group/heading flex h-[30px] w-full items-center gap-1.5 rounded-lg px-2 pt-3 pb-1.5 text-left outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/50 disabled:cursor-default [@media(pointer:coarse)]:min-h-11"
                   >
                     <ChevronDown
                       className={cn(

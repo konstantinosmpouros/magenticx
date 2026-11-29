@@ -19,7 +19,7 @@ export function RawJson({ value }: { value: unknown }) {
       <CodeBlock
         code={code}
         language="json"
-        className="rounded-none border-0 [&_code]:text-[12px] [&_code]:leading-5 [&_pre]:whitespace-pre-wrap [&_pre]:break-words [&_pre]:p-3 [&_pre]:text-[12px]"
+        className="rounded-none border-0 [&_code]:text-xs [&_code]:leading-5 [&_pre]:whitespace-pre-wrap [&_pre]:break-words [&_pre]:p-3 [&_pre]:text-xs"
       />
     </div>
   );
@@ -28,7 +28,7 @@ export function RawJson({ value }: { value: unknown }) {
 /** The small uppercase heading every block in the details panel uses. */
 export function PanelHeading({ children }: { children: React.ReactNode }) {
   return (
-    <h4 className="min-w-0 truncate text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+    <h4 className="min-w-0 truncate text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
       {children}
     </h4>
   );

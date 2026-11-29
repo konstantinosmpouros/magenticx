@@ -36,7 +36,7 @@ import { ValueTree } from "./ValueTree";
 
 const CARD = "min-w-0 rounded-xl border border-border/60 bg-card/40";
 const META = "flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs tabular-nums text-muted-foreground";
-const PILL = "inline-flex flex-shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11.5px] font-semibold";
+const PILL = "inline-flex flex-shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold";
 
 function Dot() {
   return (
@@ -85,10 +85,10 @@ function HttpSummary({ output, input }: { output: Record<string, unknown>; input
               {status.text ? <span className="font-medium">{status.text}</span> : null}
             </span>
           ) : null}
-          <span className="flex-shrink-0 rounded-md bg-muted px-1.5 py-0.5 font-mono text-[10.5px] font-semibold tracking-wide text-foreground/80">
+          <span className="flex-shrink-0 rounded-md bg-muted px-1.5 py-0.5 font-mono text-[11px] font-semibold tracking-wide text-foreground/80">
             {method}
           </span>
-          <span className="min-w-0 flex-1 truncate font-mono text-[12px]" title={url}>
+          <span className="min-w-0 flex-1 truncate font-mono text-xs" title={url}>
             <span className="text-foreground">{host}</span>
             <span className="text-muted-foreground">{rest}</span>
           </span>
@@ -155,7 +155,7 @@ function Stream({ title, text, tone }: { title: string; text: string; tone?: "er
     >
       <pre
         className={cn(
-          "slim-scrollbar max-h-72 min-w-0 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-muted/50 px-3 py-2.5 font-mono text-[12px] leading-5 [overflow-wrap:anywhere]",
+          "slim-scrollbar max-h-72 min-w-0 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-muted/50 px-3 py-2.5 font-mono text-xs leading-5 [overflow-wrap:anywhere]",
           tone === "error" ? "text-destructive" : "text-foreground",
         )}
       >
@@ -219,7 +219,7 @@ function FactCard({
       </span>
       <div className="min-w-0 flex-1">
         <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">{label}</p>
-        <div className="mt-0.5 min-w-0 text-[13.5px] font-semibold text-foreground">{children}</div>
+        <div className="mt-0.5 min-w-0 text-sm font-semibold text-foreground">{children}</div>
       </div>
     </div>
   );
@@ -227,7 +227,7 @@ function FactCard({
 
 function BranchName({ name }: { name: string }) {
   return (
-    <span className="inline-flex max-w-full items-center rounded-md bg-primary/[0.1] px-1.5 py-0.5 font-mono text-[12.5px] text-primary">
+    <span className="inline-flex max-w-full items-center rounded-md bg-primary/[0.1] px-1.5 py-0.5 font-mono text-xs text-primary">
       <span className="truncate">{name}</span>
     </span>
   );
@@ -278,7 +278,7 @@ export function StepSummary({ kind, execution }: { kind: string; execution: Work
             {approved ? "Approved" : decision ? "Rejected" : "No decision"}
           </span>
           {comment ? (
-            <p className="whitespace-pre-wrap break-words text-[12.5px] leading-5 text-foreground [overflow-wrap:anywhere]">
+            <p className="whitespace-pre-wrap break-words text-[13px] leading-5 text-foreground [overflow-wrap:anywhere]">
               {comment}
             </p>
           ) : null}
@@ -299,7 +299,7 @@ export function StepSummary({ kind, execution }: { kind: string; execution: Work
         <section aria-label="Variables written" className="min-w-0">
           <div className="mb-2 flex min-h-[1.75rem] items-center gap-2">
             <PanelHeading>Variables written</PanelHeading>
-            <span className="rounded-full bg-muted px-1.5 text-[10.5px] tabular-nums text-muted-foreground">{count}</span>
+            <span className="rounded-full bg-muted px-1.5 text-[11px] tabular-nums text-muted-foreground">{count}</span>
           </div>
           <div className={cn(CARD, "p-1.5")}>
             <ValueTree value={output} label="Variables written" />

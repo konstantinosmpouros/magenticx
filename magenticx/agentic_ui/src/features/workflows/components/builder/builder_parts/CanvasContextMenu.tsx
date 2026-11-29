@@ -124,7 +124,7 @@ export function CanvasContextMenu({
       >
         {menu?.target.type === "node" ? (
           <>
-            <DropdownMenuLabel className="truncate px-2.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+            <DropdownMenuLabel className="truncate px-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
               {menu.target.label}
             </DropdownMenuLabel>
             <MenuRow icon={Pencil} label="Edit step" hint="Open its settings" shortcut="Enter" onSelect={run(() => actions.editNode((menu.target as { id: string }).id))} />

@@ -126,7 +126,7 @@ export function UsageConversations({
                   key={row.id}
                   type="button"
                   onClick={() => onOpenConversation(row.id, row.title)}
-                  className="group flex w-full min-w-0 items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none"
+                  className="group flex w-full min-w-0 items-center gap-3 px-5 py-3 text-left transition-colors hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/60"
                 >
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-background/70 text-muted-foreground">
                     <Icon className="h-4 w-4" aria-hidden />
@@ -152,7 +152,7 @@ export function UsageConversations({
               );
             })}
             {list.privateTotals ? (
-              <div className="flex items-center gap-3 px-4 py-3" aria-label="Private chats, not listed">
+              <div className="flex items-center gap-3 px-5 py-3" aria-label="Private chats, not listed">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-background/70 text-muted-foreground">
                   <Lock className="h-4 w-4" aria-hidden />
                 </span>

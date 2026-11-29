@@ -41,7 +41,7 @@ import { CanvasOtherCommentsButton } from "./CanvasCommentMarkers";
 import { CanvasHint } from "./CanvasHint";
 
 const pill =
-  "flex h-8 items-center gap-1.5 rounded-lg px-2 text-[13px] font-medium text-muted-foreground [@media(pointer:coarse)]:h-10";
+  "flex h-8 items-center gap-1.5 rounded-lg px-2 text-[13px] font-medium text-muted-foreground [@media(pointer:coarse)]:h-11";
 
 const MODES: { mode: CanvasMode; label: string; hint: string; Icon: IconType }[] = [
   {
@@ -98,7 +98,7 @@ export function CanvasDocBar({
             onClick={onToggleOutline}
             className={cn(
               pill,
-              "w-8 justify-center px-0 transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:w-10",
+              "w-8 justify-center px-0 transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:w-11",
               outlineOpen && "bg-muted text-foreground",
             )}
           >
@@ -114,7 +114,7 @@ export function CanvasDocBar({
           onClick={onToggleFind}
           className={cn(
             pill,
-            "w-8 justify-center px-0 transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:w-10",
+            "w-8 justify-center px-0 transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:w-11",
             findOpen && "bg-muted text-foreground",
           )}
         >
@@ -173,7 +173,7 @@ export function CanvasDocBar({
 
 const historyButton = cn(
   pill,
-  "w-8 justify-center px-0 transition-colors duration-150 [touch-action:manipulation] hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-35 [@media(pointer:coarse)]:w-10",
+  "w-8 justify-center px-0 transition-colors duration-150 [touch-action:manipulation] hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-35 [@media(pointer:coarse)]:w-11",
 );
 
 /** Undo / redo of the editor's history (Ctrl/Cmd+Z and redo also work from the keyboard). */

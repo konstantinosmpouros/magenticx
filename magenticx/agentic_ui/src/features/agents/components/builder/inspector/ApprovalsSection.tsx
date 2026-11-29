@@ -57,7 +57,7 @@ export function ApprovalsSection({
             type="button"
             onClick={onRetry}
             disabled={retrying}
-            className="inline-flex flex-shrink-0 items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:opacity-60"
+            className="inline-flex flex-shrink-0 items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:opacity-60 [@media(pointer:coarse)]:min-h-11"
           >
             {retrying ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
@@ -122,19 +122,19 @@ function ApprovalChange({ row, onChange }: { row: ApprovalRow; onChange: (value:
   return (
     <div className="mt-1.5 flex items-center justify-between gap-3">
       {risk ? (
-        <p className="flex items-start gap-1.5 text-[11.5px] leading-snug text-[hsl(var(--warning))]" role="note">
+        <p className="flex items-start gap-1.5 text-xs leading-snug text-[hsl(var(--warning))]" role="note">
           <AlertTriangle className="mt-px h-3.5 w-3.5 flex-shrink-0" aria-hidden />
           {risk}
         </p>
       ) : (
-        <p className="text-[11.5px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           Changed · default: {row.defaultValue ? "asks first" : "follows the mode"}
         </p>
       )}
       <button
         type="button"
         onClick={() => onChange(row.defaultValue)}
-        className="inline-flex flex-shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+        className="inline-flex flex-shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 [@media(pointer:coarse)]:min-h-11"
       >
         <RotateCcw className="h-3 w-3" aria-hidden /> Default
       </button>

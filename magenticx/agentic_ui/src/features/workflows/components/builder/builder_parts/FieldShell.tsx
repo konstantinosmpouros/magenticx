@@ -34,7 +34,7 @@ export function FieldIssues({ issues, id }: { issues: readonly WorkflowBuilderIs
               error ? "text-destructive" : "text-[hsl(var(--warning))]",
             )}
           >
-            <Icon className="mt-[1px] h-3.5 w-3.5 flex-shrink-0" aria-hidden />
+            <Icon className="mt-px h-3.5 w-3.5 flex-shrink-0" aria-hidden />
             <span>{item.message}</span>
           </li>
         );
@@ -98,7 +98,7 @@ export function Field({
                 aria-controls={hintId}
                 aria-label={typeof label === "string" && label ? `About ${label}` : "About this setting"}
                 className={cn(
-                  "relative flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground/60 transition-colors after:absolute after:-inset-2.5 after:content-[''] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
+                  "relative flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground/60 transition-colors after:absolute after:-inset-3 after:content-[''] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
                   showHint && "text-primary",
                 )}
               >
@@ -180,7 +180,7 @@ export function Toggle({
       aria-label={label}
       onClick={() => onChange(!checked)}
       className={cn(
-        "relative inline-flex h-5 w-9 flex-shrink-0 items-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
+        "relative inline-flex h-5 w-9 flex-shrink-0 items-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 after:absolute after:-inset-x-1 after:-inset-y-3 after:content-['']",
         checked ? "border-primary bg-primary" : "border-border bg-muted",
       )}
     >

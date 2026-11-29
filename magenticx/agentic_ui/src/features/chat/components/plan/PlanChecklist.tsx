@@ -150,7 +150,7 @@ export function PlanChecklist({ steps, label, className }: PlanChecklistProps) {
                   />
                   <p
                     className={cn(
-                      "relative min-w-0 flex-1 text-[13.5px] leading-5 transition-colors duration-500 ease-out",
+                      "relative min-w-0 flex-1 text-[13px] leading-5 transition-colors duration-500 ease-out",
                       step.state === "done"
                         ? "text-muted-foreground"
                         : step.state === "pending"

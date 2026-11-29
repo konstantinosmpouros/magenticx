@@ -146,7 +146,7 @@ function CompactRow({ compaction }: { compaction: ContextCompactionControl }) {
         <p className="text-sm font-medium text-foreground">Compact the conversation</p>
         <p className="text-xs text-muted-foreground">
           {reason ?? "Summarise the older turns to free room."} Or type{" "}
-          <code className="rounded bg-muted px-1 py-0.5 font-mono text-[0.68rem]">/compact</code>.
+          <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11px]">/compact</code>.
         </p>
       </div>
       <Button
@@ -242,7 +242,7 @@ export function ContextMeter({
               {known ? (
                 <span
                   className={cn(
-                    "text-[0.6rem] font-semibold leading-none tabular-nums",
+                    "text-[10px] font-semibold leading-none tabular-nums",
                     LEVEL_TEXT[level],
                   )}
                 >
@@ -265,7 +265,7 @@ export function ContextMeter({
             <div className="flex items-center gap-2 pr-8">
               <DialogTitle className="text-base">Context window</DialogTitle>
               {context.model ? (
-                <span className="truncate rounded-md bg-muted px-1.5 py-0.5 font-mono text-[0.68rem] text-muted-foreground">
+                <span className="truncate rounded-md bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
                   {context.model}
                 </span>
               ) : null}

@@ -263,7 +263,7 @@ export default function ChatHeader({
                         onMouseDown={(e) => e.preventDefault()}
                         aria-pressed="false"
                         aria-label="Private chat"
-                        className={`inline-flex h-10 w-10 items-center justify-center rounded-xl text-muted-foreground hover:text-foreground transition-smooth ${INTERACTIVE_SURFACE} focus-visible:outline-none`}
+                        className={`inline-flex h-10 w-10 items-center justify-center rounded-xl text-muted-foreground hover:text-foreground transition-smooth ${INTERACTIVE_SURFACE} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60`}
                       >
                         <IncognitoIcon />
                       </button>
@@ -285,7 +285,7 @@ export default function ChatHeader({
                       type="button"
                       onClick={onNewChat}
                       onMouseDown={(e) => e.preventDefault()}
-                      className={`md:hidden inline-flex items-center justify-center rounded-xl h-10 w-10 text-foreground transition-smooth ${INTERACTIVE_SURFACE} focus-visible:outline-none`}
+                      className={`md:hidden inline-flex items-center justify-center rounded-xl h-10 w-10 text-foreground transition-smooth ${INTERACTIVE_SURFACE} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60`}
                       aria-label="New chat"
                     >
                       <NewChatIcon />
@@ -304,7 +304,7 @@ export default function ChatHeader({
                       onClick={onShareConversation}
                       onMouseDown={(e) => e.preventDefault()}
                       disabled={!canShareConversation || isStreaming}
-                      className={`inline-flex items-center justify-center gap-2 rounded-xl h-10 w-10 md:w-auto md:px-3 text-foreground transition-smooth ${INTERACTIVE_SURFACE} focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40`}
+                      className={`inline-flex items-center justify-center gap-2 rounded-xl h-10 w-10 md:w-auto md:px-3 text-foreground transition-smooth ${INTERACTIVE_SURFACE} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:pointer-events-none disabled:opacity-40`}
                       aria-label="Share full conversation"
                     >
                       <HiOutlineUpload className="h-5 w-5" aria-hidden="true" />
@@ -326,7 +326,7 @@ export default function ChatHeader({
                       type="button"
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => moreMenuPulse.start(TAP_PULSE, TAP_PULSE_TRANSITION)}
-                      className={`inline-flex items-center justify-center rounded-xl h-10 w-10 text-foreground transition-smooth ${INTERACTIVE_SURFACE} focus-visible:outline-none`}
+                      className={`inline-flex items-center justify-center rounded-xl h-10 w-10 text-foreground transition-smooth ${INTERACTIVE_SURFACE} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60`}
                       aria-label="Conversation actions"
                     >
                       <motion.span animate={moreMenuPulse} className="inline-flex">

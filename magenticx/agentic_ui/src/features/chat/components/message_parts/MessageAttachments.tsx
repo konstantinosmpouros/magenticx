@@ -202,7 +202,7 @@ export function MessageAttachments({
                           <button
                             type="button"
                             aria-label={`Preview ${fileItem.fileName}`}
-                            className="rounded-full border border-border/50 bg-background/95 p-2 text-primary shadow-md transition-all hover:scale-105 hover:bg-background"
+                            className="rounded-full border border-border/50 bg-background/95 p-2 text-primary shadow-md transition-all hover:scale-105 hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
                             onClick={(event) => {
                               event.stopPropagation();
                               onPreviewAttachment(fileItem.attachment, message);
@@ -214,7 +214,7 @@ export function MessageAttachments({
                         <button
                           type="button"
                           aria-label={`Download ${fileItem.fileName}`}
-                          className="rounded-full border border-border/50 bg-background/95 p-2 text-foreground shadow-md transition-all hover:scale-105 hover:bg-background"
+                          className="rounded-full border border-border/50 bg-background/95 p-2 text-foreground shadow-md transition-all hover:scale-105 hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
                           onClick={(event) => {
                             event.stopPropagation();
                             onDownloadAttachment(fileItem.attachment, message);

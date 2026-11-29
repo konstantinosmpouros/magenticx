@@ -95,13 +95,13 @@ function ShareConversationCard({
         <X size={18} />
       </Button>
 
-      <div className="px-5 pt-6 md:px-7 md:pt-7">
+      <div className="px-6 pt-6 md:px-7 md:pt-7">
         <div className="flex items-start gap-4 border-b border-white/10 pb-5 pr-12">
           <div className="mt-1 hidden h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/[0.12] bg-white/[0.06] text-white/80 sm:flex">
             <Link2 className="h-5 w-5" />
           </div>
           <div className="min-w-0">
-            <div className="mb-2 flex items-center gap-2 text-[0.68rem] font-semibold uppercase tracking-[0.2em] text-white/45">
+            <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-white/45">
               <LockKeyhole className="h-3.5 w-3.5" />
               <span>Share link</span>
             </div>
@@ -112,7 +112,7 @@ function ShareConversationCard({
         </div>
       </div>
 
-      <div className="px-5 py-5 md:px-7">
+      <div className="px-6 py-5 md:px-7">
         {!forceFullConversation && (
           <div className="mb-4 grid grid-cols-3 gap-1 rounded-2xl border border-white/[0.12] bg-white/[0.045] p-1.5 text-xs font-semibold text-white/62 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] sm:text-sm">
             {modeOptions.map((option) => (
@@ -121,7 +121,7 @@ function ShareConversationCard({
                 type="button"
                 disabled={creating}
                 onClick={() => shareMode !== option.value && onShareModeChange(option.value)}
-                className={`h-10 rounded-xl px-2 transition disabled:pointer-events-none disabled:opacity-50 ${
+                className={`h-10 max-md:h-11 rounded-xl px-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35 disabled:pointer-events-none disabled:opacity-50 ${
                   shareMode === option.value
                     ? "bg-white text-black shadow-[0_8px_24px_rgba(0,0,0,0.28)]"
                     : "hover:bg-white/[0.08] hover:text-white"
@@ -136,7 +136,7 @@ function ShareConversationCard({
         <div className="mb-4 rounded-2xl border border-white/[0.12] bg-white/[0.045] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
             <div className="min-w-0 flex-1">
-              <div className="mb-2 flex items-center gap-2 text-[0.68rem] font-semibold uppercase tracking-[0.2em] text-white/48">
+              <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-white/48">
                 <CalendarDays className="h-3.5 w-3.5" />
                 <span>Expiration</span>
               </div>
@@ -145,7 +145,7 @@ function ShareConversationCard({
                   type="button"
                   disabled={creating}
                   onClick={() => setExpiryInDays(30)}
-                  className="h-9 rounded-lg px-3 transition hover:bg-white/[0.08] hover:text-white disabled:pointer-events-none disabled:opacity-50"
+                  className="h-9 max-md:h-11 rounded-lg px-3 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35 hover:bg-white/[0.08] hover:text-white disabled:pointer-events-none disabled:opacity-50"
                 >
                   1 month
                 </button>
@@ -153,14 +153,14 @@ function ShareConversationCard({
                   type="button"
                   disabled={creating}
                   onClick={() => setExpiryInDays(7)}
-                  className="h-9 rounded-lg px-3 transition hover:bg-white/[0.08] hover:text-white disabled:pointer-events-none disabled:opacity-50"
+                  className="h-9 max-md:h-11 rounded-lg px-3 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35 hover:bg-white/[0.08] hover:text-white disabled:pointer-events-none disabled:opacity-50"
                 >
                   7 days
                 </button>
               </div>
             </div>
             <label className="block sm:w-[10rem]">
-              <span className="mb-2 block text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-white/40">
+              <span className="mb-2 block text-[11px] font-semibold uppercase tracking-[0.18em] text-white/40">
                 Date
               </span>
               <input
@@ -173,14 +173,14 @@ function ShareConversationCard({
                   if (!value) return;
                   onExpiresAtChange(new Date(`${value}T23:59:59`));
                 }}
-                className="h-11 w-full rounded-xl border border-white/[0.13] bg-black/24 px-3 text-sm font-medium text-white outline-none transition [color-scheme:dark] hover:border-white/25 focus:border-white/40 disabled:opacity-50"
+                className="h-11 w-full rounded-xl border border-white/[0.13] bg-black/24 px-3 text-sm font-medium text-white outline-none transition [color-scheme:dark] hover:border-white/25 focus:border-white/40 focus-visible:ring-2 focus-visible:ring-white/35 disabled:opacity-50"
                 aria-label="Share expiration date"
               />
             </label>
           </div>
         </div>
 
-        <div className="relative min-h-[15.5rem] overflow-hidden rounded-2xl border border-white/[0.12] bg-[#252525] p-5 text-[1rem] leading-7 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.07)] md:min-h-[17rem] md:p-6">
+        <div className="relative min-h-[15.5rem] overflow-hidden rounded-2xl border border-white/[0.12] bg-[#252525] p-5 text-base leading-7 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.07)] md:min-h-[17rem] md:p-6">
           <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-white/15" />
           <div className="max-h-[12.5rem] overflow-hidden text-white/92 [&_[data-streamdown=inline-code]]:bg-white/[0.14] [&_[data-streamdown=inline-code]]:text-inherit [mask-image:linear-gradient(to_bottom,black_78%,transparent_100%)] md:max-h-[14rem]">
             <MessageContent message={message} isEditing={false} />
@@ -188,7 +188,7 @@ function ShareConversationCard({
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-4 px-5 pb-6 md:px-7 md:pb-7">
+      <div className="flex items-center justify-between gap-4 px-6 pb-6 md:px-7 md:pb-7">
         <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"

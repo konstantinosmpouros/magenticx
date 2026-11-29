@@ -59,7 +59,7 @@ function HeaderChoice({
       </SelectTrigger>
       <SelectContent className="rounded-xl border border-border/60 bg-popover text-popover-foreground shadow-lg">
         {(field.options ?? []).map((option) => (
-          <SelectItem key={option} value={option} className="rounded-lg font-mono text-[12px]">
+          <SelectItem key={option} value={option} className="rounded-lg font-mono text-xs">
             {enumLabel(option)}
           </SelectItem>
         ))}
@@ -181,7 +181,7 @@ export function NodeInspector({
           >
             <p
               className={cn(
-                "truncate text-[10.5px] font-semibold uppercase tracking-[0.14em]",
+                "truncate text-[11px] font-semibold uppercase tracking-[0.14em]",
                 sameAsKind && "sr-only",
               )}
               style={{ color: `hsl(${meta.accent})` }}

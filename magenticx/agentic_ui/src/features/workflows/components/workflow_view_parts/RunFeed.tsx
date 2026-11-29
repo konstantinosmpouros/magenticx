@@ -76,9 +76,9 @@ function FeedStep({
         <StepTile kind={row.kind} status={execution.status} />
         <span className="min-w-0 flex-1">
           <span className="flex min-w-0 items-center gap-2">
-            <span className="min-w-0 truncate text-[13.5px] font-medium text-foreground">{row.label}</span>
+            <span className="min-w-0 truncate text-sm font-medium text-foreground">{row.label}</span>
             {row.passes > 1 ? (
-              <span className="flex-shrink-0 rounded bg-muted px-1.5 py-px text-[10.5px] tabular-nums text-muted-foreground">
+              <span className="flex-shrink-0 rounded bg-muted px-1.5 py-px text-[11px] tabular-nums text-muted-foreground">
                 Run {execution.iteration}
               </span>
             ) : null}
@@ -87,7 +87,7 @@ function FeedStep({
           {summary ? (
             <span
               className={cn(
-                "block truncate text-[12px]",
+                "block truncate text-xs",
                 execution.status === "failed" ? "text-destructive" : "text-muted-foreground",
               )}
             >

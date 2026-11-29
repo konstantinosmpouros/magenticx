@@ -135,7 +135,7 @@ export function ToolList({
               onClick={() => setFilter(f.id)}
               aria-pressed={filter === f.id}
               className={cn(
-                "rounded-[0.6rem] px-3 py-1.5 text-xs font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.97]",
+                "rounded-[0.6rem] px-3 py-1.5 text-xs font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.97] [@media(pointer:coarse)]:min-h-11",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
                 filter === f.id ? "bg-muted text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
               )}
@@ -231,7 +231,7 @@ export function ToolList({
                   {/* A heading only where it tells you something: built-in
                       families, or a search spanning sources. */}
                   {q || section.builtin ? (
-                    <p className="mb-1.5 px-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                    <p className="mb-1.5 px-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                       {section.id}
                     </p>
                   ) : null}
@@ -263,7 +263,7 @@ function PluginsLink({ href, className }: { href: string; className?: string }) 
     <Link
       to={href}
       className={cn(
-        "inline-flex min-h-8 items-center gap-1.5 rounded-lg px-1 text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+        "inline-flex min-h-8 items-center gap-1.5 rounded-lg px-1 text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 [@media(pointer:coarse)]:min-h-11",
         className,
       )}
     >
@@ -319,7 +319,7 @@ function BulkButton({ disabled, onClick, children }: { disabled: boolean; onClic
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className="h-8 rounded-full border border-border/70 px-3 text-xs font-medium text-foreground transition-[background-color,opacity,transform] duration-150 hover:bg-[hsl(var(--hover-surface))] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:pointer-events-none disabled:opacity-45"
+      className="h-8 rounded-full border border-border/70 px-3 text-xs font-medium text-foreground transition-[background-color,opacity,transform] duration-150 hover:bg-[hsl(var(--hover-surface))] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:pointer-events-none disabled:opacity-45 [@media(pointer:coarse)]:min-h-11"
     >
       {children}
     </button>

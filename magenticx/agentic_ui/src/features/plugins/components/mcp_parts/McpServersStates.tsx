@@ -33,7 +33,7 @@ export function McpServersSkeleton() {
 export function McpServersUnavailable({ onRetry }: { onRetry: () => void }) {
   return (
     <div role="status">
-      <SoftPanel className="flex items-start gap-3 px-4 py-4 max-[480px]:flex-wrap">
+      <SoftPanel className="flex items-start gap-3 px-4 py-3 max-[480px]:flex-wrap">
         <CloudOff className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium text-foreground">
@@ -49,7 +49,7 @@ export function McpServersUnavailable({ onRetry }: { onRetry: () => void }) {
           size="sm"
           variant="outline"
           onClick={onRetry}
-          className="h-8 shrink-0 gap-1.5 px-3 text-xs"
+          className="h-8 shrink-0 gap-1.5 px-3 text-xs [@media(pointer:coarse)]:min-h-11"
         >
           <RotateCw className="h-3.5 w-3.5" aria-hidden />
           Check again
@@ -69,7 +69,7 @@ export function McpServersError({ message, onRetry }: { message: string; onRetry
         size="sm"
         variant="outline"
         onClick={onRetry}
-        className="h-8 gap-1.5 px-3 text-xs"
+        className="h-8 gap-1.5 px-3 text-xs [@media(pointer:coarse)]:min-h-11"
       >
         <RotateCw className="h-3.5 w-3.5" aria-hidden />
         Try again
@@ -95,7 +95,7 @@ export function McpServersEmpty({ onBrowseSkills }: { onBrowseSkills: () => void
         size="sm"
         variant="outline"
         onClick={onBrowseSkills}
-        className="mt-4 h-8 px-3 text-xs"
+        className="mt-4 h-8 px-3 text-xs [@media(pointer:coarse)]:min-h-11"
       >
         Browse skills
       </Button>

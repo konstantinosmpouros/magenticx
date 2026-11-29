@@ -330,7 +330,7 @@ export function ToolsSection() {
           <div className="flex flex-col gap-3">
             {chosenGroups.map(([server, keys]) => (
               <div key={server}>
-                <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                   {server}
                 </p>
                 <ul className="flex flex-col gap-1.5">
@@ -350,12 +350,12 @@ export function ToolsSection() {
                             {tool?.toolName ?? key.slice(key.indexOf("/") + 1)}
                           </span>
                           {tool?.description ? (
-                            <span className="block truncate text-[11.5px] text-muted-foreground">
+                            <span className="block truncate text-xs text-muted-foreground">
                               {tool.description}
                             </span>
                           ) : catalogs.loaded && !tool ? (
                             // Kept, not dropped: the gateway may simply be down.
-                            <span className="block truncate text-[11.5px] text-[hsl(var(--warning))]">
+                            <span className="block truncate text-xs text-[hsl(var(--warning))]">
                               Not offered by the gateway right now
                             </span>
                           ) : null}
@@ -455,7 +455,7 @@ export function SkillsSection() {
           keywords: skill.category,
           badge:
             skill.type === "custom" ? (
-              <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-[0.6rem] font-semibold uppercase tracking-wide text-muted-foreground">
+              <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                 custom
               </span>
             ) : undefined,
@@ -510,7 +510,7 @@ export function SkillsSection() {
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[13px] font-medium text-foreground">{name}</span>
                   {skill?.description ? (
-                    <span className="block truncate text-[11.5px] text-muted-foreground">
+                    <span className="block truncate text-xs text-muted-foreground">
                       {skill.description}
                     </span>
                   ) : null}
@@ -705,10 +705,10 @@ export function FilesSection() {
                     type="button"
                     onClick={() => setOpenFile(open ? null : file.path)}
                     aria-expanded={open}
-                    className="flex min-w-0 flex-1 items-center gap-2 text-left focus-visible:outline-none"
+                    className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
                   >
                     <FileText className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" aria-hidden />
-                    <span className="truncate font-mono text-[11.5px] text-foreground">
+                    <span className="truncate font-mono text-xs text-foreground">
                       <span className="text-muted-foreground">{REFERENCE_MOUNT}</span>
                       {file.path}
                     </span>
@@ -730,7 +730,7 @@ export function FilesSection() {
                 </div>
                 {open ? (
                   <textarea
-                    className={cn(INPUT, "min-h-[9rem] resize-y font-mono text-[12px]")}
+                    className={cn(INPUT, "min-h-[9rem] resize-y font-mono text-xs")}
                     value={file.content}
                     onChange={(event) =>
                       dispatch({ type: "update-file", path: file.path, content: event.target.value })

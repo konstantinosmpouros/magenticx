@@ -127,7 +127,7 @@ export function InstructionsEditor({
                 aria-selected={preview === key}
                 onClick={() => setPreview(key)}
                 className={cn(
-                  "inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
+                  "inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 [@media(pointer:coarse)]:min-h-11",
                   preview === key
                     ? "bg-background text-foreground shadow-sm"
                     : "text-muted-foreground hover:text-foreground",
@@ -138,7 +138,7 @@ export function InstructionsEditor({
               </button>
             ))}
           </div>
-          <span className="pr-1 font-mono text-[10.5px] text-muted-foreground">{fileName}</span>
+          <span className="pr-1 font-mono text-[11px] text-muted-foreground">{fileName}</span>
         </div>
         {preview ? (
           <div
@@ -162,7 +162,7 @@ export function InstructionsEditor({
             spellCheck
             aria-invalid={invalid || undefined}
             aria-describedby={describedBy}
-            className="block w-full resize-y bg-transparent px-3.5 py-3 font-mono text-[12.5px] leading-relaxed text-foreground placeholder:text-muted-foreground/70 focus-visible:outline-none"
+            className="block w-full resize-y bg-transparent px-3.5 py-3 font-mono text-xs leading-relaxed text-foreground placeholder:text-muted-foreground/70 focus-visible:outline-none"
           />
         )}
       </div>

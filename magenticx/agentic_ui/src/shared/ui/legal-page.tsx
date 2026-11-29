@@ -100,7 +100,7 @@ export function LegalPage({
             <div className="pointer-events-none absolute -bottom-10 -left-10 h-40 w-40 rounded-full bg-primary/5 blur-2xl" />
             <div className="relative flex flex-wrap items-end justify-between gap-4">
               <div>
-                <p className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-primary">
+                <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-primary">
                   Legal
                 </p>
                 <h2 className="mt-2 text-3xl font-semibold tracking-tight text-foreground">
@@ -113,7 +113,7 @@ export function LegalPage({
               <div className="flex flex-col items-end gap-1 text-right">
                 <span className="text-xs text-muted-foreground">Last updated</span>
                 <span className="text-sm font-semibold text-foreground">{lastUpdated}</span>
-                <span className="mt-1 rounded-full border border-border bg-muted px-2.5 py-0.5 text-[0.65rem] font-semibold text-muted-foreground">
+                <span className="mt-1 rounded-full border border-border bg-muted px-2.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
                   {version}
                 </span>
               </div>
@@ -131,7 +131,7 @@ export function LegalPage({
           {/* Sticky TOC */}
           <aside className="mb-8 lg:mb-0">
             <div className="sticky top-24">
-              <p className="mb-3 text-[0.6rem] font-bold uppercase tracking-[0.2em] text-muted-foreground">
+              <p className="mb-3 text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
                 Contents
               </p>
               <nav className="space-y-0.5">
@@ -141,7 +141,7 @@ export function LegalPage({
                     href={`#${sectionId(i)}`}
                     onClick={(e) => handleTocClick(e, i)}
                     className={cn(
-                      "flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs transition-colors",
+                      "flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
                       activeSection === i
                         ? "bg-primary/8 font-semibold text-primary"
                         : "text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -149,7 +149,7 @@ export function LegalPage({
                   >
                     <span
                       className={cn(
-                        "flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[0.55rem] font-bold transition-colors",
+                        "flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold transition-colors",
                         activeSection === i
                           ? "bg-primary/15 text-primary"
                           : "bg-muted-foreground/10 text-muted-foreground",
@@ -177,7 +177,7 @@ export function LegalPage({
                   )}
                 >
                   <div className="flex items-start gap-5">
-                    <span className="mt-0.5 shrink-0 text-[0.6rem] font-bold uppercase tracking-[0.18em] text-primary/60">
+                    <span className="mt-0.5 shrink-0 text-[10px] font-bold uppercase tracking-[0.18em] text-primary/60">
                       {String(i + 1).padStart(2, "0")}
                     </span>
                     <div className="min-w-0 flex-1">

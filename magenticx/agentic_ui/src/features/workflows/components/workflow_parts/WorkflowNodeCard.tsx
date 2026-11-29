@@ -92,7 +92,7 @@ export function WorkflowNodeCard({ data, selected: flowSelected }: WorkflowNodeC
           <span className="relative min-w-0 flex-1">
             <span
               className={cn(
-                "workflow-node-kind block truncate text-[9.5px] font-semibold uppercase tracking-[0.16em]",
+                "workflow-node-kind block truncate text-[10px] font-semibold uppercase tracking-[0.16em]",
                 sameAsKind && "sr-only",
               )}
             >
@@ -100,7 +100,7 @@ export function WorkflowNodeCard({ data, selected: flowSelected }: WorkflowNodeC
             </span>
             <span
               className={cn(
-                "block truncate text-[13.5px] font-semibold tracking-tight",
+                "block truncate text-sm font-semibold tracking-tight",
                 label ? "text-foreground" : "font-medium italic text-muted-foreground",
               )}
             >
@@ -108,7 +108,7 @@ export function WorkflowNodeCard({ data, selected: flowSelected }: WorkflowNodeC
             </span>
             {data.subtitle ? (
               <span
-                className="mt-px flex min-w-0 items-center gap-1 text-[10.5px] font-medium text-muted-foreground"
+                className="mt-px flex min-w-0 items-center gap-1 text-[11px] font-medium text-muted-foreground"
                 title={data.subtitle}
                 data-testid={`workflow-node-subtitle-${data.nodeId}`}
                 data-paused={data.subtitlePaused ? "true" : "false"}
@@ -129,7 +129,7 @@ export function WorkflowNodeCard({ data, selected: flowSelected }: WorkflowNodeC
           {issues > 0 ? (
             <span
               className={cn(
-                "relative flex flex-shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[10.5px] font-semibold tabular-nums",
+                "relative flex flex-shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums",
                 data.hasErrors
                   ? "bg-destructive/12 text-destructive"
                   : "bg-[hsl(var(--warning)/0.14)] text-[hsl(var(--warning))]",
@@ -162,7 +162,7 @@ export function WorkflowNodeCard({ data, selected: flowSelected }: WorkflowNodeC
                 >
                   <span
                     className={cn(
-                      "workflow-node-branch max-w-[75%] truncate rounded-full px-2 py-px text-[10.5px] font-medium",
+                      "workflow-node-branch max-w-[75%] truncate rounded-full px-2 py-px text-[11px] font-medium",
                       taken && "is-taken",
                     )}
                     title={branch}
@@ -178,7 +178,7 @@ export function WorkflowNodeCard({ data, selected: flowSelected }: WorkflowNodeC
 
       {count > 1 ? (
         <span
-          className="workflow-node-count absolute -right-2 -top-2 z-10 rounded-full border border-border/70 bg-card px-1.5 py-0.5 text-[10.5px] font-semibold tabular-nums text-foreground"
+          className="workflow-node-count absolute -right-2 -top-2 z-10 rounded-full border border-border/70 bg-card px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-foreground"
           title={`Ran ${count} times`}
           data-testid={`workflow-node-count-${data.nodeId}`}
         >
@@ -190,7 +190,7 @@ export function WorkflowNodeCard({ data, selected: flowSelected }: WorkflowNodeC
         <div className="workflow-node-reveal absolute -top-3.5 right-3 z-10 flex items-center rounded-full border border-border/70 bg-card p-0.5 shadow-[0_6px_16px_-10px_hsl(var(--foreground)/0.4)]">
           <button
             type="button"
-            className="nodrag nopan flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+            className="nodrag nopan flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 [@media(pointer:coarse)]:size-11"
             aria-label={`Delete ${label || data.nodeId}`}
             title="Delete"
             onClick={(event) => {

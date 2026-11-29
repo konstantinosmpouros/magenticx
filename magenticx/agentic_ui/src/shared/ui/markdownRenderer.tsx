@@ -85,7 +85,7 @@ const BASE_COMPONENTS: Components = {
   a: ({ children, href, ...props }) => (
     <a
       href={href}
-      className="text-primary hover:text-primary/80 underline decoration-primary/30 hover:decoration-primary/60 transition-colors"
+      className="rounded-sm text-primary hover:text-primary/80 underline decoration-primary/30 hover:decoration-primary/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       target="_blank"
       rel="noopener noreferrer"
       {...props}

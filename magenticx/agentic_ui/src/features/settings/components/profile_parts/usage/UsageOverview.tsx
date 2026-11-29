@@ -56,7 +56,7 @@ function WindowPill({ label, window }: { label: string; window: UsageWindow }) {
   const cost = costOf(window);
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-2xl bg-background/60 px-4 py-3">
-      <span className="text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-muted-foreground">{label}</span>
+      <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">{label}</span>
       <span className="text-lg font-semibold tabular-nums tracking-tight text-foreground">
         {formatCompactTokens(window.totalTokens)}
       </span>
@@ -226,7 +226,7 @@ export function UsageOverview({
             </div>
           }
         />
-        <SoftPanel className="px-4 py-4">
+        <SoftPanel className="px-5 py-4">
           <ChartContainer config={chartMode === "tokens" ? tokenChart : timeChart} className="aspect-auto h-56 w-full">
             <BarChart data={series} margin={{ top: 4, right: 4, bottom: 0, left: 4 }}>
               <CartesianGrid vertical={false} strokeDasharray="3 3" />
@@ -264,7 +264,7 @@ export function UsageOverview({
               const tokens = model.inputTokens + model.outputTokens;
               const perCall = ratio(model.modelMs, model.calls);
               return (
-                <div key={model.model} className="space-y-2 px-5 py-3.5">
+                <div key={model.model} className="space-y-2 px-5 py-3">
                   <div className="flex items-center justify-between gap-4">
                     <span className="flex min-w-0 items-center gap-2">
                       <span className="truncate font-mono text-sm text-foreground">{model.model}</span>

@@ -40,7 +40,7 @@ export function Disclosure({
           aria-controls={open ? bodyId : undefined}
           onClick={() => setOpen((current) => !current)}
           className={cn(
-            "flex min-h-[2.25rem] min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-left text-[12.5px] font-medium transition-colors",
+            "flex min-h-[2.25rem] min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-left text-[13px] font-medium transition-colors",
             "[@media(pointer:coarse)]:min-h-[2.75rem]",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))]",
             tone === "error" ? "text-destructive" : "text-foreground/85",
@@ -56,7 +56,7 @@ export function Disclosure({
           {icon}
           <span className="min-w-0 truncate">{title}</span>
           {count ? (
-            <span className="flex-shrink-0 rounded-full bg-muted px-1.5 text-[10.5px] tabular-nums text-muted-foreground">
+            <span className="flex-shrink-0 rounded-full bg-muted px-1.5 text-[11px] tabular-nums text-muted-foreground">
               {count}
             </span>
           ) : null}

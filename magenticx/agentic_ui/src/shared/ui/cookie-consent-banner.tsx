@@ -42,21 +42,21 @@ export function CookieConsentBanner({ onAccept }: CookieConsentBannerProps) {
                 no tracking or ads. By continuing you agree to our{" "}
                 <Link
                   to="/privacy"
-                  className="font-semibold text-primary underline-offset-2 hover:underline"
+                  className="rounded-sm font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   Privacy Policy
                 </Link>
                 ,{" "}
                 <Link
                   to="/cookies"
-                  className="font-semibold text-primary underline-offset-2 hover:underline"
+                  className="rounded-sm font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   Cookie Policy
                 </Link>{" "}
                 and{" "}
                 <Link
                   to="/terms"
-                  className="font-semibold text-primary underline-offset-2 hover:underline"
+                  className="rounded-sm font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   Terms & Conditions
                 </Link>

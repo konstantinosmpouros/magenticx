@@ -522,7 +522,7 @@ export function AskUserTakeover({ interrupt, agentName, onResolve }: AskUserTake
               >
                 <h3
                   id={questionId}
-                  className="text-balance text-[1.05rem] font-semibold leading-snug tracking-[-0.01em] text-foreground sm:text-lg"
+                  className="text-balance text-base font-semibold leading-snug tracking-[-0.01em] text-foreground sm:text-lg"
                 >
                   {question.question}
                 </h3>
@@ -613,7 +613,7 @@ export function AskUserTakeover({ interrupt, agentName, onResolve }: AskUserTake
                     }
                     className={cn(
                       "max-h-32 min-w-0 flex-1 resize-none bg-transparent leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none disabled:opacity-60",
-                      hasOptions ? "text-sm" : "text-[0.95rem]",
+                      hasOptions ? "text-sm" : "text-[15px]",
                     )}
                   />
                 </motion.label>

@@ -87,7 +87,7 @@ export default function SkillFilesViewer({
   // whole story and matches the prior, simpler presentation.
   if (files.length <= 1) {
     return (
-      <pre className="scrollbar-muted max-h-80 overflow-auto whitespace-pre-wrap rounded-md bg-muted/40 p-3 text-[0.78rem] leading-relaxed text-foreground/90">
+      <pre className="scrollbar-muted max-h-80 overflow-auto whitespace-pre-wrap rounded-md bg-muted/40 p-3 text-xs leading-relaxed text-foreground/90">
         {fallbackContent || files[0]?.content || "No content."}
       </pre>
     );
@@ -111,7 +111,7 @@ export default function SkillFilesViewer({
                 onClick={() => setCollapsed((prev) => ({ ...prev, [node.path]: !prev[node.path] }))}
                 style={indent}
                 aria-expanded={!isCollapsed}
-                className="flex w-full items-center gap-1.5 rounded-md py-1 pr-2 text-left text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                className="flex w-full items-center gap-1.5 rounded-md py-1 pr-2 text-left text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 [@media(pointer:coarse)]:min-h-11"
               >
                 <FolderGlyph className="h-3.5 w-3.5 shrink-0" aria-hidden />
                 <span className="truncate">{node.name}</span>
@@ -127,7 +127,7 @@ export default function SkillFilesViewer({
               onClick={() => setActivePath(node.path)}
               style={indent}
               className={cn(
-                "flex w-full items-center gap-1.5 rounded-md py-1 pr-2 text-left text-xs transition-colors",
+                "flex w-full items-center gap-1.5 rounded-md py-1 pr-2 text-left text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 [@media(pointer:coarse)]:min-h-11",
                 isActive
                   ? "bg-primary/10 text-primary"
                   : "text-foreground hover:bg-[hsl(var(--hover-surface))]",
@@ -147,7 +147,7 @@ export default function SkillFilesViewer({
               {activeFile?.path}
             </p>
             {isText ? (
-              <pre className="scrollbar-muted max-h-72 overflow-auto whitespace-pre-wrap rounded-md bg-muted/40 p-3 text-[0.78rem] leading-relaxed text-foreground/90">
+              <pre className="scrollbar-muted max-h-72 overflow-auto whitespace-pre-wrap rounded-md bg-muted/40 p-3 text-xs leading-relaxed text-foreground/90">
                 {activeFile?.content || "Empty file."}
               </pre>
             ) : (

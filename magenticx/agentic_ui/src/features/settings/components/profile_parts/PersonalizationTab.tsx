@@ -66,7 +66,7 @@ export default function PersonalizationTab({
           <button
             type="button"
             onClick={onOpenCustomInstructions}
-            className="group flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:bg-muted/40"
+            className="group flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:bg-muted/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/60"
           >
             <div className="flex min-w-0 items-start gap-3">
               <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
@@ -84,8 +84,8 @@ export default function PersonalizationTab({
               <span
                 className={
                   customInstructionsOn
-                    ? "rounded-full bg-primary/15 px-2.5 py-0.5 text-[0.68rem] font-semibold text-primary"
-                    : "rounded-full bg-background/60 px-2.5 py-0.5 text-[0.68rem] font-semibold text-muted-foreground"
+                    ? "rounded-full bg-primary/15 px-2.5 py-0.5 text-[11px] font-semibold text-primary"
+                    : "rounded-full bg-background/60 px-2.5 py-0.5 text-[11px] font-semibold text-muted-foreground"
                 }
               >
                 {customInstructionsOn ? "On" : "Off"}
@@ -213,7 +213,7 @@ export default function PersonalizationTab({
           <button
             type="button"
             onClick={onOpenMemories}
-            className="group flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:bg-muted/40"
+            className="group flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:bg-muted/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/60"
           >
             <div className="flex min-w-0 items-start gap-3">
               <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">

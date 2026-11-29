@@ -38,7 +38,7 @@ export const InfoCard = ({
       {hasHeader ? (
         <div className="space-y-1.5">
           {eyebrow ? (
-            <p className="text-[0.68rem] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
               {eyebrow}
             </p>
           ) : null}
@@ -127,7 +127,8 @@ export const ToggleSwitch = ({
       "relative inline-flex shrink-0 items-center rounded-full transition-all",
       size === "md"
         ? cn(
-            "h-7 w-12 border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
+            // The track is 28px tall; the slop around it makes the hit area 44px.
+            "h-7 w-12 border after:absolute after:-inset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
             checked ? "border-primary/40 bg-primary/20" : "border-transparent bg-background/80",
             disabled && "cursor-not-allowed opacity-60",
           )

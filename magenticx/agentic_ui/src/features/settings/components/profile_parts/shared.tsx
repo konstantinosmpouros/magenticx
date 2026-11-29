@@ -21,7 +21,7 @@ export const InfoRowsCard = ({
           key={row.label}
           className="grid min-w-0 gap-2 px-5 py-4 max-[420px]:px-4 md:grid-cols-[minmax(0,10rem),1fr]"
         >
-          <div className="text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
             {row.label}
           </div>
           <div className="min-w-0">
@@ -51,7 +51,7 @@ export const MetricCard = ({
   hint: string;
 }) => (
   <SoftPanel className="px-4 py-3">
-    <p className="text-[0.65rem] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
+    <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
       {label}
     </p>
     <p className="mt-2 text-xl font-semibold tracking-tight text-foreground">{value}</p>

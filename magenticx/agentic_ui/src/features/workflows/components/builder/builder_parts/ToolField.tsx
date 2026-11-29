@@ -160,7 +160,7 @@ export function ToolField({
             />
           </div>
           {!catalog.mcpAvailable ? (
-            <p className="px-2 pb-1 text-[11.5px] leading-snug text-muted-foreground">
+            <p className="px-2 pb-1 text-xs leading-snug text-muted-foreground">
               Server tools can't be listed right now.
             </p>
           ) : null}
@@ -180,7 +180,7 @@ export function ToolField({
             {groups.length ? (
               groups.map((group) => (
                 <div key={group.key} role="group" aria-label={group.label} className="py-1">
-                  <p className="truncate px-2 pb-0.5 pt-1 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                  <p className="truncate px-2 pb-0.5 pt-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                     {group.label}
                   </p>
                   {group.tools.map((tool) => {
@@ -199,7 +199,7 @@ export function ToolField({
                       >
                         <span className="flex min-w-0 flex-1 flex-col">
                           <span className="truncate text-[13px] font-medium text-foreground">{tool.name}</span>
-                          {blurb ? <span className="truncate text-[11.5px] text-muted-foreground">{blurb}</span> : null}
+                          {blurb ? <span className="truncate text-xs text-muted-foreground">{blurb}</span> : null}
                         </span>
                         {selected ? <Check className="h-3.5 w-3.5 flex-shrink-0 text-primary" aria-hidden /> : null}
                       </button>

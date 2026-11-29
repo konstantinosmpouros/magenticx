@@ -236,7 +236,7 @@ export function CanvasHistory(props: CanvasHistoryProps) {
           type="button"
           aria-label="Close version history"
           onClick={onClose}
-          className="flex size-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex size-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:size-11"
         >
           <X className="size-[18px]" />
         </button>

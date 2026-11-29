@@ -127,7 +127,7 @@ export function AutomationFormDialog({
                 type="button"
                 aria-label="Dismiss template banner"
                 onClick={() => setDismissedFor(formKey)}
-                className="grid h-8 w-8 flex-shrink-0 place-items-center rounded-full text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))] supports-[hover:hover]:hover:text-foreground"
+                className="grid h-8 w-8 flex-shrink-0 place-items-center rounded-full text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))] supports-[hover:hover]:hover:text-foreground [@media(pointer:coarse)]:size-11"
               >
                 <X className="h-3.5 w-3.5" aria-hidden />
               </button>

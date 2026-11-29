@@ -105,7 +105,7 @@ function InputField({
           rows={5}
           spellCheck={false}
           onChange={(event) => onChange(event.target.value)}
-          className={cn("font-mono text-[12.5px]", error && "border-destructive/60")}
+          className={cn("font-mono text-xs", error && "border-destructive/60")}
         />
       ) : (
         <Input

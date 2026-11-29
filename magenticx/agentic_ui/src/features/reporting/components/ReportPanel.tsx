@@ -96,13 +96,13 @@ export default function ReportConversationDialog({
           <X size={18} />
         </Button>
 
-        <div className="shrink-0 px-5 pt-6 md:px-7 md:pt-7">
+        <div className="shrink-0 px-6 pt-6 md:px-7 md:pt-7">
           <div className="flex items-start gap-4 border-b border-white/10 pb-5 pr-12">
             <div className="mt-1 hidden h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/[0.12] bg-white/[0.06] text-white/80 sm:flex">
               <Flag className="h-5 w-5" />
             </div>
             <div className="min-w-0">
-              <div className="mb-2 flex items-center gap-2 text-[0.68rem] font-semibold uppercase tracking-[0.2em] text-white/45">
+              <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-white/45">
                 <ShieldCheck className="h-3.5 w-3.5 text-emerald-400/90" />
                 <span>{contextLabel}</span>
               </div>
@@ -120,10 +120,10 @@ export default function ReportConversationDialog({
 
         {/* The only scroll area — `min-h-0` so it can shrink inside the flex
               column instead of forcing the card past its max-height. */}
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 slim-scrollbar md:px-7">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-5 slim-scrollbar md:px-7">
           {conversationTitle ? (
             <div className="mb-4 rounded-2xl border border-white/[0.12] bg-white/[0.045] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
-              <div className="mb-1 text-[0.68rem] font-semibold uppercase tracking-[0.2em] text-white/45">
+              <div className="mb-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-white/45">
                 Conversation
               </div>
               <p className="truncate font-medium text-white/90">{conversationTitle}</p>
@@ -133,7 +133,7 @@ export default function ReportConversationDialog({
           {previewText ? (
             <div className="relative mb-4 overflow-hidden rounded-2xl border border-white/[0.12] bg-[#252525] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.07)]">
               <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-white/15" />
-              <div className="mb-2 flex items-center gap-2 text-[0.68rem] font-semibold uppercase tracking-[0.2em] text-white/48">
+              <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-white/48">
                 <MessageSquareQuote className="h-3.5 w-3.5" />
                 <span>Selected response</span>
               </div>
@@ -142,11 +142,11 @@ export default function ReportConversationDialog({
           ) : null}
 
           <div className="mb-2 flex items-center justify-between gap-3">
-            <span className="text-[0.68rem] font-semibold uppercase tracking-[0.2em] text-white/45">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/45">
               Reason
             </span>
             {!reason ? (
-              <span className="inline-flex items-center gap-1.5 text-[0.72rem] text-white/45">
+              <span className="inline-flex items-center gap-1.5 text-[11px] text-white/45">
                 <AlertTriangle className="h-3.5 w-3.5" />
                 Required
               </span>
@@ -165,7 +165,7 @@ export default function ReportConversationDialog({
                 aria-checked={reason === option}
                 disabled={submitting}
                 onClick={() => setReason(option)}
-                className={`h-10 rounded-xl px-2 transition disabled:pointer-events-none disabled:opacity-50 ${
+                className={`h-10 max-md:h-11 rounded-xl px-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35 disabled:pointer-events-none disabled:opacity-50 ${
                   reason === option
                     ? "bg-white text-black shadow-[0_8px_24px_rgba(0,0,0,0.28)]"
                     : "hover:bg-white/[0.08] hover:text-white"
@@ -179,7 +179,7 @@ export default function ReportConversationDialog({
           <div className="rounded-2xl border border-white/[0.12] bg-white/[0.045] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
             <label
               htmlFor="report-details"
-              className="mb-2 block text-[0.68rem] font-semibold uppercase tracking-[0.2em] text-white/48"
+              className="mb-2 block text-[11px] font-semibold uppercase tracking-[0.2em] text-white/48"
             >
               Details
             </label>
@@ -192,13 +192,13 @@ export default function ReportConversationDialog({
               maxLength={2000}
               className="min-h-[8.5rem] resize-none rounded-xl border-white/[0.13] bg-black/24 leading-6 text-white shadow-none transition placeholder:text-white/40 hover:border-white/25 focus-visible:border-white/40 focus-visible:ring-1 focus-visible:ring-white/25 focus-visible:ring-offset-0 disabled:opacity-50"
             />
-            <p className="mt-2 text-right text-[0.68rem] tabular-nums text-white/40">
+            <p className="mt-2 text-right text-[11px] tabular-nums text-white/40">
               {details.length}/2000
             </p>
           </div>
         </div>
 
-        <div className="relative shrink-0 flex items-center justify-between gap-4 px-5 pb-6 md:px-7 md:pb-7">
+        <div className="relative shrink-0 flex items-center justify-between gap-4 px-6 pb-6 md:px-7 md:pb-7">
           {/* Softens the hard line where the scrolling body is clipped by the
                 footer: a short scrim just above it, fading the card colour up into
                 transparency so the last line of content dissolves instead of being

@@ -179,7 +179,7 @@ function SubagentFlowNode({ data }: NodeProps<AgentFlowSubagentNode>) {
           </span>
           <span className="relative flex min-w-0 items-center gap-2 pl-8 text-[11px] tabular-nums text-muted-foreground">
             {showType ? (
-              <span className="min-w-0 truncate text-[9px] font-medium uppercase tracking-[0.14em] text-primary/80">
+              <span className="min-w-0 truncate text-[10px] font-medium uppercase tracking-[0.14em] text-primary/80">
                 {node.type}
               </span>
             ) : null}
@@ -199,7 +199,7 @@ function SubagentFlowNode({ data }: NodeProps<AgentFlowSubagentNode>) {
             {meta ? (
               <span
                 className={cn(
-                  "ml-auto flex flex-shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[10.5px] font-medium",
+                  "ml-auto flex flex-shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[11px] font-medium",
                   meta.chip,
                 )}
               >

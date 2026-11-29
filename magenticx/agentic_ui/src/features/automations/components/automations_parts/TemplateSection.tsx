@@ -6,7 +6,7 @@ import { cn } from "@/shared/lib/utils";
 import { AUTOMATION_TEMPLATES } from "@/features/automations/lib/templates";
 import { TemplateCard } from "@/features/automations/components/automations_parts/TemplateCard";
 
-const EYEBROW = "text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-muted-foreground";
+const EYEBROW = "text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground";
 
 /** How many templates the compact section shows before "Show all". */
 const COMPACT_COUNT = 4;
@@ -58,7 +58,7 @@ export function TemplateSection({
             type="button"
             onClick={() => setExpanded((value) => !value)}
             aria-expanded={expanded}
-            className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 supports-[hover:hover]:hover:bg-primary/10"
+            className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 supports-[hover:hover]:hover:bg-primary/10 [@media(pointer:coarse)]:min-h-11"
           >
             {expanded ? "Show fewer" : `Show all ${AUTOMATION_TEMPLATES.length}`}
             <ChevronDown

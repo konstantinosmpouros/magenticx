@@ -50,7 +50,7 @@ function DockButton({
           aria-label={label}
           aria-busy={busy || undefined}
           disabled={busy}
-          className="grid h-10 w-10 place-items-center rounded-[0.65rem] text-muted-foreground transition-[background-color,color,transform] duration-150 hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:opacity-60"
+          className="grid h-10 w-10 place-items-center rounded-[0.65rem] text-muted-foreground transition-[background-color,color,transform] duration-150 hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:opacity-60 [@media(pointer:coarse)]:size-11"
         >
           {children}
         </button>
@@ -141,8 +141,9 @@ export const ArtifactActionMenu = memo(function ArtifactActionMenu({
           )}
         >
           {previewBusy ? (
-            <LoaderCircle size={18} aria-hidden className="animate-spin" />
+            <LoaderCircle size={17} aria-hidden className="animate-spin" />
           ) : (
+            // 18, a step above the row's 17: three dots read lighter than a glyph.
             <MoreHorizontal size={18} aria-hidden />
           )}
         </button>

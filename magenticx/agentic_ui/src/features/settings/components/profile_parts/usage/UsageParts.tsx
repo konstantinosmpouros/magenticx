@@ -38,7 +38,7 @@ import { SoftPanel } from "@/shared/ui/surfaces";
 // agent × model table, the context fill bar, and the loading / empty / error
 // states. Same surfaces as the rest of settings (SoftPanel, eyebrow labels).
 
-const EYEBROW = "text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-muted-foreground";
+const EYEBROW = "text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground";
 
 export function KpiTile({
   label,
@@ -53,7 +53,7 @@ export function KpiTile({
 }) {
   const ChangeIcon = change?.direction === "up" ? ArrowUpRight : change?.direction === "down" ? ArrowDownRight : Minus;
   return (
-    <SoftPanel className="flex min-w-0 flex-col gap-1 px-4 py-3.5">
+    <SoftPanel className="flex min-w-0 flex-col gap-1 px-4 py-3">
       <p className={EYEBROW}>{label}</p>
       <p className="mt-1 truncate text-2xl font-semibold tracking-tight text-foreground tabular-nums">{value}</p>
       <div className="flex min-h-[1.25rem] items-center gap-2 text-xs text-muted-foreground">
@@ -159,7 +159,7 @@ const KIND_META: Record<UsageAgentKind, { label: string; icon: LucideIcon; tone:
 export function AgentKindBadge({ kind }: { kind: UsageAgentKind }) {
   const meta = KIND_META[kind];
   return (
-    <span className={cn("inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[0.68rem] font-medium", meta.tone)}>
+    <span className={cn("inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium", meta.tone)}>
       <meta.icon className="h-3 w-3" aria-hidden />
       {meta.label}
     </span>
@@ -202,7 +202,7 @@ export function AgentGroupTable({
               {group.scope === "main" ? <span className="text-muted-foreground"> (main)</span> : null}
             </span>
             {group.model ? (
-              <span className="shrink-0 rounded-md bg-background/70 px-1.5 py-0.5 font-mono text-[0.68rem] text-muted-foreground">
+              <span className="shrink-0 rounded-md bg-background/70 px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
                 {group.model}
               </span>
             ) : null}
@@ -260,7 +260,7 @@ export function TokensWithCost({ tokens, costMicros }: { tokens: number; costMic
     <span className="w-16 shrink-0 text-right tabular-nums">
       <span className="block text-sm font-semibold text-foreground">{formatCompactTokens(tokens)}</span>
       {costMicros > 0 ? (
-        <span className="block text-[0.7rem] text-muted-foreground" title="Estimate at list prices">
+        <span className="block text-[11px] text-muted-foreground" title="Estimate at list prices">
           {formatCost(costMicros)}
         </span>
       ) : null}

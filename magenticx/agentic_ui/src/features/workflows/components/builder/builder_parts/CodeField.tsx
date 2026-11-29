@@ -73,7 +73,7 @@ export function CodeField({
       aria-invalid={invalid || undefined}
       aria-describedby={describedBy}
       data-widget="code"
-      className={cn(INPUT, "block resize-y overflow-x-auto font-mono text-[12.5px] leading-relaxed [tab-size:2]")}
+      className={cn(INPUT, "block resize-y overflow-x-auto font-mono text-xs leading-relaxed [tab-size:2]")}
       placeholder={"result = inputs.get(\"x\")"}
     />
   );

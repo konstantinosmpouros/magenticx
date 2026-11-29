@@ -79,7 +79,7 @@ const NotFound = () => {
                 <div className="space-y-3 text-sm text-slate-700 dark:text-slate-200">
                   <Link
                     to="/"
-                    className="group flex items-center justify-between rounded-xl border border-white/60 bg-white/70 px-4 py-3 transition hover:-translate-y-0.5 hover:border-indigo-400/70 hover:shadow-lg hover:shadow-indigo-900/20 dark:border-white/10 dark:bg-white/5 dark:hover:border-indigo-300/30"
+                    className="group flex items-center justify-between rounded-xl border border-white/60 bg-white/70 px-4 py-3 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 hover:-translate-y-0.5 hover:border-indigo-400/70 hover:shadow-lg hover:shadow-indigo-900/20 dark:border-white/10 dark:bg-white/5 dark:hover:border-indigo-300/30"
                   >
                     <div className="flex items-center gap-3">
                       <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500/20 via-fuchsia-500/15 to-cyan-400/20 text-indigo-500 dark:text-fuchsia-200">
@@ -97,7 +97,7 @@ const NotFound = () => {
 
                   <Link
                     to="/login"
-                    className="group flex items-center justify-between rounded-xl border border-white/60 bg-white/70 px-4 py-3 transition hover:-translate-y-0.5 hover:border-fuchsia-300/70 hover:shadow-lg hover:shadow-fuchsia-900/15 dark:border-white/10 dark:bg-white/5 dark:hover:border-fuchsia-200/30"
+                    className="group flex items-center justify-between rounded-xl border border-white/60 bg-white/70 px-4 py-3 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 hover:-translate-y-0.5 hover:border-fuchsia-300/70 hover:shadow-lg hover:shadow-fuchsia-900/15 dark:border-white/10 dark:bg-white/5 dark:hover:border-fuchsia-200/30"
                   >
                     <div className="flex items-center gap-3">
                       <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-fuchsia-500/20 via-pink-500/15 to-orange-400/15 text-fuchsia-500 dark:text-fuchsia-200">

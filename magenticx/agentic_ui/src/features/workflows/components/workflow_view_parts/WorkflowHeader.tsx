@@ -89,7 +89,7 @@ export function WorkflowHeader({
         <div className="flex min-w-0 flex-1 items-center gap-3">
           <SidebarTrigger
             aria-label="Toggle sidebar"
-            className="inline-flex h-10 w-10 flex-shrink-0 rounded-xl bg-transparent text-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:bg-[hsl(var(--hover-surface-strong))] focus-visible:ring-2 focus-visible:ring-ring md:hidden [&_svg]:size-5"
+            className="inline-flex h-10 w-10 flex-shrink-0 rounded-xl bg-transparent text-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:bg-[hsl(var(--hover-surface-strong))] focus-visible:ring-2 focus-visible:ring-ring md:hidden [&_svg]:size-5 [@media(pointer:coarse)]:size-11"
           />
           <span className="hidden h-10 w-10 flex-shrink-0 place-items-center rounded-xl bg-primary/10 text-primary sm:grid">
             <WorkflowIcon className="h-[18px] w-[18px]" aria-hidden />
@@ -142,7 +142,7 @@ export function WorkflowHeader({
                     type="button"
                     onClick={() => onSetSchedulePaused(!paused)}
                     disabled={scheduleBusy}
-                    className="inline-flex min-h-[1.75rem] items-center gap-1 rounded-full border border-border/60 px-2.5 py-0.5 text-[11px] font-medium text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:opacity-60 supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))]"
+                    className="inline-flex min-h-[1.75rem] items-center gap-1 rounded-full border border-border/60 px-2.5 py-0.5 text-[11px] font-medium text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:opacity-60 supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))] [@media(pointer:coarse)]:min-h-11"
                   >
                     {scheduleBusy ? (
                       <Loader2 className="h-3 w-3 motion-safe:animate-spin" aria-hidden />

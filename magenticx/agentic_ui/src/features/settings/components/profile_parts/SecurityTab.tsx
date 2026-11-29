@@ -69,7 +69,7 @@ export default function SecurityTab({ onLogout }: SecurityTabProps) {
                 </p>
               </div>
               <DangerButton onClick={onLogout}>
-                <LogOut size={15} aria-hidden />
+                <LogOut size={16} aria-hidden />
                 Log out
               </DangerButton>
             </div>
@@ -84,7 +84,7 @@ export default function SecurityTab({ onLogout }: SecurityTabProps) {
                 </p>
               </div>
               <DangerButton onClick={() => setConfirmOpen(true)}>
-                <MonitorSmartphone size={15} aria-hidden />
+                <MonitorSmartphone size={16} aria-hidden />
                 Log out everywhere
               </DangerButton>
             </div>

@@ -421,7 +421,7 @@ export default function ScheduleForm({
                         setIntervalUnit(p.unit);
                       }}
                       className={cn(
-                        "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
+                        "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 [@media(pointer:coarse)]:min-h-11",
                         active
                           ? "border-primary/40 bg-primary/10 text-primary"
                           : "border-border/70 text-muted-foreground supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))] supports-[hover:hover]:hover:text-foreground",
@@ -446,7 +446,7 @@ export default function ScheduleForm({
                       aria-checked={active}
                       onClick={() => updateBuilder({ preset: p.id })}
                       className={cn(
-                        "rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
+                        "rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 [@media(pointer:coarse)]:min-h-11",
                         active
                           ? "border-primary/40 bg-primary/10 text-primary"
                           : "border-border/70 text-muted-foreground supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))] supports-[hover:hover]:hover:text-foreground",
@@ -506,7 +506,7 @@ export default function ScheduleForm({
                                 updateBuilder({ weekdays: next.length ? next : builder.weekdays });
                               }}
                               className={cn(
-                                "grid h-9 w-9 place-items-center rounded-full text-xs font-semibold transition-[background-color,color,transform] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
+                                "grid h-9 w-9 place-items-center rounded-full text-xs font-semibold transition-[background-color,color,transform] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 [@media(pointer:coarse)]:size-11",
                                 on
                                   ? "bg-primary text-primary-foreground shadow-[0_4px_12px_-6px_hsl(var(--primary)/0.8)]"
                                   : "bg-muted text-muted-foreground supports-[hover:hover]:hover:text-foreground",
@@ -646,14 +646,14 @@ export default function ScheduleForm({
             type="button"
             onClick={onCancel}
             disabled={submitting}
-            className="h-10 rounded-full px-4 text-sm font-medium text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:opacity-50 supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))] supports-[hover:hover]:hover:text-foreground"
+            className="h-10 rounded-full px-4 text-sm font-medium text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:opacity-50 supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))] supports-[hover:hover]:hover:text-foreground [@media(pointer:coarse)]:min-h-11"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={submitting}
-            className="inline-flex items-center gap-2 rounded-full bg-primary h-10 px-4 text-sm font-semibold text-primary-foreground shadow-[0_8px_20px_-10px_hsl(var(--primary)/0.9)] transition-[background-color,transform,box-shadow] hover:bg-primary/90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-full bg-primary h-10 px-4 text-sm font-semibold text-primary-foreground shadow-[0_8px_20px_-10px_hsl(var(--primary)/0.9)] transition-[background-color,transform,box-shadow] hover:bg-primary/90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-60 [@media(pointer:coarse)]:min-h-11"
           >
             {submitting ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden />

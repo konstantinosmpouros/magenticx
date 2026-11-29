@@ -58,17 +58,17 @@ export function AgentNodeCard({ node, now, expanded, onToggle, className }: Agen
         </span>
         <span className="relative min-w-0 flex-1">
           <span className="flex min-w-0 items-center gap-2">
-            <span className="min-w-0 truncate text-[13.5px] font-semibold text-foreground">
+            <span className="min-w-0 truncate text-[13px] font-semibold text-foreground">
               {node.title}
             </span>
             {showType ? (
-              <span className="hidden flex-shrink-0 rounded-full bg-primary/[0.08] px-2 py-0.5 text-[9px] font-medium uppercase tracking-[0.16em] text-primary sm:inline">
+              <span className="hidden flex-shrink-0 rounded-full bg-primary/[0.08] px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.16em] text-primary sm:inline">
                 {node.type}
               </span>
             ) : null}
           </span>
           {node.task ? (
-            <span className="block truncate text-[12px] leading-[1.15rem] text-muted-foreground">
+            <span className="block truncate text-xs leading-[1.15rem] text-muted-foreground">
               {node.task}
             </span>
           ) : null}

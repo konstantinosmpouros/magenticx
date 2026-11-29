@@ -13,7 +13,7 @@ import {
 
 /** Markdown at a panel's scale: the chat's Response with its headings brought down to body size. */
 const MARKDOWN_CLASS =
-  "text-[13px] leading-6 text-foreground [&_h1]:mb-2 [&_h1]:mt-4 [&_h1]:text-[15px] [&_h1]:font-semibold [&_h2]:mb-1.5 [&_h2]:mt-3.5 [&_h2]:text-[14px] [&_h2]:font-semibold [&_h3]:mb-1 [&_h3]:mt-3 [&_h3]:text-[13px] [&_h3]:font-semibold [&_li]:my-0 [&_p]:mb-2 [&_ul]:mb-2 [&_ul]:pl-5 [&_ol]:mb-2 [&_ol]:pl-5";
+  "text-[13px] leading-6 text-foreground [&_h1]:mb-2 [&_h1]:mt-4 [&_h1]:text-[15px] [&_h1]:font-semibold [&_h2]:mb-1.5 [&_h2]:mt-3.5 [&_h2]:text-sm [&_h2]:font-semibold [&_h3]:mb-1 [&_h3]:mt-3 [&_h3]:text-[13px] [&_h3]:font-semibold [&_li]:my-0 [&_p]:mb-2 [&_ul]:mb-2 [&_ul]:pl-5 [&_ol]:mb-2 [&_ol]:pl-5";
 
 /** A long rendered text shows this tall until "Show more" (px). */
 const FOLDED_HEIGHT = 288;
@@ -57,7 +57,7 @@ export function MarkdownBlock({ text }: { text: string }) {
           type="button"
           onClick={() => setOpen((current) => !current)}
           aria-expanded={open}
-          className="mt-2 inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 supports-[hover:hover]:hover:bg-primary/10"
+          className="mt-2 inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 supports-[hover:hover]:hover:bg-primary/10 [@media(pointer:coarse)]:min-h-11"
         >
           <ChevronDown
             className={cn("h-3.5 w-3.5 transition-transform duration-300", open && "rotate-180")}
@@ -79,7 +79,7 @@ function BooleanValue({ value }: { value: boolean }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] font-medium",
+        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",
         value ? "bg-success/10 text-success" : "bg-muted text-muted-foreground",
       )}
     >
@@ -95,7 +95,7 @@ function Chips({ items }: { items: readonly unknown[] }) {
       {items.map((item, index) => (
         <span
           key={`${index}-${String(item)}`}
-          className="max-w-full truncate rounded-md border border-border/60 bg-muted/40 px-2 py-0.5 text-[12px] text-foreground"
+          className="max-w-full truncate rounded-md border border-border/60 bg-muted/40 px-2 py-0.5 text-xs text-foreground"
         >
           {item === null ? "—" : typeof item === "number" ? formatNumber(item) : String(item)}
         </span>
@@ -108,7 +108,7 @@ function Records({ rows }: { rows: readonly Record<string, unknown>[] }) {
   const columns = recordColumns(rows);
   return (
     <div className="slim-scrollbar min-w-0 overflow-x-auto rounded-xl border border-border/60">
-      <table className="w-full border-collapse text-left text-[12px]">
+      <table className="w-full border-collapse text-left text-xs">
         <thead>
           <tr className="bg-muted/40">
             {columns.map((column) => (
@@ -166,7 +166,7 @@ function Fields({ value, depth }: { value: Record<string, unknown>; depth: numbe
               inline ? "flex items-baseline justify-between gap-4" : "space-y-1.5",
             )}
           >
-            <dt className="min-w-0 truncate text-[12px] font-medium text-muted-foreground" title={key}>
+            <dt className="min-w-0 truncate text-xs font-medium text-muted-foreground" title={key}>
               {humanizeKey(key)}
             </dt>
             <dd className={cn("min-w-0", inline && "text-right")}>
@@ -243,7 +243,7 @@ function Items({ items, depth }: { items: readonly unknown[]; depth: number }) {
         <button
           type="button"
           onClick={() => setAll((current) => !current)}
-          className="rounded-full px-2 py-1 text-xs font-medium text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 supports-[hover:hover]:hover:bg-primary/10"
+          className="rounded-full px-2 py-1 text-xs font-medium text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 supports-[hover:hover]:hover:bg-primary/10 [@media(pointer:coarse)]:min-h-11"
         >
           {all ? "Show less" : `Show all ${items.length}`}
         </button>

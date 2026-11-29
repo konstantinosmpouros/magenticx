@@ -160,7 +160,7 @@ export default function ArtifactsPage({
               and Agents carry, so there is always a way back to the sidebar. */}
           <SidebarTrigger
             aria-label="Toggle sidebar"
-            className="inline-flex h-10 w-10 flex-shrink-0 self-start rounded-xl bg-transparent text-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:bg-[hsl(var(--hover-surface-strong))] focus-visible:ring-2 focus-visible:ring-ring md:hidden [&_svg]:size-5"
+            className="inline-flex h-10 w-10 flex-shrink-0 self-start rounded-xl bg-transparent text-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:bg-[hsl(var(--hover-surface-strong))] focus-visible:ring-2 focus-visible:ring-ring md:hidden [&_svg]:size-5 [@media(pointer:coarse)]:size-11"
           />
           <div className="min-w-0 flex-1">
             <motion.p

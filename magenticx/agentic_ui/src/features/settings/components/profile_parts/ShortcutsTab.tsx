@@ -31,7 +31,7 @@ export default function ShortcutsTab() {
       >
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <SoftPanel className="flex-1 p-4">
-            <p className="text-[0.68rem] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
               Escape behavior
             </p>
             <p className="mt-2 text-sm text-foreground">
@@ -50,9 +50,10 @@ export default function ShortcutsTab() {
                 <button
                   key={platform.id}
                   type="button"
+                  aria-pressed={isActive}
                   onClick={() => setShortcutPlatform(platform.id)}
                   className={cn(
-                    "rounded-xl px-4 py-2 text-[0.72rem] font-semibold uppercase tracking-[0.18em] transition-colors",
+                    "rounded-xl px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] transition-colors max-md:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
                     isActive
                       ? "bg-primary/15 text-primary"
                       : "text-muted-foreground hover:bg-background/60 hover:text-foreground",
@@ -70,7 +71,7 @@ export default function ShortcutsTab() {
         {shortcutSections.map(({ category, items }) => (
           <section key={category} className="space-y-3">
             <div className="space-y-1">
-              <p className="text-[0.68rem] font-semibold uppercase tracking-[0.24em] text-muted-foreground">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-muted-foreground">
                 {category}
               </p>
               <p className="text-sm text-muted-foreground">
@@ -91,22 +92,22 @@ export default function ShortcutsTab() {
                   <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="text-sm font-semibold text-foreground">{shortcut.title}</p>
-                      <span className="inline-flex rounded-full bg-muted/70 px-2 py-0.5 text-[0.62rem] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                      <span className="inline-flex rounded-full bg-muted/70 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                         {shortcut.scope}
                       </span>
-                      <span className="inline-flex rounded-full bg-primary/10 px-2 py-0.5 text-[0.62rem] font-semibold uppercase tracking-[0.18em] text-primary">
+                      <span className="inline-flex rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-primary">
                         {shortcut.implementation}
                       </span>
                     </div>
                     <p className="text-sm text-muted-foreground">{shortcut.description}</p>
                     {shortcut.availabilityNote ? (
-                      <p className="text-[0.68rem] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+                      <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
                         {shortcut.availabilityNote}
                       </p>
                     ) : null}
                   </div>
                   <div className="flex items-start md:items-center">
-                    <div className="inline-flex min-w-[9rem] justify-center rounded-xl bg-background/80 px-3 py-2 text-[0.72rem] font-semibold uppercase tracking-[0.18em] text-foreground">
+                    <div className="inline-flex min-w-[9rem] justify-center rounded-xl bg-background/80 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-foreground">
                       {getShortcutLabel(shortcut, shortcutPlatform)}
                     </div>
                   </div>

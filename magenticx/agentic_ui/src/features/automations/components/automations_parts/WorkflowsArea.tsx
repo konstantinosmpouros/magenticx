@@ -88,14 +88,14 @@ export function WorkflowsArea({
           {error} Showing the last list we had.
         </p>
       ) : null}
-      <section aria-label="Your workflows" className="mt-4">
+      <section aria-label="Your workflows" className="py-1">
         {visible.length === 0 ? (
           <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border/80 px-6 py-10 text-center text-sm text-muted-foreground">
             No workflows match this search.
             <button
               type="button"
               onClick={() => onQueryChange("")}
-              className="rounded-full px-3 py-1.5 text-xs font-medium text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 supports-[hover:hover]:hover:bg-primary/10"
+              className="rounded-full px-3 py-1.5 text-xs font-medium text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 supports-[hover:hover]:hover:bg-primary/10 [@media(pointer:coarse)]:min-h-11"
             >
               Show all
             </button>

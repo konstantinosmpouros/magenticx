@@ -68,7 +68,7 @@ export function HitlInterruptCard({
     return (
       <div
         className={cn(
-          "flex items-center gap-2 rounded-2xl border px-3 py-2 text-[12px]",
+          "flex items-center gap-2 rounded-2xl border px-3 py-2 text-xs",
           isRejected
             ? "border-destructive/25 bg-destructive/[0.06] text-destructive"
             : "border-success/25 bg-success/[0.06] text-success",
@@ -113,10 +113,10 @@ export function HitlInterruptCard({
         placeholder="Reason (optional)"
         rows={2}
         disabled={busy !== null}
-        className="relative mb-3 w-full resize-none rounded-xl border border-border bg-background px-3 py-2 text-[12.5px] leading-5 text-foreground placeholder:text-muted-foreground/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-60"
+        className="relative mb-3 w-full resize-none rounded-xl border border-border bg-background px-3 py-2 text-xs leading-5 text-foreground placeholder:text-muted-foreground/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-60"
       />
 
-      {error ? <p className="relative mb-2 text-[11.5px] text-destructive">{error}</p> : null}
+      {error ? <p className="relative mb-2 text-[11px] text-destructive">{error}</p> : null}
 
       <div className="relative flex items-center justify-end gap-2">
         {/* Same pairing as the input-bar takeover: one solid affirmative, one

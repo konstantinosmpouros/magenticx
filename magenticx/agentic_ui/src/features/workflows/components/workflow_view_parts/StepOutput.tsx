@@ -58,7 +58,7 @@ function Script({ code }: { code: string }) {
         <CodeBlock
           code={code}
           language="python"
-          className="rounded-none border-0 [&_code]:text-[12px] [&_code]:leading-5 [&_pre]:p-3 [&_pre]:text-[12px]"
+          className="rounded-none border-0 [&_code]:text-xs [&_code]:leading-5 [&_pre]:p-3 [&_pre]:text-xs"
         />
       </div>
     </section>

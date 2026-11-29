@@ -104,7 +104,7 @@ export function WorkflowEdge({
           <button
             type="button"
             className={cn(
-              "workflow-edge-delete nodrag nopan absolute flex h-6 w-6 items-center justify-center rounded-full border border-border/70 bg-card text-muted-foreground shadow-[0_4px_12px_-6px_hsl(var(--foreground)/0.4)] transition-[opacity,color,background-color] hover:bg-destructive hover:text-destructive-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
+              "workflow-edge-delete nodrag nopan absolute flex h-6 w-6 items-center justify-center rounded-full border border-border/70 bg-card text-muted-foreground shadow-[0_4px_12px_-6px_hsl(var(--foreground)/0.4)] transition-[opacity,color,background-color] hover:bg-destructive hover:text-destructive-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 after:absolute after:-inset-2.5 after:content-['']",
               showDelete ? "opacity-100" : "pointer-events-none opacity-0",
             )}
             style={{ transform: `translate(-50%, -50%) translate(${mid.x}px, ${mid.y}px)` }}

@@ -150,7 +150,7 @@ export function YamlPanel({
             <YamlCode text={yaml} />
           )}
           {onDownloadZip ? null : (
-            <p className="text-[11.5px] leading-relaxed text-muted-foreground">
+            <p className="text-xs leading-relaxed text-muted-foreground">
               Its prompts are saved beside it as AGENT.md and subagents/*.md. Once the agent is
               created you can download it all as a .zip that imports back unchanged.
             </p>

@@ -76,7 +76,7 @@ function ArtifactRowImpl({
         )}
         title={view.typeLabel}
       >
-        <Icon size={19} aria-hidden />
+        <Icon size={20} aria-hidden />
         <span className="sr-only">{view.typeLabel}</span>
       </span>
 

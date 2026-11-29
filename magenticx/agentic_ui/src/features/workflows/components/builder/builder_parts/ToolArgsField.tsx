@@ -218,11 +218,11 @@ function AddOptionalArg({ options, onAdd }: { options: readonly WorkflowToolArg[
                   setQuery("");
                   onAdd(arg.name);
                 }}
-                className="flex w-full min-w-0 flex-col rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-[hsl(var(--hover-surface))] focus-visible:bg-[hsl(var(--hover-surface))] focus-visible:outline-none"
+                className="flex w-full min-w-0 flex-col rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-[hsl(var(--hover-surface))] focus-visible:bg-[hsl(var(--hover-surface))] focus-visible:outline-none [@media(pointer:coarse)]:min-h-11"
               >
                 <span className="truncate text-[13px] font-medium text-foreground">{arg.label}</span>
                 {arg.description ? (
-                  <span className="line-clamp-2 break-words text-[11.5px] leading-snug text-muted-foreground">
+                  <span className="line-clamp-2 break-words text-xs leading-snug text-muted-foreground">
                     {arg.description}
                   </span>
                 ) : null}
@@ -353,7 +353,7 @@ export function ToolArgsField({
             label={
               <span className="flex min-w-0 items-center gap-1.5">
                 <span className="max-w-[14rem] truncate">{name}</span>
-                <span className="flex-shrink-0 rounded-md bg-muted px-1.5 py-px text-[10.5px] font-medium text-muted-foreground">
+                <span className="flex-shrink-0 rounded-md bg-muted px-1.5 py-px text-[11px] font-medium text-muted-foreground">
                   unknown
                 </span>
               </span>

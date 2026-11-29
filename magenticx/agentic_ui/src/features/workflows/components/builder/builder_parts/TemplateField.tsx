@@ -89,7 +89,7 @@ export function TemplateHelper({
         <button
           type="button"
           className={cn(
-            "flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
+            "flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 relative after:absolute after:-inset-2 after:content-['']",
             className,
           )}
           aria-label={label}
@@ -124,12 +124,12 @@ export function TemplateHelper({
                 <div key={source.key} role="group" aria-label={source.title} className="py-1">
                   <p className="flex min-w-0 items-center gap-2 px-1.5 pb-0.5 pt-1">
                     <TemplateSourceIcon source={source} />
-                    <span className="truncate text-[12px] font-semibold text-foreground/85">{source.title}</span>
+                    <span className="truncate text-xs font-semibold text-foreground/85">{source.title}</span>
                   </p>
                   {source.entries.map((entry, index) => (
                     <React.Fragment key={entry.path}>
                       {entry.section && entry.section !== source.entries[index - 1]?.section ? (
-                        <p className="truncate pb-0.5 pl-8 pr-2 pt-1 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                        <p className="truncate pb-0.5 pl-8 pr-2 pt-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                           {entry.section}
                         </p>
                       ) : null}
@@ -143,7 +143,7 @@ export function TemplateHelper({
               ))}
               {more.length ? (
                 <div role="group" aria-label="More" className="mt-1 border-t border-border/50 py-1">
-                  <p className="px-2 pb-0.5 pt-1.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">More</p>
+                  <p className="px-2 pb-0.5 pt-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">More</p>
                   {more.map((entry) => (
                     <button
                       key={entry.path}
@@ -152,7 +152,7 @@ export function TemplateHelper({
                       onClick={() => pick(entry.path)}
                       className={cn(PICK_ROW, "pl-2")}
                     >
-                      <span className="min-w-0 truncate text-[12.5px] text-muted-foreground">
+                      <span className="min-w-0 truncate text-[13px] text-muted-foreground">
                         {entry.source} <span aria-hidden>›</span> <span className="text-foreground/85">{entry.label}</span>
                       </span>
                       <span className="flex-shrink-0 text-[11px] text-muted-foreground">{entry.hint}</span>
@@ -240,7 +240,7 @@ export function TemplateField({
             event.preventDefault();
             onChange(match[1]);
           }}
-          className={cn(small ? INPUT_SM : INPUT, "pr-9", mono && "font-mono text-[12.5px]")}
+          className={cn(small ? INPUT_SM : INPUT, "pr-9", mono && "font-mono text-xs")}
         />
       ) : (
         <TemplateInput

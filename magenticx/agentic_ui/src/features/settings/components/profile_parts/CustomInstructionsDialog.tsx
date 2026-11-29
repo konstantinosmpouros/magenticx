@@ -34,7 +34,7 @@ const FieldLabel = ({ label, count, max }: { label: string; count: number; max: 
     <p className="text-sm font-semibold text-white/85">{label}</p>
     <p
       className={cn(
-        "text-[0.68rem] font-medium tabular-nums text-white/35",
+        "text-[11px] font-medium tabular-nums text-white/35",
         count >= max && "text-destructive",
       )}
     >
@@ -86,7 +86,7 @@ export default function CustomInstructionsDialog({
         <div className="px-6 pt-6 md:px-7">
           <div className="flex items-center gap-3 pr-12">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary/15 text-primary">
-              <NotebookPen size={18} aria-hidden />
+              <NotebookPen size={20} aria-hidden />
             </span>
             <div>
               <h3 className="text-xl font-semibold leading-tight tracking-tight text-white">

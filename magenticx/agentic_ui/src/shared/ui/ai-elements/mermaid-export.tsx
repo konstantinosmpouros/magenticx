@@ -34,7 +34,7 @@ function DiagramActions({ block }: { block: HTMLElement }) {
   return (
     <button
       type="button"
-      className="cursor-pointer p-1 text-muted-foreground transition-all hover:text-foreground"
+      className="cursor-pointer rounded p-1 text-muted-foreground transition-all hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       onClick={handleDownload}
       title={done ? "Image downloaded" : "Download image (PNG)"}
       aria-label={done ? "Image downloaded" : "Download image (PNG)"}

@@ -30,7 +30,7 @@ export function CanvasOutline({
           type="button"
           aria-label="Close outline"
           onClick={onClose}
-          className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:size-11"
         >
           <X className="size-4" />
         </button>
@@ -47,7 +47,7 @@ export function CanvasOutline({
               type="button"
               onClick={() => onPick(item.index)}
               className={cn(
-                "block w-full truncate rounded-lg py-1.5 pr-2 text-left text-[13.5px] transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "block w-full truncate rounded-lg py-1.5 pr-2 text-left text-sm transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:min-h-11",
                 item.level === 1 && "pl-2 font-semibold text-foreground",
                 item.level === 2 && "pl-4 text-foreground/85",
                 item.level === 3 && "pl-7 text-muted-foreground",

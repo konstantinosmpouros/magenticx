@@ -108,7 +108,7 @@ export function ArtifactsToolbar({
                 searchRef.current?.focus();
               }}
               aria-label="Clear search"
-              className="absolute right-1.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+              className="absolute right-1.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 after:absolute after:-inset-1.5 after:content-['']"
             >
               <X size={14} aria-hidden />
             </button>
@@ -133,7 +133,7 @@ export function ArtifactsToolbar({
                 onClick={() => onKindChange(option.id)}
                 aria-pressed={active}
                 className={cn(
-                  "relative inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium transition-colors active:scale-[0.97]",
+                  "relative inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium transition-colors active:scale-[0.97] [@media(pointer:coarse)]:min-h-11",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
                   active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
                 )}
@@ -167,7 +167,7 @@ export function ArtifactsToolbar({
                 aria-label={option.label}
                 title={option.label}
                 className={cn(
-                  "relative grid h-9 w-9 place-items-center rounded-lg transition-colors active:scale-[0.95]",
+                  "relative grid h-9 w-9 place-items-center rounded-lg transition-colors active:scale-[0.95] [@media(pointer:coarse)]:size-11",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
                   active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
                 )}
@@ -197,7 +197,7 @@ export function ArtifactsToolbar({
               onClick={() => onTypeChange(option.id)}
               aria-pressed={active}
               className={cn(
-                "relative inline-flex h-8 flex-shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors active:scale-[0.97]",
+                "relative inline-flex h-8 flex-shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors active:scale-[0.97] [@media(pointer:coarse)]:min-h-11",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
                 active
                   ? "text-primary"

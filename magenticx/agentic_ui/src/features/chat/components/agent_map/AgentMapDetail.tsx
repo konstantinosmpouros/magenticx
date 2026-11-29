@@ -90,7 +90,7 @@ function InstructionBubble({ from, to, text }: { from: string; to: string; text:
 
   return (
     <div className="flex flex-col items-end gap-1.5">
-      <p className="flex max-w-full items-center gap-1.5 pr-1 text-[11.5px] text-muted-foreground">
+      <p className="flex max-w-full items-center gap-1.5 pr-1 text-[11px] text-muted-foreground">
         <CornerDownRight className="h-3 w-3 flex-shrink-0" aria-hidden />
         <span className="truncate">
           {from} <span aria-hidden>→</span>
@@ -121,7 +121,7 @@ function InstructionBubble({ from, to, text }: { from: string; to: string; text:
             type="button"
             onClick={() => setOpen((value) => !value)}
             aria-expanded={open}
-            className="mt-1.5 rounded text-[12px] font-medium underline-offset-2 opacity-80 hover:underline hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            className="mt-1.5 rounded text-xs font-medium underline-offset-2 opacity-80 hover:underline hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
           >
             {open ? "Show less" : "Show more"}
           </button>

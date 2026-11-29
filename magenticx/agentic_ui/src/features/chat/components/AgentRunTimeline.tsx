@@ -49,7 +49,7 @@ export function AgentRunTimeline({
           pause={1.4}
           color="hsl(var(--muted-foreground))"
           shimmeringColor="#2b2d36"
-          className="text-sm md:text-[0.95rem] font-medium"
+          className="text-sm md:text-[15px] font-medium"
         />
       </div>
     );

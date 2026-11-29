@@ -14,7 +14,7 @@ const COPIED_RESET_MS = 2000;
 
 // Same look as Streamdown's own code-block and diagram buttons.
 const ACTION_CLASS =
-  "cursor-pointer p-1 text-muted-foreground transition-all hover:text-foreground";
+  "cursor-pointer rounded p-1 text-muted-foreground transition-all hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 type TableProps = ComponentProps<"table"> & { node?: unknown };
 

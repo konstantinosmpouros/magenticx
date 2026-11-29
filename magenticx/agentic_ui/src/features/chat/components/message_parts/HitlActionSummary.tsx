@@ -41,7 +41,7 @@ const Clipped = ({ long, children }: { long: boolean; children: ReactNode }) => 
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
-        className="mt-1 rounded text-[11.5px] font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+        className="mt-1 rounded text-[11px] font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
       >
         {open ? "Show less" : "Show more"}
       </button>
@@ -93,7 +93,7 @@ const ValueList = ({ fields }: { fields: TextField[] }) => (
     {fields.map((field) => (
       <div key={field.label} className="contents">
         <dt className="text-muted-foreground">{field.label}</dt>
-        <dd className={cn("break-words text-foreground", field.mono && "font-mono text-[11.5px]")}>
+        <dd className={cn("break-words text-foreground", field.mono && "font-mono text-[11px]")}>
           {field.value}
         </dd>
       </div>

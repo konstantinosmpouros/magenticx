@@ -175,7 +175,7 @@ export function WorkflowVersionChanges({ comparison }: { comparison: WorkflowCom
                   <ul className="space-y-1.5">
                     {step.settings.map((setting) => (
                       <li key={setting.key} className="grid gap-0.5">
-                        <span className="font-mono text-[11.5px] text-muted-foreground">{setting.key}</span>
+                        <span className="font-mono text-xs text-muted-foreground">{setting.key}</span>
                         <BeforeAfter before={setting.before} after={setting.after} />
                       </li>
                     ))}

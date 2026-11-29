@@ -102,7 +102,7 @@ function IssueBadge({ count, error }: { count: number; error: boolean }) {
   return (
     <span
       className={cn(
-        "flex flex-shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[10.5px] font-semibold tabular-nums",
+        "flex flex-shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums",
         error
           ? "bg-destructive/12 text-destructive"
           : "bg-[hsl(var(--warning)/0.14)] text-[hsl(var(--warning))]",
@@ -119,7 +119,7 @@ function IssueBadge({ count, error }: { count: number; error: boolean }) {
 const own = (event: React.SyntheticEvent) => event.stopPropagation();
 
 const ACTION_BUTTON =
-  "nodrag nopan flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60";
+  "nodrag nopan flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 [@media(pointer:coarse)]:size-11";
 
 /** Duplicate and delete, floating above a sub-agent's card. */
 function NodeToolbar({ data }: { data: BuilderNodeData }) {
@@ -163,7 +163,7 @@ function AddUnder({ data }: { data: BuilderNodeData }) {
     return (
       <button
         type="button"
-        className="agent-builder-reveal nodrag nopan absolute -bottom-3 left-1/2 z-10 flex h-6 w-6 -translate-x-1/2 items-center justify-center rounded-full border border-primary/40 bg-card text-primary shadow-[0_4px_12px_-6px_hsl(var(--primary)/0.6)] transition-colors hover:bg-primary hover:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+        className="agent-builder-reveal nodrag nopan absolute -bottom-3 left-1/2 z-10 flex h-6 w-6 -translate-x-1/2 items-center justify-center rounded-full border border-primary/40 bg-card text-primary shadow-[0_4px_12px_-6px_hsl(var(--primary)/0.6)] transition-colors after:absolute after:-inset-2.5 after:content-[''] hover:bg-primary hover:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
         aria-label={`Add a sub-agent under ${name}`}
         title="Add a sub-agent"
         onClick={(event) => {
@@ -215,12 +215,12 @@ function RootNode({ data }: NodeProps<BuilderRootNode>) {
             <Glyph className="h-[18px] w-[18px]" aria-hidden />
           </span>
           <span className="relative min-w-0 flex-1">
-            <span className="block text-[9.5px] font-semibold uppercase tracking-[0.16em] text-primary/80">
+            <span className="block text-[10px] font-semibold uppercase tracking-[0.16em] text-primary/80">
               Main agent
             </span>
             <span
               className={cn(
-                "block truncate text-[14px] font-semibold tracking-tight",
+                "block truncate text-sm font-semibold tracking-tight",
                 data.name.trim() ? "text-foreground" : "italic text-muted-foreground",
               )}
             >

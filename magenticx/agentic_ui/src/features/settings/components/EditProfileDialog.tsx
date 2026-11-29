@@ -30,7 +30,7 @@ const fieldBoxClass =
 
 const Field = ({ label, value }: { label: string; value: string }) => (
   <div className={fieldBoxClass}>
-    <p className="text-[0.62rem] font-semibold uppercase tracking-[0.18em] text-white/40">
+    <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/40">
       {label}
     </p>
     <p className="mt-1 truncate text-sm font-medium text-white/90">{value}</p>
@@ -166,7 +166,7 @@ export default function EditProfileDialog({ open, onClose, user }: EditProfileDi
             <div className={`${fieldBoxClass} transition focus-within:border-white/30`}>
               <label
                 htmlFor={nameInputId}
-                className="text-[0.62rem] font-semibold uppercase tracking-[0.18em] text-white/40"
+                className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/40"
               >
                 Display name
               </label>
@@ -222,7 +222,7 @@ export default function EditProfileDialog({ open, onClose, user }: EditProfileDi
             disabled={!canSave}
             className="inline-flex h-11 items-center gap-2 rounded-full bg-white px-6 text-sm font-semibold text-black shadow-lg transition hover:scale-[1.03] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35 disabled:cursor-not-allowed disabled:bg-white/40 disabled:text-black/70 disabled:hover:scale-100"
           >
-            {saving ? <Loader2 size={15} className="animate-spin" aria-hidden /> : null}
+            {saving ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
             Save
           </button>
         </div>

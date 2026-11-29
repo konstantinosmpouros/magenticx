@@ -75,7 +75,7 @@ function CaseName({
         spellCheck={false}
         aria-label={`Case ${index + 1} name`}
         aria-invalid={invalid || !text.trim() || undefined}
-        className="w-full min-w-0 rounded-lg border border-transparent bg-transparent px-1.5 py-1 font-mono text-[13.5px] font-semibold text-foreground transition-[border-color,background-color,box-shadow] placeholder:font-normal placeholder:text-muted-foreground/70 hover:border-border/60 focus-visible:border-primary/50 focus-visible:bg-background/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 aria-[invalid=true]:border-destructive/60"
+        className="w-full min-w-0 rounded-lg border border-transparent bg-transparent px-1.5 py-1 font-mono text-sm font-semibold text-foreground transition-[border-color,background-color,box-shadow] placeholder:font-normal placeholder:text-muted-foreground/70 hover:border-border/60 focus-visible:border-primary/50 focus-visible:bg-background/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 aria-[invalid=true]:border-destructive/60"
         placeholder="case name"
       />
       {!text.trim() ? <p className="mt-1 px-1.5 text-xs text-destructive">A case needs a name.</p> : null}

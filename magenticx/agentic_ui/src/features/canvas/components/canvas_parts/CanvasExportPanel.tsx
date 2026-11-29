@@ -236,7 +236,7 @@ export function CanvasExportPanel({
                 >
                   <FileTypeIcon kind={format} />
                   <span className="flex min-w-0 flex-1 flex-col gap-px">
-                    <span className="text-[13.5px] font-medium leading-5 text-foreground">
+                    <span className="text-sm font-medium leading-5 text-foreground">
                       {label}
                     </span>
                     <span className="truncate text-xs leading-4 text-muted-foreground">

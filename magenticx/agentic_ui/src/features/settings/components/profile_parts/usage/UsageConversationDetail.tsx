@@ -190,7 +190,7 @@ export function UsageConversationDetail({
             Context is recorded from Oct 8 onward; the chart appears once two answers on this branch have it.
           </UsageEmpty>
         ) : (
-          <SoftPanel className="space-y-3 px-4 py-4">
+          <SoftPanel className="space-y-3 px-5 py-4">
             <ChartContainer config={contextChart} className="aspect-auto h-56 w-full">
               <AreaChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: 4 }}>
                 <CartesianGrid vertical={false} strokeDasharray="3 3" />

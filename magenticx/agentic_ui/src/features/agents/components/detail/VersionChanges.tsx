@@ -187,7 +187,7 @@ function FileDiff({ file }: { file: FileChange }) {
                     key={`skip-${i}`}
                     type="button"
                     onClick={() => setShowAll(true)}
-                    className="flex w-full items-center gap-2 bg-muted/40 px-4 py-1 text-left font-sans text-[11px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/60"
+                    className="flex w-full items-center gap-2 bg-muted/40 px-4 py-1 text-left font-sans text-[11px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/60 [@media(pointer:coarse)]:min-h-11"
                   >
                     <ChevronsUpDown className="h-3 w-3 shrink-0" aria-hidden />
                     {seg.count} unchanged lines — show all

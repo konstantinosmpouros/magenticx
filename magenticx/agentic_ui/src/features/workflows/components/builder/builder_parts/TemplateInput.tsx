@@ -300,7 +300,7 @@ export const TemplateInput = React.forwardRef<
           : small
             ? "min-h-[2rem]"
             : "min-h-[2.375rem]",
-        mono && "font-mono text-[12.5px]",
+        mono && "font-mono text-xs",
         className,
       )}
     />

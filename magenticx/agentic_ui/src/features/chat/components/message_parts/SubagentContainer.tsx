@@ -136,7 +136,7 @@ function CopyableContentBox({
                 hover:bg-white/10 hover:text-zinc-100
                 active:bg-white/15 active:text-zinc-100
                 focus-visible:bg-white/15 focus-visible:text-zinc-100 focus:outline-none
-                focus:ring-0 focus-visible:ring-0 transition-colors
+                focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:ring-offset-0 transition-colors
               "
               onMouseDown={(event) => event.preventDefault()}
               onClick={handleCopy}
@@ -201,7 +201,7 @@ function DisclosureButton({
       onClick={onClick}
       aria-expanded={expanded}
       aria-label={title}
-      className={cn("flex w-full items-center gap-3 text-left", className)}
+      className={cn("flex w-full items-center gap-3 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60", className)}
     >
       <span className="min-w-0 flex-1">{children}</span>
     </button>
@@ -460,11 +460,11 @@ export function SubagentCard({
             </span>
             <span className="min-w-0 flex-1">
               <span className="flex min-w-0 items-center gap-2">
-                <span className="min-w-0 truncate text-[13.5px] font-semibold text-foreground">
+                <span className="min-w-0 truncate text-[13px] font-semibold text-foreground">
                   {title}
                 </span>
                 {showType ? (
-                  <span className="hidden flex-shrink-0 rounded-full bg-primary/[0.08] px-2 py-0.5 text-[9px] font-medium uppercase tracking-[0.16em] text-primary sm:inline">
+                  <span className="hidden flex-shrink-0 rounded-full bg-primary/[0.08] px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.16em] text-primary sm:inline">
                     {subagent.type}
                   </span>
                 ) : null}
@@ -478,7 +478,7 @@ export function SubagentCard({
                 ) : null}
               </span>
               {!cardExpanded ? (
-                <span className="block truncate text-[12px] leading-[1.15rem] text-muted-foreground">
+                <span className="block truncate text-xs leading-[1.15rem] text-muted-foreground">
                   {promptText}
                 </span>
               ) : null}
@@ -543,7 +543,7 @@ export function SubagentCard({
                 <button
                   type="button"
                   onClick={() => setPromptExpanded((current) => !current)}
-                  className="mt-1 text-xs font-medium text-primary transition-colors hover:text-primary/80"
+                  className="mt-1 rounded text-xs font-medium text-primary transition-colors hover:text-primary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
                 >
                   {promptExpanded ? "Show less" : "Show more"}
                 </button>
@@ -565,7 +565,7 @@ export function SubagentCard({
                 </DisclosureButton>
                 <SmoothCollapse open={textExpanded}>
                   <CopyableContentBox content={transcript} size="xl">
-                    <p className="whitespace-pre-wrap [overflow-wrap:anywhere] text-[14px] leading-7 text-zinc-100">
+                    <p className="whitespace-pre-wrap [overflow-wrap:anywhere] text-sm leading-7 text-zinc-100">
                       {transcript}
                     </p>
                   </CopyableContentBox>

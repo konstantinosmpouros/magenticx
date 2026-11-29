@@ -82,7 +82,7 @@ const ToolImages = ({ images }: { images: ToolResultImage[] }) => {
             {canShow ? (
               <button
                 type="button"
-                className="flex h-full w-full items-center justify-center"
+                className="flex h-full w-full items-center justify-center rounded-[inherit] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 onClick={() => setExpanded({ src, name: `tool-result-${index + 1}-preview` })}
                 aria-label={`Expand tool result image ${index + 1}`}
               >

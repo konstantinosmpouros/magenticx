@@ -103,11 +103,11 @@ const CopyButton = ({
           variant="ghost"
           size="icon"
           className="
-            h-8 w-8 text-muted-foreground
+            h-8 w-8 max-md:h-11 max-md:w-11 text-muted-foreground
             hover:bg-[hsl(var(--hover-surface))] hover:text-muted-foreground
             active:bg-[hsl(var(--hover-surface-strong))] active:text-muted-foreground
             focus-visible:bg-[hsl(var(--hover-surface-strong))] focus-visible:text-muted-foreground focus:outline-none
-            focus:ring-0 focus-visible:ring-0 transition-colors
+            focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-0 transition-colors
           "
           onMouseDown={(event) => event.preventDefault()}
           onClick={handleClick}
@@ -191,7 +191,7 @@ const FeedbackButton = ({
             <Button
               variant="ghost"
               size="icon"
-              className={`h-8 w-8 ${INTERACTIVE_SURFACE_QUIET} focus-visible:bg-[hsl(var(--hover-surface-strong))] data-[state=open]:bg-[hsl(var(--hover-surface-strong))] ${
+              className={`h-8 w-8 max-md:h-11 max-md:w-11 ${INTERACTIVE_SURFACE_QUIET} focus-visible:bg-[hsl(var(--hover-surface-strong))] data-[state=open]:bg-[hsl(var(--hover-surface-strong))] ${
                 rated ? "text-[#de8bff] hover:!text-[#de8bff]" : "text-muted-foreground hover:!text-muted-foreground"
               }`}
               onMouseDown={(event) => event.preventDefault()}
@@ -337,11 +337,11 @@ export const AIActionBar = ({
                   variant="ghost"
                   size="icon"
                   className={`
-                  h-8 w-8
+                  h-8 w-8 max-md:h-11 max-md:w-11
                   hover:bg-[hsl(var(--hover-surface))]
                   active:bg-[hsl(var(--hover-surface-strong))]
                   focus-visible:bg-[hsl(var(--hover-surface-strong))] focus:outline-none
-                  focus:ring-0 focus-visible:ring-0 transition-colors
+                  focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-0 transition-colors
                   ${isSpeaking
                     ? "text-[#de8bff] hover:text-[#de8bff] active:text-[#de8bff] focus-visible:text-[#de8bff]"
                     : "text-muted-foreground hover:text-muted-foreground active:text-muted-foreground focus-visible:text-muted-foreground"}
@@ -379,11 +379,11 @@ export const AIActionBar = ({
                   variant="ghost"
                   size="icon"
                   className="
-                  h-8 w-8 text-muted-foreground
+                  h-8 w-8 max-md:h-11 max-md:w-11 text-muted-foreground
                   hover:bg-[hsl(var(--hover-surface))] hover:text-muted-foreground
                   active:bg-[hsl(var(--hover-surface-strong))] active:text-muted-foreground
                   focus-visible:bg-[hsl(var(--hover-surface-strong))] focus-visible:text-muted-foreground focus:outline-none
-                  focus:ring-0 focus-visible:ring-0 transition-colors
+                  focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-0 transition-colors
                 "
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => onRetryMessage?.(message)}
@@ -417,11 +417,11 @@ export const AIActionBar = ({
                       variant="ghost"
                       size="icon"
                       className="
-                      h-8 w-8 text-muted-foreground
+                      h-8 w-8 max-md:h-11 max-md:w-11 text-muted-foreground
                       hover:bg-[hsl(var(--hover-surface))] hover:text-muted-foreground
                       active:bg-[hsl(var(--hover-surface-strong))] active:text-muted-foreground
                       focus-visible:bg-[hsl(var(--hover-surface-strong))] focus-visible:text-muted-foreground focus:outline-none
-                      focus:ring-0 focus-visible:ring-0 transition-colors
+                      focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-0 transition-colors
                       data-[state=open]:bg-[hsl(var(--hover-surface-strong))]
                     "
                       onMouseDown={(event) => event.preventDefault()}
@@ -502,11 +502,11 @@ export const AIActionBar = ({
                   variant="ghost"
                   size="icon"
                   className="
-                  h-8 w-8 text-muted-foreground
+                  h-8 w-8 max-md:h-11 max-md:w-11 text-muted-foreground
                   hover:bg-[hsl(var(--hover-surface))] hover:text-muted-foreground
                   active:bg-[hsl(var(--hover-surface-strong))] active:text-muted-foreground
                   focus-visible:bg-[hsl(var(--hover-surface-strong))] focus-visible:text-muted-foreground focus:outline-none
-                  focus:ring-0 focus-visible:ring-0 transition-colors
+                  focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-0 transition-colors
                 "
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={onOpenPlan}
@@ -534,11 +534,11 @@ export const AIActionBar = ({
                   variant="ghost"
                   size="icon"
                   className="
-                  relative h-8 w-8 text-muted-foreground
+                  relative h-8 w-8 max-md:h-11 max-md:w-11 text-muted-foreground
                   hover:bg-[hsl(var(--hover-surface))] hover:text-muted-foreground
                   active:bg-[hsl(var(--hover-surface-strong))] active:text-muted-foreground
                   focus-visible:bg-[hsl(var(--hover-surface-strong))] focus-visible:text-muted-foreground focus:outline-none
-                  focus:ring-0 focus-visible:ring-0 transition-colors
+                  focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-0 transition-colors
                 "
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={onOpenSubagents}
@@ -546,7 +546,7 @@ export const AIActionBar = ({
                 >
                   <Bot className="h-4 w-4" />
                   {subagentCount > 0 && (
-                    <span className="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-0.5 text-[9px] font-semibold leading-none text-primary-foreground">
+                    <span className="absolute -right-0.5 -top-0.5 max-md:right-1 max-md:top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-0.5 text-[10px] font-semibold leading-none text-primary-foreground">
                       {subagentCount > 9 ? "9+" : subagentCount}
                     </span>
                   )}
@@ -610,11 +610,11 @@ export const UserActionBar = ({
                   variant="ghost"
                   size="icon"
                   className="
-                  h-8 w-8 text-muted-foreground
+                  h-8 w-8 max-md:h-11 max-md:w-11 text-muted-foreground
                   hover:bg-[hsl(var(--hover-surface))] hover:text-muted-foreground
                   active:bg-[hsl(var(--hover-surface-strong))] active:text-muted-foreground
                   focus-visible:bg-[hsl(var(--hover-surface-strong))] focus-visible:text-muted-foreground focus:outline-none
-                  focus:ring-0 focus-visible:ring-0 transition-colors
+                  focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-0 transition-colors
                 "
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => {

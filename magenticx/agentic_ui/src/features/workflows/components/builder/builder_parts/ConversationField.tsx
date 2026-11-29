@@ -71,7 +71,7 @@ export function ConversationField({
               >
                 <span
                   className={cn(
-                    "mt-[1px] flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-full border",
+                    "mt-px flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-full border",
                     active ? "border-primary bg-primary text-primary-foreground" : "border-border",
                   )}
                   aria-hidden
@@ -101,7 +101,7 @@ export function ConversationField({
         />
         {shared.length ? (
           <p className="mt-1.5 flex items-start gap-1.5 text-xs leading-relaxed text-muted-foreground">
-            <MessagesSquare className="mt-[2px] h-3.5 w-3.5 flex-shrink-0 text-primary/70" aria-hidden />
+            <MessagesSquare className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-primary/70" aria-hidden />
             <span className="min-w-0 break-words">
               Shared with: <span className="text-foreground/85">{shared.map((step) => step.label).join(", ")}</span>
             </span>

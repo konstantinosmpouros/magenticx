@@ -313,7 +313,7 @@ export function WorkflowViewPage({
                   setFeedOpenId(null);
                   setSheetOpen(true);
                 }}
-                className="absolute bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-10 inline-flex items-center gap-2 rounded-full bg-primary motion-safe:duration-300 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-90 motion-safe:slide-in-from-bottom-3 px-4 py-2.5 text-[13.5px] font-semibold text-primary-foreground shadow-[0_10px_28px_-10px_hsl(var(--primary)/0.9)] transition-transform active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                className="absolute bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-10 inline-flex items-center gap-2 rounded-full bg-primary motion-safe:duration-300 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-90 motion-safe:slide-in-from-bottom-3 px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-[0_10px_28px_-10px_hsl(var(--primary)/0.9)] transition-transform active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               >
                 {run.status === "succeeded" ? (
                   <Flag className="h-4 w-4" aria-hidden />

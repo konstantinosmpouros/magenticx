@@ -86,9 +86,9 @@ export default function HelpTab({ archivedConversations, availableTools }: HelpT
           description="A compact status summary for the most visible settings surfaces."
         >
           <SoftPanel className="divide-y divide-border/35 overflow-hidden">
-            <div className="flex items-center gap-3 px-4 py-4">
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-                <AppWindow size={18} />
+            <div className="flex items-center gap-3 px-5 py-4">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <AppWindow size={16} />
               </div>
               <div>
                 <p className="text-sm font-semibold text-foreground">
@@ -99,9 +99,9 @@ export default function HelpTab({ archivedConversations, availableTools }: HelpT
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-3 px-4 py-4">
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-                <Archive size={18} />
+            <div className="flex items-center gap-3 px-5 py-4">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <Archive size={16} />
               </div>
               <div>
                 <p className="text-sm font-semibold text-foreground">
@@ -113,9 +113,9 @@ export default function HelpTab({ archivedConversations, availableTools }: HelpT
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-3 px-4 py-4">
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-                {currentTheme.mode === "dark" ? <MoonStar size={18} /> : <Sparkles size={18} />}
+            <div className="flex items-center gap-3 px-5 py-4">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                {currentTheme.mode === "dark" ? <MoonStar size={16} /> : <Sparkles size={16} />}
               </div>
               <div>
                 <p className="text-sm font-semibold text-foreground">Theme: {currentTheme.label}</p>

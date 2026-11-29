@@ -17,7 +17,7 @@ export function StaticPageHeader({ icon, title, eyebrow = "mAgenticX" }: StaticP
             {icon}
           </div>
           <div>
-            <p className="text-[0.6rem] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
               {eyebrow}
             </p>
             <h1 className="text-base font-semibold text-foreground">{title}</h1>

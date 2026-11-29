@@ -177,7 +177,7 @@ export function SubagentForm({ uid }: { uid: string }) {
                     })
                   }
                   className={cn(
-                    "rounded-xl px-2 py-1.5 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
+                    "rounded-xl px-2 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 [@media(pointer:coarse)]:min-h-11",
                     inherits === value
                       ? "bg-background text-foreground shadow-sm"
                       : "text-muted-foreground hover:text-foreground",
@@ -214,7 +214,7 @@ export function SubagentForm({ uid }: { uid: string }) {
                         }}
                       />
                       <Wrench className="h-3 w-3 flex-shrink-0 text-muted-foreground" aria-hidden />
-                      <span className="min-w-0 flex-1 truncate text-[12.5px] text-foreground">
+                      <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">
                         {tool?.toolName ?? key.slice(key.indexOf("/") + 1)}
                         <span className="ml-1.5 text-[11px] text-muted-foreground">
                           {key.slice(0, key.indexOf("/"))}
@@ -275,7 +275,7 @@ export function SubagentForm({ uid }: { uid: string }) {
                       {child.name || "Unnamed sub-agent"}
                     </span>
                     {child.description ? (
-                      <span className="block truncate text-[11.5px] text-muted-foreground">
+                      <span className="block truncate text-xs text-muted-foreground">
                         {child.description}
                       </span>
                     ) : null}

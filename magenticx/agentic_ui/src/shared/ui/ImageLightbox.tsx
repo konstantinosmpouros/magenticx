@@ -124,14 +124,14 @@ export function ImageLightbox({
             <button
               onClick={handleDownload}
               disabled={isSaving}
-              className="rounded-full bg-black/50 p-2 text-white transition-colors hover:text-gray-300 disabled:opacity-50"
+              className="rounded-full bg-black/50 p-2 text-white transition-colors hover:text-gray-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 disabled:opacity-50"
               aria-label="Download image"
             >
               <Download size={24} />
             </button>
             <button
               onClick={onClose}
-              className="rounded-full bg-black/50 p-2 text-white transition-colors hover:text-gray-300"
+              className="rounded-full bg-black/50 p-2 text-white transition-colors hover:text-gray-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
               aria-label="Close image preview"
             >
               <X size={24} />

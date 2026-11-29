@@ -149,9 +149,9 @@ export default function ProfileSidebar({ normalizedActiveTab, setActiveTab }: Pr
               // gap would push the button's min-content past the 2.75rem rail
               // (ScrollArea's display:table wrapper grows to min-content) and
               // clip the active pill on the right.
-              "group grid h-9 w-full grid-cols-[auto,1fr] items-center overflow-hidden rounded-xl px-2 py-1 text-left font-medium transition-colors focus-visible:outline-none",
+              "group grid h-9 w-full grid-cols-[auto,1fr] items-center overflow-hidden rounded-xl px-2 py-1 text-left font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/35",
               navCollapsed ? "gap-0" : "gap-2",
-              "max-[639px]:flex max-[639px]:h-8 max-[639px]:w-auto max-[639px]:flex-none max-[639px]:gap-1 max-[639px]:overflow-visible max-[639px]:px-1.5",
+              "max-[639px]:flex max-[639px]:h-11 max-[639px]:w-auto max-[639px]:flex-none max-[639px]:gap-1 max-[639px]:overflow-visible max-[639px]:px-1.5",
               // Simple, instant selection: a static background on the active
               // row — identical in the left rail and the mobile strip.
               isActive
@@ -165,11 +165,11 @@ export default function ProfileSidebar({ normalizedActiveTab, setActiveTab }: Pr
               <Icon size={mobileProfileNav ? 15 : 17} />
             </div>
             {navCollapsed ? (
-              <span className="sr-only min-w-0 whitespace-nowrap text-[0.66rem] font-semibold uppercase tracking-[0.12em] max-[639px]:not-sr-only max-[639px]:relative max-[639px]:text-[0.58rem] max-[639px]:tracking-[0.1em]">
+              <span className="sr-only min-w-0 whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.12em] max-[639px]:not-sr-only max-[639px]:relative max-[639px]:text-[10px] max-[639px]:tracking-[0.1em]">
                 {item.label}
               </span>
             ) : (
-              <span className="min-w-0 whitespace-nowrap text-[0.66rem] font-semibold uppercase tracking-[0.12em]">
+              <span className="min-w-0 whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.12em]">
                 {item.label}
               </span>
             )}
@@ -179,7 +179,7 @@ export default function ProfileSidebar({ normalizedActiveTab, setActiveTab }: Pr
           <TooltipContent
             side={mobileProfileNav ? "bottom" : "right"}
             sideOffset={10}
-            className="z-[80] whitespace-nowrap px-2.5 py-1 text-[0.7rem] font-semibold uppercase tracking-[0.14em]"
+            className="z-[80] whitespace-nowrap px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em]"
           >
             {item.label}
           </TooltipContent>
@@ -220,7 +220,7 @@ export default function ProfileSidebar({ normalizedActiveTab, setActiveTab }: Pr
           )}
         >
           <h2 className="truncate text-sm font-semibold tracking-tight text-white">Settings</h2>
-          <p className="whitespace-nowrap text-[0.58rem] uppercase tracking-[0.2em] text-white/40">
+          <p className="whitespace-nowrap text-[10px] uppercase tracking-[0.2em] text-white/40">
             mAgenticX
           </p>
         </div>

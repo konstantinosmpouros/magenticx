@@ -73,7 +73,7 @@ export function YamlHelp({
       <HelpSection title="Fields" id="fields">
         <table className="w-full border-separate border-spacing-0 overflow-hidden rounded-2xl border border-border/60 text-left">
           <caption className="sr-only">The fields of an agent.yaml</caption>
-          <thead className="bg-muted/30 text-[10.5px] uppercase tracking-[0.12em] text-muted-foreground">
+          <thead className="bg-muted/30 text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
             <tr>
               <th scope="col" className="w-[38%] px-3 py-2 font-semibold">Field</th>
               <th scope="col" className="px-3 py-2 font-semibold">What it is · rules</th>
@@ -91,7 +91,7 @@ export function YamlHelp({
                 )}
               >
                 <th scope="row" className="border-t border-border/50 px-3 py-2.5 font-normal">
-                  <code className="break-all font-mono text-[12px] font-semibold text-primary">{field.label}</code>
+                  <code className="break-all font-mono text-xs font-semibold text-primary">{field.label}</code>
                   <span
                     className={cn(
                       "mt-1 block w-fit rounded-full px-1.5 py-px text-[10px] font-medium",
@@ -131,7 +131,7 @@ export function YamlHelp({
         <ul className="flex flex-col gap-2">
           {COMMON_ERRORS.map((item) => (
             <li key={item.message} className="rounded-xl border border-border/60 bg-muted/20 px-3 py-2.5">
-              <p className="font-mono text-[11.5px] text-destructive">{item.message}</p>
+              <p className="font-mono text-xs text-destructive">{item.message}</p>
               <p className="mt-1 text-xs leading-relaxed text-foreground/90">{item.fix}</p>
             </li>
           ))}
@@ -163,7 +163,7 @@ function Bullets({ items }: { items: string[] }) {
 function ModelList({ models }: { models: AgentModelOption[] }) {
   return (
     <div className="mt-2" aria-label="Allowed models">
-      <p className="mb-1 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+      <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
         Allowed here
       </p>
       <ul className="flex flex-wrap gap-1">
@@ -172,7 +172,7 @@ function ModelList({ models }: { models: AgentModelOption[] }) {
             <code className="rounded-md bg-muted/70 px-1.5 py-0.5 font-mono text-[11px] text-foreground">
               {model.id}
             </code>
-            {model.default ? <span className="ml-1 text-[10.5px] text-muted-foreground">default</span> : null}
+            {model.default ? <span className="ml-1 text-[11px] text-muted-foreground">default</span> : null}
           </li>
         ))}
       </ul>
@@ -184,14 +184,14 @@ function BuiltinList({ builtins }: { builtins: BuiltinToolInfo[] }) {
   if (!builtins.length) return null;
   return (
     <div className="mt-2" aria-label="Built-in tools">
-      <p className="mb-1 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+      <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
         Built-in, always on
       </p>
       <ul className="grid grid-cols-1 gap-x-3 gap-y-0.5 sm:grid-cols-2">
         {builtins.map((tool) => (
           <li key={tool.name} className="flex items-baseline justify-between gap-2">
             <code className="truncate font-mono text-[11px] text-foreground">{tool.name}</code>
-            <span className="flex-shrink-0 text-[10.5px] text-muted-foreground">
+            <span className="flex-shrink-0 text-[11px] text-muted-foreground">
               {tool.locked ? "always asks" : !tool.gateable ? "never asks" : tool.hitlDefault ? "asks" : "doesn't ask"}
             </span>
           </li>

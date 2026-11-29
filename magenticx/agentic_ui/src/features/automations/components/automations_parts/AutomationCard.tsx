@@ -190,7 +190,7 @@ export const AutomationCard = React.forwardRef<HTMLDivElement, AutomationCardPro
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 items-start justify-between gap-2">
               <h3
-                className="line-clamp-2 min-w-0 text-[14.5px] font-semibold leading-snug text-foreground"
+                className="line-clamp-2 min-w-0 text-sm font-semibold leading-snug text-foreground"
                 title={title}
               >
                 {title}
@@ -270,7 +270,7 @@ export const AutomationCard = React.forwardRef<HTMLDivElement, AutomationCardPro
             <button
               type="button"
               onClick={() => onOpenResult(resultConversationId, task.agentId)}
-              className="group/open inline-flex min-w-0 items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-medium text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 supports-[hover:hover]:hover:bg-primary/10"
+              className="group/open inline-flex min-w-0 items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-medium text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 supports-[hover:hover]:hover:bg-primary/10 [@media(pointer:coarse)]:min-h-11"
             >
               <span className="truncate">Open latest result</span>
               <ArrowUpRight

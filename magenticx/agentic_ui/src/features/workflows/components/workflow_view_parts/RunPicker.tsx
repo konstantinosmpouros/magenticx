@@ -67,7 +67,7 @@ export function RunPicker({
         align="end"
         className="z-[80] max-h-[min(24rem,60dvh)] w-72 overflow-y-auto"
       >
-        <DropdownMenuLabel className="text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+        <DropdownMenuLabel className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
           Runs
         </DropdownMenuLabel>
         {runs.map((run) => {

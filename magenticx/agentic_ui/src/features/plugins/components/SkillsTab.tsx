@@ -377,7 +377,7 @@ export default function SkillsTab({
                           <button
                             type="button"
                             onClick={() => togglePoolSkill(skill.name)}
-                            className="flex w-full items-start justify-between gap-3 text-left"
+                            className="flex w-full items-start justify-between gap-3 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                             aria-expanded={isExpanded}
                           >
                             <div className="flex flex-col gap-1 min-w-0">
@@ -426,7 +426,7 @@ export default function SkillsTab({
                                         e.stopPropagation();
                                         void onRemoveSkillFromPool(skill.name);
                                       }}
-                                      className="h-7 w-7 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                                      className="h-7 w-7 text-muted-foreground hover:bg-destructive/10 hover:text-destructive [@media(pointer:coarse)]:size-11"
                                     >
                                       <X className="h-3.5 w-3.5" />
                                     </Button>
@@ -539,7 +539,7 @@ export default function SkillsTab({
                       size="sm"
                       variant="outline"
                       onClick={catalog.retry}
-                      className="h-8 gap-1.5 px-3 text-xs"
+                      className="h-8 gap-1.5 px-3 text-xs [@media(pointer:coarse)]:min-h-11"
                     >
                       <RotateCw className="h-3.5 w-3.5" aria-hidden />
                       Try again
@@ -567,7 +567,7 @@ export default function SkillsTab({
                       size="sm"
                       variant="outline"
                       onClick={() => openAddView(catalogSearch.trim())}
-                      className="h-8 gap-1.5 px-3 text-xs"
+                      className="h-8 gap-1.5 px-3 text-xs [@media(pointer:coarse)]:min-h-11"
                     >
                       <Plus className="h-3.5 w-3.5" aria-hidden />
                       Create “{catalogSearch.trim()}” as a custom skill
@@ -622,7 +622,7 @@ export default function SkillsTab({
                                     onClick={() => void handleAddFromCatalog(skill)}
                                     disabled={!onAddRemoteSkillToPool || adding}
                                     aria-label={`Add ${skill.name} from ${skill.sourceLabel}`}
-                                    className="h-7 shrink-0 gap-1 px-2.5 text-xs"
+                                    className="h-7 shrink-0 gap-1 px-2.5 text-xs [@media(pointer:coarse)]:min-h-11"
                                   >
                                     {adding ? (
                                       <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />

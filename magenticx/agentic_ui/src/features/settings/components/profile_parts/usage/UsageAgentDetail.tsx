@@ -127,15 +127,15 @@ export function UsageAgentDetail({
           <div className="flex flex-wrap items-center gap-1.5">
             <AgentKindBadge kind={agent.kind} />
             {engineLabel(agent.engine) ? (
-              <span className="rounded-md bg-background/70 px-1.5 py-0.5 text-[0.68rem] text-muted-foreground">
+              <span className="rounded-md bg-background/70 px-1.5 py-0.5 text-[11px] text-muted-foreground">
                 {engineLabel(agent.engine)}
               </span>
             ) : null}
             {agent.version ? (
-              <span className="rounded-md bg-background/70 px-1.5 py-0.5 text-[0.68rem] text-muted-foreground">{agent.version}</span>
+              <span className="rounded-md bg-background/70 px-1.5 py-0.5 text-[11px] text-muted-foreground">{agent.version}</span>
             ) : null}
             {agent.kind !== "deleted" && !agent.isActive ? (
-              <span className="rounded-md bg-muted px-1.5 py-0.5 text-[0.68rem] text-muted-foreground">Inactive</span>
+              <span className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">Inactive</span>
             ) : null}
           </div>
           <p className="text-xs text-muted-foreground tabular-nums">
@@ -205,7 +205,7 @@ export function UsageAgentDetail({
 
           <section className="space-y-4">
             <SectionTitle title="Trend" detail={`Tokens per day over the ${rangeLabel(range === "all" ? "90d" : range).toLowerCase()}.`} />
-            <SoftPanel className="px-4 py-4">
+            <SoftPanel className="px-5 py-4">
               <ChartContainer config={trendChart} className="aspect-auto h-48 w-full">
                 <BarChart data={series} margin={{ top: 4, right: 4, bottom: 0, left: 4 }}>
                   <CartesianGrid vertical={false} strokeDasharray="3 3" />
@@ -262,7 +262,7 @@ export function UsageAgentDetail({
                     onClick={() => onOpenConversation(conversation.id, conversation.title)}
                     className={cn(
                       "flex w-full min-w-0 items-center gap-3 px-5 py-3 text-left transition-colors",
-                      "hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none",
+                      "hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/60",
                     )}
                   >
                     <span className="min-w-0 flex-1">

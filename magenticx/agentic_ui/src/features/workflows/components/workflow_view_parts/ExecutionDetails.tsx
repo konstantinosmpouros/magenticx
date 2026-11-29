@@ -56,15 +56,15 @@ function StateTab({ execution }: { execution: WorkflowExecution }) {
           className="rounded-xl border border-border/60 bg-card/40 px-3.5 py-2.5"
         >
           <div className="flex min-w-0 items-center gap-2">
-            <span className="flex-shrink-0 rounded-full bg-primary/[0.1] px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-primary">
+            <span className="flex-shrink-0 rounded-full bg-primary/[0.1] px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-primary">
               {write.action}
             </span>
-            <code className="min-w-0 truncate font-mono text-[12px] text-foreground" title={write.path}>
+            <code className="min-w-0 truncate font-mono text-xs text-foreground" title={write.path}>
               {write.path}
             </code>
           </div>
           {write.note ? (
-            <p className="mt-1 text-[11.5px] leading-5 text-muted-foreground">{write.note}</p>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">{write.note}</p>
           ) : null}
           {write.hasValue ? (
             <div className="-mx-1.5 mt-1.5 min-w-0">
@@ -170,11 +170,11 @@ export function ExecutionDetails({
           <div className="min-w-0">
             <p className="text-[13px] font-semibold text-destructive">
               {execution.error.code ? (
-                <code className="mr-1.5 font-mono text-[12px]">{execution.error.code}</code>
+                <code className="mr-1.5 font-mono text-xs">{execution.error.code}</code>
               ) : null}
               Failed
             </p>
-            <p className="whitespace-pre-wrap break-words text-[12.5px] leading-5 text-foreground [overflow-wrap:anywhere]">
+            <p className="whitespace-pre-wrap break-words text-[13px] leading-5 text-foreground [overflow-wrap:anywhere]">
               {execution.error.message}
             </p>
           </div>
@@ -223,7 +223,7 @@ export function ExecutionDetails({
               >
                 {entry.label}
                 {count ? (
-                  <span className="rounded-full bg-muted px-1.5 text-[10.5px] tabular-nums text-muted-foreground">
+                  <span className="rounded-full bg-muted px-1.5 text-[11px] tabular-nums text-muted-foreground">
                     {count}
                   </span>
                 ) : null}
@@ -240,7 +240,7 @@ export function ExecutionDetails({
           role="tabpanel"
           aria-labelledby={`${tabsId}-tab-${tab}`}
           tabIndex={0}
-          className="pt-3 focus-visible:outline-none"
+          className="mt-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
           <motion.div
             key={tab}

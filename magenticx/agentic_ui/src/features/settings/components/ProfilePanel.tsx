@@ -234,7 +234,7 @@ export default function ProfilePanel({
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             <div className="border-b border-white/10 px-6 py-5 pr-16 sm:px-8 sm:pr-16 max-[639px]:px-4 max-[639px]:py-3 max-[639px]:pr-12">
               {showHeaderEyebrow ? (
-                <p className="text-[0.68rem] font-semibold uppercase tracking-[0.2em] text-white/45 max-[639px]:text-[0.58rem] max-[639px]:tracking-[0.16em]">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/45 max-[639px]:text-[10px] max-[639px]:tracking-[0.16em]">
                   {headerEyebrow}
                 </p>
               ) : null}
@@ -287,7 +287,7 @@ export default function ProfilePanel({
                   <motion.div
                     key={normalizedActiveTab}
                     {...swap}
-                    className="space-y-6 px-6 py-6 sm:px-8"
+                    className="space-y-6 px-4 py-6 sm:px-8"
                   >
                     {normalizedActiveTab === "general" ? (
                       <GeneralTab

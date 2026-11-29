@@ -37,7 +37,7 @@ function VariableRow({
           <Variable className="h-3.5 w-3.5" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-mono text-[12.5px] text-foreground">{name}</span>
+          <span className="block truncate font-mono text-xs text-foreground">{name}</span>
           {note ? <span className="block truncate text-[11px] text-destructive">{note}</span> : null}
         </span>
       </label>

@@ -115,14 +115,14 @@ export const WorkflowCard = React.forwardRef<HTMLDivElement, WorkflowCardProps>(
         dimmed={paused}
       >
         {/* Head: icon, name, and version · last change (or the schedule's state). */}
-        <div className="relative flex items-start gap-3 px-4 pt-3.5">
-          <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary transition-transform duration-300 ease-out motion-safe:supports-[hover:hover]:group-hover/task:scale-105">
-            <WorkflowIcon className="h-4 w-4" aria-hidden />
+        <div className="relative flex items-start gap-3 px-4 pt-4">
+          <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary transition-transform duration-300 ease-out motion-safe:supports-[hover:hover]:group-hover/task:scale-105">
+            <WorkflowIcon className="h-[18px] w-[18px]" aria-hidden />
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 items-start gap-2">
               <h3
-                className="min-w-0 flex-1 truncate text-[14px] font-semibold leading-snug text-foreground"
+                className="min-w-0 flex-1 truncate text-sm font-semibold leading-snug text-foreground"
                 title={workflow.name}
               >
                 {workflow.name}
@@ -196,7 +196,7 @@ export const WorkflowCard = React.forwardRef<HTMLDivElement, WorkflowCardProps>(
           <button
             type="button"
             onClick={() => onOpen(workflow.id)}
-            className="group/open inline-flex min-w-0 items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-medium text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 supports-[hover:hover]:hover:bg-primary/10"
+            className="group/open inline-flex min-w-0 items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-medium text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 supports-[hover:hover]:hover:bg-primary/10 [@media(pointer:coarse)]:min-h-11"
           >
             <span className="truncate">Open</span>
             <ArrowUpRight

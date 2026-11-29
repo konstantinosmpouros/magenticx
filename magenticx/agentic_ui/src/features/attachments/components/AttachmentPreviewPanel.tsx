@@ -366,7 +366,7 @@ export default function AttachmentPreviewPanel({
         <>
           <div className="flex items-center justify-between gap-4 border-b border-white/10 px-4 py-4 sm:px-5">
             <div className="min-w-0">
-              <h2 className="truncate text-base font-medium text-white sm:text-[1.2rem]">
+              <h2 className="truncate text-base font-medium text-white sm:text-lg">
                 {meta.name}
               </h2>
               {subtitle ? <p className="mt-1 truncate text-xs text-white/45">{subtitle}</p> : null}
@@ -385,7 +385,7 @@ export default function AttachmentPreviewPanel({
               <button
                 type="button"
                 aria-label="Close preview"
-                className="flex h-10 w-10 items-center justify-center rounded-full text-white/70 transition-colors hover:bg-white/8 hover:text-white"
+                className="flex h-10 w-10 items-center justify-center rounded-full text-white/70 transition-colors hover:bg-white/8 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35"
                 onClick={onClose}
               >
                 <X className="h-5 w-5" />

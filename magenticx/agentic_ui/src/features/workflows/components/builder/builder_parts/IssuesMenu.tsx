@@ -45,7 +45,7 @@ export function IssuesMenu({
         <button
           type="button"
           className={cn(
-            "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
+            "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 [@media(pointer:coarse)]:min-h-11",
             errors
               ? "border-destructive/35 bg-destructive/[0.08] text-destructive hover:bg-destructive/[0.13]"
               : "border-[hsl(var(--warning)/0.35)] bg-[hsl(var(--warning)/0.08)] text-[hsl(var(--warning))] hover:bg-[hsl(var(--warning)/0.13)]",
@@ -61,7 +61,7 @@ export function IssuesMenu({
         align="end"
         className="scrollbar-muted max-h-[min(26rem,70vh)] w-[min(24rem,calc(100vw-2rem))] overflow-y-auto p-1.5"
       >
-        <DropdownMenuLabel className="px-2.5 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+        <DropdownMenuLabel className="px-2.5 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
           {errors ? "To fix before saving" : "Worth a look"}
         </DropdownMenuLabel>
         {issues.map((item) => {
@@ -77,7 +77,7 @@ export function IssuesMenu({
                 <span className="block truncate text-[11px] font-medium text-muted-foreground">
                   {item.nodeId ? nodeName(item.nodeId) : "Workflow"}
                 </span>
-                <span className="block text-[12.5px] leading-snug text-foreground">{item.message}</span>
+                <span className="block text-[13px] leading-snug text-foreground">{item.message}</span>
               </span>
             </DropdownMenuItem>
           );

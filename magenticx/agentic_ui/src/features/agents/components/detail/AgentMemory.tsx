@@ -136,7 +136,7 @@ export function AgentMemory({
                   <button
                     type="button"
                     onClick={() => toggleMemory(mem.name)}
-                    className="flex min-w-0 flex-1 items-start gap-2.5 text-left"
+                    className="flex min-w-0 flex-1 items-start gap-2.5 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
                     aria-expanded={isExpanded}
                   >
                     <FileText
@@ -178,7 +178,7 @@ export function AgentMemory({
                         size="sm"
                         variant="ghost"
                         onClick={() => setConfirmingDelete(null)}
-                        className="h-7 px-2 text-xs"
+                        className="h-7 px-2 text-xs [@media(pointer:coarse)]:min-h-11"
                       >
                         Cancel
                       </Button>
@@ -193,7 +193,7 @@ export function AgentMemory({
                           disabled={deleting}
                           aria-label={`Delete memory ${mem.name}`}
                           onClick={() => setConfirmingDelete(mem.name)}
-                          className="h-7 w-7 shrink-0 text-muted-foreground hover:bg-[hsl(var(--hover-surface))] hover:text-destructive"
+                          className="h-7 w-7 shrink-0 text-muted-foreground hover:bg-[hsl(var(--hover-surface))] hover:text-destructive [@media(pointer:coarse)]:size-11"
                         >
                           {deleting ? (
                             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -233,7 +233,7 @@ export function AgentMemory({
                           size="sm"
                           variant="ghost"
                           onClick={() => void loadDetail(agentId, mem.name)}
-                          className="h-6 px-2 text-xs"
+                          className="h-6 px-2 text-xs [@media(pointer:coarse)]:min-h-11"
                         >
                           Retry
                         </Button>

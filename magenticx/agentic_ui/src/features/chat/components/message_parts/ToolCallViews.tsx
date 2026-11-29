@@ -106,7 +106,7 @@ export const CodePane = ({ code, language }: { code: string; language: BundledLa
 // the app's theme), monospace, the command behind a `$` prompt, the error
 // stream in red and the exit code at the foot.
 const TERMINAL = cn(
-  "min-w-0 overflow-hidden rounded-lg border border-white/10 bg-[#0d1117] font-mono text-[12px] leading-5 text-zinc-200 shadow-inner",
+  "min-w-0 overflow-hidden rounded-lg border border-white/10 bg-[#0d1117] font-mono text-xs leading-5 text-zinc-200 shadow-inner",
   PAYLOAD_PANE,
 );
 

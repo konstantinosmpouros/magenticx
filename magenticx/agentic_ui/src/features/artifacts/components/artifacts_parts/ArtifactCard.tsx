@@ -140,7 +140,7 @@ function ArtifactCardImpl({
             onClick={open}
             title={view.title}
             className={cn(
-              "block max-w-full truncate rounded-md text-left text-[15px] font-semibold leading-snug tracking-tight text-foreground focus-visible:outline-none",
+              "block max-w-full truncate rounded-md text-left text-sm font-semibold leading-snug tracking-tight text-foreground focus-visible:outline-none",
               // Stretched over the card: the whole card is this button's target.
               "after:absolute after:inset-0 after:z-[2] after:rounded-[1.15rem] after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-primary/60",
             )}
@@ -165,7 +165,7 @@ function ArtifactCardImpl({
               onClick={() => onOpenConversation(file.conversationId)}
               aria-label={`Open conversation ${view.conversation}`}
               title={view.conversation}
-              className="relative z-10 inline-flex min-w-0 items-center gap-1 rounded-md py-1 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+              className="relative z-10 inline-flex min-w-0 items-center gap-1 rounded-md py-1 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 [@media(pointer:coarse)]:min-h-11"
             >
               <MessageSquareText size={12} aria-hidden className="flex-shrink-0" />
               <span className="truncate">{view.conversation}</span>

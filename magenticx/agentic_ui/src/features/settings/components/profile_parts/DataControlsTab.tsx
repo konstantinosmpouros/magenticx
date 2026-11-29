@@ -30,11 +30,11 @@ type DataControlsTabProps = {
 };
 
 const sharedActionButtonClass = `
-    h-8 w-8 text-muted-foreground
+    h-8 w-8 max-md:h-11 max-md:w-11 text-muted-foreground
     hover:bg-[hsl(var(--hover-surface))] hover:text-muted-foreground
     active:bg-[hsl(var(--hover-surface-strong))] active:text-muted-foreground
     focus-visible:bg-[hsl(var(--hover-surface-strong))] focus-visible:text-muted-foreground focus:outline-none
-    focus:ring-0 focus-visible:ring-0 transition-colors
+    focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-0 transition-colors
     disabled:pointer-events-none disabled:opacity-45
 `;
 
@@ -145,12 +145,12 @@ export default function DataControlsTab({
         <div className={dataControlListClass} onScroll={handleArchivedScroll}>
           <div className="space-y-3 p-4">
             {archivedConversations.length === 0 && !archivedConversationsLoading ? (
-              <SoftPanel className="px-4 py-10 text-center">
+              <SoftPanel className="px-6 py-10 text-center">
                 <p className="text-sm text-muted-foreground">No archived conversations yet.</p>
               </SoftPanel>
             ) : (
               archivedConversations.map((conversation) => (
-                <SoftPanel key={conversation.id} className="p-4 transition hover:bg-muted/40">
+                <SoftPanel key={conversation.id} className="px-5 py-4 transition hover:bg-muted/40">
                   <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
                     <button
                       type="button"
@@ -162,7 +162,7 @@ export default function DataControlsTab({
                           <p className="truncate text-sm font-semibold text-foreground">
                             {conversation.title?.trim() || "Untitled conversation"}
                           </p>
-                          <span className="inline-flex rounded-full bg-muted/70 px-2 py-0.5 text-[0.62rem] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                          <span className="inline-flex rounded-full bg-muted/70 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                             {conversation.agent.name}
                           </span>
                         </div>
@@ -176,7 +176,7 @@ export default function DataControlsTab({
 
                     <div className="flex items-center gap-3 md:flex-col md:items-end">
                       <div className="text-left md:text-right">
-                        <p className="text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
                           Archived
                         </p>
                         <p className="mt-1 text-sm text-muted-foreground">
@@ -188,7 +188,7 @@ export default function DataControlsTab({
                         variant="outline"
                         size="sm"
                         onClick={() => onUnarchiveConversation?.(conversation)}
-                        className="h-9 rounded-xl border-0 bg-background/80 px-3 text-[0.68rem] font-semibold uppercase tracking-[0.18em]"
+                        className="h-9 max-md:h-11 rounded-xl border-0 bg-background/80 px-3 text-[11px] font-semibold uppercase tracking-[0.18em]"
                       >
                         Unarchive
                       </Button>
@@ -199,7 +199,7 @@ export default function DataControlsTab({
             )}
 
             {archivedConversationsLoading ? (
-              <SoftPanel className="px-4 py-4 text-center">
+              <SoftPanel className="px-5 py-4 text-center">
                 <p className="text-sm text-muted-foreground">Loading archived conversations...</p>
               </SoftPanel>
             ) : null}
@@ -215,7 +215,7 @@ export default function DataControlsTab({
         <div className={dataControlListClass} onScroll={handleSharedScroll}>
           <div className="space-y-3 p-4">
             {sharedConversations.length === 0 && !sharedConversationsLoading ? (
-              <SoftPanel className="px-4 py-10 text-center">
+              <SoftPanel className="px-6 py-10 text-center">
                 <p className="text-sm text-muted-foreground">No shared conversations yet.</p>
               </SoftPanel>
             ) : (
@@ -234,7 +234,7 @@ export default function DataControlsTab({
                       : "Full";
 
                 return (
-                  <SoftPanel key={share.id} className="p-4 transition hover:bg-muted/40">
+                  <SoftPanel key={share.id} className="px-5 py-4 transition hover:bg-muted/40">
                     <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
                       <button
                         type="button"
@@ -246,12 +246,12 @@ export default function DataControlsTab({
                             <p className="truncate text-sm font-semibold text-foreground">
                               {share.title?.trim() || "Untitled conversation"}
                             </p>
-                            <span className="inline-flex rounded-full bg-muted/70 px-2 py-0.5 text-[0.62rem] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                            <span className="inline-flex rounded-full bg-muted/70 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                               {modeLabel}
                             </span>
                             <span
                               className={cn(
-                                "inline-flex rounded-full px-2 py-0.5 text-[0.62rem] font-semibold uppercase tracking-[0.18em]",
+                                "inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em]",
                                 statusClass,
                               )}
                             >
@@ -372,7 +372,7 @@ export default function DataControlsTab({
             )}
 
             {sharedConversationsLoading ? (
-              <SoftPanel className="px-4 py-4 text-center">
+              <SoftPanel className="px-5 py-4 text-center">
                 <p className="text-sm text-muted-foreground">Loading shared conversations...</p>
               </SoftPanel>
             ) : null}

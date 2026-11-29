@@ -134,7 +134,7 @@ export function AgentSkills({
 
           <Link
             to={pluginsHref}
-            className="inline-flex min-h-8 items-center gap-1.5 rounded-lg px-1 text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            className="inline-flex min-h-8 items-center gap-1.5 rounded-lg px-1 text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 [@media(pointer:coarse)]:min-h-11"
           >
             <PluginsIcon className="h-3.5 w-3.5" aria-hidden /> Add more skills in Plugins
           </Link>
@@ -170,7 +170,7 @@ function BuiltInSkills({
 
   return (
     <section aria-label="Built-in skills" className="space-y-2">
-      <p className="px-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+      <p className="px-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
         Built in
       </p>
       {platform.loading ? (
@@ -183,7 +183,7 @@ function BuiltInSkills({
           <button
             type="button"
             onClick={platform.retry}
-            className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-border/70 px-3 text-xs font-medium text-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-border/70 px-3 text-xs font-medium text-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 [@media(pointer:coarse)]:min-h-11"
           >
             <RotateCw className="h-3.5 w-3.5" aria-hidden /> Try again
           </button>

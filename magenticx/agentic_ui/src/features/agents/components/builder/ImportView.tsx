@@ -142,7 +142,7 @@ export function ImportView({
                     aria-selected={tab === id}
                     onClick={() => setTab(id)}
                     className={cn(
-                      "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
+                      "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 [@media(pointer:coarse)]:min-h-11",
                       tab === id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
                     )}
                   >
@@ -180,9 +180,9 @@ export function ImportView({
                   <div>
                     <p className="text-[15px] font-semibold text-foreground">Drop your agent here</p>
                     <p className="mx-auto mt-1 max-w-md text-sm leading-relaxed text-muted-foreground">
-                      <code className="font-mono text-[12.5px]">agent.yaml</code> with its{" "}
-                      <code className="font-mono text-[12.5px]">.md</code> files, or a{" "}
-                      <code className="font-mono text-[12.5px]">.zip</code> of its folder.
+                      <code className="font-mono text-xs">agent.yaml</code> with its{" "}
+                      <code className="font-mono text-xs">.md</code> files, or a{" "}
+                      <code className="font-mono text-xs">.zip</code> of its folder.
                     </p>
                   </div>
                   <button type="button" className={SECONDARY_BUTTON} onClick={() => inputRef.current?.click()}>
@@ -209,14 +209,14 @@ export function ImportView({
                       return (
                         <li
                           key={file.name}
-                          className="inline-flex items-center gap-2 rounded-full border border-border/70 bg-card py-1 pl-3 pr-1 text-[12.5px]"
+                          className="inline-flex items-center gap-2 rounded-full border border-border/70 bg-card py-1 pl-3 pr-1 text-[13px]"
                         >
                           <Icon className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
                           <span className="max-w-[14rem] truncate font-mono text-foreground">{file.name}</span>
                           <span className="text-[11px] tabular-nums text-muted-foreground">{formatBytes(file.size)}</span>
                           <button
                             type="button"
-                            className="flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                            className="flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 relative after:absolute after:-inset-2.5 after:content-['']"
                             aria-label={`Remove ${file.name}`}
                             onClick={() => setFiles((prev) => prev.filter((f) => f !== file))}
                           >
@@ -236,7 +236,7 @@ export function ImportView({
                 spellCheck={false}
                 aria-label="agent.yaml"
                 placeholder={"name: Market Researcher\ndescription: Scans filings and news and writes a short brief.\nprompt: |\n  You are Market Researcher…\nsubagents:\n  - name: researcher\n    description: Finds recent filings and news.\n    prompt: Research one company."}
-                className={cn(INPUT, "min-h-[18rem] resize-y rounded-2xl p-4 font-mono text-[12.5px] leading-relaxed")}
+                className={cn(INPUT, "min-h-[18rem] resize-y rounded-2xl p-4 font-mono text-xs leading-relaxed")}
               />
             )}
 
@@ -269,7 +269,7 @@ export function ImportView({
                   <h2 className="text-[15px] font-semibold text-foreground">This YAML couldn&apos;t be read</h2>
                   <ul className="mt-1.5 space-y-1">
                     {outcome.messages.map((message) => (
-                      <li key={message} className="font-mono text-[12.5px] leading-relaxed text-foreground/90">
+                      <li key={message} className="font-mono text-xs leading-relaxed text-foreground/90">
                         {message}
                       </li>
                     ))}
@@ -422,7 +422,7 @@ function ImportResult({
             ["Files", String(summary.files)],
           ].map(([label, value]) => (
             <div key={label} className="rounded-xl border border-border/60 bg-background/60 px-3 py-2">
-              <dt className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{label}</dt>
+              <dt className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{label}</dt>
               <dd className="mt-0.5 truncate text-[13px] font-medium text-foreground">{value}</dd>
             </div>
           ))}
@@ -514,13 +514,13 @@ function ImportIssue({
             className="block text-left text-[11px] font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
           >
             {where}
-            {issue.path ? <code className="ml-1.5 font-mono text-[10.5px] opacity-80">{issue.path}</code> : null}
+            {issue.path ? <code className="ml-1.5 font-mono text-[11px] opacity-80">{issue.path}</code> : null}
           </button>
-          <p className="mt-0.5 text-[12.5px] leading-snug text-foreground">{issue.message}</p>
+          <p className="mt-0.5 text-[13px] leading-snug text-foreground">{issue.message}</p>
           <button
             type="button"
             onClick={onHelp}
-            className="mt-1 text-[11.5px] font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+            className="mt-1 text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
           >
             What&apos;s this?
           </button>

@@ -60,7 +60,7 @@ export default function PlatformSkillsView({
               size="sm"
               variant="outline"
               onClick={platform.retry}
-              className="h-8 gap-1.5 px-3 text-xs"
+              className="h-8 gap-1.5 px-3 text-xs [@media(pointer:coarse)]:min-h-11"
             >
               <RotateCw className="h-3.5 w-3.5" aria-hidden />
               Try again
@@ -155,7 +155,7 @@ export default function PlatformSkillsView({
                               size="sm"
                               variant="ghost"
                               onClick={() => platform.loadDetail(skill.name)}
-                              className="h-7 gap-1 px-2 text-xs"
+                              className="h-7 gap-1 px-2 text-xs [@media(pointer:coarse)]:min-h-11"
                             >
                               <RotateCw className="h-3 w-3" aria-hidden />
                               Retry

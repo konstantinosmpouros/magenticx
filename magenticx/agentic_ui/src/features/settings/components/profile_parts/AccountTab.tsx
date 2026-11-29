@@ -64,12 +64,12 @@ export default function AccountTab({ user }: AccountTabProps) {
                 <h3 className="min-w-0 break-words text-xl font-semibold text-foreground [overflow-wrap:anywhere]">
                   {displayName}
                 </h3>
-                <span className="inline-flex max-w-full items-center rounded-full border border-border/60 bg-background/80 px-2.5 py-1 text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                <span className="inline-flex max-w-full items-center rounded-full border border-border/60 bg-background/80 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                   {displayRole}
                 </span>
                 <span
                   className={cn(
-                    "inline-flex items-center rounded-full px-2.5 py-1 text-[0.65rem] font-semibold uppercase tracking-[0.18em]",
+                    "inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.18em]",
                     user?.isActive
                       ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
                       : "bg-muted text-muted-foreground",
@@ -88,7 +88,7 @@ export default function AccountTab({ user }: AccountTabProps) {
           </div>
           <div className="grid min-w-0 max-w-full gap-4 rounded-[1.4rem] bg-black/10 px-4 py-4 sm:grid-cols-2 lg:w-[22rem] dark:bg-white/[0.03]">
             <div className="space-y-1 sm:border-r sm:border-border/30 sm:pr-3">
-              <p className="text-[0.65rem] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
                 Last Login
               </p>
               <p className="break-words text-base font-semibold text-foreground [overflow-wrap:anywhere]">
@@ -99,7 +99,7 @@ export default function AccountTab({ user }: AccountTabProps) {
               </p>
             </div>
             <div className="space-y-1">
-              <p className="text-[0.65rem] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
                 Workspace
               </p>
               <p className="break-words text-base font-semibold text-foreground [overflow-wrap:anywhere]">

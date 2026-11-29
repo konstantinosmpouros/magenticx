@@ -112,7 +112,7 @@ export function AgentsIndex({
               onClick={() => setScope(s.id)}
               aria-pressed={scope === s.id}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-[0.6rem] px-2.5 py-1.5 text-xs font-medium transition-all active:scale-[0.97]",
+                "inline-flex items-center gap-1.5 rounded-[0.6rem] px-2.5 py-1.5 text-xs font-medium transition-all active:scale-[0.97] [@media(pointer:coarse)]:min-h-11",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
                 scope === s.id
                   ? "bg-background text-foreground shadow-sm"
@@ -127,9 +127,9 @@ export function AgentsIndex({
       </div>
 
       {visible.length === 0 ? (
-        <SoftPanel className="px-6 py-12 text-center">
-          <span className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-            <Bot size={19} aria-hidden />
+        <SoftPanel className="px-6 py-10 text-center">
+          <span className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+            <Bot size={18} aria-hidden />
           </span>
           <p className="text-sm font-semibold text-foreground">
             {firstAgent ? "Build your first agent" : "No agents match"}
@@ -183,7 +183,7 @@ export function AgentsIndex({
                 >
                   <div className="flex items-start gap-3">
                     <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary/[0.08] text-primary ring-1 ring-primary/10 transition-colors group-hover:bg-primary/[0.12]">
-                      <Icon size={19} aria-hidden />
+                      <Icon size={20} aria-hidden />
                     </span>
                     {/* Room on the right for the menu button, which sits over
                         the card rather than inside the button. */}
@@ -223,7 +223,7 @@ export function AgentsIndex({
                       <button
                         type="button"
                         aria-label={`Actions for ${agent.name}`}
-                        className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-[color,background-color,transform] duration-200 ease-out group-hover/card:-translate-y-0.5 motion-reduce:transform-none hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 data-[state=open]:bg-muted data-[state=open]:text-foreground"
+                        className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-[color,background-color,transform] duration-200 ease-out group-hover/card:-translate-y-0.5 motion-reduce:transform-none hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 data-[state=open]:bg-muted data-[state=open]:text-foreground [@media(pointer:coarse)]:size-11"
                       >
                         <MoreHorizontal size={16} aria-hidden />
                       </button>

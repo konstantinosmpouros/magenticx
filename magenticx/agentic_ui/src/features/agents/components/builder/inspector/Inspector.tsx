@@ -106,7 +106,7 @@ export const Inspector = forwardRef<
           </div>
         ) : (
           <div className="pb-4">
-            <nav aria-label="Where this sub-agent sits" className="mb-2 flex min-w-0 flex-wrap items-center gap-1 text-[11.5px] text-muted-foreground">
+            <nav aria-label="Where this sub-agent sits" className="mb-2 flex min-w-0 flex-wrap items-center gap-1 text-xs text-muted-foreground">
               {trail.map((step) => (
                 <span key={step.uid} className="flex min-w-0 items-center gap-1">
                   <button
@@ -130,7 +130,7 @@ export const Inspector = forwardRef<
                 </p>
                 <h2
                   className={cn(
-                    "truncate font-mono text-[14px] font-semibold text-foreground",
+                    "truncate font-mono text-sm font-semibold text-foreground",
                     !at?.node.name && "font-sans italic text-muted-foreground",
                   )}
                 >
@@ -204,7 +204,7 @@ function InspectorTabs({
             onClick={() => onSelect(tab.id)}
             aria-current={selected ? "page" : undefined}
             className={cn(
-              "relative flex items-center justify-center gap-1.5 rounded-[0.6rem] px-2 py-1.5 text-[12.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
+              "relative flex items-center justify-center gap-1.5 rounded-[0.6rem] px-2 py-1.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 [@media(pointer:coarse)]:min-h-11",
               selected ? "text-foreground" : "text-muted-foreground hover:text-foreground",
             )}
           >
@@ -213,7 +213,7 @@ function InspectorTabs({
             ) : null}
             <span className="relative">{tab.label}</span>
             {tab.count ? (
-              <span className="relative text-[10.5px] tabular-nums text-muted-foreground">{tab.count}</span>
+              <span className="relative text-[11px] tabular-nums text-muted-foreground">{tab.count}</span>
             ) : null}
             {tab.flagged ? (
               <span className="relative h-1.5 w-1.5 rounded-full bg-destructive" aria-label="has issues" />

@@ -66,7 +66,7 @@ export function JsonView({
       {title || !empty ? (
         <div className="mb-1.5 flex min-h-[1.75rem] items-center justify-between gap-2">
           {title ? (
-            <h4 className="text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+            <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
               {title}
             </h4>
           ) : (

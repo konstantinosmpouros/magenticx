@@ -173,7 +173,7 @@ export const InlineCitationCardTrigger = ({
         className={cn(
           badgeVariants({ variant: "secondary" }),
           TOUCH_HIT_AREA,
-          "ml-1 cursor-pointer gap-1 px-1.5 py-0 align-baseline text-[0.7rem] font-medium leading-5",
+          "ml-1 cursor-pointer gap-1 px-1.5 py-0 align-baseline text-[11px] font-medium leading-5",
           // A link inside the answer's markdown: not the answer's link colour or
           // underline — the pill keeps the badge's own text colour in every state.
           "!text-secondary-foreground !no-underline hover:!no-underline visited:!text-secondary-foreground",

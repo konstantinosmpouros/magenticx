@@ -109,7 +109,7 @@ export function UsageAgentCompare({
                     <AgentKindBadge kind={agent.kind} />
                   </span>
                   {engineLabel(agent.engine) ? (
-                    <span className="text-[0.68rem] text-muted-foreground">{engineLabel(agent.engine)}</span>
+                    <span className="text-[11px] text-muted-foreground">{engineLabel(agent.engine)}</span>
                   ) : null}
                 </button>
               );

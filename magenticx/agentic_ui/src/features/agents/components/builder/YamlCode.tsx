@@ -19,7 +19,7 @@ export function YamlCode({
       aria-label={label}
       tabIndex={0}
       className={cn(
-        "scrollbar-muted overflow-auto rounded-2xl border border-border/60 bg-muted/25 py-3 font-mono text-[12px] leading-[1.6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+        "scrollbar-muted overflow-auto rounded-2xl border border-border/60 bg-muted/25 py-3 font-mono text-xs leading-[1.6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
         className,
       )}
     >

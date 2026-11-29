@@ -54,7 +54,7 @@ export default function ComingSoon({
 
         <motion.span
           {...rise(0.18)}
-          className="mt-5 inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-background/60 px-3 py-1 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-muted-foreground"
+          className="mt-5 inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-background/60 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground"
         >
           <Hourglass size={12} aria-hidden />
           Not implemented yet
@@ -84,7 +84,7 @@ export const ComingSoonRow = ({ title, description }: { title: string; descripti
         <p className="text-sm font-semibold text-foreground">{title}</p>
         <p className="mt-1 text-sm text-muted-foreground">{description}</p>
       </div>
-      <span className="mt-0.5 inline-flex shrink-0 items-center rounded-full border border-border/60 bg-background/60 px-2.5 py-1 text-[0.62rem] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+      <span className="mt-0.5 inline-flex shrink-0 items-center rounded-full border border-border/60 bg-background/60 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
         Soon
       </span>
     </div>

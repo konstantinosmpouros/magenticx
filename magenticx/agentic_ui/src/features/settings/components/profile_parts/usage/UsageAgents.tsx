@@ -89,7 +89,7 @@ function AgentRow({
       onClick={onActivate}
       aria-pressed={selecting ? selected : undefined}
       className={cn(
-        "group block w-full min-w-0 space-y-2 px-4 py-3.5 text-left transition-colors hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none",
+        "group block w-full min-w-0 space-y-2 px-5 py-3 text-left transition-colors hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/60",
         selected && "bg-primary/5",
       )}
     >
@@ -113,7 +113,7 @@ function AgentRow({
             <span className="truncate text-sm font-semibold text-foreground">{agent.name}</span>
             <AgentKindBadge kind={agent.kind} />
             {engineLabel(agent.engine) ? (
-              <span className="rounded-md bg-background/70 px-1.5 py-0.5 text-[0.68rem] text-muted-foreground">
+              <span className="rounded-md bg-background/70 px-1.5 py-0.5 text-[11px] text-muted-foreground">
                 {engineLabel(agent.engine)}
               </span>
             ) : null}
@@ -148,7 +148,7 @@ function AgentRow({
       </span>
       <ShareBar fraction={agent.totalTokens / largest} />
       {!ratios ? (
-        <span className="block text-[0.7rem] text-muted-foreground md:text-right">
+        <span className="block text-[11px] text-muted-foreground md:text-right">
           Too few answers in this range for per-answer numbers
         </span>
       ) : null}
@@ -292,7 +292,7 @@ export function UsageAgents({
             if (members.length === 0) return null;
             return (
               <section key={group.kind} className="space-y-2">
-                <p className="text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-muted-foreground">{group.title}</p>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">{group.title}</p>
                 <SoftPanel className="divide-y divide-border/40 overflow-hidden">
                   {members.map((agent) => (
                     <AgentRow

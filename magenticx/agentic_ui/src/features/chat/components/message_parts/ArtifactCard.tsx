@@ -172,7 +172,7 @@ export function ArtifactCard({ block, message, onDownload, onPreview, onLoad }: 
               <button
                 type="button"
                 aria-label={`Open ${primary} in canvas`}
-                className="flex h-7 w-7 items-center justify-center rounded-full border border-border/50 bg-background/90 text-foreground shadow-sm backdrop-blur-sm transition hover:scale-105 hover:text-primary"
+                className="flex h-7 w-7 items-center justify-center rounded-full border border-border/50 bg-background/90 text-foreground shadow-sm backdrop-blur-sm transition hover:scale-105 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
                 onClick={(e) => {
                   e.stopPropagation();
                   openCanvas(canvasPath, e.currentTarget);
@@ -185,7 +185,7 @@ export function ArtifactCard({ block, message, onDownload, onPreview, onLoad }: 
               <button
                 type="button"
                 aria-label={`Preview ${primary}`}
-                className="flex h-7 w-7 items-center justify-center rounded-full border border-border/50 bg-background/90 text-foreground shadow-sm backdrop-blur-sm transition hover:scale-105 hover:text-primary"
+                className="flex h-7 w-7 items-center justify-center rounded-full border border-border/50 bg-background/90 text-foreground shadow-sm backdrop-blur-sm transition hover:scale-105 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
                 onClick={(e) => {
                   e.stopPropagation();
                   preview();
@@ -197,7 +197,7 @@ export function ArtifactCard({ block, message, onDownload, onPreview, onLoad }: 
             <button
               type="button"
               aria-label={`Download ${primary}`}
-              className="flex h-7 w-7 items-center justify-center rounded-full border border-border/50 bg-background/90 text-foreground shadow-sm backdrop-blur-sm transition hover:scale-105 hover:text-primary"
+              className="flex h-7 w-7 items-center justify-center rounded-full border border-border/50 bg-background/90 text-foreground shadow-sm backdrop-blur-sm transition hover:scale-105 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
               onClick={(e) => {
                 e.stopPropagation();
                 download();

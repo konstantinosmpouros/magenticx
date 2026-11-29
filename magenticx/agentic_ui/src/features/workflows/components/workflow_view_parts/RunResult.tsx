@@ -56,7 +56,7 @@ function Tile({ label, value }: { label: string; value: unknown }) {
       <p
         className={cn(
           "mt-1 truncate font-semibold tabular-nums text-foreground",
-          typeof value === "number" ? "text-[1.5rem] leading-8" : "text-[15px] leading-8",
+          typeof value === "number" ? "text-2xl leading-8" : "text-[15px] leading-8",
         )}
         title={text}
       >
@@ -88,7 +88,7 @@ function Output({ output }: { output: unknown }) {
       {blocks.map(([key, value], index) => (
         <Appear key={key} order={tiles.length + index}>
           <section aria-label={humanizeKey(key)} className="min-w-0">
-            <h4 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{humanizeKey(key)}</h4>
+            <h4 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{humanizeKey(key)}</h4>
             <Readable value={value} depth={1} />
           </section>
         </Appear>
@@ -125,13 +125,13 @@ function StepBanner({
         {row ? <KindTile kind={row.kind} /> : icon}
         <div className="min-w-0 flex-1">
           <p className="text-[13px] font-semibold text-foreground">{title}</p>
-          {row ? <p className="truncate text-[12.5px] text-muted-foreground">{row.label}</p> : null}
+          {row ? <p className="truncate text-[13px] text-muted-foreground">{row.label}</p> : null}
         </div>
         {row && onOpen ? (
           <button
             type="button"
             onClick={onOpen}
-            className="inline-flex flex-shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 supports-[hover:hover]:hover:bg-primary/10"
+            className="inline-flex flex-shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 supports-[hover:hover]:hover:bg-primary/10 [@media(pointer:coarse)]:min-h-11"
           >
             Open step
             <ArrowRight className="h-3.5 w-3.5" aria-hidden />
@@ -192,16 +192,16 @@ export function RunResult({
         onOpen={failedRow ? () => onOpenStep(failedRow.execution.executionId) : undefined}
       >
         {failedRow || rows.length ? (
-          <p className="whitespace-pre-wrap break-words text-[12.5px] leading-5 text-foreground [overflow-wrap:anywhere]">
+          <p className="whitespace-pre-wrap break-words text-[13px] leading-5 text-foreground [overflow-wrap:anywhere]">
             {failedRow?.execution.error?.message ?? runError?.message ?? "No reason was given."}
           </p>
         ) : (
           <div className="space-y-1.5">
-            <p className="text-[12.5px] leading-5 text-foreground">
+            <p className="text-[13px] leading-5 text-foreground">
               The workflow engine stopped it before the first step, so nothing ran. Try running it again.
             </p>
             {runError?.message ? (
-              <p className="break-words text-[11.5px] leading-5 text-muted-foreground [overflow-wrap:anywhere]">
+              <p className="break-words text-xs leading-5 text-muted-foreground [overflow-wrap:anywhere]">
                 {runError.message}
               </p>
             ) : null}
@@ -229,7 +229,7 @@ export function RunResult({
         row={runningRow}
         onOpen={runningRow ? () => onOpenStep(runningRow.execution.executionId) : undefined}
       >
-        <p className="text-[12.5px] text-muted-foreground">
+        <p className="text-[13px] text-muted-foreground">
           {done} step{done === 1 ? "" : "s"} done so far. The result shows here when the run finishes.
         </p>
       </StepBanner>
@@ -241,14 +241,14 @@ export function RunResult({
         icon={<Ban className="mt-0.5 h-5 w-5 flex-shrink-0 text-muted-foreground" aria-hidden />}
         title="The run was cancelled"
       >
-        <p className="text-[12.5px] text-muted-foreground">It stopped before it finished, so there is no result.</p>
+        <p className="text-[13px] text-muted-foreground">It stopped before it finished, so there is no result.</p>
       </StepBanner>
     );
   } else {
     body = hasContent(output) ? (
       <Output output={output} />
     ) : (
-      <p className="rounded-xl bg-muted/30 px-3.5 py-3 text-[12.5px] leading-5 text-muted-foreground">
+      <p className="rounded-xl bg-muted/30 px-3.5 py-3 text-[13px] leading-5 text-muted-foreground">
         The run finished without a result. Give the End step outputs to see them here.
       </p>
     );

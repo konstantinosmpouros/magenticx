@@ -96,7 +96,7 @@ export function CodeTextPreview({ content, language, className }: TextPreviewPro
         </span>
         <CopyButton content={content} />
       </div>
-      <pre className="min-h-0 flex-1 overflow-auto p-4 text-[0.82rem] leading-6 text-white/85">
+      <pre className="min-h-0 flex-1 overflow-auto p-4 text-[13px] leading-6 text-white/85">
         {tokenized ? (
           <code>
             {tokenized.tokens.map((line, lineIndex) => (

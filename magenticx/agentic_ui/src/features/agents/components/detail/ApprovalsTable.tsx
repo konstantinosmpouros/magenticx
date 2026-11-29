@@ -177,7 +177,7 @@ export function ApprovalsTable({
           ) : (
             sections.map((section) => (
               <section key={section.group} aria-label={section.group}>
-                <p className="mb-1.5 px-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                <p className="mb-1.5 px-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                   {section.group}
                 </p>
                 <ul className="divide-y divide-border/40 overflow-hidden rounded-2xl border border-border/60 bg-background/50">
@@ -219,9 +219,9 @@ function GateItem({
     <li className="px-3.5 py-2.5">
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
-          <code className="block truncate font-mono text-[12px] font-medium text-foreground">{row.name}</code>
+          <code className="block truncate font-mono text-xs font-medium text-foreground">{row.name}</code>
           {row.description ? (
-            <p className="mt-0.5 truncate text-[11.5px] text-muted-foreground" title={row.description}>
+            <p className="mt-0.5 truncate text-xs text-muted-foreground" title={row.description}>
               {row.description}
             </p>
           ) : null}
@@ -231,7 +231,7 @@ function GateItem({
         </span>
         <span
           className={cn(
-            "w-[6.5rem] shrink-0 whitespace-nowrap text-right text-[11.5px] tabular-nums",
+            "w-[6.5rem] shrink-0 whitespace-nowrap text-right text-xs tabular-nums",
             outcome === "asks" ? "font-medium text-warning" : "text-muted-foreground",
           )}
           title={`Under ${APPROVAL_MODE_LABELS[mode]}`}

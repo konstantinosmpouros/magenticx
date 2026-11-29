@@ -85,7 +85,7 @@ export function JsonField({
         spellCheck={false}
         aria-invalid={invalid || Boolean(error) || undefined}
         aria-describedby={describedBy}
-        className={cn(INPUT, "block resize-y font-mono text-[12.5px] leading-relaxed")}
+        className={cn(INPUT, "block resize-y font-mono text-xs leading-relaxed")}
         placeholder={jsonType === "array" ? "[ … ]" : "{ … }"}
       />
       {error ? (

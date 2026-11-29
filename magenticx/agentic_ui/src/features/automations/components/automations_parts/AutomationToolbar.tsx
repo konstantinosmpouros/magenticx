@@ -18,7 +18,7 @@ import { PRIMARY_BUTTON } from "@/features/automations/lib/styles";
 
 // Its bare icons are 17px: they read as light as the 16px Plus beside the New label.
 const TOOL_BUTTON =
-  "relative inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))] supports-[hover:hover]:hover:text-foreground data-[state=open]:bg-[hsl(var(--hover-surface))] data-[state=open]:text-foreground";
+  "relative inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))] supports-[hover:hover]:hover:text-foreground data-[state=open]:bg-[hsl(var(--hover-surface))] data-[state=open]:text-foreground [@media(pointer:coarse)]:size-11";
 
 /** A tool's icon button with its name in a tooltip; a dot when it is set to something. */
 const ToolButton = React.forwardRef<
@@ -120,7 +120,7 @@ export function AutomationToolbar({
               onMouseDown={(event) => event.preventDefault()}
               onClick={closeSearch}
               aria-label="Close the search"
-              className="absolute right-1 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground"
+              className="absolute right-1 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 after:absolute after:-inset-2 after:content-['']"
             >
               <X className="h-3.5 w-3.5" aria-hidden />
             </button>
@@ -145,7 +145,7 @@ export function AutomationToolbar({
             </ToolButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-52 rounded-xl p-1" onCloseAutoFocus={(event) => event.preventDefault()}>
-            <DropdownMenuLabel className="px-2.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+            <DropdownMenuLabel className="px-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
               Status
             </DropdownMenuLabel>
             {STATUS_FILTERS.map(({ id, label, dot }) => {
@@ -192,7 +192,7 @@ export function AutomationToolbar({
           </ToolButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-52 rounded-xl p-1" onCloseAutoFocus={(event) => event.preventDefault()}>
-          <DropdownMenuLabel className="px-2.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+          <DropdownMenuLabel className="px-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
             Sort by
           </DropdownMenuLabel>
           {SORT_OPTIONS.map(({ id, label, hint }) => {

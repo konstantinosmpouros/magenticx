@@ -186,7 +186,7 @@ export function ExecutionTimeline({
                       {row.label}
                     </span>
                     {row.passes > 1 ? (
-                      <span className="flex-shrink-0 rounded bg-muted/70 px-1.5 py-px text-[10.5px] tabular-nums text-muted-foreground">
+                      <span className="flex-shrink-0 rounded bg-muted/70 px-1.5 py-px text-[11px] tabular-nums text-muted-foreground">
                         Run {execution.iteration}
                       </span>
                     ) : null}
@@ -204,7 +204,7 @@ export function ExecutionTimeline({
                   </span>
                 </span>
 
-                <span className="flex flex-shrink-0 items-center pl-2 text-[11.5px] tabular-nums text-muted-foreground" title={meta.label}>
+                <span className="flex flex-shrink-0 items-center pl-2 text-xs tabular-nums text-muted-foreground" title={meta.label}>
                   {duration ?? null}
                   <span className="sr-only">{meta.label}</span>
                 </span>
