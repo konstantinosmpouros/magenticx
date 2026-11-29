@@ -3,7 +3,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
-import { RADIX_MOTION } from "@/shared/lib/motion/panels";
+import { RADIX_MOTION, SCRIM } from "@/shared/lib/motion/panels";
 
 const Dialog = DialogPrimitive.Root;
 
@@ -24,11 +24,7 @@ const DialogOverlay = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Overlay
     ref={ref}
-    className={cn(
-      "fixed inset-0 z-[92] bg-black/80 backdrop-blur-[2px]",
-      RADIX_MOTION.backdrop,
-      className,
-    )}
+    className={cn("fixed inset-0 z-[92]", SCRIM, RADIX_MOTION.backdrop, className)}
     {...props}
   />
 ));

@@ -6,8 +6,8 @@
  * in mono.
  *
  * Loaded like an image thumbnail (the page's thumbnail store, the same
- * IntersectionObserver gate and fetch cap): only the file's first
- * `SNIPPET_READ_BYTES` are decoded and kept. A shimmer of line bars holds the
+ * IntersectionObserver gate and fetch cap): the bridge's thumbnail route sends
+ * only the file's first 2 KB, cut at a UTF-8 boundary. A shimmer of line bars holds the
  * page until then; the words fade in (opacity only). A file that fails, or
  * has no words, shows `fallback` (the type's icon tile).
  *

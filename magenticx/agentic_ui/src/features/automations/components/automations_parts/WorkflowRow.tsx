@@ -1,8 +1,8 @@
 /**
  * One workflow on the Automations page (its Workflows tab), in the shared row
- * anatomy: the workflow icon, its name with the last scheduled run's outcome
- * (Running / Succeeded / Failed / Not run), its one-line description,
- * "schedule · next · last run · version", Run, and a ⋯ menu (Open, Edit in
+ * anatomy: the workflow icon, its name with its newest run's status, whatever
+ * started it (Running / Succeeded / Failed / Not run …), its one-line
+ * description, "schedule · next · last run · version", Run, and a ⋯ menu (Open, Edit in
  * builder, Pause / Resume schedule, Delete). A click on the row opens it.
  */
 import * as React from "react";

@@ -120,6 +120,8 @@ export {
   fetchAttachmentBlob,
   fetchAttachmentPreviewBlob,
   fetchAttachmentPreviewPdf,
+  fetchAttachmentTextHead,
+  fetchAttachmentThumbnail,
   fetchDocxPreviewToken,
   listUserFiles,
 } from "./attachments";

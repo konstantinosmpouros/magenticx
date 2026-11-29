@@ -3,7 +3,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
-import { RADIX_MOTION } from "@/shared/lib/motion/panels";
+import { RADIX_MOTION, SCRIM } from "@/shared/lib/motion/panels";
 import { useIsMobile } from "@/shared/hooks/use-mobile";
 
 /**
@@ -41,7 +41,7 @@ export function SidePanel({
       <DialogPrimitive.Portal>
         {mobile ? (
           <DialogPrimitive.Overlay
-            className={cn("fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px]", RADIX_MOTION.backdrop)}
+            className={cn("fixed inset-0 z-50", SCRIM, RADIX_MOTION.backdrop)}
           />
         ) : null}
         <DialogPrimitive.Content

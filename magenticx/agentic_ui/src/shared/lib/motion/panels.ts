@@ -38,6 +38,8 @@ export const EASE_EXIT = [0.4, 0, 1, 1] as const;
 
 /** Seconds. Mirrored in motion.css as --mx-<kind>-in / --mx-<kind>-out (ms). */
 export const PANEL_TIMING = {
+  /** The scrim behind a panel or sheet: a short fade, done before the card settles. */
+  backdrop: { enter: 0.2, exit: 0.13 },
   panel: { enter: 0.28, exit: 0.18 },
   sheet: { enter: 0.34, exit: 0.22 },
   popover: { enter: 0.16, exit: 0.12 },
@@ -76,19 +78,19 @@ const FADE: MotionPreset = {
   exit: { opacity: 0, transition: leave("fade") },
 };
 
-function backdrop(kind: Kind, reduce: boolean): MotionPreset {
+function backdrop(reduce: boolean): MotionPreset {
   if (reduce) return FADE;
   return {
     initial: { opacity: 0 },
-    animate: { opacity: 1, transition: enter(kind) },
-    exit: { opacity: 0, transition: leave(kind) },
+    animate: { opacity: 1, transition: enter("backdrop") },
+    exit: { opacity: 0, transition: leave("backdrop") },
   };
 }
 
 /** Dialogs and large panels. */
 export function panelMotion(reduce: boolean): PanelPresets {
   return {
-    backdrop: backdrop("panel", reduce),
+    backdrop: backdrop(reduce),
     content: reduce
       ? FADE
       : {
@@ -109,7 +111,7 @@ const SHEET_OFFSET: Record<SheetSide, TargetAndTransition> = {
 /** Side and bottom sheets. */
 export function sheetMotion(side: SheetSide, reduce: boolean): PanelPresets {
   return {
-    backdrop: backdrop("sheet", reduce),
+    backdrop: backdrop(reduce),
     content: reduce
       ? FADE
       : {
@@ -155,7 +157,7 @@ export function swapMotion(reduce: boolean): MotionPreset {
  * keyframes in motion.css; reduced motion swaps them for a fade there).
  */
 export const RADIX_MOTION = {
-  /** The dimming overlay of a dialog or sheet. */
+  /** The dimming overlay of a dialog or sheet (paint it with `SCRIM`). */
   backdrop: "mx-backdrop",
   /** Dialog content. */
   panel: "mx-panel",
@@ -171,6 +173,22 @@ export const RADIX_MOTION = {
   /** Dropdowns, selects, hover cards, tooltips. */
   popover: "mx-popover",
 } as const;
+
+/**
+ * The look of the dimming layer behind a dialog, sheet or modal card: a plain
+ * scrim from the theme (`--scrim` / `--scrim-alpha`: the ink at 45% in the
+ * light themes, near-black navy at 72% in Midnight and `.dark` scopes). Never
+ * `backdrop-blur`: blurring a busy page re-filters every pixel behind it on
+ * each frame of the open and close, which is what made panels stutter.
+ */
+export const SCRIM = "bg-scrim";
+
+/**
+ * The scrim of the always-dark premium cards (Share, Report): Midnight's deeper
+ * scrim in every theme (the `dark` scope resolves the tokens), as
+ * `PremiumModalShell` gets from its own `dark` layer.
+ */
+export const DARK_SCRIM = "dark bg-scrim";
 
 /** The presets for the viewer's motion preference (framer-motion's `useReducedMotion`). */
 export function usePanelMotion() {

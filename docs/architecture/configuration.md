@@ -162,6 +162,7 @@ Who signs session JWTs and which public keys verify them. Production signs with 
 | `OFFICE_PREVIEW_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `30` / `60` | An Office PDF preview (`GET /v1/attachments/{uid}/{aid}/preview.pdf`, plan 44 4.5), per user, after auth — a box run on a cache miss. |
 | `DOCUMENT_COMMENT_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `60` / `60` | Writing a canvas comment — add, reply, resolve / reopen, edit, delete (`…/documents/comments`, plan 44 4.4), per user, after auth + CSRF. Reading the comments counts as a document read. |
 | `DOCUMENT_SUGGESTION_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `60` / `60` | Saving or dropping a canvas document's pending suggestions (`PUT` / `DELETE …/documents/suggestion`, plan 44 4.6, Suggesting mode), per user, after auth + CSRF. Reading the set counts as a document read. |
+| `THUMBNAIL_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `600` / `60` | Artifacts-page card previews (`GET /v1/attachments/thumbnail/{uid}/{aid}`), per user, after auth — its own bucket; a fast scroll through a grid asks for dozens, and the browser cache answers repeats. |
 | `FAVICON_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `600` / `60` | Site icons for the source chips (`GET /v1/favicons/{user}?host=`, plan 42), per user, after auth — an answer can show dozens; most are served from Redis. |
 | `FAVICONS_ENABLED` | `true` | Fetch site icons for the source chips at all; off → every chip shows the site's initial. |
 | `FAVICON_SERVICE_URLS` | DuckDuckGo `ip3`, then Google `s2` | Comma-separated icon services tried in order, `{host}` = the validated hostname (the bridge never contacts the sites themselves). |
@@ -257,6 +258,10 @@ See [account-deletion](../flows/account-deletion.md). The batch and rate bounds 
 | `ATTACHMENT_STREAM_CHUNK_BYTES` | `524288` (512 KB) | Chunk size when streaming a blob. |
 | `ATTACHMENT_PDF_PREVIEW_MAX_SOURCE_BYTES` | `20971520` (20 MiB) | Largest Office file rendered as a PDF preview (the sandbox runner's input cap); larger → 413. |
 | `ATTACHMENT_PDF_PREVIEW_MAX_BYTES` | `31457280` (30 MiB) | Largest PDF (preview or export) the bridge accepts from the agents service, serves and caches. |
+| `ATTACHMENT_THUMBNAIL_MAX_SOURCE_BYTES` | `26214400` (25 MiB) | Largest image the thumbnail route reads from the database and decodes; larger → 413. |
+| `ATTACHMENT_THUMBNAIL_MAX_PIXELS` | `40000000` | Most pixels (width × height, read from the header before decoding) an image may have to be thumbnailed; more → 413. Also set as Pillow's process-wide `MAX_IMAGE_PIXELS` (decompression-bomb guard). Min `65536`. |
+| `ATTACHMENT_THUMBNAIL_MAX_CONCURRENT` | `2` | Thumbnail decodes running at once across the process (a decoded 40 MP image is ~160 MB). |
+| `ATTACHMENT_THUMBNAIL_CACHE_MAX_AGE_SECONDS` | `86400` | `Cache-Control: private, max-age` on thumbnails; after it the browser revalidates with the ETag (304). |
 | `OUTPUT_CAPTURE_BATCH_FILES` | `20` | Presented files fetched per request for the run-end snapshot (≤ 20, the agents service's per-request cap). |
 | `SPEECH_DICTATION_MAX_BYTES` | `26214400` (25 MB) | Max dictation upload. |
 | `SPEECH_DICTATION_READ_CHUNK_BYTES` | `1048576` (1 MB) | Read-chunk size for dictation. |

@@ -1,7 +1,8 @@
 /**
  * Attachment blob API — download to disk, fetch for in-browser preview, mint
- * the short-lived DOCX preview token, and list the user's files across
- * conversations (the Artifacts page, plan 44).
+ * the short-lived DOCX preview token, list the user's files across
+ * conversations (the Artifacts page, plan 44), and fetch the Artifacts page's
+ * card previews from the bridge's thumbnail route.
  */
 import type {
   DocxPreviewTokenResponse,
@@ -10,7 +11,7 @@ import type {
   UserFileType,
   UserFilesPage,
 } from "../types";
-import { requestBlob, requestJson } from "../http";
+import { requestBlob, requestJson, requestRaw } from "../http";
 import { triggerBrowserDownload } from "../download";
 import { DocxPreviewTokenSchema, UserFilesPageSchema } from "../schemas";
 import { ATTACHMENTS_BASE_PATH } from "./paths";
@@ -88,6 +89,55 @@ export async function fetchAttachmentPreviewPdf(
     fallbackMessage: "Failed to render the preview",
     signal,
   });
+}
+
+/** The thumbnail route's URL for one attachment, with its query. */
+function thumbnailPath(userId: string, attachmentId: string, query: Record<string, string>): string {
+  const segments = [userId, attachmentId].map(encodeURIComponent);
+  return `${ATTACHMENTS_BASE_PATH}/thumbnail/${segments.join("/")}?${new URLSearchParams(query)}`;
+}
+
+/**
+ * An image attachment's thumbnail for the Artifacts page: a WebP the bridge
+ * renders with its longest edge at most `width` (clamped to 64–960 there).
+ * Owner-checked like the download; 415 for anything but PNG / JPEG / WebP /
+ * GIF (SVG never), 413 when too large — the caller shows its icon tile. The
+ * browser caches it (private, a day, then an ETag revalidation).
+ */
+export async function fetchAttachmentThumbnail(
+  userId: string,
+  attachmentId: string,
+  width: number,
+  signal?: AbortSignal,
+): Promise<Blob> {
+  const blob = await requestBlob(thumbnailPath(userId, attachmentId, { kind: "image", w: String(Math.round(width)) }), {
+    accept: "image/webp",
+    fallbackMessage: "Failed to load the thumbnail",
+    signal,
+  });
+  // The contract: a WebP, or nothing — never whatever else answered the URL.
+  if (blob.type && blob.type !== "image/webp") throw new Error("The thumbnail is not an image");
+  return blob;
+}
+
+/**
+ * A text attachment's first 2 KB (cut at a UTF-8 boundary by the bridge), for
+ * an Artifacts card's page snippet. Owner-checked like the download; 415 for a
+ * file that is not text.
+ */
+export async function fetchAttachmentTextHead(
+  userId: string,
+  attachmentId: string,
+  signal?: AbortSignal,
+): Promise<string> {
+  const res = await requestRaw(thumbnailPath(userId, attachmentId, { kind: "text" }), {
+    accept: "text/plain",
+    fallbackMessage: "Failed to load the file's first lines",
+    signal,
+  });
+  const type = res.headers.get("content-type") ?? "";
+  if (type && !type.toLowerCase().startsWith("text/plain")) throw new Error("The snippet is not text");
+  return res.text();
 }
 
 export async function fetchDocxPreviewToken({

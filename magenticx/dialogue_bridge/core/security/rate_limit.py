@@ -370,6 +370,15 @@ office_preview_rate_limit = rate_limit(
     emit_headers=True,
 )
 
+# Artifacts-page thumbnails — per user, after auth. Its own bucket: a grid of
+# photos decoding on the server must never eat the file listing's budget.
+thumbnail_rate_limit = rate_limit(
+    (settings.rate_limit.thumbnail_max_attempts, settings.rate_limit.thumbnail_window_seconds),
+    scope="attachment-thumbnail",
+    identifier=user_path_identity,
+    emit_headers=True,
+)
+
 # Site icons for the source chips (plan 42) — per user, after auth. An answer
 # can show dozens at once, so a roomier budget; most are served from Redis.
 favicon_rate_limit = rate_limit(

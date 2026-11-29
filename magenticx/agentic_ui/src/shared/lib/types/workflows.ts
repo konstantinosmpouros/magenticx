@@ -85,6 +85,22 @@ export type Workflow = {
    * null when it only runs by hand (and from a bridge that does not send it yet).
    */
   schedule?: WorkflowSchedule | null;
+  /**
+   * The newest run of any trigger (manual, scheduled): null when it never ran,
+   * absent from a bridge that does not send it yet.
+   */
+  lastRun?: WorkflowLastRun | null;
+};
+
+/** A workflow's newest run, as its Automations row reads it (`WorkflowOut.lastRun`). */
+export type WorkflowLastRun = {
+  id: string;
+  /** The run's raw status; the row maps it to its chip. */
+  status: WorkflowRunStatus;
+  startedAt: string;
+  finishedAt: string | null;
+  /** How it started: `manual` ("Run now", the API) or `schedule`. */
+  trigger: string;
 };
 
 export type WorkflowScheduleStatus = "active" | "paused" | "finished";

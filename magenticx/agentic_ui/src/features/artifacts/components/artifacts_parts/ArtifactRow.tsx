@@ -14,6 +14,7 @@
 import { memo } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 
+import { THUMBNAIL_ROW_WIDTH } from "@/shared/lib/consts";
 import { cn } from "@/shared/lib/utils";
 import type { ArtifactHandlers, UserFile } from "@/shared/lib/types";
 import {
@@ -74,6 +75,7 @@ function ArtifactRowImpl({
           <ArtifactThumbnail
             file={file}
             store={thumbnails}
+            width={THUMBNAIL_ROW_WIDTH}
             fallback={<TypeTile view={view} />}
             className="h-full w-full"
           />

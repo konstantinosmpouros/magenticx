@@ -233,6 +233,7 @@ from schema.inference.voice import (
 
 from schema.automation.workflows import (
     SCHEDULE_TRIGGER_KIND,
+    WorkflowLastRunOut,
     WorkflowOut,
     WorkflowRunDetail,
     WorkflowRunEventOut,
@@ -435,6 +436,7 @@ __all__ = [
     "InterjectionClaimIn",
     "InterjectionOut",
     "InterjectionsOut",
+    "WorkflowLastRunOut",
     "WorkflowOut",
     "WorkflowRunDetail",
     "WorkflowRunEventOut",

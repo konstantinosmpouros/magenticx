@@ -649,7 +649,7 @@ One execution of a user's workflow (plan 38) — its own entity, never a convers
 | `started_at` / `finished_at` | `DateTime` | No / Yes | `func.now()` / — | `finished_at` set on a terminal status |
 | `created_at` / `updated_at` | `DateTime` | No | `func.now()` | `updated_at` moves on every status change and persisted batch — the watchdog's activity clock |
 
-**Indexes** (hand-written in the migration): `ix_workflow_runs_user_workflow_created` (`user_id, workflow_id, created_at DESC`, the run list), the unique partial `uq_workflow_runs_one_live` and the partial `ix_workflow_runs_live_status` (see Partial Indexes).
+**Indexes** (hand-written in the migration): `ix_workflow_runs_user_workflow_created` (`user_id, workflow_id, created_at DESC`, the run list, and each listed workflow's newest run — `WorkflowOut.lastRun`, one windowed query per workflow list), the unique partial `uq_workflow_runs_one_live` and the partial `ix_workflow_runs_live_status` (see Partial Indexes).
 
 ### `workflow_run_events`
 

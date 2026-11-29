@@ -4,7 +4,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { X } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
-import { RADIX_MOTION } from "@/shared/lib/motion/panels";
+import { RADIX_MOTION, SCRIM } from "@/shared/lib/motion/panels";
 
 const Sheet = SheetPrimitive.Root;
 
@@ -19,11 +19,7 @@ const SheetOverlay = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof SheetPrimitive.Overlay>
 >(({ className, ...props }, ref) => (
   <SheetPrimitive.Overlay
-    className={cn(
-      "fixed inset-0 z-50 bg-black/70 backdrop-blur-sm",
-      RADIX_MOTION.backdrop,
-      className,
-    )}
+    className={cn("fixed inset-0 z-50", SCRIM, RADIX_MOTION.backdrop, className)}
     {...props}
     ref={ref}
   />

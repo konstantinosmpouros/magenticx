@@ -4,7 +4,7 @@ Two routers, mounted in ``main.py``:
 
 * ``router`` at ``/v1/workflows`` — the node catalog, validation, a user's
   workflows (proxied to the agents service, each with the bridge's
-  ``schedule``), pausing / resuming a workflow's schedule and, per workflow,
+  ``schedule`` and ``lastRun``), pausing / resuming a workflow's schedule and, per workflow,
   starting a run, listing its runs and its version history (list, one
   version, restore);
 * ``runs_router`` at ``/v1/workflow-runs`` — one run: its detail, its live
@@ -52,6 +52,7 @@ from schema import (
 )
 from utils.validators import validate_userId
 from engine.automation.workflow_runs import (
+    attach_last_runs,
     cancel_workflow_run,
     delete_runs_for_workflow,
     get_run_detail,
@@ -139,9 +140,11 @@ async def list_my_workflows(
     _: None = Depends(workflow_read_rate_limit),
     db: AsyncSession = Depends(get_db),
 ) -> list[WorkflowOut]:
-    """The caller's workflows, each with its ``schedule`` (one batched query)."""
+    """The caller's workflows, each with its ``schedule`` and its ``lastRun``
+    (the newest run of any trigger) — one batched query each, whatever the count."""
     set_context(user_id=user_id)
-    return await attach_schedules(db, current_user.id, await list_workflows(current_user.id))
+    workflows = await attach_schedules(db, current_user.id, await list_workflows(current_user.id))
+    return await attach_last_runs(db, current_user.id, workflows)
 
 
 @router.post("/{user_id}", response_model=WorkflowOut, status_code=status.HTTP_201_CREATED)
@@ -170,7 +173,8 @@ async def get_my_workflow(
 ) -> WorkflowOut:
     set_context(user_id=user_id)
     workflow = await get_workflow(current_user.id, workflow_id)
-    return (await attach_schedules(db, current_user.id, [workflow]))[0]
+    workflows = await attach_schedules(db, current_user.id, [workflow])
+    return (await attach_last_runs(db, current_user.id, workflows))[0]
 
 
 @router.put("/{user_id}/{workflow_id}", response_model=WorkflowOut, status_code=status.HTTP_200_OK)

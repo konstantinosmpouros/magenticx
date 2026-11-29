@@ -123,19 +123,21 @@ src/
     attachments/   # AttachmentPreviewPanel + attachment_preview_parts/* + attachment handler
     artifacts/     # the Artifacts page (plan 44): ArtifactsPage (title + Grid / List, pinned toolbar,
                    #   date-grouped files), artifacts_parts/* (ArtifactList — the virtualized grid / list;
-                   #   ArtifactCard, ArtifactRow, ArtifactThumbnail (an image's own picture, lazy),
+                   #   ArtifactCard, ArtifactRow, ArtifactThumbnail (an image's bridge thumbnail, lazy),
+                   #   ArtifactPageSnippet (a text file's first lines as a page),
                    #   ArtifactActions (a row's Open / Download + the ⋯ menu), ArtifactsToolbar,
                    #   ArtifactsFilterSheet (the filters on a phone), SegmentedToggle, ArtifactsStates),
                    #   hooks (useUserFiles — keyset pages of GET /v1/attachments/files;
                    #   useArtifactActions — preview/download through features/attachments' panel +
-                   #   ImageLightbox, which reuses a loaded thumbnail's URL; useArtifactsView — Grid /
+                   #   ImageLightbox, which always fetches the full file; useArtifactsView — Grid /
                    #   List, remembered, grid by default; useThumbnailStore — the page's one store;
                    #   useLazyThumbnail — IntersectionObserver, 320px margin; useDebouncedValue,
                    #   useLoadMoreSentinel), lib/ (routes: ARTIFACTS_PATH; fileFilters — origin
                    #   (Attached / Made by agent) and type filters, icon tones, date groups, ages;
-                   #   fileView — one file's display fields; thumbnailStore — at most 3 fetches at
-                   #   once through fetchAttachmentBlob (a full download; no thumbnail route yet),
-                   #   object URLs revoked when the page unmounts, images over 8 MiB skipped);
+                   #   fileView — one file's display fields (SVGs get no thumbnail); thumbnailStore —
+                   #   at most 3 fetches at once from GET /v1/attachments/thumbnail (a WebP per file
+                   #   and size — 480 card / 96 row — or a text file's first 2 KB, never the whole
+                   #   file), object URLs revoked when the page unmounts);
                    #   a generated `.md` opens in the canvas of its conversation (`/c/:id?doc=`)
     canvas/        # the document canvas (plan 44, Phases 4.1–4.6 + v2): CanvasDock (docks the
                    #   canvas beside the chat at ~55%, resizable; covers the chat full screen, on a
@@ -474,6 +476,28 @@ at 30 fps with one decoded image per URL. Long lists are virtualized through
 layout only for 1.5 s after a change the user made, never on a poll. Rule: an
 infinite or per-frame animation must be compositor-only (`transform`,
 `opacity`) and paused when its element is inactive.
+
+**Overlays.** Dialogs, sheets and modal cards dim the page with a plain scrim,
+`bg-scrim` (`SCRIM` / `DARK_SCRIM` in `shared/lib/motion/panels.ts`; tokens
+`--scrim` / `--scrim-alpha` in `styles/theme/light.css` and `midnight.css`:
+the ink at 45% on the light themes, near-black navy at 72% on Midnight and in
+`.dark` scopes). Never `backdrop-blur` behind a panel: it re-filters the whole
+page on each frame of the open and close. The scrim fades in 200 ms and out in
+130 ms (`PANEL_TIMING.backdrop`); the card keeps its own transform-and-opacity
+motion. Kept on purpose: the media viewers (image lightbox, attachment
+preview), the cookie-consent wallpaper and the chat's loading veil.
+
+**One Radix layer stack.** Every Radix package that opens a layer is pinned to
+the release set that shares `react-dismissable-layer` 1.1.11 (with
+`react-focus-scope` 1.1.7, `react-portal` 1.1.9, `react-presence` 1.1.5,
+`react-popper` 1.2.8): `react-dialog` 1.1.15, `react-dropdown-menu` 2.1.16,
+`react-context-menu` 2.2.16, `react-popover` 1.1.15, `react-hover-card`
+1.1.15, `react-select` 2.2.6, `react-tooltip` 1.2.8. Two copies keep two layer
+and focus stacks: a popover in a dialog then fights it for focus, both take
+the same Escape, and `<body>` can stay `pointer-events: none`. Upgrade them
+together; `npm ls @radix-ui/react-dismissable-layer` must show one version
+(`tests/agentic_ui/overlay-focus.test.tsx` guards the menu → dialog → popover
+flow).
 
 **Rules.** A new route page is lazy (add its loader to `routeLoaders.ts`, and to
 the prefetch order if people open it often). A heavy library used by one panel

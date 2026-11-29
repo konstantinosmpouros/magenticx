@@ -1,27 +1,26 @@
 import { useEffect, useMemo } from "react";
 
-import { fetchAttachmentBlob } from "@/shared/lib/api";
+import { fetchAttachmentTextHead, fetchAttachmentThumbnail } from "@/shared/lib/api";
 import { ThumbnailStore } from "@/features/artifacts/lib/thumbnailStore";
 
 /**
  * useThumbnailStore — the Artifacts page's one thumbnail store, for its user.
  *
- * Thumbnails come through the same authenticated download route the image
- * lightbox uses (there is no thumbnail route on the bridge yet), each against
- * the file's own conversation and message. Every object URL is revoked when
- * the page goes.
+ * Previews come from the bridge's thumbnail route (owner-checked like the
+ * download): a WebP at the width the card or row asks for, or a text file's
+ * first 2 KB. Never the whole file. Every object URL is revoked when the page
+ * goes.
  */
 export function useThumbnailStore(userId: string | null): ThumbnailStore {
   const store = useMemo(
     () =>
-      new ThumbnailStore((file) => {
-        if (!userId) return Promise.reject(new Error("Not signed in"));
-        return fetchAttachmentBlob({
-          userId,
-          conversationId: file.conversationId,
-          messageId: file.messageId,
-          blobId: file.blobId,
-        });
+      new ThumbnailStore({
+        image: (file, width) =>
+          userId
+            ? fetchAttachmentThumbnail(userId, file.attachmentId, width)
+            : Promise.reject(new Error("Not signed in")),
+        text: (file) =>
+          userId ? fetchAttachmentTextHead(userId, file.attachmentId) : Promise.reject(new Error("Not signed in")),
       }),
     [userId],
   );

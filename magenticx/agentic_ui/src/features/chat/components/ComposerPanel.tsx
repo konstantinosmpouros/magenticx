@@ -2,7 +2,7 @@ import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 
 import { cn } from "@/shared/lib/utils";
-import { RADIX_MOTION } from "@/shared/lib/motion/panels";
+import { RADIX_MOTION, SCRIM } from "@/shared/lib/motion/panels";
 import { useIsMobile } from "@/shared/hooks/use-mobile";
 import { returnFocusOnlyForKeyboard } from "@/shared/lib/focus-return";
 
@@ -97,7 +97,9 @@ export function ComposerPanel({
         <DialogPrimitive.Overlay
           className={cn(
             "fixed inset-0 z-[92]",
-            isMobile ? "bg-black/45" : "bg-[hsl(var(--background)/0.35)] backdrop-blur-[2px]",
+            // A phone's bottom sheet dims the page; on a desktop the panel rises
+            // out of the composer over a light wash of the page's own colour.
+            isMobile ? SCRIM : "bg-background/50",
             RADIX_MOTION.backdrop,
           )}
         />

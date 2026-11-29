@@ -52,6 +52,7 @@ from uuid import uuid4
 import httpx
 from fastapi import HTTPException, status
 from sqlalchemy import and_, delete, func, insert, or_, select, update
+from sqlalchemy.sql import Select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -61,6 +62,7 @@ from core.security.internal_trust import internal_service_headers
 from core.security.tls import get_httpx_client_cert, get_httpx_verify
 from core.settings import settings
 from schema import (
+    WorkflowLastRunOut,
     WorkflowOut,
     WorkflowRunDetail,
     WorkflowRunEventOut,
@@ -173,6 +175,48 @@ async def list_runs(db: AsyncSession, user_id: str, workflow_id: str, cursor: st
         items=[run_out(r) for r in rows],
         nextCursor=_encode_cursor(rows[-1]) if more and rows else None,
     )
+
+
+def latest_runs_query(user_id: str, workflow_ids: list[str]) -> Select:
+    """The newest run of each of these workflows, any trigger — one statement.
+
+    A window function, not ``DISTINCT ON``: it means the same on Postgres and
+    on the suite's SQLite. "Newest" is the run list's order, ``(created_at,
+    id)`` descending (``started_at`` is written equal to ``created_at`` and
+    never moves), so ``ix_workflow_runs_user_workflow_created`` serves both the
+    filter and the partition order, and the row agrees with the first item of
+    the workflow's run list. Only the columns the row needs are read — never
+    ``inputs``. Each workflow holds at most ``WORKFLOW_MAX_RUNS_PER_WORKFLOW``
+    runs (pruned at start), so the scan is bounded by the ids asked for.
+    """
+    newest_first = func.row_number().over(
+        partition_by=WorkflowRunTable.workflow_id,
+        order_by=(WorkflowRunTable.created_at.desc(), WorkflowRunTable.id.desc()),
+    )
+    ranked = (
+        select(
+            WorkflowRunTable.id,
+            WorkflowRunTable.workflow_id,
+            WorkflowRunTable.status,
+            WorkflowRunTable.started_at,
+            WorkflowRunTable.finished_at,
+            WorkflowRunTable.trigger_kind,
+            newest_first.label("rank"),
+        )
+        .where(WorkflowRunTable.user_id == user_id, WorkflowRunTable.workflow_id.in_(workflow_ids))
+        .subquery("ranked_runs")
+    )
+    return select(ranked).where(ranked.c.rank == 1)
+
+
+async def attach_last_runs(db: AsyncSession, user_id: str, workflows: list[WorkflowOut]) -> list[WorkflowOut]:
+    """Set each workflow's ``lastRun`` — its newest run of any trigger, ``None``
+    when it has never run — with one query for the whole list (no N+1)."""
+    if not workflows:
+        return []
+    rows = (await db.execute(latest_runs_query(user_id, [w.id for w in workflows]))).mappings().all()
+    found = {row["workflow_id"]: WorkflowLastRunOut.model_validate(dict(row)) for row in rows}
+    return [w.model_copy(update={"lastRun": found.get(w.id)}) for w in workflows]
 
 
 async def _events_after(db: AsyncSession, run_id: str, after_seq: int, limit: int) -> list[WorkflowRunEventTable]:
@@ -1010,11 +1054,13 @@ async def cleanup_orphaned_workflow_runs() -> None:
 __all__ = [
     "LIVE_STATUSES",
     "TERMINAL_STATUSES",
+    "attach_last_runs",
     "cancel_workflow_run",
     "cleanup_orphaned_workflow_runs",
     "delete_runs_for_workflow",
     "get_run_detail",
     "get_run_for_user",
+    "latest_runs_query",
     "launch_or_fail",
     "list_runs",
     "reap_workflow_runs",

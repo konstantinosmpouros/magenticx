@@ -18,10 +18,16 @@ export type ArtifactHandlers = {
   onOpenCanvas: (conversationId: string, path: string) => void;
 };
 
-/** Fetches one file's bytes for its preview (thumbnail or page snippet) on the Artifacts page. */
-export type ThumbnailFetcher = (file: UserFile) => Promise<Blob>;
+/**
+ * Fetches one file's preview on the Artifacts page from the bridge's thumbnail
+ * route: an image's WebP at a longest edge, or a text file's first 2 KB.
+ */
+export type ThumbnailFetchers = {
+  image: (file: UserFile, width: number) => Promise<Blob>;
+  text: (file: UserFile) => Promise<string>;
+};
 
-/** What an Artifacts card previews from a file's bytes: an image's picture, or a text file's first lines. */
+/** What an Artifacts card previews of a file: an image's picture, or a text file's first lines. */
 export type ThumbnailMode = "image" | "text";
 
 // Backend attachment type from API response

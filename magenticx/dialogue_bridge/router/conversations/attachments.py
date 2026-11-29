@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import get_db
 from core.auth.session import AuthUser
-from core.security.rate_limit import files_list_rate_limit, office_preview_rate_limit
+from core.security.rate_limit import files_list_rate_limit, office_preview_rate_limit, thumbnail_rate_limit
 from core.settings import settings
 from schema import DocxPreviewTokenOut, ImageOut, UserFilesPage
 from utils.validators import validate_userId
@@ -24,6 +24,7 @@ from engine.conversations.attachments import (
 from utils.http import encode_disposition
 from engine.documents.export import office_pdf_preview
 from engine.conversations.user_files import list_user_files
+from engine.conversations.thumbnails import DEFAULT_WIDTH, attachment_thumbnail
 
 
 router = APIRouter()
@@ -104,6 +105,39 @@ async def getOfficePdfPreview(
     504 on the box's timeout, 415 for a non-Office file, 413 over the size cap."""
     set_context(user_id=user_id)
     return await office_pdf_preview(db, user_id, attachment_id)
+
+
+@router.get(
+    "/thumbnail/{user_id}/{attachment_id}",
+    response_class=Response,
+    summary="An attachment's card preview: a small WebP of a raster image, or the first 2 KB of a text file",
+    responses={
+        200: {"content": {"image/webp": {}, "text/plain": {}}},
+        304: {"description": "The browser's copy (If-None-Match) is current"},
+        404: {"description": "Unknown, or not the caller's"},
+        413: {"description": "Too large to thumbnail"},
+        415: {"description": "Not thumbnailable as that kind (SVG never is)"},
+    },
+)
+async def getAttachmentThumbnail(
+    user_id: str,
+    attachment_id: str,
+    kind: Literal["image", "text"] = Query("image"),
+    # Clamped to 64-960 (and snapped to a step of 32) by the engine.
+    w: int = Query(DEFAULT_WIDTH, ge=1, le=10_000),
+    if_none_match: str | None = Header(default=None, alias="If-None-Match"),
+    _current_user: AuthUser = Depends(validate_userId),
+    # After auth on purpose: the bucket is keyed on the path's {user_id}.
+    __: None = Depends(thumbnail_rate_limit),
+    db: AsyncSession = Depends(get_db),
+):
+    """The Artifacts page's grid cards and list rows: owner-checked like the
+    download (404 otherwise), bounded server-side work instead of the whole
+    file in the browser, and a strong ETag the browser revalidates with."""
+    set_context(user_id=user_id)
+    return await attachment_thumbnail(
+        db, user_id, attachment_id, kind=kind, width=w, if_none_match=if_none_match
+    )
 
 
 @router.get(

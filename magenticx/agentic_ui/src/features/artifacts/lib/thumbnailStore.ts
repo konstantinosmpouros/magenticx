@@ -1,34 +1,45 @@
 /**
- * The Artifacts page's card previews: one object URL per image attachment,
- * or the decoded head of a text file (its page snippet), fetched a few at a
- * time, kept for as long as the page is open.
+ * The Artifacts page's card previews: one object URL per image attachment
+ * and size, or the head of a text file (its page snippet), fetched a few at a
+ * time from the bridge's thumbnail route, kept for as long as the page is open.
  *
  * Why a store outside React: the list is virtualized, so a card unmounts as
- * it scrolls away and mounts again on the way back. The bytes must outlive
- * the card (no second download), and the number of downloads in flight must
- * be bounded across every card at once (a fast scroll through a page of
- * photos would otherwise start dozens). The page owns one store; cards read
- * it through `useLazyThumbnail` (`useSyncExternalStore`).
+ * it scrolls away and mounts again on the way back. The preview must outlive
+ * the card (no second fetch), and the number of fetches in flight must be
+ * bounded across every card at once (a fast scroll through a page of photos
+ * would otherwise start dozens). The page owns one store; cards read it
+ * through `useLazyThumbnail` (`useSyncExternalStore`).
  *
- * - `load` queues a file (as an image, or as text) and returns its release; a file whose card left
- *   before its turn came is dropped from the queue, never fetched.
+ * - `load` queues a file (as an image at a width, or as text) and returns its
+ *   release; a file whose card left before its turn came is dropped from the
+ *   queue, never fetched.
+ * - An image is cached per width: the grid's card and the list's row ask for
+ *   different sizes, and each gets the one it asked for.
  * - At most `limit` fetches run; the queue is first come, first served,
  *   which is scroll order.
- * - A failure is remembered, so a broken image is not retried on every
- *   scroll past it.
- * - Text keeps only its first `SNIPPET_READ_BYTES`, as a string: no object
- *   URL, nothing to revoke.
+ * - A failure (the route refusing an SVG, a file too large, a network error)
+ *   is remembered, so the card keeps its icon tile and is not retried on
+ *   every scroll past it.
+ * - Text is kept as the string the route sent (already cut to 2 KB by the
+ *   bridge): no object URL, nothing to revoke.
  * - `close` (the page unmounting) revokes every URL; a fetch that finishes
  *   after it is dropped rather than leak a URL nobody will revoke. `open`
  *   re-arms it, for React's StrictMode remount.
+ *
+ * These are previews only: the lightbox fetches the full file itself, never
+ * one of these URLs (it would show the small picture).
  */
-import { SNIPPET_READ_BYTES, THUMBNAIL_MAX_PARALLEL } from "@/shared/lib/consts";
-import type { ThumbnailFetcher, ThumbnailMode, UserFile } from "@/shared/lib/types";
-import { imageMimeType } from "@/features/artifacts/lib/fileView";
+import { THUMBNAIL_MAX_PARALLEL, THUMBNAIL_MIME } from "@/shared/lib/consts";
+import type { ThumbnailFetchers, ThumbnailMode, UserFile } from "@/shared/lib/types";
 
-type Job = { file: UserFile; mode: ThumbnailMode; wanted: number; started: boolean };
+type Job = { file: UserFile; mode: ThumbnailMode; width: number; wanted: number; started: boolean };
 
 const NOOP = () => {};
+
+/** One cache entry per file and preview: `<id>@<width>` for an image, `<id>#text` for text. */
+function previewKey(attachmentId: string, mode: ThumbnailMode, width: number): string {
+  return mode === "text" ? `${attachmentId}#text` : `${attachmentId}@${width}`;
+}
 
 export class ThumbnailStore {
   private readonly urls = new Map<string, string>();
@@ -41,11 +52,11 @@ export class ThumbnailStore {
   private readonly listeners = new Set<() => void>();
 
   constructor(
-    private readonly fetchBytes: ThumbnailFetcher,
+    private readonly fetchers: ThumbnailFetchers,
     private readonly limit: number = THUMBNAIL_MAX_PARALLEL,
   ) {}
 
-  /** For `useSyncExternalStore`: called whenever any thumbnail lands or fails. */
+  /** For `useSyncExternalStore`: called whenever any preview lands or fails. */
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
     return () => {
@@ -53,13 +64,17 @@ export class ThumbnailStore {
     };
   };
 
-  /** The attachment's object URL, once it has loaded. */
-  peek = (attachmentId: string): string | undefined => this.urls.get(attachmentId);
+  /** The image's object URL at `width`, once it has loaded. */
+  peek = (attachmentId: string, width: number): string | undefined =>
+    this.urls.get(previewKey(attachmentId, "image", width));
 
-  /** The head of a text attachment (decoded, at most `SNIPPET_READ_BYTES`), once it has loaded. */
-  peekText = (attachmentId: string): string | undefined => this.snippets.get(attachmentId);
+  /** The head of a text attachment (at most 2 KB, decoded), once it has loaded. */
+  peekText = (attachmentId: string): string | undefined =>
+    this.snippets.get(previewKey(attachmentId, "text", 0));
 
-  hasFailed = (attachmentId: string): boolean => this.failed.has(attachmentId);
+  /** Whether this preview (the image at `width`, or the text; `width` is ignored for text) failed. */
+  hasFailed = (attachmentId: string, mode: ThumbnailMode, width: number): boolean =>
+    this.failed.has(previewKey(attachmentId, mode, width));
 
   /** Fetches in flight right now (for tests and the parallel bound). */
   get inFlight(): number {
@@ -67,18 +82,19 @@ export class ThumbnailStore {
   }
 
   /**
-   * Ask for a file's thumbnail. Returns the release: call it when the card no
-   * longer wants it (unmounted). A request already running is let finish —
-   * its bytes are cached for the card's return.
+   * Ask for a file's preview — an image at `width`, or its text (`width`
+   * ignored). Returns the
+   * release: call it when the card no longer wants it (unmounted). A request
+   * already running is let finish — its result is cached for the card's return.
    */
-  load(file: UserFile, mode: ThumbnailMode = "image"): () => void {
-    const id = file.attachmentId;
-    if (this.urls.has(id) || this.snippets.has(id) || this.failed.has(id)) return NOOP;
-    let job = this.jobs.get(id);
+  load(file: UserFile, mode: ThumbnailMode, width: number): () => void {
+    const key = previewKey(file.attachmentId, mode, width);
+    if (this.urls.has(key) || this.snippets.has(key) || this.failed.has(key)) return NOOP;
+    let job = this.jobs.get(key);
     if (!job) {
-      job = { file, mode, wanted: 0, started: false };
-      this.jobs.set(id, job);
-      this.queue.push(id);
+      job = { file, mode, width, wanted: 0, started: false };
+      this.jobs.set(key, job);
+      this.queue.push(key);
     }
     job.wanted += 1;
     const claimed = job;
@@ -89,9 +105,9 @@ export class ThumbnailStore {
       if (released) return;
       released = true;
       claimed.wanted -= 1;
-      if (!claimed.started && claimed.wanted === 0 && this.jobs.get(id) === claimed) {
-        this.jobs.delete(id);
-        this.queue = this.queue.filter((queued) => queued !== id);
+      if (!claimed.started && claimed.wanted === 0 && this.jobs.get(key) === claimed) {
+        this.jobs.delete(key);
+        this.queue = this.queue.filter((queued) => queued !== key);
       }
     };
   }
@@ -115,31 +131,33 @@ export class ThumbnailStore {
 
   private pump(): void {
     while (!this.closed && this.active < this.limit && this.queue.length > 0) {
-      const id = this.queue.shift() as string;
-      const job = this.jobs.get(id);
+      const key = this.queue.shift() as string;
+      const job = this.jobs.get(key);
       if (!job) continue;
       job.started = true;
       this.active += 1;
-      void this.run(id, job);
+      void this.run(key, job);
     }
   }
 
-  private async run(id: string, job: Job): Promise<void> {
+  private async run(key: string, job: Job): Promise<void> {
     try {
-      const bytes = await this.fetchBytes(job.file);
       if (job.mode === "text") {
-        const head = await bytes.slice(0, SNIPPET_READ_BYTES).text();
-        if (!this.closed) this.snippets.set(id, head);
-      } else if (!this.closed) {
-        this.urls.set(id, URL.createObjectURL(new Blob([bytes], { type: imageMimeType(job.file) })));
+        const head = await this.fetchers.text(job.file);
+        if (!this.closed) this.snippets.set(key, head);
+      } else {
+        const bytes = await this.fetchers.image(job.file, job.width);
+        // A fixed image type: the URL's bytes can never render as a page.
+        if (!this.closed) this.urls.set(key, URL.createObjectURL(new Blob([bytes], { type: THUMBNAIL_MIME })));
       }
     } catch {
-      // The card shows its type preview instead; the error itself is the
-      // download route's (it already reached the user if they open the file).
-      if (!this.closed) this.failed.add(id);
+      // The card shows its type preview instead: the route refuses what it
+      // cannot thumbnail (415 / 413 / 404), and the full file is still one
+      // click away in the preview.
+      if (!this.closed) this.failed.add(key);
     } finally {
       this.active -= 1;
-      if (this.jobs.get(id) === job) this.jobs.delete(id);
+      if (this.jobs.get(key) === job) this.jobs.delete(key);
       this.listeners.forEach((listener) => listener());
       this.pump();
     }

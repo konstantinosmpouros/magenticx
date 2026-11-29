@@ -73,6 +73,11 @@
     --subagent-active: var(--theme-primary);
     --subagent-active-glow: var(--theme-glow);
 
+    /* The scrim behind dialogs, sheets and modal cards (`bg-scrim`): the ink at
+       45%, so a white card reads at 3.2:1 against the dimmed white page. */
+    --scrim: var(--brand-ink);
+    --scrim-alpha: 0.45;
+
     --border: var(--tint-line) 89%;
     --input: var(--tint-line) 89%;
     /* The keyboard focus ring (`ring-ring`, shadcn's Button and the like): the brand

@@ -18,6 +18,7 @@ import { memo } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { LoaderCircle } from "lucide-react";
 
+import { THUMBNAIL_CARD_WIDTH } from "@/shared/lib/consts";
 import { cn } from "@/shared/lib/utils";
 import type { ArtifactHandlers, UserFile } from "@/shared/lib/types";
 import { ArtifactActionMenu } from "@/features/artifacts/components/artifacts_parts/ArtifactActions";
@@ -81,6 +82,7 @@ function ArtifactCardImpl({
               <ArtifactThumbnail
                 file={file}
                 store={thumbnails}
+                width={THUMBNAIL_CARD_WIDTH}
                 fallback={<TypePreview view={view} />}
                 className="h-full w-full"
               />

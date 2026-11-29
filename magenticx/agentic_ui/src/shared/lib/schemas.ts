@@ -1593,6 +1593,22 @@ const toWorkflowSchedule = (raw: unknown) =>
 /** `POST …/schedule/pause|resume`: the schedule as it now stands (`WorkflowScheduleOut`). */
 export const WorkflowScheduleSchema = z.record(z.unknown()).transform(readWorkflowSchedule);
 
+// A workflow's newest run of any trigger (`WorkflowOut.lastRun`): null when it
+// never ran, or when what came is not a run (no id). An unknown status reads as
+// `failed`, as a run's does (`toWorkflowRun`).
+const toWorkflowLastRun = (raw: unknown) => {
+  const run = wfRecord(raw);
+  const id = wfString(run.id);
+  if (!id) return null;
+  return {
+    id,
+    status: wfOneOf(WORKFLOW_RUN_STATUSES, run.status, "failed"),
+    startedAt: wfString(run.startedAt),
+    finishedAt: wfNullableString(run.finishedAt),
+    trigger: wfString(run.trigger, "manual"),
+  };
+};
+
 const toWorkflow = (raw: Record<string, unknown>) => ({
   id: wfString(raw.id),
   name: wfString(raw.name, "Untitled workflow"),
@@ -1603,6 +1619,9 @@ const toWorkflow = (raw: Record<string, unknown>) => ({
   updatedAt: wfNullableString(raw.updatedAt),
   // Only when the bridge sends one, so a summary without it reads as before.
   ...("schedule" in raw ? { schedule: toWorkflowSchedule(raw.schedule) } : {}),
+  // Likewise: an older bridge sends no `lastRun`, and the row then falls back
+  // to the schedule's last fire.
+  ...("lastRun" in raw ? { lastRun: toWorkflowLastRun(raw.lastRun) } : {}),
 });
 export const WorkflowSchema = z.record(z.unknown()).transform(toWorkflow);
 export const WorkflowListSchema = z

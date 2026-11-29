@@ -176,6 +176,21 @@ Response `UserFilesPage{items, nextCursor}`; each `UserFileOut` carries `attachm
 
 Left out on purpose: other users' files, **private (incognito) chats and "Try it" trials** (every list in the app hides them), and rows without a blob. Deleted conversations and messages drop out by themselves — deletes are hard, and attachments cascade. Archived chats are included. Auth: `validate_userId`, then `files_list_rate_limit` (120/60 per user). The query walks `conversations.user_id` → `messages.conversation_id` → `attachments.message_id`, all indexed; no new index or migration.
 
+### `GET /v1/attachments/thumbnail/{userId}/{attachmentId}` — Artifacts card previews
+
+What a card or row of the Artifacts page shows for a file, rendered by the bridge so the browser never downloads the whole file for a preview (`engine/conversations/thumbnails.py`). Owner-checked like `/download`: `validate_userId`, then the attachment → message → conversation → `user_id` join; another user's attachment and an unknown id are the same `404`. Then `thumbnail_rate_limit` (its own bucket, 600/60 s per user, after auth).
+
+| Query param | Meaning |
+| --- | --- |
+| `kind` | `image` (default) \| `text` |
+| `w` | `image` only: the thumbnail's longest edge, default 480. Clamped to 64–960 and rounded up to a multiple of 32, so few distinct sizes exist; the UI asks 480 for a grid card, 96 for a list row |
+
+- **`kind=image`** — only PNG, JPEG, WebP and GIF (its first frame). By metadata first: a stored MIME or extension of SVG is a `415` whatever the other says (an SVG can carry script; the route never rasterises one), and neither a raster MIME nor a raster extension is a `415`. Then by bytes: Pillow is told to try only those four parsers, so anything else — an SVG or a BMP renamed `.png` — is a `415` too. Bombs: the read from the database is capped at `ATTACHMENT_THUMBNAIL_MAX_SOURCE_BYTES` (25 MiB; one byte past it is read, so a stored size that understates the blob is still a `413`); the pixel count is checked from the header before a pixel is decoded (`ATTACHMENT_THUMBNAIL_MAX_PIXELS`, 40 MP → `413`), and the same number is Pillow's process-wide `MAX_IMAGE_PIXELS`; a JPEG decodes at a reduced DCT scale (`draft`). The EXIF orientation is applied, the image is resized to the longest edge (never upscaled) and saved as a new WebP at quality 78 — pixels only, no EXIF, ICC or XMP. The decode runs in `asyncio.to_thread`, at most `ATTACHMENT_THUMBNAIL_MAX_CONCURRENT` (2) at once across the process (a decoded 40 MP image is ~160 MB).
+- **`kind=text`** — files the listing types `text` (MIME `text/*`, JSON, XML, YAML, or a text extension) plus CSV / TSV; anything else is a `415`. The first 2,048 bytes are read in the database (`substring`, never the whole blob), a multi-byte UTF-8 sequence cut at the end is dropped, and they are served as `text/plain; charset=utf-8`.
+- **Headers.** The exact `Content-Type` (`image/webp` / `text/plain; charset=utf-8`), `X-Content-Type-Options: nosniff`, `Content-Disposition: inline`, `Content-Security-Policy: sandbox; default-src 'none'`, `Cache-Control: private, max-age=86400` (`ATTACHMENT_THUMBNAIL_CACHE_MAX_AGE_SECONDS`) and a strong `ETag` — a hash of the algorithm version, the blob id, its SHA-256, the kind and the width (blobs never change, so the same tag always means the same bytes). `If-None-Match` naming it (weak comparison, as RFC 9110 asks, so a proxy's `W/"…"` still matches; `*` too) is a `304` with no body. A `304` is only ever given after the owner check and the kind check.
+- **No server-side cache.** The encoded WebP is not kept in Redis: the bridge's Redis runs `allkeys-lru` under a 256 MB cap, so thumbnails would evict the run event logs and the logout denylist. The browser cache and the ETag cover repeat views.
+- **Logs** — `attachment_thumbnail_served` / `_not_modified` / `_refused` with the attachment id, kind, width, sizes and a reason; never a file name or content.
+
 ### Office PDF previews (plan 44, 4.5)
 
 `GET /v1/attachments/{userId}/{attachmentId}/preview.pdf` → `200 application/pdf`: an Office attachment rendered by LibreOffice headless **in the sandbox box**, which the UI shows instead of the Microsoft Office Online viewer (and which also works locally, where that viewer cannot reach the file). Same box, same fixed-command machinery as the canvas export ([canvas § Phase 7](canvas.md#phase-7--export-45-backend)): `soffice --headless --norestore --convert-to pdf --outdir /conversation/output /conversation/input/source.<ext>`, the upload's bytes as the only input under a fixed name, never its file name.
@@ -259,12 +274,13 @@ Files that don't match any known type are shown as an unsupported preview with a
 
 Only the type icon carries a colour, from the theme tokens `--file-word`, `--file-pdf`, `--file-sheet`, `--file-slides`, `--file-image`, `--file-text`, `--file-code` (`styles/theme/light.css` and `midnight.css`; Tailwind `file-*`) through `fileIconTone()`; tiles stay neutral.
 
-**Thumbnails.** An image of at most 8 MiB (`THUMBNAIL_MAX_BYTES`; an unknown size counts as small) shows its own picture; a bigger one keeps its type icon. The bytes come through the existing `fetchAttachmentBlob` — a full download of the file, since the bridge has no thumbnail route yet (a follow-up). The page owns one `ThumbnailStore` (`lib/thumbnailStore.ts`, created by `useThumbnailStore`):
+**Thumbnails and page snippets.** Every raster image shows its own picture, whatever its size, and every text file (Markdown, plain text, code, JSON, CSV) its first lines as a page (`ArtifactPageSnippet`, grid only): both come from the thumbnail route above, which bounds the work on the server, so no file is skipped for its size. An image is `fetchAttachmentThumbnail(userId, attachmentId, width)` — `THUMBNAIL_CARD_WIDTH` (480) for a grid card, `THUMBNAIL_ROW_WIDTH` (96) for a list row — and a text file `fetchAttachmentTextHead(userId, attachmentId)` (its first 2 KB as a string). An SVG keeps its type icon and is never asked for (`describeFile` gives it no thumbnail). Anything the route refuses (`415`, `413`, `404`) or a network error shows the type icon, like any failure. The page owns one `ThumbnailStore` (`lib/thumbnailStore.ts`, created by `useThumbnailStore`):
 
 - At most 3 fetches run at once (`THUMBNAIL_MAX_PARALLEL`), first come, first served (scroll order).
 - A card asks only when it comes within 320px of the page's scroll box (`useLazyThumbnail`, an IntersectionObserver with `THUMBNAIL_ROOT_MARGIN`). A card that unmounts before its turn leaves the queue, so a fast scroll fetches only what it stops on.
-- Each loaded image is cached as an object URL for as long as the page is open, so a card scrolled back into view shows it at once. A failure is remembered and shows the type icon.
+- Each loaded image is cached as an object URL (always typed `image/webp`) per file **and size**, for as long as the page is open, so a card scrolled back into view shows it at once, and the grid's and the list's sizes never stand in for each other. A text head is kept as a string. A failure is remembered and shows the type icon.
 - Leaving the page revokes every URL; a fetch that finishes after that is dropped.
+- The browser's HTTP cache keeps each thumbnail a day (`private`), then revalidates it with its ETag, so reopening the page costs little.
 
 While it loads, the box shows the shared shimmer at its final size, so nothing shifts; the picture then sharpens in (a plain fade under reduced motion).
 
@@ -272,7 +288,7 @@ While it loads, the box shows the shared shimmer at its final size, so nothing s
 
 A file's actions:
 
-- **Preview** reuses the chat's surfaces, pointed at the file's **own** conversation: non-images open `AttachmentPreviewPanel` (its target's `message` is just `{ id }`); images are shown in `ImageLightbox` — an `<img>`, which never runs script. An image whose thumbnail has loaded opens on that object URL (the store owns and revokes it; the lightbox only borrows it), since today a thumbnail is the whole image. Otherwise it is fetched through `/download` (the inline `/preview` route refuses images) into an object URL typed with the image's MIME. Once the bridge serves real thumbnails, that shortcut goes, or the lightbox would show the small one.
+- **Preview** reuses the chat's surfaces, pointed at the file's **own** conversation: non-images open `AttachmentPreviewPanel` (its target's `message` is just `{ id }`); images are shown in `ImageLightbox` — an `<img>`, which never runs script. The lightbox always fetches the full file through `/download` (the inline `/preview` route refuses images) into an object URL typed with the image's MIME, even when the card's thumbnail has loaded: the thumbnail is the small WebP and would look soft.
 - **Open** — the whole card or row (the title's hit area is stretched over it): a generated `.md` opens in its conversation's canvas (`/c/:id?doc=`), an image in the lightbox, anything else in the preview.
 - **Download** — `downloadAttachment()` with the file's ids.
 - **Open chat** — navigates to `/c/:conversationId`. In the list it is also the conversation link in the meta line.
@@ -428,6 +444,8 @@ sequenceDiagram
 
 - **Images are returned with inline base64 on message fetch.** When the backend returns a `MessageOut`, image attachments include their `data` field pre-populated with base64. Non-image attachments have `data: null` — the client must call the download or preview endpoint to get the bytes.
 
+- **Thumbnails are not the file.** The thumbnail route serves a small re-encoded WebP (or a text head) for the Artifacts page's cards only; nothing that shows the file itself (the lightbox, the preview panel, a download) ever uses it.
+
 - **Byte-range support is on download and preview, not images.** The `/download` and `/preview` endpoints support `Range` headers; the `/images` batch endpoint does not. Large images retrieved via the gallery are served in full.
 
 - **Deletion is permanent and cascades immediately.** There is no soft-delete or recycle bin for attachments. Deleting a message or conversation immediately removes all associated attachments and blobs from the database with no recovery path. The agent's files live in another database (`agent_runtime`), so no cascade reaches them: the delete writes a `pending_runtime_reaps` row in its own transaction and the reap removes them (see [conversation-management.md](conversation-management.md)).
@@ -443,8 +461,9 @@ sequenceDiagram
 | Concept | File | What to look for |
 | --- | --- | --- |
 | DB tables | [magenticx/dialogue_bridge/core/database/models.py](../../magenticx/dialogue_bridge/core/database/models.py) | `AttachmentTable`, `BlobTable`, FK cascade definitions |
-| Attachments router | [magenticx/dialogue_bridge/router/conversations/attachments.py](../../magenticx/dialogue_bridge/router/conversations/attachments.py) | download, preview, preview-token, public, images, files, `preview.pdf` endpoints |
+| Attachments router | [magenticx/dialogue_bridge/router/conversations/attachments.py](../../magenticx/dialogue_bridge/router/conversations/attachments.py) | download, preview, preview-token, public, images, files, thumbnail, `preview.pdf` endpoints |
 | Office PDF previews (plan 44 4.5) | [magenticx/dialogue_bridge/engine/documents/export.py](../../magenticx/dialogue_bridge/engine/documents/export.py), [magenticx/agents/router/document_export.py](../../magenticx/agents/router/document_export.py), [magenticx/agents/harness/conversions/](../../magenticx/agents/harness/conversions/), migration [0051](../../magenticx/dialogue_bridge/core/database/migrations/versions/0051_attachment_pdf_previews.py) | `office_pdf_preview()`, `_cached_preview()`, `office_extension()`; `office_preview_job()`; `AttachmentPdfPreviewTable` |
+| Artifacts thumbnails (bridge) | [magenticx/dialogue_bridge/engine/conversations/thumbnails.py](../../magenticx/dialogue_bridge/engine/conversations/thumbnails.py) | `attachment_thumbnail()`, `render_image_thumbnail()`, `utf8_head()`, `make_etag()` / `etag_matches()`, `clamp_width()` |
 | Artifacts listing (bridge) | [magenticx/dialogue_bridge/engine/conversations/user_files.py](../../magenticx/dialogue_bridge/engine/conversations/user_files.py) | `list_user_files()`, `classify_file_type()` + its SQL twin `_type_filter()`, keyset cursor |
 | Artifacts page (frontend) | [magenticx/agentic_ui/src/features/artifacts/](../../magenticx/agentic_ui/src/features/artifacts/) | `ArtifactsPage`, `ArtifactList` / `ArtifactCard` / `ArtifactRow` / `ArtifactThumbnail`, `ArtifactsToolbar` + `ArtifactsFilterSheet`, `useUserFiles`, `useArtifactActions`, `useArtifactsView`, `useThumbnailStore` + `useLazyThumbnail`, `lib/thumbnailStore.ts`, `lib/fileFilters.ts`, `lib/fileView.ts`, `lib/routes.ts` |
 | Upload persistence | [magenticx/dialogue_bridge/engine/conversations/conversations.py](../../magenticx/dialogue_bridge/engine/conversations/conversations.py) | `init_attachments()`, `clone_branch_to_conversation()` |

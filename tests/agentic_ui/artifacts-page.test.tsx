@@ -13,9 +13,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * different ways out; each file opens against its OWN conversation (not the
  * open chat), downloads with its own ids, and opens its chat. Files sit under
  * date headings, Grid / List is a remembered choice that renders the same
- * files, "/" focuses the search, and an image's thumbnail is fetched only once
- * its card nears the viewport, a bounded few at a time, and reused by the
- * lightbox.
+ * files, "/" focuses the search, and a card's preview comes from the bridge's
+ * thumbnail route (never the download), only once its card nears the
+ * viewport, a bounded few at a time, at the card's or the row's size — while
+ * the lightbox always fetches the full file.
  */
 
 const { api } = vi.hoisted(() => ({
@@ -24,6 +25,8 @@ const { api } = vi.hoisted(() => ({
     downloadAttachment: vi.fn(),
     fetchAttachmentBlob: vi.fn(),
     fetchAttachmentPreviewBlob: vi.fn(),
+    fetchAttachmentThumbnail: vi.fn(),
+    fetchAttachmentTextHead: vi.fn(),
     fetchDocxPreviewToken: vi.fn(),
   },
 }));
@@ -527,9 +530,9 @@ describe("the Artifacts page", () => {
 });
 
 describe("image thumbnails", () => {
-  it("fetches an image only once its card nears the viewport, then shows it", async () => {
+  it("fetches an image's thumbnail only once its card nears the viewport, then shows it", async () => {
     api.listUserFiles.mockResolvedValue(page([image(), file()]));
-    api.fetchAttachmentBlob.mockResolvedValue(new Blob(["png"], { type: "image/png" }));
+    api.fetchAttachmentThumbnail.mockResolvedValue(new Blob(["webp"], { type: "image/webp" }));
     URL.createObjectURL = vi.fn(() => "blob:thumb-1");
     renderPage();
     const cards = await screen.findAllByTestId("artifact-item");
@@ -539,7 +542,7 @@ describe("image thumbnails", () => {
     expect(box).toHaveAttribute("data-thumbnail-state", "loading");
     expect(box.closest(".aspect-\\[16\\/10\\]")).not.toBeNull();
     expect(box.querySelector(".loading-skeleton")).not.toBeNull();
-    expect(api.fetchAttachmentBlob).not.toHaveBeenCalled();
+    expect(api.fetchAttachmentThumbnail).not.toHaveBeenCalled();
     // Only the image has a thumbnail; the PDF shows its type preview.
     expect(cards[1].querySelector("[data-thumbnail-state]")).toBeNull();
     // It loads ahead of the scroll box's edge, not on it.
@@ -548,6 +551,29 @@ describe("image thumbnails", () => {
     intersectThumbnails();
 
     await waitFor(() => expect(box).toHaveAttribute("data-thumbnail-state", "ready"));
+    // The thumbnail route at the grid card's size, never the whole file.
+    expect(api.fetchAttachmentThumbnail).toHaveBeenCalledTimes(1);
+    expect(api.fetchAttachmentThumbnail).toHaveBeenCalledWith("user-1", "img-1", 480);
+    expect(api.fetchAttachmentBlob).not.toHaveBeenCalled();
+    expect(box.querySelector('img[src="blob:thumb-1"]')).not.toBeNull();
+    // The object URL only ever carries an image type.
+    const blob = (URL.createObjectURL as ReturnType<typeof vi.fn>).mock.calls[0][0] as Blob;
+    expect(blob.type).toBe("image/webp");
+  });
+
+  it("opens the full file in the lightbox even when its thumbnail loaded, and revokes both on leave", async () => {
+    api.listUserFiles.mockResolvedValue(page([image()]));
+    api.fetchAttachmentThumbnail.mockResolvedValue(new Blob(["webp"], { type: "image/webp" }));
+    api.fetchAttachmentBlob.mockResolvedValue(new Blob(["png"], { type: "image/png" }));
+    URL.createObjectURL = vi.fn().mockReturnValueOnce("blob:thumb-1").mockReturnValue("blob:full-1");
+    const { unmount } = renderPage();
+    await screen.findAllByTestId("artifact-item");
+    intersectThumbnails();
+    await waitFor(() => expect(document.querySelector('img[src="blob:thumb-1"]')).not.toBeNull());
+
+    fireEvent.click(screen.getByRole("button", { name: "Revenue chart" }));
+    // The small WebP would look soft: the lightbox downloads the whole image.
+    await waitFor(() => expect(document.querySelector('img[src="blob:full-1"]')).not.toBeNull());
     expect(api.fetchAttachmentBlob).toHaveBeenCalledTimes(1);
     expect(api.fetchAttachmentBlob).toHaveBeenCalledWith({
       userId: "user-1",
@@ -555,58 +581,54 @@ describe("image thumbnails", () => {
       messageId: "msg-1",
       blobId: "blob-img",
     });
-    expect(box.querySelector('img[src="blob:thumb-1"]')).not.toBeNull();
-    // The object URL only ever carries an image type.
-    const blob = (URL.createObjectURL as ReturnType<typeof vi.fn>).mock.calls[0][0] as Blob;
-    expect(blob.type).toBe("image/png");
-  });
-
-  it("opens a loaded thumbnail in the lightbox without downloading again, and revokes it on leave", async () => {
-    api.listUserFiles.mockResolvedValue(page([image()]));
-    api.fetchAttachmentBlob.mockResolvedValue(new Blob(["png"], { type: "image/png" }));
-    URL.createObjectURL = vi.fn(() => "blob:thumb-1");
-    const { unmount } = renderPage();
-    await screen.findAllByTestId("artifact-item");
-    intersectThumbnails();
-    await waitFor(() => expect(document.querySelector('img[src="blob:thumb-1"]')).not.toBeNull());
-
-    fireEvent.click(screen.getByRole("button", { name: "Revenue chart" }));
-    await waitFor(() => expect(document.querySelectorAll('img[src="blob:thumb-1"]').length).toBeGreaterThan(1));
-    expect(api.fetchAttachmentBlob).toHaveBeenCalledTimes(1);
+    const full = (URL.createObjectURL as ReturnType<typeof vi.fn>).mock.calls[1][0] as Blob;
+    expect(full.type).toBe("image/png");
 
     unmount();
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:thumb-1");
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:full-1");
   });
 
   it("shows the list row's 48×36 thumbnail the same lazy way", async () => {
     window.localStorage.setItem("mx_artifacts_view", "list");
     api.listUserFiles.mockResolvedValue(page([image()]));
-    api.fetchAttachmentBlob.mockResolvedValue(new Blob(["png"], { type: "image/png" }));
+    api.fetchAttachmentThumbnail.mockResolvedValue(new Blob(["webp"], { type: "image/webp" }));
     URL.createObjectURL = vi.fn(() => "blob:thumb-row");
     renderPage();
     const row = (await screen.findAllByTestId("artifact-item"))[0];
 
     expect(row.querySelector(".h-9.w-12 [data-thumbnail-state]")).not.toBeNull();
-    expect(api.fetchAttachmentBlob).not.toHaveBeenCalled();
+    expect(api.fetchAttachmentThumbnail).not.toHaveBeenCalled();
     intersectThumbnails();
     await waitFor(() => expect(row.querySelector('img[src="blob:thumb-row"]')).not.toBeNull());
+    // The row asks for its own, smaller size.
+    expect(api.fetchAttachmentThumbnail).toHaveBeenCalledWith("user-1", "img-1", 96);
   });
 
-  it("falls back to the type preview when an image cannot load, and skips huge images", async () => {
+  it("falls back to the type preview when the route refuses an image, never skips a big one, and keeps SVGs on their icon", async () => {
     api.listUserFiles.mockResolvedValue(
-      page([image(), image({ attachmentId: "img-big", title: "Poster", size: 50 * 1024 * 1024 })]),
+      page([
+        image(),
+        image({ attachmentId: "img-big", title: "Poster", size: 50 * 1024 * 1024 }),
+        image({ attachmentId: "img-svg", title: "Logo", fileName: "logo.svg", mime: "image/svg+xml" }),
+      ]),
     );
-    api.fetchAttachmentBlob.mockRejectedValue(new Error("gone"));
+    // A 415 / 413 / 404 from the thumbnail route is a failure like any other.
+    api.fetchAttachmentThumbnail.mockRejectedValue(new Error("Unsupported Media Type"));
     renderPage();
     const cards = await screen.findAllByTestId("artifact-item");
-    expect(cards[1].querySelector("[data-thumbnail-state]")).toBeNull();
+    // The server bounds the work now: a 50 MB image still gets a thumbnail box.
+    expect(cards[1].querySelector("[data-thumbnail-state]")).not.toBeNull();
+    // The route never rasterises an SVG, so it is never asked.
+    expect(cards[2].querySelector("[data-thumbnail-state]")).toBeNull();
 
     intersectThumbnails();
     await waitFor(() =>
       expect(cards[0].querySelector("[data-thumbnail-state]")).toHaveAttribute("data-thumbnail-state", "failed"),
     );
     expect(cards[0].querySelector("img")).toBeNull();
-    expect(api.fetchAttachmentBlob).toHaveBeenCalledTimes(1);
+    expect(api.fetchAttachmentThumbnail).toHaveBeenCalledTimes(2);
+    expect(api.fetchAttachmentBlob).not.toHaveBeenCalled();
   });
 });
 
@@ -675,10 +697,9 @@ describe("text page snippets", () => {
 
   it("shows a text file's first lines as a page once its card nears the viewport", async () => {
     api.listUserFiles.mockResolvedValue(page([markdown(), file()]));
-    api.fetchAttachmentBlob.mockResolvedValue(
-      new Blob(["# Weekly **status**\n\nShipped the [new page](x).\n- Fixed the cache\n" + "x".repeat(5000)], {
-        type: "text/markdown",
-      }),
+    // The bridge sends only the head (2 KB), already cut at a UTF-8 boundary.
+    api.fetchAttachmentTextHead.mockResolvedValue(
+      "# Weekly **status**\n\nShipped the [new page](x).\n- Fixed the cache\n" + "x".repeat(1900),
     );
     renderPage();
     const cards = await screen.findAllByTestId("artifact-item");
@@ -686,31 +707,24 @@ describe("text page snippets", () => {
     const box = cards[0].querySelector("[data-snippet]") as HTMLElement;
     expect(box).toHaveAttribute("data-thumbnail-state", "loading");
     expect(box.querySelector(".loading-skeleton")).not.toBeNull();
-    expect(api.fetchAttachmentBlob).not.toHaveBeenCalled();
+    expect(api.fetchAttachmentTextHead).not.toHaveBeenCalled();
     // A PDF keeps its icon tile.
     expect(cards[1].querySelector("[data-snippet]")).toBeNull();
 
     intersectThumbnails();
 
     await waitFor(() => expect(box).toHaveAttribute("data-thumbnail-state", "ready"));
-    expect(api.fetchAttachmentBlob).toHaveBeenCalledWith({
-      userId: "user-1",
-      conversationId: "conv-1",
-      messageId: "msg-1",
-      blobId: "blob-md",
-    });
+    expect(api.fetchAttachmentTextHead).toHaveBeenCalledWith("user-1", "md-1");
+    expect(api.fetchAttachmentBlob).not.toHaveBeenCalled();
     const heading = within(box).getByText("Weekly status");
     expect(heading).toHaveClass("font-semibold");
     expect(within(box).getByText("Shipped the new page.")).toBeInTheDocument();
     expect(within(box).getByText("Fixed the cache")).toBeInTheDocument();
-    // Only the head is decoded: the long tail line is cut to the slice.
-    const tail = within(box).getByText(/^x+$/).textContent ?? "";
-    expect(tail.length).toBeLessThan(2048);
     // A string, not an object URL.
     expect(URL.createObjectURL).not.toHaveBeenCalled();
   });
 
-  it("keeps the icon tile for big text files, sheets and slides, and in the list", async () => {
+  it("snippets a big text file too, keeps the icon tile for sheets and slides, and none in the list", async () => {
     api.listUserFiles.mockResolvedValue(
       page([
         markdown({ attachmentId: "md-big", size: 3 * 1024 * 1024 }),
@@ -721,7 +735,8 @@ describe("text page snippets", () => {
     );
     renderPage();
     const cards = await screen.findAllByTestId("artifact-item");
-    expect(cards.map((card) => card.querySelector("[data-snippet]") !== null)).toEqual([false, false, false, true]);
+    // Only its head is ever fetched, so a 3 MB Markdown file still shows its page.
+    expect(cards.map((card) => card.querySelector("[data-snippet]") !== null)).toEqual([true, false, false, true]);
 
     fireEvent.click(screen.getByRole("button", { name: "List view" }));
     await screen.findByRole("button", { name: "Open rows.csv" });
@@ -730,7 +745,7 @@ describe("text page snippets", () => {
 
   it("falls back to the icon tile when the text cannot load", async () => {
     api.listUserFiles.mockResolvedValue(page([markdown()]));
-    api.fetchAttachmentBlob.mockRejectedValue(new Error("gone"));
+    api.fetchAttachmentTextHead.mockRejectedValue(new Error("gone"));
     renderPage();
     const card = (await screen.findAllByTestId("artifact-item"))[0];
 
@@ -745,63 +760,95 @@ describe("text page snippets", () => {
 describe("the thumbnail store", () => {
   const userFile = (i: number) => page([image({ attachmentId: `img-${i}` })]).items[0] as UserFile;
 
-  function deferredFetcher() {
+  function deferredFetchers() {
     const pending = new Map<string, (blob: Blob) => void>();
-    const fetcher = vi.fn(
-      (f: UserFile) => new Promise<Blob>((resolve) => pending.set(f.attachmentId, resolve)),
+    const image = vi.fn(
+      (f: UserFile, width: number) =>
+        new Promise<Blob>((resolve) => pending.set(`${f.attachmentId}@${width}`, resolve)),
     );
-    return { fetcher, pending };
+    const text = vi.fn((_f: UserFile) => Promise.resolve(""));
+    return { fetchers: { image, text }, image, pending };
   }
 
   it("runs at most three fetches at once and drops what nobody waits for", async () => {
-    const { fetcher, pending } = deferredFetcher();
+    const { fetchers, image: fetcher, pending } = deferredFetchers();
     let n = 0;
     URL.createObjectURL = vi.fn(() => `blob:${++n}`);
-    const store = new ThumbnailStore(fetcher);
-    const releases = Array.from({ length: 6 }, (_, i) => store.load(userFile(i)));
+    const store = new ThumbnailStore(fetchers);
+    const releases = Array.from({ length: 6 }, (_, i) => store.load(userFile(i), "image", 480));
 
     expect(fetcher).toHaveBeenCalledTimes(3);
     expect(store.inFlight).toBe(3);
     // The card for img-4 scrolled away before its turn: it is never fetched.
     releases[4]();
 
-    pending.get("img-0")?.(new Blob(["a"]));
+    pending.get("img-0@480")?.(new Blob(["a"]));
     await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(4));
     expect(fetcher.mock.calls.map(([f]) => f.attachmentId)).toEqual(["img-0", "img-1", "img-2", "img-3"]);
-    expect(store.peek("img-0")).toBe("blob:1");
+    expect(store.peek("img-0", 480)).toBe("blob:1");
 
-    pending.get("img-1")?.(new Blob(["b"]));
+    pending.get("img-1@480")?.(new Blob(["b"]));
     await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(5));
     expect(fetcher.mock.calls.at(-1)?.[0].attachmentId).toBe("img-5");
     expect(store.inFlight).toBeLessThanOrEqual(3);
   });
 
   it("reuses a loaded URL, never fetches twice, and revokes everything on close", async () => {
-    const { fetcher, pending } = deferredFetcher();
+    const { fetchers, image: fetcher, pending } = deferredFetchers();
     URL.createObjectURL = vi.fn(() => "blob:only");
-    const store = new ThumbnailStore(fetcher);
-    store.load(userFile(1));
-    store.load(userFile(1));
+    const store = new ThumbnailStore(fetchers);
+    store.load(userFile(1), "image", 480);
+    store.load(userFile(1), "image", 480);
     expect(fetcher).toHaveBeenCalledTimes(1);
 
-    pending.get("img-1")?.(new Blob(["a"]));
-    await waitFor(() => expect(store.peek("img-1")).toBe("blob:only"));
-    store.load(userFile(1));
+    pending.get("img-1@480")?.(new Blob(["a"]));
+    await waitFor(() => expect(store.peek("img-1", 480)).toBe("blob:only"));
+    store.load(userFile(1), "image", 480);
     expect(fetcher).toHaveBeenCalledTimes(1);
 
     store.close();
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:only");
-    expect(store.peek("img-1")).toBeUndefined();
+    expect(store.peek("img-1", 480)).toBeUndefined();
+  });
+
+  it("keeps one picture per size: the card's and the row's are fetched apart", async () => {
+    const { fetchers, image: fetcher, pending } = deferredFetchers();
+    let n = 0;
+    URL.createObjectURL = vi.fn(() => `blob:size-${++n}`);
+    const store = new ThumbnailStore(fetchers);
+    store.load(userFile(1), "image", 480);
+    store.load(userFile(1), "image", 96);
+
+    expect(fetcher.mock.calls.map(([, width]) => width)).toEqual([480, 96]);
+    pending.get("img-1@480")?.(new Blob(["big"]));
+    await waitFor(() => expect(store.peek("img-1", 480)).toBe("blob:size-1"));
+    expect(store.peek("img-1", 96)).toBeUndefined();
+    pending.get("img-1@96")?.(new Blob(["small"]));
+    await waitFor(() => expect(store.peek("img-1", 96)).toBe("blob:size-2"));
+  });
+
+  it("keeps a text head as the string the route sent, and remembers a failure", async () => {
+    const image = vi.fn(() => Promise.reject(new Error("415")));
+    const text = vi.fn(() => Promise.resolve("# Head"));
+    const store = new ThumbnailStore({ image, text });
+    store.load(userFile(1), "text", 0);
+    store.load(userFile(2), "image", 480);
+
+    await waitFor(() => expect(store.peekText("img-1")).toBe("# Head"));
+    await waitFor(() => expect(store.hasFailed("img-2", "image", 480)).toBe(true));
+    store.load(userFile(2), "image", 480);
+    expect(image).toHaveBeenCalledTimes(1);
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
   });
 
   it("drops a fetch that lands after close instead of leaking its URL", async () => {
-    const { fetcher, pending } = deferredFetcher();
+    const { fetchers, pending } = deferredFetchers();
     URL.createObjectURL = vi.fn(() => "blob:late");
-    const store = new ThumbnailStore(fetcher);
-    store.load(userFile(1));
+    const store = new ThumbnailStore(fetchers);
+    store.load(userFile(1), "image", 480);
     store.close();
 
-    pending.get("img-1")?.(new Blob(["a"]));
+    pending.get("img-1@480")?.(new Blob(["a"]));
     await waitFor(() => expect(store.inFlight).toBe(0));
     expect(URL.createObjectURL).not.toHaveBeenCalled();
   });

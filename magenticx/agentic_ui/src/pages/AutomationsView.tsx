@@ -87,6 +87,12 @@ export default function AutomationsView() {
     setSchedule: setWorkflowSchedule,
     workflows: workflowList,
   } = workflows;
+  // The workflow list loads once per session and polls only while a run is
+  // active, so a run started from a workflow's own view (or "Run", which opens
+  // it) would be missing from its row on the way back: reload on arrival.
+  useEffect(() => {
+    refreshWorkflows();
+  }, [refreshWorkflows]);
   const runWorkflow = useCallback(
     async (workflowId: string) => {
       const result = await quickRun(workflowId);

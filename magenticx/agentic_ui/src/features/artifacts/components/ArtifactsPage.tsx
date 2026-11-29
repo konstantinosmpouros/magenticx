@@ -104,7 +104,7 @@ export default function ArtifactsPage({
   const debouncedQuery = useDebouncedValue(query, SEARCH_DEBOUNCE_MS);
   const files = useUserFiles(userId, { kind, type, query: debouncedQuery });
   const thumbnails = useThumbnailStore(userId);
-  const actions = useArtifactActions(userId, thumbnails);
+  const actions = useArtifactActions(userId);
   // Scrolling near the end loads the next page by itself; the button below
   // is the same action for keyboards and for browsers without the observer.
   const loadMoreRef = useLoadMoreSentinel<HTMLDivElement>(

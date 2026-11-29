@@ -10,9 +10,13 @@
  * — and shows at once when it was already loaded (scrolled back into view).
  * A picture that fails shows `fallback` (the type's icon) instead.
  *
+ * The picture is the bridge's thumbnail (a WebP whose longest edge is
+ * `width`), never the whole file; a file the route refuses (SVG, too large)
+ * fails into `fallback` like any other failure.
+ *
  * Written here rather than taken from a library: Radix Avatar's image (the
  * nearest primitive) loads a plain URL eagerly, and these bytes come through
- * the authenticated download route, queued by the page's thumbnail store.
+ * the authenticated thumbnail route, queued by the page's thumbnail store.
  */
 import { memo, useState, type ReactNode } from "react";
 import { motion, useReducedMotion } from "framer-motion";
@@ -30,17 +34,20 @@ const SHOWN_REDUCED = { opacity: 1 };
 export const ArtifactThumbnail = memo(function ArtifactThumbnail({
   file,
   store,
+  width,
   fallback,
   className,
 }: {
   file: UserFile;
   store: ThumbnailStore;
+  /** Longest edge to ask the bridge for (`THUMBNAIL_CARD_WIDTH` / `THUMBNAIL_ROW_WIDTH`). */
+  width: number;
   /** Shown when the image cannot load. */
   fallback: ReactNode;
   className?: string;
 }) {
   const reduceMotion = useReducedMotion();
-  const { ref, value: src, failed, cached } = useLazyThumbnail<HTMLDivElement>(store, file, "image");
+  const { ref, value: src, failed, cached } = useLazyThumbnail<HTMLDivElement>(store, file, "image", width);
   const [decoded, setDecoded] = useState(false);
   const visible = cached || decoded;
   const hidden = reduceMotion ? HIDDEN_REDUCED : HIDDEN;

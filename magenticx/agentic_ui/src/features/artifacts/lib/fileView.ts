@@ -7,7 +7,6 @@
 import type { LucideIcon } from "lucide-react";
 
 import { canvasDocumentPath } from "@/shared/lib/canvasDocuments";
-import { SNIPPET_MAX_BYTES, THUMBNAIL_MAX_BYTES } from "@/shared/lib/consts";
 import type { ArtifactHandlers, UserFile } from "@/shared/lib/types";
 import { formatBytes } from "@/features/attachments/components/attachment_preview_parts/registry";
 import {
@@ -40,12 +39,15 @@ export type FileView = {
   date: string;
   /** A generated `.md` opens in its conversation's canvas (plan 44, Phase 4.1); null otherwise. */
   canvasPath: string | null;
-  /** An image small enough to load as its own thumbnail. */
+  /**
+   * An image the bridge thumbnails (any size: the route bounds the work). An
+   * SVG keeps its icon tile — the route never rasterises one.
+   */
   thumbnail: boolean;
   /**
-   * A text file small enough to show its first lines as a page: `prose`
-   * (Markdown, plain text — syntax stripped) or `raw` (code, JSON, CSV — lines
-   * as written); null keeps the icon tile.
+   * A text file whose first lines show as a page (any size: the route sends
+   * only its first 2 KB): `prose` (Markdown, plain text — syntax stripped) or
+   * `raw` (code, JSON, CSV — lines as written); null keeps the icon tile.
    */
   snippet: "prose" | "raw" | null;
 };
@@ -53,8 +55,14 @@ export type FileView = {
 /** Tabular text: the bridge files it as a sheet, but its bytes read as lines. */
 const DELIMITED_EXTENSIONS = new Set(["CSV", "TSV"]);
 
+/** Vector images: the thumbnail route refuses them (an SVG can carry script). */
+const VECTOR_EXTENSIONS = new Set(["SVG", "SVGZ"]);
+
+function isVector(file: UserFile, extension: string): boolean {
+  return VECTOR_EXTENSIONS.has(extension) || file.mime.toLowerCase().startsWith("image/svg");
+}
+
 function snippetFormat(file: UserFile, extension: string): FileView["snippet"] {
-  if (file.size !== null && file.size > SNIPPET_MAX_BYTES) return null;
   if (DELIMITED_EXTENSIONS.has(extension) || file.mime === "text/csv") return "raw";
   if (file.type !== "text") return null;
   return isCode(file.type, file.fileName) ? "raw" : "prose";
@@ -76,8 +84,7 @@ export function describeFile(file: UserFile, now: number = Date.now()): FileView
     age: formatFileAge(file.createdAt, now),
     date: formatFileDate(file.createdAt),
     canvasPath: output ? canvasDocumentPath(file) : null,
-    // An unknown size is allowed: the bridge sends one for every stored blob.
-    thumbnail: image && (file.size === null || file.size <= THUMBNAIL_MAX_BYTES),
+    thumbnail: image && !isVector(file, extension),
     snippet: snippetFormat(file, extension),
   };
 }

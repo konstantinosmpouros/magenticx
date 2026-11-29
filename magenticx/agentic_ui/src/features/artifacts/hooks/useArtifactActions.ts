@@ -6,7 +6,6 @@ import { toastError } from "@/shared/lib/toast";
 import type { UserFile } from "@/shared/lib/types";
 import { useAttachmentPreview } from "@/features/attachments/hooks/useAttachmentPreview";
 import { imageMimeType } from "@/features/artifacts/lib/fileView";
-import type { ThumbnailStore } from "@/features/artifacts/lib/thumbnailStore";
 
 /**
  * useArtifactActions — what a row of the Artifacts page can do with its file:
@@ -20,12 +19,10 @@ import type { ThumbnailStore } from "@/features/artifacts/lib/thumbnailStore";
  * refuses images by design) into an object URL with the image's own type, and
  * are rendered by an `<img>`, which never runs script — an SVG included.
  *
- * An image whose thumbnail already loaded opens from the page's thumbnail
- * store instead of downloading again: today a thumbnail IS the whole image
- * (there is no thumbnail route). Once the bridge serves real thumbnails, drop
- * that shortcut, or the lightbox would show the small one.
+ * The lightbox always fetches the full file: a card's thumbnail is the
+ * bridge's small WebP, which would look soft at the lightbox's size.
  */
-export function useArtifactActions(userId: string | null, thumbnails: ThumbnailStore) {
+export function useArtifactActions(userId: string | null) {
   const { toast } = useToast();
   const preview = useAttachmentPreview();
   const { setSelectedImage, openFilePreview, closeFilePreview } = preview;
@@ -82,13 +79,6 @@ export function useArtifactActions(userId: string | null, thumbnails: ThumbnailS
         );
         return;
       }
-      const thumbnail = thumbnails.peek(file.attachmentId);
-      if (thumbnail) {
-        // The store owns (and revokes) this URL; the lightbox only borrows it.
-        setImageName(file.fileName);
-        setSelectedImage(thumbnail);
-        return;
-      }
       setLoadingImageId(file.attachmentId);
       try {
         const bytes = await fetchAttachmentBlob({
@@ -110,7 +100,7 @@ export function useArtifactActions(userId: string | null, thumbnails: ThumbnailS
         setLoadingImageId(null);
       }
     },
-    [openFilePreview, releaseImageUrl, setSelectedImage, thumbnails, toast, userId],
+    [openFilePreview, releaseImageUrl, setSelectedImage, toast, userId],
   );
 
   // Stable, so the memoized cards and rows are not all re-rendered with the page.

@@ -1,7 +1,7 @@
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
 
-import { usePanelMotion } from "@/shared/lib/motion/panels";
+import { SCRIM, usePanelMotion } from "@/shared/lib/motion/panels";
 import { cn } from "@/shared/lib/utils";
 
 /**
@@ -28,7 +28,7 @@ export type ModalLayerProps = {
   onBackdropClick?: () => void;
   /** The fixed layer (position, z-index, padding, alignment). */
   className?: string;
-  /** The dimming backdrop's look. */
+  /** The dimming backdrop's look (default: the theme's scrim, `SCRIM`). */
   backdropClassName?: string;
   /** The card wrapper (width, layout). */
   cardClassName?: string;
@@ -41,7 +41,7 @@ export function ModalLayer({
   open,
   onBackdropClick,
   className,
-  backdropClassName = "bg-black/80 backdrop-blur-md",
+  backdropClassName = SCRIM,
   cardClassName,
   cardRef,
   cardProps,

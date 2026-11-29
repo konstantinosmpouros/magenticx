@@ -13,6 +13,8 @@
 :root {
   --mx-ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
   --mx-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --mx-backdrop-in: 200ms;
+  --mx-backdrop-out: 130ms;
   --mx-panel-in: 280ms;
   --mx-panel-out: 180ms;
   --mx-sheet-in: 340ms;
@@ -70,12 +72,13 @@
   }
 }
 
-/* Backdrop: fades with the panel or sheet it sits behind. */
+/* Backdrop: a plain scrim (no backdrop-filter) that fades in quickly behind
+   the panel or sheet and out faster still. */
 .mx-backdrop[data-state="open"] {
-  animation: mx-fade-in var(--mx-panel-in) var(--mx-ease-enter) both;
+  animation: mx-fade-in var(--mx-backdrop-in) var(--mx-ease-enter) both;
 }
 .mx-backdrop[data-state="closed"] {
-  animation: mx-fade-out var(--mx-panel-out) var(--mx-ease-exit) both;
+  animation: mx-fade-out var(--mx-backdrop-out) var(--mx-ease-exit) both;
 }
 
 /* Panel (dialog content). */

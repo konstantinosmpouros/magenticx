@@ -72,6 +72,12 @@
     --orb-glow-2: var(--midnight-3);
     --orb-glow-3: var(--midnight-4);
 
+    /* The scrim behind dialogs, sheets and modal cards (`bg-scrim`): near-black
+       navy, deeper than the light one, so the page's cards and text recede
+       behind a dialog that shares its background. */
+    --scrim: 225 60% 3%;
+    --scrim-alpha: 0.72;
+
     --border: 225 40% 18%;
     --input: 225 40% 18%;
     /* The keyboard focus ring (`ring-ring`, shadcn's Button and the like): the brand

@@ -566,6 +566,21 @@ class AttachmentSettings(BaseSettings):
         20 * 1024 * 1024, ge=1, validation_alias="ATTACHMENT_PDF_PREVIEW_MAX_SOURCE_BYTES"
     )
     pdf_preview_max_bytes: int = Field(30 * 1024 * 1024, ge=1, validation_alias="ATTACHMENT_PDF_PREVIEW_MAX_BYTES")
+    # Artifacts-page thumbnails (GET /v1/attachments/thumbnail/…). The source
+    # cap bounds what one request reads from the database (413 above it); the
+    # pixel cap is checked from the header before a pixel is decoded, and is
+    # also Pillow's process-wide MAX_IMAGE_PIXELS (decompression bombs). A
+    # decoded 40 MP image is ~160 MB, so only a few decodes run at once.
+    thumbnail_max_source_bytes: int = Field(
+        25 * 1024 * 1024, ge=1, validation_alias="ATTACHMENT_THUMBNAIL_MAX_SOURCE_BYTES"
+    )
+    thumbnail_max_pixels: int = Field(40_000_000, ge=65_536, validation_alias="ATTACHMENT_THUMBNAIL_MAX_PIXELS")
+    thumbnail_max_concurrent: int = Field(2, ge=1, validation_alias="ATTACHMENT_THUMBNAIL_MAX_CONCURRENT")
+    # A thumbnail never changes for a given blob (blobs are immutable), so the
+    # browser keeps it a day and revalidates with its ETag after that.
+    thumbnail_cache_max_age_seconds: int = Field(
+        86400, ge=0, validation_alias="ATTACHMENT_THUMBNAIL_CACHE_MAX_AGE_SECONDS"
+    )
 
 
 class OutputCaptureSettings(BaseSettings):
@@ -1332,6 +1347,10 @@ class RateLimitSettings(BaseSettings):
     office_preview_window_seconds: int = Field(60, validation_alias="OFFICE_PREVIEW_RATE_LIMIT_WINDOW_SECONDS")
     favicon_max_attempts: int = Field(600, validation_alias="FAVICON_RATE_LIMIT_MAX_ATTEMPTS")
     favicon_window_seconds: int = Field(60, validation_alias="FAVICON_RATE_LIMIT_WINDOW_SECONDS")
+    # Artifacts-page thumbnails: a fast scroll through a grid of photos asks
+    # for dozens, and the browser cache answers repeats, so a roomy budget.
+    thumbnail_max_attempts: int = Field(600, validation_alias="THUMBNAIL_RATE_LIMIT_MAX_ATTEMPTS")
+    thumbnail_window_seconds: int = Field(60, validation_alias="THUMBNAIL_RATE_LIMIT_WINDOW_SECONDS")
 
 
 class AsyncTaskSettings(BaseSettings):

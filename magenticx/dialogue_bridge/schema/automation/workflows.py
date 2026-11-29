@@ -131,6 +131,23 @@ class WorkflowScheduleOut(BaseModel):
         return value if isinstance(value, dict) else {}
 
 
+class WorkflowLastRunOut(BaseModel):
+    """A workflow's newest run of any trigger, as its list row shows it.
+
+    Read from the ``workflow_runs`` row (newest by ``created_at``, as the run
+    list orders them). ``status`` is the run's raw status (``queued`` …
+    ``cancelled``); the UI maps it to its chip. ``trigger`` is the row's
+    ``trigger_kind`` (``manual`` | ``schedule``).
+    """
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True)
+
+    id: str
+    status: WorkflowRunStatus
+    startedAt: UTCDateTime = Field(validation_alias=AliasChoices("startedAt", "started_at"))
+    finishedAt: UTCDateTime | None = Field(None, validation_alias=AliasChoices("finishedAt", "finished_at"))
+    trigger: str = Field(validation_alias=AliasChoices("trigger", "trigger_kind"))
+
+
 class WorkflowOut(BaseModel):
     """A workflow definition as the agents service stores it.
 
@@ -138,6 +155,9 @@ class WorkflowOut(BaseModel):
     validates. ``schedule`` is the bridge's own: the workflow's schedule when
     its start node is an enabled ``trigger.schedule``, else ``null`` (set by
     :mod:`engine.automation.workflow_schedules`, never by the upstream body).
+    ``lastRun`` is the bridge's own too: the newest run of any trigger (manual,
+    scheduled), ``null`` when the workflow has never run — set on the list and
+    the single GET by :func:`engine.automation.workflow_runs.attach_last_runs`.
     """
     model_config = ConfigDict(populate_by_name=True)
 
@@ -151,6 +171,7 @@ class WorkflowOut(BaseModel):
     createdAt: UTCDateTime | None = Field(None, validation_alias=AliasChoices("createdAt", "created_at"))
     updatedAt: UTCDateTime | None = Field(None, validation_alias=AliasChoices("updatedAt", "updated_at"))
     schedule: WorkflowScheduleOut | None = None
+    lastRun: WorkflowLastRunOut | None = None
 
 
 class WorkflowVersionSummaryOut(BaseModel):

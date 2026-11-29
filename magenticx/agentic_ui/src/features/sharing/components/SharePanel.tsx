@@ -1,5 +1,6 @@
 import { Button } from "@/shared/ui/button";
 import { Card } from "@/shared/ui/card";
+import { DARK_SCRIM } from "@/shared/lib/motion/panels";
 import { ModalLayer } from "@/shared/ui/modal-layer";
 import { BrandLogo } from "@/shared/ui/brand-logo";
 import { DatePicker } from "@/shared/ui/date-picker";
@@ -38,6 +39,7 @@ export default function ShareConversationDialog(props: ShareConversationDialogPr
       open={open && message !== null}
       onBackdropClick={onClose}
       className="z-[60] min-h-[100dvh] px-4 py-6"
+      backdropClassName={DARK_SCRIM}
       cardClassName="w-full max-w-[43rem]"
     >
       {message ? <ShareConversationCard {...props} message={message} /> : null}

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Card } from "@/shared/ui/card";
 import { Button } from "@/shared/ui/button";
 import { Textarea } from "@/shared/ui/textarea";
+import { DARK_SCRIM } from "@/shared/lib/motion/panels";
 import { ModalLayer } from "@/shared/ui/modal-layer";
 import { BrandLogo } from "@/shared/ui/brand-logo";
 import {
@@ -81,6 +82,7 @@ export default function ReportConversationDialog({
       open={open}
       onBackdropClick={submitting ? undefined : onClose}
       className="z-[60] min-h-[100dvh] px-4 py-6"
+      backdropClassName={DARK_SCRIM}
       cardClassName="flex max-h-[calc(100dvh-3rem)] w-full max-w-[40rem]"
     >
       <Card className="relative flex min-h-0 w-full flex-col overflow-hidden rounded-[1.6rem] border border-white/[0.14] bg-[#151515] text-white shadow-[0_28px_100px_rgba(0,0,0,0.72)]">

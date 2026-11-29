@@ -1,26 +1,27 @@
 /**
- * The Artifacts page's image thumbnails: how many load at once, how early,
- * and which images are too big to load as a thumbnail at all.
+ * The Artifacts page's card previews: how many load at once, how early, and
+ * at which size.
  *
- * There is no server-side thumbnail route yet, so a thumbnail is the whole
- * image through the download route; these limits keep a page of photos from
- * flooding the bridge or the browser's memory.
+ * Previews come from the bridge's thumbnail route, which bounds the work
+ * itself (a small WebP of an image, the first 2 KB of a text file), so no file
+ * is skipped for its size here. The bound on fetches in flight still keeps a
+ * fast scroll from flooding the bridge.
  */
 
-/** Image fetches in flight at once; the rest wait their turn in scroll order. */
+/** Preview fetches in flight at once; the rest wait their turn in scroll order. */
 export const THUMBNAIL_MAX_PARALLEL = 3;
 
 /** How far outside the scroll box a card starts loading, so it is usually ready on arrival. */
 export const THUMBNAIL_ROOT_MARGIN = "320px 0px";
 
-/** Images above this size show their type preview instead: a thumbnail would download all of it. */
-export const THUMBNAIL_MAX_BYTES = 8 * 1024 * 1024;
+/** Longest edge asked for a grid card's picture (a card is a few hundred px wide; sharp on a 2x screen). */
+export const THUMBNAIL_CARD_WIDTH = 480;
 
-/** Text files above this size keep their icon tile: a page snippet would download all of it. */
-export const SNIPPET_MAX_BYTES = 2 * 1024 * 1024;
+/** Longest edge asked for a list row's 48×36 tile (sharp at 2x). */
+export const THUMBNAIL_ROW_WIDTH = 96;
 
-/** How much of a text file's head is decoded for its page snippet. */
-export const SNIPPET_READ_BYTES = 2048;
+/** The type every thumbnail's object URL carries: the route only ever answers WebP. */
+export const THUMBNAIL_MIME = "image/webp";
 
 /** Body lines a page snippet shows under its heading (the page clips and fades the rest). */
 export const SNIPPET_BODY_LINES = 8;

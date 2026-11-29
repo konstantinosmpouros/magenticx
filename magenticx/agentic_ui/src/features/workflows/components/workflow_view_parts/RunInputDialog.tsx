@@ -5,7 +5,7 @@ import { CircleAlert, Loader2, Play, X } from "lucide-react";
 import { Input } from "@/shared/ui/input";
 import { ToggleSwitch } from "@/shared/ui/surfaces";
 import { Textarea } from "@/shared/ui/textarea";
-import { RADIX_MOTION } from "@/shared/lib/motion/panels";
+import { RADIX_MOTION, SCRIM } from "@/shared/lib/motion/panels";
 import { cn } from "@/shared/lib/utils";
 import type { WorkflowInputDef, WorkflowInputDraft, WorkflowInputErrors } from "@/shared/lib/types";
 import { buildRunInputs, initialInputDraft } from "@/features/workflows/lib/inputs";
@@ -184,7 +184,7 @@ export function RunInputDialog({
     >
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay
-          className={`fixed inset-0 z-[92] bg-black/55 backdrop-blur-[2px] ${RADIX_MOTION.backdrop}`}
+          className={`fixed inset-0 z-[92] ${SCRIM} ${RADIX_MOTION.backdrop}`}
         />
         <DialogPrimitive.Content
           aria-describedby={undefined}
