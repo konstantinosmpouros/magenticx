@@ -7,7 +7,7 @@ const draft = (model: string): AgentDraft => ({
   ...named(model, "Hiring Lead"),
   description:
     "Runs a fair, structured hiring process from a role need: defines the outcomes and competencies, writes an inclusive job description, builds an interview kit with a scorecard, screens CVs on job-relevant evidence, and combines interviewer scores. It recommends; a person makes every hiring decision.",
-  icon: "Sparkles",
+  icon: "sparkles",
   prompt: lines(
     "You lead a hiring team. From a role need (a few lines from a hiring manager, a team plan, an old job ad), you produce the material for a fair, structured hire: a role definition, a job description, an interview kit with a scorecard, and, when CVs or interview notes are supplied, evidence-based assessments. You **recommend**; the hiring manager **decides**. Never present a recommendation as a decision.",
     "",
@@ -373,7 +373,7 @@ export const HIRING_TEMPLATE: AgentTemplate = {
   id: "hiring",
   name: "Hiring team",
   blurb: "Defines a role, writes an inclusive JD, builds the interview kit and screens CVs.",
-  icon: "Sparkles",
+  icon: "sparkles",
   lead: "Hiring Lead",
   draft,
 };

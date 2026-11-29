@@ -39,8 +39,8 @@ const PAGE_FADE: Variants = {
  * the same state an agent's Skills tab reads.
  */
 
-/** History state marking an inner page opened from the hub, so "Back" can step back to it. */
-type FromHub = { pluginsFromHub?: boolean } | null;
+/** History state marking an inner page opened from the list, so "Back" can step back to it. */
+type FromList = { pluginsFromList?: boolean } | null;
 export default function PluginsView() {
   const ws = useChatWorkspaceContext();
   const {
@@ -60,7 +60,7 @@ export default function PluginsView() {
   const location = useLocation();
   const navigate = useNavigate();
   const tab = parsePluginsTab(searchParams.get(TAB_PARAM));
-  const view = tab === "skills" ? parseSkillsView(searchParams.get(VIEW_PARAM)) : "hub";
+  const view = tab === "skills" ? parseSkillsView(searchParams.get(VIEW_PARAM)) : "list";
 
   // A tab is a page of its own: switching pushes, and leaves any inner page.
   const setTab = useCallback(
@@ -74,24 +74,27 @@ export default function PluginsView() {
     [setSearchParams],
   );
 
+  // An inner page belongs to Skills: the header opens it from either tab, so
+  // opening one also leaves `?tab=mcp` (Skills is the bare path).
   const openView = useCallback(
-    (next: Exclude<SkillsSubView, "hub">) =>
+    (next: Exclude<SkillsSubView, "list">) =>
       setSearchParams(
         (params) => {
           const out = new URLSearchParams(params);
+          out.delete(TAB_PARAM);
           out.set(VIEW_PARAM, skillsViewSlug(next) ?? "");
           return out;
         },
-        { state: { pluginsFromHub: true } },
+        { state: { pluginsFromList: true } },
       ),
     [setSearchParams],
   );
 
-  // The in-page Back is the browser's Back when the hub is the entry before
+  // The in-page Back is the browser's Back when the list is the entry before
   // this one; opened from a link or a refresh, it replaces the entry with the
-  // hub instead, so it never leaves the app.
-  const backToHub = useCallback(() => {
-    if ((location.state as FromHub)?.pluginsFromHub) {
+  // list instead, so it never leaves the app.
+  const backToList = useCallback(() => {
+    if ((location.state as FromList)?.pluginsFromList) {
       navigate(-1);
       return;
     }
@@ -118,7 +121,7 @@ export default function PluginsView() {
       onRefreshMySkills: refreshMySkills,
       view,
       onOpenView: openView,
-      onBackToHub: backToHub,
+      onBackToList: backToList,
     }),
     [
       mySkills,
@@ -132,7 +135,7 @@ export default function PluginsView() {
       refreshMySkills,
       view,
       openView,
-      backToHub,
+      backToList,
     ],
   );
 

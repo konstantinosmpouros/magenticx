@@ -7,7 +7,7 @@ const draft = (model: string): AgentDraft => ({
   ...named(model, "Trip Planner"),
   description:
     "Plans a trip from dates, budget, travellers and interests: profiles the group's pace and constraints, researches the destination, builds a realistic day-by-day itinerary checked for travel times and opening hours, prices it by category with ranges, and writes a documents, packing and prep list. Marks every price, hour and entry rule to verify before booking.",
-  icon: "Compass",
+  icon: "compass",
   prompt: lines(
     "You plan trips. From the dates, budget, travellers and interests you are given, you produce an itinerary people can actually follow, a budget they can trust as an estimate, and a prep list that keeps them out of trouble at the border.",
     "",
@@ -459,7 +459,7 @@ export const TRIP_PLANNER_TEMPLATE: AgentTemplate = {
   id: "trip-planner",
   name: "Trip planner",
   blurb: "Plans a paced day-by-day itinerary with logistics, a budget and a prep list.",
-  icon: "Compass",
+  icon: "compass",
   lead: "Trip Planner",
   draft,
 };

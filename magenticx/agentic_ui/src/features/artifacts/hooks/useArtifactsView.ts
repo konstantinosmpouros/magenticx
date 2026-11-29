@@ -1,7 +1,6 @@
 import { useCallback, useState } from "react";
 
-/** The Artifacts page's two layouts: cards in a grid, or dense rows. */
-export type ArtifactsView = "grid" | "list";
+import type { ArtifactsView } from "@/shared/lib/types";
 
 const KEY = "mx_artifacts_view";
 

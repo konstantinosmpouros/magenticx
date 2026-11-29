@@ -520,7 +520,7 @@ export function BuilderWorkspace({
     setOpenFile,
   };
 
-  const Glyph = mapIcon(draft.icon || "Bot");
+  const Glyph = mapIcon(draft.icon || "bot");
   const isNew = mode === "create" && !savedRef.current;
   const busyLabel =
     saving === "checking"

@@ -10,7 +10,7 @@ import type { PlatformSkill, PlatformSkillDetail } from "@/shared/lib/types";
 // agent's Skills tab (its built-in skills, listed as always on).
 //
 // - the list once per mount (each tab mounts on entry);
-// - a skill's SKILL.md on demand, when its card is opened, kept for the visit
+// - a skill's SKILL.md and files on demand, when its card is opened, kept for the visit
 //   (unlike a pool skill, a platform skill only changes with a release);
 // - failures surface inline with a retry, never as a toast.
 

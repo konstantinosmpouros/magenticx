@@ -97,7 +97,7 @@ export function ArtifactCard({ block, message, onDownload, onPreview, onLoad }: 
               type="button"
               aria-label={`Download ${primary}`}
               onClick={download}
-              className="absolute right-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-full border border-border/50 bg-background/90 text-foreground opacity-0 shadow-sm backdrop-blur-sm transition hover:scale-105 hover:text-primary focus-visible:opacity-100 group-hover/artifact:opacity-100"
+              className="absolute right-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-full border border-border/50 bg-background/90 text-foreground shadow-sm backdrop-blur-sm transition hover:scale-105 hover:text-primary focus-visible:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/artifact:opacity-100 touch-hit"
             >
               <Download size={14} />
             </button>
@@ -166,13 +166,16 @@ export function ArtifactCard({ block, message, onDownload, onPreview, onLoad }: 
           </div>
         </div>
 
+        {/* Revealed on hover or focus where there is a mouse. A touch screen has
+            no hover, so there the actions sit in the card's flow under the
+            text (never over the title), each with an invisible 44px touch area. */}
         {ready && attachment && message ? (
-          <div className="pointer-events-none absolute right-2.5 top-2.5 flex items-center gap-1 opacity-0 transition-opacity duration-200 group-hover/artifact:pointer-events-auto group-hover/artifact:opacity-100 group-focus-within/artifact:pointer-events-auto group-focus-within/artifact:opacity-100">
+          <div className="absolute right-2.5 top-2.5 flex items-center gap-1 transition-opacity duration-200 [@media(hover:hover)]:pointer-events-none [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/artifact:pointer-events-auto [@media(hover:hover)]:group-hover/artifact:opacity-100 [@media(hover:hover)]:group-focus-within/artifact:pointer-events-auto [@media(hover:hover)]:group-focus-within/artifact:opacity-100 [@media(hover:none)]:static [@media(hover:none)]:mt-3 [@media(hover:none)]:justify-end">
             {openCanvas && canvasPath ? (
               <button
                 type="button"
                 aria-label={`Open ${primary} in canvas`}
-                className="flex h-7 w-7 items-center justify-center rounded-full border border-border/50 bg-background/90 text-foreground shadow-sm backdrop-blur-sm transition hover:scale-105 hover:text-primary focus-ring"
+                className="relative touch-hit flex h-7 w-7 items-center justify-center rounded-full border border-border/50 bg-background/90 text-foreground shadow-sm backdrop-blur-sm transition hover:scale-105 hover:text-primary focus-ring [--touch-hit-w:32px]"
                 onClick={(e) => {
                   e.stopPropagation();
                   openCanvas(canvasPath, e.currentTarget);
@@ -185,7 +188,7 @@ export function ArtifactCard({ block, message, onDownload, onPreview, onLoad }: 
               <button
                 type="button"
                 aria-label={`Preview ${primary}`}
-                className="flex h-7 w-7 items-center justify-center rounded-full border border-border/50 bg-background/90 text-foreground shadow-sm backdrop-blur-sm transition hover:scale-105 hover:text-primary focus-ring"
+                className="relative touch-hit flex h-7 w-7 items-center justify-center rounded-full border border-border/50 bg-background/90 text-foreground shadow-sm backdrop-blur-sm transition hover:scale-105 hover:text-primary focus-ring [--touch-hit-w:32px]"
                 onClick={(e) => {
                   e.stopPropagation();
                   preview();
@@ -197,7 +200,7 @@ export function ArtifactCard({ block, message, onDownload, onPreview, onLoad }: 
             <button
               type="button"
               aria-label={`Download ${primary}`}
-              className="flex h-7 w-7 items-center justify-center rounded-full border border-border/50 bg-background/90 text-foreground shadow-sm backdrop-blur-sm transition hover:scale-105 hover:text-primary focus-ring"
+              className="relative touch-hit flex h-7 w-7 items-center justify-center rounded-full border border-border/50 bg-background/90 text-foreground shadow-sm backdrop-blur-sm transition hover:scale-105 hover:text-primary focus-ring [--touch-hit-w:32px]"
               onClick={(e) => {
                 e.stopPropagation();
                 download();

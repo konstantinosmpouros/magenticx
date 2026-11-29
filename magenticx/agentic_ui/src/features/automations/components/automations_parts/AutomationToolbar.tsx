@@ -1,6 +1,6 @@
 import * as React from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowUpDown, Check, ListFilter, Plus, Search, X } from "lucide-react";
+import { ArrowUpDown, Check, ListFilter, Search, X } from "lucide-react";
 
 import type { AutomationSort, AutomationStatusFilter } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
@@ -14,9 +14,8 @@ import {
 } from "@/shared/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 import { DEFAULT_SORT, SORT_OPTIONS, STATUS_FILTERS } from "@/features/automations/lib/filters";
-import { PRIMARY_BUTTON } from "@/features/automations/lib/styles";
 
-// Its bare icons are 17px: they read as light as the 16px Plus beside the New label.
+// Its bare icons are 17px: three dots and a magnifier read light at 16.
 const TOOL_BUTTON =
   "relative inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl text-muted-foreground transition-colors focus-ring supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))] supports-[hover:hover]:hover:text-foreground data-[state=open]:bg-[hsl(var(--hover-surface))] data-[state=open]:text-foreground [@media(pointer:coarse)]:size-11";
 
@@ -45,8 +44,8 @@ ToolButton.displayName = "ToolButton";
  * The Automations page's tools, right of its tabs: search (an icon that
  * opens into a field; Esc or × closes it and clears the query), the status
  * filter (Schedules only: a menu of the statuses with their dot and count; a
- * dot on the icon while one is on), the sort (Next run / Newest / Name), and
- * the area's New action.
+ * dot on the icon while one is on) and the sort (Next run / Newest / Name).
+ * The tab's New action lives in the page header.
  */
 export function AutomationToolbar({
   searchLabel,
@@ -57,8 +56,6 @@ export function AutomationToolbar({
   counts,
   sort,
   onSortChange,
-  createLabel,
-  onCreate,
 }: {
   /** "Search schedules" / "Search workflows": the field's placeholder and name. */
   searchLabel: string;
@@ -70,8 +67,6 @@ export function AutomationToolbar({
   counts?: Record<AutomationStatusFilter, number>;
   sort: AutomationSort;
   onSortChange: (sort: AutomationSort) => void;
-  createLabel: string;
-  onCreate: () => void;
 }) {
   const reduceMotion = useReducedMotion();
   const [searchOpen, setSearchOpen] = React.useState(query.length > 0);
@@ -216,10 +211,6 @@ export function AutomationToolbar({
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <button type="button" onClick={onCreate} className={cn(PRIMARY_BUTTON, "ml-1.5 h-9")}>
-        <Plus className="h-4 w-4" aria-hidden />
-        <span className="max-[420px]:sr-only">{createLabel}</span>
-      </button>
     </div>
   );
 }

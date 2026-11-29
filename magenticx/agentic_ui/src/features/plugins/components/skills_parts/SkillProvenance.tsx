@@ -51,13 +51,15 @@ export default function SkillProvenance({
           {shortVersion(commit)}
         </span>
       ) : null}
-      <span className="inline-flex items-center gap-1">
-        <Scale className="h-3 w-3 shrink-0" aria-hidden />
-        <span className="sr-only">Licence: </span>
-        {/* No licence means the publisher distributes the skill itself from its
-            own domain — say that, rather than an empty field. */}
-        {licence ?? "Published by the source"}
-      </span>
+      {/* No licence means the publisher distributes the skill itself from its
+          own domain; the source label already says who that is. */}
+      {licence ? (
+        <span className="inline-flex items-center gap-1">
+          <Scale className="h-3 w-3 shrink-0" aria-hidden />
+          <span className="sr-only">Licence: </span>
+          {licence}
+        </span>
+      ) : null}
       {upstreamUrl ? (
         <a
           href={upstreamUrl}

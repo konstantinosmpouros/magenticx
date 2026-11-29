@@ -36,11 +36,11 @@ src/
 
   pages/                     # one file per route — composes a feature, wires routing
     ChatView.tsx             #   "/" and "/c/:id"
-    AutomationsView.tsx      #   "/automations" (?agent= / ?template= open the create form)
+    AutomationsView.tsx      #   "/automations" (?agent= / ?template= open the New schedule panel)
     LegacyTasksRedirect.tsx  #   "/tasks" → "/automations", query kept (one release)
     AgentsView.tsx           #   "/agents…" — layout over the chat; the agents pages render in its outlet
     ArtifactsView.tsx        #   "/artifacts" — every file of the user's, across conversations (plan 44)
-    PluginsView.tsx          #   "/plugins" — Skills / MCP servers / Connectors, `?tab=` (plan 39)
+    PluginsView.tsx          #   "/plugins" — Skills / MCP servers, `?tab=` (plan 39)
     Login.tsx  SharedConvPage.tsx
     TermsAndConditions.tsx  PrivacyPolicy.tsx
     NotFound.tsx  ErrorPage.tsx
@@ -58,7 +58,15 @@ src/
                    #   AgentRunTimeline, HitlInputTakeover, ComposerTaskNotices,
                    #   message_parts/* (incl. the async-task parts: TaskTreeCards,
                    #   TaskRefBlockView, TaskSettledMarker, TaskNoticeRow, MessageTaskTree,
-                   #   TaskStopButton; TaskSidePanel in RunSidePanels; AnswerSourcesPanel)
+                   #   TaskStopButton; TaskSidePanel in RunSidePanels; AnswerSourcesPanel),
+                   #   approval_parts/* (the approval card's pieces, shared by HitlInputTakeover
+                   #   and message_parts/HitlInterruptCard: ApprovalHeader — the "Needs your
+                   #   approval" eyebrow + the action as a question; ApprovalPreview — the target
+                   #   chip + the detail, long ones clamped behind "Show full file" / "Show more"; ApprovalDecision
+                   #   — Reject | Approve, Reject swapping them for the reason field with Back /
+                   #   Send, Approve hidden meanwhile; in the field Enter is a newline,
+                   #   Ctrl/Cmd+Enter sends the rejection, Escape goes back; ApprovalResult — the
+                   #   one-line outcome after the decision)
       lib/         #   pure helpers, e.g. taskTreeAdapter (task tree → sub-agent cards),
                    #   sources (the citation source registry: durable + events + live,
                    #   plan 42), citationText (markers → [1] + "Sources:" for Copy),
@@ -68,7 +76,8 @@ src/
                    #   the user bubble's CanvasEditChip, plan 44 Phase 4.3, opens through it too)
       hooks/       #   useChatEffects, useActiveRunBranchSnap, useConversationRail,
                    #   useKeyboardShortcuts, useTaskClock, useConversationSources,
-                   #   useAnswerSources
+                   #   useAnswerSources, useRejectPanel (an approval card's Reject step: focus
+                   #   into the reason field on open, back onto Reject on close — never Approve)
       handlers/    #   conversations, messages, shortcuts, ui
     inference/     # the AG-UI run engine: agui, timeline, inference, hitl(+context),
                    #   useInferenceRuns, useRunTimeline, inferenceErrors, index (barrel);
@@ -76,9 +85,16 @@ src/
                    #   tree fold), useBackgroundTasks (tree + conversation channel + task
                    #   streams + composer queue), backgroundTasks-context
     automations/   # the Automations page (plan 38): AutomationsPage, automations_parts/*
-                   #   (AutomationCard, ScheduleForm, AutomationFormDialog, AutomationToolbar,
-                   #   TemplateSection, TemplateCard, EmptyState, ErrorState), hooks/useAutomations,
-                   #   lib/ (kinds registry, filters, templates, task status, routes, styles)
+                   #   (AutomationRow — the list + row anatomy both tabs share; ScheduleRow,
+                   #   WorkflowRow, WorkflowsArea; ScheduleDialog — the New / Edit schedule panel,
+                   #   a centred dialog, a bottom sheet on a phone; ScheduleForm — its four steps;
+                   #   ScheduleTimingStep — the Repeats choice, summary, cron link;
+                   #   ApprovalRadioList; AutomationsAreaSwitch, AutomationToolbar; TemplateSection,
+                   #   TemplateCard, EmptyState, NoMatch, ErrorState), hooks/useAutomations,
+                   #   hooks/useScheduleTiming (Timing state → interval / cron / runAt),
+                   #   lib/ (kinds registry, rows — each row's chip and meta line, timing —
+                   #   the Repeats options and their mapping onto the stored kinds, filters,
+                   #   templates, task status, routes, styles)
     settings/      # ProfilePanel (ChatGPT-taxonomy settings modal on the premium dark
                    #   shell), EditProfileDialog, ShortcutsPanel + HelpPanel (dedicated
                    #   modals, not settings tabs), profile_parts/* (General/Personalization
@@ -86,12 +102,16 @@ src/
                    #   real tabs + ComingSoon stubs), useSettingsPanels, useUsageSummary,
                    #   preferences handler; lib/settingsTabs (legacy tab ids; `skills`, `mcp`,
                    #   `plugins` open /plugins?tab=… instead of the panel)
-    plugins/       # the Plugins page (plan 39): PluginsPage (header, the tab row, one
-                   #   tabpanel), SkillsTab (moved from Settings, look kept: hub → Platform /
-                   #   catalogue / your skills / create), McpServersTab (one card per server,
-                   #   Install / Remove), plugins_parts/PluginsTabs, skills_parts/* (SkillHubRow,
-                   #   SkillsSubviewHeader, PlatformSkillsView, SkillBuilder, SkillFilesViewer,
-                   #   SkillProvenance), mcp_parts/* (McpServerCard, McpServersStates, McpIcon);
+    plugins/       # the Plugins page (plan 39): PluginsPage (header with Browse catalogue /
+                   #   New skill, the tab row, one tabpanel), SkillsTab (your skills listed
+                   #   first, built-in folded below; catalogue + builder as inner pages),
+                   #   McpServersTab (one row per server: opens in place to its tools, Details
+                   #   sheet, Install / Remove), plugins_parts/* (PluginsTabs, PluginsList,
+                   #   PluginsChip, RowChevron), skills_parts/* (SkillsLibrary, SkillRow,
+                   #   BuiltInSkills, SkillCatalogue, SkillsSubviewHeader, SkillBuilder,
+                   #   SkillFilesViewer, SkillProvenance), mcp_parts/* (McpServerRow,
+                   #   McpServerDetails, McpToolList, McpInstallButton, McpServerTile,
+                   #   McpServersStates, NewMcpServerDialog); hooks also hold useRowMotion (the rows' entrance);
                    #   hooks (useSkillLibrary — the shell's one skill library, wrapping useSkills;
                    #   useCatalogueSearch; useMcpServers — TanStack query, optimistic install /
                    #   remove with rollback + toast; useFillAvailableHeight), lib/ (routes:
@@ -101,15 +121,22 @@ src/
     search/        # SearchPanel + search handler
     voice/         # VoiceModeBody + useChatVoiceMode + useRealtimeVoiceSession + voice handler
     attachments/   # AttachmentPreviewPanel + attachment_preview_parts/* + attachment handler
-    artifacts/     # the Artifacts page (plan 44): ArtifactsPage (heading, pinned toolbar, date-grouped
-                   #   files), artifacts_parts/* (ArtifactList — the virtualized grid / list;
-                   #   ArtifactCard + ArtifactCover, ArtifactRow, ArtifactActions (dock + ⋯ menu),
-                   #   ArtifactsToolbar, ArtifactsStates, FileStackArt), hooks (useUserFiles — keyset
-                   #   pages of GET /v1/attachments/files; useArtifactActions — preview/download through
-                   #   features/attachments' panel + ImageLightbox; useArtifactsView — Grid / List,
-                   #   remembered; useDebouncedValue, useLoadMoreSentinel), lib/ (routes: ARTIFACTS_PATH;
-                   #   fileFilters — filters, family accents, date groups, ages; fileView — one file's
-                   #   display fields); a generated `.md` opens in the canvas of its conversation (`/c/:id?doc=`)
+    artifacts/     # the Artifacts page (plan 44): ArtifactsPage (title + Grid / List, pinned toolbar,
+                   #   date-grouped files), artifacts_parts/* (ArtifactList — the virtualized grid / list;
+                   #   ArtifactCard, ArtifactRow, ArtifactThumbnail (an image's own picture, lazy),
+                   #   ArtifactActions (a row's Open / Download + the ⋯ menu), ArtifactsToolbar,
+                   #   ArtifactsFilterSheet (the filters on a phone), SegmentedToggle, ArtifactsStates),
+                   #   hooks (useUserFiles — keyset pages of GET /v1/attachments/files;
+                   #   useArtifactActions — preview/download through features/attachments' panel +
+                   #   ImageLightbox, which reuses a loaded thumbnail's URL; useArtifactsView — Grid /
+                   #   List, remembered, grid by default; useThumbnailStore — the page's one store;
+                   #   useLazyThumbnail — IntersectionObserver, 320px margin; useDebouncedValue,
+                   #   useLoadMoreSentinel), lib/ (routes: ARTIFACTS_PATH; fileFilters — origin
+                   #   (Attached / Made by agent) and type filters, icon tones, date groups, ages;
+                   #   fileView — one file's display fields; thumbnailStore — at most 3 fetches at
+                   #   once through fetchAttachmentBlob (a full download; no thumbnail route yet),
+                   #   object URLs revoked when the page unmounts, images over 8 MiB skipped);
+                   #   a generated `.md` opens in the canvas of its conversation (`/c/:id?doc=`)
     canvas/        # the document canvas (plan 44, Phases 4.1–4.6 + v2): CanvasDock (docks the
                    #   canvas beside the chat at ~55%, resizable; covers the chat full screen, on a
                    #   phone and below a 760px card), DocumentCanvas (the panel, lazy-loaded so
@@ -271,10 +298,25 @@ src/
   highlight marks the chosen item with `shared/ui/selected-indicator.tsx`: the fill
   or underline fades in on the chosen item and never slides from the previous one.
   Don't bring back a shared framer-motion `layoutId` for this.
+- **No browser-default form controls.** Dates, times and date-times use
+  `shared/ui/date-picker.tsx`, `time-picker.tsx` and `date-time-picker.tsx` (the
+  shadcn `calendar.tsx` on `react-day-picker`, our hour/minute columns, a shared
+  `picker-trigger.tsx`); ticks use `checkbox.tsx` (Radix) or `ToggleSwitch` for an
+  on/off setting; suggestions use `autocomplete-input.tsx` (Popover + cmdk, free
+  typing kept); numbers use `number-field.tsx` (− / + steppers, native spinners
+  hidden). Values keep the native formats (`"YYYY-MM-DD"`, `"HH:MM"`,
+  `"YYYY-MM-DDTHH:MM"`), so payloads never change. **A popover takes its host
+  panel's palette:** it paints with the `picker-*` colour variables
+  (`styles/pickers.css`, defaulting to the popover tokens), and a host with its own
+  surface passes `surface={…}` (`PickerSurface`), which sets them inline on the
+  portalled popover — the Share card does this with `features/sharing/lib/consts.ts`.
 - **Keyboard focus** uses the `focus-ring` class (`styles/misc.css`: no outline, a 2px ring in the brand
   colour, keyboard focus only); add `focus-visible:ring-inset` or a ring offset on top where needed.
-- **Touch targets** come from the primitives: `Button` (every size) and `SidebarTrigger` reach 44px on a
-  touch screen (`[@media(pointer:coarse)]`), so call sites don't patch it again.
+- **Touch targets** are invisible: on a phone a control keeps its desktop size and spacing, and the
+  `touch-hit` class (`styles/misc.css`) adds a centred `::after` hit area of at least 44×44px on coarse
+  pointers only. `Button` carries it in its base, as does `SidebarMenuAction`; in a tight row,
+  `[--touch-hit-w:Npx]` narrows the area to the button plus its gap so neighbours never overlap.
+  Never grow the visible box (`size-11`, `min-h-11`) to reach 44px.
 
 ## Inline citations (plan 42)
 
@@ -320,22 +362,23 @@ paths.
 ## The Plugins page (plan 39)
 
 `/plugins` is your library: what you install there, each agent then picks from
-on its own page. Skills and MCP servers left Settings for it; Connectors is a
-coming-soon card.
+on its own page. Skills and MCP servers left Settings for it.
 
 | Piece | File | Role |
 | --- | --- | --- |
-| Route + tab | `pages/PluginsView.tsx`, `features/plugins/lib/routes.ts` | `?tab=skills\|mcp\|connectors` (missing or unknown → Skills) and the Skills inner page `?view=platform\|catalogue\|mine\|create`; each switch pushes a history entry, so the browser's Back and Forward move between them, and the in-page Back steps back (or replaces with the hub when opened from a link); hands the page the shell's skill library |
+| Route + tab | `pages/PluginsView.tsx`, `features/plugins/lib/routes.ts` | `?tab=skills\|mcp` (missing or unknown → Skills) and the Skills inner page `?view=catalogue\|create` (none, or an unknown or retired value such as `mine` / `platform` → the list); each switch pushes a history entry, so the browser's Back and Forward move between them, and the in-page Back steps back (or replaces with the list when opened from a link). The header opens an inner page from either tab, which also lands on Skills; hands the page the shell's skill library |
 | Skill library | `features/plugins/hooks/useSkillLibrary.ts` → `useSkills.ts` | One instance in `app/useChatWorkspace`: the pool (Plugins → Skills) and the per-agent assignments (an agent's Skills tab, through `AgentsPageContext.skills`), so a change on one shows on the other |
-| MCP servers | `shared/lib/api/plugins.ts` (`getMcpServers`, `installMcpServer`, `removeMcpServer`), `McpServersResponseSchema`, `features/plugins/hooks/useMcpServers.ts` | `GET/PUT/DELETE /api/v1/plugins/{user}/mcp-servers[/{id}]`, each answering the refreshed list; writes are optimistic, rolled back with a toast, and every write still in flight is laid back over a list that arrives meanwhile. `available: false` → a calm "can't be reached" notice |
+| MCP servers | `shared/lib/api/plugins.ts` (`getMcpServers`, `installMcpServer`, `removeMcpServer`), `McpServersResponseSchema`, `features/plugins/hooks/useMcpServers.ts` | `GET/PUT/DELETE /api/v1/plugins/{user}/mcp-servers[/{id}]`, each answering the refreshed list; writes are optimistic, rolled back with a toast, and every write still in flight is laid back over a list that arrives meanwhile. `available: false` → a calm "can't be reached" notice. A row sums its tools as a count only; the page shows nothing about approvals (whether a tool asks first is set per agent and per chat). Every server carries the MCP mark (`shared/ui/mcp-icon.tsx`) in its `McpServerTile`. The tab's header action, **New MCP server**, opens a "Coming soon" dialog (`NewMcpServerDialog`) until plug-and-play servers land |
 | Agent side | `AgentToolRow.serverInstalled` (`null` for built-ins and from an older bridge), `features/agents/components/detail/ToolList.tsx`, `AgentSkills.tsx` | A server the agent's definition lists loads even when not installed (Q6): its source header says "Not in your Plugins · loaded because this agent lists it"; both tabs link to Plugins |
 | Old links | `features/settings/lib/settingsTabs.ts` (`PLUGINS_TAB_FOR_SETTINGS_TAB`), `useSettingsPanels` | Opening Settings on `skills`, `mcp` or `plugins` (a link, `/skills`, a stored id) navigates to `/plugins?tab=…` instead; the shell hands in `openPluginsPage` |
 
-The skill parts wear the shared `InfoCard` / `SoftPanel` chrome
-(`shared/ui/surfaces.tsx`, with `ToggleSwitch` and `DangerButton`; the Settings,
-Agents and Plugins pages all use it, and `ComingSoon` sits beside it in
-`shared/ui/coming-soon.tsx`); the inner pages name themselves with `SkillsSubviewHeader`,
-since the panel header that used to do it is not on this page. The body is a
+Every list on the page — your skills, the catalogue results, the MCP servers —
+sits in one `PluginsList` card (rounded, bordered, hairline rows) with the same
+row anatomy: name · chip · one line of description · trailing action. Removing a
+skill is confirmed with the shared `ConfirmDialog`; removing an MCP server is
+not (it is a reversible toggle). The builder keeps the shared `InfoCard`
+chrome (`shared/ui/surfaces.tsx`); the inner pages name themselves with
+`SkillsSubviewHeader`, since the panel header that used to do it is not on this page. The body is a
 Radix `ScrollArea` because `SkillBuilder` sizes itself to the room left in the
 nearest Radix viewport.
 
@@ -427,7 +470,7 @@ turn a pre-blurred element with `transform` and run only while focused, busy or
 active; the orb renders a still image below 32 px and its WebGL loop is capped
 at 30 fps with one decoded image per URL. Long lists are virtualized through
 `shared/hooks/useVirtualList.ts`: the sidebar's Chats above 60 rows (memoized
-`ConversationRow`), Artifacts always. Automation and workflow cards animate
+`ConversationRow`), Artifacts always. Schedule and workflow rows animate
 layout only for 1.5 s after a change the user made, never on a poll. Rule: an
 infinite or per-frame animation must be compositor-only (`transform`,
 `opacity`) and paused when its element is inactive.

@@ -157,7 +157,7 @@ describe("the approval card on Autopilot", () => {
                          modeControl={<span>chip</span>} autopilot />,
     );
     expect(screen.getByText("chip")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Approve all 2 waiting/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Approve all 2/ }));
     await waitFor(() => expect(onResolve).toHaveBeenCalledWith([{ decision: "approve" }, { decision: "approve" }]));
   });
 

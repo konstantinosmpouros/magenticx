@@ -54,6 +54,9 @@ export type ApprovalSummary = {
   note?: string;
 };
 
+/** The title of a request that names no tool: the agent only wants to go on. */
+const GENERIC_APPROVAL_TITLE = "The agent is asking for your approval";
+
 const str = (args: ToolArgs | null, key: string): string =>
   typeof args?.[key] === "string" ? (args[key] as string) : "";
 
@@ -227,7 +230,7 @@ export const presentApproval = (
 
   let summary: Omit<ApprovalSummary, "note">;
   if (!name) {
-    summary = { title: "The agent is asking for your approval", fields: argFields(action.args) };
+    summary = { title: GENERIC_APPROVAL_TITLE, fields: argFields(action.args) };
   } else if (isMcpTool(name, serverId)) {
     summary = { title: mcpToolTitle(name, serverId), fields: argFields(action.args) };
   } else if (args && PRESENTERS[name]) {
@@ -257,7 +260,7 @@ export const presentInterrupt = (
       presentApproval(request, request.toolName ? serverIdFor(request.toolName) : undefined),
     );
   }
-  const fallback = "The agent is asking for your approval";
+  const fallback = GENERIC_APPROVAL_TITLE;
   if (typeof content === "string") {
     return [{ title: fallback, fields: content.trim() ? [{ kind: "markdown", value: content.trim() }] : [] }];
   }
@@ -295,7 +298,7 @@ export const presentAskUser = (content: unknown): ApprovalSummary => {
 
 /** "Hand off to the research sub-agent (+2 more)" — the one line under "Approval required". */
 export const approvalHeadline = (summaries: ApprovalSummary[]): string => {
-  if (!summaries.length) return "The agent is asking for your approval";
+  if (!summaries.length) return GENERIC_APPROVAL_TITLE;
   const more = summaries.length > 1 ? ` (+${summaries.length - 1} more)` : "";
   return `${summaries[0].title}${more}`;
 };
@@ -311,3 +314,49 @@ const LONG_LINES = 8;
 
 export const isLongField = (value: string): boolean =>
   value.length > LONG_CHARS || value.split("\n").length > LONG_LINES;
+
+/**
+ * The approval card's title: the action asked as a question ("Write
+ * report.md?"), so the card reads as the decision it is. A request that names
+ * no tool asks whether the agent may go on; an MCP title ("Tavily · Search")
+ * gets a verb; a title that is already a sentence is left alone.
+ */
+export const approvalQuestion = (summary: ApprovalSummary | undefined): string => {
+  const title = summary?.title.trim() ?? "";
+  if (!title || title === GENERIC_APPROVAL_TITLE) return "Let the agent continue?";
+  if (title.startsWith("Asked:") || /[?!.]$/.test(title)) return title;
+  return title.includes(" · ") ? `Use ${title}?` : `${title}?`;
+};
+
+/**
+ * The action's target (its first path or identifier, shown as a chip) apart
+ * from the rest of its detail (the preview under the chip).
+ */
+export const splitApprovalTarget = (
+  summary: ApprovalSummary,
+): { target?: string; rest: ApprovalSummary } => {
+  const index = summary.fields.findIndex((field) => field.kind === "text" && field.mono);
+  if (index < 0) return { rest: summary };
+  return {
+    target: summary.fields[index].value,
+    rest: { ...summary, fields: summary.fields.filter((_, i) => i !== index) },
+  };
+};
+
+/**
+ * Whether a preview is long enough to start clamped. A command to run (`full`)
+ * never is: it must be read whole before it is approved.
+ */
+export const isLongPreview = (summary: ApprovalSummary): boolean => {
+  if (summary.fields.some((field) => field.kind === "code" && field.full)) return false;
+  const blocks = summary.fields.filter((field) => field.kind !== "text");
+  const lines =
+    summary.fields.length +
+    blocks.reduce((total, field) => total + field.value.split("\n").length, 0) +
+    (summary.note ? summary.note.split("\n").length : 0);
+  return blocks.some((field) => isLongField(field.value)) || lines > LONG_LINES;
+};
+
+/** Whether a preview is a file's content, so its toggle can say "Show full file". */
+export const isFilePreview = (summary: ApprovalSummary): boolean =>
+  summary.fields.some((field) => field.kind === "code" && field.label === "Content");

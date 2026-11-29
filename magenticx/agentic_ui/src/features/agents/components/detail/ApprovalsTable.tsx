@@ -4,6 +4,7 @@ import { Lock, MessageCircleQuestion, Search, ShieldCheck } from "lucide-react";
 import { APPROVAL_MODE_LABELS } from "@/shared/lib/consts";
 import type { ApprovalMode } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { TOOL_CATEGORY_LABELS } from "@/shared/lib/consts";
 import { GATED_MODES, gateOutcome, type GateOutcome, type GateRow } from "@/features/agents/lib/approvalGates";
@@ -114,20 +115,23 @@ export function ApprovalsTable({
 
       <div className="grid gap-3 sm:grid-cols-[11rem_minmax(0,1fr)]">
         {/* Sources: a list on wide screens, a select on a phone. */}
-        <label className="sm:hidden">
-          <span className="sr-only">Source</span>
-          <select
-            value={active?.id}
-            onChange={(event) => setSource(event.target.value)}
-            className="h-10 w-full rounded-xl border border-border/70 bg-background px-3 text-sm text-foreground focus-ring"
-          >
-            {sources.map((entry) => (
-              <option key={entry.id} value={entry.id}>
-                {entry.label} ({entry.rows.filter((r) => r.on).length} ask first)
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="sm:hidden">
+          <Select value={active?.id} onValueChange={setSource}>
+            <SelectTrigger
+              aria-label="Source"
+              className="h-10 rounded-xl border-border/70 bg-background px-3 text-foreground focus-ring focus-visible:ring-offset-0 [@media(pointer:coarse)]:min-h-11"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent className="rounded-xl border border-border/60 bg-popover text-popover-foreground shadow-lg">
+              {sources.map((entry) => (
+                <SelectItem key={entry.id} value={entry.id} className="rounded-lg [@media(pointer:coarse)]:min-h-11">
+                  {entry.label} ({entry.rows.filter((r) => r.on).length} ask first)
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
         <nav aria-label="Sources" className="hidden sm:block">
           <ul className="space-y-0.5">
             {sources.map((entry) => {

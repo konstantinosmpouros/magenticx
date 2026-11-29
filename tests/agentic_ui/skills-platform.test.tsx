@@ -1,5 +1,13 @@
 // @vitest-environment happy-dom
-import { act, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
@@ -8,14 +16,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  *
  * Pinned here:
  * - the contract keeps only safe values (an https upstream link, string
- *   fields) and drops nameless rows;
+ *   fields), drops nameless rows and parses the detail's files like a user
+ *   skill's (path-less entries dropped);
  * - the hook reads the list once, a SKILL.md on demand and once per visit, and
  *   surfaces failures for a retry instead of throwing;
- * - the view shows each skill as Platform + Always on with its source, version,
- *   licence and file count, offers no remove or toggle, keeps the upstream link
- *   outside the toggle button, and opens a read-only SKILL.md;
- * - the Plugins hub row leads to that view, and an agent's Skills tab lists
- *   them as always on.
+ * - the Skills tab folds them under "Built-in skills · N · always on" at the
+ *   foot of your skills; each is Always on with no remove or toggle, opens to
+ *   its source, version, licence and file count (the upstream link outside the
+ *   toggle button) and a read-only file tree with the selected file beside it;
+ * - an agent's Skills tab lists them as always on.
  */
 
 const { api } = vi.hoisted(() => ({
@@ -31,7 +40,7 @@ import { useState } from "react";
 import { MemoryRouter } from "react-router-dom";
 
 import { usePlatformSkills } from "@/shared/hooks/usePlatformSkills";
-import PlatformSkillsView from "@/features/plugins/components/skills_parts/PlatformSkillsView";
+import BuiltInSkills from "@/features/plugins/components/skills_parts/BuiltInSkills";
 import SkillsTab from "@/features/plugins/components/SkillsTab";
 import { AgentSkills } from "@/features/agents/components/detail/AgentSkills";
 import { PlatformSkillDetailSchema, PlatformSkillListSchema } from "@/shared/lib/schemas";
@@ -49,8 +58,6 @@ const skill = (name: string, overrides: Partial<PlatformSkill> = {}): PlatformSk
   fileCount: 12,
   ...overrides,
 });
-
-const noMotion = () => ({});
 
 beforeEach(() => {
   Object.values(api).forEach((fn) => fn.mockReset());
@@ -90,9 +97,31 @@ describe("the contract", () => {
       },
     ]);
     expect(PlatformSkillListSchema.parse({ not: "a list" })).toEqual([]);
-    const detail = PlatformSkillDetailSchema.parse({ name: "pdf", content: "---\nname: pdf\n---\n" });
+    const detail = PlatformSkillDetailSchema.parse({
+      name: "pdf",
+      content: "---\nname: pdf\n---\n",
+    });
     expect(detail.content).toContain("name: pdf");
     expect(detail.licence).toBeNull();
+    expect(detail.files).toEqual([]);
+  });
+
+  it("parses the detail's files like a user skill's", () => {
+    const detail = PlatformSkillDetailSchema.parse({
+      name: "xlsx",
+      content: "# xlsx",
+      files: [
+        { path: "SKILL.md", content: "# xlsx", encoding: "utf-8", size: 6 },
+        { path: "assets/logo.png", content: "", encoding: "base64", size: 2048 },
+        { content: "no path" },
+        null,
+      ],
+    });
+    expect(detail.files).toEqual([
+      { path: "SKILL.md", content: "# xlsx", encoding: "utf-8", size: 6 },
+      { path: "assets/logo.png", content: "", encoding: "base64", size: 2048 },
+    ]);
+    expect(PlatformSkillDetailSchema.parse({ name: "x", files: "nope" }).files).toEqual([]);
   });
 });
 
@@ -115,7 +144,9 @@ describe("usePlatformSkills", () => {
   });
 
   it("surfaces a failed list for a retry", async () => {
-    api.getPlatformSkills.mockRejectedValueOnce(new Error("down")).mockResolvedValueOnce([skill("xlsx")]);
+    api.getPlatformSkills
+      .mockRejectedValueOnce(new Error("down"))
+      .mockResolvedValueOnce([skill("xlsx")]);
     const { result } = renderHook(() => usePlatformSkills());
     await waitFor(() => expect(result.current.error).toBe("down"));
     act(() => result.current.retry());
@@ -138,7 +169,7 @@ describe("usePlatformSkills", () => {
   });
 });
 
-describe("PlatformSkillsView", () => {
+describe("BuiltInSkills", () => {
   const state = (overrides = {}) => ({
     skills: [skill("pdf")],
     loading: false,
@@ -150,93 +181,159 @@ describe("PlatformSkillsView", () => {
     loadDetail: vi.fn(),
     ...overrides,
   });
+  // The fold is a list item of the skills list.
+  const renderFold = (platform: ReturnType<typeof state>) =>
+    render(
+      <ul>
+        <BuiltInSkills platform={platform} />
+      </ul>,
+    );
 
-  it("shows a platform skill as built in, with its provenance and no controls to change it", () => {
-    render(<PlatformSkillsView platform={state()} cardMotion={noMotion} prefersReducedMotion />);
-    expect(screen.getByText("pdf")).toBeTruthy();
-    expect(screen.getByText("Platform")).toBeTruthy();
-    expect(screen.getByText("Always on")).toBeTruthy();
+  it("folds the built-in skills under one closed row with their count", () => {
+    renderFold(state({ skills: [skill("docx"), skill("pdf")] }));
+    const fold = screen.getByRole("button", { name: "Built-in skills · 2 · always on" });
+    expect(fold).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("docx")).toBeNull();
+    fireEvent.click(fold);
+    expect(fold).toHaveAttribute("aria-expanded", "true");
+    const list = screen.getByRole("list", { name: "Built-in skills" });
+    expect(within(list).getByText("docx")).toBeTruthy();
+    expect(within(list).getAllByText("Always on")).toHaveLength(2);
+    expect(within(list).queryByRole("button", { name: /remove/i })).toBeNull();
+    expect(within(list).queryByRole("switch")).toBeNull();
+  });
+
+  it("opens a built-in skill to its provenance and a read-only SKILL.md", () => {
+    const loadDetail = vi.fn();
+    const { rerender } = renderFold(state({ loadDetail }));
+    fireEvent.click(screen.getByRole("button", { name: /built-in skills/i }));
+    const toggle = screen.getByRole("button", { name: /pdf/ });
+    fireEvent.click(toggle);
+    expect(loadDetail).toHaveBeenCalledWith("pdf");
     expect(screen.getByText("anthropics/skills")).toBeTruthy();
     expect(screen.getByText(COMMIT.slice(0, 7))).toBeTruthy();
     expect(screen.getByText("Apache-2.0")).toBeTruthy();
     expect(screen.getByText("12 files")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /remove/i })).toBeNull();
-    expect(screen.queryByRole("switch")).toBeNull();
-
     // The upstream link is reachable on its own, not nested in the toggle.
     const link = screen.getByRole("link", { name: /view source/i });
     expect(link.getAttribute("href")).toBe(skill("pdf").upstreamUrl);
     expect(link.closest("button")).toBeNull();
-  });
-
-  it("opens a read-only SKILL.md on demand", () => {
-    const loadDetail = vi.fn();
-    const { rerender } = render(
-      <PlatformSkillsView platform={state({ loadDetail })} cardMotion={noMotion} prefersReducedMotion />,
-    );
-    const toggle = screen.getByRole("button", { expanded: false });
-    fireEvent.click(toggle);
-    expect(loadDetail).toHaveBeenCalledWith("pdf");
 
     rerender(
-      <PlatformSkillsView
-        platform={state({ loadDetail, details: { pdf: { ...skill("pdf"), content: "---\nname: pdf\n---\n# PDF" } } })}
-        cardMotion={noMotion}
-        prefersReducedMotion
-      />,
+      <ul>
+        <BuiltInSkills
+          platform={state({
+            loadDetail,
+            details: {
+              pdf: { ...skill("pdf"), content: "---\nname: pdf\n---\n# PDF", files: [] },
+            },
+          })}
+        />
+      </ul>,
     );
     expect(screen.getByText(/# PDF/)).toBeTruthy();
     expect(screen.queryByRole("textbox")).toBeNull();
   });
 
-  it("says when the tier is off, and offers a retry on failure", () => {
-    const { rerender } = render(
-      <PlatformSkillsView platform={state({ skills: [] })} cardMotion={noMotion} prefersReducedMotion />,
+  it("shows the skill's file tree and the selected file beside it", async () => {
+    renderFold(
+      state({
+        skills: [skill("xlsx")],
+        details: {
+          xlsx: {
+            ...skill("xlsx"),
+            content: "# xlsx",
+            files: [
+              { path: "SKILL.md", content: "# xlsx", encoding: "utf-8", size: 6 },
+              {
+                path: "scripts/recalc.py",
+                content: "def recalc(): ...",
+                encoding: "utf-8",
+                size: 17,
+              },
+              { path: "scripts/logo.png", content: "", encoding: "base64", size: 2048 },
+            ],
+          },
+        },
+      }),
     );
-    expect(screen.getByText(/switched off on this server/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /built-in skills/i }));
+    fireEvent.click(screen.getByRole("button", { name: /xlsx/ }));
+    // The tree: a folder and the files under it, not just SKILL.md.
+    expect(screen.getByRole("button", { name: "scripts" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    // SKILL.md is selected first; the pane swaps (with its exit motion) on a click.
+    expect(screen.getByText("# xlsx")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "recalc.py" }));
+    expect(await screen.findByText("def recalc(): ...")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "logo.png" }));
+    expect(await screen.findByText(/Binary asset · 2\.0 KB/)).toBeTruthy();
+  });
+
+  it("says when the files are loading and offers a retry when they fail", () => {
+    const loadDetail = vi.fn();
+    const { rerender } = renderFold(state({ loadDetail }));
+    fireEvent.click(screen.getByRole("button", { name: /built-in skills/i }));
+    fireEvent.click(screen.getByRole("button", { name: /pdf/ }));
+    expect(screen.getByText("Loading files…")).toBeTruthy();
+    rerender(
+      <ul>
+        <BuiltInSkills platform={state({ loadDetail, detailErrors: { pdf: "nope" } })} />
+      </ul>,
+    );
+    expect(screen.getByText("Couldn't load the files.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /retry/i }));
+    expect(loadDetail).toHaveBeenLastCalledWith("pdf");
+  });
+
+  it("is left out when the server ships none, and offers a retry on failure", () => {
+    const { container, rerender } = renderFold(state({ skills: [] }));
+    expect(container.querySelector("li")).toBeNull();
 
     const retry = vi.fn();
     rerender(
-      <PlatformSkillsView
-        platform={state({ skills: [], error: "down", retry })}
-        cardMotion={noMotion}
-        prefersReducedMotion
-      />,
+      <ul>
+        <BuiltInSkills platform={state({ skills: [], error: "down", retry })} />
+      </ul>,
     );
+    fireEvent.click(screen.getByRole("button", { name: "Built-in skills" }));
     fireEvent.click(screen.getByRole("button", { name: /try again/i }));
     expect(retry).toHaveBeenCalled();
   });
 });
 
 describe("SkillsTab", () => {
-  // The route owns the open inner page (`?view=`); here a plain state stands in for it.
+  // The route owns the open page (`?view=`); here a plain state stands in for it.
   function Hosted() {
-    const [view, setView] = useState<SkillsSubView>("hub");
+    const [view, setView] = useState<SkillsSubView>("list");
     return (
       <SkillsTab
         mySkills={[]}
         onRefreshMySkills={vi.fn().mockResolvedValue(undefined)}
         view={view}
         onOpenView={setView}
-        onBackToHub={() => setView("hub")}
+        onBackToList={() => setView("list")}
       />
     );
   }
 
-  it("leads from the hub to the platform skills, and back", async () => {
+  it("opens on your skills with the built-in skills folded below", async () => {
     api.getPlatformSkills.mockResolvedValue([skill("docx"), skill("pdf")]);
     render(<Hosted />);
-    const row = await screen.findByRole("button", { name: /platform skills/i });
-    await waitFor(() => expect(within(row).getByText("2 always on")).toBeTruthy());
-    // Assigning skills moved to each agent's page: the hub has no Agent skills row.
+    expect(screen.getByRole("heading", { name: "Your skills" })).toBeTruthy();
+    const fold = await screen.findByRole("button", { name: "Built-in skills · 2 · always on" });
+    // Assigning skills lives on each agent's page: no Agent skills entry here.
     expect(screen.queryByRole("button", { name: /agent skills/i })).toBeNull();
-    fireEvent.click(row);
+    fireEvent.click(fold);
     expect(await screen.findByText("docx")).toBeTruthy();
-    expect(screen.getAllByText("Platform")).toHaveLength(2);
-    // The inner page names itself and leads back to the hub.
-    expect(screen.getByRole("heading", { name: "Platform skills" })).toBeTruthy();
+
+    // The empty list leads to the catalogue, whose Back returns here.
+    fireEvent.click(screen.getAllByRole("button", { name: /browse catalogue/i })[0]);
+    expect(await screen.findByRole("heading", { name: "Add from the catalogue" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Skills" }));
-    expect(await screen.findByRole("button", { name: /skill catalogue/i })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Your skills" })).toBeTruthy();
   });
 
   it("lists them on an agent's Skills tab as always on, with no switch", async () => {

@@ -168,3 +168,39 @@ describe("sidebar conversation right-click menu", () => {
     expect(onFloating).toHaveBeenLastCalledWith(false);
   });
 });
+
+/**
+ * A class contract (happy-dom evaluates no media queries): on a phone the
+ * sidebar keeps the desktop's row heights and spacing. Full-width rows need no
+ * extra height; the small "⋯" action reaches 44px through its invisible
+ * `touch-hit` area instead of a bigger box.
+ */
+describe("sidebar density on a phone", () => {
+  const PHONE_GROWTH = /(^|\s|:)!?(h|w|size|min-h)-11(\s|$)/;
+
+  it("keeps the nav rows, section toggle and chat rows at their desktop height", () => {
+    render(sidebar({ conversations: [conversation("c1", "Some chat")] }));
+
+    const search = screen.getByText("Search").closest("button")!;
+    expect(search.className).toContain("!h-9");
+    expect(search.className).not.toMatch(PHONE_GROWTH);
+
+    const chats = screen.getByText("Chats").closest("button")!;
+    expect(chats.className).toMatch(/(^|\s)h-8(\s|$)/);
+    expect(chats.className).not.toMatch(PHONE_GROWTH);
+
+    const chatRow = row("Some chat");
+    expect(chatRow.className).toContain("min-h-[2rem]");
+    expect(chatRow.className).not.toMatch(PHONE_GROWTH);
+  });
+
+  it("gives the row's ⋯ an invisible touch area, not a bigger box", () => {
+    render(sidebar({ conversations: [conversation("c1", "Some chat")] }));
+
+    const actions = screen.getByRole("button", { name: "Conversation actions" });
+    expect(actions.className).toContain("touch-hit");
+    expect(actions.className).toContain("h-7");
+    expect(actions.className).toContain("w-7");
+    expect(actions.className).not.toMatch(PHONE_GROWTH);
+  });
+});

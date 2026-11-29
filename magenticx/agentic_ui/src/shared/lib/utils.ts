@@ -1,10 +1,14 @@
+import type { CSSProperties } from "react";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import type {
   AttachmentIn,
   AuthResponse,
   CustomInstructions,
+  DateTimeParts,
+  PickerSurface,
   SkillTreeNode,
+  TimeParts,
   UserProfile,
 } from "./types";
 import {
@@ -15,6 +19,7 @@ import {
   NA,
   PERSONALITY_PRESETS,
   REALTIME_VOICES,
+  TIME_PICKER_MINUTE_STEP,
   VOICE_MODE_LANGUAGES,
   withCredentials,
   type PersonalityId,
@@ -436,3 +441,144 @@ export const summarizeDescription = (text: string): { summary: string; truncated
   const space = cut.lastIndexOf(" ");
   return { summary: `${(space > 80 ? cut.slice(0, space) : cut).replace(/[,;:]$/, "")}…`, truncated: true };
 };
+
+// ------------------------------------------------- date & time picker values
+// The shared pickers (shared/ui/date-picker, time-picker, date-time-picker)
+// read and write the exact strings the native inputs they replace did, so no
+// payload changes: "YYYY-MM-DD", "HH:MM" (24-hour) and "YYYY-MM-DDTHH:MM".
+
+/** A number as two digits ("7" → "07"): an hour, a minute, a month or a day. */
+export const twoDigits = (n: number): string => String(n).padStart(2, "0");
+
+/** A 24-hour clock time as the time picker's `"HH:MM"` value. */
+export const timeValue = (hour: number, minute: number): string => `${twoDigits(hour)}:${twoDigits(minute)}`;
+
+/** A day as the date picker's `"YYYY-MM-DD"` value, read in local time. */
+export const toDateValue = (date: Date): string =>
+  `${date.getFullYear()}-${twoDigits(date.getMonth() + 1)}-${twoDigits(date.getDate())}`;
+
+/**
+ * A `"YYYY-MM-DD"` value as that day's local midnight, or undefined when the
+ * string is not one (an impossible day such as Feb 31 included, which `Date`
+ * would otherwise roll over into March).
+ */
+export function parseDateValue(value: string | null | undefined): Date | undefined {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value ?? "");
+  if (!match) return undefined;
+  const [year, month, day] = [Number(match[1]), Number(match[2]) - 1, Number(match[3])];
+  const date = new Date(year, month, day);
+  return date.getFullYear() === year && date.getMonth() === month && date.getDate() === day ? date : undefined;
+}
+
+/** A day the way the date picker shows it: "Mon, Dec 1, 2026". */
+export const formatDateLabel = (date: Date): string =>
+  date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+
+/** A strict `"HH:MM"` value (00:00–23:59) as its parts, or null when it is not one. */
+export function parseTimeValue(value: string | null | undefined): TimeParts | null {
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value ?? "");
+  return match ? { hour: Number(match[1]), minute: Number(match[2]) } : null;
+}
+
+/**
+ * A time the user typed, read leniently ("8:05", "08.05", "0805", "805") and
+ * returned as a strict `"HH:MM"`; null when it is not a real 24-hour time.
+ */
+export function normalizeTypedTime(text: string): string | null {
+  const match = /^\s*(\d{1,2})[:.]?(\d{2})\s*$/.exec(text);
+  if (!match) return null;
+  const [hour, minute] = [Number(match[1]), Number(match[2])];
+  return hour < 24 && minute < 60 ? timeValue(hour, minute) : null;
+}
+
+/**
+ * The time picker's minute column: every `TIME_PICKER_MINUTE_STEP` minutes,
+ * plus the current minute when it is off the step (a stored 08:07 still
+ * shows as picked instead of silently vanishing from the list).
+ */
+export function minuteOptions(current: number | null | undefined): number[] {
+  const steps = Array.from({ length: 60 / TIME_PICKER_MINUTE_STEP }, (_, at) => at * TIME_PICKER_MINUTE_STEP);
+  if (current == null || current < 0 || current > 59 || steps.includes(current)) return steps;
+  return [...steps, current].sort((a, b) => a - b);
+}
+
+/** A `"YYYY-MM-DDTHH:MM"` value split into its date and time halves ("" for a missing half). */
+export function splitDateTimeValue(value: string | null | undefined): DateTimeParts {
+  const [date = "", time = ""] = (value ?? "").split("T");
+  return {
+    date: parseDateValue(date) ? date : "",
+    time: parseTimeValue(time.slice(0, 5)) ? time.slice(0, 5) : "",
+  };
+}
+
+/** A date half and a time half joined back into a `"YYYY-MM-DDTHH:MM"` value. */
+export const joinDateTimeValue = (date: string, time: string): string => `${date}T${time}`;
+
+/**
+ * Scrolls `viewport` (only it, never the page) so `item` shows: centred, or
+ * just inside the nearest edge. `Element.scrollIntoView` would also scroll
+ * every ancestor, which moves the page under a popover still being placed.
+ * Assumes `item`'s offsetTop is measured from the top of the viewport's
+ * content (true for a ScrollArea, whose root is the offset parent).
+ */
+export function keepInView(viewport: HTMLElement, item: HTMLElement, align: "center" | "nearest"): void {
+  const top = item.offsetTop;
+  const bottom = top + item.offsetHeight;
+  if (align === "center") {
+    viewport.scrollTop = Math.max(0, top - (viewport.clientHeight - item.offsetHeight) / 2);
+  } else if (top < viewport.scrollTop) {
+    viewport.scrollTop = top;
+  } else if (bottom > viewport.scrollTop + viewport.clientHeight) {
+    viewport.scrollTop = bottom - viewport.clientHeight;
+  }
+}
+
+const PICKER_SURFACE_VARS: Record<keyof PickerSurface, string> = {
+  bg: "--picker-bg",
+  fg: "--picker-fg",
+  muted: "--picker-muted",
+  border: "--picker-border",
+  accent: "--picker-accent",
+  accentFg: "--picker-accent-fg",
+  hover: "--picker-hover",
+  hoverStrong: "--picker-hover-strong",
+  ring: "--picker-ring",
+};
+
+/**
+ * A host's picker surface as the inline `--picker-*` variables the picker
+ * popovers read (src/styles/pickers.css); undefined for none, so the app
+ * tokens apply.
+ */
+export function pickerSurfaceStyle(surface: Partial<PickerSurface> | undefined): CSSProperties | undefined {
+  if (!surface) return undefined;
+  const style: Record<string, string> = {};
+  for (const [key, value] of Object.entries(surface) as Array<[keyof PickerSurface, string | undefined]>) {
+    if (value) style[PICKER_SURFACE_VARS[key]] = value;
+  }
+  return style as CSSProperties;
+}
+
+/** How many decimals a number carries ("0.25" → 2), so stepping 0.1 + 0.2 stays 0.3. */
+const decimalsOf = (n: number): number => {
+  const text = String(n);
+  if (text.includes("e-")) return Number(text.split("e-")[1]);
+  return text.includes(".") ? text.split(".")[1].length : 0;
+};
+
+/**
+ * The number field's stepper: `text` moved one `step` in `direction` (1 for
+ * a step `"any"` or none), clamped to `min` / `max`. An empty or unreadable
+ * field starts from `min`, else 0, the way the browser's own stepper does.
+ */
+export function stepNumber(
+  text: string,
+  direction: 1 | -1,
+  { min, max, step }: { min?: number; max?: number; step?: number | "any" },
+): number {
+  const by = typeof step === "number" && step > 0 ? step : 1;
+  const current = text.trim() ? Number(text) : NaN;
+  const raw = Number.isFinite(current) ? current + direction * by : (min ?? 0);
+  const rounded = Number(raw.toFixed(Math.max(decimalsOf(by), Number.isFinite(current) ? decimalsOf(current) : 0)));
+  return Math.min(max ?? Infinity, Math.max(min ?? -Infinity, rounded));
+}

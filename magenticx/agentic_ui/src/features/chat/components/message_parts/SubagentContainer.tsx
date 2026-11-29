@@ -124,7 +124,10 @@ function CopyableContentBox({
 
   return (
     <div className={cn("group relative overflow-hidden rounded-[20px] px-4 py-3", "bg-zinc-950")}>
-      <div className="absolute right-9 top-2 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100">
+      {/* Hover-reveal only where there is hover: a touch screen always shows
+          Copy. The text keeps a 4.75rem right gutter, so the 44px touch
+          target never covers it. */}
+      <div className="absolute right-9 top-2 transition-opacity duration-200 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100">
         <Tooltip delayDuration={0}>
           <TooltipTrigger asChild>
             <Button

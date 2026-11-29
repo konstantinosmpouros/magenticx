@@ -1223,6 +1223,11 @@ class RateLimitSettings(BaseSettings):
     # skill limit, so the Add route cannot be used as a fetch amplifier.
     skill_remote_add_max_attempts: int = Field(10, validation_alias="SKILL_REMOTE_ADD_RATE_LIMIT_MAX_ATTEMPTS")
     skill_remote_add_window_seconds: int = Field(60, validation_alias="SKILL_REMOTE_ADD_RATE_LIMIT_WINDOW_SECONDS")
+    # Opening a catalogue skill before adding it shows its files, and the first
+    # open of a skill nobody holds downloads it upstream just as an Add would —
+    # so it gets its own bucket, between search's and the Add's.
+    skill_catalogue_detail_max_attempts: int = Field(30, validation_alias="SKILL_CATALOGUE_DETAIL_RATE_LIMIT_MAX_ATTEMPTS")
+    skill_catalogue_detail_window_seconds: int = Field(60, validation_alias="SKILL_CATALOGUE_DETAIL_RATE_LIMIT_WINDOW_SECONDS")
     # Agent-builder import (plan 37): unpacks an uploaded agent.yaml/.zip in
     # memory and has the agents service parse it — the same ceiling as a skill
     # upload, in its own bucket.

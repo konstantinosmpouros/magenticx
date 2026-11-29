@@ -1,38 +1,37 @@
 /**
  * What a card or a row of the Artifacts page shows for one file, derived in
  * one place so the grid and the list never disagree about a file's title, its
- * colour or whether it opens in the canvas.
+ * badge, whether it gets a thumbnail or a page snippet, or whether it opens
+ * in the canvas.
  */
 import type { LucideIcon } from "lucide-react";
 
 import { canvasDocumentPath } from "@/shared/lib/canvasDocuments";
-import type { UserFile } from "@/shared/lib/types";
+import { SNIPPET_MAX_BYTES, THUMBNAIL_MAX_BYTES } from "@/shared/lib/consts";
+import type { ArtifactHandlers, UserFile } from "@/shared/lib/types";
 import { formatBytes } from "@/features/attachments/components/attachment_preview_parts/registry";
 import {
   FILE_TYPE_META,
-  fileAccent,
   fileExtension,
   fileIcon,
-  fileVisual,
+  fileIconTone,
   formatFileAge,
+  isCode,
   formatFileDate,
-  type FileAccent,
-  type FileVisual,
 } from "@/features/artifacts/lib/fileFilters";
 
 export type FileView = {
-  /** An agent made and presented it (vs. the user attached it). */
-  output: boolean;
+  /** "Made by agent" or "Attached": the meta line's first word. */
+  origin: string;
   /** The heading: the title the agent gave it, else its file name. */
   title: string;
-  /** The title is not the file name, so the name is shown under it. */
-  showFileName: boolean;
   conversation: string;
   extension: string;
-  typeLabel: string;
-  visual: FileVisual;
-  accent: FileAccent;
+  /** The preview's corner badge: an image's format (PNG), else its type (Document). */
+  badge: string;
   Icon: LucideIcon;
+  /** The icon's colour class (a `--file-*` token). */
+  iconTone: string;
   /** "18.0 KB", or "" when the bridge sent no size. */
   size: string;
   /** "3 hours ago" / "18 Nov 2026". */
@@ -41,25 +40,67 @@ export type FileView = {
   date: string;
   /** A generated `.md` opens in its conversation's canvas (plan 44, Phase 4.1); null otherwise. */
   canvasPath: string | null;
+  /** An image small enough to load as its own thumbnail. */
+  thumbnail: boolean;
+  /**
+   * A text file small enough to show its first lines as a page: `prose`
+   * (Markdown, plain text — syntax stripped) or `raw` (code, JSON, CSV — lines
+   * as written); null keeps the icon tile.
+   */
+  snippet: "prose" | "raw" | null;
 };
+
+/** Tabular text: the bridge files it as a sheet, but its bytes read as lines. */
+const DELIMITED_EXTENSIONS = new Set(["CSV", "TSV"]);
+
+function snippetFormat(file: UserFile, extension: string): FileView["snippet"] {
+  if (file.size !== null && file.size > SNIPPET_MAX_BYTES) return null;
+  if (DELIMITED_EXTENSIONS.has(extension) || file.mime === "text/csv") return "raw";
+  if (file.type !== "text") return null;
+  return isCode(file.type, file.fileName) ? "raw" : "prose";
+}
 
 export function describeFile(file: UserFile, now: number = Date.now()): FileView {
   const output = file.kind === "output";
-  const title = file.title?.trim() || file.fileName;
-  const visual = fileVisual(file.type, file.fileName);
+  const extension = fileExtension(file.fileName);
+  const image = file.type === "image";
   return {
-    output,
-    title,
-    showFileName: title !== file.fileName,
+    origin: output ? "Made by agent" : "Attached",
+    title: file.title?.trim() || file.fileName,
     conversation: file.conversationTitle || "Untitled conversation",
-    extension: fileExtension(file.fileName),
-    typeLabel: FILE_TYPE_META[file.type].label,
-    visual,
-    accent: fileAccent(visual),
+    extension,
+    badge: image && extension ? extension : FILE_TYPE_META[file.type].label,
     Icon: fileIcon(file.type, file.fileName),
+    iconTone: fileIconTone(file.type, file.fileName),
     size: formatBytes(file.size ?? undefined),
     age: formatFileAge(file.createdAt, now),
     date: formatFileDate(file.createdAt),
     canvasPath: output ? canvasDocumentPath(file) : null,
+    // An unknown size is allowed: the bridge sends one for every stored blob.
+    thumbnail: image && (file.size === null || file.size <= THUMBNAIL_MAX_BYTES),
+    snippet: snippetFormat(file, extension),
   };
+}
+
+/**
+ * The type an image's object URL carries. The listing calls a file "image" by
+ * MIME or by extension; the URL only ever gets an image type, so its bytes can
+ * never render as a page, and an `<img>` never runs script (an SVG included).
+ */
+export function imageMimeType(file: UserFile): string {
+  return file.mime.startsWith("image/") ? file.mime : "image/png";
+}
+
+/**
+ * Opens a file the way its card, its row and its menu all do: a canvas
+ * document in its conversation's canvas, anything else in the preview (an
+ * image in the lightbox, the rest in the preview panel).
+ */
+export function openArtifact(
+  file: UserFile,
+  canvasPath: string | null,
+  { onPreview, onOpenCanvas }: Pick<ArtifactHandlers, "onPreview" | "onOpenCanvas">,
+): void {
+  if (canvasPath) onOpenCanvas(file.conversationId, canvasPath);
+  else onPreview(file);
 }

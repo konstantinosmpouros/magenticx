@@ -220,7 +220,7 @@ export function TryItPanel({
                 readOnly
                 isStreaming={active}
                 onFlashUserActionBar={noop}
-                userActionVisibilityClass="opacity-0 transition-opacity group-hover/message:opacity-100"
+                userActionVisibilityClass="transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/message:opacity-100"
                 thinkingState={null}
                 expandedThinking={expandedThinking}
                 onToggleThinking={(key, next) =>

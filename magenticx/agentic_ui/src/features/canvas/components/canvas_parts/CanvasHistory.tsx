@@ -23,6 +23,7 @@ import {
 import type { CanvasDocumentVersionMeta } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
+import { Checkbox } from "@/shared/ui/checkbox";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/shared/ui/sheet";
 import { Skeleton } from "@/shared/ui/skeleton";
 
@@ -129,12 +130,10 @@ function Rows({
                   </span>
                 </button>
                 <label className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-md hover:bg-muted [@media(pointer:coarse)]:size-11">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={ticked}
-                    onChange={() => onToggleCompare(meta.version)}
+                    onCheckedChange={() => onToggleCompare(meta.version)}
                     aria-label={`Select v${meta.version} to compare`}
-                    className="size-4 cursor-pointer rounded border-border accent-primary"
                   />
                 </label>
               </div>

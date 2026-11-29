@@ -89,6 +89,20 @@ content: [
     				DEFAULT: 'hsl(var(--popover))',
     				foreground: 'hsl(var(--popover-foreground))'
     			},
+    			// The pickers' surface (date, time, autocomplete popovers): app tokens by
+    			// default (src/styles/pickers.css); a host whose own surface differs
+    			// (the always-charcoal Share card) sets the --picker-* variables.
+    			picker: {
+    				DEFAULT: 'hsl(var(--picker-bg))',
+    				foreground: 'hsl(var(--picker-fg))',
+    				muted: 'hsl(var(--picker-muted))',
+    				border: 'hsl(var(--picker-border))',
+    				accent: 'hsl(var(--picker-accent))',
+    				'accent-foreground': 'hsl(var(--picker-accent-fg))',
+    				hover: 'hsl(var(--picker-hover))',
+    				'hover-strong': 'hsl(var(--picker-hover-strong))',
+    				ring: 'hsl(var(--picker-ring))'
+    			},
     			card: {
     				DEFAULT: 'hsl(var(--card))',
     				foreground: 'hsl(var(--card-foreground))'

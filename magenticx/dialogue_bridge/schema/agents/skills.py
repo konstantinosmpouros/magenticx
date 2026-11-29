@@ -1,5 +1,6 @@
 """Skills registry DTOs: a user's pool, skill files, custom-skill create, the
-search over the remote skill catalogue (plan 30) and the platform skills (plan 44)."""
+search over the remote skill catalogue and its read-only preview (plan 30), and
+the platform skills (plan 44)."""
 from typing import List, Literal, Optional
 from pydantic import BaseModel, Field
 
@@ -102,6 +103,26 @@ class CatalogueSkill(BaseModel):
     upstream_url: Optional[str] = None
 
 
+#: The most files a catalogue skill's detail may carry — the agents service's
+#: own cap, enforced again here so an oversized payload never reaches the UI.
+CATALOGUE_SKILL_MAX_FILES = 500
+
+
+class CatalogueSkillDetail(CatalogueSkill):
+    """A catalogue skill opened before it is added — the response of
+    ``GET /v1/skills/catalogue/{source_id}/{skill_id}``, for a read-only view.
+    Mirrors :class:`agents.schemas.CatalogueSkillDetail`.
+
+    ``content`` is the whole ``SKILL.md``; ``files`` is sorted by path. A text
+    file carries its text; a binary, an oversized file or one past the agents
+    service's content cap carries only its path and size (empty ``content``,
+    ``encoding == "base64"``).
+    """
+
+    content: str = ""
+    files: List[SkillFile] = Field(default_factory=list, max_length=CATALOGUE_SKILL_MAX_FILES)
+
+
 class CatalogueSearchPage(BaseModel):
     """A page of catalogue results — the response of ``GET /v1/skills/catalogue``.
 
@@ -137,8 +158,20 @@ class PlatformSkill(BaseModel):
     file_count: int = 0
 
 
+#: The most files a platform skill's detail may carry — the agents service's
+#: own cap, enforced again here so an oversized payload never reaches the UI.
+PLATFORM_SKILL_MAX_FILES = 500
+
+
 class PlatformSkillDetail(PlatformSkill):
-    """A platform skill with its full ``SKILL.md`` text — the response of
-    ``GET /v1/skills/platform/{name}``, for a read-only view."""
+    """A platform skill with its full ``SKILL.md`` text and its file tree — the
+    response of ``GET /v1/skills/platform/{name}``, for a read-only view.
+    Mirrors :class:`agents.schemas.PlatformSkillDetail`.
+
+    ``files`` is sorted by path. A text file carries its text; a binary, an
+    oversized file or one past the agents service's content cap carries only
+    its path and size (empty ``content``, ``encoding == "base64"``).
+    """
 
     content: str = ""
+    files: List[SkillFile] = Field(default_factory=list, max_length=PLATFORM_SKILL_MAX_FILES)

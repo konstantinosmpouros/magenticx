@@ -7,6 +7,7 @@
  * round-trip losslessly — an edit that quietly drops a field saves it away —
  * which is only checkable with both halves importable on their own.
  */
+import { toLucideIconName } from "@/shared/lib/lucideIcons";
 import type {
   AgentDraft,
   AgentDraftFile,
@@ -89,7 +90,7 @@ export const emptyDraft = (model: string = ""): AgentDraft => ({
   slug: "",
   name: "",
   description: "",
-  icon: "Bot",
+  icon: "bot",
   model,
   prompt: "",
   memory: true,
@@ -250,7 +251,9 @@ export const draftFromDetail = (detail: CustomAgentDetail): AgentDraft => {
     slug: detail.slug,
     name: detail.name,
     description: detail.description,
-    icon: detail.icon || "Bot",
+    // An icon that is not a Lucide name (an emoji from a hand-written YAML)
+    // becomes the default, since the bridge refuses to save one.
+    icon: toLucideIconName(detail.icon) ? detail.icon.trim() : "bot",
     model: mainModel || "",
     prompt: fileFor(PROMPT_FILE),
     memory: spec.memory !== false,

@@ -65,4 +65,20 @@ describe("the answer's action bar", () => {
     expect((screen.getByRole("button", { name: "Read aloud" }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole("button", { name: "Try again" }) as HTMLButtonElement).disabled).toBe(true);
   });
+
+  // A class contract (happy-dom evaluates no media queries): on a phone the bar
+  // keeps the desktop's 32px buttons and gaps; the 44px touch target is the
+  // invisible `touch-hit` area, narrowed to button + gap so neighbours touch.
+  it("keeps the desktop button size on a phone and reaches 44px with a hit area", () => {
+    renderBar();
+    for (const name of ["Copy", "Feedback", "Read aloud", "Try again", "More message actions"]) {
+      const button = screen.getByRole("button", { name });
+      expect(button.className).toMatch(/(^|\s)h-8(\s|$)/);
+      expect(button.className).toMatch(/(^|\s)w-8(\s|$)/);
+      expect(button.className).toContain("touch-hit");
+      expect(button.className).toContain("relative");
+      expect(button.className).toContain("[--touch-hit-w:34px]");
+      expect(button.className).not.toMatch(/(^|\s|:)(h|w|size|min-h)-11(\s|$)/);
+    }
+  });
 });

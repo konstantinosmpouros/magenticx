@@ -149,6 +149,19 @@ skill_catalogue_search_rate_limit = rate_limit(
     emit_headers=True,
 )
 
+# Opening a catalogue skill (its files, before an Add) keys like search — no
+# {user_id} in the path, so the verified session — in a bucket of its own: a
+# first open can make the agents service download the skill.
+skill_catalogue_detail_rate_limit = rate_limit(
+    (
+        settings.rate_limit.skill_catalogue_detail_max_attempts,
+        settings.rate_limit.skill_catalogue_detail_window_seconds,
+    ),
+    scope="skill-catalogue-detail",
+    identifier=verified_identity,
+    emit_headers=True,
+)
+
 skill_remote_add_rate_limit = rate_limit(
     (settings.rate_limit.skill_remote_add_max_attempts, settings.rate_limit.skill_remote_add_window_seconds),
     scope="skill-remote-add",

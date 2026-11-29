@@ -13,8 +13,10 @@ import { buildSkillFileTree, cn } from "@/shared/lib/utils";
 import type { SkillFile, SkillTreeNode } from "@/shared/lib/types";
 
 // Read-only counterpart to SkillBuilder — renders a skill's on-disk file tree
-// in the "My skills" expand view. Text files show inline; binary assets show
-// a metadata placeholder (their bytes aren't shipped on the detail read).
+// in a skill row's expand view: the tree on the left (always, even for a
+// SKILL.md-only skill), the selected file on the right. Text files show
+// inline; binary assets show a metadata placeholder (their bytes aren't
+// shipped on the detail read).
 
 type SkillFilesViewerProps = {
   files: SkillFile[];
@@ -46,10 +48,26 @@ const iconForFile = (path: string) => {
 };
 
 export default function SkillFilesViewer({
-  files,
+  files: givenFiles,
   fallbackContent,
   prefersReducedMotion,
 }: SkillFilesViewerProps) {
+  // The tree always shows, even for a skill that is only SKILL.md: with no
+  // file list, the parsed body stands in as that one file.
+  const files = useMemo<SkillFile[]>(
+    () =>
+      givenFiles.length > 0
+        ? givenFiles
+        : [
+            {
+              path: ENTRY_FILE,
+              content: fallbackContent || "",
+              encoding: "utf-8",
+              size: new Blob([fallbackContent || ""]).size,
+            },
+          ],
+    [givenFiles, fallbackContent],
+  );
   const sortedPaths = useMemo(() => files.map((f) => f.path), [files]);
   const tree = useMemo(() => buildSkillFileTree(sortedPaths), [sortedPaths]);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
@@ -82,16 +100,6 @@ export default function SkillFilesViewer({
         exit: { opacity: 0, x: -8 },
         transition: { duration: 0.18, ease: "easeOut" as const },
       };
-
-  // Single-file skills (just SKILL.md) skip the tree — the parsed body is the
-  // whole story and matches the prior, simpler presentation.
-  if (files.length <= 1) {
-    return (
-      <pre className="scrollbar-muted max-h-80 overflow-auto whitespace-pre-wrap rounded-md bg-muted/40 p-3 text-xs leading-relaxed text-foreground/90">
-        {fallbackContent || files[0]?.content || "No content."}
-      </pre>
-    );
-  }
 
   const activeFile = files.find((f) => f.path === activePath) ?? files[0];
   const isText = activeFile?.encoding === "utf-8";

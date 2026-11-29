@@ -234,12 +234,12 @@ export default function ReportConversationDialog({
             </Button>
           </div>
 
-          {/* The card is dark in every theme. Mirrored: at the right edge the cubes break inward, toward the buttons, not off the card. */}
+          {/* The card is dark in every theme; the mark is shown as designed, never mirrored. */}
           <BrandLogo
             on="dark"
             animated="gentle"
             label="mAgenticX logo"
-            className="h-9 w-9 -scale-x-100 opacity-95 md:h-10 md:w-10"
+            className="h-9 w-9 opacity-95 md:h-10 md:w-10"
           />
         </div>
       </Card>

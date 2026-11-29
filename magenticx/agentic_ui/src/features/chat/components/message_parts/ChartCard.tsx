@@ -404,13 +404,14 @@ export function ChartCard({ block }: ChartCardProps) {
         className="group/chart relative overflow-hidden rounded-2xl border border-border/50 bg-gradient-to-br from-muted/40 to-muted/5 p-3.5"
       >
         {/* Mirrors ArtifactCard: revealed on hover or keyboard focus so a long
-            conversation isn't peppered with buttons. Mobile has no hover, so
-            the action stays visible there instead of being unreachable. */}
+            conversation isn't peppered with buttons. Hiding applies only where
+            there is hover (a tablet has none and can be wider than `isMobile`),
+            so a touch screen always shows the action, at a 44px target. */}
         <div
           className={`absolute right-2.5 top-2.5 z-10 transition-opacity duration-200 ${
             isMobile
               ? "opacity-100"
-              : "pointer-events-none opacity-0 group-hover/chart:pointer-events-auto group-hover/chart:opacity-100 group-focus-within/chart:pointer-events-auto group-focus-within/chart:opacity-100"
+              : "[@media(hover:hover)]:pointer-events-none [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/chart:pointer-events-auto [@media(hover:hover)]:group-hover/chart:opacity-100 [@media(hover:hover)]:group-focus-within/chart:pointer-events-auto [@media(hover:hover)]:group-focus-within/chart:opacity-100"
           }`}
         >
           <button
@@ -418,7 +419,7 @@ export function ChartCard({ block }: ChartCardProps) {
             onClick={exportPng}
             disabled={exporting}
             aria-label={`Download ${block.title} as an image`}
-            className="flex h-7 w-7 items-center justify-center rounded-full border border-border/50 bg-background/90 text-foreground shadow-sm backdrop-blur-sm transition hover:scale-105 hover:text-primary focus-ring disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex h-7 w-7 items-center justify-center rounded-full border border-border/50 bg-background/90 text-foreground shadow-sm backdrop-blur-sm transition hover:scale-105 hover:text-primary focus-ring disabled:cursor-not-allowed disabled:opacity-60 relative touch-hit"
           >
             {exporting ? (
               <Loader2 size={14} className="animate-spin" aria-hidden="true" />

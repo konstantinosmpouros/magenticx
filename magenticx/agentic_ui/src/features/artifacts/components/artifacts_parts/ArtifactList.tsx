@@ -1,23 +1,34 @@
+/**
+ * The files, newest first, under date headings (Today, Yesterday, …), as a
+ * grid of cards or a list of rows.
+ *
+ * Virtualized either way (plan 45, Phase 6): "Load more" and the scroll
+ * sentinel keep adding pages, so only the entries near the viewport are in
+ * the DOM, inside the page's own scroll box (`[data-artifacts-scroll]`). An
+ * entry is a heading, a list row, or a whole ROW of cards — the grid is
+ * re-chunked when its width changes the column count — and every entry is
+ * measured, so a row whose title wraps takes its real height. List rows sit
+ * edge to edge (no gap) so a date section reads as one bordered list.
+ */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 
-import type { UserFile } from "@/shared/lib/types";
+import { cn } from "@/shared/lib/utils";
+import type { ArtifactHandlers, ArtifactsView, UserFile } from "@/shared/lib/types";
 import { useVirtualList } from "@/shared/hooks/useVirtualList";
 import { ArtifactCard } from "@/features/artifacts/components/artifacts_parts/ArtifactCard";
 import { ArtifactRow } from "@/features/artifacts/components/artifacts_parts/ArtifactRow";
-import type { ArtifactHandlers } from "@/features/artifacts/components/artifacts_parts/ArtifactActions";
 import { dateGroupLabel } from "@/features/artifacts/lib/fileFilters";
-import type { ArtifactsView } from "@/features/artifacts/hooks/useArtifactsView";
+import type { ThumbnailStore } from "@/features/artifacts/lib/thumbnailStore";
 
-/** Expected heights (px) before an entry is measured: a row of cards, a list row, a date heading. */
-const CARD_ROW_ESTIMATE_PX = 300;
-const LIST_ROW_ESTIMATE_PX = 72;
-/** Space between entries, as the list's former `space-y-*` (the virtualizer places them absolutely). */
-const GRID_GAP_PX = 16;
-const LIST_GAP_PX = 10;
+/** Expected heights (px) before an entry is measured: a row of cards, a list row. */
+const CARD_ROW_ESTIMATE_PX = 280;
+const LIST_ROW_ESTIMATE_PX = 61;
+/** Space between grid entries (the virtualizer places them absolutely, so no `gap-*`). */
+const GRID_GAP_PX = 14;
 /** How many of the first files rise in one after another; the rest appear at once. */
 const STAGGERED = 12;
-const STAGGER_S = 0.045;
+const STAGGER_S = 0.04;
 
 /** Cards per row for the grid's width: one on a phone, two on a tablet, three from there. */
 function columnsFor(width: number): number {
@@ -28,24 +39,14 @@ function columnsFor(width: number): number {
 
 type Entry =
   | { kind: "heading"; key: string; label: string }
-  | { kind: "files"; key: string; files: UserFile[]; firstIndex: number };
+  | { kind: "files"; key: string; files: UserFile[]; firstIndex: number; first: boolean; last: boolean };
 
-/**
- * The files, newest first, under date headings (Today, Yesterday, …), as a
- * grid of cards or a list of rows.
- *
- * Virtualized either way (plan 45, Phase 6): "Load more" and the scroll
- * sentinel keep adding pages, so only the entries near the viewport are in
- * the DOM, inside the page's own scroll box (`[data-artifacts-scroll]`). An
- * entry is a heading, a list row, or a whole ROW of cards — the grid is
- * re-chunked when its width changes the column count — and every entry is
- * measured, so a card with a summary or a row that wraps takes its real height.
- */
 export function ArtifactList({
   items,
   view,
   refreshing,
   loadingImageId,
+  thumbnails,
   ...handlers
 }: ArtifactHandlers & {
   items: UserFile[];
@@ -53,6 +54,7 @@ export function ArtifactList({
   /** A filter change is loading: the entries stay, dimmed. */
   refreshing: boolean;
   loadingImageId: string | null;
+  thumbnails: ThumbnailStore;
 }) {
   const reduceMotion = useReducedMotion();
   const widthRef = useRef<HTMLDivElement | null>(null);
@@ -79,7 +81,14 @@ export function ArtifactList({
     const flush = () => {
       for (let i = 0; i < bucket.length; i += perRow) {
         const files = bucket.slice(i, i + perRow);
-        out.push({ kind: "files", key: `f:${files[0].attachmentId}`, files, firstIndex: bucketStart + i });
+        out.push({
+          kind: "files",
+          key: `f:${files[0].attachmentId}`,
+          files,
+          firstIndex: bucketStart + i,
+          first: i === 0,
+          last: i + perRow >= bucket.length,
+        });
       }
       bucket = [];
     };
@@ -102,7 +111,7 @@ export function ArtifactList({
     useVirtualList<HTMLDivElement>({
       keys,
       estimateSize: view === "grid" ? CARD_ROW_ESTIMATE_PX : LIST_ROW_ESTIMATE_PX,
-      gap: view === "grid" ? GRID_GAP_PX : LIST_GAP_PX,
+      gap: view === "grid" ? GRID_GAP_PX : 0,
       scrollContainerSelector: "[data-artifacts-scroll]",
     });
 
@@ -134,21 +143,25 @@ export function ArtifactList({
               style={{ transform: `translateY(${item.start - scrollMargin}px)` }}
             >
               {entry.kind === "heading" ? (
-                <div className="flex items-center gap-3 pb-0.5 pt-3">
-                  <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                    {entry.label}
-                  </h2>
-                  <span aria-hidden className="h-px flex-1 bg-gradient-to-r from-border to-transparent" />
-                </div>
+                <h2
+                  className={cn(
+                    "text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground",
+                    // The grid's gap already spaces the heading from its cards; the list has none.
+                    view === "grid" ? "pt-4" : "pb-2.5 pt-6",
+                  )}
+                >
+                  {entry.label}
+                </h2>
               ) : view === "grid" ? (
                 <div
-                  className="grid gap-4"
+                  className="grid gap-3.5"
                   style={{ gridTemplateColumns: `repeat(${perRow}, minmax(0, 1fr))` }}
                 >
                   {entry.files.map((file, i) => (
                     <ArtifactCard
                       key={file.attachmentId}
                       file={file}
+                      thumbnails={thumbnails}
                       previewBusy={loadingImageId === file.attachmentId}
                       introDelay={introDelay(entry.firstIndex + i)}
                       {...handlers}
@@ -158,8 +171,11 @@ export function ArtifactList({
               ) : (
                 <ArtifactRow
                   file={entry.files[0]}
+                  thumbnails={thumbnails}
                   previewBusy={loadingImageId === entry.files[0].attachmentId}
                   introDelay={introDelay(entry.firstIndex)}
+                  first={entry.first}
+                  last={entry.last}
                   {...handlers}
                 />
               )}

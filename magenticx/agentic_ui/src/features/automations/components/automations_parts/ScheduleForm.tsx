@@ -1,50 +1,20 @@
 import * as React from "react";
-import {
-  Building2,
-  CalendarDays,
-  CircleAlert,
-  Loader2,
-  MessageSquare,
-  MessagesSquare,
-  Repeat,
-  Sparkles,
-  Timer,
-} from "lucide-react";
+import { Building2, CircleAlert, Loader2 } from "lucide-react";
 
 import type {
   Agent,
   ApprovalMode,
-  CronBuilder,
-  CronPreset,
   ScheduleFormInitial,
   ScheduledTaskCreatePayload,
-  ScheduleIntervalUnit,
-  ScheduleKind,
   TaskTargetMode,
 } from "@/shared/lib/types";
-import {
-  APPROVAL_MODES,
-  APPROVAL_MODE_HINTS,
-  APPROVAL_MODE_LABELS,
-  INTERVAL_UNITS,
-  MIN_SCHEDULE_INTERVAL_SECONDS,
-} from "@/shared/lib/consts";
-import {
-  browserTimezone,
-  builderFromCron,
-  cronFromBuilder,
-  defaultLocalDateTime,
-  intervalFromSeconds,
-  intervalSecondsOf,
-  isValidTimeZone,
-  localFromUtcIso,
-  schedulePreview,
-  toLocalInput,
-} from "@/shared/lib/schedule";
 import { cn } from "@/shared/lib/utils";
-import { SchedulePreview } from "@/shared/ui/schedule-preview";
 import { Segmented } from "@/shared/ui/segmented";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
+import { ApprovalRadioList } from "@/features/automations/components/automations_parts/ApprovalRadioList";
+import { ScheduleTimingStep } from "@/features/automations/components/automations_parts/ScheduleTimingStep";
+import { useScheduleTiming } from "@/features/automations/hooks/useScheduleTiming";
+import { GHOST_BUTTON, PRIMARY_BUTTON } from "@/features/automations/lib/styles";
 
 type ScheduleFormProps = {
   agents: Agent[];
@@ -59,84 +29,54 @@ type ScheduleFormProps = {
   onCancel: () => void;
 };
 
-const INTERVAL_PRESETS: { label: string; value: number; unit: ScheduleIntervalUnit }[] = [
-  { label: "15 min", value: 15, unit: "minutes" },
-  { label: "1 hour", value: 1, unit: "hours" },
-  { label: "6 hours", value: 6, unit: "hours" },
-  { label: "1 day", value: 1, unit: "days" },
-  { label: "1 week", value: 7, unit: "days" },
-];
-
-const TARGET_MODES: { id: TaskTargetMode; label: string; hint: string; icon: React.ReactNode }[] = [
-  {
-    id: "fresh",
-    label: "New chat each run",
-    hint: "Every run starts a fresh, isolated conversation.",
-    icon: <MessagesSquare className="h-3.5 w-3.5" aria-hidden />,
-  },
-  {
-    id: "bound",
-    label: "One ongoing chat",
-    hint: "Runs continue one conversation, so the agent remembers prior runs.",
-    icon: <MessageSquare className="h-3.5 w-3.5" aria-hidden />,
-  },
-];
-
-const SCHEDULE_KINDS: { id: ScheduleKind; label: string; icon: React.ReactNode }[] = [
-  { id: "interval", label: "Repeat every", icon: <Repeat className="h-3.5 w-3.5" aria-hidden /> },
-  {
-    id: "cron",
-    label: "On a schedule",
-    icon: <CalendarDays className="h-3.5 w-3.5" aria-hidden />,
-  },
-  { id: "one_off", label: "Once", icon: <Timer className="h-3.5 w-3.5" aria-hidden /> },
-];
-
-// The cron builder's cadences; "custom" leaves the expression as typed.
-const CRON_PRESETS: { id: CronPreset; label: string }[] = [
-  { id: "daily", label: "Daily" },
-  { id: "weekdays", label: "Weekdays" },
-  { id: "weekly", label: "Weekly" },
-  { id: "monthly", label: "Monthly" },
-  { id: "custom", label: "Custom" },
-];
-// Monday-first, as people read a week; values are cron's (0 = Sunday).
-const WEEK = [
-  { value: 1, short: "M", label: "Monday" },
-  { value: 2, short: "T", label: "Tuesday" },
-  { value: 3, short: "W", label: "Wednesday" },
-  { value: 4, short: "T", label: "Thursday" },
-  { value: 5, short: "F", label: "Friday" },
-  { value: 6, short: "S", label: "Saturday" },
-  { value: 0, short: "S", label: "Sunday" },
+// Where each run's answer lands. The labels say it; no hint line under them.
+const TARGET_MODES: { id: TaskTargetMode; label: string }[] = [
+  { id: "fresh", label: "New chat each run" },
+  { id: "bound", label: "One ongoing chat" },
 ];
 
 const fieldClass =
-  "w-full rounded-xl border border-border/80 bg-background px-3 py-2 text-sm text-foreground outline-none transition-[border-color,box-shadow] placeholder:text-muted-foreground/80 focus-visible:border-primary/60 focus-visible:ring-4 focus-visible:ring-primary/15 aria-[invalid=true]:border-destructive/70 aria-[invalid=true]:focus-visible:ring-destructive/15";
+  "w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground outline-none transition-[border-color,box-shadow] placeholder:text-muted-foreground/80 focus-visible:border-primary/60 focus-visible:ring-4 focus-visible:ring-primary/15 aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:ring-destructive/15";
 
-function Section({
+type StepState = "idle" | "done" | "error";
+
+/**
+ * One numbered step of the panel. Its number fills in once the step is
+ * complete and turns the destructive colour when a submit found a problem in
+ * it, so the step to fix reads at a glance (colour plus the field's message).
+ */
+function Step({
   step,
   title,
-  description,
+  state,
   children,
 }: {
   step: number;
   title: string;
-  description?: string;
+  state: StepState;
   children: React.ReactNode;
 }) {
   return (
-    <section className="space-y-3.5">
-      <div className="flex items-center gap-2.5">
-        <span className="grid h-6 w-6 flex-shrink-0 place-items-center rounded-full bg-primary/10 text-[11px] font-semibold text-primary">
-          {step}
-        </span>
-        <div className="min-w-0">
-          <h3 className="text-sm font-semibold text-foreground">{title}</h3>
-          {description ? <p className="text-xs text-muted-foreground">{description}</p> : null}
-        </div>
+    <section
+      className="flex gap-3 border-t border-border/60 py-4 first:border-t-0 first:pt-1"
+      data-step={step}
+      data-state={state}
+    >
+      <span
+        aria-hidden
+        className={cn(
+          "grid h-6 w-6 flex-shrink-0 place-items-center rounded-full border text-xs font-semibold transition-colors duration-200",
+          state === "done" && "border-transparent bg-primary text-primary-foreground",
+          state === "error" && "border-destructive text-destructive",
+          state === "idle" && "border-border text-muted-foreground",
+        )}
+      >
+        {step}
+      </span>
+      <div className="min-w-0 flex-1 space-y-2.5">
+        <h3 className="pt-0.5 text-sm font-semibold text-foreground">{title}</h3>
+        {children}
       </div>
-      <div className="space-y-4 sm:pl-[2.125rem]">{children}</div>
     </section>
   );
 }
@@ -158,7 +98,7 @@ function Field({
 }) {
   return (
     <div className="space-y-1.5">
-      <label htmlFor={htmlFor} className="block text-xs font-medium text-foreground/90">
+      <label htmlFor={htmlFor} className="block text-[12.5px] text-muted-foreground">
         {label}
         {optional ? <span className="font-normal text-muted-foreground"> (optional)</span> : null}
       </label>
@@ -175,14 +115,15 @@ function Field({
   );
 }
 
-type Errors = Partial<
-  Record<"agent" | "prompt" | "interval" | "cron" | "timezone" | "runAt" | "approval", string>
->;
+type Errors = Partial<Record<"agent" | "prompt" | "approval", string>>;
 
 /**
- * The schedule automation's form: agent, instruction, cadence (once, interval,
- * calendar) and where results land. Shared by create, edit and a template's
- * pre-filled create.
+ * The schedule form, in four numbered steps: Task (agent, instruction, an
+ * optional name), Timing (one Repeats choice, its fields, a summary with the
+ * next runs; ScheduleTimingStep), Results (where each run's answer lands) and
+ * Approvals. Shared by
+ * create, edit and a template's pre-filled create; its footer (Cancel and
+ * the submit) stays put while the steps scroll.
  */
 export default function ScheduleForm({
   agents,
@@ -194,10 +135,6 @@ export default function ScheduleForm({
   onCancel,
 }: ScheduleFormProps) {
   const init = initial;
-  const initInterval =
-    init?.scheduleKind === "interval"
-      ? intervalFromSeconds(Number(init.scheduleSpec?.interval_seconds) || 3600)
-      : null;
   const activeAgents = React.useMemo(() => agents.filter((a) => a.isActive), [agents]);
   const agentOptions = activeAgents.length ? activeAgents : agents;
   const [agentId, setAgentId] = React.useState<string>(
@@ -211,111 +148,46 @@ export default function ScheduleForm({
   // No default for a new automation: you decide which tool calls may pause a
   // run nobody is watching (plan 39). An edited one opens on its own.
   const [approvalMode, setApprovalMode] = React.useState<ApprovalMode | null>(init?.approvalMode ?? null);
-  const [scheduleKind, setScheduleKind] = React.useState<ScheduleKind>(
-    (init?.scheduleKind as ScheduleKind) ?? "interval",
-  );
-  const [intervalValue, setIntervalValue] = React.useState(initInterval?.value ?? 6);
-  const [intervalUnit, setIntervalUnit] = React.useState<ScheduleIntervalUnit>(
-    initInterval?.unit ?? "hours",
-  );
-  const initialCron =
-    init?.scheduleKind === "cron"
-      ? String(init.scheduleSpec?.cron_expr ?? "0 8 * * *")
-      : "0 8 * * *";
-  const [cronExpr, setCronExpr] = React.useState(initialCron);
-  const [builder, setBuilder] = React.useState<CronBuilder>(() => builderFromCron(initialCron));
-  const [timezone, setTimezone] = React.useState(init?.timezone ?? browserTimezone());
-  const [runAtLocal, setRunAtLocal] = React.useState(
-    init?.scheduleKind === "one_off" && init.scheduleSpec?.run_at
-      ? localFromUtcIso(String(init.scheduleSpec.run_at))
-      : defaultLocalDateTime(),
-  );
   const [attempted, setAttempted] = React.useState(false);
-  // The preview's "now", refreshed each minute so relative times stay true.
+  // The summary's "now", refreshed every 30 s so the next runs stay true.
   const [now, setNow] = React.useState(() => new Date());
   React.useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 30000);
     return () => window.clearInterval(timer);
   }, []);
-
-  const updateBuilder = (patch: Partial<CronBuilder>) => {
-    setBuilder((prev) => {
-      const next = { ...prev, ...patch };
-      const expr = cronFromBuilder(next);
-      if (expr) setCronExpr(expr);
-      return next;
-    });
-  };
-
-  const intervalSeconds = intervalSecondsOf(intervalValue, intervalUnit);
-  const runAtDate = runAtLocal ? new Date(runAtLocal) : null;
-  const tzValid = isValidTimeZone(timezone.trim() || "UTC");
+  const timing = useScheduleTiming(init, now);
 
   const errors: Errors = {};
   if (!agentId) errors.agent = "Pick an agent.";
-  if (!prompt.trim()) errors.prompt = "Enter the instruction to run.";
+  if (!prompt.trim()) errors.prompt = "Add an instruction to create the schedule.";
   if (!approvalMode) errors.approval = "Choose when a run asks first.";
-  if (scheduleKind === "interval" && intervalSeconds < MIN_SCHEDULE_INTERVAL_SECONDS)
-    errors.interval = "The minimum interval is 5 minutes.";
-  if (scheduleKind === "cron") {
-    if (!cronExpr.trim()) errors.cron = "Enter a cron expression.";
-    if (!tzValid) errors.timezone = "Unknown timezone — use an IANA name like Europe/Athens.";
-  }
-  if (scheduleKind === "one_off") {
-    if (!runAtLocal) errors.runAt = "Pick a date and time.";
-    else if (!runAtDate || Number.isNaN(runAtDate.getTime()) || runAtDate.getTime() <= Date.now())
-      errors.runAt = "Pick a future date and time.";
-  }
   const shown = attempted ? errors : {};
-
-  // The live preview: the schedule in words and its next runs.
-  const runAtTime = runAtDate?.getTime() ?? null;
-  const preview = React.useMemo(
-    () =>
-      schedulePreview(
-        {
-          kind: scheduleKind,
-          intervalSeconds,
-          cronExpr,
-          timezone,
-          runAt: runAtTime === null ? null : new Date(runAtTime),
-        },
-        now,
-      ),
-    [scheduleKind, intervalSeconds, cronExpr, timezone, runAtTime, now],
-  );
+  const shownTiming = attempted ? timing.errors : {};
+  const stepState = (problems: (string | undefined)[], complete: boolean): StepState =>
+    problems.some(Boolean) ? "error" : complete ? "done" : "idle";
+  const taskState = stepState([shown.agent, shown.prompt], Boolean(agentId && prompt.trim()));
+  const timingState = stepState(Object.values(shownTiming), Object.keys(timing.errors).length === 0);
+  const approvalState = stepState([shown.approval], Boolean(approvalMode));
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
     setAttempted(true);
-    if (Object.keys(errors).length) {
+    if (Object.keys(errors).length || Object.keys(timing.errors).length) {
       // Bring the first problem into view.
       requestAnimationFrame(() => {
         document.querySelector<HTMLElement>("[data-task-form] [aria-invalid='true']")?.focus();
       });
       return;
     }
-    const payload: ScheduledTaskCreatePayload = {
+    onSubmit({
       agentId,
       prompt: prompt.trim(),
       title: title.trim() || undefined,
       targetMode,
       approvalMode: approvalMode ?? "ask_changes",
-      scheduleKind,
-    };
-    if (scheduleKind === "interval") {
-      payload.intervalSeconds = intervalSeconds;
-    } else if (scheduleKind === "cron") {
-      payload.cronExpr = cronExpr.trim();
-      payload.timezone = timezone.trim() || "UTC";
-    } else if (runAtDate) {
-      payload.runAt = runAtDate.toISOString();
-    }
-    onSubmit(payload);
+      ...timing.payloadFields(),
+    });
   };
-
-  const targetHint = TARGET_MODES.find((m) => m.id === targetMode)?.hint;
-  const minRunAt = toLocalInput(new Date(now.getTime() + 60000));
 
   return (
     <form
@@ -324,14 +196,14 @@ export default function ScheduleForm({
       data-task-form
       className="flex min-h-0 flex-1 flex-col"
     >
-      <div className="min-h-0 flex-1 space-y-7 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
-        <Section step={1} title="What" description="The agent and what it should do each run.">
+      <div className="scrollbar-muted min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6">
+        <Step step={1} title="Task" state={taskState}>
           <Field label="Agent" htmlFor="task-agent" error={shown.agent}>
             <Select value={agentId} onValueChange={setAgentId}>
               <SelectTrigger
                 id="task-agent"
                 aria-invalid={Boolean(shown.agent)}
-                className="h-10 rounded-xl border-border/80 bg-background px-3 focus:ring-0 focus-visible:ring-4 focus-visible:ring-primary/15 focus-visible:ring-offset-0"
+                className="h-10 rounded-xl border-border bg-background px-3 focus:ring-0 focus-visible:ring-4 focus-visible:ring-primary/15 focus-visible:ring-offset-0 aria-[invalid=true]:border-destructive"
               >
                 <SelectValue placeholder="Choose an agent" />
               </SelectTrigger>
@@ -341,9 +213,7 @@ export default function ScheduleForm({
                   return (
                     <SelectItem key={agent.id} value={agent.id} className="rounded-lg">
                       <span className="flex items-center gap-2">
-                        <span className="grid h-5 w-5 place-items-center rounded-md bg-primary/10 text-primary">
-                          <Icon className="h-3 w-3" aria-hidden />
-                        </span>
+                        <Icon className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
                         {agent.name}
                       </span>
                     </SelectItem>
@@ -351,6 +221,18 @@ export default function ScheduleForm({
                 })}
               </SelectContent>
             </Select>
+          </Field>
+
+          <Field label="Instruction" htmlFor="task-prompt" error={shown.prompt}>
+            <textarea
+              id="task-prompt"
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              placeholder="What should the agent do each run?"
+              rows={3}
+              aria-invalid={Boolean(shown.prompt)}
+              className={cn(fieldClass, "min-h-[5rem] resize-y leading-relaxed")}
+            />
           </Field>
 
           <Field label="Name" htmlFor="task-title" optional>
@@ -362,305 +244,66 @@ export default function ScheduleForm({
               className={fieldClass}
             />
           </Field>
+        </Step>
 
-          <Field label="Instruction" htmlFor="task-prompt" error={shown.prompt}>
-            <textarea
-              id="task-prompt"
-              value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
-              placeholder="What should the agent do each run?"
-              rows={4}
-              aria-invalid={Boolean(shown.prompt)}
-              className={cn(fieldClass, "min-h-[6.5rem] resize-y leading-relaxed")}
-            />
-          </Field>
-        </Section>
+        <Step step={2} title="Timing" state={timingState}>
+          <ScheduleTimingStep timing={timing} shown={shownTiming} now={now} />
+        </Step>
 
-        <Section step={2} title="When" description="Once, on a repeat, or on a calendar schedule.">
+        <Step step={3} title="Results" state="done">
           <Segmented
-            ariaLabel="Schedule type"
-            value={scheduleKind}
-            options={SCHEDULE_KINDS}
-            onChange={setScheduleKind}
+            ariaLabel="Results"
+            value={targetMode}
+            options={TARGET_MODES}
+            onChange={setTargetMode}
           />
+        </Step>
 
-          {scheduleKind === "interval" ? (
-            <div className="space-y-3">
-              <Field label="Repeat every" htmlFor="task-interval" error={shown.interval}>
-                <div className="flex flex-wrap items-center gap-2">
-                  <input
-                    id="task-interval"
-                    type="number"
-                    min={1}
-                    aria-label="Interval amount"
-                    aria-invalid={Boolean(shown.interval)}
-                    value={intervalValue}
-                    onChange={(e) => setIntervalValue(Math.max(1, Number(e.target.value) || 1))}
-                    className={cn(fieldClass, "w-24 tabular-nums")}
-                  />
-                  <div className="min-w-[14rem] flex-1">
-                    <Segmented
-                      size="sm"
-                      ariaLabel="Interval unit"
-                      value={intervalUnit}
-                      options={INTERVAL_UNITS.map((u) => ({ id: u.id, label: u.label }))}
-                      onChange={setIntervalUnit}
-                    />
-                  </div>
-                </div>
-              </Field>
-              <div className="flex flex-wrap gap-1.5" aria-label="Quick picks">
-                {INTERVAL_PRESETS.map((p) => {
-                  const active = p.value === intervalValue && p.unit === intervalUnit;
-                  return (
-                    <button
-                      key={p.label}
-                      type="button"
-                      onClick={() => {
-                        setIntervalValue(p.value);
-                        setIntervalUnit(p.unit);
-                      }}
-                      className={cn(
-                        "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors focus-ring [@media(pointer:coarse)]:min-h-11",
-                        active
-                          ? "border-primary/40 bg-primary/10 text-primary"
-                          : "border-border/70 text-muted-foreground supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))] supports-[hover:hover]:hover:text-foreground",
-                      )}
-                    >
-                      {p.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ) : scheduleKind === "cron" ? (
-            <div className="space-y-4">
-              <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Repeats">
-                {CRON_PRESETS.map((p) => {
-                  const active = builder.preset === p.id;
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={active}
-                      onClick={() => updateBuilder({ preset: p.id })}
-                      className={cn(
-                        "rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-ring [@media(pointer:coarse)]:min-h-11",
-                        active
-                          ? "border-primary/40 bg-primary/10 text-primary"
-                          : "border-border/70 text-muted-foreground supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))] supports-[hover:hover]:hover:text-foreground",
-                      )}
-                    >
-                      {p.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {builder.preset !== "custom" ? (
-                <div className="flex flex-wrap items-end gap-3">
-                  <Field label="At" htmlFor="task-cron-time">
-                    <input
-                      id="task-cron-time"
-                      type="time"
-                      value={builder.time}
-                      onChange={(e) => e.target.value && updateBuilder({ time: e.target.value })}
-                      className={cn(fieldClass, "w-32 tabular-nums")}
-                    />
-                  </Field>
-                  {builder.preset === "monthly" ? (
-                    <Field label="On day" htmlFor="task-cron-mday">
-                      <input
-                        id="task-cron-mday"
-                        type="number"
-                        min={1}
-                        max={31}
-                        value={builder.monthDay}
-                        onChange={(e) =>
-                          updateBuilder({
-                            monthDay: Math.min(31, Math.max(1, Number(e.target.value) || 1)),
-                          })
-                        }
-                        className={cn(fieldClass, "w-24 tabular-nums")}
-                      />
-                    </Field>
-                  ) : null}
-                  {builder.preset === "weekly" ? (
-                    <div className="space-y-1.5">
-                      <span className="block text-xs font-medium text-foreground/90">On</span>
-                      <div className="flex gap-1" role="group" aria-label="Days of the week">
-                        {WEEK.map((d) => {
-                          const on = builder.weekdays.includes(d.value);
-                          return (
-                            <button
-                              key={d.value}
-                              type="button"
-                              aria-pressed={on}
-                              aria-label={d.label}
-                              title={d.label}
-                              onClick={() => {
-                                const next = on
-                                  ? builder.weekdays.filter((v) => v !== d.value)
-                                  : [...builder.weekdays, d.value];
-                                updateBuilder({ weekdays: next.length ? next : builder.weekdays });
-                              }}
-                              className={cn(
-                                "grid h-9 w-9 place-items-center rounded-full text-xs font-semibold transition-[background-color,color,transform] active:scale-95 focus-ring [@media(pointer:coarse)]:size-11",
-                                on
-                                  ? "bg-primary text-primary-foreground shadow-[0_4px_12px_-6px_hsl(var(--primary)/0.8)]"
-                                  : "bg-muted text-muted-foreground supports-[hover:hover]:hover:text-foreground",
-                              )}
-                            >
-                              {d.short}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ) : null}
-                </div>
-              ) : null}
-
-              <div className="grid gap-3 sm:grid-cols-[1fr_1fr]">
-                <Field
-                  label="Cron expression"
-                  htmlFor="task-cron"
-                  error={shown.cron}
-                  hint="Five fields: minute hour day month weekday."
-                >
-                  <input
-                    id="task-cron"
-                    aria-label="Cron expression"
-                    aria-invalid={Boolean(shown.cron)}
-                    value={cronExpr}
-                    onChange={(e) => {
-                      setCronExpr(e.target.value);
-                      setBuilder((prev) => ({ ...prev, preset: "custom" }));
-                    }}
-                    placeholder="0 8 * * 1-5"
-                    spellCheck={false}
-                    className={cn(fieldClass, "font-mono text-[13px]")}
-                  />
-                </Field>
-                <Field
-                  label="Timezone"
-                  htmlFor="task-tz"
-                  error={shown.timezone ?? (!tzValid ? "Unknown timezone." : null)}
-                >
-                  <input
-                    id="task-tz"
-                    aria-label="Timezone"
-                    aria-invalid={!tzValid}
-                    value={timezone}
-                    onChange={(e) => setTimezone(e.target.value)}
-                    placeholder="Europe/Athens"
-                    spellCheck={false}
-                    className={fieldClass}
-                  />
-                </Field>
-              </div>
-            </div>
-          ) : (
-            <Field label="Run at" htmlFor="task-run-at" error={shown.runAt}>
-              <input
-                id="task-run-at"
-                type="datetime-local"
-                aria-label="Run at"
-                aria-invalid={Boolean(shown.runAt)}
-                min={minRunAt}
-                value={runAtLocal}
-                onChange={(e) => setRunAtLocal(e.target.value)}
-                className={cn(fieldClass, "sm:w-64")}
-              />
-            </Field>
-          )}
-
-          {/* Live preview. */}
-          <SchedulePreview preview={preview} now={now} />
-        </Section>
-
-        <Section step={3} title="Where it runs" description="Where each run's answer lands.">
-          <div className="space-y-1.5">
-            <Segmented
-              ariaLabel="Where results go"
-              value={targetMode}
-              options={TARGET_MODES.map((m) => ({ id: m.id, label: m.label, icon: m.icon }))}
-              onChange={setTargetMode}
-            />
-            {targetHint ? <p className="text-xs text-muted-foreground">{targetHint}</p> : null}
-          </div>
-        </Section>
-
-        <Section
-          step={4}
-          title="When it asks"
-          description="Nobody is watching a scheduled run: a tool call that asks first pauses it until you answer."
-        >
-          <div
-            role="radiogroup"
-            aria-label="Approval mode"
-            aria-invalid={Boolean(shown.approval)}
-            tabIndex={-1}
-            className="grid gap-2 focus-visible:outline-none sm:grid-cols-2"
-          >
-            {APPROVAL_MODES.map((mode) => {
-              const selected = approvalMode === mode;
-              return (
-                <button
-                  key={mode}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  onClick={() => setApprovalMode(mode)}
-                  className={cn(
-                    "rounded-xl border px-3.5 py-2.5 text-left transition-colors focus-ring",
-                    selected
-                      ? "border-primary/60 bg-primary/[0.06]"
-                      : "border-border/70 supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))]",
-                  )}
-                >
-                  <span className="block text-sm font-medium text-foreground">{APPROVAL_MODE_LABELS[mode]}</span>
-                  <span className="mt-0.5 block text-xs text-muted-foreground">{APPROVAL_MODE_HINTS[mode]}</span>
-                </button>
-              );
-            })}
-          </div>
-          {shown.approval ? <p className="text-xs text-destructive">{shown.approval}</p> : null}
-        </Section>
+        <Step step={4} title="Approvals" state={approvalState}>
+          <ApprovalRadioList
+            value={approvalMode}
+            onChange={setApprovalMode}
+            invalid={Boolean(shown.approval)}
+          />
+          {shown.approval ? (
+            <p className="flex items-center gap-1 text-xs text-destructive" role="alert">
+              <CircleAlert className="h-3 w-3 flex-shrink-0" aria-hidden />
+              {shown.approval}
+            </p>
+          ) : null}
+        </Step>
       </div>
 
       {/* Sticky footer. */}
-      <div className="flex-shrink-0 border-t border-border/60 bg-card/95 px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:px-6">
+      <div className="flex-shrink-0 border-t border-border bg-background px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
         {submitError ? (
           <p
-            className="mb-3 flex items-start gap-2 rounded-xl bg-destructive/[0.08] px-3 py-2 text-xs text-destructive"
+            className="mb-3 flex items-start gap-2 rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive"
             role="alert"
           >
             <CircleAlert className="mt-px h-3.5 w-3.5 flex-shrink-0" aria-hidden />
             {submitError}
           </p>
         ) : null}
-        <div className="flex items-center justify-end gap-2">
+        <div className="flex items-center justify-end gap-2.5">
           <button
             type="button"
             onClick={onCancel}
             disabled={submitting}
-            className="h-10 rounded-full px-4 text-sm font-medium text-muted-foreground transition-colors focus-ring disabled:opacity-50 supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))] supports-[hover:hover]:hover:text-foreground [@media(pointer:coarse)]:min-h-11"
+            className={cn(
+              GHOST_BUTTON,
+              "h-10 px-4 text-sm max-sm:flex-1 max-sm:border max-sm:border-border",
+            )}
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={submitting}
-            className="inline-flex items-center gap-2 rounded-full bg-primary h-10 px-4 text-sm font-semibold text-primary-foreground shadow-[0_8px_20px_-10px_hsl(var(--primary)/0.9)] transition-[background-color,transform,box-shadow] hover:bg-primary/90 active:scale-[0.98] focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-60 [@media(pointer:coarse)]:min-h-11"
+            className={cn(PRIMARY_BUTTON, "h-10 max-sm:flex-[2]")}
           >
-            {submitting ? (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-            ) : (
-              <Sparkles className="h-4 w-4" aria-hidden />
-            )}
-            {submitLabel ?? "Create task"}
+            {submitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
+            {submitLabel ?? "Create schedule"}
           </button>
         </div>
       </div>

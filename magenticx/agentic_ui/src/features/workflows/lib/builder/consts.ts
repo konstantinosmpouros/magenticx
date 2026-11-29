@@ -16,6 +16,13 @@ export const INPUT =
 export const INPUT_SM =
   "w-full min-w-0 rounded-lg border border-border/70 bg-background/70 px-2.5 py-1.5 text-[13px] text-foreground transition-[border-color,box-shadow] placeholder:text-muted-foreground/70 hover:border-border focus-visible:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 aria-[invalid=true]:border-destructive/60";
 
+/**
+ * The builder's look for a NumberField (shared/ui/number-field): the frame of
+ * `INPUT` (its border, fill, hover and primary focus), on the field's wrapper.
+ */
+export const NUMBER_FIELD =
+  "border-border/70 bg-background/70 shadow-[inset_0_1px_0_hsl(var(--foreground)/0.02)] supports-[hover:hover]:hover:border-border focus-within:border-primary/50 focus-within:ring-primary/25 has-[input[aria-invalid=true]]:border-destructive/60";
+
 export const SMALL_BUTTON =
   "inline-flex items-center gap-1.5 rounded-lg border border-border/70 bg-background/70 px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring disabled:cursor-not-allowed disabled:opacity-50 [@media(pointer:coarse)]:min-h-11";
 

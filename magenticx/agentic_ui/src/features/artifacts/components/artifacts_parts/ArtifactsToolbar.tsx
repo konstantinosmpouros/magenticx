@@ -1,17 +1,34 @@
-import { useEffect, useRef } from "react";
-import { LayoutGrid, List, Search, X } from "lucide-react";
+/**
+ * The Artifacts page's search and filters — one bar pinned to the top of the
+ * page while the files scroll under it.
+ *
+ * - Search: "/" focuses it from anywhere on the page (the hint shows on a
+ *   pointer device); Escape clears it, then leaves it.
+ * - From `md` up: the origin as a segmented control (All / Attached / Made by
+ *   agent) and a Type menu.
+ * - Below `md`: a Filter button instead, with a count of the filters in use,
+ *   that opens the bottom sheet (ArtifactsFilterSheet).
+ */
+import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { ChevronDown, Search, SlidersHorizontal, X } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/shared/ui/dropdown-menu";
+import { ArtifactsFilterSheet } from "@/features/artifacts/components/artifacts_parts/ArtifactsFilterSheet";
+import { SegmentedToggle } from "@/features/artifacts/components/artifacts_parts/SegmentedToggle";
+import {
   KIND_FILTERS,
   TYPE_FILTERS,
-  typeAccent,
   type KindFilter,
   type TypeFilter,
 } from "@/features/artifacts/lib/fileFilters";
-import type { ArtifactsView } from "@/features/artifacts/hooks/useArtifactsView";
-import { SelectedIndicator } from "@/shared/ui/selected-indicator";
-
 
 /** Typing in a field (or an editor) keeps "/" for itself. */
 function isTypingTarget(target: EventTarget | null): boolean {
@@ -19,24 +36,9 @@ function isTypingTarget(target: EventTarget | null): boolean {
   return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
 }
 
-/**
- * The Artifacts page's search, filters and layout switch — one bar that stays
- * pinned to the top of the page while the files scroll under it (frosted, so
- * the files stay faintly visible through it).
- *
- * - Search: "/" focuses it from anywhere on the page; Escape clears it, then
- *   leaves it.
- * - Kind (All / Inputs / Outputs) and type chips: toggle buttons
- *   (`aria-pressed`) whose selection is a pill that appears in place on the chosen one
- *   (SelectedIndicator). Each type chip carries its family's
- *   colour, the same as the cards. The chips scroll sideways on a phone
- *   instead of wrapping into a wall.
- * - Grid / List.
- *
- * Custom rather than the shared `Segmented`: that one is a radiogroup that
- * fills its row; these are toggle buttons sized to their labels, three groups
- * in one bar.
- */
+const CONTROL =
+  "h-10 rounded-xl border border-border bg-background text-foreground transition-[background-color,border-color] duration-150 [@media(pointer:coarse)]:h-11";
+
 export function ArtifactsToolbar({
   query,
   onQueryChange,
@@ -44,8 +46,8 @@ export function ArtifactsToolbar({
   onKindChange,
   type,
   onTypeChange,
-  view,
-  onViewChange,
+  onResetFilters,
+  resultLabel,
 }: {
   query: string;
   onQueryChange: (query: string) => void;
@@ -53,10 +55,16 @@ export function ArtifactsToolbar({
   onKindChange: (kind: KindFilter) => void;
   type: TypeFilter;
   onTypeChange: (type: TypeFilter) => void;
-  view: ArtifactsView;
-  onViewChange: (view: ArtifactsView) => void;
+  /** Origin and type back to All (the search stays). */
+  onResetFilters: () => void;
+  /** The phone sheet's "Show N files". */
+  resultLabel: string;
 }) {
+  const reduceMotion = useReducedMotion();
   const searchRef = useRef<HTMLInputElement | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const activeFilters = (kind !== "all" ? 1 : 0) + (type !== "all" ? 1 : 0);
+  const typeLabel = type === "all" ? "Type" : TYPE_FILTERS.find((option) => option.id === type)?.label ?? "Type";
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -70,151 +78,137 @@ export function ArtifactsToolbar({
   }, []);
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        {/* 44px tall where the other pages' toolbars are 36: it is 44 on phones today, and stays. */}
-        <div className="group/search relative min-w-[12rem] flex-1">
-          <Search
-            size={15}
-            aria-hidden
-            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors group-focus-within/search:text-primary"
-          />
-          <label htmlFor="artifacts-search" className="sr-only">
-            Search files by name
-          </label>
-          <input
-            ref={searchRef}
-            id="artifacts-search"
-            type="search"
-            value={query}
-            onChange={(e) => onQueryChange(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key !== "Escape") return;
-              // Clear first, leave second — and never let Escape reach the
-              // page's own handlers (closing a panel) while it has work here.
-              e.stopPropagation();
-              if (query) onQueryChange("");
-              else e.currentTarget.blur();
-            }}
-            placeholder="Search by file name…"
-            maxLength={200}
-            className="h-11 w-full rounded-xl border border-border/60 bg-card/70 pl-10 pr-12 text-sm text-foreground shadow-[0_1px_0_hsl(var(--foreground)/0.03)] transition-[border-color,box-shadow] placeholder:text-muted-foreground focus-visible:border-primary/40 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/10 [&::-webkit-search-cancel-button]:hidden"
-          />
-          {query ? (
-            <button
-              type="button"
-              onClick={() => {
-                onQueryChange("");
-                searchRef.current?.focus();
-              }}
-              aria-label="Clear search"
-              className="absolute right-1.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring after:absolute after:-inset-1.5 after:content-['']"
-            >
-              <X size={14} aria-hidden />
-            </button>
-          ) : (
-            <kbd
-              aria-hidden
-              className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-md border border-border/70 bg-muted/50 px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground [@media(hover:hover)]:inline-block"
-            >
-              /
-            </kbd>
+    <div className="flex items-center gap-2 md:flex-wrap md:gap-2.5">
+      <div className="group/search relative min-w-0 flex-1 md:min-w-[14rem]">
+        <Search
+          size={16}
+          aria-hidden
+          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors group-focus-within/search:text-primary"
+        />
+        <label htmlFor="artifacts-search" className="sr-only">
+          Search files
+        </label>
+        <input
+          ref={searchRef}
+          id="artifacts-search"
+          type="search"
+          value={query}
+          onChange={(e) => onQueryChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== "Escape") return;
+            // Clear first, leave second — and never let Escape reach the
+            // page's own handlers (closing a panel) while it has work here.
+            e.stopPropagation();
+            if (query) onQueryChange("");
+            else e.currentTarget.blur();
+          }}
+          placeholder="Search files"
+          maxLength={200}
+          className={cn(
+            CONTROL,
+            "w-full pl-9 pr-11 text-[15px] placeholder:text-muted-foreground focus-visible:border-primary/55 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-primary/15 md:text-sm [&::-webkit-search-cancel-button]:hidden",
           )}
-        </div>
-
-        <div role="group" aria-label="Show" className="inline-flex items-center gap-0.5 rounded-xl bg-muted/50 p-1 ring-1 ring-inset ring-border/40">
-          {KIND_FILTERS.map((option) => {
-            const active = kind === option.id;
-            const Icon = option.icon;
-            return (
-              <button
-                key={option.id}
-                type="button"
-                onClick={() => onKindChange(option.id)}
-                aria-pressed={active}
-                className={cn(
-                  "relative inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium transition-colors active:scale-[0.97] [@media(pointer:coarse)]:min-h-11",
-                  "focus-ring",
-                  active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {active ? (
-                  <SelectedIndicator className="absolute inset-0 rounded-lg bg-background shadow-sm ring-1 ring-border/50" />
-                ) : null}
-                {/* 14px sits with the 13px label; the bare Grid / List icons need 16px to match. */}
-                <Icon size={14} aria-hidden className={cn("relative", active && option.id === "output" && "text-primary")} />
-                <span className="relative">{option.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div role="group" aria-label="Layout" className="inline-flex items-center gap-0.5 rounded-xl bg-muted/50 p-1 ring-1 ring-inset ring-border/40">
-          {(
-            [
-              { id: "grid", label: "Grid view", icon: LayoutGrid },
-              { id: "list", label: "List view", icon: List },
-            ] as const
-          ).map((option) => {
-            const active = view === option.id;
-            const Icon = option.icon;
-            return (
-              <button
-                key={option.id}
-                type="button"
-                onClick={() => onViewChange(option.id)}
-                aria-pressed={active}
-                aria-label={option.label}
-                title={option.label}
-                className={cn(
-                  "relative grid h-9 w-9 place-items-center rounded-lg transition-colors active:scale-[0.95] [@media(pointer:coarse)]:size-11",
-                  "focus-ring",
-                  active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {active ? (
-                  <SelectedIndicator className="absolute inset-0 rounded-lg bg-background shadow-sm ring-1 ring-border/50" />
-                ) : null}
-                <Icon size={16} aria-hidden className="relative" />
-              </button>
-            );
-          })}
-        </div>
+        />
+        {query ? (
+          <button
+            type="button"
+            onClick={() => {
+              onQueryChange("");
+              searchRef.current?.focus();
+            }}
+            aria-label="Clear search"
+            className="absolute right-1 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring after:absolute after:-inset-1.5 after:content-['']"
+          >
+            <X size={14} aria-hidden />
+          </button>
+        ) : (
+          <kbd
+            aria-hidden
+            className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-[5px] border border-border px-1.5 py-px font-mono text-[11px] text-muted-foreground [@media(hover:hover)]:inline-block"
+          >
+            /
+          </kbd>
+        )}
       </div>
 
-      {/* Bleeds to the screen edge on a phone so the row reads as scrollable. */}
-      <div
-        role="group"
-        aria-label="File type"
-        className="scrollbar-none -mx-4 flex gap-1.5 overflow-x-auto px-4 pb-0.5 sm:mx-0 sm:flex-wrap sm:px-0"
+      <SegmentedToggle
+        ariaLabel="Origin"
+        options={KIND_FILTERS}
+        value={kind}
+        onChange={onKindChange}
+        className="max-md:hidden"
+      />
+
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            className={cn(
+            CONTROL,
+            "group/type inline-flex flex-shrink-0 items-center gap-1.5 px-3.5 text-[13.5px] font-medium hover:bg-[hsl(var(--hover-surface))] focus-ring data-[state=open]:bg-[hsl(var(--hover-surface))] max-md:hidden",
+          )}
+          >
+            {typeLabel}
+            <ChevronDown
+              size={14}
+              aria-hidden
+              className="text-muted-foreground transition-transform duration-200 group-data-[state=open]/type:rotate-180 motion-reduce:transition-none"
+            />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-[12rem]">
+          <DropdownMenuRadioGroup value={type} onValueChange={(value) => onTypeChange(value as TypeFilter)}>
+            {TYPE_FILTERS.map((option) => (
+              <DropdownMenuRadioItem
+                key={option.id}
+                value={option.id}
+                className="py-2 [@media(pointer:coarse)]:min-h-11"
+              >
+                {option.label}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      <button
+        type="button"
+        onClick={() => setSheetOpen(true)}
+        aria-label={activeFilters ? `Filter, ${activeFilters} active` : "Filter"}
+        className={cn(
+            CONTROL,
+            "relative inline-flex h-11 flex-shrink-0 items-center gap-1.5 px-3.5 text-sm font-medium active:bg-[hsl(var(--hover-surface))] focus-ring md:hidden",
+          )}
       >
-        {TYPE_FILTERS.map((option) => {
-          const active = type === option.id;
-          return (
-            <button
-              key={option.id}
-              type="button"
-              onClick={() => onTypeChange(option.id)}
-              aria-pressed={active}
-              className={cn(
-                "relative inline-flex h-8 flex-shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors active:scale-[0.97] [@media(pointer:coarse)]:min-h-11",
-                "focus-ring",
-                active
-                  ? "text-primary"
-                  : "bg-muted/40 text-muted-foreground hover:bg-muted/70 hover:text-foreground",
-              )}
+        <SlidersHorizontal size={16} aria-hidden />
+        Filter
+        <AnimatePresence>
+          {activeFilters ? (
+            <motion.span
+              key="count"
+              aria-hidden
+              initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.6 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.6, transition: { duration: 0.12 } }}
+              transition={{ duration: 0.2, ease: "easeOut" }}
+              className="absolute -right-1.5 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-primary px-1 text-[11px] font-semibold text-primary-foreground"
             >
-              {active ? (
-                <SelectedIndicator className="absolute inset-0 rounded-full bg-primary/10 ring-1 ring-inset ring-primary/25" />
-              ) : null}
-              {option.id === "all" ? null : (
-                <span aria-hidden className={cn("relative h-1.5 w-1.5 rounded-full", typeAccent(option.id).dot)} />
-              )}
-              <span className="relative">{option.label}</span>
-            </button>
-          );
-        })}
-      </div>
+              {activeFilters}
+            </motion.span>
+          ) : null}
+        </AnimatePresence>
+      </button>
+
+      <ArtifactsFilterSheet
+        open={sheetOpen}
+        onOpenChange={setSheetOpen}
+        kind={kind}
+        onKindChange={onKindChange}
+        type={type}
+        onTypeChange={onTypeChange}
+        onReset={onResetFilters}
+        resultLabel={resultLabel}
+      />
     </div>
   );
 }

@@ -21,18 +21,21 @@ What stayed here is the part that was never about storage:
   newlines, leaving every other YAML indicator free to change how the block
   parses. That mattered little when a human typed both values; it matters more
   now that ``create_skill`` lets an agent supply them.
-* **The catalogue's two front doors** (plan 30): the search over the remote
-  skills, and the Add of one — whose download and verification
-  live in :mod:`harness.skill_registry.remote.fetch`, so this module only decides
-  *whether* a skill may be added, never *how* its bytes are checked.
+* **The catalogue's front doors** (plan 30): the search over the remote
+  skills, the read-only preview of one before it is added, and the Add of one
+  — whose download and verification live in
+  :mod:`harness.skill_registry.remote.fetch`, so this module only decides
+  *whether* a skill may be shown or added, never *how* its bytes are checked.
 """
 from __future__ import annotations
 
+import asyncio
 import base64
 import binascii
 from datetime import datetime, timezone
+from functools import partial
 from pathlib import PurePosixPath
-from typing import Any
+from typing import Any, Iterable
 
 import yaml
 
@@ -48,6 +51,8 @@ from harness.skill_registry.remote import (
     upstream_url,
 )
 from harness.skill_registry.remote.client import RemoteSkillClient
+from harness.skill_registry.remote.fetch import RemoteFiles
+from harness.skill_registry.remote.sources import RemoteSource
 from harness.skill_registry.store import (
     POOL_TYPE_CUSTOM,
     POOL_TYPE_GLOBAL,
@@ -59,6 +64,7 @@ from harness.skill_registry.store import (
 from schema import (
     CatalogueSearchPage,
     CatalogueSkill,
+    CatalogueSkillDetail,
     CustomSkillCreate,
     RemoteProvenance,
     RemoteSourceStatus,
@@ -499,6 +505,163 @@ async def search_catalogue(
     )
 
 
+# The catalogue preview's limits — the platform skill detail's, so the two
+# read-only viewers promise the same bounds. A text file over the per-file
+# limit, a binary, and anything past the file or content cap is listed by path
+# and size only.
+_PREVIEW_INLINE_FILE_BYTES = 256 * 1024
+_PREVIEW_MAX_FILES = 500
+_PREVIEW_MAX_CONTENT_BYTES = 2 * 1024 * 1024
+
+#: Previews downloading right now, keyed by the copy they will write. Opening
+#: one row from two tabs (or two users opening the same skill) shares one
+#: download instead of fetching the skill twice. Per process; a second replica
+#: may fetch once more, which the copy's ``ON CONFLICT DO NOTHING`` absorbs.
+_PREVIEW_DOWNLOADS: dict[tuple[str, str, str], "asyncio.Task[RemoteFiles]"] = {}
+
+
+def _preview_files(items: Iterable[dict[str, Any]]) -> list[SkillFile]:
+    """The viewer's file list from ``{path, encoding, size, content}`` items.
+
+    Sorted by path and capped: at most :data:`_PREVIEW_MAX_FILES` entries and
+    :data:`_PREVIEW_MAX_CONTENT_BYTES` of text in all. A UTF-8 file within both
+    limits carries its text; anything else carries its path and size with no
+    content and ``base64`` as its encoding — the "bytes not shipped" placeholder.
+    """
+    files: list[SkillFile] = []
+    budget = _PREVIEW_MAX_CONTENT_BYTES
+    for item in sorted(items, key=lambda it: it["path"])[:_PREVIEW_MAX_FILES]:
+        size = int(item["size"])
+        text = item.get("content")
+        inline = (
+            item["encoding"] == "utf-8"
+            and text is not None
+            and size <= _PREVIEW_INLINE_FILE_BYTES
+            and size <= budget
+        )
+        if not inline:
+            files.append(SkillFile(path=item["path"], content="", encoding="base64", size=size))
+            continue
+        budget -= size
+        files.append(SkillFile(path=item["path"], content=text, encoding="utf-8", size=size))
+    return files
+
+
+def _preview_items_from_download(files: RemoteFiles) -> list[dict[str, Any]]:
+    """A fresh download in the shape :meth:`SkillStore.read_remote_copy_preview` returns."""
+    items: list[dict[str, Any]] = []
+    for path, (content, encoding, _digest) in files.items():
+        if encoding == "base64":
+            # Sized from the encoding, like the store does it: no decode.
+            size = (len(content) // 4) * 3 - (len(content) - len(content.rstrip("=")))
+            items.append({"path": path, "encoding": encoding, "size": size, "content": None})
+        else:
+            items.append({
+                "path": path, "encoding": encoding,
+                "size": len(content.encode("utf-8")), "content": content,
+            })
+    return items
+
+
+async def _download_preview_copy(
+    store: SkillStore, source: RemoteSource, entry: dict[str, Any]
+) -> RemoteFiles:
+    """Fetch and verify one skill exactly as an Add does, then keep the copy.
+
+    The copy is what the Add would store (pinned commit, every file checked
+    against the manifest or the publisher's digest, the same caps), so keeping
+    it makes a second open a database read and a later Add a single row.
+    """
+    async with RemoteSkillClient() as client:
+        files = await fetch_remote_copy(store, client, source, entry)
+    await store.put_remote_copy(source.source_id, entry["skill_id"], entry["content_ref"], files)
+    return files
+
+
+def _forget_preview_download(key: tuple[str, str, str], task: "asyncio.Task[RemoteFiles]") -> None:
+    """Drop a finished download from the in-flight map.
+
+    Reading the exception marks it retrieved: when every waiter has gone (a
+    closed tab), the failure was still handled, not "never retrieved".
+    """
+    _PREVIEW_DOWNLOADS.pop(key, None)
+    if not task.cancelled():
+        task.exception()
+
+
+async def _shared_preview_download(
+    store: SkillStore, source: RemoteSource, entry: dict[str, Any]
+) -> RemoteFiles:
+    """One download per copy, however many requests open the skill at once.
+
+    The download runs as its own task and each request awaits it shielded, so a
+    request that goes away does not cancel the download the others wait on —
+    and the copy still lands for the next open.
+    """
+    key = (source.source_id, entry["skill_id"], entry["content_ref"])
+    task = _PREVIEW_DOWNLOADS.get(key)
+    if task is None:
+        task = asyncio.create_task(_download_preview_copy(store, source, entry))
+        _PREVIEW_DOWNLOADS[key] = task
+        task.add_done_callback(partial(_forget_preview_download, key))
+    return await asyncio.shield(task)
+
+
+async def get_catalogue_skill_detail(source_id: str, skill_id: str) -> CatalogueSkillDetail:
+    """One catalogue skill with its ``SKILL.md`` and file tree, before any Add.
+
+    The same gates as an Add decide whether it can be shown: the source must be
+    on the allowlist and the row must exist, have passed every gate and not be
+    withdrawn — one 404 for all of them, so the refusal reason is not an
+    oracle. The files come from the shared copy at the catalogue's content ref:
+    read from ``remote_skill_files`` when someone has already added or opened
+    it, otherwise downloaded and verified exactly as an Add would and then kept.
+    Nothing is added to any pool, and nothing is ever run.
+
+    Raises ``FileNotFoundError`` (→ 404), ``RemoteSkillRefused`` (→ 422) when
+    the download fails a check, ``RemoteSkillUnavailable`` (→ 502) when the
+    source cannot be read, and :class:`RemoteSkillsDisabled` (→ 503).
+    """
+    if not settings.remote_skills.enabled:
+        raise RemoteSkillsDisabled("Remote skill sources are not enabled.")
+    source = get_source(source_id)
+    if source is None:
+        raise FileNotFoundError(f"Unknown skill source: {source_id!r}")
+
+    store = _store()
+    entry = await store.get_catalogue_entry(source_id, skill_id)
+    if entry is None or entry.get("refusal") or entry.get("withdrawn_at"):
+        raise FileNotFoundError(f"Unknown remote skill: {source_id}/{skill_id}")
+
+    content_ref = entry["content_ref"]
+    downloaded = False
+    if await store.has_remote_copy(source_id, skill_id, content_ref):
+        items = await store.read_remote_copy_preview(
+            source_id, skill_id, content_ref,
+            inline_limit=_PREVIEW_INLINE_FILE_BYTES, max_files=_PREVIEW_MAX_FILES,
+        )
+    else:
+        items = _preview_items_from_download(await _shared_preview_download(store, source, entry))
+        downloaded = True
+
+    files = _preview_files(items)
+    skill_md = next((f.content for f in files if f.path == SKILL_ENTRY_FILE), "")
+    logger.info(
+        "skill_catalogue_detail_served",
+        "Served a catalogue skill preview",
+        source_id=source_id,
+        skill_name=skill_id,
+        source_commit=(entry.get("source_ref") or "")[:12],
+        downloaded=downloaded,
+        file_count=len(files),
+    )
+    return CatalogueSkillDetail(
+        **_as_catalogue_skill(entry).model_dump(),
+        content=skill_md,
+        files=files,
+    )
+
+
 async def list_remote_sources() -> list[RemoteSourceStatus]:
     """Every allowlisted source with its last sync outcome — the ops view."""
     states = {state["source_id"]: state for state in await _store().list_source_states()}
@@ -551,6 +714,7 @@ __all__ = [
     "add_custom_to_user",
     "add_remote_to_user",
     "assign_user_skill_to_agent",
+    "get_catalogue_skill_detail",
     "get_user_skill_detail",
     "list_user_agent_skills",
     "list_user_skill_names",

@@ -57,6 +57,7 @@ export { getTools, getAgentModels, getBuiltinTools, getSuggestions } from "./cat
 
 export {
   searchCatalogue,
+  getCatalogueSkillDetail,
   getPlatformSkills,
   getPlatformSkillDetail,
   getUserAgentSkills,

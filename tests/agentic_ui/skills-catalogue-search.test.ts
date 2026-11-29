@@ -8,13 +8,12 @@ import { CatalogueSearchPageSchema } from "@/shared/lib/schemas";
 
 /**
  * The Skills tab's catalogue is a server-side search (plan 30): there is no list
- * to download, so every query is a request. Three properties keep that cheap
+ * to download, so every query is a request. Two properties keep that cheap
  * and correct, and each fails silently when broken:
  *
  * - keystrokes are debounced — typing "postgres" is one request, not eight;
  * - a newer query aborts the one in flight, so a slow response for "pos" can
- *   never overwrite the results for "postgres";
- * - the empty-query total is remembered as the catalogue size for the hub row.
+ *   never overwrite the results for "postgres".
  */
 
 const { api } = vi.hoisted(() => ({ api: { searchCatalogue: vi.fn() } }));
@@ -93,22 +92,6 @@ describe("useCatalogueSearch", () => {
       await Promise.resolve();
     });
     expect(result.current.results.map((r) => r.skillId)).toEqual(["postgres-patterns"]);
-  });
-
-  it("remembers the empty-query total as the catalogue size", async () => {
-    api.searchCatalogue
-      .mockResolvedValueOnce(page(["a", "b"], 970))
-      .mockResolvedValueOnce(page(["react-performance"], 3));
-    const { rerender, result } = renderHook(({ q }) => useCatalogueSearch(q, 6), {
-      initialProps: { q: "" },
-    });
-    await flush();
-    expect(result.current.catalogueSize).toBe(970);
-
-    rerender({ q: "react" });
-    await flush();
-    expect(result.current.total).toBe(3);
-    expect(result.current.catalogueSize).toBe(970);      // unchanged by a query
   });
 
   it("surfaces a failure inline and retries on demand", async () => {

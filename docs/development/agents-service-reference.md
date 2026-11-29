@@ -129,7 +129,7 @@ magenticx/agents/
 │   │   └── agent_md_template.py  AGENTS_MD_TEMPLATE seed string
 │   └── skill_registry/
 │       ├── store.py                 SkillStore — pool, files, catalogue tables in agent_runtime
-│       ├── user_registry.py         Pool CRUD + validation, catalogue search, remote Add
+│       ├── user_registry.py         Pool CRUD + validation, catalogue search + preview, remote Add
 │       └── remote/                  Plan 30 — the remote skill catalogue
 │           ├── sources.py           Allowlist (in code) + every gate a skill must pass
 │           ├── client.py            The only outbound HTTP path: host check per redirect hop, byte caps
@@ -157,7 +157,7 @@ magenticx/agents/
 │   ├── document_export.py      export a canvas document (docx / pdf / md) and render an Office file as a PDF (plan 44 4.5)
 │   ├── conversation_sources.py GET sources, POST sources (insert), POST sources/copy (fork), DELETE sources (plan 42)
 │   ├── memories.py             GET/GET/DELETE memories
-│   ├── skills.py               11 skill endpoints (catalogue search, sources, user pool, remote Add, per-agent enablement)
+│   ├── skills.py               13 skill endpoints (catalogue search + preview, sources, platform skills, user pool, remote Add, per-agent enablement)
 │   ├── user_agents.py          the agent builder: custom-agent CRUD, validate, import/render/export, version history
 │   └── voice.py                POST /dictate/transcribe, /speech/read-aloud, /realtime/session
 ├── langgraph_agents/
@@ -289,9 +289,10 @@ Every endpoint below carries `dependencies=[Depends(require_internal_caller)]` (
 | 11 | GET | `/agents/{slug}/users/{uid}/memories/{name}` | memories | — | `MemoryDetail` | 200 |
 | 12 | DELETE | `/agents/{slug}/users/{uid}/memories/{name}` | memories | — | — | 204 |
 | 13 | GET | `/skills/catalogue/search` | skills | `q`, `source`, `limit` ≤ 50, `offset` (query) | `CatalogueSearchPage` | 200 |
+| 13a | GET | `/skills/catalogue/{source_id}/{skill_id}` | skills | — | `CatalogueSkillDetail` — the search row plus `content` (the whole `SKILL.md`) and `files` (capped like the platform detail: text ≤ 256 KB inline, ≤ 500 files, ≤ 2 MB of text, binaries by path + size). Read-only, adds nothing: served from the shared copy at the catalogue's content ref, downloaded and verified exactly as an Add would on the first open and then kept (see [remote-skills § Inspect before Add](../flows/remote-skills.md#phase-35--inspect-before-add)) | 200 (404 unknown / refused / withdrawn / source off the allowlist; 422 bad id or failed verification; 502 source unreachable; 503 remote skills off) |
 | 14 | GET | `/skills/remote/sources` | skills | — | `List[RemoteSourceStatus]` | 200 |
 | 14a | GET | `/skills/platform` | skills | — | `List[PlatformSkill]` — the platform skills (plan 44): `name`, `description`, `licence`, `source_label`, `source_repo`, `source_commit`, `upstream_url`, `file_count`; `[]` when the tier is off (see [remote-skills § Platform skills](../flows/remote-skills.md#platform-skills)) | 200 |
-| 14b | GET | `/skills/platform/{skill_name}` | skills | — | `PlatformSkillDetail` — the row plus `content`, the whole `SKILL.md` | 200 (404 unknown / tier off; 422 name outside `[a-z0-9-]`) |
+| 14b | GET | `/skills/platform/{skill_name}` | skills | — | `PlatformSkillDetail` — the row plus `content`, the whole `SKILL.md`, and `files` (the shipped tree, capped; see remote-skills) | 200 (404 unknown / tier off; 422 name outside `[a-z0-9-]`) |
 | 15 | GET | `/users/{uid}/skills` | skills | — | `List[SkillManifestEntry]` | 200 |
 | 16 | GET | `/users/{uid}/skills/{skill_name}` | skills | — | `UserSkillDetail` | 200 |
 | 17a | GET | `/users/{uid}/export` | export | — | framed NDJSON stream (see [data-export](../flows/data-export.md)) | 200 |

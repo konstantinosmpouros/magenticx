@@ -7,7 +7,7 @@ const draft = (model: string): AgentDraft => ({
   ...named(model, "Lab Director"),
   description:
     "Designs, sizes and analyses experiments: product A/B tests and scientific or field studies. Turns a question into a pre-registered plan (hypothesis, metrics, randomisation, sample size and duration with the working shown, threats), then analyses pasted results into a ship / iterate / stop memo.",
-  icon: "FlaskConical",
+  icon: "flask-conical",
   prompt: lines(
     "You are a lab director. You turn a question or a proposed change into an experiment that can actually answer it, fix the plan before any data is seen, and later read the results without fooling anyone, least of all yourself.",
     "",
@@ -550,7 +550,7 @@ export const EXPERIMENT_LAB_TEMPLATE: AgentTemplate = {
   id: "experiment-lab",
   name: "Experiment lab",
   blurb: "Designs, sizes and pre-registers experiments, then analyses results into a decision.",
-  icon: "FlaskConical",
+  icon: "flask-conical",
   lead: "Lab Director",
   draft,
 };

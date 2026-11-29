@@ -292,16 +292,23 @@ describe("x-widget forms", () => {
       node("other", "set", { values: { total: "2", count: "3" } }),
     ]);
     const onChange = vi.fn();
-    const { container } = renderForm("set", { values: { count: "1" } }, workflow, onChange);
+    renderForm("set", { values: { count: "1" } }, workflow, onChange);
     expect(screen.getByText("Values")).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Add variable" })).toHaveLength(1);
     expect(screen.queryByText(/Declare variables/)).toBeNull();
-    const name = screen.getByLabelText("Entry 1 name") as HTMLInputElement;
+    const name = screen.getByRole("combobox", { name: "Entry 1 name" }) as HTMLInputElement;
     expect(name.tagName).toBe("INPUT");
-    // Suggestions: the other step's names not already used here.
-    const list = container.querySelector(`datalist#${name.getAttribute("list")}`);
-    expect([...(list?.querySelectorAll("option") ?? [])].map((option) => option.getAttribute("value"))).toEqual(["total"]);
+    // Suggestions: the other step's names not already used here, opened with ↓.
+    fireEvent.keyDown(name, { key: "ArrowDown" });
+    const list = screen.getByRole("listbox", { name: "Names for entry 1" });
+    expect(within(list).getAllByRole("option").map((option) => option.textContent)).toEqual(["total"]);
+    expect(name).toHaveAttribute("aria-expanded", "true");
+    // Enter takes the suggestion moved to.
+    fireEvent.keyDown(name, { key: "Enter" });
+    expect(onChange.mock.lastCall?.[0]).toEqual({ values: { total: "1" } });
+    // Any other name can still be typed, and Enter keeps it as typed.
     fireEvent.change(name, { target: { value: "tone" } });
+    fireEvent.keyDown(name, { key: "Enter" });
     expect(onChange.mock.lastCall?.[0]).toEqual({ values: { tone: "1" } });
   });
 
@@ -325,7 +332,7 @@ describe("x-widget forms", () => {
     expect(screen.getByText("These variables start the next run with this run's values.")).toBeInTheDocument();
     const list = screen.getByRole("list", { name: "Variables to keep" });
     const boxes = within(list).getAllByRole("checkbox");
-    expect(boxes.map((box) => (box as HTMLInputElement).checked)).toEqual([false, true, true]);
+    expect(boxes.map((box) => box.getAttribute("aria-checked"))).toEqual(["false", "true", "true"]);
     // A kept name no Set step writes is flagged, so it can be unticked.
     expect(within(list).getByText("No Set step writes it.")).toBeInTheDocument();
     fireEvent.click(within(list).getByRole("checkbox", { name: /tone/ }));

@@ -1,6 +1,6 @@
 # Remote Skills — the Skill Catalogue
 
-The skill catalogue a user searches in the Skills tab (Plugins → Skills) is a set of allowlisted public sources — NVIDIA, Anthropic, ECC, the sickn33 collection, and four publishers that serve a `/.well-known/agent-skills/index.json` — indexed once a day by the **agents** service into `agent_runtime`. The platform bundles no skills of its own any more (plan 30 deleted the 267 that used to ship in the image). The mental model is three separate moments: a **daily sync** that reads only metadata and keeps a searchable index; a **search** that is one full-text query against that index; and an **Add**, the only moment a skill's content is downloaded — pinned to one upstream commit, checked file by file against it, and stored once as a shared, immutable copy that every user who adds the same skill points at. The **dialogue_bridge** only forwards a search and an Add; only the agents service ever reaches a remote source.
+The skill catalogue a user searches in the Skills tab (Plugins → Skills) is a set of allowlisted public sources — NVIDIA, Anthropic, ECC, the sickn33 collection, and four publishers that serve a `/.well-known/agent-skills/index.json` — indexed once a day by the **agents** service into `agent_runtime`. The platform bundles no skills of its own any more (plan 30 deleted the 267 that used to ship in the image). The mental model is four separate moments: a **daily sync** that reads only metadata and keeps a searchable index; a **search** that is one full-text query against that index; an **inspect**, where a user opens a result to read its `SKILL.md` and files before deciding; and an **Add**. A skill's content is downloaded only on the first inspect or Add of it by anyone — pinned to one upstream commit, checked file by file against it, and stored once as a shared, immutable copy that every later inspect reads and every user who adds the same skill points at. The **dialogue_bridge** only forwards a search, an inspect and an Add; only the agents service ever reaches a remote source.
 
 ---
 
@@ -8,10 +8,10 @@ The skill catalogue a user searches in the Skills tab (Plugins → Skills) is a 
 
 ```mermaid
 flowchart LR
-    UI["agentic_ui<br/>Skills tab"] -->|"GET /v1/skills/catalogue<br/>POST …/remote/{src}/{skill}"| B["dialogue_bridge<br/>(forward only)"]
+    UI["agentic_ui<br/>Skills tab"] -->|"GET /v1/skills/catalogue<br/>GET …/catalogue/{src}/{skill}<br/>POST …/remote/{src}/{skill}"| B["dialogue_bridge<br/>(forward only)"]
     B -->|"internal, mTLS"| A["agents"]
-    A -->|"daily sync + Add"| GH["github.com · api.github.com<br/>raw.githubusercontent.com"]
-    A -->|"daily sync + Add"| WK["vercel.com · supabase.com<br/>developers.cloudflare.com · agentskills.io"]
+    A -->|"daily sync + first inspect / Add"| GH["github.com · api.github.com<br/>raw.githubusercontent.com"]
+    A -->|"daily sync + first inspect / Add"| WK["vercel.com · supabase.com<br/>developers.cloudflare.com · agentskills.io"]
     A --> DB[("agent_runtime<br/>skill_catalogue · remote_skill_manifest<br/>remote_skill_files · skill_pool")]
 ```
 
@@ -67,6 +67,40 @@ The UI debounces keystrokes (250 ms) and aborts a superseded request, so a slow 
 
 ---
 
+## Phase 3.5 — Inspect before Add
+
+A search result opens in place on the catalogue page (Plugins → Skills → Browse catalogue), the way one of your skills does: the description unfolds, and below it come the provenance (source, the version an Add would pin, licence, View source) and the file tree with the selected file beside it. **Opening adds nothing** — Add stays on the row.
+
+```mermaid
+sequenceDiagram
+    participant UI as agentic_ui
+    participant B as dialogue_bridge
+    participant A as agents
+    participant S as source
+    participant DB as agent_runtime
+
+    UI->>B: GET /v1/skills/catalogue/{src}/{skill} (session, first open only)
+    B->>A: GET /skills/catalogue/{src}/{skill} (one attempt, Add's timeout)
+    A->>DB: catalogue row — exists, no refusal, not withdrawn?
+    alt copy already stored at this content ref
+        A->>DB: paths, sizes, small text only (no blobs)
+    else nobody has added or opened it yet
+        A->>S: same verified download as an Add (one per copy, shared by concurrent opens)
+        A->>DB: keep the copy (remote_skill_files, no pool row)
+    end
+    A-->>B: 200 CatalogueSkillDetail
+    B-->>UI: 200 (validated, ≤ 500 files)
+```
+
+- **Same gates as an Add.** Unknown, refused, withdrawn and off-allowlist skills are one 404; `REMOTE_SKILLS_ENABLED=false` answers 503.
+- **Same download as an Add.** The files come from the shared copy at the catalogue row's content ref. When nobody holds it yet, `fetch_remote_copy` runs exactly as for an Add (manifest, pinned commit, blob SHA per file or the publisher's sha256, the caps, the `SKILL.md` check, 60 s wall clock), and the verified copy is written with `put_remote_copy` — no pool row. A copy that fails verification is never stored (422 with the reason); an unreachable source is a 502.
+- **Cached as the copy itself.** A second open, by anyone, is a database read, and a later Add finds the copy and is one pool row. Concurrent opens of one skill share one download (an in-process single-flight; a request that goes away does not cancel it).
+- **Capped like the platform detail.** UTF-8 text up to 256 KB per file inline, at most 500 files and 2 MB of text; a binary, a larger file or one past the cap is path and size only (empty `content`, `encoding` `base64`). The stored-copy read computes sizes in SQL and never selects a blob. Nothing is executed: a script is shown as text.
+- **Limits.** A session is all the bridge asks for (no user id in the path, no CSRF — it is a read), with its own per-session bucket of 30 a minute (`SKILL_CATALOGUE_DETAIL_RATE_LIMIT_*`), tighter than search because a first open can download.
+- **UI.** `useCatalogueSkillDetails` reads a result's detail on its first open and keeps it for the visit (two quick opens fetch once); a failure shows inline with a Retry.
+
+---
+
 ## Phase 4 — Add
 
 ```mermaid
@@ -108,7 +142,7 @@ Plan 44. Four skills ship **with the platform**, locally, never in Postgres: Ant
 | **Build** | `scripts/platform_skills.py` takes them from `anthropics/skills` at one commit and adapts them: a "Platform notes" block in each `SKILL.md` (`execute`, absolute `/platform_skills/<name>/scripts/…` paths, nothing installable, `view_image`, `present_artifact`), and text for tools the box lacks (markitdown, OCR, pdftk, ImageMagick) replaced. Each skill keeps its `LICENSE.txt` and gains a `CHANGES.md` (Apache-2.0 §4(b)). `SOURCE` records the repo, the commit, each skill's upstream content ref and a hash of the adapted tree; tests in both repos recompute that hash. |
 | **Sync** | A remote skill whose id or name is a platform skill is catalogued with the refusal `a platform skill`: never read, no manifest, not searchable, not addable (a 404 like any refusal). `reconcile_platform_skills` runs after every pass, so rows admitted before the platform shipped the skill are refused and their manifests dropped even when their source is "unchanged". |
 | **Update** | When the catalogue's upstream content ref of a platform skill differs from the one pinned in `SOURCE`, the sync logs `platform_skill_update_available` (skill, upstream commit, pinned commit). Nothing is written: the update is local, `python scripts/platform_skills.py update [<commit>]`, which rebuilds the folder and copies it to the sibling `sandbox` repo. Review the diff, run both repos' tests, release the sandbox first. |
-| **Show** | The Skills tab lists them on their own **Platform skills** page (first hub row, "N always on"), read-only: each card is badged *Platform · Always on* and shows the front-matter description, the source (`anthropics/skills`), the pinned commit (7 characters, linked upstream at that commit), the licence its `LICENSE.txt` carries and its file count; opening a card shows its whole `SKILL.md`. There is no remove, add or per-agent toggle, and each agent's Skills tab lists them as *Always on*. The data is two reads (below). |
+| **Show** | The Skills tab folds them at the foot of your skills list (**Built-in skills · N · always on**, closed by default), read-only: each row is marked *Always on* and shows the front-matter description; opening a row shows the source (`anthropics/skills`), the pinned commit (7 characters, linked upstream at that commit), the licence its `LICENSE.txt` carries, its file count and its file tree (the files on the left, the selected one on the right). There is no remove, add or per-agent toggle, and each agent's Skills tab lists them as *Always on*. The data is two reads (below). |
 | **Off** | `PLATFORM_SKILLS_ENABLED=false` drops the mount; the next pass clears the refused sources' `source_ref`, so the following pass re-admits their copies on their own merits. The Skills tab's Platform page then says they are switched off (the list is empty, never an error). |
 
 The two reads, same for every user (a session is all the bridge asks for; no user id in the path):
@@ -116,7 +150,7 @@ The two reads, same for every user (a session is all the bridge asks for; no use
 | Bridge (`/v1`) | Agents (internal) | Returns |
 | --- | --- | --- |
 | `GET /v1/skills/platform` | `GET /skills/platform` | `[PlatformSkill]` — `name`, `description`, `licence` (`Apache-2.0`, or `null` when the `LICENSE.txt` wording is not recognised), `source_label` (`owner/repo`), `source_repo`, `source_commit`, `upstream_url` (the skill's folder at that commit; GitHub https only), `file_count` (`__pycache__` excluded). `[]` when the tier is off. |
-| `GET /v1/skills/platform/{name}` | `GET /skills/platform/{name}` | `PlatformSkillDetail` — the row plus `content`, the whole `SKILL.md`. 404 for an unknown name or with the tier off; a name outside `[a-z0-9-]` is refused at both edges before any lookup. |
+| `GET /v1/skills/platform/{name}` | `GET /skills/platform/{name}` | `PlatformSkillDetail` — the row plus `content`, the whole `SKILL.md`, and `files`, every shipped file sorted by path (`SkillFile`: UTF-8 text up to 256 KB inline; a binary, larger or over-cap file by path and size only, empty `content`, `encoding` `base64`; at most 500 files and 2 MB of text; a file resolving outside the skill folder is never listed). 404 for an unknown name or with the tier off; a name outside `[a-z0-9-]` is refused at both edges before any lookup. |
 
 The agents service builds the rows once per process (`platform_listing.py`, an `lru_cache` keyed on the folder and its `SOURCE`), reusing the sync's own `check_skill_md` (a `SKILL.md` the agent would skip is not listed) and `detect_licence_text`. A name is looked up among the listed skills, never joined onto a path. The bridge forwards both reads uncached; an upstream 404 stays a 404, any other failure is a reviewed 502/503.
 
@@ -129,6 +163,7 @@ The agents service builds the rows once per process (`platform_listing.py`, an `
 - **One name per pool.** The pool's key is `(user_id, skill_name)` and the agent sees `/skills/<name>/`, so two sources publishing the same folder name cannot both be held — the second Add is a 409.
 - **Scripts are stored, never run.** Skills ship scripts (hundreds per large source). Nothing runs them on their own. With sandboxed execution on (plan 11 — on for Dennis), an agent can run one only through `execute`, inside the gVisor box and after the user approves it; skill scripts must never get any other path to run.
 - **Legacy `global` pool entries.** A pointer into the bundled catalogue an older image seeded onto the volume. Still read from `global/skills/<category>/<name>/` so nothing a user holds breaks silently; no code path creates one.
+- **Inspected copies are kept.** Opening a skill nobody holds stores its verified copy even if nobody ever adds it. That growth is bounded by the admitted catalogue (every skill is ≤ 8 MiB under the gates), and the per-session limit slows anyone walking it. Like a copy every holder removed, it is never pruned today.
 - **Licence strings are self-declared by publishers.** The gate filters on them; it does not certify them.
 
 ---
@@ -141,12 +176,12 @@ The agents service builds the rows once per process (`platform_listing.py`, an `
 | Outbound HTTP | [magenticx/agents/harness/skill_registry/remote/client.py](../../magenticx/agents/harness/skill_registry/remote/client.py) | redirect allowlist per hop, byte ceilings, `head_commit` via `info/refs` |
 | Daily sync | [magenticx/agents/harness/skill_registry/remote/sync.py](../../magenticx/agents/harness/skill_registry/remote/sync.py) | `sync_source`, `run_sync_pass`, `reconcile_platform_skills`, `run_remote_skill_sync_loop`, `content_ref_for` |
 | Platform skills | [magenticx/agents/harness/skill_registry/platform.py](../../magenticx/agents/harness/skill_registry/platform.py), `platform_skills/`, [scripts/platform_skills.py](../../scripts/platform_skills.py) | `PLATFORM_REFUSAL`, `platform_skills()`, `SOURCE`, the `update` command |
-| Platform skills, shown | [magenticx/agents/harness/skill_registry/platform_listing.py](../../magenticx/agents/harness/skill_registry/platform_listing.py), [magenticx/dialogue_bridge/engine/agents/skills.py](../../magenticx/dialogue_bridge/engine/agents/skills.py), [usePlatformSkills.ts](../../magenticx/agentic_ui/src/shared/hooks/usePlatformSkills.ts), [PlatformSkillsView.tsx](../../magenticx/agentic_ui/src/features/plugins/components/skills_parts/PlatformSkillsView.tsx), [AgentSkills.tsx](../../magenticx/agentic_ui/src/features/agents/components/detail/AgentSkills.tsx) | `list_platform_skills`, `get_platform_skill`, `list_platform_skills` / `get_platform_skill_detail` (bridge), the Platform page |
+| Platform skills, shown | [magenticx/agents/harness/skill_registry/platform_listing.py](../../magenticx/agents/harness/skill_registry/platform_listing.py), [magenticx/dialogue_bridge/engine/agents/skills.py](../../magenticx/dialogue_bridge/engine/agents/skills.py), [usePlatformSkills.ts](../../magenticx/agentic_ui/src/shared/hooks/usePlatformSkills.ts), [BuiltInSkills.tsx](../../magenticx/agentic_ui/src/features/plugins/components/skills_parts/BuiltInSkills.tsx), [AgentSkills.tsx](../../magenticx/agentic_ui/src/features/agents/components/detail/AgentSkills.tsx) | `list_platform_skills`, `get_platform_skill`, `list_platform_skills` / `get_platform_skill_detail` (bridge), the Built-in skills fold |
 | Add-time download | [magenticx/agents/harness/skill_registry/remote/fetch.py](../../magenticx/agents/harness/skill_registry/remote/fetch.py) | `fetch_remote_copy`, `unpack_archive`, `_gunzip_bounded` |
-| Tables, search SQL, remote reads | [magenticx/agents/harness/skill_registry/store.py](../../magenticx/agents/harness/skill_registry/store.py) | `_DDL`, `search_catalogue`, `apply_source_sync`, `add_remote`, `read_files` |
-| Add decision, provenance | [magenticx/agents/harness/skill_registry/user_registry.py](../../magenticx/agents/harness/skill_registry/user_registry.py) | `add_remote_to_user`, `search_catalogue`, `_provenance` |
-| Agents routes | [magenticx/agents/router/skills.py](../../magenticx/agents/router/skills.py) | `/skills/catalogue/search`, `/skills/remote/sources`, `/users/{uid}/skills/remote/…` |
+| Tables, search SQL, remote reads | [magenticx/agents/harness/skill_registry/store.py](../../magenticx/agents/harness/skill_registry/store.py) | `_DDL`, `search_catalogue`, `apply_source_sync`, `add_remote`, `put_remote_copy`, `read_remote_copy_preview`, `read_files` |
+| Add and inspect decisions, provenance | [magenticx/agents/harness/skill_registry/user_registry.py](../../magenticx/agents/harness/skill_registry/user_registry.py) | `add_remote_to_user`, `get_catalogue_skill_detail`, `_shared_preview_download`, `_preview_files`, `search_catalogue`, `_provenance` |
+| Agents routes | [magenticx/agents/router/skills.py](../../magenticx/agents/router/skills.py) | `/skills/catalogue/search`, `/skills/catalogue/{src}/{skill}`, `/skills/remote/sources`, `/users/{uid}/skills/remote/…` |
 | Settings | [magenticx/agents/core/settings.py](../../magenticx/agents/core/settings.py) | `RemoteSkillsSettings` |
-| Bridge forwarding | [magenticx/dialogue_bridge/engine/agents/skills.py](../../magenticx/dialogue_bridge/engine/agents/skills.py), [router/agents/skills.py](../../magenticx/dialogue_bridge/router/agents/skills.py) | `search_catalogue`, `add_remote_skill_to_user_pool` (never retried) |
-| Bridge rate limits | [magenticx/dialogue_bridge/core/security/rate_limit.py](../../magenticx/dialogue_bridge/core/security/rate_limit.py) | `skill_catalogue_search_rate_limit`, `skill_remote_add_rate_limit` |
-| UI search + Add | [magenticx/agentic_ui/src/features/plugins/hooks/useCatalogueSearch.ts](../../magenticx/agentic_ui/src/features/plugins/hooks/useCatalogueSearch.ts), [SkillsTab.tsx](../../magenticx/agentic_ui/src/features/plugins/components/SkillsTab.tsx), [SkillProvenance.tsx](../../magenticx/agentic_ui/src/features/plugins/components/skills_parts/SkillProvenance.tsx) | debounce + abort; provenance line; Add states |
+| Bridge forwarding | [magenticx/dialogue_bridge/engine/agents/skills.py](../../magenticx/dialogue_bridge/engine/agents/skills.py), [router/agents/skills.py](../../magenticx/dialogue_bridge/router/agents/skills.py) | `search_catalogue`, `get_catalogue_skill_detail` and `add_remote_skill_to_user_pool` (both never retried) |
+| Bridge rate limits | [magenticx/dialogue_bridge/core/security/rate_limit.py](../../magenticx/dialogue_bridge/core/security/rate_limit.py) | `skill_catalogue_search_rate_limit`, `skill_catalogue_detail_rate_limit`, `skill_remote_add_rate_limit` |
+| UI search, inspect + Add | [magenticx/agentic_ui/src/features/plugins/hooks/useCatalogueSearch.ts](../../magenticx/agentic_ui/src/features/plugins/hooks/useCatalogueSearch.ts), [useCatalogueSkillDetails.ts](../../magenticx/agentic_ui/src/features/plugins/hooks/useCatalogueSkillDetails.ts), [SkillCatalogue.tsx](../../magenticx/agentic_ui/src/features/plugins/components/skills_parts/SkillCatalogue.tsx), [CatalogueSkillRow.tsx](../../magenticx/agentic_ui/src/features/plugins/components/skills_parts/CatalogueSkillRow.tsx), [SkillsTab.tsx](../../magenticx/agentic_ui/src/features/plugins/components/SkillsTab.tsx), [SkillProvenance.tsx](../../magenticx/agentic_ui/src/features/plugins/components/skills_parts/SkillProvenance.tsx) | debounce + abort; lazy detail on first open; the openable row; provenance line; Add states |

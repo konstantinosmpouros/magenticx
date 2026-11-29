@@ -9,6 +9,28 @@
   .focus-ring {
     @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60;
   }
+
+  /* An invisible 44px touch target. On a coarse pointer an empty ::after,
+     centred on the control, takes the taps around it: at least 44×44px, or the
+     control's own size when that is bigger. The visible box keeps its mouse
+     size, so a phone shows the same density as the desktop.
+
+     The control must be positioned (`relative`, `absolute`, …). In a tight row,
+     narrow the area to the control plus the gap so neighbours touch instead of
+     overlapping: `[--touch-hit-w:34px]` (a 32px button with a 2px gap);
+     `--touch-hit-h` does the same vertically. In the components layer, so a
+     call site's own `after:*` utilities still win. */
+  @media (pointer: coarse) {
+    .touch-hit::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: max(100%, var(--touch-hit-w, 2.75rem));
+      height: max(100%, var(--touch-hit-h, 2.75rem));
+      transform: translate(-50%, -50%);
+    }
+  }
 }
 
 /* Text shimmer for the account-switch interstitial. The gradient is clipped to

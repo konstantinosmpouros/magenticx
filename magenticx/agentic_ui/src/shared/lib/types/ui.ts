@@ -46,3 +46,43 @@ export type ChatKeyboardShortcutsHook = (
  * composer, which made `features/voice` depend on `features/chat`.
  */
 export type DictationStatus = "idle" | "recording" | "review" | "submitting";
+
+/**
+ * A 24-hour clock time split into the two columns the time picker shows.
+ * The pickers' wire value stays the native input's `"HH:MM"` string; this is
+ * only its parsed form.
+ */
+export type TimeParts = { hour: number; minute: number };
+
+/**
+ * A `datetime-local` value (`"YYYY-MM-DDTHH:MM"`) split into the halves the
+ * date picker (`"YYYY-MM-DD"`) and the time picker (`"HH:MM"`) edit; either
+ * half is `""` when the value does not carry it.
+ */
+export type DateTimeParts = { date: string; time: string };
+
+/**
+ * A host surface's colours for the pickers' popovers (date, time,
+ * autocomplete), each an HSL channel triplet like the theme tokens
+ * ("0 0% 100%"). Omitted keys keep the app tokens (src/styles/pickers.css).
+ * Only a host that is not painted with the app's tokens needs one: the
+ * always-charcoal Share card.
+ */
+export type PickerSurface = {
+  /** The popover's background. */
+  bg: string;
+  /** Its text. */
+  fg: string;
+  /** Quiet text: weekday names, column labels, outside and disabled days. */
+  muted: string;
+  border: string;
+  /** The picked value's fill (the selected day) and the today ring. */
+  accent: string;
+  /** Text on the accent fill. */
+  accentFg: string;
+  hover: string;
+  /** The keyboard-active cell. */
+  hoverStrong: string;
+  /** The focus ring. */
+  ring: string;
+};

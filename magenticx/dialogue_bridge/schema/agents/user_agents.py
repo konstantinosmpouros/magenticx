@@ -2,6 +2,7 @@
 from typing import Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from schema.agents.icons import check_agent_icon, coerce_agent_icon
 from schema.base import UTCDateTime
 
 
@@ -27,6 +28,14 @@ class CustomAgentWrite(BaseModel):
 
     spec: dict = Field(default_factory=dict)
     files: list[AgentFile] = Field(default_factory=list)
+
+    @field_validator("spec")
+    @classmethod
+    def _icon_is_a_name(cls, spec: dict) -> dict:
+        """Reject an ``icon`` that is not a Lucide name — the user's own write."""
+        if "icon" in spec:
+            return {**spec, "icon": check_agent_icon(spec["icon"])}
+        return spec
 
 
 #: The trial composer is plain text; this only bounds a pasted wall of it.
@@ -127,6 +136,12 @@ class CustomAgentDetail(BaseModel):
     type: str = "deep agent"
     spec: dict = Field(default_factory=dict)
     files: list[AgentFile] = Field(default_factory=list)
+
+    @field_validator("icon", mode="before")
+    @classmethod
+    def _coerce_icon(cls, icon: object) -> str:
+        """A read: a stored icon that is not a name is served as ``"bot"``."""
+        return coerce_agent_icon(icon)
 
 
 class CustomAgentVersion(BaseModel):

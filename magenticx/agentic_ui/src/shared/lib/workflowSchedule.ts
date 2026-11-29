@@ -1,12 +1,12 @@
 /**
  * A workflow's live schedule (`Workflow.schedule`, the bridge's
  * `workflow_schedules` row for its `trigger.schedule` start node) in words —
- * shared by the Automations page's workflow cards and the workflow view's
+ * shared by the Automations page's workflow rows and the workflow view's
  * header and graph: the cadence, the line under it (next run, paused,
  * finished), the last scheduled run with its status, the trigger card's
  * compact subtitle, and the optimistic pause / resume. Pure: no React.
  */
-import type { Workflow, WorkflowSchedule } from "@/shared/lib/types";
+import type { WorkflowSchedule } from "@/shared/lib/types";
 import {
   describeSchedule,
   formatNextRunShort,
@@ -32,15 +32,6 @@ export function scheduleNextLine(schedule: WorkflowSchedule, now: Date): string 
   return `Next ${formatRelative(next, now)} · ${formatRunTime(next, now)}`;
 }
 
-/** The line under it: the next run, paused, finished — or, run by hand, the last edit. */
-export function workflowScheduleLine(workflow: Workflow, now: Date): string {
-  const schedule = workflow.schedule ?? null;
-  if (schedule) return scheduleNextLine(schedule, now);
-  return workflow.updatedAt
-    ? `Updated ${formatRelative(parseMaybeUtc(workflow.updatedAt), now)}`
-    : "Start it here or from its page";
-}
-
 /** A scheduled fire's status in words (a run's status while the run exists, else what the fire recorded). */
 const LAST_RUN_WORDS: Record<string, string> = {
   queued: "starting",
@@ -52,13 +43,6 @@ const LAST_RUN_WORDS: Record<string, string> = {
   cancelled: "cancelled",
   skipped: "skipped — a run was already live",
 };
-
-/** The last scheduled run, when the schedule has run at least once: when, and how it went. */
-export const workflowLastRun = (
-  workflow: Workflow,
-  now: Date,
-): { label: string; failed: boolean } | null =>
-  workflow.schedule ? scheduleLastRun(workflow.schedule, now) : null;
 
 /** A schedule's last fire: when, and how it went. Null before its first. */
 export function scheduleLastRun(

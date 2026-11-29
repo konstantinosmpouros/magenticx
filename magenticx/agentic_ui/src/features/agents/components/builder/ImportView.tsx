@@ -360,7 +360,7 @@ function ImportResult({
   const shown = selected === ROOT_UID ? issues : issues.filter((i) => i.target.uid === selected);
   const nodeName = (uid: string) =>
     uid === ROOT_UID ? summary.name || "The agent" : locate(draft, uid)?.node.name || "Unnamed sub-agent";
-  const Glyph = mapIcon(draft.icon || "Bot");
+  const Glyph = mapIcon(draft.icon || "bot");
 
   return (
     <div className="flex min-h-0 flex-1 flex-col md:flex-row">

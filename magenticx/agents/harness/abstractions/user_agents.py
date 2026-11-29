@@ -62,7 +62,7 @@ from pydantic import ValidationError
 
 from core.logging import get_logger
 from core.settings import settings
-from harness.abstractions.agent_spec import MAX_SUBAGENT_DEPTH, SLUG_RE, AgentSpec
+from harness.abstractions.agent_spec import MAX_SUBAGENT_DEPTH, SLUG_RE, AgentSpec, coerce_icon
 from harness.agent_registry.store import (
     MANIFEST_FILENAME,
     AgentDefinitionExistsError,
@@ -752,7 +752,8 @@ def _summary_from_spec(raw: Dict[str, Any], slug: str) -> UserAgentSummary:
         version=str(raw.get("version") or ""),
         type="deep agent",
         description=str(raw.get("description") or ""),
-        icon=str(raw.get("icon") or ""),
+        # A read: a stored icon that is not a Lucide name is shown as "bot".
+        icon=coerce_icon(raw.get("icon")),
         model=str(model.get("main") or "") if isinstance(model, dict) else "",
         tool_count=len(raw.get("tools") or []),
         skill_count=len(raw.get("skills") or []),

@@ -25,7 +25,7 @@ export const PLUGINS_TAB_FOR_SETTINGS_TAB: Readonly<Record<string, PluginsTab>> 
   skills: "skills",
   mcp: "mcp",
   // The old "coming soon" stub promised connectors, but Skills is what a
-  // Plugins link most likely wants; Connectors is one click away there.
+  // Plugins link most likely wants.
   plugins: "skills",
 };
 

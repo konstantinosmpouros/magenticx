@@ -373,8 +373,26 @@ class FakeSkillStore:
             "source_commit": source_commit, "licence": licence,
         }
 
+    async def put_remote_copy(self, source_id, skill_id, content_ref, files):
+        # A catalogue preview's copy: the same shared copy an Add writes.
+        self.copy_writes += 1
+        self.remote_copies.setdefault((source_id, skill_id, content_ref), dict(files))
+
     async def has_remote_copy(self, source_id, skill_id, content_ref):
         return (source_id, skill_id, content_ref) in self.remote_copies
+
+    async def read_remote_copy_preview(self, source_id, skill_id, content_ref, *, inline_limit, max_files):
+        copy_ = self.remote_copies.get((source_id, skill_id, content_ref), {})
+        out = []
+        for path, (content, encoding, _sha) in sorted(copy_.items())[:max_files]:
+            if encoding == "base64":
+                size = (len(content) // 4) * 3 - (len(content) - len(content.rstrip("=")))
+                text = None
+            else:
+                size = len(content.encode("utf-8"))
+                text = content if size <= inline_limit else None
+            out.append({"path": path, "encoding": encoding, "size": size, "content": text})
+        return out
 
     async def read_remote_copy(self, source_id, skill_id, content_ref):
         copy_ = self.remote_copies.get((source_id, skill_id, content_ref), {})

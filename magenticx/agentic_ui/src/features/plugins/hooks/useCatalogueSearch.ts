@@ -10,8 +10,7 @@ import type { CatalogueSkill } from "@/shared/lib/types";
 //
 // - keystrokes are debounced, and a newer query aborts the one in flight, so a
 //   slow response can never overwrite a newer one;
-// - an empty query is the alphabetical browse page, and its `total` is the
-//   size of the whole catalogue, remembered for the hub row's count;
+// - an empty query is the alphabetical browse page;
 // - failures surface as an inline error with a retry, never as a toast per
 //   keystroke.
 
@@ -19,8 +18,6 @@ export type CatalogueSearchState = {
   results: CatalogueSkill[];
   /** Matches for the current query (all of them, not just this page). */
   total: number;
-  /** Size of the whole catalogue, from the last empty-query response. */
-  catalogueSize: number | null;
   loading: boolean;
   error: string | null;
   /** False when the server has remote sources switched off. */
@@ -31,7 +28,6 @@ export type CatalogueSearchState = {
 export function useCatalogueSearch(query: string, limit: number): CatalogueSearchState {
   const [results, setResults] = useState<CatalogueSkill[]>([]);
   const [total, setTotal] = useState(0);
-  const [catalogueSize, setCatalogueSize] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [remoteEnabled, setRemoteEnabled] = useState(true);
@@ -52,7 +48,6 @@ export function useCatalogueSearch(query: string, limit: number): CatalogueSearc
           setResults(page.results);
           setTotal(page.total);
           setRemoteEnabled(page.remoteEnabled);
-          if (!trimmed) setCatalogueSize(page.total);
           setError(null);
           setLoading(false);
         })
@@ -71,5 +66,5 @@ export function useCatalogueSearch(query: string, limit: number): CatalogueSearc
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
-  return { results, total, catalogueSize, loading, error, remoteEnabled, retry };
+  return { results, total, loading, error, remoteEnabled, retry };
 }

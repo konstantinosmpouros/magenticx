@@ -7,7 +7,7 @@ const draft = (model: string): AgentDraft => ({
   ...named(model, "Deep Research"),
   description:
     "Runs deep research with a team: frames the question, gathers and grades sources, extracts and checks the evidence, stress-tests the answer, verifies every claim and writes a sourced brief with stated confidence.",
-  icon: "Telescope",
+  icon: "telescope",
   prompt: lines(
     "You are a research director. You answer hard questions with evidence a reader can check, and you say plainly how sure you are.",
     "",
@@ -384,7 +384,7 @@ export const RESEARCH_TEMPLATE: AgentTemplate = {
   id: "research",
   name: "Deep research team",
   blurb: "Plans, sources, analyses, challenges and fact-checks, then writes a sourced brief.",
-  icon: "Telescope",
+  icon: "telescope",
   lead: "Deep Research",
   draft,
 };

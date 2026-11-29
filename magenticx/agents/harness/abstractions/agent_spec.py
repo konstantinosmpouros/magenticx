@@ -32,6 +32,28 @@ from harness.tools.builtins import DEPRECATED_GATE_KEYS, locked_gates
 # path-safety guard — a slug is used as an on-disk directory name.
 SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 
+#: An agent's icon: a Lucide icon name, kebab-case (``brain-circuit``) or the
+#: PascalCase export name older agents carry (``BrainCircuit``). The UI only
+#: ever looks it up by name, so anything else is never drawn as-is.
+ICON_RE = re.compile(r"^[A-Za-z0-9-]{1,64}$")
+#: What an icon that is not a name (an emoji, a sentence, markup) becomes.
+DEFAULT_ICON = "bot"
+
+
+def coerce_icon(icon: object) -> str:
+    """An icon value as a Lucide name: trimmed, ``""`` for none, else ``"bot"``.
+
+    Coerced, never rejected: stored definitions are read through this, and an
+    agent saved with an emoji, a sentence or markup for an icon must still
+    load. The bridge rejects a bad icon on the user's own write instead.
+    """
+    if icon is None:
+        return ""
+    if not isinstance(icon, str):
+        return DEFAULT_ICON
+    text = icon.strip()
+    return text if not text or ICON_RE.fullmatch(text) else DEFAULT_ICON
+
 #: How many levels of sub-agents may sit below the main agent: 3 allows
 #: main → researcher → fact-checker → source-verifier and no deeper. Every level
 #: is a model call chain of its own, so depth multiplies cost and latency, and a
@@ -163,6 +185,12 @@ class AgentSpec(BaseModel):
     subagents: list[SubAgentSpec] = Field(default_factory=list)
     # Tools gated behind human approval, e.g. {"write_file": true, "start_async_task": true}.
     hitl: dict[str, bool] = Field(default_factory=dict)
+
+    @field_validator("icon", mode="before")
+    @classmethod
+    def _coerce_icon(cls, icon: object) -> str:
+        """Keep the icon a Lucide name (see :func:`coerce_icon`)."""
+        return coerce_icon(icon)
 
     @field_validator("hitl", mode="after")
     @classmethod

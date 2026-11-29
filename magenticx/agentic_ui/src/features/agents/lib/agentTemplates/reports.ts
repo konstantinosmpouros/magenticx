@@ -9,7 +9,7 @@ const draft = (model: string): AgentDraft => ({
   ...named(model, LEAD),
   description:
     "Turns data and documents into decision-ready reports: scopes a written brief, analyses and audits every number, chooses the charts, writes and copy-edits, then reviews the draft as the reader would.",
-  icon: "BarChart3",
+  icon: "chart-column",
   prompt: lines(
     "You run a report studio. You turn data and documents into a report that a named reader can act on.",
     "Your job is the brief, the orchestration and the final check; the specialists do the analysis, the visuals and the writing.",
@@ -412,7 +412,7 @@ export const REPORT_STUDIO_TEMPLATE: AgentTemplate = {
   id: "report-studio",
   name: "Report studio",
   blurb: "Scopes a brief, audits the numbers, picks the charts, writes, edits and reviews.",
-  icon: "BarChart3",
+  icon: "chart-column",
   lead: LEAD,
   draft,
 };

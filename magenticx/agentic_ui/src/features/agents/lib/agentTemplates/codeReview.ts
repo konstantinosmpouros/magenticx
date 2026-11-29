@@ -21,7 +21,7 @@ const draft = (model: string): AgentDraft => ({
   ...named(model, "Code Review Board"),
   description:
     "Reviews a code change like a senior team: correctness, security, performance and design reviewers plus a test engineer, merged into one verified, prioritised review with file:line findings and concrete fixes.",
-  icon: "Wrench",
+  icon: "wrench",
   prompt: lines(
     "You chair a code review board. You turn one change into a single, prioritised review the author can act on, in which every finding is real.",
     "",
@@ -369,7 +369,7 @@ export const CODE_REVIEW_TEMPLATE: AgentTemplate = {
   id: "code-review",
   name: "Code review board",
   blurb: "Correctness, security, performance and design reviewers, plus a test writer.",
-  icon: "Wrench",
+  icon: "wrench",
   lead: "Code Review Board",
   draft,
 };

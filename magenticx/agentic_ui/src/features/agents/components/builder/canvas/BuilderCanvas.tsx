@@ -196,7 +196,7 @@ function AddUnder({ data }: { data: BuilderNodeData }) {
 }
 
 function RootNode({ data }: NodeProps<BuilderRootNode>) {
-  const Glyph = mapIcon(data.icon || "Bot");
+  const Glyph = mapIcon(data.icon || "bot");
   const meta = [
     data.model,
     data.tools ? plural(data.tools as number, "tool") : "built-in tools",

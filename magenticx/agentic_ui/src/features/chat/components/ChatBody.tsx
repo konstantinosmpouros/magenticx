@@ -858,7 +858,10 @@ export default function ChatBody({
               const userActionVisibilityClass = `transition-opacity ${
                 stickyUserBarId === message.id
                   ? "opacity-100 pointer-events-auto"
-                  : "opacity-0 group-hover/message:opacity-100 hover:opacity-100 pointer-events-none group-hover/message:pointer-events-auto hover:pointer-events-auto"
+                  : // Hover-reveal only where there is hover. A touch screen has none, so
+                    // there the bar (copy, branch arrows) always shows; its buttons keep the
+                    // desktop size and reach 44px through their invisible `touch-hit` area.
+                    "[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/message:opacity-100 [@media(hover:hover)]:hover:opacity-100 [@media(hover:hover)]:pointer-events-none [@media(hover:hover)]:group-hover/message:pointer-events-auto [@media(hover:hover)]:hover:pointer-events-auto"
               }`;
 
               // A wake-up's input row (plan 41): a compact notice, never a

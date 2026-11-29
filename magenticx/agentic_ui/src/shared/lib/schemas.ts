@@ -198,6 +198,19 @@ const toCatalogueSkill = (raw: Record<string, unknown>) => ({
 });
 export type CatalogueSkill = ReturnType<typeof toCatalogueSkill>;
 
+// A catalogue result opened before it is added: the search row plus its whole
+// SKILL.md and its file tree, for the read-only viewer. `files` is parsed like
+// a user skill's (path-less entries dropped); a binary or oversized file
+// arrives with no content and the base64 encoding, shown as a size placeholder.
+export const CatalogueSkillDetailSchema = z.record(z.unknown()).transform((raw) => ({
+  ...toCatalogueSkill(raw),
+  content: typeof raw.content === "string" ? raw.content : "",
+  files: Array.isArray(raw.files)
+    ? raw.files.map((f) => toSkillFile((f ?? {}) as Record<string, unknown>)).filter((f) => f.path)
+    : [],
+}));
+export type CatalogueSkillDetail = z.infer<typeof CatalogueSkillDetailSchema>;
+
 // A page of search results. `total` counts every match, not just this page;
 // `remoteEnabled` is false when the server has remote sources switched off.
 // Rows without an id are dropped: they could not be added anyway.
@@ -237,10 +250,16 @@ export const PlatformSkillListSchema = z
       .filter((row) => row.name),
   );
 
-// One platform skill with its full SKILL.md text, for the read-only viewer.
+// One platform skill with its full SKILL.md text and its file tree, for the
+// read-only viewer. `files` is parsed like a user skill's: path-less entries
+// dropped. A binary or oversized file arrives with no content and the base64
+// encoding, which the viewer shows as a size placeholder.
 export const PlatformSkillDetailSchema = z.record(z.unknown()).transform((raw) => ({
   ...toPlatformSkill(raw),
   content: typeof raw.content === "string" ? raw.content : "",
+  files: Array.isArray(raw.files)
+    ? raw.files.map((f) => toSkillFile((f ?? {}) as Record<string, unknown>)).filter((f) => f.path)
+    : [],
 }));
 export type PlatformSkillDetail = z.infer<typeof PlatformSkillDetailSchema>;
 

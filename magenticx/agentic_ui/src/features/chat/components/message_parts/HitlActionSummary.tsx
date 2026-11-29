@@ -54,8 +54,8 @@ const BlockLabel = ({ label }: { label?: string }) =>
     <p className="mb-1 text-[11px] font-medium text-muted-foreground">{label}</p>
   ) : null;
 
-const Block = ({ field }: { field: Exclude<ApprovalField, { kind: "text" }> }) => {
-  const long = isLongField(field.value);
+const Block = ({ field, clip }: { field: Exclude<ApprovalField, { kind: "text" }>; clip: boolean }) => {
+  const long = clip && isLongField(field.value);
   let body: ReactNode;
   if (field.kind === "markdown") {
     body = (
@@ -119,9 +119,12 @@ const group = (fields: ApprovalField[]): (TextField[] | ApprovalField)[] => {
 export function HitlActionSummary({
   summary,
   className,
+  clip = true,
 }: {
   summary: ApprovalSummary;
   className?: string;
+  /** `false` when the caller clamps the whole summary itself (the approval card). */
+  clip?: boolean;
 }) {
   if (!hasApprovalDetail(summary)) return null;
   return (
@@ -135,7 +138,11 @@ export function HitlActionSummary({
         Array.isArray(item) ? (
           <ValueList key={`values-${index}`} fields={item} />
         ) : (
-          <Block key={`${item.kind}-${index}`} field={item as Exclude<ApprovalField, { kind: "text" }>} />
+          <Block
+            key={`${item.kind}-${index}`}
+            field={item as Exclude<ApprovalField, { kind: "text" }>}
+            clip={clip}
+          />
         ),
       )}
     </div>

@@ -1,10 +1,12 @@
 /**
- * Skills API — the remote catalogue search, the platform skills (read-only),
+ * Skills API — the remote catalogue search and its read-only preview, the
+ * platform skills (read-only),
  * the per-(user, agent) enablement toggles, and the user's personal skill pool
  * (remote additions + custom uploads).
  */
 import type {
   CatalogueSearchPage,
+  CatalogueSkillDetail,
   CustomSkillCreatePayload,
   PlatformSkill,
   PlatformSkillDetail,
@@ -15,6 +17,7 @@ import { requestJson, requestVoid } from "../http";
 import { PROXY_LIMIT_MB } from "../uploadGuards";
 import {
   CatalogueSearchPageSchema,
+  CatalogueSkillDetailSchema,
   PlatformSkillDetailSchema,
   PlatformSkillListSchema,
   StringListSchema,
@@ -42,6 +45,22 @@ export async function searchCatalogue(
     signal: options.signal,
     errorMessages: { 429: "Searching too quickly — wait a moment and try again." },
     fallbackMessage: "Failed to search the skill catalogue",
+  });
+}
+
+// One catalogue result opened before it is added: its SKILL.md and file tree,
+// read-only. Adds nothing. The first open of a skill nobody holds makes the
+// server download and verify it (as an Add would), so this can take a few
+// seconds; later opens are a database read.
+export async function getCatalogueSkillDetail(
+  sourceId: string,
+  skillId: string,
+): Promise<CatalogueSkillDetail> {
+  const url = `${SKILLS_BASE_PATH}/catalogue/${encodeURIComponent(sourceId)}/${encodeURIComponent(skillId)}`;
+  return requestJson(url, {
+    schema: CatalogueSkillDetailSchema,
+    errorMessages: { 429: "Opening skills too quickly — wait a moment and try again." },
+    fallbackMessage: `Failed to load ${skillId}`,
   });
 }
 

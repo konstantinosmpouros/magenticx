@@ -335,7 +335,7 @@ export function useChatWorkspace({
   //   "/agents…"        → the Agents pages (gallery, an agent, the builder)
   //   "/workflows/…"    → a workflow's view (its latest run, or one run)
   //   "/artifacts"      → the Artifacts page (every file, across conversations)
-  //   "/plugins"        → the Plugins page (Skills, MCP servers, Connectors)
+  //   "/plugins"        → the Plugins page (Skills, MCP servers)
   // conversationId is undefined on "/", "/automations", "/agents…", "/workflows/…",
   // "/artifacts" and "/plugins".
   const { conversationId } = useParams();

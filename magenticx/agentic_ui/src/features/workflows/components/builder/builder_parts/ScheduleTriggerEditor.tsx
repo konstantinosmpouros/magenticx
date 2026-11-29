@@ -15,10 +15,13 @@ import {
   timeZoneOptions,
   toLocalInput,
 } from "@/shared/lib/schedule";
+import { DateTimePicker } from "@/shared/ui/date-time-picker";
+import { NumberField } from "@/shared/ui/number-field";
 import { SchedulePreview } from "@/shared/ui/schedule-preview";
 import { Segmented } from "@/shared/ui/segmented";
 import {
   INPUT,
+  NUMBER_FIELD,
   SCHEDULE_CRON_PRESETS,
   SCHEDULE_KIND_TABS,
 } from "@/features/workflows/lib/builder/consts";
@@ -85,20 +88,21 @@ function IntervalField({
       hint={`At least ${MIN_SCHEDULE_INTERVAL_SECONDS / 60} minutes. Counted from when the workflow is saved.`}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <input
+        <NumberField
           id={id}
-          type="number"
           min={1}
           step="any"
           inputMode="decimal"
           aria-label="Interval amount"
           aria-invalid={fieldIssues.length > 0 || undefined}
           value={text}
-          onChange={(event) => {
-            setText(event.target.value);
-            onChange(typed(event.target.value, unit));
+          onChange={(next) => {
+            setText(next);
+            onChange(typed(next, unit));
           }}
-          className={cn(INPUT, "w-24 tabular-nums")}
+          decrementLabel="Decrease the interval"
+          incrementLabel="Increase the interval"
+          className={cn(NUMBER_FIELD, "w-32")}
         />
         <div className="min-w-[12rem] flex-1">
           <Segmented
@@ -222,17 +226,17 @@ export function ScheduleTriggerEditor({
             issues={runAtIssues}
             hint="Your local time. A moment that has passed schedules nothing; the workflow can still be run by hand."
           >
-            <input
+            <DateTimePicker
               id={runAtId}
-              type="datetime-local"
-              aria-invalid={runAtIssues.length > 0 || undefined}
+              label="Run at"
+              invalid={runAtIssues.length > 0}
               min={toLocalInput(new Date(now.getTime() + 60000))}
               value={spec.run_at ? localFromUtcIso(spec.run_at) : ""}
-              onChange={(event) => {
-                const at = event.target.value ? new Date(event.target.value) : null;
+              onChange={(value) => {
+                const at = value ? new Date(value) : null;
                 setSpec({ run_at: at && !Number.isNaN(at.getTime()) ? at.toISOString() : "" });
               }}
-              className={cn(INPUT, "sm:w-64")}
+              className="sm:max-w-sm"
             />
           </Field>
         ) : kind === "interval" ? (

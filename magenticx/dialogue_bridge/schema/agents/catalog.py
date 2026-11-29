@@ -1,6 +1,7 @@
 """Agent + MCP tool catalog DTOs."""
 from typing import Literal, Optional
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
+from schema.agents.icons import coerce_agent_icon
 from schema.base import UTCDateTime
 
 
@@ -17,6 +18,12 @@ class AgentFull(BaseModel):
     is_active: bool
     created_at: UTCDateTime
     updated_at: UTCDateTime
+
+    @field_validator("icon", mode="before")
+    @classmethod
+    def _coerce_icon(cls, icon: object) -> str:
+        """A read: a stored icon that is not a Lucide name is served as ``"bot"``."""
+        return coerce_agent_icon(icon)
 
 
 class AgentPublic(BaseModel):
@@ -40,6 +47,12 @@ class AgentPublic(BaseModel):
     toolCount: int | None = None
     skillCount: int | None = None
     subagentCount: int | None = None
+
+    @field_validator("icon", mode="before")
+    @classmethod
+    def _coerce_icon(cls, icon: object) -> str:
+        """A read: a stored icon that is not a Lucide name is served as ``"bot"``."""
+        return coerce_agent_icon(icon)
 
 
 class ModelChoice(BaseModel):

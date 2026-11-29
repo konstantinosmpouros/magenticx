@@ -7,7 +7,7 @@ const draft = (model: string): AgentDraft => ({
   ...named(model, "Sales Lead"),
   description:
     "Prepares honest, personalised outreach to one account: researches the company and the person, checks fit against the ideal-customer profile, maps their likely pains to the product's proven value, writes a short multi-touch sequence and a call prep sheet. Never invents facts; marks anything unverified.",
-  icon: "Search",
+  icon: "search",
   prompt: lines(
     "You lead outreach to one account at a time. Given a product and a target company or person, you find out what is actually going on at that account, decide whether it is worth contacting, and hand back a short, specific sequence and a call prep sheet a seller can use today.",
     "",
@@ -444,7 +444,7 @@ export const SALES_OUTREACH_TEMPLATE: AgentTemplate = {
   id: "sales-outreach",
   name: "Sales outreach",
   blurb: "Researches an account, checks fit and writes an honest sequence and call prep sheet.",
-  icon: "Search",
+  icon: "search",
   lead: "Sales Lead",
   draft,
 };

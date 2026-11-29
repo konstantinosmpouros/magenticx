@@ -120,6 +120,21 @@ class CatalogueSkill(BaseModel):
     upstream_url: Optional[str] = None
 
 
+class CatalogueSkillDetail(CatalogueSkill):
+    """A catalogue skill opened before it is added: the search row plus its
+    whole ``SKILL.md`` and its file tree, for the read-only viewer.
+
+    Served from the shared, verified copy an Add would pin (fetched and
+    verified the same way on first open, then kept). ``files`` follows the
+    platform detail's rules: sorted by path, UTF-8 text inline up to 256 KB per
+    file, at most 500 files and 2 MB of text; any other file carries its path
+    and size only, with an empty ``content`` and ``encoding == "base64"``.
+    """
+
+    content: str = ""
+    files: List[SkillFile] = Field(default_factory=list)
+
+
 class CatalogueSearchPage(BaseModel):
     """A page of catalogue search results.
 
@@ -169,9 +184,18 @@ class PlatformSkill(BaseModel):
 
 
 class PlatformSkillDetail(PlatformSkill):
-    """A platform skill with its full ``SKILL.md`` text, for a read-only view."""
+    """A platform skill with its full ``SKILL.md`` text and its file tree, for a
+    read-only view.
+
+    ``files`` lists every file the skill ships, sorted by path. A UTF-8 text
+    file up to the per-file limit carries its text; any other file (binary, too
+    large, or past the response's file or content cap) carries only its path
+    and size, with an empty ``content`` and ``encoding == "base64"`` — the same
+    "bytes not shipped" placeholder the viewer shows for a binary asset.
+    """
 
     content: str = ""
+    files: List[SkillFile] = Field(default_factory=list)
 
 
 SkillManifestEntry.model_rebuild()

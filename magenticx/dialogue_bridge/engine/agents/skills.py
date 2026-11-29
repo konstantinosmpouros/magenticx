@@ -3,8 +3,9 @@
 Two different things live behind one module, and the split is the point:
 
 * The **catalogue** is the remote skill sources (plan 30), indexed by the agents
-  service into ``agent_runtime``. The bridge forwards a search and an Add; only
-  the agents service ever reaches a remote source.
+  service into ``agent_runtime``. The bridge forwards a search, a read-only
+  preview of one skill and an Add; only the agents service ever reaches a
+  remote source.
 * The **platform skills** (plan 44) ship with the agents image and are on for
   every deep agent. The bridge forwards two reads; there is nothing to write.
 * The **user's pool, its content and its per-agent assignments** are owned by
@@ -40,6 +41,7 @@ logger = get_logger(__name__)
 
 _AGENTS_BASE_URL = settings.upstream.agents_service_url.rstrip("/")
 _AGENTS_CATALOGUE_SEARCH_ENDPOINT = f"{_AGENTS_BASE_URL}/skills/catalogue/search"
+_AGENTS_CATALOGUE_DETAIL_ENDPOINT = f"{_AGENTS_BASE_URL}/skills/catalogue"
 _AGENTS_PLATFORM_SKILLS_ENDPOINT = f"{_AGENTS_BASE_URL}/skills/platform"
 
 
@@ -140,6 +142,80 @@ async def search_catalogue(
     return payload
 
 
+# The upstream statuses a catalogue preview can answer with, and what the user
+# is told. The agents service phrases 422 for a person; everything else is
+# mapped here so an upstream message never reaches the UI unreviewed.
+_CATALOGUE_DETAIL_ERRORS = {
+    status.HTTP_404_NOT_FOUND: "That skill is no longer in the catalogue.",
+    status.HTTP_502_BAD_GATEWAY: "The skill's source could not be reached. Please try again later.",
+    status.HTTP_503_SERVICE_UNAVAILABLE: "Remote skills are not enabled on this server.",
+}
+
+
+async def get_catalogue_skill_detail(*, source_id: str, skill_id: str) -> Dict[str, Any]:
+    """One catalogue skill with its SKILL.md and file tree, to inspect before an Add.
+
+    One attempt, never retried, with the Add's longer read timeout: the first
+    open of a skill nobody holds makes the agents service download and verify
+    it, and a retry after a slow first attempt would only queue behind that
+    same download. Uncached here — the agents service keeps the verified copy,
+    so every later open is a database read upstream.
+    """
+    upstream_headers = internal_service_headers(get_context().get("request_id"))
+    url = f"{_AGENTS_CATALOGUE_DETAIL_ENDPOINT}/{source_id}/{skill_id}"
+
+    try:
+        async with httpx.AsyncClient(
+            timeout=settings.http.skills_remote_add_timeout,
+            verify=get_httpx_verify(),
+            cert=get_httpx_client_cert(),
+        ) as client:
+            resp = await client.get(url, headers=upstream_headers)
+            mapped = _CATALOGUE_DETAIL_ERRORS.get(resp.status_code)
+            if mapped is not None:
+                raise HTTPException(status_code=resp.status_code, detail=mapped)
+            if resp.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY:
+                detail = "This skill failed verification and cannot be shown."
+                try:
+                    body = resp.json()
+                    if isinstance(body, dict) and isinstance(body.get("detail"), str):
+                        detail = body["detail"][:300]
+                except ValueError:
+                    pass
+                raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=detail)
+            resp.raise_for_status()
+    except HTTPException:
+        raise
+    except httpx.HTTPStatusError as exc:
+        upstream_error_handler.raise_http_error(
+            logger,
+            exc,
+            event="skill_catalogue_detail_failed",
+            message="Agents service returned an HTTP error reading a catalogue skill",
+            public_detail="Could not load the skill. Please try again.",
+            upstream_service="agents",
+            operation="skill_catalogue_detail",
+        )
+    except httpx.RequestError as exc:
+        upstream_error_handler.raise_request_error(
+            logger,
+            exc,
+            event="skill_catalogue_detail_unreachable",
+            message="Agents service is unreachable reading a catalogue skill",
+            public_detail="Could not load the skill. Please try again.",
+            upstream_service="agents",
+            operation="skill_catalogue_detail",
+        )
+
+    payload = resp.json()
+    if not isinstance(payload, dict):
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Agents service returned a malformed catalogue skill payload.",
+        )
+    return payload
+
+
 async def _get_platform_upstream(url: str, *, operation: str, public_detail: str) -> Any:
     """GET one platform-skills read from the agents service.
 
@@ -204,7 +280,7 @@ async def list_platform_skills() -> List[Dict[str, Any]]:
 
 
 async def get_platform_skill_detail(*, skill_name: str) -> Dict[str, Any]:
-    """One platform skill with its SKILL.md text, for the read-only viewer."""
+    """One platform skill with its SKILL.md text and file tree, for the read-only viewer."""
     payload = await _get_platform_upstream(
         f"{_AGENTS_PLATFORM_SKILLS_ENDPOINT}/{skill_name}",
         operation="platform_skill_detail",

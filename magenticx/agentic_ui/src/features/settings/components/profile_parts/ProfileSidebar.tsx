@@ -30,7 +30,7 @@ type NavItem = {
  * consumer-only sections that have no meaning here; not-yet-built sections
  * render a ComingSoon page). What used to be the "Workspace" group left
  * Settings for pages of their own, reached from the chat sidebar: Agents
- * (/agents) and Plugins (/plugins — Skills, MCP servers, Connectors; plan 39).
+ * (/agents) and Plugins (/plugins — Skills and MCP servers; plan 39).
  * Shortcuts and Help are NOT settings sections — they open as dedicated panels
  * from the sidebar profile menu — and logout lives only in that menu.
  */

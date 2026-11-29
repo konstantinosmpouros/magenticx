@@ -8,6 +8,7 @@ import type { SkillFile } from "../schemas";
 export type {
   CatalogueSearchPage,
   CatalogueSkill,
+  CatalogueSkillDetail,
   PlatformSkill,
   PlatformSkillDetail,
   RemoteProvenance,
@@ -16,10 +17,11 @@ export type {
   UserSkillDetail,
 } from "../schemas";
 
-// Plugins → Skills sub-view. The tab opens on the hub (a row per area); each
-// row navigates into a dedicated view, and a Back control returns to the hub.
-// (Assigning skills to an agent lives on that agent's own Skills tab.)
-export type SkillsSubView = "hub" | "platform" | "global" | "mine" | "create";
+// Plugins → Skills sub-view. The tab opens on the list (your skills, the
+// built-in ones folded below); the header's actions open the catalogue or the
+// builder as inner pages, and their Back returns to the list. (Assigning
+// skills to an agent lives on that agent's own Skills tab.)
+export type SkillsSubView = "list" | "global" | "create";
 
 // A node in a skill's folder tree, derived from a flat list of file paths.
 // `path` is the full relative path to this node; folders have children.

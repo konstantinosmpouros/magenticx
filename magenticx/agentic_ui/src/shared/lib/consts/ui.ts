@@ -18,16 +18,6 @@ export const CATALOG_SEARCH_DEBOUNCE_MS = 250;
 // horizontal mobile nav.
 export const MOBILE_PROFILE_NAV_BREAKPOINT = 640;
 
-export const MCP_ICON_SRCS = {
-  grey: "/mcp-server-stroke-rounded (3).png",
-  darkGrey: "/mcp-server-stroke-rounded (4).png",
-  white: "/mcp-server-Stroke-Rounded (2).png",
-  magenta: "/mcp-server-Stroke-Rounded (1).png",
-  black: "/mcp-server-Stroke-Rounded.png",
-} as const;
-
-export type McpIconVariant = keyof typeof MCP_ICON_SRCS;
-
 /**
  * The standard interactive surface for icon buttons, menu triggers and rails.
  *
@@ -48,3 +38,15 @@ export const INTERACTIVE_SURFACE =
 /** Same, without the focus-visible fill — for controls that own their focus ring. */
 export const INTERACTIVE_SURFACE_QUIET =
   "hover:bg-[hsl(var(--hover-surface))] active:bg-[hsl(var(--hover-surface-strong))]";
+
+/** The time picker's hour column: 00–23 (the app shows 24-hour times everywhere). */
+export const TIME_PICKER_HOURS: readonly number[] = Array.from({ length: 24 }, (_, hour) => hour);
+
+/** The time picker's minute column steps by this; a value off the step is added to the column. */
+export const TIME_PICKER_MINUTE_STEP = 5;
+
+/**
+ * The time a date-and-time picker fills in when only its date is picked, so
+ * the value is complete at once (a one-off schedule's usual morning start).
+ */
+export const DEFAULT_PICKER_TIME = "09:00";

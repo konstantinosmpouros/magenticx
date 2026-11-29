@@ -5,18 +5,22 @@ Pinned here:
 * both routes need a session and nothing else (no user id: the list is the same
   for everyone), and a malformed name is refused before anything is forwarded;
 * each is one uncached GET to the agents service with the internal headers;
-* the payload is validated into the public contract (unknown fields dropped);
+* the payload is validated into the public contract (unknown fields dropped,
+  the detail's file list passed through and bounded);
 * an upstream 404 stays a 404, any other failure is a reviewed 502/503.
 """
 from __future__ import annotations
 
 import httpx
 import pytest
+from pydantic import ValidationError
 from test_skills import FakeResponse, install_fake_client
 
 import engine.agents.skills as skills_mod
 from core.auth.session import require_current_user
 from engine.agents.skills import get_platform_skill_detail, list_platform_skills
+from schema import PlatformSkillDetail
+from schema.agents.skills import PLATFORM_SKILL_MAX_FILES
 
 ROW = {
     "name": "pdf",
@@ -107,12 +111,34 @@ async def test_the_list_route_serves_the_public_contract(client, signed_in, monk
     assert response.json() == [ROW]
 
 
-async def test_the_detail_route_serves_the_skill_md(client, signed_in, monkeypatch):
-    detail = {**ROW, "content": "---\nname: pdf\n---\nBody\n"}
-    install_fake_client(monkeypatch, lambda m, u, k: FakeResponse(json_data=detail))
+async def test_the_detail_route_serves_the_skill_md_and_its_files(client, signed_in, monkeypatch):
+    files = [
+        {"path": "SKILL.md", "content": "---\nname: pdf\n---\nBody\n", "encoding": "utf-8", "size": 23},
+        {"path": "assets/logo.png", "content": "", "encoding": "base64", "size": 2048},
+    ]
+    detail = {**ROW, "content": "---\nname: pdf\n---\nBody\n", "files": files}
+    upstream_files = [{**files[0], "internal": "dropped"}, files[1]]
+    install_fake_client(
+        monkeypatch, lambda m, u, k: FakeResponse(json_data={**detail, "files": upstream_files})
+    )
     response = await client.get("/v1/skills/platform/pdf")
     assert response.status_code == 200
     assert response.json() == detail
+
+
+async def test_a_detail_without_files_serves_an_empty_tree(client, signed_in, monkeypatch):
+    install_fake_client(monkeypatch, lambda m, u, k: FakeResponse(json_data={**ROW, "content": "x"}))
+    response = await client.get("/v1/skills/platform/pdf")
+    assert response.status_code == 200
+    assert response.json()["files"] == []
+
+
+def test_the_public_contract_bounds_the_file_list():
+    too_many = [{"path": f"f{i}.md"} for i in range(PLATFORM_SKILL_MAX_FILES + 1)]
+    with pytest.raises(ValidationError):
+        PlatformSkillDetail.model_validate({**ROW, "files": too_many})
+    with pytest.raises(ValidationError):
+        PlatformSkillDetail.model_validate({**ROW, "files": [{"path": "a", "encoding": "latin-1"}]})
 
 
 async def test_the_detail_route_refuses_a_malformed_name_without_forwarding(client, signed_in, monkeypatch):

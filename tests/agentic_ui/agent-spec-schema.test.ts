@@ -156,4 +156,17 @@ describe("the schemas that carry a spec", () => {
     expect(draft.prompt).toBe("Help.");
     expect(draft.subagents.map((sa) => sa.name)).toEqual(["", "scout"]);
   });
+
+  it("opens an icon that is not a Lucide name as bot, and keeps older PascalCase names", () => {
+    const iconOf = (icon: string) =>
+      draftFromDetail(
+        CustomAgentDetailSchema.parse({ id: "c1", slug: "r", name: "R", icon, spec: {}, files: [] }),
+      ).icon;
+    // The bridge refuses to save an icon that is not a name, so the draft never carries one.
+    expect(iconOf("🤖")).toBe("bot");
+    expect(iconOf("<svg>")).toBe("bot");
+    expect(iconOf("")).toBe("bot");
+    expect(iconOf("BrainCircuit")).toBe("BrainCircuit");
+    expect(iconOf(" banknote ")).toBe("banknote");
+  });
 });

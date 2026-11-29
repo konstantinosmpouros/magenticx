@@ -1,6 +1,6 @@
 import * as React from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { CircleAlert } from "lucide-react";
+import { useReducedMotion } from "framer-motion";
+import { CircleAlert, Plus } from "lucide-react";
 
 import type {
   Agent,
@@ -18,16 +18,21 @@ import type {
 } from "@/shared/lib/types";
 import { useToast } from "@/shared/hooks/use-toast";
 import { toastError } from "@/shared/lib/toast";
+import { cn } from "@/shared/lib/utils";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { TooltipProvider } from "@/shared/ui/tooltip";
 import { SidebarTrigger } from "@/shared/ui/sidebar";
-import { AutomationFormDialog } from "@/features/automations/components/automations_parts/AutomationFormDialog";
-import { AutomationCard } from "@/features/automations/components/automations_parts/AutomationCard";
-import { AutomationCardSkeleton } from "@/features/automations/components/automations_parts/AutomationCardChrome";
+import {
+  AutomationList,
+  AutomationListSkeleton,
+} from "@/features/automations/components/automations_parts/AutomationRow";
 import { AutomationsAreaSwitch } from "@/features/automations/components/automations_parts/AutomationsAreaSwitch";
 import { AutomationToolbar } from "@/features/automations/components/automations_parts/AutomationToolbar";
 import { EmptyState } from "@/features/automations/components/automations_parts/EmptyState";
 import { ErrorState } from "@/features/automations/components/automations_parts/ErrorState";
+import { NoMatch } from "@/features/automations/components/automations_parts/NoMatch";
+import { ScheduleRow } from "@/features/automations/components/automations_parts/ScheduleRow";
+import { ScheduleDialog } from "@/features/automations/components/automations_parts/ScheduleDialog";
 import { TemplateSection } from "@/features/automations/components/automations_parts/TemplateSection";
 import { WorkflowsArea } from "@/features/automations/components/automations_parts/WorkflowsArea";
 import {
@@ -37,10 +42,11 @@ import {
   statusFilterCounts,
 } from "@/features/automations/lib/filters";
 import { areaKind, automationItemId, automationKind } from "@/features/automations/lib/kinds";
+import { scheduleName } from "@/features/automations/lib/rows";
+import { PRIMARY_BUTTON } from "@/features/automations/lib/styles";
 import { findTemplate } from "@/features/automations/lib/templates";
 import {
   CardLayoutProvider,
-  cardLayoutDependency,
   useCardLayoutWindow,
 } from "@/features/automations/hooks/useCardLayoutWindow";
 
@@ -104,11 +110,11 @@ type FormState =
       key: string;
       initial?: ScheduleFormInitial;
       taskId?: string;
-      /** The template it was filled from: the dialog's banner. */
+      /** The template it was filled from: the panel's "From template" line. */
       templateLabel?: string;
     };
 
-/** How long a just-created card stays highlighted (its pulse is shorter). */
+/** How long a just-created row stays highlighted (its pulse is shorter). */
 const HIGHLIGHT_MS = 1600;
 
 const errorMessage = (err: unknown): string =>
@@ -136,22 +142,28 @@ function useNow(intervalMs: number): Date {
 }
 
 const noop = () => {};
-/** Stable, so the workflow cards are not re-derived on every render. */
+/** Stable, so the workflow rows are not re-derived on every render. */
 const NO_WORKFLOWS: Workflow[] = [];
 
 /**
  * The Automations page, the home of both kinds of automation: a header with
- * the area switch (Schedules | Workflows, kept in the URL as `?view=`) and the
- * area's create action, then the area itself.
+ * the title and the tab's create action (New schedule / New workflow), the
+ * tabs (Schedules | Workflows, kept in the URL as `?view=`) with search,
+ * filter and sort, then the tab itself.
  *
- * Schedules: status chips → your schedules → "Start from a template". With
- * nothing yet, the empty state's hero sits above the full template gallery. A
- * template opens the create dialog filled in (the dialog is its preview);
- * after a create, the new card scrolls into view and pulses once.
+ * Both tabs are one bordered list of rows in the same anatomy (icon tile,
+ * name and one status chip, one meta line, a ghost action, a ⋯ menu).
  *
- * Workflows: the user's workflows as cards in the same chrome (Open, Run now,
- * Edit, Delete behind a confirm); "New workflow" opens the builder. A workflow
- * is scheduled through its own start node, never from the Schedules area.
+ * Schedules: your schedules, then "Templates". With nothing yet, a short
+ * empty state sits above the full template grid. New schedule, a template, a
+ * row or its Edit open the schedule panel (a centred dialog; a bottom sheet on
+ * phones), filled in from the template or the schedule; after a create, the
+ * new row scrolls into view and pulses once.
+ *
+ * Workflows: Run, and Open / Edit in builder / Pause or Resume schedule /
+ * Delete (behind a confirm) in the menu; a click on the row opens it; "New
+ * workflow" opens the builder. A workflow is scheduled through its own start
+ * node, never from the Schedules tab.
  */
 export default function AutomationsPage({
   onClose,
@@ -199,14 +211,14 @@ export default function AutomationsPage({
   const [deleteTarget, setDeleteTarget] = React.useState<ScheduledTask | null>(null);
   const [highlightId, setHighlightId] = React.useState<string | null>(null);
   const [workflowDeleteTarget, setWorkflowDeleteTarget] = React.useState<Workflow | null>(null);
-  // Cards animate their layout only after a user-made change (plan 45): a
+  // Rows animate their layout only after a user-made change (plan 45): a
   // filter, search, sort or area change opens the window here; the actions
-  // that reorder or remove a card call `armLayout`. A poll never does.
+  // that reorder or remove a row call `armLayout`. A poll never does.
   const { armed: layoutArmed, arm: armLayout } = useCardLayoutWindow(
     `${area}|${filter}|${query}|${sort}`,
   );
 
-  // Escape closes the page. The dialogs own Esc while they are open.
+  // Escape closes the page. The panel and the dialogs own Esc while they are open.
   React.useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || form.open || deleteTarget || workflowDeleteTarget) return;
@@ -288,7 +300,7 @@ export default function AutomationsPage({
       } else {
         const created = await onCreate(payload);
         armLayout();
-        // Land on the new card: make sure no chip or search hides it, then it
+        // Land on the new row: make sure no filter or search hides it, then it
         // scrolls itself into view and pulses.
         setFilter("all");
         setQuery("");
@@ -311,7 +323,7 @@ export default function AutomationsPage({
     } catch (err) {
       toastError(
         toast,
-        resume ? "Could not resume the automation" : "Could not pause the automation",
+        resume ? "Could not resume the schedule" : "Could not pause the schedule",
         err,
       );
     }
@@ -323,7 +335,7 @@ export default function AutomationsPage({
     try {
       await onDelete(deleteTarget.id);
     } catch (err) {
-      toastError(toast, "Could not delete the automation", err);
+      toastError(toast, "Could not delete the schedule", err);
     }
   };
 
@@ -388,7 +400,6 @@ export default function AutomationsPage({
         onRetry={onRetryWorkflows}
         now={now}
         reduceMotion={reduceMotion}
-        onCreate={onNewWorkflow}
         onOpen={onOpenWorkflow}
         onEdit={onEditWorkflow}
         onRunNow={runWorkflow}
@@ -402,19 +413,13 @@ export default function AutomationsPage({
       />
     );
   } else if (loading && !hasItems) {
-    body = (
-      <div className="grid gap-3 md:grid-cols-2" aria-label="Loading automations" aria-busy="true">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <AutomationCardSkeleton key={`automation-skeleton-${i}`} />
-        ))}
-      </div>
-    );
+    body = <AutomationListSkeleton label="Loading schedules" />;
   } else if (error && !hasItems) {
     body = <ErrorState message={error} onRetry={onRetry} />;
   } else if (!hasItems) {
     body = (
       <>
-        <EmptyState onCreate={openCreate} title="No schedules yet" />
+        <EmptyState />
         <TemplateSection compact={false} onUse={openTemplate} reduceMotion={reduceMotion} />
       </>
     );
@@ -423,68 +428,45 @@ export default function AutomationsPage({
       <>
         {error ? (
           <p
-            className="mt-3 flex items-center gap-2 rounded-xl bg-destructive/[0.08] px-3 py-2 text-xs text-destructive"
+            className="mb-3 flex items-center gap-2 rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive"
             role="alert"
           >
             <CircleAlert className="h-3.5 w-3.5 flex-shrink-0" aria-hidden />
-            {error} Showing the last list we had.
+            {error} Showing saved results.
           </p>
         ) : null}
-        {/* The list scrolls on its own past a viewport-relative height, so the
-            templates below always peek in under it. */}
-        <section
-          aria-label="Your automations"
-          className="scrollbar-muted -mx-1 max-h-[max(16rem,calc(100dvh-22rem))] overflow-y-auto overscroll-contain px-1 py-1"
-        >
-          {visible.length === 0 ? (
-            <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border/80 px-6 py-10 text-center text-sm text-muted-foreground">
-              No automations match this filter.
-              <button
-                type="button"
-                onClick={() => {
-                  setFilter("all");
-                  setQuery("");
-                }}
-                className="rounded-full px-3 py-1.5 text-xs font-medium text-primary transition-colors focus-ring supports-[hover:hover]:hover:bg-primary/10 [@media(pointer:coarse)]:min-h-11"
-              >
-                Show all
-              </button>
-            </div>
-          ) : (
-            <motion.div
-              layout={reduceMotion ? false : "position"}
-              layoutDependency={cardLayoutDependency(layoutArmed)}
-              className="grid items-stretch gap-3 md:grid-cols-2"
-            >
-              <AnimatePresence mode="popLayout" initial>
-                {visible.map((item, index) => {
-                  const id = automationItemId(item);
-                  return (
-                    <AutomationCard
-                      key={id}
-                      item={item}
-                      agents={agents}
-                      now={now}
-                      index={index}
-                      reduceMotion={reduceMotion}
-                      highlighted={highlightId === id}
-                      onToggle={handleToggle}
-                      onEdit={openEdit}
-                      onDelete={setDeleteTarget}
-                      onOpenResult={onOpenResult}
-                    />
-                  );
-                })}
-              </AnimatePresence>
-            </motion.div>
-          )}
-        </section>
-        <div className="mt-24">
-          {/* A hairline that fades out at both ends. */}
-          <div
-            aria-hidden
-            className="mb-5 h-px bg-gradient-to-r from-transparent via-border to-transparent"
+        {visible.length === 0 ? (
+          <NoMatch
+            label="No schedules match."
+            actionLabel="Show all"
+            onClear={() => {
+              setFilter("all");
+              setQuery("");
+            }}
           />
+        ) : (
+          <AutomationList label="Your schedules" reduceMotion={reduceMotion}>
+            {visible.map((item, index) => {
+              const id = automationItemId(item);
+              return (
+                <ScheduleRow
+                  key={id}
+                  item={item}
+                  agents={agents}
+                  now={now}
+                  index={index}
+                  reduceMotion={reduceMotion}
+                  highlighted={highlightId === id}
+                  onToggle={handleToggle}
+                  onEdit={openEdit}
+                  onDelete={setDeleteTarget}
+                  onOpenResult={onOpenResult}
+                />
+              );
+            })}
+          </AutomationList>
+        )}
+        <div className="mt-7">
           <TemplateSection compact onUse={openTemplate} reduceMotion={reduceMotion} />
         </div>
       </>
@@ -494,32 +476,31 @@ export default function AutomationsPage({
   return (
     <TooltipProvider delayDuration={200}>
       <div className="flex h-full flex-col bg-background">
-        {/* Page header — title and the primary New automation action. */}
-        <header className="relative flex-shrink-0 px-4 pt-4 sm:px-6 sm:pt-6">
-          <div className="mx-auto flex w-full max-w-4xl items-start justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              {/* On mobile the sidebar is an overlay sheet — once collapsed
-                  it's gone, and this page covers ChatHeader's own trigger.
-                  Mirror that md:hidden toggle here so there's always a way
-                  back to the sidebar from the Automations page. */}
-              <SidebarTrigger
-                aria-label="Toggle sidebar"
-                className="inline-flex h-10 w-10 flex-shrink-0 rounded-xl bg-transparent text-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:bg-[hsl(var(--hover-surface-strong))] focus-visible:ring-2 focus-visible:ring-ring md:hidden [&_svg]:size-5"
-              />
-              <div className="min-w-0">
-                <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-                  Automations
-                </h1>
-                <p className="mt-0.5 text-sm text-muted-foreground">
-                  {area === "workflows"
-                    ? "Multi-step flows — run by hand, or on the schedule their start step sets."
-                    : "Agents that run on their own — once, on a repeat, or on a calendar."}
-                </p>
-              </div>
-            </div>
+        {/* Page header: the title and the tab's create action. */}
+        <header className="relative flex-shrink-0 px-4 pt-4 sm:px-8 sm:pt-10">
+          <div className="mx-auto flex w-full max-w-[60rem] items-center gap-3">
+            {/* On mobile the sidebar is an overlay sheet — once collapsed
+                it's gone, and this page covers ChatHeader's own trigger.
+                Mirror that md:hidden toggle here so there's always a way
+                back to the sidebar from the Automations page. */}
+            <SidebarTrigger
+              aria-label="Toggle sidebar"
+              className="-ml-2 inline-flex h-10 w-10 flex-shrink-0 rounded-xl bg-transparent text-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:bg-[hsl(var(--hover-surface-strong))] focus-visible:ring-2 focus-visible:ring-ring md:hidden [&_svg]:size-5"
+            />
+            <h1 className="min-w-0 flex-1 text-xl font-semibold tracking-tight text-foreground sm:text-[1.625rem] sm:leading-tight">
+              Automations
+            </h1>
+            <button
+              type="button"
+              onClick={onCreateInArea}
+              className={cn(PRIMARY_BUTTON, "h-9 max-[480px]:w-11 max-[480px]:px-0")}
+            >
+              <Plus className="h-4 w-4" aria-hidden />
+              <span className="max-[480px]:sr-only">{createMeta.createLabel}</span>
+            </button>
           </div>
-          {/* One row: the tabs left, the tools (search, filter, sort, New) right. */}
-          <div className="mx-auto mt-5 flex w-full max-w-4xl flex-wrap items-center justify-between gap-2">
+          {/* The tabs left, the tools (search, filter, sort) right, over a hairline. */}
+          <div className="mx-auto mt-4 flex w-full max-w-[60rem] flex-wrap items-center justify-between gap-x-2 gap-y-2 border-b border-border pb-3 sm:mt-5">
             <AutomationsAreaSwitch value={area} onChange={onAreaChange} />
             <AutomationToolbar
               searchLabel={area === "workflows" ? "Search workflows" : "Search schedules"}
@@ -528,21 +509,19 @@ export default function AutomationsPage({
               {...(area === "schedules" ? { filter, onFilterChange: setFilter, counts } : {})}
               sort={sort}
               onSortChange={setSort}
-              createLabel={createMeta.createLabel}
-              onCreate={onCreateInArea}
             />
           </div>
         </header>
 
         {/* Body */}
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-6">
-          <div className="mx-auto w-full max-w-4xl pb-10 pt-5">
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-8">
+          <div className="mx-auto w-full max-w-[60rem] pb-16 pt-5">
             <CardLayoutProvider value={layoutArmed}>{body}</CardLayoutProvider>
           </div>
         </div>
       </div>
 
-      <AutomationFormDialog
+      <ScheduleDialog
         open={form.open}
         mode={form.open ? form.mode : "create"}
         formKey={form.open ? form.key : "closed"}
@@ -560,16 +539,16 @@ export default function AutomationsPage({
         onOpenChange={(open) => {
           if (!open) setDeleteTarget(null);
         }}
-        title="Delete this automation?"
+        title="Delete this schedule?"
         description={
           <>
             <span className="font-medium text-foreground">
-              {deleteTarget?.title?.trim() || deleteTarget?.prompt || "This automation"}
+              {deleteTarget ? scheduleName(deleteTarget) : "This schedule"}
             </span>{" "}
             stops running. Conversations from earlier runs stay in your chats.
           </>
         }
-        confirmLabel="Delete automation"
+        confirmLabel="Delete schedule"
         onConfirm={confirmDelete}
       />
 

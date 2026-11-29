@@ -79,7 +79,7 @@ export const Inspector = forwardRef<
     }));
   }, [issues, draft.tools.length, draft.skills.length, draft.files.length]);
 
-  const Glyph = mapIcon(draft.icon || "Bot");
+  const Glyph = mapIcon(draft.icon || "bot");
   const trail = at
     ? at.ancestors.map((uid) => {
         if (uid === ROOT_UID) return { uid, label: name.trim() || "Untitled agent" };

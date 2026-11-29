@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { Bot, ChevronRight, Copy, Layers, Plus, Trash2, Wrench } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
+import { Checkbox } from "@/shared/ui/checkbox";
 import type { AgentDraftSubAgent } from "@/shared/lib/types";
 import { nestedSubagentPromptPath, toSubagentName } from "@/features/agents/lib/agentSpec";
 import { canAddChild, MAX_SUBAGENT_DEPTH } from "@/features/agents/lib/agentRules";
@@ -195,17 +196,16 @@ export function SubagentForm({ uid }: { uid: string }) {
                   <li key={key}>
                     <label
                       className={cn(
-                        "flex items-center gap-2.5 rounded-xl px-2 py-1.5 transition-colors",
+                        "flex items-center gap-2.5 rounded-xl px-2 py-1.5 transition-colors [@media(pointer:coarse)]:min-h-11",
                         inherits ? "opacity-70" : "cursor-pointer hover:bg-[hsl(var(--hover-surface))]",
                       )}
                     >
-                      <input
-                        type="checkbox"
-                        className="h-3.5 w-3.5 accent-[hsl(var(--primary))]"
+                      <Checkbox
+                        className="size-3.5 rounded-[4px]"
                         checked={on}
                         disabled={inherits}
-                        onChange={(event) => {
-                          const next = event.target.checked
+                        onCheckedChange={(checked) => {
+                          const next = checked === true
                             ? [...node.tools, key]
                             : node.tools.filter((k) => k !== key);
                           // Unticking the last one would read as "inherit all":

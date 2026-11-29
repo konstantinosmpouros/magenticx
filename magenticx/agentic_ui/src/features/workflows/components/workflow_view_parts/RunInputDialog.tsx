@@ -3,6 +3,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { CircleAlert, Loader2, Play, X } from "lucide-react";
 
 import { Input } from "@/shared/ui/input";
+import { ToggleSwitch } from "@/shared/ui/surfaces";
 import { Textarea } from "@/shared/ui/textarea";
 import { RADIX_MOTION } from "@/shared/lib/motion/panels";
 import { cn } from "@/shared/lib/utils";
@@ -48,18 +49,11 @@ function InputField({
     [def.description ? hintId : null, error ? errorId : null].filter(Boolean).join(" ") ||
     undefined;
 
+  // A yes / no input is an on / off setting for this run: the settings switch,
+  // in a row like the dialog's other fields.
   if (def.type === "boolean") {
     return (
-      <div className="flex items-start gap-3 rounded-2xl border border-border/60 px-3.5 py-3">
-        <input
-          id={id}
-          type="checkbox"
-          checked={value === true}
-          disabled={disabled}
-          onChange={(event) => onChange(event.target.checked)}
-          aria-describedby={describedBy}
-          className="mt-0.5 h-5 w-5 flex-shrink-0 rounded border-border accent-[hsl(var(--primary))] focus-ring"
-        />
+      <div className="flex items-center justify-between gap-3 rounded-2xl border border-border/60 px-3.5 py-3">
         <div className="min-w-0">
           <label htmlFor={id} className="text-sm font-medium text-foreground">
             {def.name}
@@ -70,6 +64,14 @@ function InputField({
             </p>
           ) : null}
         </div>
+        <ToggleSwitch
+          id={id}
+          label={def.name}
+          checked={value === true}
+          disabled={disabled}
+          onToggle={() => onChange(value !== true)}
+          describedBy={describedBy}
+        />
       </div>
     );
   }

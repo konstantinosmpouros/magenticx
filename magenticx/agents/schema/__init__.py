@@ -84,6 +84,7 @@ from schema.memories import MemoryDetail, MemoryEntry
 from schema.skills import (
     CatalogueSearchPage,
     CatalogueSkill,
+    CatalogueSkillDetail,
     CustomSkillCreate,
     PlatformSkill,
     PlatformSkillDetail,
@@ -162,6 +163,7 @@ __all__ = [
     "AgentToolsResponse",
     "CatalogueSearchPage",
     "CatalogueSkill",
+    "CatalogueSkillDetail",
     "CompactionUsageOut",
     "CompactRequest",
     "CompactResponse",

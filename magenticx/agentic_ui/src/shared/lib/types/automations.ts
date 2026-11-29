@@ -33,14 +33,12 @@ export type AutomationsArea = "schedules" | "workflows";
 /** What "Run now" on a workflow card did: started a run, or the workflow needs inputs first. */
 export type WorkflowQuickRunResult = { started: true; runId: string } | { started: false };
 
-/** A kind's entry in the kind registry: how its badge, icon and create button read. */
+/** A kind's entry in the kind registry: its name, its row's icon tile and its create button. */
 export type AutomationKindMeta = {
   id: AutomationKind;
-  /** Badge text on a card ("Schedule", "Workflow"). */
+  /** The kind's name ("Schedule", "Workflow"). */
   label: string;
   icon: LucideIcon;
-  /** Tailwind classes for the badge's colours (semantic tokens only). */
-  badgeTone: string;
   /** The create action for this kind ("New schedule", "New workflow"). */
   createLabel: string;
 };
@@ -91,3 +89,33 @@ export type AutomationTemplate = {
   targetMode: TaskTargetMode;
   category: string;
 };
+
+/** The colour family of an Automations row's status chip (semantic tokens, mapped in the row). */
+export type AutomationRowTone = "success" | "warning" | "running" | "danger" | "neutral";
+
+/**
+ * The one status chip an Automations row shows: Active / Paused for a
+ * schedule, the last run's outcome for a workflow. `pulse` adds the live dot.
+ */
+export type AutomationRowStatus = { label: string; tone: AutomationRowTone; pulse?: boolean };
+
+/** One entry in an Automations row's ⋯ menu. */
+export type AutomationRowAction = {
+  id: string;
+  label: string;
+  icon: LucideIcon;
+  onSelect: () => void;
+  /** A destructive action (Delete): red, and after a separator. */
+  danger?: boolean;
+  disabled?: boolean;
+};
+
+/** One part of a row's meta line; `danger` marks a failure ("Last run failed"). */
+export type AutomationMetaPart = { text: string; danger?: boolean; title?: string };
+
+/**
+ * The schedule panel's "Repeats" choice: one plain option per cadence. It
+ * maps onto the stored kinds — Every… is an interval, Once a one-off, the
+ * rest a cron expression the panel writes (or the one typed in cron mode).
+ */
+export type ScheduleRepeat = "every" | "daily" | "weekdays" | "weekly" | "monthly" | "once";

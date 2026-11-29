@@ -1,6 +1,8 @@
 """Skills router — the remote catalogue, a user's pool, and per-agent selection.
 
-- ``GET /v1/skills/catalogue`` searches the remote skill catalogue (plan 30).
+- ``GET /v1/skills/catalogue`` searches the remote skill catalogue (plan 30);
+  ``GET /v1/skills/catalogue/{source_id}/{skill_id}`` opens one result — its
+  SKILL.md and file tree — before it is added.
 - ``GET /v1/skills/platform[/{name}]`` reads the platform skills (plan 44):
   shipped with the agents image, on for every deep agent, read-only.
 - ``GET / POST / DELETE /v1/skills/users/{user_id}[/...]`` manage the user's
@@ -23,12 +25,14 @@ from core.logging import get_logger, set_context
 
 from core.auth.session import AuthUser, require_csrf_protection, require_current_user
 from core.security.rate_limit import (
+    skill_catalogue_detail_rate_limit,
     skill_catalogue_search_rate_limit,
     skill_remote_add_rate_limit,
     skill_upload_rate_limit,
 )
 from schema import (
     CatalogueSearchPage,
+    CatalogueSkillDetail,
     CustomSkillCreateRequest,
     PlatformSkill,
     PlatformSkillDetail,
@@ -41,6 +45,7 @@ from engine.agents.skills import (
     create_custom_skill_in_pool,
     disable_user_agent_skill,
     enable_user_agent_skill,
+    get_catalogue_skill_detail,
     get_platform_skill_detail,
     get_user_agent_skills,
     get_user_skill_detail,
@@ -77,6 +82,25 @@ async def search_skill_catalogue(
     return CatalogueSearchPage.model_validate(payload)
 
 
+@router.get(
+    "/catalogue/{source_id}/{skill_id}",
+    response_model=CatalogueSkillDetail,
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(skill_catalogue_detail_rate_limit)],
+)
+async def get_catalogue_skill(
+    source_id: str = Path(..., pattern=_ID_PATTERN),
+    skill_id: str = Path(..., pattern=_ID_PATTERN),
+    _: AuthUser = Depends(require_current_user),
+) -> CatalogueSkillDetail:
+    """One catalogue skill with its SKILL.md and file tree, to inspect before an
+    Add. Requires a valid session; read-only, so no CSRF. Validated into the
+    public contract on the way out (unknown fields dropped, the file list
+    bounded)."""
+    payload = await get_catalogue_skill_detail(source_id=source_id, skill_id=skill_id)
+    return CatalogueSkillDetail.model_validate(payload)
+
+
 # ---------------------------------------------------------------------------
 # Platform skills (plan 44) — read-only, the same for every user
 # ---------------------------------------------------------------------------
@@ -102,7 +126,9 @@ async def get_platform_skill(
     skill_name: str = Path(..., pattern=_ID_PATTERN),
     _: AuthUser = Depends(require_current_user),
 ) -> PlatformSkillDetail:
-    """One platform skill with its SKILL.md text. Requires a valid session."""
+    """One platform skill with its SKILL.md text and file tree. Requires a valid
+    session. Validated into the public contract on the way out (unknown fields
+    dropped, the file list bounded)."""
     payload = await get_platform_skill_detail(skill_name=skill_name)
     return PlatformSkillDetail.model_validate(payload)
 

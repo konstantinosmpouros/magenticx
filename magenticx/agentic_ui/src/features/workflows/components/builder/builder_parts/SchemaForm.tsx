@@ -9,9 +9,10 @@ import type {
   WorkflowTemplatePath,
   WorkflowToolInfo,
 } from "@/shared/lib/types";
+import { NumberField } from "@/shared/ui/number-field";
 import { Segmented } from "@/shared/ui/segmented";
 import { useWorkflowTools } from "@/features/workflows/hooks/useWorkflowTools";
-import { INPUT } from "@/features/workflows/lib/builder/consts";
+import { INPUT, NUMBER_FIELD } from "@/features/workflows/lib/builder/consts";
 import { fieldDomId } from "@/features/workflows/lib/builder/ids";
 import {
   SEGMENTED_MAX_OPTIONS,
@@ -66,39 +67,26 @@ function NumberInput({
   const placeholder = typeof field.default === "number" ? `${field.default} (default)` : undefined;
   const unit = fieldUnit(field.key);
   return (
-    <div className="relative">
-      <input
-        id={id}
-        type="number"
-        inputMode={field.integer ? "numeric" : "decimal"}
-        step={field.integer ? 1 : "any"}
-        min={field.minimum ?? field.exclusiveMinimum}
-        max={field.maximum ?? field.exclusiveMaximum}
-        value={text}
-        placeholder={placeholder}
-        onChange={(event) => {
-          const next = event.target.value;
-          setText(next);
-          if (!next.trim()) onChange(undefined);
-          else if (Number.isFinite(Number(next))) onChange(Number(next));
-        }}
-        aria-invalid={invalid || undefined}
-        aria-describedby={describedBy}
-        className={cn(
-          INPUT,
-          "tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
-          unit && "pr-11",
-        )}
-      />
-      {unit ? (
-        <span
-          className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted-foreground"
-          aria-hidden
-        >
-          {unit}
-        </span>
-      ) : null}
-    </div>
+    <NumberField
+      id={id}
+      inputMode={field.integer ? "numeric" : "decimal"}
+      step={field.integer ? 1 : "any"}
+      min={field.minimum ?? field.exclusiveMinimum}
+      max={field.maximum ?? field.exclusiveMaximum}
+      value={text}
+      placeholder={placeholder}
+      onChange={(next) => {
+        setText(next);
+        if (!next.trim()) onChange(undefined);
+        else if (Number.isFinite(Number(next))) onChange(Number(next));
+      }}
+      aria-invalid={invalid || undefined}
+      aria-describedby={describedBy}
+      suffix={unit}
+      decrementLabel={`Decrease ${field.label}`}
+      incrementLabel={`Increase ${field.label}`}
+      className={NUMBER_FIELD}
+    />
   );
 }
 

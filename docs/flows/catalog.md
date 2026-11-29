@@ -122,7 +122,7 @@ The list is the cached platform agents plus the caller's own agents (read per re
 
 ### Frontend: icon mapping and state
 
-`getAgents()` in `api.ts` maps each response item to the frontend `Agent` type. The critical transformation is `icon`: the backend sends a Lucide icon name string (e.g., `"Search"`); the frontend calls `mapIcon()` to resolve it to the actual React component. This is why the frontend `Agent` type holds a `LucideIcon` component reference rather than a string.
+`getAgents()` in `api.ts` maps each response item to the frontend `Agent` type. The critical transformation is `icon`: the backend sends a Lucide icon name string — kebab-case (`"brain-circuit"`) for agents saved from the full-set icon picker, PascalCase (`"BrainCircuit"`) for platform agents and older ones; the frontend calls `mapIcon()` to resolve it to the actual React component. The most used icons are drawn at once; any other is fetched as its own chunk on first draw (`shared/lib/lucideIcons.ts`, over lucide-react's `dynamicIconImports`), so the full set never joins the first download. This is why the frontend `Agent` type holds a `LucideIcon` component reference rather than a string.
 
 ```typescript
 type Agent = {
@@ -379,7 +379,7 @@ Edit, retry, and shared conversation continuation use the same `/start` endpoint
 
 - **Agents are synced lazily, not on a schedule.** The sync from the agents service only happens when the cache is empty. If an agent is added or removed while the dialogue_bridge process is running, the change is not visible until the process restarts (or the cache is cleared). There is no periodic background sync.
 
-- **The icon string from the backend must be mapped before use.** The backend stores and returns icon names as plain strings (`"Search"`, `"Building2"`). These are meaningless to React until `mapIcon()` resolves them to `LucideIcon` components. If an unknown icon name is received, `mapIcon()` falls back to a default icon silently.
+- **The icon string from the backend must be mapped before use.** The backend stores and returns icon names as plain strings (`"Search"`, `"Building2"`). These are meaningless to React until `mapIcon()` resolves them to `LucideIcon` components. If an unknown icon name is received, `mapIcon()` falls back to a default icon (`Building2`) silently — at once for a value that cannot be a name, a moment later (after the loader map arrives) for a well-formed name Lucide does not have. The bridge's agent read schemas coerce a stored icon that is not a name to `"bot"`; a write with one is a 422 (see [agent-builder.md](agent-builder.md)).
 
 - **IndexedDB snapshots store `iconName`, not the component.** React components cannot be serialized. On hydration, the snapshot restores `iconName` and re-runs `mapIcon()`. If a new agent with an unrecognized icon name appears between sessions, the snapshot will restore correctly (default icon) rather than crashing.
 

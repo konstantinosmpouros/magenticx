@@ -27,7 +27,7 @@ export function TaskApprovals({ task, tasks }: TaskApprovalsProps) {
   if (task.status !== "waiting") return null;
   if (!approvals.length) {
     return (
-      <div className="loading-skeleton h-24 rounded-[24px]" aria-label="Loading the approval" />
+      <div className="loading-skeleton h-24 rounded-[1.4rem]" aria-label="Loading the approval" />
     );
   }
   return (

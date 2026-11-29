@@ -246,7 +246,7 @@ const renderContextRow: RenderContextTrigger = ({ icon, title, detail, ariaLabel
       aria-label={ariaLabel}
       aria-busy={busy || undefined}
       aria-haspopup="dialog"
-      className={`group/nav !flex !h-10 max-md:!h-11 gap-1 items-center rounded-xl bg-transparent px-1.5 py-0 text-sm text-foreground/90 transition-colors supports-[hover:hover]:${INTERACTIVE_SURFACE}`}
+      className={`group/nav !flex !h-10 gap-1 items-center rounded-xl bg-transparent px-1.5 py-0 text-sm text-foreground/90 transition-colors supports-[hover:hover]:${INTERACTIVE_SURFACE}`}
       tooltip={ariaLabel}
     >
       <span className={`flex shrink-0 ${NAV_ICON_MOTION}`}>{icon}</span>
@@ -293,7 +293,7 @@ function SectionToggle({
         aria-expanded={open}
         aria-controls={controlsId}
         onClick={onToggle}
-        className="group/section mr-5 h-11 gap-1 px-2.5 text-left text-[13px] font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:text-foreground md:h-8"
+        className="group/section mr-5 h-8 gap-1 px-2.5 text-left text-[13px] font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:text-foreground"
       >
         <span>{label}</span>
         <ChevronRight
@@ -1060,7 +1060,7 @@ function ChatSidebar({
                 // A card when the rail is open; the plain icon row when collapsed.
                 // Its 1px border + px-[5px] make the same 6px lead as the px-1.5
                 // rows below, so the icon never moves.
-                "group/nav !flex !h-10 max-md:!h-11 items-center gap-1 rounded-xl border border-border/70 bg-background px-[5px] py-0 text-sm font-medium text-foreground shadow-sm transition-colors supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))]",
+                "group/nav !flex !h-10 items-center gap-1 rounded-xl border border-border/70 bg-background px-[5px] py-0 text-sm font-medium text-foreground shadow-sm transition-colors supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))]",
                 "group-data-[collapsible=icon]:border-transparent group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:shadow-none",
               )}
               tooltip="New chat"
@@ -1088,7 +1088,7 @@ function ChatSidebar({
                 // Frozen by construction: a constant px-1.5 lead + full width in both
                 // states keeps the icon pinned at the same x (centered when collapsed,
                 // see SIDEBAR_WIDTH_ICON), so only the rail width animates around it.
-                `group/nav !flex !h-9 max-md:!h-11 gap-1 items-center rounded-xl bg-transparent px-1.5 py-0 text-sm text-foreground/90 transition-colors supports-[hover:hover]:${INTERACTIVE_SURFACE}`,
+                `group/nav !flex !h-9 gap-1 items-center rounded-xl bg-transparent px-1.5 py-0 text-sm text-foreground/90 transition-colors supports-[hover:hover]:${INTERACTIVE_SURFACE}`,
               )}
               tooltip="Search"
             >
@@ -1105,7 +1105,7 @@ function ChatSidebar({
               isActive={activePage === "artifacts"}
               aria-current={activePage === "artifacts" ? "page" : undefined}
               className={cn(
-                `group/nav relative !flex !h-9 max-md:!h-11 gap-1 items-center !overflow-visible rounded-xl bg-transparent px-1.5 py-0 text-sm text-foreground/90 transition-colors supports-[hover:hover]:${INTERACTIVE_SURFACE}`,
+                `group/nav relative !flex !h-9 gap-1 items-center !overflow-visible rounded-xl bg-transparent px-1.5 py-0 text-sm text-foreground/90 transition-colors supports-[hover:hover]:${INTERACTIVE_SURFACE}`,
                 PAGE_ENTRY_ACTIVE,
               )}
               tooltip="Artifacts"
@@ -1130,7 +1130,7 @@ function ChatSidebar({
               isActive={activePage === "plugins"}
               aria-current={activePage === "plugins" ? "page" : undefined}
               className={cn(
-                `group/nav relative !flex !h-9 max-md:!h-11 gap-1 items-center !overflow-visible rounded-xl bg-transparent px-1.5 py-0 text-sm text-foreground/90 transition-colors supports-[hover:hover]:${INTERACTIVE_SURFACE}`,
+                `group/nav relative !flex !h-9 gap-1 items-center !overflow-visible rounded-xl bg-transparent px-1.5 py-0 text-sm text-foreground/90 transition-colors supports-[hover:hover]:${INTERACTIVE_SURFACE}`,
                 PAGE_ENTRY_ACTIVE,
               )}
               tooltip="Plugins"
@@ -1154,7 +1154,7 @@ function ChatSidebar({
               isActive={activePage === "automations"}
               aria-current={activePage === "automations" ? "page" : undefined}
               className={cn(
-                `group/nav relative !flex !h-9 max-md:!h-11 gap-1 items-center !overflow-visible rounded-xl bg-transparent px-1.5 py-0 text-sm text-foreground/90 transition-colors supports-[hover:hover]:${INTERACTIVE_SURFACE}`,
+                `group/nav relative !flex !h-9 gap-1 items-center !overflow-visible rounded-xl bg-transparent px-1.5 py-0 text-sm text-foreground/90 transition-colors supports-[hover:hover]:${INTERACTIVE_SURFACE}`,
                 PAGE_ENTRY_ACTIVE,
               )}
               tooltip="Automations"
@@ -1186,7 +1186,7 @@ function ChatSidebar({
               isActive={activePage === "agents"}
               aria-current={activePage === "agents" ? "page" : undefined}
               className={cn(
-                `group/nav relative !flex !h-9 max-md:!h-11 gap-1 items-center !overflow-visible rounded-xl bg-transparent px-1.5 py-0 text-sm text-foreground/90 transition-colors supports-[hover:hover]:${INTERACTIVE_SURFACE}`,
+                `group/nav relative !flex !h-9 gap-1 items-center !overflow-visible rounded-xl bg-transparent px-1.5 py-0 text-sm text-foreground/90 transition-colors supports-[hover:hover]:${INTERACTIVE_SURFACE}`,
                 PAGE_ENTRY_ACTIVE,
               )}
               tooltip="Agents"

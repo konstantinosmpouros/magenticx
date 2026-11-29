@@ -1,19 +1,23 @@
 /**
- * A file's actions on the Artifacts page, in the two shapes a card and a row
- * need: the dock of icon buttons a pointer reaches (Open in canvas, Preview,
- * Download), and the ⋯ menu a finger reaches (the same, plus Open
- * conversation). Which one shows is the device's, not the width's: the dock
- * needs a hover to appear on a card, so a touch screen of any size gets the
- * menu (`@media (hover: none)`).
+ * A file's actions on the Artifacts page, in the two shapes the page needs:
  *
- * "Open conversation" is not in the dock: the card and the row already carry
- * the conversation as a link, the dock would only repeat it.
+ * - `ArtifactRowActions` — a list row's Open and Download, for a pointer. They
+ *   sit quiet (dimmed) until the row is hovered or focused.
+ * - `ArtifactActionMenu` — every action in one ⋯ menu: Open, Download, Open
+ *   chat. A row shows it only on a touch screen (`@media (hover: none)`),
+ *   where it replaces the row's buttons; a card shows it on every device, as
+ *   its only actions besides opening — on a pointer it appears with the
+ *   card's hover or focus.
+ *
+ * "Open" opens what the card or row opens: a generated `.md` in its
+ * conversation's canvas, an image in the lightbox, anything else in the
+ * preview panel.
  */
-import { memo, useState, type ReactNode } from "react";
-import { Download, Eye, LoaderCircle, MessageSquareText, MoreHorizontal, PanelRight } from "lucide-react";
+import { memo, useState } from "react";
+import { Download, LoaderCircle, MessageSquareText, MoreHorizontal, PanelRight, SquareArrowOutUpRight } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
-import type { UserFile } from "@/shared/lib/types";
+import type { ArtifactHandlers, UserFile } from "@/shared/lib/types";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,53 +26,13 @@ import {
 } from "@/shared/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 import { useTouchMenuTrigger } from "@/shared/hooks/useTouchMenuTrigger";
+import { openArtifact } from "@/features/artifacts/lib/fileView";
 
-export type ArtifactHandlers = {
-  onPreview: (file: UserFile) => void;
-  onDownload: (file: UserFile) => void;
-  onOpenConversation: (conversationId: string) => void;
-  onOpenCanvas: (conversationId: string, path: string) => void;
-};
-
-function DockButton({
-  label,
-  onClick,
-  busy = false,
-  children,
-}: {
-  label: string;
-  onClick: () => void;
-  busy?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          onClick={onClick}
-          aria-label={label}
-          aria-busy={busy || undefined}
-          disabled={busy}
-          className="grid h-10 w-10 place-items-center rounded-[0.65rem] text-muted-foreground transition-[background-color,color,transform] duration-150 hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:scale-[0.94] focus-ring disabled:opacity-60 [@media(pointer:coarse)]:size-11"
-        >
-          {children}
-        </button>
-      </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
-  );
-}
-
-/**
- * The pointer's actions. `overlay` floats on a card's cover and slides in on
- * the card's hover or keyboard focus; `inline` sits at the end of a row.
- */
-export const ArtifactActionDock = memo(function ArtifactActionDock({
+/** A row's Open and Download, for a pointer; hidden on a touch screen (the ⋯ menu takes over). */
+export const ArtifactRowActions = memo(function ArtifactRowActions({
   file,
   canvasPath,
   previewBusy,
-  variant,
   onPreview,
   onDownload,
   onOpenCanvas,
@@ -76,46 +40,43 @@ export const ArtifactActionDock = memo(function ArtifactActionDock({
   file: UserFile;
   canvasPath: string | null;
   previewBusy: boolean;
-  variant: "overlay" | "inline";
 }) {
   return (
-    <div
-      className={cn(
-        "z-10 flex items-center [@media(hover:none)]:hidden",
-        variant === "inline" && "relative",
-        variant === "overlay" &&
-          "absolute right-2.5 top-2.5 gap-0.5 rounded-xl bg-background/85 p-0.5 shadow-[0_8px_24px_-12px_hsl(var(--foreground)/0.4)] ring-1 ring-border/60 backdrop-blur-md " +
-            "translate-y-[-4px] opacity-0 transition-[opacity,transform] duration-200 ease-out group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100 motion-reduce:transition-none",
-      )}
-    >
-      {canvasPath ? (
-        <DockButton
-          label={`Open ${file.fileName} in canvas`}
-          onClick={() => onOpenCanvas(file.conversationId, canvasPath)}
-        >
-          <PanelRight size={17} aria-hidden />
-        </DockButton>
-      ) : null}
-      <DockButton label={`Preview ${file.fileName}`} onClick={() => onPreview(file)} busy={previewBusy}>
-        {previewBusy ? (
-          <LoaderCircle size={17} aria-hidden className="animate-spin" />
-        ) : (
-          <Eye size={17} aria-hidden />
-        )}
-      </DockButton>
-      <DockButton label={`Download ${file.fileName}`} onClick={() => onDownload(file)}>
-        <Download size={17} aria-hidden />
-      </DockButton>
+    <div className="relative z-10 flex flex-shrink-0 items-center gap-0.5 opacity-60 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:hidden">
+      <button
+        type="button"
+        onClick={() => openArtifact(file, canvasPath, { onPreview, onOpenCanvas })}
+        disabled={previewBusy}
+        aria-busy={previewBusy || undefined}
+        aria-label={canvasPath ? `Open ${file.fileName} in canvas` : `Open ${file.fileName}`}
+        className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-foreground transition-[background-color,transform] duration-150 hover:bg-[hsl(var(--hover-surface-strong))] active:scale-[0.97] focus-ring disabled:opacity-60"
+      >
+        {previewBusy ? <LoaderCircle size={14} aria-hidden className="animate-spin" /> : null}
+        Open
+      </button>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            onClick={() => onDownload(file)}
+            aria-label={`Download ${file.fileName}`}
+            className="grid h-9 w-9 place-items-center rounded-[10px] text-muted-foreground transition-[background-color,color,transform] duration-150 hover:bg-[hsl(var(--hover-surface-strong))] hover:text-foreground active:scale-[0.94] focus-ring"
+          >
+            <Download size={17} aria-hidden />
+          </button>
+        </TooltipTrigger>
+        <TooltipContent>Download</TooltipContent>
+      </Tooltip>
     </div>
   );
 });
 
-/** The finger's actions: every action in one menu, opened on the tap's click (useTouchMenuTrigger). */
+/** Every action in one menu, opened on a tap's click (useTouchMenuTrigger). */
 export const ArtifactActionMenu = memo(function ArtifactActionMenu({
   file,
   canvasPath,
   previewBusy,
-  className,
+  placement,
   onPreview,
   onDownload,
   onOpenConversation,
@@ -124,7 +85,8 @@ export const ArtifactActionMenu = memo(function ArtifactActionMenu({
   file: UserFile;
   canvasPath: string | null;
   previewBusy: boolean;
-  className?: string;
+  /** `row`: touch screens only. `card`: on a card's preview, every device. */
+  placement: "row" | "card";
 }) {
   const [open, setOpen] = useState(false);
   const touchMenuTrigger = useTouchMenuTrigger();
@@ -136,35 +98,34 @@ export const ArtifactActionMenu = memo(function ArtifactActionMenu({
           type="button"
           aria-label={`Actions for ${file.fileName}`}
           className={cn(
-            "relative z-10 grid h-11 w-11 flex-shrink-0 place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring data-[state=open]:bg-[hsl(var(--hover-surface))] [@media(hover:hover)]:hidden",
-            className,
+            "relative z-10 grid flex-shrink-0 place-items-center text-muted-foreground transition-[background-color,color,opacity] duration-150 hover:text-foreground focus-ring",
+            placement === "row" &&
+              "h-11 w-11 rounded-xl hover:bg-[hsl(var(--hover-surface))] data-[state=open]:bg-[hsl(var(--hover-surface))] [@media(hover:hover)]:hidden",
+            placement === "card" &&
+              "absolute right-2 top-2 z-[3] h-8 w-8 rounded-lg bg-background/85 text-foreground shadow-sm ring-1 ring-border/60 backdrop-blur-sm [@media(hover:hover)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 data-[state=open]:opacity-100 [@media(pointer:coarse)]:size-11",
           )}
         >
           {previewBusy ? (
-            <LoaderCircle size={17} aria-hidden className="animate-spin" />
+            <LoaderCircle size={16} aria-hidden className="animate-spin" />
           ) : (
-            // 18, a step above the row's 17: three dots read lighter than a glyph.
             <MoreHorizontal size={18} aria-hidden />
           )}
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-[13rem]">
-        {canvasPath ? (
-          <DropdownMenuItem
-            className="min-h-11 gap-2.5"
-            onSelect={() => onOpenCanvas(file.conversationId, canvasPath)}
-          >
-            <PanelRight size={16} aria-hidden /> Open in canvas
-          </DropdownMenuItem>
-        ) : null}
-        <DropdownMenuItem className="min-h-11 gap-2.5" disabled={previewBusy} onSelect={() => onPreview(file)}>
-          <Eye size={16} aria-hidden /> Preview
+        <DropdownMenuItem
+          className="min-h-11 gap-2.5"
+          disabled={previewBusy}
+          onSelect={() => openArtifact(file, canvasPath, { onPreview, onOpenCanvas })}
+        >
+          {canvasPath ? <PanelRight size={16} aria-hidden /> : <SquareArrowOutUpRight size={16} aria-hidden />}
+          {canvasPath ? "Open in canvas" : "Open"}
         </DropdownMenuItem>
         <DropdownMenuItem className="min-h-11 gap-2.5" onSelect={() => onDownload(file)}>
           <Download size={16} aria-hidden /> Download
         </DropdownMenuItem>
         <DropdownMenuItem className="min-h-11 gap-2.5" onSelect={() => onOpenConversation(file.conversationId)}>
-          <MessageSquareText size={16} aria-hidden /> Open conversation
+          <MessageSquareText size={16} aria-hidden /> Open chat
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

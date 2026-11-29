@@ -108,19 +108,26 @@ export const ToggleSwitch = ({
   onToggle,
   label,
   size = "md",
+  id,
+  describedBy,
 }: {
   checked: boolean;
   disabled?: boolean;
   onToggle?: () => void;
   label: string;
   size?: "sm" | "md";
+  /** For a visible `<label htmlFor>` beside it (a form row); clicking that label toggles it. */
+  id?: string;
+  describedBy?: string;
 }) => (
   <button
+    id={id}
     type="button"
     role="switch"
     aria-checked={checked}
     aria-disabled={disabled}
     aria-label={label}
+    aria-describedby={describedBy}
     disabled={disabled}
     onClick={() => !disabled && onToggle?.()}
     className={cn(

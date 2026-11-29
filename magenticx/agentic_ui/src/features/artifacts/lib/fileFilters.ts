@@ -1,7 +1,7 @@
 /**
- * The Artifacts page's filters and per-type presentation: which chips exist,
- * what each file type looks like (icon, accent colour, cover drawing), how
- * the list is grouped by date, and how a file's age reads.
+ * The Artifacts page's filters and per-type presentation: which origins and
+ * types can be picked, what each file type looks like (icon, icon colour),
+ * how the list is grouped by date, and how a file's age reads.
  *
  * The type list mirrors the bridge's (`engine/conversations/user_files.py`),
  * which derives a file's type from its MIME type or extension; the page only
@@ -14,10 +14,7 @@ import {
   FileSpreadsheet,
   FileText,
   FileType2,
-  Layers,
-  Paperclip,
   Presentation,
-  Sparkles,
   type LucideIcon,
 } from "lucide-react";
 
@@ -28,19 +25,21 @@ export type KindFilter = "all" | UserFileKind;
 /** "all" is no filter; the others are the bridge's `type` values. */
 export type TypeFilter = "all" | UserFileType;
 
-export const KIND_FILTERS: { id: KindFilter; label: string; icon: LucideIcon }[] = [
-  { id: "all", label: "All", icon: Layers },
-  { id: "input", label: "Inputs", icon: Paperclip },
-  { id: "output", label: "Outputs", icon: Sparkles },
+/** Where a file came from, in the words the page uses: the user attached it, or an agent made it. */
+export const KIND_FILTERS: { id: KindFilter; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "input", label: "Attached" },
+  { id: "output", label: "Made by agent" },
 ];
 
+/** The Type menu and the phone sheet's type pills; images first, the most visual. */
 export const TYPE_FILTERS: { id: TypeFilter; label: string }[] = [
-  { id: "all", label: "Any type" },
+  { id: "all", label: "All types" },
+  { id: "image", label: "Images" },
   { id: "doc", label: "Documents" },
   { id: "sheet", label: "Sheets" },
   { id: "slides", label: "Slides" },
   { id: "pdf", label: "PDFs" },
-  { id: "image", label: "Images" },
   { id: "text", label: "Text" },
   { id: "other", label: "Other" },
 ];
@@ -67,7 +66,8 @@ export function fileExtension(fileName: string): string {
   return dot > 0 && dot < fileName.length - 1 ? fileName.slice(dot + 1).toUpperCase() : "";
 }
 
-const isCode = (type: UserFileType, fileName: string) =>
+/** A text file that is code or data (JSON, YAML, a script) rather than prose. */
+export const isCode = (type: UserFileType, fileName: string) =>
   type === "text" && CODE_EXTENSIONS.has(fileExtension(fileName).toLowerCase());
 
 /** The row's icon: the type's, except code and data files read as code. */
@@ -76,45 +76,32 @@ export function fileIcon(type: UserFileType, fileName: string): LucideIcon {
   return FILE_TYPE_META[type].icon;
 }
 
-/**
- * What a file's cover draws (`ArtifactCover`): one small picture per family —
- * a page of prose, a grid, a slide, a framed picture, indented code — so the
- * grid reads by shape before anyone reads a name.
- */
-export type FileVisual = "doc" | "pdf" | "sheet" | "slides" | "image" | "code" | "text" | "other";
+/** A file's family for its icon colour: the bridge's type, with code split out of text. */
+type FileVisual = UserFileType | "code";
 
-export function fileVisual(type: UserFileType, fileName: string): FileVisual {
-  if (isCode(type, fileName)) return "code";
-  return type;
+function fileVisual(type: UserFileType, fileName: string): FileVisual {
+  return isCode(type, fileName) ? "code" : type;
 }
 
 /**
- * A family's accent, as Tailwind classes over the `--file-*` theme tokens
- * (styles/theme/light.css, midnight.css) — whole literal class names, so the
- * build keeps them. `text` colours an icon or mark, `soft` tints a tile,
- * `ring` outlines it, `dot` is a solid swatch, `wash` starts a cover's
- * gradient.
+ * Each family's icon colour, over the `--file-*` theme tokens
+ * (styles/theme/light.css, midnight.css): whole literal class names, so the
+ * build keeps them. Only the icon carries the colour; tiles stay neutral.
  */
-export type FileAccent = { text: string; soft: string; ring: string; dot: string; wash: string };
-
-const ACCENTS: Record<FileVisual, FileAccent> = {
-  doc: { text: "text-file-word", soft: "bg-file-word/10", ring: "ring-file-word/25", dot: "bg-file-word", wash: "from-file-word/[0.14]" },
-  pdf: { text: "text-file-pdf", soft: "bg-file-pdf/10", ring: "ring-file-pdf/25", dot: "bg-file-pdf", wash: "from-file-pdf/[0.13]" },
-  sheet: { text: "text-file-sheet", soft: "bg-file-sheet/10", ring: "ring-file-sheet/25", dot: "bg-file-sheet", wash: "from-file-sheet/[0.14]" },
-  slides: { text: "text-file-slides", soft: "bg-file-slides/10", ring: "ring-file-slides/25", dot: "bg-file-slides", wash: "from-file-slides/[0.14]" },
-  image: { text: "text-file-image", soft: "bg-file-image/10", ring: "ring-file-image/25", dot: "bg-file-image", wash: "from-file-image/[0.13]" },
-  code: { text: "text-file-code", soft: "bg-file-code/10", ring: "ring-file-code/25", dot: "bg-file-code", wash: "from-file-code/[0.14]" },
-  text: { text: "text-file-text", soft: "bg-file-text/10", ring: "ring-file-text/25", dot: "bg-file-text", wash: "from-file-text/[0.13]" },
-  other: { text: "text-muted-foreground", soft: "bg-muted/60", ring: "ring-border/60", dot: "bg-muted-foreground", wash: "from-muted-foreground/[0.10]" },
+const ICON_TONES: Record<FileVisual, string> = {
+  doc: "text-file-word",
+  pdf: "text-file-pdf",
+  sheet: "text-file-sheet",
+  slides: "text-file-slides",
+  image: "text-file-image",
+  code: "text-file-code",
+  text: "text-file-text",
+  other: "text-muted-foreground",
 };
 
-export function fileAccent(visual: FileVisual): FileAccent {
-  return ACCENTS[visual];
-}
-
-/** The accent of a type chip's swatch ("Text" takes prose's, not code's). */
-export function typeAccent(type: UserFileType): FileAccent {
-  return ACCENTS[type];
+/** The colour class for a file's type icon. */
+export function fileIconTone(type: UserFileType, fileName: string): string {
+  return ICON_TONES[fileVisual(type, fileName)];
 }
 
 /** How long the search box waits after the last keystroke before it asks the bridge. */

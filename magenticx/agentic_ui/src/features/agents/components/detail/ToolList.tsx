@@ -7,6 +7,7 @@ import { cn, summarizeDescription } from "@/shared/lib/utils";
 import { TOOL_CATEGORY_LABELS } from "@/shared/lib/consts";
 import type { AgentToolRow } from "@/shared/lib/types";
 import { PluginsIcon } from "@/shared/ui/plugins-icon";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { Skeleton } from "@/shared/ui/skeleton";
 import {
   BUILT_IN_SOURCE,
@@ -148,20 +149,23 @@ export function ToolList({
 
       <div className="grid gap-3 sm:grid-cols-[11rem_minmax(0,1fr)]">
         {/* Sources: a list on wide screens, a select on a phone. */}
-        <label className="sm:hidden">
-          <span className="sr-only">Source</span>
-          <select
-            value={active?.id}
-            onChange={(event) => pick(event.target.value)}
-            className="h-10 w-full rounded-xl border border-border/70 bg-background px-3 text-sm text-foreground focus-ring"
-          >
-            {sources.map((entry) => (
-              <option key={entry.id} value={entry.id}>
-                {entry.label} ({entry.builtin ? "always on" : `${entry.enabled}/${entry.total} on`})
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="sm:hidden">
+          <Select value={active?.id} onValueChange={pick}>
+            <SelectTrigger
+              aria-label="Source"
+              className="h-10 rounded-xl border-border/70 bg-background px-3 text-foreground focus-ring focus-visible:ring-offset-0 [@media(pointer:coarse)]:min-h-11"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent className="rounded-xl border border-border/60 bg-popover text-popover-foreground shadow-lg">
+              {sources.map((entry) => (
+                <SelectItem key={entry.id} value={entry.id} className="rounded-lg [@media(pointer:coarse)]:min-h-11">
+                  {entry.label} ({entry.builtin ? "always on" : `${entry.enabled}/${entry.total} on`})
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
         <nav aria-label="Sources" className="hidden sm:block">
           <ul className="space-y-0.5">
             {sources.map((entry) => {

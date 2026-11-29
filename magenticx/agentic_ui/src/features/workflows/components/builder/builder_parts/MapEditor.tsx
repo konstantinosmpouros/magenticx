@@ -2,6 +2,7 @@ import * as React from "react";
 import { Plus, Trash2 } from "lucide-react";
 
 import type { WorkflowMapValueKind, WorkflowTemplatePath } from "@/shared/lib/types";
+import { AutocompleteInput } from "@/shared/ui/autocomplete-input";
 import { ADD_BUTTON, ICON_BUTTON, INPUT_SM } from "@/features/workflows/lib/builder/consts";
 import { LooseValueField } from "./Controls";
 import { TemplateField } from "./TemplateField";
@@ -67,9 +68,8 @@ export function MapEditor({
   };
   const update = (index: number, patch: Partial<Row>) =>
     commit(rows.map((row, at) => (at === index ? { ...row, ...patch } : row)));
-  // The names not yet used here; the suggestions list is shared by every row of this map.
+  // The names not yet used here, offered on every row's name field.
   const reactId = React.useId();
-  const suggestionsId = keySuggestions?.length ? `${id ?? reactId}-names` : undefined;
   const suggested = keySuggestions?.filter((name) => !rows.some((row) => row.key.trim() === name)) ?? [];
   // A name an earlier row already has: it is not written, so say so on its row.
   const repeated = rows.map(
@@ -78,28 +78,22 @@ export function MapEditor({
 
   return (
     <div id={id} className="space-y-2" tabIndex={-1}>
-      {suggestionsId ? (
-        <datalist id={suggestionsId}>
-          {suggested.map((name) => (
-            <option key={name} value={name} />
-          ))}
-        </datalist>
-      ) : null}
       {rows.length ? (
         rows.map((row, index) => (
           <div key={`row-${index}`} className="flex items-start gap-1.5">
             <div className="w-[38%] flex-shrink-0">
-              <input
+              <AutocompleteInput
                 value={row.key}
-                onChange={(event) => update(index, { key: event.target.value })}
+                onChange={(key) => update(index, { key })}
+                suggestions={suggested}
+                listLabel={`Names for entry ${index + 1}`}
                 placeholder={keyPlaceholder}
                 aria-label={`Entry ${index + 1} name`}
                 aria-invalid={repeated[index] || undefined}
                 aria-describedby={repeated[index] ? `${id ?? reactId}-repeat-${index}` : undefined}
-                list={suggestionsId}
                 spellCheck={false}
-                autoComplete="off"
                 className={`${INPUT_SM} font-mono`}
+                itemClassName="font-mono"
               />
               {repeated[index] ? (
                 <p id={`${id ?? reactId}-repeat-${index}`} className="mt-0.5 text-[11px] leading-snug text-destructive">

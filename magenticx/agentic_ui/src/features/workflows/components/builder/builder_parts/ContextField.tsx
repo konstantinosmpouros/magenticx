@@ -1,6 +1,7 @@
 import { ArrowDownRight, Minus, Plus } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
+import { Checkbox } from "@/shared/ui/checkbox";
 import type { WorkflowContextConfig, WorkflowSpec, WorkflowStepOption } from "@/shared/lib/types";
 import { kindMeta } from "@/features/workflows/lib/kinds";
 import {
@@ -38,18 +39,12 @@ function StepRow({
     <li>
       <label
         className={cn(
-          "flex min-h-[40px] cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-[hsl(var(--hover-surface))]",
+          "flex min-h-[40px] cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-[hsl(var(--hover-surface))] [@media(pointer:coarse)]:min-h-11",
           picked && "bg-primary/[0.06]",
           disabled && "cursor-not-allowed opacity-50 hover:bg-transparent",
         )}
       >
-        <input
-          type="checkbox"
-          checked={picked}
-          disabled={disabled}
-          onChange={onToggle}
-          className="h-4 w-4 flex-shrink-0 accent-[hsl(var(--primary))]"
-        />
+        <Checkbox checked={picked} disabled={disabled} onCheckedChange={onToggle} />
         <span
           className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md"
           style={{ background: `hsl(${meta.accent} / 0.12)`, color: `hsl(${meta.accent})` }}

@@ -1,5 +1,5 @@
 /**
- * The Plugins page's tabs: Skills · MCP servers · Connectors (soon).
+ * The Plugins page's tabs: Skills · MCP servers.
  *
  * Written here rather than taken from shadcn's Tabs (not in shared/ui) so it
  * reads exactly like the Automations page's area switch beside it — quiet text
@@ -83,11 +83,6 @@ export function PluginsTabs({
               <SelectedIndicator className="absolute inset-0 rounded-lg bg-secondary shadow-[inset_0_0_0_1px_hsl(var(--border)/0.6)]" />
             ) : null}
             <span className="relative">{tab.label}</span>
-            {tab.badge ? (
-              <span className="relative rounded-full bg-muted/70 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                {tab.badge}
-              </span>
-            ) : null}
           </button>
         );
       })}

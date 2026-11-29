@@ -3,10 +3,9 @@ import type { PluginsTab, SkillsSubView } from "@/shared/lib/types";
 /**
  * The Plugins page's URL (plan 39), in one place.
  *
- *   /plugins                 your library: Skills (the default tab)
- *   /plugins?view=catalogue  a Skills inner page: platform · catalogue · mine · create
+ *   /plugins                 your library: Skills (the default tab), your skills listed
+ *   /plugins?view=catalogue  a Skills inner page: catalogue · create
  *   /plugins?tab=mcp         MCP servers you install for your agents
- *   /plugins?tab=connectors  Connectors (coming soon)
  *
  * The tab and the Skills inner page live in the URL, like an agent page's
  * `?section=`, so a link (an agent's "Install more servers in Plugins", an old
@@ -23,23 +22,26 @@ export const TAB_PARAM = "tab";
 export const VIEW_PARAM = "view";
 
 /** Each Skills inner page's word in the URL ("global" reads as "catalogue"). */
-const VIEW_SLUGS: Record<Exclude<SkillsSubView, "hub">, string> = {
-  platform: "platform",
+const VIEW_SLUGS: Record<Exclude<SkillsSubView, "list">, string> = {
   global: "catalogue",
-  mine: "mine",
   create: "create",
 };
 
-/** `?view=` read against the inner pages; missing or misspelt is the hub. */
+/**
+ * `?view=` read against the inner pages; missing or unknown is the list. The
+ * old `?view=mine` and `?view=platform` pages are now parts of the list, so
+ * they land there too.
+ */
 export const parseSkillsView = (raw: string | null): SkillsSubView =>
-  (Object.entries(VIEW_SLUGS).find(([, slug]) => slug === raw)?.[0] as SkillsSubView | undefined) ?? "hub";
+  (Object.entries(VIEW_SLUGS).find(([, slug]) => slug === raw)?.[0] as SkillsSubView | undefined) ??
+  "list";
 
-/** The URL word for an inner page (none for the hub). */
+/** The URL word for an inner page (none for the list). */
 export const skillsViewSlug = (view: SkillsSubView): string | null =>
-  view === "hub" ? null : VIEW_SLUGS[view];
+  view === "list" ? null : VIEW_SLUGS[view];
 
 /** The tabs, in order. The first is the default. */
-export const PLUGINS_TABS = ["skills", "mcp", "connectors"] as const satisfies readonly PluginsTab[];
+export const PLUGINS_TABS = ["skills", "mcp"] as const satisfies readonly PluginsTab[];
 
 /** Whether a pathname is the Plugins page (not merely starts with the word). */
 export const isPluginsPath = (pathname: string): boolean =>

@@ -182,6 +182,7 @@ from schema.conversations.sharing import (
 from schema.agents.skills import (
     CatalogueSearchPage,
     CatalogueSkill,
+    CatalogueSkillDetail,
     CustomSkillCreateRequest,
     PlatformSkill,
     PlatformSkillDetail,
@@ -355,6 +356,7 @@ __all__ = [
     "CustomInstructions",
     "CatalogueSearchPage",
     "CatalogueSkill",
+    "CatalogueSkillDetail",
     "CustomSkillCreateRequest",
     "PlatformSkill",
     "PlatformSkillDetail",

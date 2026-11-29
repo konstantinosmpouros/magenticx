@@ -5,6 +5,24 @@
 export type { DocxPreviewTokenResponse } from "../schemas";
 // The Artifacts page's listing (plan 44), inferred the same way.
 export type { UserFile, UserFileKind, UserFileType, UserFilesPage } from "../schemas";
+import type { UserFile } from "../schemas";
+
+/** The Artifacts page's two layouts: cards in a grid, or one row per file. */
+export type ArtifactsView = "grid" | "list";
+
+/** What a file on the Artifacts page can do, as its card, its row and its menu call it. */
+export type ArtifactHandlers = {
+  onPreview: (file: UserFile) => void;
+  onDownload: (file: UserFile) => void;
+  onOpenConversation: (conversationId: string) => void;
+  onOpenCanvas: (conversationId: string, path: string) => void;
+};
+
+/** Fetches one file's bytes for its preview (thumbnail or page snippet) on the Artifacts page. */
+export type ThumbnailFetcher = (file: UserFile) => Promise<Blob>;
+
+/** What an Artifacts card previews from a file's bytes: an image's picture, or a text file's first lines. */
+export type ThumbnailMode = "image" | "text";
 
 // Backend attachment type from API response
 export type AttachmentOut = {

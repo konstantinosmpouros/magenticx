@@ -75,6 +75,16 @@ const IMAGE_MIME: Record<string, string> = {
 };
 const SCAFFOLD_FOLDERS = ["references/", "scripts/", "assets/"] as const;
 
+// The delete button on a tree row. Hover-reveal applies to hover-capable
+// pointers only: a phone has no hover, so there the button is always shown and
+// grows to a 44px touch target (rows get the same min height, so a row without
+// one, like SKILL.md, lines up). It is never pointer-events-none: on desktop an
+// invisible button under the cursor is already revealed by the row's hover.
+const TREE_DELETE_BUTTON_CLASS =
+  "inline-flex shrink-0 items-center justify-center rounded p-0.5 text-muted-foreground transition-opacity hover:text-destructive focus-ring " +
+  "[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/row:opacity-100 [@media(hover:hover)]:focus-visible:opacity-100 " +
+  "[@media(pointer:coarse)]:size-11";
+
 const baseName = (path: string): string => path.split("/").pop() ?? path;
 const extOf = (path: string): string => {
   const base = baseName(path);
@@ -520,7 +530,7 @@ export default function SkillBuilder({
                           }}
                           style={indent}
                           className={cn(
-                            "group flex items-center gap-1.5 rounded-md py-1 pr-1.5 transition-colors",
+                            "group/row flex items-center gap-1.5 rounded-md py-1 pr-1.5 transition-colors [@media(pointer:coarse)]:min-h-11",
                             isDropTarget
                               ? "bg-primary/15 text-primary ring-1 ring-primary/40"
                               : "text-muted-foreground hover:bg-[hsl(var(--hover-surface))]",
@@ -541,7 +551,7 @@ export default function SkillBuilder({
                             type="button"
                             onClick={() => deleteFolder(node.path)}
                             aria-label={`Delete folder ${node.path} and its contents`}
-                            className="shrink-0 rounded p-0.5 text-muted-foreground opacity-0 transition-opacity hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
+                            className={TREE_DELETE_BUTTON_CLASS}
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -557,7 +567,7 @@ export default function SkillBuilder({
                       <div
                         style={indent}
                         className={cn(
-                          "group flex items-center gap-1.5 rounded-md py-1 pr-1.5 transition-colors",
+                          "group/row flex items-center gap-1.5 rounded-md py-1 pr-1.5 transition-colors [@media(pointer:coarse)]:min-h-11",
                           isActive
                             ? "bg-primary/10 text-primary"
                             : "text-foreground hover:bg-[hsl(var(--hover-surface))]",
@@ -581,7 +591,7 @@ export default function SkillBuilder({
                             type="button"
                             onClick={() => deleteFile(node.path)}
                             aria-label={`Delete ${node.path}`}
-                            className="shrink-0 rounded p-0.5 text-muted-foreground opacity-0 transition-opacity hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
+                            className={TREE_DELETE_BUTTON_CLASS}
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>

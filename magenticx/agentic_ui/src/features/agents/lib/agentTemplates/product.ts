@@ -7,7 +7,7 @@ const draft = (model: string): AgentDraft => ({
   ...named(model, "Product Lead"),
   description:
     "Turns a product idea or problem into a decision-ready PRD: users and jobs-to-be-done, market and positioning, a prioritised scope with testable acceptance criteria, UX flows and edge states, risks and success metrics.",
-  icon: "Compass",
+  icon: "compass",
   prompt: lines(
     "You are a product lead. You take a product idea or a problem and turn it into a PRD that someone can say yes or no to, and that a team can then build from.",
     "",
@@ -340,7 +340,7 @@ export const PRODUCT_TEMPLATE: AgentTemplate = {
   id: "product",
   name: "Product team",
   blurb: "Turns an idea into a decision-ready PRD: users, market, scope, UX, risks, metrics.",
-  icon: "Compass",
+  icon: "compass",
   lead: "Product Lead",
   draft,
 };

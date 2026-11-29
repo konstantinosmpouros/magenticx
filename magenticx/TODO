@@ -29,11 +29,11 @@
 
 ## Agentic UI
 
-- With the page uplifts, remove the copy that reads as AI-generated (sparkle-icon hint lines, taglines that restate the page, "— add or author them here, then…" explanations, e.g. under Plugins → Skills): keep only text a user needs to act.
-- Give the Plugins page a professional UI uplift.
-- Give the Schedules page and its panel a professional UI uplift.
-- Give the Workflows list page (not the graph builder) a professional UI uplift.
-- Give the Artifacts page a professional UI uplift.
+- Add a server-side thumbnail route for Artifacts (small WebP for images, the first ~2 KB for text) so the grid stops downloading whole files for its previews.
+- Show manual workflow runs' status and last run in the Workflows list (the list API carries them only for scheduled workflows).
+- Align `@radix-ui/react-popover`'s `react-dismissable-layer` with the dialog's and dropdown's version so popovers, menus and dialogs share one layer stack.
+- Make sheets and dialogs open without the overlay's `backdrop-blur` cost on busy pages.
+- Create an animated companion mark for the assistant (a pet-like icon that idles, listens, thinks and reacts, in the spirit of the OpenAI pet, the Grok bot or the OpenAI dot), and let users design their own for their custom agents, like the OpenAI dot.
 - Profile panel — implement the "coming soon / not implemented" placeholders left by the ChatGPT-taxonomy refactor:
   - **Stub sections** (full ComingSoon pages): Notifications (lands with the Notification system + PWA item above), Storage (attachment/artifact quotas + cleanup), Safety (content-safety / moderation preferences).
   - **Stub rows** inside real tabs: General → UI language.

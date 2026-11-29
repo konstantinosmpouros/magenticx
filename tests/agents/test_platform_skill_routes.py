@@ -8,6 +8,9 @@ Pinned here:
 * it is empty when the tier is off (setting or folder), never an error;
 * ``GET /skills/platform/{name}`` returns the full SKILL.md text, 404s an
   unknown name, refuses a malformed one, and never reads outside the folder;
+* the detail lists every shipped file sorted by path: text inline, a binary or
+  oversized file by path and size only, at most 500 files and 2 MB of text,
+  and never a file that resolves outside the skill folder;
 * a SKILL.md the agent would skip is not listed;
 * both routes are internal.
 """
@@ -34,7 +37,8 @@ def _skill(root, name: str, *, description: str = "Does things", licence: str | 
     )
     if licence is not None:
         (folder / "LICENSE.txt").write_text(licence, encoding="utf-8")
-    (folder / "scripts" / "run.py").write_text("print(1)\n", encoding="utf-8")
+    # newline="\n": the detail returns the bytes as shipped, CRLF-free on every OS.
+    (folder / "scripts" / "run.py").write_text("print(1)\n", encoding="utf-8", newline="\n")
     (folder / "scripts" / "__pycache__").mkdir()
     (folder / "scripts" / "__pycache__" / "run.cpython-312.pyc").write_bytes(b"\0")
 
@@ -128,6 +132,82 @@ async def test_the_detail_never_reads_outside_the_listed_skills(client, internal
     assert (await client.get("/skills/platform/other", headers=internal_headers)).status_code == 404
     rows = (await client.get("/skills/platform", headers=internal_headers)).json()
     assert [row["name"] for row in rows] == ["docx"]
+
+
+# ------------------------------------------------------------- the detail's files
+@pytest.fixture()
+def listing(agents_service):
+    module = importlib.import_module("harness.skill_registry.platform_listing")
+    module._detail_files.cache_clear()
+    yield module
+    module._detail_files.cache_clear()
+
+
+async def test_the_detail_lists_every_shipped_file_sorted_with_text_inline(client, internal_headers, platform_root, listing):
+    _skill(platform_root, "docx")
+    (platform_root / "docx" / "assets").mkdir()
+    (platform_root / "docx" / "assets" / "logo.png").write_bytes(b"\x89PNG\r\n\x1a\n\xff\xfe")
+    body = (await client.get("/skills/platform/docx", headers=internal_headers)).json()
+    files = {item["path"]: item for item in body["files"]}
+    assert [item["path"] for item in body["files"]] == [
+        "LICENSE.txt", "SKILL.md", "assets/logo.png", "scripts/run.py",  # never the .pyc
+    ]
+    assert len(body["files"]) == body["file_count"]
+    assert files["scripts/run.py"] == {"path": "scripts/run.py", "content": "print(1)\n", "encoding": "utf-8", "size": 9}
+    assert files["SKILL.md"]["content"] == body["content"]
+    # A binary carries its path and size only — the viewer's placeholder.
+    assert files["assets/logo.png"] == {"path": "assets/logo.png", "content": "", "encoding": "base64", "size": 10}
+
+
+async def test_a_text_file_over_the_per_file_limit_comes_without_its_text(client, internal_headers, platform_root, listing, monkeypatch):
+    _skill(platform_root, "docx")
+    (platform_root / "docx" / "big.xsd").write_text("x" * 65, encoding="utf-8")
+    monkeypatch.setattr(listing, "_MAX_INLINE_FILE_BYTES", 64)
+    files = {item["path"]: item for item in (await client.get("/skills/platform/docx", headers=internal_headers)).json()["files"]}
+    assert files["big.xsd"] == {"path": "big.xsd", "content": "", "encoding": "base64", "size": 65}
+    assert files["scripts/run.py"]["content"] == "print(1)\n"
+
+
+async def test_the_file_and_content_caps_hold(client, internal_headers, platform_root, listing, monkeypatch):
+    _skill(platform_root, "docx")
+    for index in range(6):
+        (platform_root / "docx" / f"ref_{index}.md").write_text("y" * 10, encoding="utf-8")
+    monkeypatch.setattr(listing, "_MAX_DETAIL_FILES", 5)
+    monkeypatch.setattr(listing, "_MAX_DETAIL_CONTENT_BYTES", 25)
+    files = (await client.get("/skills/platform/docx", headers=internal_headers)).json()["files"]
+    assert len(files) == 5
+    assert sum(len(item["content"].encode("utf-8")) for item in files) <= 25
+    # Past the content cap a file is still listed, by path and size only.
+    withheld = [item for item in files if not item["content"]]
+    assert withheld and all(item["encoding"] == "base64" and item["size"] > 0 for item in withheld)
+
+
+async def test_a_file_resolving_outside_the_skill_folder_is_never_listed(client, internal_headers, platform_root, listing, tmp_path):
+    _skill(platform_root, "docx")
+    secret = tmp_path / "secret.txt"
+    secret.write_text("do not read", encoding="utf-8")
+    outside_dir = tmp_path / "outside"
+    outside_dir.mkdir()
+    (outside_dir / "loot.txt").write_text("do not read either", encoding="utf-8")
+    try:
+        (platform_root / "docx" / "escape.txt").symlink_to(secret)
+        (platform_root / "docx" / "escape_dir").symlink_to(outside_dir, target_is_directory=True)
+    except OSError:
+        pytest.skip("this platform cannot create symlinks without privileges")
+    body = (await client.get("/skills/platform/docx", headers=internal_headers)).json()
+    paths = [item["path"] for item in body["files"]]
+    assert "escape.txt" not in paths and not any(path.startswith("escape_dir/") for path in paths)
+    assert all("do not read" not in item["content"] for item in body["files"])
+    assert body["file_count"] == len(body["files"]) == 3
+
+
+async def test_the_shipped_skills_return_their_whole_tree(client, internal_headers, listing):
+    for name in ("docx", "pdf", "pptx", "xlsx"):
+        body = (await client.get(f"/skills/platform/{name}", headers=internal_headers)).json()
+        paths = [item["path"] for item in body["files"]]
+        assert paths == sorted(paths) and "SKILL.md" in paths
+        assert len(paths) == body["file_count"] <= listing._MAX_DETAIL_FILES
+        assert sum(len(item["content"].encode("utf-8")) for item in body["files"]) <= listing._MAX_DETAIL_CONTENT_BYTES
 
 
 async def test_platform_routes_require_internal_caller(client):

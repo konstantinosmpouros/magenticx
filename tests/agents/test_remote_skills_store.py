@@ -163,3 +163,25 @@ async def test_an_empty_query_is_an_alphabetical_browse(store_mod):
     assert (rows, total) == ([], 0)
     sql, params = pool.calls[0]
     assert "to_tsquery" not in sql and "ORDER BY c.skill_id" in sql
+
+
+@pytest.mark.asyncio
+async def test_the_preview_read_leaves_blobs_in_the_database(store_mod):
+    """The catalogue preview reads sizes in SQL and text only when it is small
+    UTF-8: a binary or a large file never leaves Postgres for a viewer."""
+    pool = FakePool([
+        {"path": "SKILL.md", "encoding": "utf-8", "size": 4, "content": "body"},
+        {"path": "logo.png", "encoding": "base64", "size": 2048, "content": None},
+    ])
+    rows = await store_mod.SkillStore(pool).read_remote_copy_preview(
+        "nvidia", "cudf", "ref-1", inline_limit=256 * 1024, max_files=500,
+    )
+
+    assert rows == [
+        {"path": "SKILL.md", "encoding": "utf-8", "size": 4, "content": "body"},
+        {"path": "logo.png", "encoding": "base64", "size": 2048, "content": None},
+    ]
+    sql, params = pool.calls[-1]
+    assert "FROM remote_skill_files" in sql and "LIMIT %s" in sql
+    assert "CASE WHEN encoding = 'utf-8' AND octet_length(content) <= %s" in sql
+    assert params == (256 * 1024, "nvidia", "cudf", "ref-1", 500)

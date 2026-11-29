@@ -1,4 +1,4 @@
-"""Skill routes: the remote catalogue search, the platform skills, a user's pool
+"""Skill routes: the remote catalogue search and preview, the platform skills, a user's pool
 and its per-agent assignments. Every route is internal (the bridge is the caller) and thin — the
 rules live in ``harness.skill_registry``."""
 from typing import List, Optional
@@ -16,6 +16,7 @@ from harness.skill_registry import (
     add_custom_to_user,
     add_remote_to_user,
     assign_user_skill_to_agent,
+    get_catalogue_skill_detail,
     get_platform_skill,
     get_user_skill_detail,
     list_platform_skills,
@@ -28,6 +29,7 @@ from harness.skill_registry import (
 )
 from schema import (
     CatalogueSearchPage,
+    CatalogueSkillDetail,
     CustomSkillCreate,
     PlatformSkill,
     PlatformSkillDetail,
@@ -75,6 +77,39 @@ async def search_skill_catalogue(
 
 
 @router.get(
+    "/skills/catalogue/{source_id}/{skill_id}",
+    response_model=CatalogueSkillDetail,
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(require_internal_caller)],
+)
+async def get_catalogue_skill(
+    source_id: str = Path(..., pattern=_ID_PATTERN),
+    skill_id: str = Path(..., pattern=_ID_PATTERN),
+) -> CatalogueSkillDetail:
+    """One catalogue skill with its SKILL.md and file tree, to inspect before an Add.
+
+    Read-only: nothing is added to any pool. The first open of a skill nobody
+    holds downloads and verifies it exactly as an Add would, and keeps the copy.
+    """
+    try:
+        return await get_catalogue_skill_detail(source_id, skill_id)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except RemoteSkillRefused as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"This skill failed verification ({exc}) and cannot be shown.",
+        ) from exc
+    except RemoteSkillUnavailable as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="The skill's source could not be reached. Please try again later.",
+        ) from exc
+    except RemoteSkillsDisabled as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
+
+
+@router.get(
     "/skills/remote/sources",
     response_model=List[RemoteSourceStatus],
     status_code=status.HTTP_200_OK,
@@ -112,7 +147,7 @@ def get_platform_skills() -> List[PlatformSkill]:
 def get_platform_skill_detail(
     skill_name: str = Path(..., pattern=_ID_PATTERN),
 ) -> PlatformSkillDetail:
-    """One platform skill with its SKILL.md text, for the read-only viewer."""
+    """One platform skill with its SKILL.md text and file tree, for the read-only viewer."""
     try:
         return get_platform_skill(skill_name)
     except PlatformSkillNotFound as exc:

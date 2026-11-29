@@ -23,7 +23,7 @@ export const EXAMPLE_AGENT_YAML = `# agent.yaml: a market researcher with a thre
 name: Market Researcher          # required, at most ${MAX_NAME_CHARS} characters
 slug: market-researcher          # optional: built from the name; fixed once created
 description: Scans filings and news and writes a short, sourced brief.
-icon: Telescope                  # a Lucide icon name
+icon: telescope                  # a Lucide icon name (lucide.dev/icons)
 model: openai:gpt-5              # or {main: openai:gpt-5}
 memory: true                     # remember lasting facts between conversations
 
@@ -105,7 +105,7 @@ export const HELP_FIELDS: HelpField[] = [
     id: "icon",
     label: "icon",
     required: false,
-    meaning: "A Lucide icon name (Telescope, Scale, Bot…). Bot when left out.",
+    meaning: "A Lucide icon name, as lucide.dev/icons spells it (telescope, scale, brain-circuit…). bot when left out; a name Lucide does not have shows a building.",
     rules: [],
   },
   {

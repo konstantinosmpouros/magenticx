@@ -1,153 +1,140 @@
 /**
- * One file as a row in the Artifacts page's list view — the dense
- * alternative to the grid, for scanning many files: the family's coloured
- * tile, the title (with the file name under it when they differ), then where
- * it came from, how old and how big, and the actions.
+ * One file as a row in the Artifacts list view, for scanning many files: a
+ * 48×36 leading tile (an image's own picture, loaded lazily, or the type's
+ * icon), the title, one meta line (origin · chat · age · size), then Open and
+ * Download.
  *
- * Like the card, the whole row opens the file (the title's hit area is
- * stretched over it) and the conversation is a link of its own. On a touch
- * screen the dock gives way to the ⋯ menu. Memoized for the virtualized list.
+ * The rows of one date section read as one bordered list: the first rounds
+ * the top, the last the bottom, the rest are split by a hairline. The whole
+ * row opens the file (the title's hit area is stretched over it) and the chat
+ * name is a link of its own. On a touch screen the buttons give way to the ⋯
+ * menu, and the title may wrap to two lines while the meta stays on one.
+ * Memoized for the virtualized list.
  */
-import { memo, type PointerEvent } from "react";
+import { memo } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { MessageSquareText } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
-import type { UserFile } from "@/shared/lib/types";
-import { KindBadge } from "@/features/artifacts/components/artifacts_parts/ArtifactCard";
+import type { ArtifactHandlers, UserFile } from "@/shared/lib/types";
 import {
-  ArtifactActionDock,
   ArtifactActionMenu,
-  type ArtifactHandlers,
+  ArtifactRowActions,
 } from "@/features/artifacts/components/artifacts_parts/ArtifactActions";
-import { describeFile } from "@/features/artifacts/lib/fileView";
+import { ArtifactThumbnail } from "@/features/artifacts/components/artifacts_parts/ArtifactThumbnail";
+import { describeFile, openArtifact, type FileView } from "@/features/artifacts/lib/fileView";
+import type { ThumbnailStore } from "@/features/artifacts/lib/thumbnailStore";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
-function trackPointer(event: PointerEvent<HTMLElement>) {
-  if (event.pointerType !== "mouse") return;
-  const box = event.currentTarget.getBoundingClientRect();
-  event.currentTarget.style.setProperty("--spot-x", `${event.clientX - box.left}px`);
+function TypeTile({ view }: { view: FileView }) {
+  const { Icon } = view;
+  return (
+    <span className="grid h-full w-full place-items-center bg-muted" title={view.badge}>
+      <Icon size={17} aria-hidden className={view.iconTone} />
+      <span className="sr-only">{view.badge}</span>
+    </span>
+  );
 }
 
 function ArtifactRowImpl({
   file,
+  thumbnails,
   previewBusy,
   introDelay,
-  onPreview,
-  onDownload,
-  onOpenConversation,
-  onOpenCanvas,
+  first,
+  last,
+  ...handlers
 }: ArtifactHandlers & {
   file: UserFile;
+  thumbnails: ThumbnailStore;
   previewBusy: boolean;
   introDelay: number | null;
+  /** The first / last row of its date section: it rounds the list's corners. */
+  first: boolean;
+  last: boolean;
 }) {
   const reduceMotion = useReducedMotion();
   const view = describeFile(file);
-  const { Icon } = view;
-  const open = () =>
-    view.canvasPath ? onOpenCanvas(file.conversationId, view.canvasPath) : onPreview(file);
+  const { onOpenConversation } = handlers;
 
   return (
     <motion.div
       data-testid="artifact-item"
-      onPointerMove={trackPointer}
-      initial={reduceMotion || introDelay === null ? false : { opacity: 0, y: 10 }}
+      initial={reduceMotion || introDelay === null ? false : { opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3, ease: EASE, delay: introDelay ?? 0 }}
-      className="group relative isolate flex items-center gap-3.5 overflow-hidden rounded-2xl border border-border/60 bg-card px-3 py-3 transition-colors duration-200 hover:border-primary/30 sm:px-4"
+      className={cn(
+        "group relative isolate flex min-h-[60px] items-center gap-3 border-x border-border bg-card py-2.5 pl-3.5 pr-1.5 transition-colors duration-150 hover:bg-[hsl(var(--hover-surface))] sm:gap-3.5 sm:pl-5 sm:pr-3",
+        first ? "rounded-t-[1.25rem] border-t" : "border-t border-t-border/60",
+        last && "rounded-b-[1.25rem] border-b",
+      )}
     >
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 -z-10 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-        style={{
-          background:
-            "radial-gradient(340px circle at var(--spot-x, 30%) 50%, hsl(var(--primary) / 0.07), transparent 70%)",
-        }}
-      />
-
-      <span
-        className={cn(
-          "grid h-11 w-11 flex-shrink-0 place-items-center rounded-xl ring-1 transition-transform duration-200 ease-out group-hover:scale-105 motion-reduce:transition-none",
-          view.accent.soft,
-          view.accent.ring,
-          view.accent.text,
+      <div className="h-9 w-12 flex-shrink-0 overflow-hidden rounded-[9px]">
+        {view.thumbnail ? (
+          <ArtifactThumbnail
+            file={file}
+            store={thumbnails}
+            fallback={<TypeTile view={view} />}
+            className="h-full w-full"
+          />
+        ) : (
+          <TypeTile view={view} />
         )}
-        title={view.typeLabel}
-      >
-        <Icon size={20} aria-hidden />
-        <span className="sr-only">{view.typeLabel}</span>
-      </span>
+      </div>
 
       <div className="min-w-0 flex-1">
-        <div className="flex min-w-0 items-baseline gap-2">
-          <button
-            type="button"
-            onClick={open}
-            title={view.title}
-            className="min-w-0 truncate rounded text-left text-sm font-semibold tracking-tight text-foreground focus-visible:outline-none after:absolute after:inset-0 after:z-[1] after:rounded-[inherit] after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-primary/60"
-          >
-            {view.title}
-          </button>
-          {view.showFileName ? (
-            <span className="hidden min-w-0 truncate font-mono text-[11px] text-muted-foreground md:inline" title={file.fileName}>
-              {file.fileName}
-            </span>
-          ) : null}
-        </div>
-        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-          <KindBadge output={view.output} />
-          {view.extension ? (
-            <span className="rounded-md bg-muted/70 px-1.5 py-px font-mono text-[10px] font-medium tracking-wide">
-              {view.extension}
-            </span>
-          ) : null}
+        <button
+          type="button"
+          onClick={() => openArtifact(file, view.canvasPath, handlers)}
+          title={view.title === file.fileName ? view.title : `${view.title}\n${file.fileName}`}
+          className="block max-w-full rounded text-left text-sm font-semibold leading-snug text-foreground focus-visible:outline-none after:absolute after:inset-0 after:z-[1] after:rounded-[inherit] after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-primary/60"
+        >
+          <span className="line-clamp-2 break-words sm:line-clamp-1">{view.title}</span>
+        </button>
+        <p className="mt-0.5 flex min-w-0 items-center gap-1.5 whitespace-nowrap text-xs tabular-nums text-muted-foreground">
+          <span className="flex-shrink-0">{view.origin}</span>
+          {/* The chat is a link on a wide screen; on a phone the ⋯ menu opens it, and the line stays one line. */}
+          <span aria-hidden className="max-sm:hidden">·</span>
           <button
             type="button"
             onClick={() => onOpenConversation(file.conversationId)}
-            aria-label={`Open conversation ${view.conversation}`}
+            aria-label={`Open chat ${view.conversation}`}
             title={view.conversation}
-            className="relative z-10 inline-flex min-w-0 max-w-full items-center gap-1 rounded-md transition-colors hover:text-foreground focus-ring max-sm:order-last max-sm:basis-full sm:max-w-[16rem]"
+            className="relative z-10 min-w-0 truncate rounded transition-colors hover:text-foreground hover:underline focus-ring max-sm:hidden"
           >
-            <MessageSquareText size={12} aria-hidden className="flex-shrink-0" />
-            <span className="truncate">{view.conversation}</span>
+            {view.conversation}
           </button>
-          {/* Age and size travel together, so a wrap never strands a "·" at a
-              line's end; the dot before them only shows where the conversation
-              sits on the same line (from `sm`). */}
-          {view.age || view.size ? (
-            <span className="inline-flex items-center gap-x-2 whitespace-nowrap tabular-nums">
-              <span aria-hidden className="text-muted-foreground/50 max-sm:hidden">·</span>
-              {view.age ? (
-                <time dateTime={file.createdAt} title={view.date}>
-                  {view.age}
-                </time>
-              ) : null}
-              {view.age && view.size ? <span aria-hidden className="text-muted-foreground/50">·</span> : null}
-              {view.size ? <span>{view.size}</span> : null}
-            </span>
+          {view.age ? (
+            <>
+              <span aria-hidden>·</span>
+              <time dateTime={file.createdAt} title={view.date} className="flex-shrink-0">
+                {view.age}
+              </time>
+            </>
           ) : null}
-        </div>
+          {view.size ? (
+            <>
+              <span aria-hidden>·</span>
+              <span className="flex-shrink-0">{view.size}</span>
+            </>
+          ) : null}
+        </p>
       </div>
 
-      <ArtifactActionDock
-        variant="inline"
+      <ArtifactRowActions
         file={file}
         canvasPath={view.canvasPath}
         previewBusy={previewBusy}
-        onPreview={onPreview}
-        onDownload={onDownload}
-        onOpenCanvas={onOpenCanvas}
+        onPreview={handlers.onPreview}
+        onDownload={handlers.onDownload}
+        onOpenCanvas={handlers.onOpenCanvas}
       />
       <ArtifactActionMenu
+        placement="row"
         file={file}
         canvasPath={view.canvasPath}
         previewBusy={previewBusy}
-        onPreview={onPreview}
-        onDownload={onDownload}
-        onOpenConversation={onOpenConversation}
-        onOpenCanvas={onOpenCanvas}
+        {...handlers}
       />
     </motion.div>
   );

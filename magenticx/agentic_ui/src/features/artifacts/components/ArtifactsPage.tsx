@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { LoaderCircle } from "lucide-react";
+import { LayoutGrid, List, LoaderCircle } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
 import { ImageLightbox } from "@/shared/ui/ImageLightbox";
@@ -13,11 +13,12 @@ import {
   ArtifactsSkeleton,
 } from "@/features/artifacts/components/artifacts_parts/ArtifactsStates";
 import { ArtifactsToolbar } from "@/features/artifacts/components/artifacts_parts/ArtifactsToolbar";
-import { FileStackArt } from "@/features/artifacts/components/artifacts_parts/FileStackArt";
+import { SegmentedToggle } from "@/features/artifacts/components/artifacts_parts/SegmentedToggle";
 import { useArtifactActions } from "@/features/artifacts/hooks/useArtifactActions";
 import { useArtifactsView } from "@/features/artifacts/hooks/useArtifactsView";
 import { useDebouncedValue } from "@/features/artifacts/hooks/useDebouncedValue";
 import { useLoadMoreSentinel } from "@/features/artifacts/hooks/useLoadMoreSentinel";
+import { useThumbnailStore } from "@/features/artifacts/hooks/useThumbnailStore";
 import { useUserFiles } from "@/features/artifacts/hooks/useUserFiles";
 import {
   SEARCH_DEBOUNCE_MS,
@@ -27,12 +28,16 @@ import {
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
+const VIEW_OPTIONS = [
+  { id: "grid", label: "Grid view", icon: LayoutGrid },
+  { id: "list", label: "List view", icon: List },
+] as const;
+
 /**
- * The toolbar's sticky frame: pinned to the top of the page's scroll box,
- * frosted, and given an edge and a shadow only once it is actually stuck (a
- * sentinel just above it leaves the viewport), so at rest it sits flat in the
- * page. Its own component, so the stuck flag re-renders the bar alone, never
- * the list.
+ * The toolbar's sticky frame: pinned to the top of the page's scroll box, and
+ * given a background and an edge only once it is actually stuck (a sentinel
+ * just above it leaves the viewport), so at rest it sits flat in the page. Its
+ * own component, so the stuck flag re-renders the bar alone, never the list.
  */
 function StickyBar({ children }: { children: ReactNode }) {
   const sentinelRef = useRef<HTMLDivElement | null>(null);
@@ -53,33 +58,31 @@ function StickyBar({ children }: { children: ReactNode }) {
       <div ref={sentinelRef} aria-hidden className="h-px" />
       <div
         className={cn(
-          "sticky top-0 z-20 -mx-4 px-4 pb-3 pt-3 transition-[background-color,box-shadow,border-color] duration-200 sm:-mx-6 sm:px-6",
-          "border-b",
-          stuck
-            ? "border-border/60 bg-background/80 shadow-[0_12px_30px_-24px_hsl(var(--foreground)/0.5)] backdrop-blur-xl"
-            : "border-transparent bg-transparent",
+          "sticky top-0 z-20 -mx-4 border-b px-4 py-3 transition-[background-color,border-color] duration-200 sm:-mx-8 sm:px-8",
+          stuck ? "border-border bg-background/90 backdrop-blur-md" : "border-transparent bg-transparent",
         )}
       >
-        <div className="mx-auto w-full max-w-6xl">{children}</div>
+        <div className="mx-auto w-full max-w-5xl">{children}</div>
       </div>
     </>
   );
 }
 
 /**
- * The Artifacts page (plan 44): every file of the user's in one place —
- * what they attached (Inputs) and what agents made and presented for them
- * (Outputs), across all their conversations, newest first, under date headings.
+ * The Artifacts page (plan 44): every file of the user's in one place — what
+ * they attached and what agents made for them, across all their
+ * conversations, newest first, under date headings.
  *
- * A gallery of finished work rather than a file table: a heading with its
- * illustration, a pinned toolbar (search, kind, type, Grid / List), then the
- * files as cards (a cover drawn for the file's family, the title and summary
- * the agent gave it) or as dense rows.
+ * The title and the Grid / List switch, a pinned bar (search, origin, type —
+ * a Filter sheet on a phone), then the files: cards whose preview is the file
+ * itself where it can be (an image's own picture, loaded lazily), or one row
+ * per file.
  *
- * Filters (kind, type) and the search run on the bridge, so they cover every
- * file, not just the pages loaded so far; scrolling near the end (or "Load
- * more") follows its cursor. Each file previews with the chat's own preview
- * surfaces, downloads, or opens the conversation it belongs to.
+ * Filters and the search run on the bridge, so they cover every file, not
+ * just the pages loaded so far; scrolling near the end (or "Load more")
+ * follows its cursor. A file opens where it always has: an image in the
+ * lightbox, a generated document in its conversation's canvas, anything else
+ * in the preview panel.
  */
 export default function ArtifactsPage({
   userId,
@@ -100,7 +103,8 @@ export default function ArtifactsPage({
   const [view, setView] = useArtifactsView();
   const debouncedQuery = useDebouncedValue(query, SEARCH_DEBOUNCE_MS);
   const files = useUserFiles(userId, { kind, type, query: debouncedQuery });
-  const actions = useArtifactActions(userId);
+  const thumbnails = useThumbnailStore(userId);
+  const actions = useArtifactActions(userId, thumbnails);
   // Scrolling near the end loads the next page by itself; the button below
   // is the same action for keyboards and for browsers without the observer.
   const loadMoreRef = useLoadMoreSentinel<HTMLDivElement>(
@@ -119,71 +123,49 @@ export default function ArtifactsPage({
   }, []);
 
   const filtered = kind !== "all" || type !== "all" || debouncedQuery.trim() !== "";
-  const clearFilters = () => {
+  const resetFilters = () => {
     setKind("all");
     setType("all");
+  };
+  const clearFilters = () => {
+    resetFilters();
     setQuery("");
   };
   const showSkeleton = files.loading && !files.loaded;
-  // No files at all: the empty state carries the illustration, so the
-  // heading drops its copy rather than show the same art twice.
-  const emptyLibrary = files.loaded && !files.loading && files.items.length === 0 && !filtered;
   // A filter change keeps the previous files on screen (dimmed) until the new
   // page lands, instead of flashing the skeleton on every keystroke.
   const refreshing = files.loading && files.loaded;
-
-  const rise = (delay: number) =>
-    reduceMotion
-      ? {}
-      : {
-          initial: { opacity: 0, y: 12 },
-          animate: { opacity: 1, y: 0 },
-          transition: { duration: 0.5, ease: EASE, delay },
-        };
+  const count = files.items.length;
+  // The bridge pages without a total, so "30+" while more pages remain.
+  const resultLabel = files.loading
+    ? "Show files"
+    : `Show ${count}${files.hasMore ? "+" : ""} ${count === 1 && !files.hasMore ? "file" : "files"}`;
 
   return (
     <div className="relative flex h-full flex-col">
       {/* The list's scroll box: ArtifactList virtualizes its entries against it. */}
       <div
         data-artifacts-scroll
-        className="scrollbar-muted relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 sm:px-6"
+        className="scrollbar-muted relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 sm:px-8"
       >
-        {/* A soft wash of the brand colour behind the heading; static, so it costs nothing per frame. */}
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 top-0 h-80 bg-[radial-gradient(60%_100%_at_30%_0%,hsl(var(--primary)/0.13),transparent_70%)]"
-        />
-
-        <header className="relative mx-auto flex w-full max-w-6xl items-center gap-6 pb-4 pt-5 max-md:flex-col max-md:items-start max-md:gap-3 sm:pt-10">
+        <motion.header
+          initial={reduceMotion ? false : { opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.25, ease: EASE }}
+          className="mx-auto flex w-full max-w-5xl items-center gap-2 pt-3.5 sm:gap-4 sm:pt-10"
+        >
           {/* On mobile the sidebar is an overlay sheet and this page covers the
               chat header's own trigger — the same md:hidden toggle Automations
               and Agents carry, so there is always a way back to the sidebar. */}
           <SidebarTrigger
             aria-label="Toggle sidebar"
-            className="inline-flex h-10 w-10 flex-shrink-0 self-start rounded-xl bg-transparent text-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:bg-[hsl(var(--hover-surface-strong))] focus-visible:ring-2 focus-visible:ring-ring md:hidden [&_svg]:size-5"
+            className="-ml-2.5 inline-flex h-11 w-11 flex-shrink-0 rounded-xl bg-transparent text-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:bg-[hsl(var(--hover-surface-strong))] focus-ring md:hidden [&_svg]:size-5"
           />
-          <div className="min-w-0 flex-1">
-            <motion.p
-              {...rise(0)}
-              className="text-xs font-semibold uppercase tracking-[0.18em] text-primary"
-            >
-              Your library
-            </motion.p>
-            <motion.h1
-              {...rise(0.05)}
-              className="mt-2 text-3xl font-semibold tracking-tight text-foreground sm:text-[2.6rem] sm:leading-[1.1]"
-            >
-              Artifacts
-            </motion.h1>
-            <motion.p
-              {...rise(0.1)}
-              className="mt-2.5 max-w-xl text-[15px] leading-relaxed text-muted-foreground"
-            >
-              Every file you attached and every file your agents made, across your conversations — in one place, ready to open.
-            </motion.p>
-          </div>
-          {emptyLibrary ? null : <FileStackArt className="hidden flex-shrink-0 md:block" />}
-        </header>
+          <h1 className="min-w-0 flex-1 truncate text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+            Artifacts
+          </h1>
+          <SegmentedToggle ariaLabel="Layout" options={VIEW_OPTIONS} value={view} onChange={setView} />
+        </motion.header>
 
         <StickyBar>
           <ArtifactsToolbar
@@ -193,20 +175,20 @@ export default function ArtifactsPage({
             onKindChange={setKind}
             type={type}
             onTypeChange={setType}
-            view={view}
-            onViewChange={setView}
+            onResetFilters={resetFilters}
+            resultLabel={resultLabel}
           />
         </StickyBar>
 
-        <div className="relative mx-auto w-full max-w-6xl pb-12">
+        <div className="relative mx-auto w-full max-w-5xl pb-12">
           {files.error && files.items.length === 0 ? (
-            <div className="pt-3">
+            <div className="pt-4">
               <ArtifactsError message={files.error} onRetry={files.reload} />
             </div>
           ) : showSkeleton ? (
             <ArtifactsSkeleton view={view} />
           ) : files.loaded && files.items.length === 0 && !files.loading ? (
-            <div className="pt-3">
+            <div className="pt-4">
               <ArtifactsEmpty filtered={filtered} onClearFilters={clearFilters} onStartChat={onStartChat} />
             </div>
           ) : (
@@ -219,6 +201,7 @@ export default function ArtifactsPage({
                 view={view}
                 refreshing={refreshing}
                 loadingImageId={actions.loadingImageId}
+                thumbnails={thumbnails}
                 onPreview={actions.openPreview}
                 onDownload={actions.download}
                 onOpenConversation={onOpenConversation}
@@ -235,7 +218,7 @@ export default function ArtifactsPage({
                     type="button"
                     onClick={files.loadMore}
                     disabled={files.loadingMore}
-                    className="inline-flex h-11 items-center gap-2 rounded-full border border-border/60 bg-card/70 px-5 text-sm font-medium text-foreground transition-[background-color,transform] hover:bg-[hsl(var(--hover-surface))] active:scale-[0.98] focus-ring disabled:opacity-60"
+                    className="inline-flex h-11 items-center gap-2 rounded-full border border-border bg-background px-5 text-sm font-medium text-foreground transition-[background-color,transform] hover:bg-[hsl(var(--hover-surface))] active:scale-[0.98] focus-ring disabled:opacity-60"
                   >
                     {files.loadingMore ? (
                       <LoaderCircle size={15} aria-hidden className="animate-spin" />

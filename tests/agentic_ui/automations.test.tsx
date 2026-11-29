@@ -28,7 +28,13 @@ import {
 import { describeSchedule, formatRelative, humanizeCron, nextCronRuns } from "@/shared/lib/schedule";
 import { isRunningTask, taskStatusKind } from "@/features/automations/lib/schedule";
 import { AUTOMATION_TEMPLATES, findTemplate } from "@/features/automations/lib/templates";
-import { workflowLastRun, workflowScheduleLine } from "@/shared/lib/workflowSchedule";
+import {
+  scheduleName,
+  scheduleRowMeta,
+  scheduleRowStatus,
+  workflowRowMeta,
+  workflowRunStatus,
+} from "@/features/automations/lib/rows";
 import { needsRunInputs } from "@/features/workflows/lib/inputs";
 import LegacyTasksRedirect from "@/pages/LegacyTasksRedirect";
 import type {
@@ -47,20 +53,21 @@ import { SidebarProvider } from "@/shared/ui/sidebar";
  * Pinned: schedules read in plain words (cron humanised where it can be, the
  * expression itself otherwise); the cron preview finds the right next runs in
  * the task's timezone; a live run wins the status chip; the kind registry
- * holds only what works today and each card wears its kind's badge; the status
- * chips filter and count; one page, no tabs — templates are the empty state's
- * content and sit under the list otherwise, and a template opens the create
- * dialog filled in, in one click (also from `?template=`); the form refuses a
- * too-short interval or a missing instruction inline, and a valid form sends
- * the same payload as before; pause/resume and delete (behind a confirm) call
- * the page's handlers; "/tasks" redirects to "/automations" with its query.
+ * holds only what works today; the status filter keeps and counts; a row says
+ * its state once (one chip) and its timing once (one meta line); templates are
+ * the empty state's content and sit under the list otherwise, and a template
+ * opens the schedule panel filled in, in one click (also from `?template=`);
+ * the panel refuses a too-short interval or a missing instruction inline —
+ * step 1 turns red and the instruction takes focus — and a valid form sends
+ * the same payload as before; Pause / Resume on the row and Delete (in its
+ * menu, behind a confirm) call the page's handlers; "/tasks" redirects to
+ * "/automations" with its query.
  *
- * The Workflows area (`?view=workflows`): the switch and the header's create
- * action follow the area; workflows are cards in the schedule cards' chrome
- * with the registry's "Workflow" badge, a version, and their schedule (set by
- * the start node) when they have one; Open / Edit / Run now / Delete (behind a
- * confirm) call the page's handlers; empty, its hero opens the builder; the
- * search box appears at 8 workflows.
+ * The Workflows tab (`?view=workflows`): the switch and the header's create
+ * action follow the tab; workflows are rows in the schedules' anatomy with the
+ * last scheduled run's outcome, a version, and their schedule (set by the
+ * start node) when they have one; a click opens it, Run runs it, and its menu
+ * edits and deletes it (behind a confirm); empty, it says what it is for.
  */
 
 // Any component stands in for the agent's lucide icon.
@@ -213,7 +220,7 @@ describe("automation kinds and filters", () => {
     expect(filterWorkflowItems(items, "  ")).toHaveLength(2);
   });
 
-  it("words a workflow's schedule, and asks for inputs only when one is required", () => {
+  it("words a workflow's row: its last run's outcome, schedule, version — and asks for inputs only when required", () => {
     const now = new Date("2026-11-04T10:00:00Z");
     const schedule = {
       status: "active" as const,
@@ -224,18 +231,47 @@ describe("automation kinds and filters", () => {
       lastRunAt: "2026-11-04T09:00:00Z",
       lastRunStatus: "failed",
     };
-    expect(workflowScheduleLine(workflow({ schedule }), now)).toMatch(/^Next in 30 min · /);
-    expect(
-      workflowScheduleLine(workflow({ schedule: { ...schedule, status: "paused" } }), now),
-    ).toBe("Paused — no upcoming runs");
-    expect(workflowScheduleLine(workflow(), now)).toBe("Start it here or from its page");
-    expect(workflowLastRun(workflow({ schedule }), now)).toEqual({
-      label: "Last scheduled run 1 h ago · failed",
-      failed: true,
+    const text = (wf: Workflow) => workflowRowMeta(wf, now).map((part) => part.text);
+    expect(workflowRunStatus(workflow({ schedule }))).toEqual({ label: "Failed", tone: "danger" });
+    expect(workflowRunStatus(workflow({ schedule: { ...schedule, lastRunStatus: "running" } }))).toMatchObject({
+      label: "Running",
+      pulse: true,
     });
-    expect(workflowLastRun(workflow(), now)).toBeNull();
+    expect(workflowRunStatus(workflow({ schedule: { ...schedule, lastRunAt: null } }))?.label).toBe("Not run");
+    // Run only by hand: the list carries no last run, so no chip rather than a guess.
+    expect(workflowRunStatus(workflow())).toBeNull();
+    expect(text(workflow({ schedule }))).toEqual([
+      "Every weekday at 09:00",
+      "Next in 30 min",
+      "Last run 1 h ago",
+      "v3",
+    ]);
+    expect(text(workflow({ schedule: { ...schedule, status: "paused" } }))[0]).toBe(
+      "Every weekday at 09:00, paused",
+    );
+    expect(text(workflow({ updatedAt: "2026-11-04T08:00:00Z" }))).toEqual(["Updated 2 h ago", "v3"]);
     expect(needsRunInputs([{ name: "a", type: "string" }])).toBe(false);
     expect(needsRunInputs([{ name: "a", type: "string", required: true }])).toBe(true);
+  });
+
+  it("says a schedule's state once: one chip, and the timing in the meta line", () => {
+    const now = new Date();
+    expect(scheduleRowStatus({ status: "active" })).toEqual({ label: "Active", tone: "success" });
+    expect(scheduleRowStatus({ status: "paused" })).toEqual({ label: "Paused", tone: "warning" });
+    expect(scheduleRowStatus({ status: "paused", liveStatus: "running" })).toMatchObject({
+      label: "Running",
+      pulse: true,
+    });
+    const paused = scheduleRowMeta(
+      task({ status: "paused", nextRunAt: null, lastRunAt: new Date(now.getTime() - 3600e3) }),
+      now,
+    ).map((part) => part.text);
+    // "Paused" lives in the chip only.
+    expect(paused.join(" · ")).not.toMatch(/paused/i);
+    expect(paused[2]).toBe("Last run 1 h ago");
+    const failed = scheduleRowMeta(task({ liveStatus: "failed", lastError: "Boom" }), now);
+    expect(failed.at(-1)).toEqual({ text: "Last run failed", danger: true, title: "Boom" });
+    expect(scheduleName({ title: " ", prompt: "" })).toBe("Untitled schedule");
   });
 
   it("keeps one copy of the running statuses", () => {
@@ -330,20 +366,22 @@ describe("automations routes", () => {
 });
 
 describe("AutomationsPage", () => {
-  it("shows the empty state with the templates as its content, and no tabs", () => {
+  it("shows the empty state with the templates as its content, and one create action", () => {
     renderPage();
     expect(screen.getByRole("heading", { name: "Automations" })).toBeInTheDocument();
-    expect(screen.queryByRole("tab")).not.toBeInTheDocument();
+    // No subtitle under the title, and no second primary button in the empty state.
+    expect(screen.queryByText(/Agents that run on their own/)).toBeNull();
     expect(screen.getByText("No schedules yet")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Create from scratch/ })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Start from a template" })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /New schedule/ })).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: /Create from scratch/ })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Templates" })).toBeInTheDocument();
     expect(screen.getAllByTestId("template-card")).toHaveLength(AUTOMATION_TEMPLATES.length);
   });
 
   it("puts the list on top and a compact template section below", () => {
     renderPage({ items: [item()] });
-    const card = screen.getByTestId("automation-card");
-    const templates = screen.getByRole("heading", { name: "Start from a template" });
+    const card = screen.getByTestId("automation-row");
+    const templates = screen.getByRole("heading", { name: "Templates" });
     // The list comes first in the document.
     expect(card.compareDocumentPosition(templates) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getAllByTestId("template-card")).toHaveLength(4);
@@ -351,7 +389,7 @@ describe("AutomationsPage", () => {
     expect(screen.getAllByTestId("template-card")).toHaveLength(AUTOMATION_TEMPLATES.length);
   });
 
-  it("opens the filled-in dialog from a template in one click", async () => {
+  it("opens the filled-in panel from a template in one click", async () => {
     renderPage();
     fireEvent.click(screen.getAllByTestId("template-card")[0]!);
     const dialog = await screen.findByRole("dialog");
@@ -397,30 +435,30 @@ describe("AutomationsPage", () => {
         item({ id: "t3", title: "Alpha" }),
       ],
     });
-    expect(screen.getAllByTestId("automation-card")).toHaveLength(3);
+    expect(screen.getAllByTestId("automation-row")).toHaveLength(3);
     // No chips: a filter icon opens the statuses, with their counts.
     expect(screen.queryByRole("group", { name: "Filter automations by status" })).toBeNull();
     fireEvent.keyDown(screen.getByRole("button", { name: "Filter by status" }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitemradio", { name: /Paused/ }));
     // The hidden cards play their exit before they leave the DOM.
-    await waitFor(() => expect(screen.getAllByTestId("automation-card")).toHaveLength(1));
-    expect(within(screen.getAllByTestId("automation-card")[0]!).getByText("Invoices")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getAllByTestId("automation-row")).toHaveLength(1));
+    expect(within(screen.getAllByTestId("automation-row")[0]!).getByText("Invoices")).toBeInTheDocument();
     // The icon says a filter is on.
     expect(screen.getByRole("button", { name: "Filter: Paused" })).toBeInTheDocument();
 
     fireEvent.keyDown(screen.getByRole("button", { name: "Filter: Paused" }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitemradio", { name: /All/ }));
-    await waitFor(() => expect(screen.getAllByTestId("automation-card")).toHaveLength(3));
+    await waitFor(() => expect(screen.getAllByTestId("automation-row")).toHaveLength(3));
     fireEvent.keyDown(screen.getByRole("button", { name: /^Sort:/ }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitemradio", { name: /Name/ }));
     await waitFor(() =>
       expect(
-        screen.getAllByTestId("automation-card").map((card) => within(card).getByText(/Alpha|Invoices|Zeta/).textContent),
+        screen.getAllByTestId("automation-row").map((card) => within(card).getByText(/Alpha|Invoices|Zeta/).textContent),
       ).toEqual(["Alpha", "Invoices", "Zeta"]),
     );
   });
 
-  it("renders a card per automation with its kind, schedule, status and last result", () => {
+  it("renders a row per schedule: one chip, one meta line, and the latest result in its menu", async () => {
     const h = renderPage({
       items: [
         item(),
@@ -433,41 +471,71 @@ describe("AutomationsPage", () => {
         }),
       ],
     });
-    const cards = screen.getAllByTestId("automation-card");
-    expect(cards).toHaveLength(2);
-    expect(cards[0]).toHaveAttribute("data-automation-kind", "schedule");
-    expect(within(cards[0]!).getByText("Schedule")).toBeInTheDocument();
-    expect(within(cards[0]!).getByText("Every weekday at 09:00")).toBeInTheDocument();
-    expect(within(cards[0]!).getByText("Scheduled")).toBeInTheDocument();
-    expect(within(cards[0]!).getByText("One ongoing chat")).toBeInTheDocument();
-    expect(cards[1]).toHaveAttribute("data-active", "true");
-    expect(within(cards[1]!).getByText("Running")).toBeInTheDocument();
-    fireEvent.click(within(cards[1]!).getByRole("button", { name: /Open latest result/ }));
+    const rows = screen.getAllByTestId("automation-row");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveAttribute("data-automation-kind", "schedule");
+    // The kind badge and the results mode are gone from the row: the tab says the kind.
+    expect(within(rows[0]!).queryByText("Schedule")).toBeNull();
+    expect(within(rows[0]!).queryByText("One ongoing chat")).toBeNull();
+    expect(within(rows[0]!).getByText("Active")).toBeInTheDocument();
+    expect(within(rows[0]!).getByText(/^Every weekday at 09:00/)).toBeInTheDocument();
+    expect(within(rows[0]!).getByText(/^Next in /)).toBeInTheDocument();
+    expect(within(rows[1]!).getByText("Running")).toBeInTheDocument();
+    fireEvent.keyDown(within(rows[1]!).getByRole("button", { name: "More for Invoices" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Open latest result" }));
     expect(h.onOpenResult).toHaveBeenCalledWith("c2", "a1");
   });
 
-  it("pauses, resumes and deletes behind a confirm", async () => {
-    const h = renderPage({ items: [item(), item({ id: "t2", status: "paused" })] });
-    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
-    await waitFor(() => expect(h.onUpdate).toHaveBeenCalledWith("t1", { status: "paused" }));
-    fireEvent.click(screen.getByRole("button", { name: "Resume" }));
-    await waitFor(() => expect(h.onUpdate).toHaveBeenCalledWith("t2", { status: "active" }));
+  it("opens the Edit panel from a click on the row", async () => {
+    renderPage({ items: [item()] });
+    fireEvent.click(screen.getByRole("button", { name: "Morning briefing" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Edit schedule")).toBeInTheDocument();
+    expect(within(dialog).getByLabelText("Instruction")).toHaveValue("Brief me");
+    expect(within(dialog).getByRole("button", { name: "Save" })).toBeInTheDocument();
+  });
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Delete" })[0]!);
+  it("pauses and resumes from the row, and its chip follows", async () => {
+    const h = renderPage({ items: [item(), item({ id: "t2", title: "Evening", status: "paused" })] });
+    const [active, paused] = screen.getAllByTestId("automation-row");
+    // "Paused" is said once: the chip, nowhere else on the row.
+    expect(within(paused!).getAllByText(/paused/i)).toHaveLength(1);
+    fireEvent.click(within(active!).getByRole("button", { name: "Pause" }));
+    await waitFor(() => expect(h.onUpdate).toHaveBeenCalledWith("t1", { status: "paused" }));
+    fireEvent.click(within(paused!).getByRole("button", { name: "Resume" }));
+    await waitFor(() => expect(h.onUpdate).toHaveBeenCalledWith("t2", { status: "active" }));
+  });
+
+  it("deletes from the row's menu, behind a confirm", async () => {
+    const h = renderPage({ items: [item()] });
+    fireEvent.keyDown(screen.getByRole("button", { name: "More for Morning briefing" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
     expect(h.onDelete).not.toHaveBeenCalled();
-    fireEvent.click(await screen.findByRole("button", { name: "Delete automation" }));
+    expect(await screen.findByText("Delete this schedule?", undefined, { timeout: SLOW_UI_MS })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Delete schedule" }));
     await waitFor(() => expect(h.onDelete).toHaveBeenCalledWith("t1"));
   });
 
-  it("validates the form inline and creates an automation with the same payload as before", async () => {
+  it("validates the panel inline and creates a schedule with the same payload as before", async () => {
     const h = renderPage();
     fireEvent.click(screen.getByRole("button", { name: /New schedule/ }));
     const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("New schedule")).toBeInTheDocument();
+    // Four numbered steps, and no helper sentences under them.
+    expect(["Task", "Timing", "Results", "Approvals"].map((t) => within(dialog).getByRole("heading", { name: t }))).toHaveLength(4);
+    expect(within(dialog).queryByText(/pauses when an action needs your approval/)).toBeNull();
 
     fireEvent.change(within(dialog).getByLabelText("Interval amount"), { target: { value: "2" } });
     fireEvent.click(within(dialog).getByRole("radio", { name: "Minutes" }));
-    fireEvent.click(within(dialog).getByRole("button", { name: /Create automation/ }));
-    expect(await within(dialog).findByText("Enter the instruction to run.")).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Create schedule" }));
+    expect(
+      await within(dialog).findByText("Add an instruction to create the schedule."),
+    ).toBeInTheDocument();
+    // Step 1 turns the destructive colour, and the instruction takes focus.
+    const instruction = within(dialog).getByLabelText("Instruction");
+    expect(instruction).toHaveAttribute("aria-invalid", "true");
+    expect(dialog.querySelector('[data-step="1"]')).toHaveAttribute("data-state", "error");
+    await waitFor(() => expect(document.activeElement).toBe(instruction));
     expect(within(dialog).getByText("The minimum interval is 5 minutes.")).toBeInTheDocument();
     // Plan 39: no mode is preselected for a run nobody is watching — you choose.
     expect(within(dialog).getByText("Choose when a run asks first.")).toBeInTheDocument();
@@ -477,8 +545,9 @@ describe("AutomationsPage", () => {
       target: { value: "  Summarise the news  " },
     });
     fireEvent.click(within(dialog).getByRole("radio", { name: "Hours" }));
+    expect(dialog.querySelector('[data-step="1"]')).toHaveAttribute("data-state", "done");
     fireEvent.click(within(dialog).getByRole("radio", { name: /Ask for selected tools/ }));
-    fireEvent.click(within(dialog).getByRole("button", { name: /Create automation/ }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Create schedule" }));
     await waitFor(() =>
       expect(h.onCreate).toHaveBeenCalledWith({
         agentId: "a1",
@@ -500,7 +569,7 @@ describe("AutomationsPage", () => {
     const dialog = await screen.findByRole("dialog");
     fireEvent.change(within(dialog).getByLabelText("Instruction"), { target: { value: "Go" } });
     fireEvent.click(within(dialog).getByRole("radio", { name: /Autopilot/ }));
-    fireEvent.click(within(dialog).getByRole("button", { name: /Create automation/ }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Create schedule" }));
     expect(await within(dialog).findByText("Invalid cron expression.")).toBeInTheDocument();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
@@ -520,19 +589,18 @@ describe("AutomationsPage — areas", () => {
     expect(onAreaChange).toHaveBeenCalledWith("workflows");
   });
 
-  it("shows the Workflows area's hero with nothing yet, opening the builder", () => {
+  it("shows the Workflows tab's empty state with nothing yet; the header opens the builder", () => {
     const onNewWorkflow = vi.fn();
     renderPage({ area: "workflows", workflows: [], onNewWorkflow, items: [item()] });
-    // The schedules stay in their own area.
+    // The schedules stay in their own tab.
     expect(screen.queryByText("Morning briefing")).not.toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Start from a template" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Templates" })).toBeNull();
     expect(screen.getByText("No workflows yet")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Create your first workflow/ }));
     fireEvent.click(screen.getByRole("button", { name: /New workflow/ }));
-    expect(onNewWorkflow).toHaveBeenCalledTimes(2);
+    expect(onNewWorkflow).toHaveBeenCalledTimes(1);
   });
 
-  it("renders a card per workflow with its badge, version and schedule", () => {
+  it("renders a row per workflow with its description, version and schedule", () => {
     renderPage({
       area: "workflows",
       workflows: [
@@ -553,21 +621,20 @@ describe("AutomationsPage — areas", () => {
         }),
       ],
     });
-    const cards = screen.getAllByTestId("automation-card");
-    expect(cards).toHaveLength(2);
-    expect(cards[0]).toHaveAttribute("data-automation-kind", "workflow");
-    expect(within(cards[0]!).getByText("Deploy")).toBeInTheDocument();
-    expect(within(cards[0]!).getByText("Ships the build")).toBeInTheDocument();
-    // Every card here is a workflow: no kind badge, no "runs by hand" box.
-    expect(within(cards[0]!).queryByText("Workflow")).not.toBeInTheDocument();
-    expect(within(cards[0]!).queryByText("Runs when you start it")).not.toBeInTheDocument();
-    expect(within(cards[0]!).getByText("v3")).toBeInTheDocument();
-    expect(within(cards[0]!).getByTestId("workflow-schedule-line")).not.toBeEmptyDOMElement();
-    expect(within(cards[1]!).getByText("Every day at 08:00")).toBeInTheDocument();
-    expect(within(cards[1]!).getByText("Paused — no upcoming runs")).toBeInTheDocument();
+    const rows = screen.getAllByTestId("automation-row");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveAttribute("data-automation-kind", "workflow");
+    expect(within(rows[0]!).getByText("Deploy")).toBeInTheDocument();
+    expect(within(rows[0]!).getByText("Ships the build")).toBeInTheDocument();
+    expect(within(rows[0]!).queryByText("Workflow")).not.toBeInTheDocument();
+    expect(within(rows[0]!).getByTestId("workflow-meta-line")).toHaveTextContent("v3");
+    expect(within(rows[1]!).getByTestId("workflow-meta-line")).toHaveTextContent(
+      "Every day at 08:00, paused",
+    );
+    expect(within(rows[1]!).getByText("Not run")).toBeInTheDocument();
   });
 
-  it("opens, edits, runs and deletes a workflow behind a confirm", async () => {
+  it("opens a workflow from its row, runs it, and edits and deletes it from its menu", async () => {
     const onOpenWorkflow = vi.fn();
     const onEditWorkflow = vi.fn();
     const onRunWorkflow = vi.fn(async () => {});
@@ -580,15 +647,20 @@ describe("AutomationsPage — areas", () => {
       onRunWorkflow,
       onDeleteWorkflow,
     });
-    const card = screen.getByTestId("automation-card");
-    fireEvent.click(within(card).getByRole("button", { name: /^Open/ }));
+    const row = screen.getByTestId("automation-row");
+    fireEvent.click(within(row).getByRole("button", { name: "Deploy" }));
     expect(onOpenWorkflow).toHaveBeenCalledWith("wf-1");
-    fireEvent.click(within(card).getByRole("button", { name: "Edit" }));
-    expect(onEditWorkflow).toHaveBeenCalledWith("wf-1");
-    fireEvent.click(within(card).getByRole("button", { name: "Run now" }));
+    fireEvent.click(within(row).getByRole("button", { name: "Run" }));
     await waitFor(() => expect(onRunWorkflow).toHaveBeenCalledWith("wf-1"), { timeout: SLOW_UI_MS });
 
-    fireEvent.click(within(card).getByRole("button", { name: "Delete" }));
+    const menu = async () => {
+      fireEvent.keyDown(within(row).getByRole("button", { name: "More for Deploy" }), { key: "Enter" });
+      return screen.findByRole("menu");
+    };
+    fireEvent.click(within(await menu()).getByRole("menuitem", { name: "Edit in builder" }));
+    expect(onEditWorkflow).toHaveBeenCalledWith("wf-1");
+
+    fireEvent.click(within(await menu()).getByRole("menuitem", { name: "Delete" }));
     expect(onDeleteWorkflow).not.toHaveBeenCalled();
     // The confirm dialog animates in; under the full suite's load that can pass
     // Testing Library's 1 s default, so the waits get room (still fails fast if it never opens).
@@ -606,10 +678,10 @@ describe("AutomationsPage — areas", () => {
     fireEvent.change(await screen.findByRole("searchbox", { name: "Search workflows" }), {
       target: { value: "Flow 2" },
     });
-    await waitFor(() => expect(screen.getAllByTestId("automation-card")).toHaveLength(1));
+    await waitFor(() => expect(screen.getAllByTestId("automation-row")).toHaveLength(1));
     // No status filter for workflows; × closes the search and clears it.
     expect(screen.queryByRole("button", { name: "Filter by status" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Close the search" }));
-    await waitFor(() => expect(screen.getAllByTestId("automation-card")).toHaveLength(3));
+    await waitFor(() => expect(screen.getAllByTestId("automation-row")).toHaveLength(3));
   });
 });

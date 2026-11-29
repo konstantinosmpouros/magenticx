@@ -10,7 +10,7 @@ import { typeTemplate } from "./templateField";
  * back; the "Starts" switch turns the start node into the other trigger kind
  * in place (id and connections kept) and the card's subtitle follows; issues
  * show on the field, the card and in the Issues menu; Create sends the
- * schedule node; and the workflow card / view header pause and resume.
+ * schedule node; and the workflow row (Automations) / view header pause and resume.
  */
 
 const api = vi.hoisted(() => ({
@@ -91,7 +91,7 @@ import scheduleKindJson from "./fixtures/workflow-catalog-schedule.json";
 import WorkflowBuilderPage from "@/features/workflows/components/builder/WorkflowBuilderPage";
 import { ScheduleTriggerEditor } from "@/features/workflows/components/builder/builder_parts/ScheduleTriggerEditor";
 import { WorkflowHeader } from "@/features/workflows/components/workflow_view_parts/WorkflowHeader";
-import { WorkflowCard } from "@/features/automations/components/automations_parts/WorkflowCard";
+import { WorkflowRow } from "@/features/automations/components/automations_parts/WorkflowRow";
 import { workflowEditPath } from "@/features/workflows/lib/routes";
 import { defaultScheduleConfig } from "@/features/workflows/lib/builder/schedule";
 import { browserTimezone, toLocalInput } from "@/shared/lib/schedule";
@@ -150,21 +150,37 @@ const radio = (name: string) => screen.getByRole("radio", { name });
 
 describe("schedule editor ↔ node config", () => {
   it("round-trips a one-off moment through the date-time picker", () => {
-    const runAt = "2026-12-01T09:30:00Z";
-    const writes = renderEditor({
-      ...defaultScheduleConfig(),
-      schedule_kind: "one_off",
-      schedule_spec: { run_at: runAt },
-    });
-    expect(radio("Once")).toHaveAttribute("aria-checked", "true");
-    const picker = screen.getByLabelText("Run at") as HTMLInputElement;
-    expect(picker.value).toBe(toLocalInput(new Date(runAt)));
-    fireEvent.change(picker, { target: { value: "2026-12-02T07:15" } });
-    expect(last(writes)).toMatchObject({
-      schedule_kind: "one_off",
-      schedule_spec: { run_at: new Date("2026-12-02T07:15").toISOString() },
-    });
-    expect(screen.getByTestId("schedule-preview")).toHaveTextContent(/^Once on /);
+    // "Now" fixed before the moment (Date only), so the calendar's `min` leaves its days open.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 20, 12, 0));
+    try {
+      const runAt = "2026-12-01T09:30:00Z";
+      const writes = renderEditor({
+        ...defaultScheduleConfig(),
+        schedule_kind: "one_off",
+        schedule_spec: { run_at: runAt },
+      });
+      expect(radio("Once")).toHaveAttribute("aria-checked", "true");
+      const [day, time] = toLocalInput(new Date(runAt)).split("T");
+      // The "Run at" label points at the date half; the time half is named after it.
+      const date = screen.getByLabelText("Run at");
+      expect(date).toHaveAccessibleName("Run at, date");
+      expect(date).toHaveTextContent(new Date(`${day}T00:00`).toLocaleDateString("en-US", { day: "numeric", month: "short" }));
+      expect(screen.getByRole("button", { name: "Run at, time" })).toHaveTextContent(time);
+
+      fireEvent.click(date);
+      fireEvent.click(document.querySelector<HTMLButtonElement>('[data-day="2026-12-02"] button')!);
+      fireEvent.click(screen.getByRole("button", { name: "Run at, time" }));
+      fireEvent.change(screen.getByLabelText("Type a time"), { target: { value: "07:15" } });
+      fireEvent.keyDown(screen.getByLabelText("Type a time"), { key: "Enter" });
+      expect(last(writes)).toMatchObject({
+        schedule_kind: "one_off",
+        schedule_spec: { run_at: new Date("2026-12-02T07:15").toISOString() },
+      });
+      expect(screen.getByTestId("schedule-preview")).toHaveTextContent(/^Once on /);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("round-trips an interval through amount + unit", () => {
@@ -406,14 +422,14 @@ const workflow = (patch: Partial<Workflow> = {}): Workflow => ({
   ...patch,
 });
 
-describe("pause / resume on the workflow card and the view header", () => {
+describe("pause / resume on the workflow row and the view header", () => {
   const now = new Date("2026-11-04T10:00:00Z");
 
-  it("the card shows the schedule's state, next run and last run, and pauses / resumes", async () => {
+  it("the row shows the last run's outcome and the schedule, and pauses / resumes from its menu", async () => {
     const onSetSchedulePaused = vi.fn(async () => undefined);
-    const card = (wf: Workflow) => (
-      <TooltipProvider>
-        <WorkflowCard
+    const row = (wf: Workflow) => (
+      <ul>
+        <WorkflowRow
           item={{ kind: "workflow", workflow: wf }}
           now={now}
           index={0}
@@ -424,25 +440,37 @@ describe("pause / resume on the workflow card and the view header", () => {
           onDelete={vi.fn()}
           onSetSchedulePaused={onSetSchedulePaused}
         />
-      </TooltipProvider>
+      </ul>
     );
-    const view = render(card(workflow()));
-    expect(screen.getByText("Scheduled")).toBeInTheDocument();
-    expect(screen.getByTestId("workflow-schedule-line")).toHaveTextContent(/^Next in 30 min · /);
-    expect(screen.getByText("Last scheduled run 1 h ago · succeeded")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Pause schedule" }));
+    const openMenu = async () => {
+      fireEvent.keyDown(screen.getByRole("button", { name: "More for Digest" }), { key: "Enter" });
+      return screen.findByRole("menu");
+    };
+    const view = render(row(workflow()));
+    // One chip: the last scheduled run's outcome. The schedule is in the meta line.
+    expect(screen.getByText("Succeeded")).toBeInTheDocument();
+    const meta = screen.getByTestId("workflow-meta-line");
+    expect(meta).toHaveTextContent("Every weekday at 09:00");
+    expect(meta).toHaveTextContent("Next in 30 min");
+    expect(meta).toHaveTextContent("Last run 1 h ago");
+    expect(meta).toHaveTextContent("v2");
+    fireEvent.click(within(await openMenu()).getByRole("menuitem", { name: "Pause schedule" }));
     await waitFor(() => expect(onSetSchedulePaused).toHaveBeenCalledWith("wf-1", true));
 
-    view.rerender(card(workflow({ schedule: schedule({ status: "paused" }) })));
-    expect(screen.getByText("Paused")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Resume schedule" }));
+    view.rerender(row(workflow({ schedule: schedule({ status: "paused" }) })));
+    expect(screen.getByTestId("workflow-meta-line")).toHaveTextContent("Every weekday at 09:00, paused");
+    fireEvent.click(within(await openMenu()).getByRole("menuitem", { name: "Resume schedule" }));
     await waitFor(() => expect(onSetSchedulePaused).toHaveBeenCalledWith("wf-1", false));
 
-    // Finished, or run by hand: nothing to pause.
-    view.rerender(card(workflow({ schedule: schedule({ status: "finished" }) })));
-    expect(screen.queryByRole("button", { name: /schedule$/ })).toBeNull();
-    view.rerender(card(workflow({ schedule: null })));
-    expect(screen.queryByRole("button", { name: /schedule$/ })).toBeNull();
+    // Never fired yet: "Not run"; finished, or run by hand: nothing to pause.
+    view.rerender(row(workflow({ schedule: schedule({ lastRunAt: null, lastRunStatus: null }) })));
+    expect(screen.getByText("Not run")).toBeInTheDocument();
+    view.rerender(row(workflow({ schedule: schedule({ status: "finished" }) })));
+    expect(within(await openMenu()).queryByRole("menuitem", { name: /schedule$/ })).toBeNull();
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    view.rerender(row(workflow({ schedule: null })));
+    expect(screen.queryByText(/Succeeded|Not run/)).toBeNull();
+    expect(within(await openMenu()).queryByRole("menuitem", { name: /schedule$/ })).toBeNull();
   });
 
   it("the view header shows the schedule line and pauses / resumes", () => {

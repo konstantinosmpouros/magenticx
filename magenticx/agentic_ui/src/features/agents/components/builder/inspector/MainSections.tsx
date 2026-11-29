@@ -12,7 +12,6 @@ import {
 } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
-import { mapIcon } from "@/shared/lib/consts";
 import { ToggleSwitch } from "@/shared/ui/surfaces";
 import type { AgentDraftFile, AgentDraftSubAgent } from "@/shared/lib/types";
 import {
@@ -30,6 +29,7 @@ import { MANIFEST_FILE, PROMPT_FILE, slugify } from "@/features/agents/lib/agent
 import { ROOT_UID, fieldId } from "@/features/agents/lib/agentIssues";
 import { useBuilder } from "../builderContext";
 import { CatalogPicker } from "./CatalogPicker";
+import { IconPicker } from "./IconPicker";
 import { InstructionsEditor, ModelSelect } from "./controls";
 import {
   EmptyNote,
@@ -47,23 +47,6 @@ import { invalidProps } from "./fieldProps";
  * Instructions, Tools, Skills and Files. Each edits the shared draft through
  * the builder's dispatch and shows the issues placed on its fields.
  */
-
-// A short list of Lucide names, so the icon is a pick rather than free text
-// (mapIcon falls back to Building2 for anything unknown).
-const ICON_CHOICES = [
-  "Bot",
-  "BrainCircuit",
-  "Telescope",
-  "Sparkles",
-  "Compass",
-  "Scale",
-  "FlaskConical",
-  "Library",
-  "PenLine",
-  "Wrench",
-  "BarChart3",
-  "Search",
-] as const;
 
 export function IdentitySection() {
   const { draft, dispatch, mode, catalogs, issuesFor, touch } = useBuilder();
@@ -167,36 +150,20 @@ export function IdentitySection() {
         />
       </Field>
 
-      <Field label="Icon" issues={iconIssues}>
-        <div
+      <Field
+        label="Icon"
+        htmlFor={fieldId(ROOT_UID, "icon")}
+        issues={iconIssues}
+        issuesId={`${fieldId(ROOT_UID, "icon")}-issues`}
+        hint="Any Lucide icon. Shown on its card, in the sidebar and in the chat."
+      >
+        <IconPicker
           id={fieldId(ROOT_UID, "icon")}
-          role="radiogroup"
-          aria-label="Icon"
-          className="grid grid-cols-6 gap-1.5"
-        >
-          {ICON_CHOICES.map((name) => {
-            const Glyph = mapIcon(name);
-            const on = draft.icon === name;
-            return (
-              <button
-                key={name}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                aria-label={name.replace(/([a-z])([A-Z0-9])/g, "$1 $2")}
-                onClick={() => dispatch({ type: "set", field: "icon", value: name })}
-                className={cn(
-                  "flex aspect-square items-center justify-center rounded-xl border transition-colors focus-ring",
-                  on
-                    ? "border-primary/50 bg-primary/12 text-primary"
-                    : "border-border/60 bg-background/60 text-muted-foreground hover:bg-[hsl(var(--hover-surface))] hover:text-foreground",
-                )}
-              >
-                <Glyph className="h-[17px] w-[17px]" aria-hidden />
-              </button>
-            );
-          })}
-        </div>
+          value={draft.icon}
+          onChange={(value) => dispatch({ type: "set", field: "icon", value })}
+          invalid={iconIssues.some((i) => i.severity === "error")}
+          describedBy={iconIssues.length ? `${fieldId(ROOT_UID, "icon")}-issues` : undefined}
+        />
       </Field>
     </div>
   );

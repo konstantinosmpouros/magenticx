@@ -108,7 +108,7 @@ const App = () => {
                   <Route path={AUTOMATIONS_PATH} element={<AutomationsView />} />
                   {/* Every file of the user's, across conversations (plan 44). */}
                   <Route path={ARTIFACTS_PATH} element={<ArtifactsView />} />
-                  {/* Your library — Skills, MCP servers, Connectors (plan 39). */}
+                  {/* Your library — Skills and MCP servers (plan 39). */}
                   <Route path={PLUGINS_PATH} element={<PluginsView />} />
                   {/* The old Schedules URL, for one release: query kept. */}
                   <Route path={LEGACY_TASKS_PATH} element={<LegacyTasksRedirect />} />

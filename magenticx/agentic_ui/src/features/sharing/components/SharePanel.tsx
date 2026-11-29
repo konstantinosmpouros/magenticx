@@ -2,9 +2,12 @@ import { Button } from "@/shared/ui/button";
 import { Card } from "@/shared/ui/card";
 import { ModalLayer } from "@/shared/ui/modal-layer";
 import { BrandLogo } from "@/shared/ui/brand-logo";
+import { DatePicker } from "@/shared/ui/date-picker";
 import { CalendarDays, Check, Copy, Download, Link2, Loader2, LockKeyhole, X } from "lucide-react";
 import type { ConversationShareMode, MessageOut } from "@/shared/lib/types";
+import { toDateValue } from "@/shared/lib/utils";
 import { MessageContent } from "@/features/chat/components/message_parts/Content";
+import { SHARE_PICKER_SURFACE } from "@/features/sharing/lib/consts";
 
 type ShareConversationDialogProps = {
   open: boolean;
@@ -71,11 +74,7 @@ function ShareConversationCard({
     { value: "message", label: "This response only" },
   ];
 
-  const toDateInputValue = (date: Date | null) => {
-    if (!date || Number.isNaN(date.getTime())) return "";
-    const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
-    return local.toISOString().slice(0, 10);
-  };
+  const expiryValue = expiresAt && !Number.isNaN(expiresAt.getTime()) ? toDateValue(expiresAt) : "";
   const setExpiryInDays = (days: number) => {
     const next = new Date();
     next.setDate(next.getDate() + days);
@@ -121,7 +120,7 @@ function ShareConversationCard({
                 type="button"
                 disabled={creating}
                 onClick={() => shareMode !== option.value && onShareModeChange(option.value)}
-                className={`h-10 max-md:h-11 rounded-xl px-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35 disabled:pointer-events-none disabled:opacity-50 ${
+                className={`relative touch-hit h-10 rounded-xl px-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35 disabled:pointer-events-none disabled:opacity-50 ${
                   shareMode === option.value
                     ? "bg-white text-black shadow-[0_8px_24px_rgba(0,0,0,0.28)]"
                     : "hover:bg-white/[0.08] hover:text-white"
@@ -145,7 +144,7 @@ function ShareConversationCard({
                   type="button"
                   disabled={creating}
                   onClick={() => setExpiryInDays(30)}
-                  className="h-9 max-md:h-11 rounded-lg px-3 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35 hover:bg-white/[0.08] hover:text-white disabled:pointer-events-none disabled:opacity-50"
+                  className="relative touch-hit h-9 rounded-lg px-3 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35 hover:bg-white/[0.08] hover:text-white disabled:pointer-events-none disabled:opacity-50"
                 >
                   1 month
                 </button>
@@ -153,30 +152,31 @@ function ShareConversationCard({
                   type="button"
                   disabled={creating}
                   onClick={() => setExpiryInDays(7)}
-                  className="h-9 max-md:h-11 rounded-lg px-3 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35 hover:bg-white/[0.08] hover:text-white disabled:pointer-events-none disabled:opacity-50"
+                  className="relative touch-hit h-9 rounded-lg px-3 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35 hover:bg-white/[0.08] hover:text-white disabled:pointer-events-none disabled:opacity-50"
                 >
                   7 days
                 </button>
               </div>
             </div>
-            <label className="block sm:w-[10rem]">
-              <span className="mb-2 block text-[11px] font-semibold uppercase tracking-[0.18em] text-white/40">
+            <div className="sm:w-[12.5rem]">
+              <label
+                htmlFor="share-expiry-date"
+                className="mb-2 block text-[11px] font-semibold uppercase tracking-[0.18em] text-white/40"
+              >
                 Date
-              </span>
-              <input
-                type="date"
-                value={toDateInputValue(expiresAt)}
-                min={toDateInputValue(new Date())}
+              </label>
+              {/* The card is charcoal in every theme: the trigger takes its colours, the popover its palette. */}
+              <DatePicker
+                id="share-expiry-date"
+                value={expiryValue}
+                min={toDateValue(new Date())}
                 disabled={creating}
-                onChange={(event) => {
-                  const value = event.currentTarget.value;
-                  if (!value) return;
-                  onExpiresAtChange(new Date(`${value}T23:59:59`));
-                }}
-                className="h-11 w-full rounded-xl border border-white/[0.13] bg-black/24 px-3 text-sm font-medium text-white outline-none transition [color-scheme:dark] hover:border-white/25 focus:border-white/40 focus-visible:ring-2 focus-visible:ring-white/35 disabled:opacity-50"
+                onChange={(value) => onExpiresAtChange(new Date(`${value}T23:59:59`))}
                 aria-label="Share expiration date"
+                className="h-11 border-white/[0.13] bg-black/25 font-medium text-white ring-offset-0 focus-visible:ring-white/35 focus-visible:ring-offset-0 supports-[hover:hover]:hover:border-white/25 data-[state=open]:border-white/40"
+                surface={SHARE_PICKER_SURFACE}
               />
-            </label>
+            </div>
           </div>
         </div>
 
@@ -227,12 +227,12 @@ function ShareConversationCard({
           </Button>
         </div>
 
-        {/* The card is dark in every theme. Mirrored: at the right edge the cubes break inward, toward the buttons, not off the card. */}
+        {/* The card is dark in every theme; the mark is shown as designed, never mirrored. */}
         <BrandLogo
           on="dark"
           animated="gentle"
           label="mAgenticX logo"
-          className="h-9 w-9 -scale-x-100 opacity-95 md:h-10 md:w-10"
+          className="h-9 w-9 opacity-95 md:h-10 md:w-10"
         />
       </div>
     </Card>

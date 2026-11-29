@@ -1,19 +1,21 @@
 // @vitest-environment happy-dom
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * The Artifacts page (plan 44): every file of the user's, across conversations.
  *
  * Pinned: the contract drops rows the blob routes could not open and defaults
  * an unknown type; the filters and the debounced search go to the bridge (not
- * a client-side filter over one page); "Load more" follows the cursor; the two
- * empty states say different things and offer different ways out; each file
- * previews against its OWN conversation (not the open chat), downloads with its
- * own ids, and opens its conversation. The redesign adds: a file shows the
- * title and summary its agent gave it, files sit under date headings, Grid /
- * List is a remembered choice that renders the same files, and "/" focuses
- * the search.
+ * a client-side filter over one page) — from the desktop bar (origin
+ * segmented control, Type menu) and from the phone's Filter sheet; "Load more"
+ * follows the cursor; the two empty states say different things and offer
+ * different ways out; each file opens against its OWN conversation (not the
+ * open chat), downloads with its own ids, and opens its chat. Files sit under
+ * date headings, Grid / List is a remembered choice that renders the same
+ * files, "/" focuses the search, and an image's thumbnail is fetched only once
+ * its card nears the viewport, a bounded few at a time, and reused by the
+ * lightbox.
  */
 
 const { api } = vi.hoisted(() => ({
@@ -29,8 +31,11 @@ vi.mock("@/shared/lib/api", () => api);
 
 import ArtifactsPage from "@/features/artifacts/components/ArtifactsPage";
 import { dateGroupLabel, formatFileAge } from "@/features/artifacts/lib/fileFilters";
+import { pageSnippet, stripMarkdownLine } from "@/features/artifacts/lib/pageSnippet";
 import { ARTIFACTS_PATH, isArtifactsPath } from "@/features/artifacts/lib/routes";
+import { ThumbnailStore } from "@/features/artifacts/lib/thumbnailStore";
 import { UserFilesPageSchema } from "@/shared/lib/schemas";
+import type { UserFile } from "@/shared/lib/types";
 import { SidebarProvider } from "@/shared/ui/sidebar";
 import { TooltipProvider } from "@/shared/ui/tooltip";
 
@@ -52,14 +57,73 @@ const file = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+const image = (over: Record<string, unknown> = {}) =>
+  file({
+    attachmentId: "img-1",
+    blobId: "blob-img",
+    fileName: "chart.png",
+    mime: "image/png",
+    type: "image",
+    title: "Revenue chart",
+    ...over,
+  });
+
 const page = (items: Record<string, unknown>[], nextCursor: string | null = null) =>
   UserFilesPageSchema.parse({ items, nextCursor });
+
+/**
+ * A controllable IntersectionObserver: nothing intersects until a test says
+ * so, and `intersectThumbnails` only ever wakes thumbnail boxes (not the
+ * sticky bar's sentinel or the load-more sentinel).
+ */
+class FakeIntersectionObserver {
+  static instances: FakeIntersectionObserver[] = [];
+  readonly nodes = new Set<Element>();
+  readonly options: IntersectionObserverInit | undefined;
+  constructor(
+    private readonly callback: IntersectionObserverCallback,
+    options?: IntersectionObserverInit,
+  ) {
+    this.options = options;
+    FakeIntersectionObserver.instances.push(this);
+  }
+  observe(node: Element) {
+    this.nodes.add(node);
+  }
+  unobserve(node: Element) {
+    this.nodes.delete(node);
+  }
+  disconnect() {
+    this.nodes.clear();
+  }
+  takeRecords() {
+    return [];
+  }
+  fire(nodes: Element[]) {
+    if (nodes.length === 0) return;
+    this.callback(
+      nodes.map((target) => ({ target, isIntersecting: true }) as IntersectionObserverEntry),
+      this as unknown as IntersectionObserver,
+    );
+  }
+}
+
+const thumbnailObservers = () =>
+  FakeIntersectionObserver.instances.filter((observer) =>
+    [...observer.nodes].some((node) => node.hasAttribute("data-thumbnail-state")),
+  );
+
+function intersectThumbnails() {
+  act(() => {
+    thumbnailObservers().forEach((observer) => observer.fire([...observer.nodes]));
+  });
+}
 
 function renderPage(props: Partial<React.ComponentProps<typeof ArtifactsPage>> = {}) {
   const onOpenConversation = vi.fn();
   const onOpenCanvas = vi.fn();
   const onStartChat = vi.fn();
-  render(
+  const view = render(
     <TooltipProvider>
       <SidebarProvider defaultOpen>
         <ArtifactsPage
@@ -72,17 +136,30 @@ function renderPage(props: Partial<React.ComponentProps<typeof ArtifactsPage>> =
       </SidebarProvider>
     </TooltipProvider>,
   );
-  return { onOpenConversation, onOpenCanvas, onStartChat };
+  return { onOpenConversation, onOpenCanvas, onStartChat, unmount: view.unmount };
 }
 
 const lastParams = () => api.listUserFiles.mock.calls.at(-1)?.[1];
 
+/** Radix opens a dropdown on Enter from its trigger. */
+function openTypeMenu() {
+  fireEvent.keyDown(screen.getByRole("button", { name: /^(Type|All types|Images|Documents|Sheets|Slides|PDFs|Text|Other)$/ }), {
+    key: "Enter",
+  });
+}
+
 beforeEach(() => {
   Object.values(api).forEach((fn) => fn.mockReset());
+  FakeIntersectionObserver.instances = [];
+  vi.stubGlobal("IntersectionObserver", FakeIntersectionObserver);
   URL.createObjectURL = vi.fn(() => "blob:preview");
   URL.revokeObjectURL = vi.fn();
   // The Grid / List choice is remembered; every test starts on the default.
   window.localStorage.removeItem("mx_artifacts_view");
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 describe("the files contract and route", () => {
@@ -108,43 +185,102 @@ describe("the files contract and route", () => {
 });
 
 describe("the Artifacts page", () => {
-  it("lists the user's files with their conversation, date and size", async () => {
+  it("shows the grid by default: a type badge, the title and one meta line per card", async () => {
     api.listUserFiles.mockResolvedValue(
-      page([file(), file({ attachmentId: "att-2", fileName: "notes.md", type: "text", kind: "input", conversationTitle: null })]),
+      page([file(), file({ attachmentId: "att-2", fileName: "notes.md", type: "text", kind: "input", title: null })]),
     );
     renderPage();
 
-    const rows = await screen.findAllByTestId("artifact-item");
-    expect(rows).toHaveLength(2);
+    const cards = await screen.findAllByTestId("artifact-item");
+    expect(cards).toHaveLength(2);
     expect(api.listUserFiles).toHaveBeenCalledWith(
       "user-1",
       expect.objectContaining({ kind: null, type: null, q: null, cursor: null }),
     );
-    // The agent's title heads the card; the file name sits under it.
-    expect(within(rows[0]).getByRole("button", { name: "Q3 report" })).toBeInTheDocument();
-    expect(within(rows[0]).getByText("report.pdf")).toBeInTheDocument();
-    expect(within(rows[0]).getByText("Quarterly numbers")).toBeInTheDocument();
-    expect(within(rows[0]).getByText("Output")).toBeInTheDocument();
-    expect(within(rows[0]).getByText("2.0 KB")).toBeInTheDocument();
-    expect(rows[0].querySelector("time")).toHaveAttribute("dateTime", "2026-11-17T10:00:00Z");
-    expect(within(rows[1]).getByText("Input")).toBeInTheDocument();
-    expect(within(rows[1]).getByText("Untitled conversation")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Grid view" })).toHaveAttribute("aria-pressed", "true");
+    // The agent's title heads the card; the badge says the type.
+    expect(within(cards[0]).getByRole("button", { name: "Q3 report" })).toBeInTheDocument();
+    expect(within(cards[0]).getByText("PDF")).toBeInTheDocument();
+    expect(cards[0].querySelector("p")?.textContent).toMatch(/^Made by agent · .+ · 2\.0 KB$/);
+    expect(cards[0].querySelector("time")).toHaveAttribute("dateTime", "2026-11-17T10:00:00Z");
+    expect(within(cards[1]).getByRole("button", { name: "notes.md" })).toBeInTheDocument();
+    expect(cards[1].querySelector("p")?.textContent).toMatch(/^Attached · /);
+    // No hero: the title is the page's only heading copy.
+    expect(screen.getByRole("heading", { level: 1, name: "Artifacts" })).toBeInTheDocument();
+    expect(screen.queryByText(/Your library/i)).toBeNull();
   });
 
-  it("sends the kind and type filters to the bridge", async () => {
+  it("sends the origin and type filters to the bridge", async () => {
     api.listUserFiles.mockResolvedValue(page([file()]));
     renderPage();
     await screen.findAllByTestId("artifact-item");
 
-    fireEvent.click(screen.getByRole("button", { name: "Outputs" }));
+    const origin = within(screen.getByRole("group", { name: "Origin" }));
+    fireEvent.click(origin.getByRole("button", { name: "Made by agent" }));
     await waitFor(() => expect(lastParams()).toMatchObject({ kind: "output", type: null }));
-    expect(screen.getByRole("button", { name: "Outputs" })).toHaveAttribute("aria-pressed", "true");
+    expect(origin.getByRole("button", { name: "Made by agent" })).toHaveAttribute("aria-pressed", "true");
 
-    fireEvent.click(screen.getByRole("button", { name: "Sheets" }));
+    openTypeMenu();
+    const items = await screen.findAllByRole("menuitemradio");
+    expect(items.map((item) => item.textContent)).toEqual([
+      "All types",
+      "Images",
+      "Documents",
+      "Sheets",
+      "Slides",
+      "PDFs",
+      "Text",
+      "Other",
+    ]);
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Images" }));
+    await waitFor(() => expect(lastParams()).toMatchObject({ kind: "output", type: "image" }));
+    // The trigger names the type in use.
+    expect(screen.getByRole("button", { name: "Images" })).toBeInTheDocument();
+
+    fireEvent.click(origin.getByRole("button", { name: "Attached" }));
+    await waitFor(() => expect(lastParams()).toMatchObject({ kind: "input", type: "image" }));
+  });
+
+  it("filters from the phone's sheet, counts the filters in use, and resets them", async () => {
+    api.listUserFiles.mockResolvedValue(page([file()]));
+    renderPage();
+    await screen.findAllByTestId("artifact-item");
+
+    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
+    const sheet = await screen.findByRole("dialog", { name: "Filter" });
+    fireEvent.click(within(sheet).getByRole("button", { name: "Made by agent" }));
+    await waitFor(() => expect(lastParams()).toMatchObject({ kind: "output" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Sheets" }));
     await waitFor(() => expect(lastParams()).toMatchObject({ kind: "output", type: "sheet" }));
+    expect(within(sheet).getByRole("button", { name: "Sheets" })).toHaveAttribute("aria-pressed", "true");
 
-    fireEvent.click(screen.getByRole("button", { name: "Inputs" }));
-    await waitFor(() => expect(lastParams()).toMatchObject({ kind: "input", type: "sheet" }));
+    // The count is the files the new filters brought back; Show closes the sheet.
+    fireEvent.click(await within(sheet).findByRole("button", { name: "Show 1 file" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Filter" })).toBeNull());
+    expect(screen.getByRole("button", { name: "Filter, 2 active" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Filter, 2 active" }));
+    const again = await screen.findByRole("dialog", { name: "Filter" });
+    fireEvent.click(within(again).getByRole("button", { name: "Reset" }));
+    await waitFor(() => expect(lastParams()).toMatchObject({ kind: null, type: null }));
+    expect(within(again).getByRole("button", { name: "All types" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(await within(again).findByRole("button", { name: "Show 1 file" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Filter" })).toBeInTheDocument());
+  });
+
+  it("says '30+' on the sheet while more pages remain", async () => {
+    api.listUserFiles.mockResolvedValue(
+      page(
+        Array.from({ length: 30 }, (_, i) => file({ attachmentId: `att-${i}` })),
+        "cursor-2",
+      ),
+    );
+    renderPage();
+    await screen.findAllByTestId("artifact-item");
+
+    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
+    const sheet = await screen.findByRole("dialog", { name: "Filter" });
+    expect(within(sheet).getByRole("button", { name: "Show 30+ files" })).toBeInTheDocument();
   });
 
   it("searches by name once typing pauses", async () => {
@@ -153,8 +289,8 @@ describe("the Artifacts page", () => {
     await screen.findAllByTestId("artifact-item");
     const callsBefore = api.listUserFiles.mock.calls.length;
 
-    fireEvent.change(screen.getByLabelText("Search files by name"), { target: { value: "rep" } });
-    fireEvent.change(screen.getByLabelText("Search files by name"), { target: { value: "report" } });
+    fireEvent.change(screen.getByLabelText("Search files"), { target: { value: "rep" } });
+    fireEvent.change(screen.getByLabelText("Search files"), { target: { value: "report" } });
 
     await waitFor(() => expect(lastParams()).toMatchObject({ q: "report" }));
     // One request for the pause, not one per keystroke.
@@ -177,40 +313,42 @@ describe("the Artifacts page", () => {
 
   it("keeps a bounded number of rows in the DOM however many pages load (plan 45)", async () => {
     const files = Array.from({ length: 200 }, (_, i) =>
-      file({ attachmentId: `att-${i}`, fileName: `file-${i}.pdf` }),
+      file({ attachmentId: `att-${i}`, fileName: `file-${i}.pdf`, title: null }),
     );
     api.listUserFiles.mockResolvedValue(page(files));
     renderPage();
 
     const rows = await screen.findAllByTestId("artifact-item");
-    expect(rows.length).toBeGreaterThan(5);
+    expect(rows.length).toBeGreaterThan(2);
     expect(rows.length).toBeLessThan(40);
     expect(screen.getByText("file-0.pdf")).toBeInTheDocument();
     expect(screen.queryByText("file-199.pdf")).toBeNull();
   });
 
-  it("with no files at all, says where files come from and offers a chat", async () => {
+  it("with no files at all, says where files come from and offers a new chat", async () => {
     api.listUserFiles.mockResolvedValue(page([]));
     const { onStartChat } = renderPage();
 
     const empty = await screen.findByTestId("artifacts-empty");
     expect(within(empty).getByText("No files yet")).toBeInTheDocument();
-    fireEvent.click(within(empty).getByRole("button", { name: "Start a chat" }));
+    fireEvent.click(within(empty).getByRole("button", { name: "New chat" }));
     expect(onStartChat).toHaveBeenCalled();
   });
 
-  it("with a filter that matches nothing, offers to clear it", async () => {
+  it("with filters that match nothing, offers to clear them", async () => {
     api.listUserFiles.mockResolvedValueOnce(page([file()])).mockResolvedValue(page([]));
     renderPage();
     await screen.findAllByTestId("artifact-item");
 
-    fireEvent.click(screen.getByRole("button", { name: "Slides" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Origin" })).getByRole("button", { name: "Attached" }));
     const empty = await screen.findByTestId("artifacts-empty");
-    expect(within(empty).getByText("No files match")).toBeInTheDocument();
+    expect(within(empty).getByText("No files match.")).toBeInTheDocument();
 
     fireEvent.click(within(empty).getByRole("button", { name: "Clear filters" }));
     await waitFor(() => expect(lastParams()).toMatchObject({ kind: null, type: null, q: null }));
-    expect(screen.getByRole("button", { name: "Any type" })).toHaveAttribute("aria-pressed", "true");
+    expect(
+      within(screen.getByRole("group", { name: "Origin" })).getByRole("button", { name: "All" }),
+    ).toHaveAttribute("aria-pressed", "true");
   });
 
   it("shows the error with a retry when the list cannot load", async () => {
@@ -222,13 +360,18 @@ describe("the Artifacts page", () => {
     expect(await screen.findAllByTestId("artifact-item")).toHaveLength(1);
   });
 
-  it("downloads with the file's own ids and opens its conversation", async () => {
+  it("in the list, downloads with the file's own ids and opens its chat", async () => {
     api.listUserFiles.mockResolvedValue(page([file()]));
     api.downloadAttachment.mockResolvedValue(undefined);
     const { onOpenConversation } = renderPage();
     await screen.findAllByTestId("artifact-item");
+    fireEvent.click(screen.getByRole("button", { name: "List view" }));
+    const row = (await screen.findAllByTestId("artifact-item"))[0];
 
-    fireEvent.click(screen.getByRole("button", { name: "Download report.pdf" }));
+    // One meta line: origin · chat · age · size.
+    expect(row.querySelector("p")?.textContent).toMatch(/^Made by agent·Quarterly numbers·.+·2\.0 KB$/);
+
+    fireEvent.click(within(row).getByRole("button", { name: "Download report.pdf" }));
     await waitFor(() =>
       expect(api.downloadAttachment).toHaveBeenCalledWith({
         userId: "user-1",
@@ -239,11 +382,11 @@ describe("the Artifacts page", () => {
       }),
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Open conversation Quarterly numbers" }));
+    fireEvent.click(within(row).getByRole("button", { name: "Open chat Quarterly numbers" }));
     expect(onOpenConversation).toHaveBeenCalledWith("conv-1");
   });
 
-  it("offers the same actions in one menu for a phone", async () => {
+  it("offers every action in one menu on a card", async () => {
     api.listUserFiles.mockResolvedValue(page([file()]));
     api.downloadAttachment.mockResolvedValue(undefined);
     const { onOpenConversation } = renderPage();
@@ -258,7 +401,7 @@ describe("the Artifacts page", () => {
 
     fireEvent.pointerDown(trigger, { pointerType: "touch" });
     fireEvent.click(trigger, { detail: 1 });
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Open conversation" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Open chat" }));
     expect(onOpenConversation).toHaveBeenCalledWith("conv-1");
   });
 
@@ -280,27 +423,29 @@ describe("the Artifacts page", () => {
     const { onOpenCanvas } = renderPage();
     await screen.findAllByTestId("artifact-item");
 
-    // The name and the action both open it; the presented path wins over the name.
+    // The card opens it; so does the row's Open; the presented path wins over the name.
     fireEvent.click(screen.getByRole("button", { name: "brief.md" }));
     expect(onOpenCanvas).toHaveBeenLastCalledWith("conv-9", "/conversation/output/brief.md");
-    fireEvent.click(screen.getByRole("button", { name: "Open plan.md in canvas" }));
+    fireEvent.click(screen.getByRole("button", { name: "List view" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open plan.md in canvas" }));
     expect(onOpenCanvas).toHaveBeenLastCalledWith("conv-1", "/conversation/output/drafts/plan.md");
     // An upload is never a canvas document.
     expect(screen.queryByRole("button", { name: "Open notes.md in canvas" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open notes.md" })).toBeInTheDocument();
     expect(onOpenCanvas).toHaveBeenCalledTimes(2);
   });
 
-  it("previews a document in the preview panel, against the file's own conversation", async () => {
-    // A markdown file, not a PDF: the PDF renderer is an iframe, which the
+  it("opens a document in the preview panel, against the file's own conversation", async () => {
+    // A markdown upload, not a PDF: the PDF renderer is an iframe, which the
     // test DOM tries (and fails, noisily) to load.
     api.listUserFiles.mockResolvedValue(
-      page([file({ fileName: "brief.md", mime: "text/markdown", type: "text", conversationId: "conv-9" })]),
+      page([file({ fileName: "brief.md", mime: "text/markdown", type: "text", kind: "input", conversationId: "conv-9" })]),
     );
     api.fetchAttachmentPreviewBlob.mockResolvedValue(new Blob(["# The brief"], { type: "text/markdown" }));
     renderPage();
     await screen.findAllByTestId("artifact-item");
 
-    fireEvent.click(screen.getByRole("button", { name: "Preview brief.md" }));
+    fireEvent.click(screen.getByRole("button", { name: "Q3 report" }));
 
     await waitFor(() =>
       expect(api.fetchAttachmentPreviewBlob).toHaveBeenCalledWith({
@@ -314,15 +459,13 @@ describe("the Artifacts page", () => {
     expect(await screen.findByText("The brief")).toBeInTheDocument();
   });
 
-  it("previews an image in the lightbox through the download route", async () => {
-    api.listUserFiles.mockResolvedValue(
-      page([file({ attachmentId: "img-1", blobId: "blob-img", fileName: "chart.png", mime: "image/png", type: "image" })]),
-    );
+  it("opens an image in the lightbox through the download route", async () => {
+    api.listUserFiles.mockResolvedValue(page([image()]));
     api.fetchAttachmentBlob.mockResolvedValue(new Blob(["png"], { type: "image/png" }));
     renderPage();
     await screen.findAllByTestId("artifact-item");
 
-    fireEvent.click(screen.getByRole("button", { name: "Preview chart.png" }));
+    fireEvent.click(screen.getByRole("button", { name: "Revenue chart" }));
 
     await waitFor(() =>
       expect(api.fetchAttachmentBlob).toHaveBeenCalledWith({
@@ -336,19 +479,18 @@ describe("the Artifacts page", () => {
     await waitFor(() => expect(document.querySelector('img[src="blob:preview"]')).not.toBeNull());
   });
 
-  it("shows the agent's summary and puts files under date headings", async () => {
+  it("puts files under date headings", async () => {
     const now = new Date();
     const longAgo = new Date(now.getFullYear(), now.getMonth() - 3, 15, 12);
     api.listUserFiles.mockResolvedValue(
       page([
-        file({ createdAt: now.toISOString(), summary: "Revenue by region, with a forecast." }),
+        file({ createdAt: now.toISOString() }),
         file({ attachmentId: "att-2", fileName: "old.pdf", title: null, createdAt: longAgo.toISOString() }),
       ]),
     );
     renderPage();
     await screen.findAllByTestId("artifact-item");
 
-    expect(screen.getByText("Revenue by region, with a forecast.")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Today" })).toBeInTheDocument();
     const month = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(longAgo);
     expect(screen.getByRole("heading", { name: month })).toBeInTheDocument();
@@ -356,27 +498,24 @@ describe("the Artifacts page", () => {
 
   it("switches to the list layout, remembers it, and keeps every action", async () => {
     api.listUserFiles.mockResolvedValue(page([file()]));
-    api.downloadAttachment.mockResolvedValue(undefined);
     renderPage();
     await screen.findAllByTestId("artifact-item");
-    expect(screen.getByRole("button", { name: "Grid view" })).toHaveAttribute("aria-pressed", "true");
 
     fireEvent.click(screen.getByRole("button", { name: "List view" }));
 
     expect(screen.getByRole("button", { name: "List view" })).toHaveAttribute("aria-pressed", "true");
     expect(window.localStorage.getItem("mx_artifacts_view")).toBe("list");
     expect(await screen.findAllByTestId("artifact-item")).toHaveLength(1);
-    // The layout changes, not what a file can do.
-    fireEvent.click(screen.getByRole("button", { name: "Download report.pdf" }));
-    await waitFor(() => expect(api.downloadAttachment).toHaveBeenCalledTimes(1));
-    expect(screen.getByRole("button", { name: "Open conversation Quarterly numbers" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open report.pdf" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Download report.pdf" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Actions for report.pdf" })).toBeInTheDocument();
   });
 
   it("focuses the search on '/', and Escape clears it", async () => {
     api.listUserFiles.mockResolvedValue(page([file()]));
     renderPage();
     await screen.findAllByTestId("artifact-item");
-    const search = screen.getByLabelText("Search files by name");
+    const search = screen.getByLabelText("Search files");
 
     fireEvent.keyDown(document.body, { key: "/" });
     expect(document.activeElement).toBe(search);
@@ -384,6 +523,287 @@ describe("the Artifacts page", () => {
     fireEvent.change(search, { target: { value: "report" } });
     fireEvent.keyDown(search, { key: "Escape" });
     expect(search).toHaveValue("");
+  });
+});
+
+describe("image thumbnails", () => {
+  it("fetches an image only once its card nears the viewport, then shows it", async () => {
+    api.listUserFiles.mockResolvedValue(page([image(), file()]));
+    api.fetchAttachmentBlob.mockResolvedValue(new Blob(["png"], { type: "image/png" }));
+    URL.createObjectURL = vi.fn(() => "blob:thumb-1");
+    renderPage();
+    const cards = await screen.findAllByTestId("artifact-item");
+
+    // A quiet placeholder with a fixed 16:10 box until then; nothing fetched.
+    const box = cards[0].querySelector("[data-thumbnail-state]") as HTMLElement;
+    expect(box).toHaveAttribute("data-thumbnail-state", "loading");
+    expect(box.closest(".aspect-\\[16\\/10\\]")).not.toBeNull();
+    expect(box.querySelector(".loading-skeleton")).not.toBeNull();
+    expect(api.fetchAttachmentBlob).not.toHaveBeenCalled();
+    // Only the image has a thumbnail; the PDF shows its type preview.
+    expect(cards[1].querySelector("[data-thumbnail-state]")).toBeNull();
+    // It loads ahead of the scroll box's edge, not on it.
+    expect(thumbnailObservers()[0].options?.rootMargin).toBe("320px 0px");
+
+    intersectThumbnails();
+
+    await waitFor(() => expect(box).toHaveAttribute("data-thumbnail-state", "ready"));
+    expect(api.fetchAttachmentBlob).toHaveBeenCalledTimes(1);
+    expect(api.fetchAttachmentBlob).toHaveBeenCalledWith({
+      userId: "user-1",
+      conversationId: "conv-1",
+      messageId: "msg-1",
+      blobId: "blob-img",
+    });
+    expect(box.querySelector('img[src="blob:thumb-1"]')).not.toBeNull();
+    // The object URL only ever carries an image type.
+    const blob = (URL.createObjectURL as ReturnType<typeof vi.fn>).mock.calls[0][0] as Blob;
+    expect(blob.type).toBe("image/png");
+  });
+
+  it("opens a loaded thumbnail in the lightbox without downloading again, and revokes it on leave", async () => {
+    api.listUserFiles.mockResolvedValue(page([image()]));
+    api.fetchAttachmentBlob.mockResolvedValue(new Blob(["png"], { type: "image/png" }));
+    URL.createObjectURL = vi.fn(() => "blob:thumb-1");
+    const { unmount } = renderPage();
+    await screen.findAllByTestId("artifact-item");
+    intersectThumbnails();
+    await waitFor(() => expect(document.querySelector('img[src="blob:thumb-1"]')).not.toBeNull());
+
+    fireEvent.click(screen.getByRole("button", { name: "Revenue chart" }));
+    await waitFor(() => expect(document.querySelectorAll('img[src="blob:thumb-1"]').length).toBeGreaterThan(1));
+    expect(api.fetchAttachmentBlob).toHaveBeenCalledTimes(1);
+
+    unmount();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:thumb-1");
+  });
+
+  it("shows the list row's 48×36 thumbnail the same lazy way", async () => {
+    window.localStorage.setItem("mx_artifacts_view", "list");
+    api.listUserFiles.mockResolvedValue(page([image()]));
+    api.fetchAttachmentBlob.mockResolvedValue(new Blob(["png"], { type: "image/png" }));
+    URL.createObjectURL = vi.fn(() => "blob:thumb-row");
+    renderPage();
+    const row = (await screen.findAllByTestId("artifact-item"))[0];
+
+    expect(row.querySelector(".h-9.w-12 [data-thumbnail-state]")).not.toBeNull();
+    expect(api.fetchAttachmentBlob).not.toHaveBeenCalled();
+    intersectThumbnails();
+    await waitFor(() => expect(row.querySelector('img[src="blob:thumb-row"]')).not.toBeNull());
+  });
+
+  it("falls back to the type preview when an image cannot load, and skips huge images", async () => {
+    api.listUserFiles.mockResolvedValue(
+      page([image(), image({ attachmentId: "img-big", title: "Poster", size: 50 * 1024 * 1024 })]),
+    );
+    api.fetchAttachmentBlob.mockRejectedValue(new Error("gone"));
+    renderPage();
+    const cards = await screen.findAllByTestId("artifact-item");
+    expect(cards[1].querySelector("[data-thumbnail-state]")).toBeNull();
+
+    intersectThumbnails();
+    await waitFor(() =>
+      expect(cards[0].querySelector("[data-thumbnail-state]")).toHaveAttribute("data-thumbnail-state", "failed"),
+    );
+    expect(cards[0].querySelector("img")).toBeNull();
+    expect(api.fetchAttachmentBlob).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the page snippet", () => {
+  it("takes the opening heading and strips Markdown from the body", () => {
+    const snippet = pageSnippet(
+      [
+        "---",
+        "title: hidden",
+        "---",
+        "",
+        "# Agent **Self-Improvement** Brief",
+        "",
+        "> A *short* summary with `code` and a [link](https://example.com).",
+        "- first point",
+        "1. second point",
+        "- [x] done item",
+        "***",
+        "```python",
+        "print('x')",
+        "```",
+        "![chart](chart.png) under __strong__ text",
+        "snake_case_name stays",
+      ].join("\r\n"),
+    );
+    expect(snippet.heading).toBe("Agent Self-Improvement Brief");
+    expect(snippet.lines).toEqual([
+      "A short summary with code and a link.",
+      "first point",
+      "second point",
+      "done item",
+      "print('x')",
+      "chart under strong text",
+      "snake_case_name stays",
+    ]);
+  });
+
+  it("has no heading when the file opens with prose, and shows at most eight lines", () => {
+    const snippet = pageSnippet(Array.from({ length: 20 }, (_, i) => `Line ${i}`).join("\n"));
+    expect(snippet.heading).toBeNull();
+    expect(snippet.lines).toHaveLength(8);
+    expect(snippet.lines[0]).toBe("Line 0");
+    // A later heading is body text, not the page's title.
+    expect(pageSnippet("Intro\n## Later").lines).toEqual(["Intro", "Later"]);
+  });
+
+  it("keeps code and data lines as written, and drops a byte slice's cut character", () => {
+    const snippet = pageSnippet('{\n  "# not": "a heading",\n\n  "n": 1\n}�', { raw: true });
+    expect(snippet).toEqual({ heading: null, lines: ["{", '  "# not": "a heading",', '  "n": 1', "}"] });
+    expect(stripMarkdownLine("### **Bold** `tick`")).toBe("Bold tick");
+  });
+});
+
+describe("text page snippets", () => {
+  const markdown = (over: Record<string, unknown> = {}) =>
+    file({
+      attachmentId: "md-1",
+      blobId: "blob-md",
+      fileName: "brief.md",
+      mime: "text/markdown",
+      type: "text",
+      title: "Weekly brief",
+      size: 900,
+      ...over,
+    });
+
+  it("shows a text file's first lines as a page once its card nears the viewport", async () => {
+    api.listUserFiles.mockResolvedValue(page([markdown(), file()]));
+    api.fetchAttachmentBlob.mockResolvedValue(
+      new Blob(["# Weekly **status**\n\nShipped the [new page](x).\n- Fixed the cache\n" + "x".repeat(5000)], {
+        type: "text/markdown",
+      }),
+    );
+    renderPage();
+    const cards = await screen.findAllByTestId("artifact-item");
+
+    const box = cards[0].querySelector("[data-snippet]") as HTMLElement;
+    expect(box).toHaveAttribute("data-thumbnail-state", "loading");
+    expect(box.querySelector(".loading-skeleton")).not.toBeNull();
+    expect(api.fetchAttachmentBlob).not.toHaveBeenCalled();
+    // A PDF keeps its icon tile.
+    expect(cards[1].querySelector("[data-snippet]")).toBeNull();
+
+    intersectThumbnails();
+
+    await waitFor(() => expect(box).toHaveAttribute("data-thumbnail-state", "ready"));
+    expect(api.fetchAttachmentBlob).toHaveBeenCalledWith({
+      userId: "user-1",
+      conversationId: "conv-1",
+      messageId: "msg-1",
+      blobId: "blob-md",
+    });
+    const heading = within(box).getByText("Weekly status");
+    expect(heading).toHaveClass("font-semibold");
+    expect(within(box).getByText("Shipped the new page.")).toBeInTheDocument();
+    expect(within(box).getByText("Fixed the cache")).toBeInTheDocument();
+    // Only the head is decoded: the long tail line is cut to the slice.
+    const tail = within(box).getByText(/^x+$/).textContent ?? "";
+    expect(tail.length).toBeLessThan(2048);
+    // A string, not an object URL.
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
+  });
+
+  it("keeps the icon tile for big text files, sheets and slides, and in the list", async () => {
+    api.listUserFiles.mockResolvedValue(
+      page([
+        markdown({ attachmentId: "md-big", size: 3 * 1024 * 1024 }),
+        file({ attachmentId: "x-1", fileName: "budget.xlsx", type: "sheet", mime: "application/octet-stream" }),
+        file({ attachmentId: "p-1", fileName: "deck.pptx", type: "slides", mime: "application/octet-stream" }),
+        file({ attachmentId: "c-1", fileName: "rows.csv", type: "sheet", mime: "text/csv" }),
+      ]),
+    );
+    renderPage();
+    const cards = await screen.findAllByTestId("artifact-item");
+    expect(cards.map((card) => card.querySelector("[data-snippet]") !== null)).toEqual([false, false, false, true]);
+
+    fireEvent.click(screen.getByRole("button", { name: "List view" }));
+    await screen.findByRole("button", { name: "Open rows.csv" });
+    expect(document.querySelector("[data-snippet]")).toBeNull();
+  });
+
+  it("falls back to the icon tile when the text cannot load", async () => {
+    api.listUserFiles.mockResolvedValue(page([markdown()]));
+    api.fetchAttachmentBlob.mockRejectedValue(new Error("gone"));
+    renderPage();
+    const card = (await screen.findAllByTestId("artifact-item"))[0];
+
+    intersectThumbnails();
+    await waitFor(() =>
+      expect(card.querySelector("[data-snippet]")).toHaveAttribute("data-thumbnail-state", "failed"),
+    );
+    expect(card.querySelector(".loading-skeleton")).toBeNull();
+  });
+});
+
+describe("the thumbnail store", () => {
+  const userFile = (i: number) => page([image({ attachmentId: `img-${i}` })]).items[0] as UserFile;
+
+  function deferredFetcher() {
+    const pending = new Map<string, (blob: Blob) => void>();
+    const fetcher = vi.fn(
+      (f: UserFile) => new Promise<Blob>((resolve) => pending.set(f.attachmentId, resolve)),
+    );
+    return { fetcher, pending };
+  }
+
+  it("runs at most three fetches at once and drops what nobody waits for", async () => {
+    const { fetcher, pending } = deferredFetcher();
+    let n = 0;
+    URL.createObjectURL = vi.fn(() => `blob:${++n}`);
+    const store = new ThumbnailStore(fetcher);
+    const releases = Array.from({ length: 6 }, (_, i) => store.load(userFile(i)));
+
+    expect(fetcher).toHaveBeenCalledTimes(3);
+    expect(store.inFlight).toBe(3);
+    // The card for img-4 scrolled away before its turn: it is never fetched.
+    releases[4]();
+
+    pending.get("img-0")?.(new Blob(["a"]));
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(4));
+    expect(fetcher.mock.calls.map(([f]) => f.attachmentId)).toEqual(["img-0", "img-1", "img-2", "img-3"]);
+    expect(store.peek("img-0")).toBe("blob:1");
+
+    pending.get("img-1")?.(new Blob(["b"]));
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(5));
+    expect(fetcher.mock.calls.at(-1)?.[0].attachmentId).toBe("img-5");
+    expect(store.inFlight).toBeLessThanOrEqual(3);
+  });
+
+  it("reuses a loaded URL, never fetches twice, and revokes everything on close", async () => {
+    const { fetcher, pending } = deferredFetcher();
+    URL.createObjectURL = vi.fn(() => "blob:only");
+    const store = new ThumbnailStore(fetcher);
+    store.load(userFile(1));
+    store.load(userFile(1));
+    expect(fetcher).toHaveBeenCalledTimes(1);
+
+    pending.get("img-1")?.(new Blob(["a"]));
+    await waitFor(() => expect(store.peek("img-1")).toBe("blob:only"));
+    store.load(userFile(1));
+    expect(fetcher).toHaveBeenCalledTimes(1);
+
+    store.close();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:only");
+    expect(store.peek("img-1")).toBeUndefined();
+  });
+
+  it("drops a fetch that lands after close instead of leaking its URL", async () => {
+    const { fetcher, pending } = deferredFetcher();
+    URL.createObjectURL = vi.fn(() => "blob:late");
+    const store = new ThumbnailStore(fetcher);
+    store.load(userFile(1));
+    store.close();
+
+    pending.get("img-1")?.(new Blob(["a"]));
+    await waitFor(() => expect(store.inFlight).toBe(0));
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
   });
 });
 

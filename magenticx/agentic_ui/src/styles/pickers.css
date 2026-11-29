@@ -1,0 +1,23 @@
+/* The pickers' surface tokens: what the date / time / autocomplete popovers
+   (shared/ui/picker-trigger, calendar, time-picker, autocomplete-input) paint
+   with, read through the `picker-*` Tailwind colours.
+
+   By default they are the app's popover tokens, so a picker in a dialog or
+   drawer matches it in every theme. Declared on :root, where the themes set
+   their tokens, so each resolves against the active theme.
+
+   A host whose surface is not the app's (the Share card is charcoal in every
+   theme) passes its own values through the picker's `surface` prop, which
+   sets these variables inline on the portalled popover: the portal renders
+   outside the host, so inheritance from the host alone would not reach it. */
+:root {
+  --picker-bg: var(--popover);
+  --picker-fg: var(--popover-foreground);
+  --picker-muted: var(--muted-foreground);
+  --picker-border: var(--border);
+  --picker-accent: var(--primary);
+  --picker-accent-fg: var(--primary-foreground);
+  --picker-hover: var(--hover-surface);
+  --picker-hover-strong: var(--hover-surface-strong);
+  --picker-ring: var(--primary);
+}
