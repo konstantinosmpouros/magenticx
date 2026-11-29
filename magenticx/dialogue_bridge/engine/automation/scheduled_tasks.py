@@ -12,10 +12,20 @@ overlaps two containers for ~30s on every deploy, so a naive timer double-fires.
 Due tasks are claimed with ``SELECT ... FOR UPDATE SKIP LOCKED`` and their
 ``next_run_at`` advanced + committed *before* firing, so two overlapping ticks
 can never claim the same row and the row lock is never held across the agent call.
+The same transaction writes each slot's row in the firing ledger
+(``engine.automation.schedule_fires``), whose unique slot key makes a fire
+idempotent and whose sweeper re-fires a claim that never started.
+
+Shutdown drains: :meth:`Scheduler.stop` stops claiming, lets the fires already
+claimed finish (bounded by ``SCHEDULER_DRAIN_TIMEOUT_SECONDS``) and only then
+exits; anything left is still ``claimed`` in the ledger, for the next
+container's sweeper. Each tick ends with a ``scheduler_heartbeat`` event
+(overdue schedules and the tick's fire counts) that the alert rules read.
 """
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 
 # Optional at import (module top, mirroring schema.automation.scheduled_tasks): the
@@ -58,6 +68,20 @@ from schema import (
 )
 from engine.account.status import open_deletion_exists_for
 from engine.agents.catalog import get_agent_by_id, get_usable_agent
+from engine.automation.schedule_fires import (
+    KIND_TASK,
+    KIND_WORKFLOW,
+    FireClaim,
+    FireCounts,
+    FireOutcome,
+    delete_schedule_fires,
+    execute_claim,
+    fail_fires_of_runs,
+    insert_claimed_fire,
+    overdue_schedules,
+    prune_old_fires,
+    sweep_stale_fires,
+)
 from engine.inference.channel import publish_run_started
 from engine.inference.runs.state import ACTIVE_RUN_STATUSES
 from engine.inference.runs.manager import inference_run_manager
@@ -258,6 +282,9 @@ async def update_scheduled_task(
 
 
 async def delete_scheduled_task(db: AsyncSession, task: ScheduledTaskTable) -> None:
+    """Delete a task and its fire history in one commit; a claim still waiting
+    loses its ledger row, so it never starts."""
+    await delete_schedule_fires(db, KIND_TASK, task.id)
     await db.delete(task)
     await db.commit()
 
@@ -299,10 +326,15 @@ def build_scheduled_task_out(
 # -------------------------------------------------------------------------------
 # Claim + fire
 # -------------------------------------------------------------------------------
-async def claim_due_tasks(db: AsyncSession, limit: int) -> list[str]:
+async def claim_due_tasks(db: AsyncSession, limit: int) -> list[FireClaim]:
     """Atomically claim up to ``limit`` due active tasks, advance their schedule,
-    and commit before returning their ids to fire. ``FOR UPDATE SKIP LOCKED``
-    means a concurrent tick (deploy overlap) can never claim the same row."""
+    and commit before returning their fire claims. ``FOR UPDATE SKIP LOCKED``
+    means a concurrent tick (deploy overlap) can never claim the same row.
+
+    Each claimed slot (the ``next_run_at`` that was due) gets its firing-ledger
+    row in this same transaction, so a claim and its record commit together or
+    not at all. A slot that already has a row is advanced but not fired again.
+    """
     now = _now()
     result = await db.execute(
         select(ScheduledTaskTable)
@@ -319,10 +351,19 @@ async def claim_due_tasks(db: AsyncSession, limit: int) -> list[str]:
         .with_for_update(skip_locked=True)
     )
     tasks = list(result.scalars().all())
-    claimed: list[str] = []
+    claims: list[FireClaim] = []
     for task in tasks:
-        task.last_run_at = now
-        task.run_count = (task.run_count or 0) + 1
+        claim = await insert_claimed_fire(
+            db, kind=KIND_TASK, schedule_id=task.id, user_id=task.user_id,
+            scheduled_for=task.next_run_at, now=now,
+        )
+        if claim is None:
+            logger.warning("schedule_fire_duplicate_slot", "A due slot already had a fire; not firing it again",
+                           kind=KIND_TASK, schedule_id=task.id)
+        else:
+            task.last_run_at = now
+            task.run_count = (task.run_count or 0) + 1
+            claims.append(claim)
         nxt = compute_next_run_at(task.schedule_kind, task.schedule_spec or {}, task.timezone, after=now)
         reached_max = task.max_runs is not None and task.run_count >= task.max_runs
         past_expiry = nxt is not None and task.expires_at is not None and nxt > task.expires_at
@@ -331,9 +372,8 @@ async def claim_due_tasks(db: AsyncSession, limit: int) -> list[str]:
             task.status = "completed"
         else:
             task.next_run_at = nxt
-        claimed.append(task.id)
     await db.commit()
-    return claimed
+    return claims
 
 
 async def _load_owned_conversation(
@@ -352,14 +392,18 @@ async def _load_owned_conversation(
     return result.scalar_one_or_none()
 
 
-async def fire_scheduled_task(task_id: str) -> None:
+async def fire_scheduled_task(task_id: str) -> FireOutcome:
     """Fire one already-claimed task: build the start payload, run it through the
-    normal inference pipeline tagged with the task id, then launch it detached."""
-    run: InferenceRunOut | None = None
+    normal inference pipeline tagged with the task id, then launch it detached.
+
+    Returns the fire's outcome for the ledger: ``done`` with the run's message
+    id, ``done`` with a note when the slot was skipped by policy (a previous
+    run still going, a busy conversation, the run cap), else ``failed``.
+    """
     async with SessionLocal() as db:
         task = await db.get(ScheduledTaskTable, task_id)
         if task is None:
-            return
+            return FireOutcome.failed("The scheduled task no longer exists.")
 
         # Skip if a prior fire of this task is still streaming (no overlap).
         active_existing = await db.scalar(
@@ -374,11 +418,12 @@ async def fire_scheduled_task(task_id: str) -> None:
             task.last_run_status = "skipped"
             task.last_error = "Previous run was still in progress; this fire was skipped."
             await db.commit()
-            return
+            return FireOutcome.done(note="Skipped: the previous run was still in progress.")
 
         user = await db.get(UserTable, task.user_id)
         if user is None:
-            return  # the row will cascade-delete with the user
+            # The row will cascade-delete with the user.
+            return FireOutcome.failed("The task's owner no longer exists.")
 
         agent = await get_agent_by_id(task.agent_id) if task.agent_id else None
         if agent is None:
@@ -386,7 +431,7 @@ async def fire_scheduled_task(task_id: str) -> None:
             task.last_run_status = "failed"
             task.last_error = "The task's agent is no longer available."
             await db.commit()
-            return
+            return FireOutcome.failed("The task's agent is no longer available.")
 
         message = MessageIn(sender="user", content=task.prompt)
 
@@ -398,14 +443,14 @@ async def fire_scheduled_task(task_id: str) -> None:
                 task.last_run_status = "failed"
                 task.last_error = "The bound conversation was deleted; the task was paused."
                 await db.commit()
-                return
+                return FireOutcome.failed("The bound conversation was deleted; the task was paused.")
             leaf = conv.messages[-1] if conv.messages else None
             if leaf is None:
                 task.status = "paused"
                 task.last_run_status = "failed"
                 task.last_error = "The bound conversation has no messages to continue from."
                 await db.commit()
-                return
+                return FireOutcome.failed("The bound conversation has no messages to continue from.")
             payload = InferenceStartPayload(
                 mode="send",
                 agentId=agent.id,
@@ -432,18 +477,22 @@ async def fire_scheduled_task(task_id: str) -> None:
             )
         except (HTTPException, IntegrityError) as exc:
             await db.rollback()
+            code = getattr(exc, "status_code", None)
+            detail = str(getattr(exc, "detail", "The run could not be started."))
             task = await db.get(ScheduledTaskTable, task_id)
             if task is not None:
-                code = getattr(exc, "status_code", None)
                 task.last_run_status = "skipped" if code in (409, 429) else "failed"
-                task.last_error = str(getattr(exc, "detail", exc))
+                task.last_error = detail
                 await db.commit()
-            return
+            if code in (409, 429):
+                return FireOutcome.done(note=f"Skipped: {detail}")
+            return FireOutcome.failed(detail)
 
-        run = response.run
+        run: InferenceRunOut = response.run
         task = await db.get(ScheduledTaskTable, task_id)
         if task is None:
-            return
+            # Deleted mid-fire: the run exists, but nothing here tracks it.
+            return FireOutcome.failed("The scheduled task was deleted while it fired.")
         if target_mode == "bound" and not has_bound_conversation:
             task.conversation_id = response.run.conversationId
         task.last_run_message_id = run.id
@@ -451,17 +500,58 @@ async def fire_scheduled_task(task_id: str) -> None:
         task.last_error = None
         await db.commit()
 
-    if run is not None:
-        inference_run_manager.launch(run.id)
-        # Nobody's client started it: an open conversation attaches through
-        # its channel (plan 41 §14.4).
-        await publish_run_started(run)
+    inference_run_manager.launch(run.id)
+    # Nobody's client started it: an open conversation attaches through
+    # its channel (plan 41 §14.4).
+    await publish_run_started(run)
+    return FireOutcome.done(run_id=run.id)
 
 
-async def reap_timed_out_fires() -> None:
+async def fire_task_claim(claim: FireClaim) -> FireOutcome | None:
+    """Fire one task claim through the ledger; a failing fire never stops the others.
+
+    ``None`` when the claim is no longer this attempt's (see
+    ``schedule_fires.mark_started``).
+    """
+    try:
+        return await execute_claim(claim, fire_scheduled_task)
+    except Exception:
+        logger.error("scheduled_fire_failed", "Scheduled task fire failed", exc_info=True, task_id=claim.schedule_id)
+        try:
+            await _mark_fire_error(claim.schedule_id, "The scheduled run could not be started.")
+        except Exception:
+            logger.error("scheduled_fire_mark_failed", "Could not record fire failure", exc_info=True,
+                         task_id=claim.schedule_id)
+        return FireOutcome.failed("The scheduled run could not be started.")
+
+
+async def run_due_scheduled_tasks() -> FireCounts:
+    """One tick's worth of tasks: claim the due ones, then fire each claim.
+
+    Every claim is fired, even when a stop arrives meanwhile — that is the
+    drain; the caller simply does not start another claim.
+    """
+    async with SessionLocal() as db:
+        claims = await claim_due_tasks(db, settings.scheduler.claim_batch_size)
+    counts = FireCounts(claimed=len(claims))
+    if claims:
+        logger.info("scheduler_claimed", "Claimed due scheduled tasks", count=len(claims))
+    for claim in claims:
+        counts.record(await fire_task_claim(claim))
+    return counts
+
+
+_WATCHDOG_ERROR = "The run exceeded the scheduled-task time limit (it may have hit an approval gate)."
+
+
+async def reap_timed_out_fires() -> int:
     """Cancel scheduled runs that have streamed past the watchdog timeout. This is
     the guard against a headless run hanging forever on a HITL approval gate — the
-    resume signal only ever comes from a live client, which a schedule has none of."""
+    resume signal only ever comes from a live client, which a schedule has none of.
+
+    Their fires turn ``failed`` in the ledger, in the same commit; returns how
+    many fires that was.
+    """
     cutoff = _now() - timedelta(seconds=settings.scheduler.run_timeout_seconds)
     async with SessionLocal() as db:
         result = await db.execute(
@@ -474,12 +564,15 @@ async def reap_timed_out_fires() -> None:
             )
         )
         tasks = list(result.scalars().all())
+        if not tasks:
+            return 0
         for task in tasks:
             inference_run_manager.request_cancel(task.last_run_message_id)
             task.last_run_status = "failed"
-            task.last_error = "The run exceeded the scheduled-task time limit (it may have hit an approval gate)."
-        if tasks:
-            await db.commit()
+            task.last_error = _WATCHDOG_ERROR
+        failed = await fail_fires_of_runs(db, KIND_TASK, [t.last_run_message_id for t in tasks], _WATCHDOG_ERROR)
+        await db.commit()
+    return failed
 
 
 async def _mark_fire_error(task_id: str, detail: str) -> None:
@@ -491,12 +584,59 @@ async def _mark_fire_error(task_id: str, detail: str) -> None:
             await db.commit()
 
 
+async def _fire_workflow_claim(claim: FireClaim) -> FireOutcome | None:
+    """The workflow side of the sweeper's re-fire (an attribute of the module
+    object, resolved at call time: the two modules import each other)."""
+    return await workflow_schedules.fire_workflow_claim(claim)
+
+
+#: How the sweeper re-fires a claim of each kind.
+_FIRE_BY_KIND: dict[str, Callable[[FireClaim], Awaitable[FireOutcome | None]]] = {
+    KIND_TASK: fire_task_claim,
+    KIND_WORKFLOW: _fire_workflow_claim,
+}
+
+
+async def _emit_heartbeat(counts: FireCounts) -> None:
+    """The ``scheduler_heartbeat`` event (INFO), once per tick — an alerting contract.
+
+    ``overdue_count`` / ``oldest_overdue_seconds``: active schedules (tasks +
+    workflows) whose ``next_run_at`` is more than two poll intervals past,
+    counted after this tick's claims — the "loop alive but not firing" signal.
+    ``claimed`` / ``fired`` / ``failed`` / ``recovered``: this tick's counts.
+    """
+    now = _now()
+    overdue_before = now - timedelta(seconds=2 * settings.scheduler.poll_interval_seconds)
+    async with SessionLocal() as db:
+        overdue_count, oldest_overdue_seconds = await overdue_schedules(db, now, overdue_before)
+    logger.info(
+        "scheduler_heartbeat",
+        "Scheduler tick finished",
+        overdue_count=overdue_count,
+        oldest_overdue_seconds=oldest_overdue_seconds,
+        claimed=counts.claimed,
+        fired=counts.fired,
+        failed=counts.failed,
+        recovered=counts.recovered,
+    )
+
+
 # -------------------------------------------------------------------------------
 # The scheduler loop (started/stopped by the FastAPI lifespan)
 # -------------------------------------------------------------------------------
 class Scheduler:
+    """The in-process loop that fires scheduled tasks and workflow schedules.
+
+    A tick: watchdog → sweeper (re-fire stale claims) → claim + fire tasks →
+    claim + fire workflow schedules → ledger retention → heartbeat. A stop
+    sets ``_stopping``: no new sweep, claim or prune starts, the fires already
+    claimed run to the end, the heartbeat is still sent, and the loop exits
+    instead of sleeping.
+    """
+
     def __init__(self) -> None:
         self._task: asyncio.Task[None] | None = None
+        self._stopping = asyncio.Event()
 
     def start(self) -> None:
         if not settings.scheduler.enabled:
@@ -504,6 +644,7 @@ class Scheduler:
             return
         if self._task is not None and not self._task.done():
             return
+        self._stopping = asyncio.Event()
         self._task = asyncio.create_task(self._loop())
         logger.info(
             "scheduler_started",
@@ -512,52 +653,98 @@ class Scheduler:
         )
 
     async def stop(self) -> None:
+        """Drain, then stop: claim nothing new, let the claimed fires finish.
+
+        Waits up to ``SCHEDULER_DRAIN_TIMEOUT_SECONDS`` for the current tick;
+        only past that is the loop cancelled. A fire cut off before it started
+        is still ``claimed`` in the ledger and is re-fired by the next
+        container's sweeper — dropped by this process, never lost.
+        """
         if self._task is None:
             return
-        self._task.cancel()
-        await asyncio.gather(self._task, return_exceptions=True)
+        self._stopping.set()
+        timeout = settings.scheduler.drain_timeout_seconds
+        done, _ = await asyncio.wait({self._task}, timeout=timeout)
+        if not done:
+            logger.warning("scheduler_drain_timeout", "Scheduler drain timed out; cancelling the tick",
+                           drain_timeout_seconds=timeout)
+            self._task.cancel()
+            await asyncio.gather(self._task, return_exceptions=True)
         self._task = None
         logger.info("scheduler_stopped", "Scheduled-tasks loop stopped")
 
     async def _loop(self) -> None:
         interval = settings.scheduler.poll_interval_seconds
-        while True:
+        while not self._stopping.is_set():
             try:
                 await self._tick()
             except asyncio.CancelledError:
                 raise
             except Exception:
                 logger.error("scheduler_tick_failed", "Scheduler tick failed", exc_info=True)
-            await asyncio.sleep(interval)
+            # Sleep between ticks, but wake at once on a stop.
+            try:
+                async with asyncio.timeout(interval):
+                    await self._stopping.wait()
+            except TimeoutError:
+                pass
 
     async def _tick(self) -> None:
+        counts = FireCounts()
         try:
-            await reap_timed_out_fires()
+            counts.failed += await reap_timed_out_fires()
         except Exception:
             logger.error("scheduler_reap_failed", "Timeout reap failed", exc_info=True)
 
-        async with SessionLocal() as db:
-            claimed = await claim_due_tasks(db, settings.scheduler.claim_batch_size)
-        if claimed:
-            logger.info("scheduler_claimed", "Claimed due scheduled tasks", count=len(claimed))
-        for task_id in claimed:
+        if not self._stopping.is_set():
             try:
-                await fire_scheduled_task(task_id)
+                await self._recover(counts)
             except Exception:
-                logger.error("scheduled_fire_failed", "Scheduled task fire failed", exc_info=True, task_id=task_id)
-                try:
-                    await _mark_fire_error(task_id, "The scheduled run could not be started.")
-                except Exception:
-                    logger.error("scheduled_fire_mark_failed", "Could not record fire failure", exc_info=True, task_id=task_id)
+                logger.error("scheduler_sweep_failed", "Firing-ledger sweep failed", exc_info=True)
+
+        if not self._stopping.is_set():
+            try:
+                counts.add(await run_due_scheduled_tasks())
+            except Exception:
+                logger.error("scheduler_tick_failed", "Scheduler tick failed", exc_info=True)
 
         # Workflow schedules (plan 38 §3.9) share this loop, its cadence and its
         # SCHEDULER_ENABLED switch; their own table keeps them off the Schedules list.
+        if not self._stopping.is_set():
+            try:
+                counts.add(await workflow_schedules.run_due_workflow_schedules())
+            except Exception:
+                logger.error("scheduler_workflow_tick_failed", "Workflow schedules tick failed", exc_info=True)
+
+        if not self._stopping.is_set():
+            try:
+                pruned = await prune_old_fires()
+                if pruned:
+                    logger.info("schedule_fires_pruned", "Pruned old firing-ledger rows", count=pruned)
+            except Exception:
+                logger.error("schedule_fires_prune_failed", "Firing-ledger retention prune failed", exc_info=True)
+
         try:
-            fired = await workflow_schedules.run_due_workflow_schedules()
-            if fired:
-                logger.info("scheduler_claimed_workflows", "Claimed due workflow schedules", count=fired)
+            await _emit_heartbeat(counts)
         except Exception:
-            logger.error("scheduler_workflow_tick_failed", "Workflow schedules tick failed", exc_info=True)
+            logger.error("scheduler_heartbeat_failed", "Could not compute the scheduler heartbeat", exc_info=True)
+
+    async def _recover(self, counts: FireCounts) -> None:
+        """The sweeper's part of a tick: re-fire stale claims, then record the ones given up.
+
+        Re-fires first: they are what is late, and the ledger already holds the
+        abandonment even if recording it on the schedule row fails.
+        """
+        sweep = await sweep_stale_fires(settings.scheduler.claim_batch_size)
+        counts.failed += sweep.failed
+        for claim in sweep.reclaimed:
+            counts.recovered += 1
+            counts.record(await _FIRE_BY_KIND[claim.kind](claim))
+        for kind, schedule_id, _attempts in sweep.abandoned:
+            if kind == KIND_TASK:
+                await _mark_fire_error(schedule_id, "A scheduled fire never started and was given up.")
+            else:
+                await workflow_schedules.record_fire_outcome(schedule_id, "failed")
 
 
 scheduler = Scheduler()

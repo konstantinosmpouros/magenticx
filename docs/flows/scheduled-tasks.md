@@ -14,10 +14,13 @@ scheduler loop (bridge lifespan)        normal inference pipeline               
    claim due tasks  ──fire──►  start_inference_flow ──► inference_run_manager ──► AI message row
    (SKIP LOCKED,                (creates AI placeholder    .launch(run_id)         (content, tokens,
     advance next_run_at,         tagged scheduled_task_id)  (detached asyncio task) raw_events,
-    commit)                                                                         streaming_status)
+    + ledger row, commit)                                                           streaming_status)
+        │
+        └─ schedule_fires: claimed ──► started ──► done | failed   (sweeper: stale claimed → re-fire → abandoned)
 ```
 
 - The **schedule** lives in the new `scheduled_tasks` table.
+- Every **fire** (one slot that came due) has a row in the firing ledger, `schedule_fires` — see [The firing ledger](#the-firing-ledger).
 - A **fire's result** is an ordinary `messages` row, tagged with `scheduled_task_id` — that reverse tag is the durable link the UI reads for live status and per-task history. Redis only carries the live frames and expires them an hour after the run ends.
 
 ---
@@ -56,7 +59,7 @@ In `bound` mode, while a fire is running the conversation has an active run, so 
 
 ### Claim (single-fire safe)
 
-Each tick, `claim_due_tasks` runs one transaction:
+Each tick (after the watchdog and the [sweeper](#the-sweeper)), `claim_due_tasks` runs one transaction:
 
 ```sql
 SELECT * FROM scheduled_tasks
@@ -66,19 +69,75 @@ ORDER BY next_run_at ASC LIMIT :batch
 FOR UPDATE SKIP LOCKED;
 ```
 
-For each claimed row it advances `next_run_at` to the next slot (or flips `status='completed'` for a spent one-off / `max_runs` / `expires_at`), then **commits before firing**. Two consequences:
+For each claimed row it inserts the slot's [ledger row](#the-firing-ledger) (`kind='task'`, `scheduled_for` = the `next_run_at` that was due, `status='claimed'`), advances `next_run_at` to the next slot (or flips `status='completed'` for a spent one-off / `max_runs` / `expires_at`), then **commits before firing** — the advance and the ledger row commit together or not at all. Consequences:
 
 - A user whose account awaits deletion is frozen ([account-deletion](account-deletion.md)): their tasks are **skipped**, not modified, so cancelling the deletion resumes them as they were.
 - `SKIP LOCKED` means a concurrent tick — e.g. the ~30s window during an `order: start-first` deploy when two bridge containers overlap — can never claim the same row. `replicas: 1` alone is *not* enough; this claim is the actual guard.
 - The row lock is released before the (possibly minutes-long) agent call, so the pool (size 5) never starves.
+- A slot that already has a ledger row (`UNIQUE (kind, schedule_id, scheduled_for)`, inserted `ON CONFLICT DO NOTHING`) is advanced but **not fired again**, and `schedule_fire_duplicate_slot` (WARNING) is logged.
 
 ### Fire
 
-`fire_scheduled_task` loads the task + owner, **skips if a prior fire is still active** (no overlap), resolves the agent, builds an `InferenceStartPayload` for the mode, and calls `start_inference_flow(..., scheduled_task_id=task.id)` then `inference_run_manager.launch(run_id)` — identical to the interactive path, just triggered internally (no HTTP/CSRF). The produced AI message is tagged with the task id.
+`fire_task_claim` takes the claim through the ledger (`schedule_fires.execute_claim`): it first moves the row `claimed → started` with a compare-and-set on `(status, attempts)` — no row (the task was deleted), or an attempt the sweeper has re-issued elsewhere, and nothing fires. Then `fire_scheduled_task` loads the task + owner, **skips if a prior fire is still active** (no overlap), resolves the agent, builds an `InferenceStartPayload` for the mode, and calls `start_inference_flow(..., scheduled_task_id=task.id)` then `inference_run_manager.launch(run_id)` — identical to the interactive path, just triggered internally (no HTTP/CSRF). The produced AI message is tagged with the task id. Its outcome closes the ledger row: `done` with `run_id` = the message, `done` with a note in `error` for a policy skip, else `failed`. An exception closes it `failed`, logs `scheduled_fire_failed` (ERROR) and records the task's `last_error`, as before.
+
+"Run now" does not exist for scheduled tasks; a workflow's "Run now" is a manual run and never goes through the ledger.
 
 ### Persist + observe
 
 The detached run streams, accumulates tokens, and writes its terminal state to Postgres via `_finish_run` — all server-side, **independent of any client**. See [inference-streaming.md](inference-streaming.md) for the run internals.
+
+---
+
+## The firing ledger
+
+`schedule_fires` ([`engine/automation/schedule_fires.py`](../../magenticx/dialogue_bridge/engine/automation/schedule_fires.py), migration `0056`) has one row per slot that came due — for scheduled tasks (`kind='task'`) and [workflow schedules](workflows.md#fire) (`kind='workflow'`). It records the **fire**, not the run: the run's own outcome stays on its message's `streaming_status`. Columns and statuses: [database-schema.md](../architecture/database-schema.md#schedule_fires).
+
+| Status | Set by | Meaning |
+| --- | --- | --- |
+| `claimed` | the claim transaction | Slot claimed and advanced; nothing has started it |
+| `started` | `mark_started` (compare-and-set) | The fire path took it; never re-fired from here |
+| `done` | the fire's outcome | A run started (`run_id`), or the slot was skipped by policy (`error` says why) |
+| `failed` | the fire's outcome, the watchdog, the sweeper | No run could start; or the watchdog cancelled the run; or it was interrupted after starting; or the account froze first |
+| `abandoned` | the sweeper | Never started after `SCHEDULER_FIRE_MAX_ATTEMPTS` attempts |
+
+What it buys:
+
+- **Idempotent per slot.** The unique key `(kind, schedule_id, scheduled_for)` means two containers (the start-first overlap), a sweeper re-fire and a normal claim can never both fire one slot. The `claimed → started` compare-and-set includes `attempts`, so when the sweeper re-issues a claim, the original attempt's late start loses.
+- **Nothing claimed is lost.** A claim whose fire never started — a drain cut short, a crash between the commit and the fire — stays `claimed` until the sweeper picks it up.
+- **History.** Deleting a task deletes its rows in the same commit (and a claim still waiting with them, so it never starts); an account purge deletes them with the account; the data export lists them as `schedule_fires.ndjson`.
+
+### The sweeper
+
+Every tick, before the claim, `sweep_stale_fires` runs one transaction:
+
+1. A `claimed` row older than `SCHEDULER_FIRE_CLAIM_TIMEOUT_SECONDS` whose account awaits deletion → `failed` (the freeze skips it, and it must not fire weeks late if the deletion is cancelled).
+2. The other stale `claimed` rows, locked `FOR UPDATE SKIP LOCKED` (so two sweepers never take the same row): with attempts left → `attempts + 1`, `claimed_at = now`, and they are fired again right away (`schedule_fire_recovered`, WARNING); out of attempts → `abandoned` (`schedule_fire_abandoned`, ERROR) and the task's `last_error` says it was given up.
+3. A `started` row older than `SCHEDULER_RUN_TIMEOUT_SECONDS` → `failed` (`schedule_fire_interrupted`, WARNING). Never re-fired: it may already have started its run.
+
+### Retention
+
+`prune_old_fires` runs each tick: `done` rows older than `SCHEDULER_FIRE_RETENTION_DAYS` and `failed` / `abandoned` rows older than `SCHEDULER_FIRE_FAILURE_RETENTION_DAYS` (by `claimed_at`), at most 1000 per group per tick.
+
+### Shutdown drain
+
+`Scheduler.stop()` (FastAPI lifespan shutdown, the first thing after the other loops are told to stop) no longer cancels the loop mid-tick:
+
+1. It sets the stop flag: no new sweep, claim or prune starts, and the loop does not sleep again.
+2. The current tick fires everything it already claimed, then sends its heartbeat and exits.
+3. It waits at most `SCHEDULER_DRAIN_TIMEOUT_SECONDS`; past that the tick is cancelled (`scheduler_drain_timeout`, WARNING). A fire cut off before it started is still `claimed`, so the next container's sweeper re-fires it; one cut off after it started is closed by the sweeper as interrupted.
+
+On Dennis the bridge has `stop_grace_period: 60s` and runs uvicorn with `--timeout-graceful-shutdown 15` (open streams would otherwise hold the shutdown back until SIGKILL), so the drain always gets its turn — see [deployment](../architecture/deployment.md).
+
+### Alert log events
+
+| Event | Level | Fields | When |
+| --- | --- | --- | --- |
+| `scheduler_heartbeat` | INFO | `overdue_count`, `oldest_overdue_seconds`, `claimed`, `fired`, `failed`, `recovered` (all integers) | Once per tick, at its end |
+| `schedule_fire_recovered` | WARNING | `kind`, `schedule_id`, `attempt` | The sweeper re-fires a stale claim (`attempt` = the new attempt number, ≥ 2) |
+| `schedule_fire_abandoned` | ERROR | `kind`, `schedule_id`, `attempts` | The sweeper gives a claim up |
+| `scheduled_fire_failed` | ERROR | `task_id` | A task fire raised (unchanged) |
+
+Heartbeat fields: `overdue_count` is active schedules (tasks + workflows, a frozen account's left out) whose `next_run_at` is more than two poll intervals in the past, counted after the tick's claims; `oldest_overdue_seconds` is the age of the oldest of them (0 if none). `claimed` is new slots claimed this tick; `fired` / `failed` are fires this tick that ended `done` / `failed` (including re-fires, watchdog timeouts and sweeper closures); `recovered` is stale claims re-fired. No content is ever logged — ids and counts only. The rule side lives in `../monitoring`; the field list is in [observability](../development/observability.md#scheduler-alert-events).
 
 ---
 
@@ -95,8 +154,8 @@ The management page shows two layers, both built on the durable tag:
 
 ## Safety properties
 
-- **Restart recovery is self-healing.** On startup `cleanup_orphaned_inference_runs` flips any mid-stream run to `failed`; a task's next due tick then sees (via the tag) that no run is active and fires normally. A `next_run_at` that passed during downtime is claimed once at the next poll and re-armed to the next *future* slot — missed ticks are skipped, never backfilled. No dedicated reconcile pass is needed.
-- **HITL watchdog.** A headless run that hits an approval gate would hang forever (the resume signal only ever comes from a live client). `reap_timed_out_fires` cancels any scheduled run still streaming past `SCHEDULER_RUN_TIMEOUT_SECONDS` and marks the fire failed. Schedule HITL-free tool sets, or expect a timeout.
+- **Restart recovery is self-healing.** On startup `cleanup_orphaned_inference_runs` flips any mid-stream run to `failed`; a task's next due tick then sees (via the tag) that no run is active and fires normally. A `next_run_at` that passed during downtime is claimed once at the next poll and re-armed to the next *future* slot — missed ticks are skipped, never backfilled. A slot claimed but never fired before the restart is re-fired by the [sweeper](#the-sweeper).
+- **HITL watchdog.** A headless run that hits an approval gate would hang forever (the resume signal only ever comes from a live client). `reap_timed_out_fires` cancels any scheduled run still streaming past `SCHEDULER_RUN_TIMEOUT_SECONDS`, marks the task's fire failed and turns its ledger row `failed`. Schedule HITL-free tool sets, or expect a timeout.
 - **Collision handling.** A fire that 409s (conversation busy) or 429s (per-user active-run cap) records a `skipped` outcome and waits for the next slot.
 
 ---
@@ -138,8 +197,13 @@ Tasks are fetched fresh (not cached in the IndexedDB UI snapshot), so no snapsho
 | `SCHEDULER_RUN_TIMEOUT_SECONDS` | `600` | Watchdog: cancel a fire streaming longer than this |
 | `SCHEDULER_MAX_TASKS_PER_USER` | `50` | Per-user task cap |
 | `SCHEDULER_MIN_INTERVAL_SECONDS` | `300` | Floor on recurring cadence |
+| `SCHEDULER_FIRE_CLAIM_TIMEOUT_SECONDS` | `120` (≥ 30) | Sweeper: a claim not started this long after it was handed out is re-fired |
+| `SCHEDULER_FIRE_MAX_ATTEMPTS` | `3` (1–10) | Attempts per claim (the claim counts as the first) before `abandoned` |
+| `SCHEDULER_DRAIN_TIMEOUT_SECONDS` | `20` (1–120) | Shutdown drain: how long `stop()` waits for the claimed fires; keep it well under the service's `stop_grace_period` |
+| `SCHEDULER_FIRE_RETENTION_DAYS` | `30` | Ledger retention for `done` rows |
+| `SCHEDULER_FIRE_FAILURE_RETENTION_DAYS` | `90` | Ledger retention for `failed` / `abandoned` rows |
 
-The same loop also fires **workflow schedules** (a workflow whose start node is `trigger.schedule`, plan 38 §3.9): `Scheduler._tick` calls `engine/automation/workflow_schedules.run_due_workflow_schedules()` after the tasks, with the same poll interval, claim batch, enabled switch and interval floor. They live in their own table (`workflow_schedules`), never in `scheduled_tasks`, so they never appear in this list or its API; they are edited in the workflow builder. See [workflows](workflows.md#schedules--triggerschedule).
+The same loop also fires **workflow schedules** (a workflow whose start node is `trigger.schedule`, plan 38 §3.9): `Scheduler._tick` calls `engine/automation/workflow_schedules.run_due_workflow_schedules()` after the tasks, with the same poll interval, claim batch, enabled switch, interval floor, firing ledger, sweeper and drain. They live in their own table (`workflow_schedules`), never in `scheduled_tasks`, so they never appear in this list or its API; they are edited in the workflow builder. See [workflows](workflows.md#schedules--triggerschedule).
 
 ---
 

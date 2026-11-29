@@ -23,6 +23,13 @@ materialisation its scheduler polls:
   once fired. A fire passes no inputs: the engine fills each of the spec's
   ``inputs`` from its default (a legacy ``inputs`` on the trigger config is
   ignored).
+* **Ledger** (``engine.automation.schedule_fires``, ``kind = 'workflow'``):
+  the claim writes each slot's ``schedule_fires`` row in the claim's transaction,
+  the fire runs through :func:`engine.automation.schedule_fires.execute_claim`
+  and closes the row ``done`` (a run started, or the slot was skipped or
+  re-synced) or ``failed``. The run's own outcome stays on ``workflow_runs`` —
+  a run may wait days on an approval. "Run now" is a manual run
+  (``trigger_kind = 'manual'``) and never touches the ledger.
 
 Kept out of ``scheduled_tasks`` on purpose: the Automations → Schedules list
 (agent + prompt schedules) never mixes the two, and a workflow schedule is
@@ -53,6 +60,15 @@ from schema import (
     WorkflowScheduleTrigger,
 )
 from engine.account.status import open_deletion_exists_for
+from engine.automation.schedule_fires import (
+    KIND_WORKFLOW,
+    FireClaim,
+    FireCounts,
+    FireOutcome,
+    delete_schedule_fires,
+    execute_claim,
+    insert_claimed_fire,
+)
 from engine.automation.workflow_runs import launch_or_fail, start_workflow_run
 from engine.automation.workflows import get_workflow
 
@@ -182,7 +198,7 @@ def _next_run(desired: DesiredSchedule) -> datetime | None:
 async def _apply(
     db: AsyncSession, user_id: str, workflow_id: str, desired: DesiredSchedule | None
 ) -> None:
-    """Make the row match ``desired`` (no commit). ``None`` deletes it."""
+    """Make the row match ``desired`` (no commit). ``None`` deletes it, with its fire history."""
     row = await db.get(WorkflowScheduleTable, workflow_id)
     if row is not None and row.user_id != user_id:
         # Workflow ids are upstream UUIDs, so this cannot happen by accident;
@@ -192,6 +208,7 @@ async def _apply(
         return
     if desired is None:
         if row is not None:
+            await delete_schedule_fires(db, KIND_WORKFLOW, workflow_id)
             await db.delete(row)
         return
     if row is None:
@@ -242,12 +259,15 @@ async def sync_workflow_schedule(db: AsyncSession, user_id: str, workflow: Workf
 
 
 async def delete_workflow_schedule(db: AsyncSession, user_id: str, workflow_id: str) -> None:
-    """Drop a workflow's schedule (the workflow was deleted upstream)."""
-    await db.execute(
+    """Drop a workflow's schedule and its fire history (the workflow was deleted upstream)."""
+    removed = await db.execute(
         delete(WorkflowScheduleTable).where(
             WorkflowScheduleTable.workflow_id == workflow_id, WorkflowScheduleTable.user_id == user_id
         )
     )
+    # Only when the row was this user's: the ledger is keyed by workflow id alone.
+    if removed.rowcount:
+        await delete_schedule_fires(db, KIND_WORKFLOW, workflow_id)
     await db.commit()
 
 
@@ -324,13 +344,15 @@ async def set_schedule_paused(
 # ---------------------------------------------------------------------------
 # Claim + fire (scheduler loop)
 # ---------------------------------------------------------------------------
-async def claim_due_workflow_schedules(db: AsyncSession, limit: int) -> list[str]:
-    """Claim up to ``limit`` due schedules, advance them, commit; return their ids.
+async def claim_due_workflow_schedules(db: AsyncSession, limit: int) -> list[FireClaim]:
+    """Claim up to ``limit`` due schedules, advance them, commit; return their fire claims.
 
     ``FOR UPDATE SKIP LOCKED`` keeps two overlapping ticks (a start-first
     deploy) from claiming the same row, and committing before the fire means
     the lock is never held across the upstream call. A user awaiting account
-    deletion is frozen: their rows are skipped, not modified.
+    deletion is frozen: their rows are skipped, not modified. Each claimed slot
+    gets its firing-ledger row in the same transaction; a slot that already
+    has one is advanced but not fired again.
     """
     now = _now()
     rows = list(
@@ -349,20 +371,30 @@ async def claim_due_workflow_schedules(db: AsyncSession, limit: int) -> list[str
             )
         ).scalars()
     )
+    claims: list[FireClaim] = []
     for row in rows:
-        row.last_run_at = now
-        row.run_count = (row.run_count or 0) + 1
+        claim = await insert_claimed_fire(
+            db, kind=KIND_WORKFLOW, schedule_id=row.workflow_id, user_id=row.user_id,
+            scheduled_for=row.next_run_at, now=now,
+        )
+        if claim is None:
+            logger.warning("schedule_fire_duplicate_slot", "A due slot already had a fire; not firing it again",
+                           kind=KIND_WORKFLOW, schedule_id=row.workflow_id)
+        else:
+            row.last_run_at = now
+            row.run_count = (row.run_count or 0) + 1
+            claims.append(claim)
         row.next_run_at = scheduled_tasks.compute_next_run_at(
             row.schedule_kind, row.schedule_spec or {}, row.timezone, after=now
         )
         if row.next_run_at is None:
             row.status = "finished"  # a one-off, now spent
     await db.commit()
-    return [row.workflow_id for row in rows]
+    return claims
 
 
-async def _record(workflow_id: str, outcome: str) -> None:
-    """Note a fire that produced no run (``skipped`` | ``failed``)."""
+async def record_fire_outcome(workflow_id: str, outcome: str) -> None:
+    """Note a fire that produced no run (``skipped`` | ``failed``) on the schedule row."""
     async with SessionLocal() as db:
         await db.execute(
             update(WorkflowScheduleTable)
@@ -372,18 +404,19 @@ async def _record(workflow_id: str, outcome: str) -> None:
         await db.commit()
 
 
-async def fire_workflow_schedule(workflow_id: str) -> None:
+async def fire_workflow_schedule(workflow_id: str) -> FireOutcome:
     """Fire one claimed schedule: re-read the workflow, then start its run.
 
     The upstream read happens with no database session open. It is the fire's
     reference check: a workflow that is gone drops its row, and a spec whose
     schedule no longer matches the row (a sync that failed, a disabled
-    trigger) re-syncs the row instead of firing on stale data.
+    trigger) re-syncs the row instead of firing on stale data. Returns the
+    fire's outcome for the ledger.
     """
     async with SessionLocal() as db:
         row = await db.get(WorkflowScheduleTable, workflow_id)
         if row is None:
-            return
+            return FireOutcome.failed("The workflow schedule no longer exists.")
         user_id = row.user_id
 
     try:
@@ -394,24 +427,24 @@ async def fire_workflow_schedule(workflow_id: str) -> None:
                 await delete_workflow_schedule(db, user_id, workflow_id)
             logger.info("workflow_schedule_orphaned", "Dropped the schedule of a workflow that is gone",
                         workflow_id=workflow_id)
-        else:
-            await _record(workflow_id, "failed")
-            logger.warning("workflow_schedule_fire_unavailable", "Could not read a scheduled workflow",
-                           workflow_id=workflow_id, status_code=exc.status_code)
-        return
+            return FireOutcome.failed("The workflow no longer exists.")
+        await record_fire_outcome(workflow_id, "failed")
+        logger.warning("workflow_schedule_fire_unavailable", "Could not read a scheduled workflow",
+                       workflow_id=workflow_id, status_code=exc.status_code)
+        return FireOutcome.failed(f"The workflow could not be read (status {exc.status_code}).")
 
     desired = desired_schedule(workflow.spec)
     run_id: str | None = None
     async with SessionLocal() as db:
         row = await db.get(WorkflowScheduleTable, workflow_id)
         if row is None:
-            return
+            return FireOutcome.failed("The workflow schedule no longer exists.")
         if desired is None or not desired.same_cadence(row) or row.node_id != desired.node_id:
             await _apply(db, user_id, workflow_id, desired)
             await db.commit()
             logger.info("workflow_schedule_resynced", "A workflow schedule was re-synced from its spec at fire time",
                         workflow_id=workflow_id, scheduled=desired is not None)
-            return
+            return FireOutcome.done(note="Not fired: the schedule was re-synced from the workflow's spec.")
         try:
             run = await start_workflow_run(
                 db, user_id, workflow_id, {}, trigger_kind="schedule", workflow=workflow
@@ -421,10 +454,12 @@ async def fire_workflow_schedule(workflow_id: str) -> None:
             # 409: the workflow already has a live run; 429: the user's cap on
             # runs in progress. Both wait for the next slot.
             outcome = "skipped" if exc.status_code in (status.HTTP_409_CONFLICT, 429) else "failed"
-            await _record(workflow_id, outcome)
+            await record_fire_outcome(workflow_id, outcome)
             logger.info("workflow_schedule_fire_not_started", "A scheduled workflow fire did not start a run",
                         workflow_id=workflow_id, outcome=outcome, status_code=exc.status_code)
-            return
+            if outcome == "skipped":
+                return FireOutcome.done(note=f"Skipped: {exc.detail}")
+            return FireOutcome.failed(str(exc.detail))
         run_id = run.id
         await db.execute(
             update(WorkflowScheduleTable)
@@ -434,26 +469,42 @@ async def fire_workflow_schedule(workflow_id: str) -> None:
         await db.commit()
     logger.info("workflow_schedule_fired", "Scheduled workflow run started", workflow_id=workflow_id, run_id=run_id)
     await launch_or_fail(run_id)
+    return FireOutcome.done(run_id=run_id)
 
 
-async def run_due_workflow_schedules() -> int:
-    """One scheduler tick's worth: claim due schedules and fire each. Returns
-    how many were claimed. A failing fire is logged and recorded; it never
-    stops the others."""
-    async with SessionLocal() as db:
-        claimed = await claim_due_workflow_schedules(db, settings.scheduler.claim_batch_size)
-    for workflow_id in claimed:
+async def fire_workflow_claim(claim: FireClaim) -> FireOutcome | None:
+    """Fire one workflow claim through the ledger; a failing fire never stops the others.
+
+    ``None`` when the claim is no longer this attempt's (its schedule was
+    deleted, or a sweeper re-issued it).
+    """
+    try:
+        return await execute_claim(claim, fire_workflow_schedule)
+    except Exception:
+        logger.error("workflow_schedule_fire_failed", "Scheduled workflow fire failed",
+                     workflow_id=claim.schedule_id, exc_info=True)
         try:
-            await fire_workflow_schedule(workflow_id)
-        except Exception:
-            logger.error("workflow_schedule_fire_failed", "Scheduled workflow fire failed",
-                         workflow_id=workflow_id, exc_info=True)
-            try:
-                await _record(workflow_id, "failed")
-            except SQLAlchemyError:
-                logger.error("workflow_schedule_mark_failed", "Could not record a failed workflow fire",
-                             workflow_id=workflow_id, exc_info=True)
-    return len(claimed)
+            await record_fire_outcome(claim.schedule_id, "failed")
+        except SQLAlchemyError:
+            logger.error("workflow_schedule_mark_failed", "Could not record a failed workflow fire",
+                         workflow_id=claim.schedule_id, exc_info=True)
+        return FireOutcome.failed("The scheduled run could not be started.")
+
+
+async def run_due_workflow_schedules() -> FireCounts:
+    """One scheduler tick's worth: claim due schedules and fire each claim.
+
+    Returns the tick's counts (claimed, fired, failed). Every claim is fired,
+    even when a stop arrives meanwhile — that is the scheduler's drain.
+    """
+    async with SessionLocal() as db:
+        claims = await claim_due_workflow_schedules(db, settings.scheduler.claim_batch_size)
+    counts = FireCounts(claimed=len(claims))
+    if claims:
+        logger.info("scheduler_claimed_workflows", "Claimed due workflow schedules", count=len(claims))
+    for claim in claims:
+        counts.record(await fire_workflow_claim(claim))
+    return counts
 
 
 __all__ = [
@@ -462,7 +513,9 @@ __all__ = [
     "claim_due_workflow_schedules",
     "delete_workflow_schedule",
     "desired_schedule",
+    "fire_workflow_claim",
     "fire_workflow_schedule",
+    "record_fire_outcome",
     "run_due_workflow_schedules",
     "set_schedule_paused",
     "sync_workflow_schedule",

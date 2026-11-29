@@ -72,6 +72,7 @@ from core.database import (
     ConversationTaskTable,
     MessageTable,
     MessageUsageTable,
+    ScheduleFireTable,
     ScheduledTaskTable,
     SessionLocal,
     ToolUsageTable,
@@ -217,6 +218,14 @@ _TASKS = (
     ScheduledTaskTable.last_run_at, ScheduledTaskTable.last_run_status,
     ScheduledTaskTable.run_count, ScheduledTaskTable.max_runs, ScheduledTaskTable.expires_at,
     ScheduledTaskTable.created_at,
+)
+# The scheduler's firing ledger: when each schedule slot fired and how it went
+# (kind is "task" or "workflow"; schedule_id is the task or workflow id).
+_SCHEDULE_FIRES = (
+    ScheduleFireTable.id, ScheduleFireTable.kind, ScheduleFireTable.schedule_id,
+    ScheduleFireTable.scheduled_for, ScheduleFireTable.status, ScheduleFireTable.attempts,
+    ScheduleFireTable.claimed_at, ScheduleFireTable.started_at, ScheduleFireTable.finished_at,
+    ScheduleFireTable.run_id, ScheduleFireTable.error,
 )
 
 # Workflow runs (plan 38). The thread id is the engine's internal handle, not
@@ -656,6 +665,11 @@ async def _all_conversation_sources(em: _Emitter, user_id: str) -> AsyncIterator
                 yield {"conversation_id": conversation_id, **source.model_dump()}
 
 
+def _schedule_fire_rows(user_id: str) -> AsyncIterator[dict]:
+    base = select(*_SCHEDULE_FIRES).where(ScheduleFireTable.user_id == user_id)
+    return _pages(_by_id(base, ScheduleFireTable.id), lambda r: (r["id"],))
+
+
 def _workflow_schedule_rows(user_id: str) -> AsyncIterator[dict]:
     base = select(*_WORKFLOW_SCHEDULES).where(WorkflowScheduleTable.user_id == user_id)
     return _pages(_by_id(base, WorkflowScheduleTable.workflow_id), lambda r: (r["workflow_id"],))
@@ -726,6 +740,7 @@ moment it was created. All times are UTC.
 | `conversations/reports.ndjson` | Conversations you reported |
 | `conversations/shares.ndjson` | Conversations you shared (the links themselves are not included) |
 | `scheduled_tasks.ndjson` | Your scheduled tasks |
+| `schedule_fires.ndjson` | When each of your schedules (tasks and workflows) fired and how each fire went |
 | `workflows/schedules.ndjson` | Your workflows' schedules, one per scheduled workflow |
 | `workflows/runs.ndjson` | Your workflow runs, one per line |
 | `workflows/run_events.ndjson` | Every step each workflow run took, one event per line, with its `run_id` and `seq` |
@@ -917,6 +932,7 @@ async def stream_export(user_id: str, *, include_attachments: bool, claim: Expor
             _ndjson(zs, em, "scheduled_tasks.ndjson",
                     _pages(_by_id(select(*_TASKS).where(ScheduledTaskTable.user_id == user_id),
                                   ScheduledTaskTable.id), lambda r: (r["id"],))),
+            _ndjson(zs, em, "schedule_fires.ndjson", _schedule_fire_rows(user_id)),
             _ndjson(zs, em, "workflows/schedules.ndjson", _workflow_schedule_rows(user_id)),
             _ndjson(zs, em, "workflows/runs.ndjson", _workflow_run_rows(user_id)),
             _ndjson(zs, em, "workflows/run_events.ndjson", _all_workflow_run_events(user_id)),

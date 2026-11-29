@@ -19,6 +19,7 @@ erDiagram
     users ||--o{ workflow_runs : "runs"
     workflow_runs ||--o{ workflow_run_events : "emitted"
     users ||--o{ workflow_schedules : "schedules"
+    users ||--o{ schedule_fires : "fires (task or workflow schedule)"
     agents ||--o{ conversations : "used by"
     conversations ||--o{ messages : "contains"
     conversations ||--o{ conversation_tasks : "mirrors tasks of"
@@ -212,6 +213,18 @@ erDiagram
         string status
         datetime next_run_at
         string last_run_id
+    }
+
+    schedule_fires {
+        string id PK
+        string kind
+        string schedule_id
+        string user_id FK
+        datetime scheduled_for
+        string status
+        int attempts
+        datetime claimed_at
+        string run_id
     }
 ```
 
@@ -676,6 +689,35 @@ The clock of a workflow whose start node is an enabled `trigger.schedule` (plan 
 
 Index `ix_workflow_schedules_due` (partial, see below) is the scheduler's poll.
 
+### `schedule_fires`
+
+The scheduler's firing ledger: one row per schedule slot that came due, for scheduled tasks and workflow schedules alike. The claim inserts it in the same transaction that locks the schedule (`FOR UPDATE SKIP LOCKED`) and advances its `next_run_at`, so a slot is claimed and recorded together or not at all. The unique slot key is the idempotency key: a slot fires at most once, whatever overlaps. It records the **fire** (was the slot handed to a run?), not the run's outcome, which stays on the run. Added in migration `0056`. See [scheduled tasks](../flows/scheduled-tasks.md#the-firing-ledger) and [workflows](../flows/workflows.md#fire).
+
+| Column | Type | Null | Default | Notes |
+| --- | --- | --- | --- | --- |
+| `id` | `String` | No | `uuid4` | PK |
+| `kind` | `String` | No | — | `task` \| `workflow` (CHECK `ck_schedule_fires_kind`) |
+| `schedule_id` | `String` | No | — | `scheduled_tasks.id` or `workflow_schedules.workflow_id` — polymorphic, so **not** an FK; a schedule's rows are deleted with it in code (`delete_scheduled_task`, `delete_workflow_schedule`, the sync's delete) |
+| `user_id` | `String` | No | — | FK → `users.id` CASCADE, INDEXED (the purge also deletes it explicitly; the export lists it) |
+| `scheduled_for` | `DateTime` | No | — | The slot: the `next_run_at` that was due (naive UTC) |
+| `status` | `String` | No | `claimed` | `claimed` → `started` → `done` \| `failed`, or `abandoned` (CHECK `ck_schedule_fires_status`) |
+| `attempts` | `Integer` | No | `1` | Attempts handed out: 1 at the claim, +1 per sweeper re-fire, capped by `SCHEDULER_FIRE_MAX_ATTEMPTS` |
+| `claimed_at` | `DateTime` | No | — | When the current attempt was handed out — the sweeper's clock and the retention age |
+| `started_at` | `DateTime` | Yes | `NULL` | When the fire path took it (`claimed → started`, a compare-and-set on `status` + `attempts`) |
+| `finished_at` | `DateTime` | Yes | `NULL` | When it was closed |
+| `run_id` | `String` | Yes | `NULL` | The run it started: the AI message id (task) or `workflow_runs.id` (workflow). INDEXED (`ix_schedule_fires_run_id`) for the watchdog |
+| `error` | `Text` | Yes | `NULL` | A short fixed message (≤ 300 chars), never user content: why it failed, or why a `done` fire was skipped |
+
+| Status | Meaning |
+| --- | --- |
+| `claimed` | Claimed with the slot's advance; no fire has started it yet |
+| `started` | The fire path took it — from here it is never re-fired |
+| `done` | A run started (`run_id`), or the slot was skipped by policy (previous run still going, busy conversation, run cap, a workflow re-synced instead of firing — `error` says which) |
+| `failed` | It could not start a run (agent or target gone, upstream error, an exception), the watchdog cancelled the task run it started, it was interrupted after starting, or its account froze before it started |
+| `abandoned` | Never started after its last attempt (`schedule_fire_abandoned`, ERROR) |
+
+Constraint `uq_schedule_fires_slot` is `UNIQUE (kind, schedule_id, scheduled_for)`; the claim inserts with `ON CONFLICT DO NOTHING`, so a slot that already has a row is advanced and not fired. Index `ix_schedule_fires_status_claimed_at` (`status, claimed_at`) serves the sweeper and the retention prune (`done` after `SCHEDULER_FIRE_RETENTION_DAYS`, `failed` / `abandoned` after `SCHEDULER_FIRE_FAILURE_RETENTION_DAYS`).
+
 ---
 
 ### Skills — moved out of `chat_db`
@@ -876,6 +918,7 @@ One "delete my account" request (plan 32): the purge's state machine **and** the
 | --- | --- | --- |
 | `uq_user_preferences_user_id` | `user_preferences` | `user_id` |
 | `uq_conversation_reports_conversation_id` | `conversation_reports` | `conversation_id` |
+| `uq_schedule_fires_slot` | `schedule_fires` | `kind, schedule_id, scheduled_for` — one fire per schedule slot (migration `0056`) |
 
 ### Implicit Unique Constraints (column-level)
 
@@ -927,6 +970,7 @@ One "delete my account" request (plan 32): the purge's state machine **and** the
 | `workflow_runs.user_id` | `users.id` | CASCADE (the purge also deletes runs and events explicitly) |
 | `workflow_run_events.run_id` | `workflow_runs.id` | CASCADE (deletes are explicit, events first) |
 | `workflow_schedules.user_id` | `users.id` | CASCADE (the purge also deletes it explicitly) |
+| `schedule_fires.user_id` | `users.id` | CASCADE (the purge also deletes it explicitly). `schedule_fires.schedule_id` has no FK — it names a task or a workflow schedule; their deletes remove its rows in the same commit |
 
 **SET NULL semantics** — foreign keys that SET NULL on delete preserve referential history without blocking the delete. For example, deleting a message sets `messages.parent_message_id = NULL` on its children (orphaning their branch chain) and sets `conversations.forked_message_id = NULL` (the fork record survives, but the origin marker is cleared).
 
@@ -1009,6 +1053,7 @@ These rules are enforced by Pydantic schemas, not database constraints:
 | Pydantic request/response schemas | [magenticx/dialogue_bridge/schema/](../../magenticx/dialogue_bridge/schema/) | All `BaseModel` subclasses, attachment limits, enum literals |
 | User resolution on sign-in | [magenticx/dialogue_bridge/core/database/models.py](../../magenticx/dialogue_bridge/core/database/models.py) | `upsert_user_from_identity()` (by `oid` only), `IdentityConflictError` |
 | Active run status set | [magenticx/dialogue_bridge/engine/inference/runs/state.py](../../magenticx/dialogue_bridge/engine/inference/runs/state.py) | `ACTIVE_RUN_STATUSES` |
+| The firing ledger | [magenticx/dialogue_bridge/engine/automation/schedule_fires.py](../../magenticx/dialogue_bridge/engine/automation/schedule_fires.py), [0056_schedule_fires.py](../../magenticx/dialogue_bridge/core/database/migrations/versions/0056_schedule_fires.py) | `insert_claimed_fire`, `execute_claim`, `sweep_stale_fires`, `prune_old_fires` |
 | Stateless session JWTs | [magenticx/dialogue_bridge/core/auth/tokens.py](../../magenticx/dialogue_bridge/core/auth/tokens.py) | `mint_tokens()`, `verify()` |
 | Async engine and session factory | [magenticx/dialogue_bridge/core/database/engine.py](../../magenticx/dialogue_bridge/core/database/engine.py) | `engine`, `SessionLocal`, `get_db()` |
 | Conversation access control | [magenticx/dialogue_bridge/router/conversations/conversations.py](../../magenticx/dialogue_bridge/router/conversations/conversations.py) | `validate_convId_full()` — user\_id + conversation\_id filter |

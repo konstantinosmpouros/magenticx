@@ -50,6 +50,7 @@ from core.database import (
     MessageEmbeddingTable,
     MessageTable,
     MessageUsageTable,
+    ScheduleFireTable,
     ScheduledTaskTable,
     SessionLocal,
     ToolUsageDailyTable,
@@ -639,6 +640,9 @@ async def _step_user(user_id: str, deletion_id: str, counts: dict[str, Any]) -> 
             (UserAgentToolPrefTable, UserAgentToolPrefTable.user_id),
             # The MCP servers installed on the Plugins page (plan 39 B3).
             (UserMcpServerTable, UserMcpServerTable.user_id),
+            # The scheduler's firing ledger cascades with the user too; it goes
+            # first, with the schedules it records.
+            (ScheduleFireTable, ScheduleFireTable.user_id),
             (ScheduledTaskTable, ScheduledTaskTable.user_id),
             # Mirrored background tasks (plan 41) go with their conversations;
             # this catches any written after that step ran.

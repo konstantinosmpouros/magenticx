@@ -134,6 +134,30 @@ Every event name below is a stable string emitted via `EventLogger`. The `http_r
 | `conversation_reap_outbox_failed` | WARN | the outbox itself could not be read or updated (`error_type`); rows stay for the next drain |
 | `conversation_files_copy_failed` | WARN | a fork could not be given its source's agent files (`error_type`); the fork works without them |
 
+### Scheduler alert events
+
+The scheduler (scheduled tasks + workflow schedules, [scheduled-tasks § Alert log events](../flows/scheduled-tasks.md#alert-log-events)) emits these for the Loki alert rules in `../monitoring`. **The event and field names are a contract** — the rules match them literally. All fields are integers or ids; no content, prompt or title is ever logged.
+
+| Event | Level | Fields | Alert on |
+| --- | --- | --- | --- |
+| `scheduler_heartbeat` | INFO | `overdue_count`, `oldest_overdue_seconds`, `claimed`, `fired`, `failed`, `recovered` | Its absence (loop dead, or `SCHEDULER_ENABLED=false`), and a high `oldest_overdue_seconds` (loop alive but not firing) |
+| `schedule_fire_recovered` | WARNING | `kind` (`task` \| `workflow`), `schedule_id`, `attempt` | Any outside a deploy window — a claim was not fired by the process that claimed it |
+| `schedule_fire_abandoned` | ERROR | `kind`, `schedule_id`, `attempts` | Any — a slot was given up and never ran |
+| `scheduled_fire_failed` | ERROR | `task_id` | Any — a task fire raised (unchanged event) |
+
+Heartbeat semantics, once per tick (`SCHEDULER_POLL_INTERVAL_SECONDS`, default 30 s), at the tick's end:
+
+| Field | Meaning |
+| --- | --- |
+| `overdue_count` | Active schedules (tasks + workflows; a frozen account's left out) whose `next_run_at` is more than 2 poll intervals in the past, after this tick's claims |
+| `oldest_overdue_seconds` | Seconds since the oldest of those `next_run_at`s; `0` if none |
+| `claimed` | New slots claimed this tick |
+| `fired` | Fires this tick that ended `done` (a run started, or a policy skip) |
+| `failed` | Fires this tick that ended `failed`, including watchdog timeouts and the sweeper's closures |
+| `recovered` | Stale claims the sweeper re-fired this tick |
+
+In JSON logs (`LOG_FORMAT=json`) the fields sit under `fields`, e.g. `{"event": "scheduler_heartbeat", "level": "INFO", "fields": {"overdue_count": 0, "oldest_overdue_seconds": 0, "claimed": 1, "fired": 1, "failed": 0, "recovered": 0}}`; zeros are kept by the redaction pass. Related, not alert inputs: `schedule_fire_duplicate_slot` (WARN, `kind`, `schedule_id`), `schedule_fire_interrupted` (WARN, `count`), `scheduler_drain_timeout` (WARN, `drain_timeout_seconds`), `schedule_fires_pruned` (INFO, `count`), `scheduler_sweep_failed` / `schedule_fires_prune_failed` / `scheduler_heartbeat_failed` (ERROR).
+
 ### agents
 
 | Event | Level | Notes |
@@ -412,6 +436,7 @@ Later, with Phase 3's OTel SDK: create the app's `TracerProvider` **before** `in
 - **`/health` is never logged** in any service — healthchecks would otherwise dominate the log at 30s intervals.
 - **Locally, cAdvisor can't see individual containers when Docker Desktop stores images with containerd.** With `docker info` → *Storage Driver: overlayfs* (the containerd snapshotter), every cAdvisor release up to v0.52.1 fails with "failed to identify the read-write layer ID" and reports only the whole machine, so the per-service CPU/memory panels are empty; logs and all Loki panels still work. Unticking Docker Desktop → Settings → General → *Use containerd for pulling and storing images* switches to overlay2 and fixes it (images must then be rebuilt or re-pulled). Denis uses overlay2 and is unaffected.
 - **Docker `json-file` is the only sink the services write to.** Logs rotate at 20–50MB × 3–5 files in production; Alloy in the monitoring stack tails them from the Docker socket into Loki. Without the monitoring stack (e.g. locally), they live only in that rotating file.
+- **The scheduler's alert events are a cross-repo contract too.** `scheduler_heartbeat`, `schedule_fire_recovered`, `schedule_fire_abandoned` and `scheduled_fire_failed`, with their field names ([§ Scheduler alert events](#scheduler-alert-events)), are matched literally by the monitoring repo's Loki rules; renaming one silences an alert without failing anything.
 - **OrthodoxAI's event names are a cross-repo contract.** Its dashboards and two alert rules match literal event strings emitted in the `orthodox-ai` repo (`kiosk_access_denied`, `inference_run_started`, `realtime_voice_*`, …). Renaming one there silently empties a panel here, and nothing fails. Grep the [monitoring](https://github.com/konstantinosmpouros/monitoring) repo before renaming an OrthodoxAI or mAgenticX log event.
 - **OrthodoxAI panels that cannot exist yet.** It logs no run duration and no token counts, so there are no answer-latency or cost panels (its Phase 8 telemetry). Its knowledge pipeline (plan 04) emits nothing yet, so there is no scrape dashboard and no "scrape did not run" alert (R-43). Add both when those events exist; a dashboard for events nobody emits would only show an empty screen.
 - **Dashboard provider paths must not overlap.** A Grafana file provider scans its path recursively, so a provider pointed at `/etc/grafana/dashboards` would load both projects' dashboards a second time.

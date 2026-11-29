@@ -1394,6 +1394,22 @@ class SchedulerSettings(BaseSettings):
     max_tasks_per_user: int = Field(50, validation_alias="SCHEDULER_MAX_TASKS_PER_USER")
     # Floor on recurring cadence so a task can't hammer the agents service.
     min_interval_seconds: int = Field(300, validation_alias="SCHEDULER_MIN_INTERVAL_SECONDS")
+    # The firing ledger's sweeper (schedule_fires): a claim still not started
+    # this long after it was handed out is re-fired. Well above one tick's
+    # firing time and the drain, so a fire still on its way is never re-fired.
+    fire_claim_timeout_seconds: int = Field(120, ge=30, validation_alias="SCHEDULER_FIRE_CLAIM_TIMEOUT_SECONDS")
+    # Attempts a claim gets (the claim itself counts as the first) before it is
+    # marked 'abandoned' with an ERROR log.
+    fire_max_attempts: int = Field(3, ge=1, le=10, validation_alias="SCHEDULER_FIRE_MAX_ATTEMPTS")
+    # Graceful drain on shutdown: Scheduler.stop() stops claiming and waits this
+    # long for the fires already claimed; whatever is left stays 'claimed' and
+    # the next container's sweeper re-fires it. Keep it well under the
+    # service's stop_grace_period (docker-compose-denis.yaml).
+    drain_timeout_seconds: int = Field(20, ge=1, le=120, validation_alias="SCHEDULER_DRAIN_TIMEOUT_SECONDS")
+    # Retention of the ledger: 'done' fires, then 'failed' / 'abandoned' ones
+    # (kept longer — they are what an incident review looks for).
+    fire_retention_days: int = Field(30, ge=1, validation_alias="SCHEDULER_FIRE_RETENTION_DAYS")
+    fire_failure_retention_days: int = Field(90, ge=1, validation_alias="SCHEDULER_FIRE_FAILURE_RETENTION_DAYS")
 
 
 class LoggingSettings(BaseSettings):

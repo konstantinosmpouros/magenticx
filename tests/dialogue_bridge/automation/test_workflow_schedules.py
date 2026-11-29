@@ -15,6 +15,9 @@ the suite's fakeredis. What is pinned:
   ``config.inputs`` is ignored), is advanced before firing, a one-off finishes, a live run
   makes the fire ``skipped``, a deleted workflow drops the row, a changed spec
   re-syncs instead of firing, a frozen account is skipped;
+* the firing ledger (``schedule_fires``, ``kind = 'workflow'``): each fire's
+  row with its slot and run, one fire per slot, a skip recorded ``done`` with
+  its reason, a stale claim re-fired by the sweeper, deletion takes the rows;
 * account purge and export include the table.
 """
 from __future__ import annotations
@@ -31,10 +34,12 @@ from sqlalchemy import select
 
 import engine.account.deletion as account_deletion
 import engine.account.data_export as data_export
+import engine.automation.schedule_fires as schedule_fires
 import engine.automation.workflow_runs as workflow_runs
 import engine.automation.workflow_schedules as workflow_schedules
 from core.database import (
     AccountDeletionTable,
+    ScheduleFireTable,
     WorkflowRunTable,
     WorkflowScheduleTable,
 )
@@ -91,6 +96,7 @@ def _finishing_leg(run_id: str) -> list[dict[str, Any]]:
 def _env(monkeypatch, session_factory):
     monkeypatch.setattr(workflow_runs, "SessionLocal", session_factory)
     monkeypatch.setattr(workflow_schedules, "SessionLocal", session_factory)
+    monkeypatch.setattr(schedule_fires, "SessionLocal", session_factory)
     monkeypatch.setattr(settings.workflows, "persist_batch_size", 3)
     monkeypatch.setattr(settings.workflows, "persist_interval_ms", 10)
 
@@ -434,13 +440,98 @@ async def test_the_scheduler_tick_runs_workflow_schedules(client, upstream, seed
 
     async def fake_run_due():
         calls.append(True)
-        return 0
+        return schedule_fires.FireCounts()
 
     monkeypatch.setattr(workflow_schedules, "run_due_workflow_schedules", fake_run_due)
     scheduled_tasks = workflow_schedules.scheduled_tasks
     monkeypatch.setattr(scheduled_tasks, "SessionLocal", session_factory)
     await scheduled_tasks.Scheduler()._tick()
     assert calls == [True]
+
+
+# ---------------------------------------------------------------------------
+# The firing ledger
+# ---------------------------------------------------------------------------
+async def _fires(session_factory) -> list[ScheduleFireTable]:
+    async with session_factory() as db:
+        return list((await db.execute(select(ScheduleFireTable).order_by(ScheduleFireTable.claimed_at))).scalars())
+
+
+async def test_a_workflow_fire_is_recorded_in_the_ledger(client, upstream, seeded_user, session_factory):
+    await _schedule_due(client, upstream, seeded_user, session_factory)
+    slot = (await _row(session_factory)).next_run_at
+    await _tick()
+
+    [run] = await _runs(session_factory)
+    [fire] = await _fires(session_factory)
+    assert (fire.kind, fire.schedule_id, fire.user_id) == ("workflow", WF_ID, seeded_user.id)
+    assert fire.scheduled_for == slot and fire.attempts == 1
+    assert fire.status == "done" and fire.run_id == run.id and fire.error is None
+
+
+async def test_a_workflow_slot_fires_once(client, upstream, seeded_user, session_factory):
+    await _schedule_due(client, upstream, seeded_user, session_factory)
+    slot = (await _row(session_factory)).next_run_at
+    await _tick()
+    # The same slot comes due again (a restored row, a clock that stepped back).
+    await _set_row(session_factory, next_run_at=slot)
+    await _tick()
+
+    assert len(await _runs(session_factory)) == 1
+    assert len(await _fires(session_factory)) == 1
+    row = await _row(session_factory)
+    assert row.run_count == 1 and row.next_run_at > _now()
+
+
+async def test_a_skipped_workflow_fire_is_done_with_its_reason(client, upstream, seeded_user, session_factory):
+    await _schedule_due(client, upstream, seeded_user, session_factory)
+    async with session_factory() as db:
+        db.add(WorkflowRunTable(
+            user_id=seeded_user.id, workflow_id=WF_ID, workflow_name="Daily digest", status="waiting",
+            inputs={}, thread_id="busy", event_count=0, trigger_kind="manual",
+        ))
+        await db.commit()
+    counts = await workflow_schedules.run_due_workflow_schedules()
+
+    assert (counts.claimed, counts.fired, counts.failed) == (1, 1, 0)
+    [fire] = await _fires(session_factory)
+    assert fire.status == "done" and fire.run_id is None and fire.error.startswith("Skipped:")
+
+
+async def test_a_stale_workflow_claim_is_re_fired_by_the_sweeper(client, upstream, seeded_user, session_factory):
+    await _schedule_due(client, upstream, seeded_user, session_factory)
+    # Claimed, then the process stopped before firing it (a drain cut short).
+    async with session_factory() as db:
+        [claim] = await workflow_schedules.claim_due_workflow_schedules(db, 10)
+    async with session_factory() as db:
+        fire = await db.get(ScheduleFireTable, claim.fire_id)
+        fire.claimed_at = _now() - timedelta(seconds=settings.scheduler.fire_claim_timeout_seconds + 5)
+        await db.commit()
+
+    counts = schedule_fires.FireCounts()
+    await workflow_schedules.scheduled_tasks.Scheduler()._recover(counts)
+    for run_id in list(workflow_run_manager._tasks):
+        await _settle(run_id)
+
+    [run] = await _runs(session_factory)
+    assert run.trigger_kind == "schedule"
+    [fire] = await _fires(session_factory)
+    assert fire.status == "done" and fire.attempts == 2 and fire.run_id == run.id
+    assert (counts.recovered, counts.fired, counts.failed) == (1, 1, 0)
+
+
+async def test_dropping_a_workflow_schedule_drops_its_fires(client, upstream, seeded_user, session_factory):
+    await _schedule_due(client, upstream, seeded_user, session_factory)
+    await _tick()
+    assert len(await _fires(session_factory)) == 1
+
+    async with session_factory() as db:
+        await workflow_schedules.delete_workflow_schedule(db, "someone-else", WF_ID)
+    assert len(await _fires(session_factory)) == 1  # not theirs to drop
+
+    async with session_factory() as db:
+        await workflow_schedules.delete_workflow_schedule(db, seeded_user.id, WF_ID)
+    assert await _row(session_factory) is None and await _fires(session_factory) == []
 
 
 # ---------------------------------------------------------------------------

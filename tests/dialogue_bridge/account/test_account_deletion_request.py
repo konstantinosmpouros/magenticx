@@ -242,7 +242,7 @@ async def test_the_scheduler_skips_tasks_of_a_pending_account(session_factory, s
     await _pending(session_factory, seeded_user.id)
 
     async with session_factory() as s:
-        claimed = await claim_due_tasks(s, limit=10)
+        claimed = [c.schedule_id for c in await claim_due_tasks(s, limit=10)]
 
     assert theirs_id in claimed and mine_id not in claimed
 

@@ -4,12 +4,9 @@
 
 - Add as services in denis: n8n, penpot, appflowy, and other open source tools that can be used by the agents and the users.
 - Make it a platform with org level and user-level permissions, so that users can have their own workspaces and agents, and orgs can have their own workspaces and agents along with admins.
-- Review how scheduling runs end to end (scheduled tasks and workflow schedules in the bridge's scheduler) and decide whether it is production-grade architecture or needs a dedicated scheduler / job queue: runs missed while the bridge was down, runs in flight during a restart or deploy, and Grafana alerting when something did not run.
 - **Each user's own OpenAI key** — planned in [plan 31](../plans/31-user-openai-keys.md); where the keys are stored is still to be decided. The admin adds a person to the Entra group; they sign in and save their own OpenAI key under Settings → API keys (write-only, validated, encrypted at rest); every OpenAI call made for them uses their key; no key = blocked. The shared `magenticx_openai_api_key` is retired.
 - Make the platform provider-agnostic, together with [plan 31](../plans/31-user-openai-keys.md): configure LLM providers in Settings (OpenAI, Anthropic, Google, and any OpenAI-compatible endpoint such as a local vLLM server with LMCache), each with its API key when one is needed, pick the provider and model per agent, and cover the OpenAI-only paths too (embeddings, voice, speech).
-- Check Postgres `tsvector` for full-text search.
-- Check Postgres `LISTEN` / `NOTIFY` for live updates between services.
-- Check `pg_cron` for scheduled jobs.
+- Add Greek-and-English full-text search over messages: a `tsvector` column filled by a trigger, a per-user GIN index, and hybrid ranking with the pgvector search (research: `docs/draft/postgres/`).
 - Add a header button that opens a conversation overview panel: the files the agent produced (with previews), the files the user attached, and what the run used (web searches with their sources, memory reads, other tools), grouped and counted.
 
 ## New Features
@@ -32,7 +29,8 @@
 
 ## Agentic UI
 
-- Audit the frontend against basic UI principles and fix the gaps: spacing scale, type scale, touch targets, focus rings, and icon sizes in the areas not yet checked (cards, list rows, dialogs, settings).
+- Finish the UI audit's shared fixes: give the `Button` sm/icon sizes and `SidebarTrigger` a 44px hit area on touch in `shared/ui` (then drop the per-call patches), add one shared focus-ring class, and un-nest the remove button inside the Skills pool row (a button inside a button).
+- With the page uplifts, remove the copy that reads as AI-generated (sparkle-icon hint lines, taglines that restate the page, "— add or author them here, then…" explanations, e.g. under Plugins → Skills): keep only text a user needs to act.
 - Give the Plugins page a professional UI uplift.
 - Give the Schedules page and its panel a professional UI uplift.
 - Give the Workflows list page (not the graph builder) a professional UI uplift.

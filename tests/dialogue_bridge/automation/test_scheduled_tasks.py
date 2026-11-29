@@ -99,7 +99,7 @@ async def test_claim_due_interval_task_advances(db_session_factory, seeded_user,
         next_run_at=datetime(2020, 1, 1),
     )
     async with db_session_factory() as session:
-        claimed = await claim_due_tasks(session, 10)
+        claimed = [c.schedule_id for c in await claim_due_tasks(session, 10)]
     assert tid in claimed
     async with db_session_factory() as session:
         reloaded = await session.get(ScheduledTaskTable, tid)
@@ -116,7 +116,7 @@ async def test_claim_skips_not_due_task(db_session_factory, seeded_user, seeded_
         next_run_at=datetime(2999, 1, 1),
     )
     async with db_session_factory() as session:
-        claimed = await claim_due_tasks(session, 10)
+        claimed = [c.schedule_id for c in await claim_due_tasks(session, 10)]
     assert tid not in claimed
 
 
@@ -128,7 +128,7 @@ async def test_claim_one_off_completes(db_session_factory, seeded_user, seeded_a
         next_run_at=past,
     )
     async with db_session_factory() as session:
-        claimed = await claim_due_tasks(session, 10)
+        claimed = [c.schedule_id for c in await claim_due_tasks(session, 10)]
     assert tid in claimed
     async with db_session_factory() as session:
         reloaded = await session.get(ScheduledTaskTable, tid)
@@ -255,7 +255,7 @@ async def test_fire_creates_tagged_run(db_session_factory, seeded_user, seeded_a
         await session.commit()
 
     # Must not raise (the reload-after-expire_all fix) and must persist + tag the run.
-    await fire_scheduled_task(tid)
+    outcome = await fire_scheduled_task(tid)
 
     async with db_session_factory() as session:
         task = await session.get(ScheduledTaskTable, tid)
@@ -270,6 +270,8 @@ async def test_fire_creates_tagged_run(db_session_factory, seeded_user, seeded_a
         conversation = await session.get(ConversationTable, message.conversation_id)
         assert conversation.is_private is False
     assert captured.get("run_id") == run_message_id
+    # The ledger's view of the fire: done, pointing at the run it started.
+    assert outcome.status == "done" and outcome.run_id == run_message_id and outcome.error is None
 
 
 async def test_create_rejects_unknown_agent(client, seeded_user):

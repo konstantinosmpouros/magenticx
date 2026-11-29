@@ -115,6 +115,7 @@ conversations/attachments.ndjson     archive_path = where its file is (null in t
 conversations/reports.ndjson
 conversations/shares.ndjson          which conversations were shared — never the link token
 scheduled_tasks.ndjson
+schedule_fires.ndjson               one per schedule fire (tasks and workflows): slot, status, attempts, run id, short error
 workflows/schedules.ndjson           one per scheduled workflow: cadence, static inputs, status, next/last run
 workflows/runs.ndjson                one workflow run per line (status, inputs, error, version; never the engine's thread id)
 workflows/run_events.ndjson          every AG-UI event of every run, with run_id + seq + execution ids

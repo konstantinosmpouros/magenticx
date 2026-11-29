@@ -1106,6 +1106,66 @@ class WorkflowScheduleTable(Base):
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now(), nullable=False)
 
 
+class ScheduleFireTable(Base):
+    """The firing ledger: one row per schedule slot that came due (one fire).
+
+    The scheduler inserts it in the same transaction that claims the schedule
+    and advances its ``next_run_at``, so a slot is either claimed *and*
+    recorded or neither. ``UNIQUE (kind, schedule_id, scheduled_for)`` is the
+    idempotency key: a slot can be materialised once, whatever overlaps (two
+    containers during a start-first deploy, a re-fire by the sweeper). The fire
+    path moves the row ``claimed → started`` with a compare-and-set on
+    ``attempts``, so exactly one fire ever starts per row; a claim that never
+    starts (a drain cut short, a crash between claim and fire) is re-fired by
+    the sweeper and given up as ``abandoned`` after ``SCHEDULER_FIRE_MAX_ATTEMPTS``.
+
+    The ledger records the *fire* — whether the slot was handed to a run — not
+    the run's own outcome, which stays on the run (a message's
+    ``streaming_status``, a ``workflow_runs.status``): ``done`` means a run was
+    started or the slot was skipped by policy (``error`` then says why),
+    ``failed`` means it could not start (or the watchdog cancelled the task run
+    it started). ``schedule_id`` is ``scheduled_tasks.id`` or
+    ``workflow_schedules.workflow_id`` — polymorphic, so not a foreign key; the
+    rows of a schedule are deleted with it in code, and every row cascades
+    with its user. ``error`` is a short fixed message, never user content.
+
+    ``kind``: ``task`` | ``workflow``. ``status``: ``claimed`` (with the slot's
+    advance) → ``started`` (the fire path took it) → ``done`` | ``failed``, or
+    ``abandoned`` (a claim that never started, after its last attempt).
+    """
+
+    __tablename__ = "schedule_fires"
+    __table_args__ = (
+        UniqueConstraint("kind", "schedule_id", "scheduled_for", name="uq_schedule_fires_slot"),
+        CheckConstraint("kind IN ('task', 'workflow')", name="ck_schedule_fires_kind"),
+        CheckConstraint(
+            "status IN ('claimed', 'started', 'done', 'failed', 'abandoned')",
+            name="ck_schedule_fires_status",
+        ),
+        # The sweeper (stale claims, interrupted starts) and the retention
+        # prune both filter on status and age.
+        Index("ix_schedule_fires_status_claimed_at", "status", "claimed_at"),
+    )
+
+    id = Column(String, primary_key=True, default=gen_uuid)
+    kind = Column(String, nullable=False)
+    schedule_id = Column(String, nullable=False)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    # The next_run_at that was due — the slot this fire is for (naive UTC).
+    scheduled_for = Column(DateTime, nullable=False)
+    status = Column(String, nullable=False, server_default="claimed")
+    # Fire attempts handed out: 1 at the claim, +1 per sweeper re-fire.
+    attempts = Column(Integer, nullable=False, server_default="1")
+    # When the current attempt was handed out (the sweeper's clock).
+    claimed_at = Column(DateTime, nullable=False)
+    started_at = Column(DateTime, nullable=True)
+    finished_at = Column(DateTime, nullable=True)
+    # The run the fire started: the AI message id (task) or workflow_runs.id.
+    # Indexed for the watchdog, which fails the fire of a timed-out task run.
+    run_id = Column(String, nullable=True, index=True)
+    error = Column(Text, nullable=True)
+
+
 class AccountDeletionTable(Base):
     """One "delete my account" request (plan 32): the purge's state and its record.
 

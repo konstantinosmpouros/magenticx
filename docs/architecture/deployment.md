@@ -98,6 +98,7 @@ The `cd` job builds nothing: it runs in the `production` environment and POSTs t
 | Key fact | Value / detail |
 | --- | --- |
 | Update order | `start-first` — the old task serves until the new one is healthy |
+| Shutdown (`dialogue_bridge`) | `stop_grace_period: 60s` (Docker's default is 10 s) and uvicorn `--timeout-graceful-shutdown 15`: on SIGTERM open connections get 15 s, then the scheduler drains — it stops claiming and finishes the fires it already claimed, up to `SCHEDULER_DRAIN_TIMEOUT_SECONDS` (20 s) — well inside the grace period. A fire cut off anyway stays in the firing ledger and the new task's sweeper re-fires it ([scheduled tasks § Shutdown drain](../flows/scheduled-tasks.md#shutdown-drain)) |
 | Failed update | `failure_action: rollback` on all four app services — an image that never turns healthy reverts by itself |
 | GitHub environment | `production`: deployment branches `main` only, no required reviewers, holds `PORTAINER_WEBHOOK_URL`. The sibling projects use the same environment name and rules |
 

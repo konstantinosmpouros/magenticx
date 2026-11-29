@@ -271,7 +271,18 @@ services:
     container_name: dialogue_bridge
     image: ghcr.io/konstantinosmpouros/magenticx_dialogue_bridge:v2.20.24
     entrypoint: ["/bin/sh", "/app/tls/entrypoint-tls.sh"]
-    command: ["main:app", "--host", "0.0.0.0", "--port", "8002", "--no-server-header"]
+    # --timeout-graceful-shutdown: on SIGTERM uvicorn otherwise waits for every
+    # open stream (SSE run streams can last minutes) before it runs the app's
+    # shutdown, so the scheduler drain below would never get its turn.
+    command: ["main:app", "--host", "0.0.0.0", "--port", "8002", "--no-server-header", "--timeout-graceful-shutdown", "15"]
+    # Time between SIGTERM and SIGKILL on every deploy and restart (Docker's
+    # default is 10s). Shutdown needs: up to 15s for open connections (above),
+    # then the scheduler's drain — it stops claiming and lets the fires it
+    # already claimed finish, up to SCHEDULER_DRAIN_TIMEOUT_SECONDS (20s) —
+    # then the other background loops (seconds). 60s leaves a wide margin, so
+    # a deploy never SIGKILLs a drain half-way; a fire cut off anyway is
+    # re-fired by the new task's sweeper from the firing ledger.
+    stop_grace_period: 60s
     user: "1000:1000"
     security_opt:
       - no-new-privileges:true
