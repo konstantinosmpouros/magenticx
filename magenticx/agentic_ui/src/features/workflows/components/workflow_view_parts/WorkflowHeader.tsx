@@ -201,13 +201,13 @@ export function WorkflowHeader({
               <DropdownMenuContent align="end" className="min-w-[11rem] rounded-xl p-1">
                 {onEdit ? (
                   <DropdownMenuItem onSelect={onEdit} className="gap-2 rounded-lg">
-                    <Pencil className="h-3.5 w-3.5" aria-hidden />
+                    <Pencil aria-hidden />
                     Edit
                   </DropdownMenuItem>
                 ) : null}
                 {onHistory ? (
                   <DropdownMenuItem onSelect={onHistory} className="gap-2 rounded-lg">
-                    <History className="h-3.5 w-3.5" aria-hidden />
+                    <History aria-hidden />
                     Version history
                   </DropdownMenuItem>
                 ) : null}
@@ -218,7 +218,7 @@ export function WorkflowHeader({
                       onSelect={onDelete}
                       className="gap-2 rounded-lg text-destructive focus:bg-destructive/10 focus:text-destructive"
                     >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                      <Trash2 aria-hidden />
                       Delete workflow
                     </DropdownMenuItem>
                   </>

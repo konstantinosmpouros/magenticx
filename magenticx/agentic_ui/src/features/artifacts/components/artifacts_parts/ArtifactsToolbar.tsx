@@ -72,6 +72,7 @@ export function ArtifactsToolbar({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
+        {/* 44px tall where the other pages' toolbars are 36: it is 44 on phones today, and stays. */}
         <div className="group/search relative min-w-[12rem] flex-1">
           <Search
             size={15}
@@ -140,6 +141,7 @@ export function ArtifactsToolbar({
                 {active ? (
                   <SelectedIndicator className="absolute inset-0 rounded-lg bg-background shadow-sm ring-1 ring-border/50" />
                 ) : null}
+                {/* 14px sits with the 13px label; the bare Grid / List icons need 16px to match. */}
                 <Icon size={14} aria-hidden className={cn("relative", active && option.id === "output" && "text-primary")} />
                 <span className="relative">{option.label}</span>
               </button>

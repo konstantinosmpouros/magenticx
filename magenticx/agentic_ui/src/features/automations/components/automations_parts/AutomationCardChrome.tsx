@@ -156,6 +156,7 @@ export const AutomationCardFrame = React.forwardRef<HTMLDivElement, AutomationCa
         <div
           ref={surfaceRef}
           className={cn(
+            // rounded-2xl, not the other list cards' 1.4rem: this card shares SubagentCard's chrome.
             "relative flex h-full flex-col overflow-hidden rounded-2xl border transition-[border-color,box-shadow] duration-200",
             "bg-[linear-gradient(180deg,hsl(var(--card))_0%,hsl(var(--secondary)/0.55)_100%)]",
             "shadow-[0_1px_2px_hsl(var(--foreground)/0.04)] supports-[hover:hover]:group-hover/task:shadow-card",

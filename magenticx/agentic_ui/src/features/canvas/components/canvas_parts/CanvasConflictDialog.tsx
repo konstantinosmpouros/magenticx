@@ -44,7 +44,7 @@ export function CanvasConflictDialog({
     byAgent === true ? "The agent" : byAgent === false ? "You (in another tab)" : "Someone";
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md rounded-[1.4rem]">
+      <DialogContent className="max-w-md">
         <DialogHeader className="text-left">
           <span className="mb-1 flex h-9 w-9 items-center justify-center rounded-xl bg-warning/15 text-warning">
             <GitCompareArrows className="size-[18px]" aria-hidden="true" />
@@ -58,15 +58,15 @@ export function CanvasConflictDialog({
           </DialogDescription>
         </DialogHeader>
         <DialogFooter className="gap-2 sm:justify-between sm:space-x-0">
-          <Button variant="ghost" className="gap-1.5 sm:mr-auto" onClick={onCompare}>
+          <Button variant="ghost" className="gap-1.5 rounded-full sm:mr-auto" onClick={onCompare}>
             <GitCompareArrows className="size-4" aria-hidden="true" />
             Compare
           </Button>
           <div className="flex flex-col-reverse gap-2 sm:flex-row">
-            <Button variant="outline" onClick={onKeepTheirs}>
+            <Button variant="outline" className="rounded-full" onClick={onKeepTheirs}>
               Keep theirs
             </Button>
-            <Button onClick={onKeepMine}>Keep mine</Button>
+            <Button className="rounded-full" onClick={onKeepMine}>Keep mine</Button>
           </div>
         </DialogFooter>
       </DialogContent>

@@ -114,10 +114,10 @@ export function ComposerPanel({
             "shadow-[0_28px_70px_-24px_hsl(var(--foreground)/0.35),0_2px_8px_hsl(var(--foreground)/0.06)]",
             isMobile
               ? cn(
-                  "inset-x-0 bottom-0 h-[85dvh] rounded-t-[1.5rem] border-b-0",
+                  "inset-x-0 bottom-0 h-[85dvh] rounded-t-[1.4rem] border-b-0",
                   RADIX_MOTION.sheet.bottom,
                 )
-              : cn("rounded-[1.5rem]", RADIX_MOTION.panel),
+              : cn("rounded-[1.4rem]", RADIX_MOTION.panel),
             !isMobile && !placement && "invisible",
           )}
           // Children's own animations bubble here too, hence the target check.

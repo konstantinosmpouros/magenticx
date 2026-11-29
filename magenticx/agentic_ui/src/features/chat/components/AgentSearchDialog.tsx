@@ -150,7 +150,7 @@ export function AgentSearchDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-w-3xl gap-0 overflow-hidden rounded-[1.75rem] border-border/60 p-0 sm:rounded-[1.75rem] [&>button:last-child]:hidden"
+        className="max-w-3xl gap-0 overflow-hidden border-border/60 p-0 [&>button:last-child]:hidden"
         onKeyDown={onKeyDown}
       >
         <DialogTitle className="sr-only">Find an agent</DialogTitle>

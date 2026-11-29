@@ -67,7 +67,7 @@ function MenuRow({
         destructive && "text-destructive focus:bg-destructive/[0.08] focus:text-destructive",
       )}
     >
-      <Icon className={cn("mt-0.5 h-3.5 w-3.5 flex-shrink-0", destructive ? "" : "text-muted-foreground")} aria-hidden />
+      <Icon className={cn("mt-0.5 flex-shrink-0", destructive ? "" : "text-muted-foreground")} aria-hidden />
       <span className="min-w-0 flex-1">
         <span className="block text-[13px] leading-5">{label}</span>
         {hint ? <span className="block text-[11px] leading-4 text-muted-foreground">{hint}</span> : null}

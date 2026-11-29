@@ -906,14 +906,14 @@ export function WorkflowBuilderWorkspace({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="rounded-xl p-1">
               <DropdownMenuItem onSelect={openHistory} className="gap-2 rounded-lg">
-                <History className="h-3.5 w-3.5" aria-hidden />
+                <History aria-hidden />
                 Version history
               </DropdownMenuItem>
               <DropdownMenuItem
                 onSelect={() => setConfirmDelete(true)}
                 className="gap-2 rounded-lg text-destructive focus:text-destructive"
               >
-                <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                <Trash2 aria-hidden />
                 Delete workflow
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -1204,13 +1204,13 @@ export function WorkflowBuilderWorkspace({
       {mobile ? (
         <>
           <Sheet open={paletteOpen} onOpenChange={setPaletteOpen}>
-            <SheetContent side="bottom" aria-describedby={undefined} className="h-[70dvh] rounded-t-[1.5rem] p-0">
+            <SheetContent side="bottom" aria-describedby={undefined} className="h-[70dvh] rounded-t-[1.4rem] p-0">
               <SheetTitle className="sr-only">Add a step</SheetTitle>
               <NodePalette {...paletteProps} />
             </SheetContent>
           </Sheet>
           <Sheet open={inspectorOpen} onOpenChange={setInspectorOpen}>
-            <SheetContent side="bottom" hideClose aria-describedby={undefined} className="h-[75dvh] rounded-t-[1.5rem] p-0">
+            <SheetContent side="bottom" hideClose aria-describedby={undefined} className="h-[75dvh] rounded-t-[1.4rem] p-0">
               <SheetTitle className="sr-only">{selectedNode ? "Edit the step" : "Workflow settings"}</SheetTitle>
               <button
                 type="button"
@@ -1224,7 +1224,7 @@ export function WorkflowBuilderWorkspace({
             </SheetContent>
           </Sheet>
           <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
-            <SheetContent side="bottom" hideClose aria-describedby={undefined} className="h-[75dvh] rounded-t-[1.5rem] p-0">
+            <SheetContent side="bottom" hideClose aria-describedby={undefined} className="h-[75dvh] rounded-t-[1.4rem] p-0">
               <SheetTitle className="sr-only">Version history</SheetTitle>
               <button
                 type="button"

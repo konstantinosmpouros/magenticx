@@ -64,7 +64,7 @@ export function ConfirmDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => (busy ? undefined : onOpenChange(next))}>
-      <DialogContent className="max-w-md rounded-[1.4rem]">
+      <DialogContent className="max-w-md">
         <DialogHeader>
           <div className="flex items-start gap-3">
             {destructive ? (
@@ -85,7 +85,7 @@ export function ConfirmDialog({
             type="button"
             onClick={() => onOpenChange(false)}
             disabled={busy}
-            className="rounded-xl border border-border/60 bg-background/60 px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:opacity-60"
+            className="h-10 rounded-full border border-border/60 bg-background/60 px-4 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:opacity-60"
           >
             {cancelLabel}
           </button>
@@ -94,7 +94,7 @@ export function ConfirmDialog({
             onClick={() => void confirm()}
             disabled={busy}
             className={cn(
-              "inline-flex items-center justify-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition-all",
+              "inline-flex items-center justify-center gap-2 h-10 rounded-full px-4 text-sm font-semibold transition-all",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
               "active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100",
               destructive

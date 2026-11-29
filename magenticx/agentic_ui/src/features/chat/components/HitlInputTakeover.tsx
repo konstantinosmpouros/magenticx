@@ -367,6 +367,7 @@ export function HitlInputTakeover({
                 ? `Rejection reason for ${current?.title ?? `action ${index + 1}`}`
                 : "Reason (optional)"
             }
+            // It stands in the composer's place, so it keeps the composer's pill.
             className="h-11 min-w-0 flex-1 rounded-full border border-border/70 bg-muted/30 px-4 text-sm text-foreground placeholder:text-muted-foreground/70 transition-colors focus-visible:border-primary/40 focus-visible:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 disabled:opacity-60"
           />
           {/* One solid affirmative, one quiet deny. Reject stays neutral until

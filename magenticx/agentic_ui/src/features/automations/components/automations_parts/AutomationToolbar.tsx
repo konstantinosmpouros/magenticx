@@ -16,6 +16,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 import { DEFAULT_SORT, SORT_OPTIONS, STATUS_FILTERS } from "@/features/automations/lib/filters";
 import { PRIMARY_BUTTON } from "@/features/automations/lib/styles";
 
+// Its bare icons are 17px: they read as light as the 16px Plus beside the New label.
 const TOOL_BUTTON =
   "relative inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))] supports-[hover:hover]:hover:text-foreground data-[state=open]:bg-[hsl(var(--hover-surface))] data-[state=open]:text-foreground";
 
@@ -168,7 +169,7 @@ export function AutomationToolbar({
                   </span>
                   <span className="flex-1">{label}</span>
                   <span className="text-xs tabular-nums text-muted-foreground">{counts[id]}</span>
-                  <Check className={cn("h-3.5 w-3.5 text-primary", on ? "opacity-100" : "opacity-0")} aria-hidden />
+                  <Check className={cn("text-primary", on ? "opacity-100" : "opacity-0")} aria-hidden />
                 </DropdownMenuItem>
               );
             })}
@@ -208,7 +209,7 @@ export function AutomationToolbar({
                   <span className={cn("block text-[13px]", on && "font-medium")}>{label}</span>
                   <span className="block text-[11px] text-muted-foreground">{hint}</span>
                 </span>
-                <Check className={cn("h-3.5 w-3.5 text-primary", on ? "opacity-100" : "opacity-0")} aria-hidden />
+                <Check className={cn("text-primary", on ? "opacity-100" : "opacity-0")} aria-hidden />
               </DropdownMenuItem>
             );
           })}

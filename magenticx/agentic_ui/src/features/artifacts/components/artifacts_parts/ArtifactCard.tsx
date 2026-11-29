@@ -84,6 +84,7 @@ function ArtifactCardImpl({
     >
       <div
         className={cn(
+          // 1.15rem, not 1.4rem: these grid tiles are about half the width of an agent card.
           "group relative isolate flex h-full flex-col overflow-hidden rounded-[1.15rem] border border-border/60 bg-card",
           "transition-[transform,border-color] duration-200 ease-out hover:-translate-y-1 hover:border-primary/30 motion-reduce:transition-none motion-reduce:hover:translate-y-0",
           // The lifted shadow lives on a layer that only fades in: animating

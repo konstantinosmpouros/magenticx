@@ -97,6 +97,7 @@ export function CanvasAskForm({
           onClose();
         }}
         placeholder="Ask the agent to change this…"
+        // A one-line ask box beside a round send button: a pill like the composer, not a form field.
         className="h-9 min-w-0 flex-1 rounded-full border border-input bg-background px-3.5 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm [@media(pointer:coarse)]:h-11"
       />
       <CanvasHint label="Send to the agent" keys="Enter" side="top">

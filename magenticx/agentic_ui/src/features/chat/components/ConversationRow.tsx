@@ -53,7 +53,7 @@ export type RowFocusHandoff = { id: string; part: string };
 // so they replace the shared context-menu item's own focus fill instead of
 // stacking on it (a Radix menu's highlighted item is also the focused one).
 const ROW_MENU_CONTENT =
-  "z-50 w-48 rounded-lg border border-border bg-background p-1.5 text-sm text-foreground shadow-lg focus:outline-none";
+  "z-50 w-48 rounded-xl border border-border bg-background p-1.5 text-sm text-foreground shadow-lg focus:outline-none";
 const ROW_MENU_ITEM =
   "flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1 text-sm text-foreground transition-colors focus:bg-muted focus:text-foreground data-[highlighted]:bg-muted data-[highlighted]:text-foreground focus-visible:outline-none data-[highlighted]:outline-none";
 const ROW_MENU_ITEM_DESTRUCTIVE =
@@ -96,26 +96,26 @@ function ConversationActionItems({
     <>
       <Item onSelect={onRename} className={ROW_MENU_ITEM}>
         <div className={cn(ROW_MENU_ICON, "text-muted-foreground")}>
-          <Pencil size={15} />
+          <Pencil size={16} />
         </div>
         <span>Rename</span>
       </Item>
       <Item onSelect={onTogglePin} className={ROW_MENU_ITEM}>
         <div className={cn(ROW_MENU_ICON, "text-muted-foreground")}>
-          {isPinned ? <PinOff size={15} /> : <Pin size={15} />}
+          {isPinned ? <PinOff size={16} /> : <Pin size={16} />}
         </div>
         <span>{isPinned ? "Unpin" : "Pin"}</span>
       </Item>
       <Item onSelect={onArchive} className={ROW_MENU_ITEM}>
         <div className={cn(ROW_MENU_ICON, "text-muted-foreground")}>
-          <Archive size={15} />
+          <Archive size={16} />
         </div>
         <span>Archive</span>
       </Item>
       {!isReported && (
         <Item onSelect={onReport} className={ROW_MENU_ITEM}>
           <div className={cn(ROW_MENU_ICON, "text-muted-foreground")}>
-            <Flag size={15} />
+            <Flag size={16} />
           </div>
           <span>Report</span>
         </Item>
@@ -123,7 +123,7 @@ function ConversationActionItems({
       <Separator className={ROW_MENU_SEPARATOR} />
       <Item onSelect={onDelete} className={ROW_MENU_ITEM_DESTRUCTIVE}>
         <div className={cn(ROW_MENU_ICON, "text-destructive")}>
-          <Trash2 size={15} />
+          <Trash2 size={16} />
         </div>
         <span>Delete</span>
       </Item>

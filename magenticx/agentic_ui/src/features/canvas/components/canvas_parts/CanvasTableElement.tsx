@@ -154,6 +154,7 @@ export function CanvasTableElement(props: PlateElementProps<TTableElement>) {
           // The caret stays in the cell: the toolbar never takes focus.
           onOpenAutoFocus={(event) => event.preventDefault()}
           onCloseAutoFocus={(event) => event.preventDefault()}
+          // A one-row floating toolbar: a pill, like the canvas's other floating bars.
           className="w-auto rounded-full border-border/70 bg-background/95 shadow-lg shadow-foreground/5 backdrop-blur-md print:hidden"
         >
           <CanvasTableToolbar />

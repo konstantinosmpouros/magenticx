@@ -738,6 +738,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                               aria-label={voiceMuted ? "Unmute microphone" : "Mute microphone"}
                             >
                               <motion.span animate={voiceMutePulse} className="inline-flex">
+                                {/* The mic is a narrow glyph: 19px gives it the weight of the 18px phone beside it. */}
                                 {voiceMuted ? <MicOff size={19} /> : <Mic size={19} />}
                               </motion.span>
                             </button>
@@ -1055,6 +1056,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                                 aria-label="Attach files"
                               >
                                 <Plus
+                                  // A plus is two thin strokes: 24px gives it the weight of the 20px icons beside it.
                                   size={24}
                                   className="text-muted-foreground active:text-foreground"
                                 />
@@ -1082,6 +1084,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                                   aria-label="Start voice dictation"
                                 >
                                   <VscMicFilled
+                                    // The codicon mic sits small in its box: 21px matches the 20px icons beside it.
                                     size={21}
                                     className="text-muted-foreground active:text-foreground"
                                   />
@@ -1140,6 +1143,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                                   ) : isStreaming ? (
                                     <FaStop size={18} />
                                   ) : !hasDraft ? (
+                                    // Thin bars read light: 22px matches the 18px arrow and stop.
                                     <PiWaveformBold size={22} />
                                   ) : (
                                     <HiArrowUp size={18} />
@@ -1159,7 +1163,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                                   disabled={isCancelDisabled}
                                   aria-label="Cancel voice dictation"
                                 >
-                                  <X size={18} />
+                                  <X size={20} />
                                 </button>
                               </TooltipTrigger>
                               <TooltipContent side="top" align="center">
@@ -1176,9 +1180,9 @@ export function ChatInputBar(props: ChatInputBarProps) {
                                   aria-label="Use recording"
                                 >
                                   {isDictationSubmitting ? (
-                                    <Loader size={18} className="text-primary" />
+                                    <Loader size={20} className="text-primary" />
                                   ) : (
-                                    <Check size={18} />
+                                    <Check size={20} />
                                   )}
                                 </button>
                               </TooltipTrigger>

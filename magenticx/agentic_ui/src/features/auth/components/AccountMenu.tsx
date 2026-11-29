@@ -99,7 +99,7 @@ export default function AccountMenu({
             </span>
             {isBusy ? (
               <Loader2
-                size={15}
+                size={16}
                 className="shrink-0 animate-spin text-muted-foreground"
                 aria-hidden
               />
@@ -131,7 +131,7 @@ export default function AccountMenu({
           aria-hidden
           className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border/60 text-muted-foreground"
         >
-          <Plus size={15} />
+          <Plus size={16} />
         </span>
         <span className="text-sm font-medium text-foreground">Add another account</span>
       </button>
@@ -188,7 +188,7 @@ export function AccountMenuItems({
             </span>
           </span>
           {busyAccountId === account.id ? (
-            <Loader2 size={15} className="shrink-0 animate-spin text-muted-foreground" aria-hidden />
+            <Loader2 size={16} className="shrink-0 animate-spin text-muted-foreground" aria-hidden />
           ) : null}
         </DropdownMenu.Item>
       ))}
@@ -206,7 +206,7 @@ export function AccountMenuItems({
           aria-hidden
           className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border/60 text-muted-foreground"
         >
-          <Plus size={15} />
+          <Plus size={16} />
         </span>
         <span className="text-sm font-medium text-foreground">Add another account</span>
       </DropdownMenu.Item>

@@ -351,7 +351,7 @@ export default function SkillsTab({
                       onChange={(e) => setRegistrySearch(e.target.value)}
                       placeholder="Filter your skills…"
                       aria-label="Filter your skills"
-                      className="w-full rounded-md border border-border/60 bg-background/60 py-2 pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="w-full rounded-xl border border-border/60 bg-background/60 py-2 pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     />
                   </div>
                 ) : null}
@@ -492,7 +492,7 @@ export default function SkillsTab({
                       onChange={(e) => setCatalogSearch(e.target.value)}
                       placeholder="Search skills to add…"
                       aria-label="Search the skill catalogue"
-                      className="w-full rounded-md border border-border/60 bg-background/60 py-2 pl-9 pr-9 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="w-full rounded-xl border border-border/60 bg-background/60 py-2 pl-9 pr-9 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     />
                     <AnimatePresence>
                       {catalogSearch ? (

@@ -295,6 +295,7 @@ function CompareWith({
       <Select value={value === null ? "" : String(value)} onValueChange={(next) => onChange(Number(next))}>
         <SelectTrigger
           id={id}
+          // A compact filter in the header row: a chip (pill), not a form field.
           className="h-8 w-auto min-w-[10rem] gap-2 rounded-full border-border/60 bg-background/80 px-3 text-xs"
         >
           <SelectValue placeholder="Choose a version" />

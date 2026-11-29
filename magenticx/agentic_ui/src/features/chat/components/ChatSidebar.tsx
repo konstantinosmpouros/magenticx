@@ -911,7 +911,7 @@ function ChatSidebar({
         className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-destructive transition-colors data-[highlighted]:bg-destructive/10 data-[highlighted]:text-destructive focus-visible:outline-none data-[highlighted]:outline-none"
       >
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-destructive">
-          <LogOut size={15} />
+          <LogOut size={16} />
         </span>
         <span>Log out of all accounts</span>
       </DropdownMenu.Item>
@@ -925,7 +925,7 @@ function ChatSidebar({
         className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1 transition-colors data-[highlighted]:bg-[hsl(var(--hover-surface))] focus-visible:outline-none data-[highlighted]:outline-none"
       >
         <div className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground">
-          <Keyboard size={15} />
+          <Keyboard size={16} />
         </div>
         <span>Keyboard shortcuts</span>
       </DropdownMenu.Item>
@@ -938,7 +938,7 @@ function ChatSidebar({
         className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1 transition-colors data-[highlighted]:bg-[hsl(var(--hover-surface))] focus-visible:outline-none data-[highlighted]:outline-none"
       >
         <div className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground">
-          <HelpCircle size={15} />
+          <HelpCircle size={16} />
         </div>
         <span>Help center</span>
       </DropdownMenu.Item>
@@ -951,7 +951,7 @@ function ChatSidebar({
           className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1 transition-colors data-[highlighted]:bg-[hsl(var(--hover-surface))] focus-visible:outline-none data-[highlighted]:outline-none"
         >
           <div className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground">
-            <FileText size={15} />
+            <FileText size={16} />
           </div>
           <span>Terms of Service</span>
         </a>
@@ -964,7 +964,7 @@ function ChatSidebar({
           className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1 transition-colors data-[highlighted]:bg-[hsl(var(--hover-surface))] focus-visible:outline-none data-[highlighted]:outline-none"
         >
           <div className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground">
-            <ShieldCheck size={15} />
+            <ShieldCheck size={16} />
           </div>
           <span>Privacy Policy</span>
         </a>
@@ -1391,7 +1391,7 @@ function ChatSidebar({
                           </span>
                         </div>
                         <ChevronRight
-                          size={15}
+                          size={16}
                           className="ml-auto flex-shrink-0 text-muted-foreground"
                         />
                       </DropdownMenu.SubTrigger>
@@ -1455,7 +1455,7 @@ function ChatSidebar({
                         </span>
                       </div>
                       <ChevronRight
-                        size={15}
+                        size={16}
                         aria-hidden
                         className={cn(
                           "ml-auto flex-shrink-0 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none",
@@ -1496,7 +1496,7 @@ function ChatSidebar({
                     className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1 transition-colors data-[highlighted]:bg-[hsl(var(--hover-surface))] focus-visible:outline-none data-[highlighted]:outline-none"
                   >
                     <div className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground">
-                      <Palette size={15} />
+                      <Palette size={16} />
                     </div>
                     <span>Personalization</span>
                   </DropdownMenu.Item>
@@ -1505,7 +1505,7 @@ function ChatSidebar({
                     className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1 transition-colors data-[highlighted]:bg-[hsl(var(--hover-surface))] focus-visible:outline-none data-[highlighted]:outline-none"
                   >
                     <div className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground">
-                      <UserRound size={15} />
+                      <UserRound size={16} />
                     </div>
                     <span>Profile</span>
                   </DropdownMenu.Item>
@@ -1514,7 +1514,7 @@ function ChatSidebar({
                     className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1 transition-colors data-[highlighted]:bg-[hsl(var(--hover-surface))] focus-visible:outline-none data-[highlighted]:outline-none"
                   >
                     <div className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground">
-                      <Settings size={15} />
+                      <Settings size={16} />
                     </div>
                     <span>Settings</span>
                   </DropdownMenu.Item>
@@ -1528,10 +1528,10 @@ function ChatSidebar({
                     <DropdownMenu.Sub>
                       <DropdownMenu.SubTrigger className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1 transition-colors data-[highlighted]:bg-[hsl(var(--hover-surface))] data-[state=open]:bg-[hsl(var(--hover-surface))] focus-visible:outline-none data-[highlighted]:outline-none">
                         <div className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground">
-                          <LifeBuoy size={15} />
+                          <LifeBuoy size={16} />
                         </div>
                         <span>Help</span>
-                        <ChevronRight size={15} className="ml-auto text-muted-foreground" />
+                        <ChevronRight size={16} className="ml-auto text-muted-foreground" />
                       </DropdownMenu.SubTrigger>
                       <DropdownMenu.Portal>
                         <DropdownMenu.SubContent
@@ -1561,11 +1561,11 @@ function ChatSidebar({
                         className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1 text-destructive transition-colors data-[highlighted]:bg-destructive/10 data-[highlighted]:text-destructive focus-visible:outline-none data-[highlighted]:outline-none"
                       >
                         <div className="flex h-7 w-7 items-center justify-center rounded-md text-destructive">
-                          <LogOut size={15} />
+                          <LogOut size={16} />
                         </div>
                         <span>Log out</span>
                         <ChevronRight
-                          size={15}
+                          size={16}
                           aria-hidden
                           className={cn(
                             "ml-auto flex-shrink-0 text-destructive/70 transition-transform duration-200 motion-reduce:transition-none",
@@ -1591,10 +1591,10 @@ function ChatSidebar({
                     <DropdownMenu.Sub>
                       <DropdownMenu.SubTrigger className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1 text-destructive transition-colors data-[highlighted]:bg-destructive/10 data-[highlighted]:text-destructive data-[state=open]:bg-destructive/10 focus-visible:outline-none data-[highlighted]:outline-none">
                         <div className="flex h-7 w-7 items-center justify-center rounded-md text-destructive">
-                          <LogOut size={15} />
+                          <LogOut size={16} />
                         </div>
                         <span>Log out</span>
-                        <ChevronRight size={15} className="ml-auto text-destructive/70" />
+                        <ChevronRight size={16} className="ml-auto text-destructive/70" />
                       </DropdownMenu.SubTrigger>
                       <DropdownMenu.Portal>
                         <DropdownMenu.SubContent
@@ -1611,7 +1611,7 @@ function ChatSidebar({
                       className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1 text-destructive transition-colors data-[highlighted]:bg-destructive/10 data-[highlighted]:text-destructive focus-visible:outline-none data-[highlighted]:outline-none"
                     >
                       <div className="flex h-7 w-7 items-center justify-center rounded-md text-destructive">
-                        <LogOut size={15} />
+                        <LogOut size={16} />
                       </div>
                       <span>Log out</span>
                     </DropdownMenu.Item>

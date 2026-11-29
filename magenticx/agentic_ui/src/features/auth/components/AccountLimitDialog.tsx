@@ -38,7 +38,7 @@ export default function AccountLimitDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => (!next && !submitting ? onCancel() : undefined)}>
-      <DialogContent className="max-w-md rounded-2xl border border-border/70 bg-background p-6">
+      <DialogContent className="max-w-md border border-border/70 bg-background p-6">
         <DialogTitle className="text-lg font-semibold text-foreground">
           Choose an account to log out
         </DialogTitle>
@@ -88,7 +88,7 @@ export default function AccountLimitDialog({
             type="button"
             onClick={onCancel}
             disabled={submitting}
-            className="rounded-full border border-border/60 px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:opacity-60"
+            className="rounded-full border border-border/60 h-10 px-4 text-sm font-medium text-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:opacity-60"
           >
             Cancel
           </button>
@@ -96,7 +96,7 @@ export default function AccountLimitDialog({
             type="button"
             onClick={() => selected && onConfirm(selected)}
             disabled={submitting || !selected}
-            className="inline-flex items-center gap-2 rounded-full bg-foreground px-4 py-2 text-sm font-semibold text-background transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-full bg-foreground h-10 px-4 text-sm font-semibold text-background transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:opacity-60"
           >
             {submitting ? <Loader2 size={14} className="animate-spin" aria-hidden /> : null}
             Log out and continue

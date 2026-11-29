@@ -75,9 +75,9 @@ export function AutomationFormDialog({
           className={[
             "fixed z-[92] flex flex-col overflow-hidden border border-border/60 bg-card text-card-foreground shadow-[0_28px_80px_-24px_rgba(0,0,0,0.45)] outline-none",
             // Phones: a full-height sheet that rises from the bottom.
-            "inset-x-0 bottom-0 h-[calc(100dvh-0.75rem)] rounded-t-[1.6rem]",
+            "inset-x-0 bottom-0 h-[calc(100dvh-0.75rem)] rounded-t-[1.4rem]",
             // Desktop: a centred card.
-            "sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:h-auto sm:max-h-[min(54rem,calc(100dvh-3rem))] sm:w-[min(40rem,calc(100vw-3rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[1.6rem]",
+            "sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:h-auto sm:max-h-[min(54rem,calc(100dvh-3rem))] sm:w-[min(40rem,calc(100vw-3rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[1.4rem]",
             // Shared panel motion: rises as a sheet on phones, settles as a panel above.
             RADIX_MOTION.sheetToPanel,
           ].join(" ")}

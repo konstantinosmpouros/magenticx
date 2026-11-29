@@ -163,6 +163,7 @@ export function CanvasExportPanel({
         align="end"
         sideOffset={8}
         collisionPadding={12}
+        // A panel with its own header, not a menu: rounded-2xl, softer than the menus' xl.
         className="w-[min(23rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl p-0"
         aria-label="Export the document"
       >

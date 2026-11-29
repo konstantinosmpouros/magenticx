@@ -68,7 +68,7 @@ export function CanvasUnsavedDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => (next || saving ? undefined : onCancel())}>
-      <DialogContent className="max-w-md rounded-[1.4rem]">
+      <DialogContent className="max-w-md">
         <DialogHeader className="text-left">
           <span className="mb-1 flex h-9 w-9 items-center justify-center rounded-xl bg-warning/15 text-warning">
             <CircleDot className="size-[18px]" aria-hidden="true" />
@@ -83,16 +83,16 @@ export function CanvasUnsavedDialog({
           </DialogDescription>
         </DialogHeader>
         <DialogFooter className="gap-2 sm:justify-between sm:space-x-0">
-          <Button variant="ghost" className="sm:mr-auto" onClick={onCancel} disabled={saving}>
+          <Button variant="ghost" className="rounded-full sm:mr-auto" onClick={onCancel} disabled={saving}>
             Cancel
           </Button>
           <div className="flex flex-col-reverse gap-2 sm:flex-row">
             {sending || !onDiscard ? null : (
-              <Button variant="outline" onClick={onDiscard} disabled={saving}>
+              <Button variant="outline" className="rounded-full" onClick={onDiscard} disabled={saving}>
                 Discard
               </Button>
             )}
-            <Button onClick={() => void save()} disabled={saving} className="gap-1.5">
+            <Button onClick={() => void save()} disabled={saving} className="gap-1.5 rounded-full">
               {saving ? (
                 <Loader2
                   className="size-4 animate-spin motion-reduce:animate-none"

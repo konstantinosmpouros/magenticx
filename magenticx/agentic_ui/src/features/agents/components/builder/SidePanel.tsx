@@ -54,9 +54,9 @@ export function SidePanel({
           className={cn(
             "fixed z-50 flex flex-col bg-background text-foreground shadow-[0_24px_60px_-20px_hsl(var(--foreground)/0.35)] focus:outline-none",
             mobile
-              ? cn("inset-x-0 bottom-0 max-h-[88svh] rounded-t-[1.6rem] border-t border-border/60", RADIX_MOTION.sheet.bottom)
+              ? cn("inset-x-0 bottom-0 max-h-[88svh] rounded-t-[1.4rem] border-t border-border/60", RADIX_MOTION.sheet.bottom)
               : cn(
-                  "bottom-3 right-3 top-3 rounded-[1.6rem] border border-border/60",
+                  "bottom-3 right-3 top-3 rounded-[1.4rem] border border-border/60",
                   wide ? "w-[min(620px,calc(100vw-1.5rem))]" : "w-[min(540px,calc(100vw-1.5rem))]",
                   RADIX_MOTION.sheet.right,
                 ),

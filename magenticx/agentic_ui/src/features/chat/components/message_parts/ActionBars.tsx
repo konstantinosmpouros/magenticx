@@ -203,7 +203,8 @@ const FeedbackButton = ({
                 ) : rating === false ? (
                   <ThumbDownIcon />
                 ) : (
-                  <ThumbsUpDownIcon />
+                  // The Button forces svgs to 16px; this pair is drawn to read as 16px at 19px tall.
+                  <ThumbsUpDownIcon className="!h-[19px] !w-[18px]" />
                 )}
               </motion.span>
             </Button>
@@ -341,7 +342,6 @@ export const AIActionBar = ({
                   active:bg-[hsl(var(--hover-surface-strong))]
                   focus-visible:bg-[hsl(var(--hover-surface-strong))] focus:outline-none
                   focus:ring-0 focus-visible:ring-0 transition-colors
-                  [&_svg]:!size-[18px]
                   ${isSpeaking
                     ? "text-[#de8bff] hover:text-[#de8bff] active:text-[#de8bff] focus-visible:text-[#de8bff]"
                     : "text-muted-foreground hover:text-muted-foreground active:text-muted-foreground focus-visible:text-muted-foreground"}
@@ -352,9 +352,11 @@ export const AIActionBar = ({
                   aria-label={isSpeaking ? "Stop reading" : "Read aloud"}
                 >
                   {isSpeaking ? (
-                    <BsStopCircleFill className="size-[18px]" />
+                    // A solid disc reads heavier than the outline icons: 14px matches their 16px.
+                    <BsStopCircleFill className="!size-3.5" />
                   ) : (
-                    <HiOutlineSpeakerWave className="size-[18px]" />
+                    // Its 1.5px strokes read light beside lucide's 2px ones: 18px evens them out.
+                    <HiOutlineSpeakerWave className="!size-[18px]" />
                   )}
                 </Button>
               </TooltipTrigger>
@@ -622,7 +624,7 @@ export const UserActionBar = ({
                   aria-label="Edit message"
                 >
                   <motion.span animate={editPulse} className="inline-flex">
-                    <Pencil className="h-5 w-5" />
+                    <Pencil className="h-4 w-4" />
                   </motion.span>
                 </Button>
               </TooltipTrigger>

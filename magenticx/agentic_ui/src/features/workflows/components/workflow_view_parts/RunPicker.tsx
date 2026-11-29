@@ -105,7 +105,7 @@ export function RunPicker({
               className="min-h-[2.5rem] justify-center gap-2 text-[13px] font-medium text-primary"
             >
               {loadingMore ? (
-                <Loader2 className="h-3.5 w-3.5 motion-safe:animate-spin" aria-hidden />
+                <Loader2 className="motion-safe:animate-spin" aria-hidden />
               ) : null}
               Load more
             </DropdownMenuItem>

@@ -195,7 +195,7 @@ export function CanvasHistory(props: CanvasHistoryProps) {
         <SheetContent
           side="bottom"
           hideClose
-          className="flex max-h-[80svh] flex-col gap-0 rounded-t-2xl p-0"
+          className="flex max-h-[80svh] flex-col gap-0 rounded-t-[1.4rem] p-0"
         >
           <div className="flex items-center justify-between px-4 pb-1 pt-4">
             <SheetTitle asChild>

@@ -52,7 +52,7 @@ export function IssuesMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
-        className="scrollbar-muted max-h-[min(26rem,70vh)] w-[min(24rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl p-1.5"
+        className="scrollbar-muted max-h-[min(26rem,70vh)] w-[min(24rem,calc(100vw-2rem))] overflow-y-auto p-1.5"
       >
         <DropdownMenuLabel className="px-2.5 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
           {errors ? "To fix before saving" : "Worth a look"}
@@ -68,11 +68,11 @@ export function IssuesMenu({
             <DropdownMenuItem
               key={item.id}
               onSelect={() => onPick(item)}
-              className="items-start gap-2.5 rounded-xl px-2.5 py-2"
+              className="items-start gap-2.5 rounded-lg px-2.5 py-2"
             >
               <Icon
                 className={cn(
-                  "mt-0.5 h-3.5 w-3.5 flex-shrink-0",
+                  "mt-0.5 flex-shrink-0",
                   error ? "text-destructive" : "text-[hsl(var(--warning))]",
                 )}
                 aria-hidden

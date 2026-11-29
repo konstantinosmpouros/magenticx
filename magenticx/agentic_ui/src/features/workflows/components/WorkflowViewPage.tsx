@@ -387,7 +387,7 @@ export function WorkflowViewPage({
           <SheetContent
             side="bottom"
             aria-describedby={undefined}
-            className="slim-scrollbar h-[88dvh] overflow-y-auto overflow-x-hidden rounded-t-[1.6rem] px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-6"
+            className="slim-scrollbar h-[88dvh] overflow-y-auto overflow-x-hidden rounded-t-[1.4rem] px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-6"
           >
             <SheetTitle className="mb-4 text-base font-semibold">{name}</SheetTitle>
             <SectionBoundary label="run">

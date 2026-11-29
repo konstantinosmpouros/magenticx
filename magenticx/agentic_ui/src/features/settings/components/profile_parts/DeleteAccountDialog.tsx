@@ -66,7 +66,7 @@ export function DeleteAccountDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => (submitting ? undefined : onOpenChange(next))}>
-      <DialogContent className="max-w-md rounded-[1.4rem]">
+      <DialogContent className="max-w-md">
         <DialogHeader>
           <div className="flex items-start gap-3">
             <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-destructive/10 text-destructive">
@@ -151,7 +151,7 @@ export function DeleteAccountDialog({
             type="button"
             onClick={() => onOpenChange(false)}
             disabled={submitting}
-            className="rounded-xl border border-border/60 bg-background/60 px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:opacity-60"
+            className="h-10 rounded-full border border-border/60 bg-background/60 px-4 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:opacity-60"
           >
             Cancel
           </button>
@@ -160,7 +160,7 @@ export function DeleteAccountDialog({
             onClick={() => onConfirm(typed)}
             disabled={needsReauth || !matches || submitting}
             className={cn(
-              "inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition-all",
+              "inline-flex items-center gap-2 h-10 rounded-full px-4 text-sm font-semibold transition-all",
               "bg-destructive text-destructive-foreground hover:bg-destructive/90",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
               "active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100",
