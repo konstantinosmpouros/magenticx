@@ -31,6 +31,12 @@ services:
       - RAG_PORT=8000
       - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET}
       - LOG_FORMAT=${LOG_FORMAT:-console}
+      # Plan 48: keys from .env (see .env.example § Keys). An empty
+      # LOG_REDACTION_SECRET_WRAPPED keeps the plain path.
+      - KMS_BACKEND=${KMS_BACKEND:-file}
+      - KMS_DEV_KEY=${KMS_DEV_KEY:-}
+      - LOG_REDACTION_SECRET_KMS_KEY_ID=dev
+      - LOG_REDACTION_SECRET_WRAPPED=${LOG_REDACTION_SECRET_WRAPPED:-}
     depends_on:
       - vectordb
     restart: unless-stopped
@@ -87,6 +93,15 @@ services:
       - LANGFUSE_BASE_URL=${LANGFUSE_BASE_URL:-http://langfuse-web:3000}
       - LANGFUSE_PUBLIC_KEY_FILE=/run/secrets/langfuse_public_key
       - LANGFUSE_SECRET_KEY_FILE=/run/secrets/langfuse_secret_key
+      # Plan 48: keys from .env (see .env.example § Keys). Empty *_WRAPPED
+      # values keep the plain path.
+      - KMS_BACKEND=${KMS_BACKEND:-file}
+      - KMS_DEV_KEY=${KMS_DEV_KEY:-}
+      - LOG_REDACTION_SECRET_KMS_KEY_ID=dev
+      - LOG_REDACTION_SECRET_WRAPPED=${LOG_REDACTION_SECRET_WRAPPED:-}
+      - ASYNC_TASKS_LAUNCH_SECRET_KMS_KEY_ID=dev
+      - ASYNC_TASKS_LAUNCH_SECRET_WRAPPED=${ASYNC_TASKS_LAUNCH_SECRET_WRAPPED:-}
+      - LANGGRAPH_AES_KEY_KMS_KEY_ID=dev
     secrets:
       - langfuse_public_key
       - langfuse_secret_key
@@ -184,11 +199,19 @@ services:
       # Session-JWT signing (plan 29). Local dev signs with a file key because a
       # laptop cannot reach OCI KMS and must never hold the production API key;
       # Dennis signs with KMS, and a test fails CI if it ever selects `file`.
-      # Generate the key once — see CLAUDE.md "Local Development Setup".
+      # The dev key is a one-line PEM in .env — see .env.example § Keys.
       - SESSION_SIGNING_BACKEND=file
-      - SESSION_SIGNING_PRIVATE_KEY_FILE=/run/secrets/session_signing_key
-    volumes:
-      - ./secrets/dev_session_signing_key.pem:/run/secrets/session_signing_key:ro
+      - SESSION_SIGNING_PRIVATE_KEY=${SESSION_SIGNING_PRIVATE_KEY:-}
+      # Plan 48: a laptop can't reach OCI KMS, so local dev wraps and unwraps
+      # with KMS_DEV_KEY from .env (the `file` backend). Parked tokens need it;
+      # *_WRAPPED values are optional locally.
+      - KMS_BACKEND=${KMS_BACKEND:-file}
+      - KMS_DEV_KEY=${KMS_DEV_KEY:-}
+      - PARKED_TOKEN_KMS_KEY_ID=dev
+      - SESSION_TOKEN_SECRET_KMS_KEY_ID=dev
+      - SESSION_TOKEN_SECRET_WRAPPED=${SESSION_TOKEN_SECRET_WRAPPED:-}
+      - LOG_REDACTION_SECRET_KMS_KEY_ID=dev
+      - LOG_REDACTION_SECRET_WRAPPED=${LOG_REDACTION_SECRET_WRAPPED:-}
     depends_on:
       - agents
       - chat_postgres

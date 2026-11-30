@@ -170,7 +170,7 @@ KmsCryptoClient.sign(SignDataDetails(
 
 The SDK is synchronous, so the call runs in a worker thread (as MSAL does for Entra) with explicit connect/read timeouts (`OCI_KMS_CONNECT_TIMEOUT_SECONDS` / `OCI_KMS_READ_TIMEOUT_SECONDS`) and **no retries** — a login fails fast rather than stalling through a backoff. Access and refresh are signed concurrently.
 
-The bridge authenticates to KMS with the API key of a dedicated OCI principal whose **only** permission is `use keys` on the one signing key, **and only from Dennis** (an IAM network-source condition). KMS is a public endpoint, so that condition is what makes a leaked API key useless elsewhere — it is load-bearing, not optional (see plan 29 §5.4).
+The bridge authenticates to KMS with the API key of a dedicated OCI principal whose **only** signing permission is `use keys` on the one signing key, **and only from Dennis** (an IAM network-source condition). KMS is a public endpoint, so that condition is what makes a leaked API key useless elsewhere — it is load-bearing, not optional (see plan 29 §5.4). Since plan 48 the same principal may also Encrypt/Decrypt with `DenisBridgeKey` and Decrypt with `DenisLogRedactionKey`, under the same condition ([secrets.md § Principals and policies](../architecture/secrets.md#principals-and-policies)).
 
 **File (local dev).** A laptop cannot reach KMS and must never hold the production API key, so local dev signs with a key from `SESSION_SIGNING_PRIVATE_KEY_FILE`. It is refused three ways outside development: the default backend is `kms`; settings refuse `file` unless `APP_ENV` is `development`/`test` (Dennis sets `APP_ENV=production`); and `test_dennis_signs_with_kms_and_never_the_file_backend` fails CI if the Dennis compose ever selects it.
 
@@ -468,15 +468,31 @@ account keeps using the normal cookies unchanged, and the dormant ones live in
 Redis, indexed by the small opaque `mx_device` cookie:
 
 ```text
-auth:parked:<device_id>  ->  hash { user_id: <AES-GCM sealed refresh token> }   TTL = refresh idle TTL
+auth:parked:<device_id>  ->  hash { user_id: v2:<wrapped DEK>:<nonce>:<ciphertext+tag> }   TTL = refresh idle TTL
 ```
 
-Two properties make that acceptable for a credential store:
+These properties make that acceptable for a credential store:
 
-* **Encrypted at rest** with `PARKED_TOKEN_KEY`, and the `(device_id, user_id)`
-  pair is bound in as additional authenticated data — so a sealed blob cannot be
-  replayed under a different device or user even by someone who can write Redis.
-  Boot **fails closed** if the feature is on without the key.
+* **Encrypted at rest, per token, under OCI KMS** (plan 48). `park()` asks KMS for
+  a fresh data key (`GenerateDataEncryptionKey` on `DenisBridgeKey`, key id
+  `PARKED_TOKEN_KMS_KEY_ID`, purpose `parked_dek`), seals the token locally with
+  AES-256-GCM and stores only the **wrapped** data key beside it; the plaintext
+  data key is dropped. Opening it is one `Decrypt` call. So the bridge holds no
+  key for parked tokens, and a Redis dump plus every file on Dennis opens nothing
+  off Dennis. The `(device_id, user_id)` pair is bound in as **local** additional
+  authenticated data — so a sealed blob cannot be replayed under a different
+  device or user even by someone who can write Redis. Those ids never go to KMS:
+  the KMS call binds only `{"app":"magenticx","purpose":"parked_dek","v":"1"}`.
+  Locally, `KMS_BACKEND=file` does the same with `KMS_DEV_KEY` from `.env`.
+* **Fails closed.** If KMS refuses or is unreachable, `park()` stores nothing and
+  the switch or add-account fails; `take()` leaves the entry in place so it can be
+  retried. A tampered wrapped key or ciphertext is discarded (sign in again).
+* **Old `v1` values are still read until R2.** A value without the `v2:` prefix
+  (`base64(nonce || ciphertext)` under the app-held `PARKED_TOKEN_KEY`, or its
+  HKDF fallback from `SESSION_TOKEN_SECRET`) is opened with that key. Nothing
+  writes v1 any more, and a v1 value is not re-parked: `take()` consumes it, and
+  the switch parks the outgoing session as v2. R2 deletes the v1 path and the key;
+  a v1 value still left then means "sign in again".
 * **Nothing identifying is stored** beside the token. Display names and emails for
   the switcher come from Postgres at request time, so a Redis dump does not also
   leak a roster of who is signed in on which browser.
@@ -565,7 +581,7 @@ holding dormant logins.
 
 ## Sharp Edges and Behavioral Notes
 
-- **KMS is needed to MINT a token, not to verify one.** Login and refresh call KMS. Verification uses public keys loaded at boot — if KMS is unreachable, existing sessions keep working for the rest of their access-token lifetime (≤ 8 h), while new logins and refreshes fail closed. The bridge still boots while KMS is down: building the keyring reads files only.
+- **KMS is needed to MINT a token, not to verify one.** Login and refresh call KMS. Verification uses public keys loaded at boot — if KMS is unreachable, existing sessions keep working for the rest of their access-token lifetime (≤ 8 h), while new logins and refreshes fail closed. Building the keyring reads files only, but since plan 48 the bridge **does** need KMS at boot on Dennis: it unwraps its session HMAC and log-redaction keys (about 60 s of retries, then it exits and Swarm restarts it; a running bridge is unaffected). Parking or switching an account also needs KMS (one call each).
 
 - **Microsoft is a hard dependency of *signing in*, not of *being signed in*.** If Entra is unreachable, nobody can start a new session, but existing sessions keep working and refreshing — refresh never talks to Microsoft. The Entra client secret and the OCI signing API key both expire on a calendar date; either lapsing is a full new-login outage, so both dates are recorded in `docs/architecture/secrets.md`.
 
@@ -596,6 +612,8 @@ holding dormant logins.
 | Concept | File | What to look for |
 | --- | --- | --- |
 | Session signing keys | [magenticx/dialogue_bridge/core/auth/signing.py](../../magenticx/dialogue_bridge/core/auth/signing.py) | `KmsSigner`, `FileSigner`, `Keyring.sign()` (self-check), `build_keyring()`, `get_keyring()` |
+| Parked sessions | [magenticx/dialogue_bridge/core/auth/parked.py](../../magenticx/dialogue_bridge/core/auth/parked.py) | `ParkedSessionStore` (`park`, `take`), `_seal` (v2, KMS data key), `_open_v2`, `_open_v1` (until R2) |
+| KMS key provider | [magenticx/dialogue_bridge/core/security/kms.py](../../magenticx/dialogue_bridge/core/security/kms.py) | `generate_data_key`, `decrypt`, `unwrap_secret`, `FileKeyProvider` (local dev) |
 | Normalized identity | [magenticx/dialogue_bridge/core/auth/providers.py](../../magenticx/dialogue_bridge/core/auth/providers.py) | `AuthIdentity` |
 | JWT mint / verify | [magenticx/dialogue_bridge/core/auth/tokens.py](../../magenticx/dialogue_bridge/core/auth/tokens.py) | `mint_tokens()`, `verify()`, claim model |
 | Session deps + cookies | [magenticx/dialogue_bridge/core/auth/session.py](../../magenticx/dialogue_bridge/core/auth/session.py) | `require_session`, `require_current_user`, `require_refresh_session`, `require_csrf_protection`, `issue_session_cookies`, `revoke_current_session` |

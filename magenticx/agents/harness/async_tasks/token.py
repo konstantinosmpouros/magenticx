@@ -14,8 +14,14 @@ header on every call. The router verifies it and reads the caller from it:
 Format: ``base64url(zlib(json claims)) "." base64url(HMAC-SHA256)``. Signed,
 not encrypted: it travels only inside this process (the in-process transport,
 ``harness.async_tasks.client``) and is never logged. The key is
-``ASYNC_TASKS_LAUNCH_SECRET`` or, unset, derived from ``INTERNAL_SERVICE_SECRET``
-under a domain label, so the raw service secret is never the HMAC key.
+``ASYNC_TASKS_LAUNCH_SECRET`` (KMS-wrapped on Dennis, plan 48) or, unset,
+derived from ``INTERNAL_SERVICE_SECRET`` under a domain label, so the raw
+service secret is never the HMAC key.
+
+Cut-over window (plan 48 R1 → R2): once the explicit key is set, tokens are
+signed only with it, but verification also accepts the derived key while
+``ASYNC_TASKS_LAUNCH_ACCEPT_LEGACY`` is true, so a task launched just before the
+release (a token lives up to its TTL, 2 h) keeps working. R2 deletes the window.
 """
 from __future__ import annotations
 
@@ -86,12 +92,33 @@ class LaunchClaims(BaseModel):
     context: InheritedContext = Field(default_factory=InheritedContext)
 
 
-def _key() -> bytes:
+def _derived_key() -> bytes:
+    """The legacy key: ``INTERNAL_SERVICE_SECRET`` under a domain label."""
+    base = settings.proxy.internal_service_secret.get_secret_value().encode("utf-8")
+    return hmac.new(base, _DOMAIN, hashlib.sha256).digest()
+
+
+def _signing_key() -> bytes:
+    """The one key new tokens are signed with: the explicit secret, else derived."""
     explicit = settings.async_tasks.launch_secret.get_secret_value()
     if explicit:
         return explicit.encode("utf-8")
-    base = settings.proxy.internal_service_secret.get_secret_value().encode("utf-8")
-    return hmac.new(base, _DOMAIN, hashlib.sha256).digest()
+    return _derived_key()
+
+
+def _verify_keys() -> tuple[bytes, ...]:
+    """Every key a token may be signed with: the signing key, plus the derived
+    key during the cut-over window (only when an explicit key is set)."""
+    explicit = settings.async_tasks.launch_secret.get_secret_value()
+    if not explicit:
+        return (_derived_key(),)
+    if settings.async_tasks.accept_legacy_launch_key:
+        return (explicit.encode("utf-8"), _derived_key())
+    return (explicit.encode("utf-8"),)
+
+
+def _sign(key: bytes, body: str) -> str:
+    return _b64(hmac.new(key, body.encode("ascii", errors="replace"), hashlib.sha256).digest())
 
 
 def _b64(data: bytes) -> str:
@@ -135,8 +162,7 @@ def mint_launch_token(
     )
     raw = json.dumps(claims.model_dump(mode="json"), separators=(",", ":"), sort_keys=True).encode("utf-8")
     body = _b64(zlib.compress(raw, 6))
-    signature = _b64(hmac.new(_key(), body.encode("ascii"), hashlib.sha256).digest())
-    return f"{body}.{signature}"
+    return f"{body}.{_sign(_signing_key(), body)}"
 
 
 def verify_launch_token(token: str | None) -> LaunchClaims:
@@ -148,8 +174,11 @@ def verify_launch_token(token: str | None) -> LaunchClaims:
     if not token or len(token) > _MAX_TOKEN_CHARS or token.count(".") != 1:
         raise LaunchTokenError("missing or malformed")
     body, signature = token.split(".", 1)
-    expected = _b64(hmac.new(_key(), body.encode("ascii", errors="replace"), hashlib.sha256).digest())
-    if not hmac.compare_digest(expected, signature):
+    # Every candidate key is checked (no early exit), each in constant time.
+    matched = False
+    for key in _verify_keys():
+        matched |= hmac.compare_digest(_sign(key, body), signature)
+    if not matched:
         raise LaunchTokenError("bad signature")
     try:
         decompressor = zlib.decompressobj()

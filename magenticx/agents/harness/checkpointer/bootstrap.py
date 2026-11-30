@@ -32,6 +32,8 @@ from harness.filesystem import BranchScratchStore
 
 logger = get_logger(__name__)
 
+_AES_KEY_LENGTHS = (16, 24, 32)
+
 
 async def _ensure_checkpointer_database(conninfo: str) -> None:
     # Nothing else creates the checkpointer's database: POSTGRES_DB bootstraps
@@ -72,6 +74,26 @@ async def _ensure_checkpointer_database(conninfo: str) -> None:
     raise RuntimeError(
         f"Could not reach Postgres to ensure database {target_db!r} exists"
     ) from last_error
+
+
+def build_checkpoint_serde(aes_key: str) -> EncryptedSerializer | None:
+    """The checkpoint serializer for ``aes_key``, or ``None`` for no encryption.
+
+    The key goes to the serializer directly as its UTF-8 bytes — exactly what
+    LangGraph derives from the ``LANGGRAPH_AES_KEY`` env var — so blobs written
+    before plan 48 decrypt unchanged. It is never put in ``os.environ``: the
+    process environment is readable by every child process and by anything that
+    dumps it, and the key (possibly unwrapped from KMS at boot) must live only in
+    this process's memory.
+    """
+    if not aes_key:
+        return None
+    raw = aes_key.encode("utf-8")
+    # The env path validated the length; the key= path does not, so keep the
+    # check here or a bad key would only fail on the first checkpoint write.
+    if len(raw) not in _AES_KEY_LENGTHS:
+        raise ValueError("LANGGRAPH_AES_KEY must be 16, 24, or 32 bytes long.")
+    return EncryptedSerializer.from_pycryptodome_aes(key=raw)
 
 
 async def init_durable_checkpointer(app: FastAPI) -> None:
@@ -150,11 +172,7 @@ async def init_durable_checkpointer(app: FastAPI) -> None:
         # by the orchestrator and every background task of its branch.
         await BranchScratchStore(pool).setup()
 
-    serde = None
-    aes_key = cfg.aes_key.get_secret_value()
-    if aes_key:
-        os.environ.setdefault("LANGGRAPH_AES_KEY", aes_key)
-        serde = EncryptedSerializer.from_pycryptodome_aes()
+    serde = build_checkpoint_serde(cfg.aes_key.get_secret_value())
 
     if cfg.setup_on_startup:
         # Serialize concurrent multi-replica setup() (the index migrations use

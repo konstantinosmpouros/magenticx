@@ -9,9 +9,20 @@ from typing import Annotated, Literal
 from urllib.parse import quote
 
 import httpx
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
+from pydantic import (
+    AliasChoices,
+    BaseModel,
+    ConfigDict,
+    Field,
+    SecretStr,
+    field_validator,
+    model_validator,
+)
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
+# A module-object import: kms imports neither settings nor logging, so this is
+# not a cycle; it lets the validators below unwrap KMS-wrapped keys at boot.
+import core.security.kms as kms
 
 _BASE_MODEL_CONFIG = SettingsConfigDict(
     env_file=".env",
@@ -173,7 +184,10 @@ class CheckpointerSettings(BaseSettings):
     # RCE class, CVE-2025-64439). Exported into the env the langgraph lib reads.
     strict_msgpack: bool = Field(True, validation_alias="LANGGRAPH_STRICT_MSGPACK")
     # Optional AES key for EncryptedSerializer (at-rest encryption of checkpoint
-    # blobs). File-backed via LANGGRAPH_AES_KEY_FILE. Empty => no encryption.
+    # blobs, conversation files, sources, scratch rows). A 16/24/32-character
+    # string whose UTF-8 bytes are the AES key. Resolved from
+    # LANGGRAPH_AES_KEY_WRAPPED (KMS ciphertext, plan 48) first, then
+    # LANGGRAPH_AES_KEY_FILE / LANGGRAPH_AES_KEY. Empty => no encryption.
     aes_key: SecretStr = Field(default_factory=lambda: SecretStr(""))
 
     @field_validator("url", mode="before")
@@ -216,6 +230,11 @@ class CheckpointerSettings(BaseSettings):
             return value
         if isinstance(value, str) and value:
             return value
+        # The wrapped form wins: it is the same key value, KMS-wrapped as its
+        # UTF-8 bytes, so existing ciphertext keeps decrypting (plan 48).
+        unwrapped = kms.unwrap_secret("LANGGRAPH_AES_KEY", purpose="agent_runtime_aes_key", encoding="utf8")
+        if unwrapped is not None:
+            return unwrapped
         resolved = _resolve_file_backed_secret("LANGGRAPH_AES_KEY")
         return resolved or ""
 
@@ -270,6 +289,12 @@ class LoggingSettings(BaseSettings):
             return value
         if isinstance(value, str) and value:
             return value
+        # LOG_REDACTION_SECRET_WRAPPED (KMS ciphertext, plan 48) wins; then the
+        # old chain: the plaintext file/env, SESSION_TOKEN_SECRET, the default
+        # (which Settings swaps for a random per-process key).
+        unwrapped = kms.unwrap_secret("LOG_REDACTION_SECRET", purpose="log_redaction_key", encoding="hex")
+        if unwrapped is not None:
+            return unwrapped
         resolved = _resolve_file_backed_secret("LOG_REDACTION_SECRET", "SESSION_TOKEN_SECRET")
         return resolved or _DEFAULT_REDACTION_SECRET
 
@@ -867,9 +892,15 @@ class AsyncTasksSettings(BaseSettings):
     # Lifetime of a task-launch token. A token is minted when an agent is built
     # (per request / per task run), so it must outlive the longest run.
     launch_token_ttl_seconds: int = Field(7200, ge=60, le=86400, validation_alias="ASYNC_TASKS_LAUNCH_TOKEN_TTL_SECONDS")
-    # The HMAC key of the launch token. Empty = derived from INTERNAL_SERVICE_SECRET
-    # with a domain label (stable across replicas, never the raw secret).
+    # The HMAC key of the launch token: ASYNC_TASKS_LAUNCH_SECRET_WRAPPED (KMS
+    # ciphertext, plan 48) first, then ASYNC_TASKS_LAUNCH_SECRET(_FILE). Empty =
+    # derived from INTERNAL_SERVICE_SECRET with a domain label (stable across
+    # replicas, never the raw secret).
     launch_secret: SecretStr = Field(default_factory=lambda: SecretStr(""))
+    # While true, a token signed with the derived key still verifies after an
+    # explicit launch secret is set — one token TTL of overlap at the cut-over,
+    # so tasks launched before the release keep working. Plan 48 R2 removes it.
+    accept_legacy_launch_key: bool = Field(True, validation_alias="ASYNC_TASKS_LAUNCH_ACCEPT_LEGACY")
     # The Agent Protocol base URL the middleware is given. Requests never leave
     # the process (an in-process ASGI transport serves them), so this is only a
     # name; it is what makes deepagents treat the sub-agent as remote (no
@@ -890,6 +921,9 @@ class AsyncTasksSettings(BaseSettings):
             return value
         if isinstance(value, str) and value:
             return value
+        unwrapped = kms.unwrap_secret("ASYNC_TASKS_LAUNCH_SECRET", purpose="async_launch_key", encoding="hex")
+        if unwrapped is not None:
+            return unwrapped
         resolved = _resolve_file_backed_secret("ASYNC_TASKS_LAUNCH_SECRET")
         return resolved or ""
 

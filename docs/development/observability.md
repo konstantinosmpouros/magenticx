@@ -238,8 +238,9 @@ flowchart TD
 
 | Key fact | Value / detail |
 | --- | --- |
-| Shared secret | `magenticx_log_redaction_secret` Swarm secret → `LOG_REDACTION_SECRET_FILE=/run/secrets/log_redaction_secret` on all 3 services |
-| Resolution | each `core/settings.py` `LoggingSettings.redaction_secret` reads the file, then env `LOG_REDACTION_SECRET`, then falls back to a **random per-process key** (one-way; correlation disabled) |
+| Shared key | Since plan 48 R1: one fresh key, wrapped by the OCI KMS HSM key `DenisLogRedactionKey` (purpose `log_redaction_key`), as `LOG_REDACTION_SECRET_WRAPPED` in the compose env of all 3 services. Each unwraps it once at boot with its own OCI principal (Decrypt only, only from Dennis), so all three hash with the same key. Before R1: the `magenticx_log_redaction_secret` Swarm secret (`LOG_REDACTION_SECRET_FILE`), still mounted as a fallback until R2 |
+| Resolution | each `core/settings.py` `LoggingSettings.redaction_secret`: `LOG_REDACTION_SECRET_WRAPPED` (KMS unwrap; a failed unwrap **stops the boot**) → `LOG_REDACTION_SECRET_FILE` → env `LOG_REDACTION_SECRET` → a **random per-process key** (one-way; correlation disabled) |
+| Hashes reset at R1 | the KMS key is a new value, so `client_ip` hashes logged after R1 do not match those before it (accepted). The sandbox runner still hashes with its copy of the old secret, so its hashes no longer match mAgenticX's |
 | Local dev | set `LOG_REDACTION_SECRET` in `magenticx/.env` to make the `client_ip` hash correlate across the three local containers (optional) |
 | Content stance | LLM prompts/completions and retrieved documents are **never** logged — the drop set blocks the field names and the upstream services don't pass raw content as log fields |
 
@@ -284,9 +285,9 @@ The content drop-set was also expanded in all three services to cover LLM/RAG co
 | rag retrieval/SQL timing | [magenticx/rag_service/main.py](../../magenticx/rag_service/main.py) | `duration_ms` on retrieval + DuckDB events |
 | bridge secret resolution | [magenticx/dialogue_bridge/core/settings.py](../../magenticx/dialogue_bridge/core/settings.py) | `_load_redaction_secret` reads `LOG_REDACTION_SECRET_FILE` |
 | drop-set expansion | [magenticx/dialogue_bridge/core/logging/redaction.py](../../magenticx/dialogue_bridge/core/logging/redaction.py), [magenticx/agents/core/logging/redaction.py](../../magenticx/agents/core/logging/redaction.py) | content keys added |
-| compose wiring | [magenticx/docker-compose-denis.yaml](../../magenticx/docker-compose-denis.yaml) | `LOG_REDACTION_SECRET_FILE` env + `log_redaction_secret` secret on all 3 |
+| compose wiring | [magenticx/docker-compose-denis.yaml](../../magenticx/docker-compose-denis.yaml) | `LOG_REDACTION_SECRET_FILE` env + `log_redaction_secret` secret on all 3 (since plan 48: `LOG_REDACTION_SECRET_WRAPPED`, which wins) |
 
-> **Operator step:** create the Swarm secret `magenticx_log_redaction_secret` (32-byte hex) in Portainer **before** deploying this stack revision, exactly like the other `magenticx_*` secrets.
+> **Operator step (historical):** create the Swarm secret `magenticx_log_redaction_secret` (32-byte hex) in Portainer **before** deploying this stack revision, exactly like the other `magenticx_*` secrets. Superseded by plan 48: the key is now KMS-wrapped in the compose, and R2 deletes this secret.
 
 ---
 
@@ -427,7 +428,8 @@ Later, with Phase 3's OTel SDK: create the app's `TracerProvider` **before** `in
 
 ## Sharp Edges and Behavioral Notes
 
-- **The redaction secret must be provisioned in prod, or `client_ip` correlation silently degrades.** Without `magenticx_log_redaction_secret`, each service hardens to a *random per-process* key — the `client_ip` hash no longer matches across services or survives a restart (`user_id`/`session_id` are unaffected — they are logged raw). This is fail-safe (never the reversible default), not fail-loud; provision the secret.
+- **The redaction key must be provisioned in prod, or `client_ip` correlation silently degrades.** With neither `LOG_REDACTION_SECRET_WRAPPED` nor the file, each service hardens to a *random per-process* key — the `client_ip` hash no longer matches across services or survives a restart (`user_id`/`session_id` are unaffected — they are logged raw). This is fail-safe (never the reversible default), not fail-loud. With the wrapped value set (Dennis since plan 48 R1) it **is** fail-loud: a failed KMS unwrap stops the service at boot.
+- **Change the redaction key in all three services in one release.** They must hash with the same key; a fresh wrapped key (see [secrets.md § Rotation](../architecture/secrets.md#rotation)) resets every `client_ip` hash, as R1 did.
 - **The inference hop inherits the id from the request task, not an explicit hand-off.** `_run`/`_do_stream` run in `asyncio.create_task` children of the `/start` request, so they inherit a *copy* of its context (including `request_id`) — that's why `get_context().get("request_id")` returns the right id in the detached run even though it executes after `/start` has returned and the middleware cleared its own context. If a run were ever launched outside a request context, `get_context()` returns `{}` and `internal_service_headers(None)` falls back to agents minting its own id (graceful degradation, not a crash).
 - **The correlation id is untrusted and validated everywhere.** `sanitize_request_id()` rejects anything outside `[A-Za-z0-9._-]{1,128}` (newlines, the `|` console delimiter, oversized values) and regenerates a server-side UUID — verified: a request with `X-Request-ID: evil|injected …` is dropped and replaced, never written to the log. The id is for correlation only and is never consulted for auth.
 - **`query`, `sql`, and `text` are in the drop set.** rag only ever logs `query_length`/`sql_length`, so nothing useful is lost there; in the bridge, request query-params logged under `query` now show as `[OMITTED]`. This is deliberate — those fields can carry user content or preview tokens.
@@ -467,7 +469,8 @@ Later, with Phase 3's OTel SDK: create the app's `TracerProvider` **before** `in
 | rag redaction (Phase 1) | [magenticx/rag_service/core/logging/redaction.py](../../magenticx/rag_service/core/logging/redaction.py) | ported sanitizer |
 | rag retrieval/SQL logging | [magenticx/rag_service/main.py](../../magenticx/rag_service/main.py) | `retrieval_*`, `sql_query_*`, `duration_ms` |
 | Redaction secret (all) | [magenticx/dialogue_bridge/core/settings.py](../../magenticx/dialogue_bridge/core/settings.py) | `LoggingSettings.redaction_secret` |
-| Deploy + secret wiring | [magenticx/docker-compose-denis.yaml](../../magenticx/docker-compose-denis.yaml) | `deploy.update_config`, `log_redaction_secret` |
+| Redaction key unwrap (one copy per service) | [magenticx/dialogue_bridge/core/security/kms.py](../../magenticx/dialogue_bridge/core/security/kms.py), [agents](../../magenticx/agents/core/security/kms.py), [rag_service](../../magenticx/rag_service/core/security/kms.py) | `unwrap_secret("LOG_REDACTION_SECRET", purpose="log_redaction_key")` |
+| Deploy + secret wiring | [magenticx/docker-compose-denis.yaml](../../magenticx/docker-compose-denis.yaml) | `deploy.update_config`, `LOG_REDACTION_SECRET_WRAPPED` / `_KMS_KEY_ID`, `log_redaction_secret` (until R2) |
 | Monitoring project | [monitoring](https://github.com/konstantinosmpouros/monitoring) | layout, local run, Dennis release flow, adding an app |
 | Monitoring stack (Denis) | [monitoring/docker-compose-denis.yml](https://github.com/konstantinosmpouros/monitoring/blob/main/docker-compose-denis.yml) | Grafana, Prometheus, Loki, Alloy, cAdvisor, node-exporter, Alertmanager |
 | mAgenticX dashboards | [monitoring/grafana/dashboards/magenticx/](https://github.com/konstantinosmpouros/monitoring/tree/main/grafana/dashboards/magenticx) | the **magenticX** folder |

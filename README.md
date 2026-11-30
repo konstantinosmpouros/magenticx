@@ -290,30 +290,11 @@ Representative use cases supported by the current codebase:
 
 ### Core Stack
 
-1. Create `magenticx/.env`:
+1. Copy `magenticx/.env.example` to `magenticx/.env` and fill it in. Each value has a one-line comment, including the commands that generate the random secrets, the local KMS key and the local session-signing key. Production keeps the same keys in an OCI KMS HSM; a laptop keeps them in `.env` (gitignored).
 
-    ```bash
-    OPENAI_API_KEY=sk-...
-    SESSION_TOKEN_SECRET=<openssl rand -hex 32>
-    TRUSTED_PROXY_SECRET=<openssl rand -hex 32>
-    INTERNAL_SERVICE_SECRET=<openssl rand -hex 32>   # must differ from TRUSTED_PROXY_SECRET
-    ENTRA_TENANT_ID=...
-    ENTRA_CLIENT_ID=...
-    ENTRA_CLIENT_SECRET=...
-    ENTRA_REDIRECT_URI=http://localhost:8050/api/v1/auth/oidc/callback
-    ENTRA_ALLOWED_GROUP_IDS=<group id(s) allowed to sign in>
-    ```
+    Register `http://localhost:8050/api/v1/auth/oidc/callback` on the Entra app. The bridge refuses to start without the Entra tenant, client and secret.
 
-    Register the same redirect URI on the Entra app. The bridge refuses to start without the Entra tenant, client and secret.
-
-2. Generate the local session-signing key once. Production signs with an OCI KMS HSM key; a laptop signs with this file (gitignored):
-
-    ```bash
-    mkdir -p magenticx/secrets
-    openssl genpkey -algorithm RSA -pkcs8 -pkeyopt rsa_keygen_bits:2048 -out magenticx/secrets/dev_session_signing_key.pem
-    ```
-
-3. Start the stack, defined in `magenticx/docker-compose.yaml`:
+2. Start the stack, defined in `magenticx/docker-compose.yaml`:
 
     ```bash
     docker compose -f magenticx/docker-compose.yaml up --build

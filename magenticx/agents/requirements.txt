@@ -29,3 +29,4 @@ tzdata==2025.2  # IANA zones for trigger.schedule timezones on hosts without a s
 jsonschema==4.26.0  # the workflow llm node checks the JSON Schema and the reply (also pulled in by mcp)
 redis==8.1.0  # async-task events and status/outbox streams (plan 41; matches the bridge pin)
 langfuse==4.18.0  # agent traces to the ../../langfuse sibling; off unless LANGFUSE_BASE_URL + keys are set
+oci==2.184.2  # OCI KMS: unwraps the KMS-wrapped keys at boot (core/security/kms.py, plan 48); same pin as the bridge. Brings the cryptography + requests that kms.py imports

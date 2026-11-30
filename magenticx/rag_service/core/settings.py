@@ -8,6 +8,8 @@ from typing import Any
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from core.security import kms
+
 _BASE_MODEL_CONFIG = SettingsConfigDict(
     env_file=".env",
     env_file_encoding="utf-8",
@@ -51,6 +53,14 @@ class LoggingSettings(BaseSettings):
             return value
         if isinstance(value, str) and value:
             return value
+        # A KMS-wrapped key (LOG_REDACTION_SECRET_WRAPPED, plan 48) wins over the
+        # plaintext file/env form, which release R1 still accepts. A failed unwrap
+        # raises and stops the boot: no silent fallback to the plaintext form.
+        unwrapped = kms.unwrap_secret(
+            "LOG_REDACTION_SECRET", purpose="log_redaction_key", encoding="hex"
+        )
+        if unwrapped:
+            return unwrapped
         resolved = _resolve_file_backed_secret("LOG_REDACTION_SECRET_FILE", os.getenv("LOG_REDACTION_SECRET"))
         return resolved or _DEFAULT_REDACTION_SECRET
 
@@ -115,9 +125,10 @@ class Settings(BaseSettings):
     def _harden_redaction_secret(self) -> "Settings":
         # An unconfigured (or default-sentinel) key must never reach a running
         # process: fall back to a random per-process key so pseudonymization
-        # stays one-way. Provision the shared magenticx_log_redaction_secret in
-        # prod (LOG_REDACTION_SECRET_FILE) so hashes correlate across services
-        # and replicas.
+        # stays one-way. Provision the shared key in prod — KMS-wrapped in
+        # LOG_REDACTION_SECRET_WRAPPED (plan 48), or the legacy
+        # LOG_REDACTION_SECRET_FILE — so hashes correlate across services and
+        # replicas.
         if self.logging.redaction_secret.get_secret_value() in ("", _DEFAULT_REDACTION_SECRET):
             object.__setattr__(self.logging, "redaction_secret", SecretStr(secrets.token_hex(32)))
         return self

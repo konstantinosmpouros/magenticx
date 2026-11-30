@@ -60,6 +60,12 @@ os.environ.setdefault(
     f"sqlite+aiosqlite:///{(Path(tempfile.gettempdir()) / 'pytest-bootstrap-dialogue-bridge.db').as_posix()}",
 )
 os.environ.setdefault("SESSION_TOKEN_SECRET", "test-session-token-secret")
+# Plan 48: key operations run for real on the file backend (AES-GCM under a dev
+# key, same AAD as OCI KMS) — no OCI call is ever made from the suite. Parking a
+# session needs a KMS key id; the file backend accepts and ignores it.
+os.environ.setdefault("KMS_BACKEND", "file")
+os.environ.setdefault("KMS_DEV_KEY", base64.b64encode(os.urandom(32)).decode("ascii"))
+os.environ.setdefault("PARKED_TOKEN_KMS_KEY_ID", "ocid1.key.test.parked")
 os.environ.setdefault("SESSION_COOKIE_SECURE", "false")
 os.environ.setdefault("TRUSTED_PROXY_SECRET", "test-trusted-proxy-secret")
 os.environ.setdefault("INTERNAL_SERVICE_SECRET", "test-internal-service-secret")

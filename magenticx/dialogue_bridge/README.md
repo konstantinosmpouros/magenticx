@@ -912,7 +912,7 @@ pip install -r requirements.txt
 export DATABASE_URL=postgresql+asyncpg://admin:admin@localhost:5432/chat_db
 export AGENTS_SERVICE_URL=http://localhost:8003
 export ENTRA_TENANT_ID=... ENTRA_CLIENT_ID=... ENTRA_CLIENT_SECRET=...
-export SESSION_SIGNING_BACKEND=file SESSION_SIGNING_PRIVATE_KEY_FILE=/path/to/dev_session_signing_key.pem
+export SESSION_SIGNING_BACKEND=file SESSION_SIGNING_PRIVATE_KEY_FILE=/path/to/a/dev_signing_key.pem   # or SESSION_SIGNING_PRIVATE_KEY as a one-line PEM, as in .env.example
 export SESSION_TOKEN_SECRET=change-me
 
 uvicorn main:app --host 0.0.0.0 --port 8002 --reload

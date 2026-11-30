@@ -11,15 +11,28 @@ that is the only thing added to the browser.
 
 Two properties make that safe enough to store server-side:
 
-* **Encrypted at rest.** Redis today holds only non-credential auth state
-  (logout markers, the current refresh ``jti``). Refresh tokens are credentials,
-  so a Redis-only compromise must not yield usable ones: values are AES-GCM
-  sealed with a key the app holds, and the device id + user id are bound in as
-  additional authenticated data so a blob cannot be replayed under a different
-  device or user even by someone who can write to Redis.
+* **Encrypted at rest, per token, under KMS (plan 48).** Redis today holds
+  only non-credential auth state (logout markers, the current refresh ``jti``).
+  Refresh tokens are credentials, so a Redis-only compromise must not yield
+  usable ones. Each token is AES-256-GCM sealed under its own data key, which
+  OCI KMS generates and wraps (purpose ``parked_dek``); only the *wrapped* key is
+  stored, so the bridge holds no key for parked tokens at all and every open is
+  one audited KMS call. The device id + user id are bound in as local
+  additional authenticated data, so a blob cannot be replayed under a different
+  device or user even by someone who can write to Redis. They never go to KMS.
 * **Nothing identifying is stored.** Only the token. Display names and emails
   for the account menu are read from Postgres at request time, so a Redis dump
   does not also leak a roster of who is signed in on which browser.
+
+Stored value formats:
+
+* **v2** (written now): ``v2:<wrapped DEK>:<nonce>:<ciphertext+tag>``, each part
+  standard base64. ``:`` is not in the base64 alphabet, so the split is
+  unambiguous and no v1 value can start with ``v2:``.
+* **v1** (read only, until release R2): ``base64(nonce || ciphertext+tag)``
+  under the old app-held key (``PARKED_TOKEN_KEY`` or the HKDF fallback from
+  ``SESSION_TOKEN_SECRET``). Nothing writes v1 any more; R2 deletes this path
+  and the key, and any v1 value left then is simply a sign-in-again.
 
 Failure stance differs per operation, deliberately. ``park``/``take`` **fail
 closed** (raise): they change which identity a browser holds, and there is no
@@ -28,6 +41,7 @@ cannot be populated is a missing feature, not a security decision.
 """
 from __future__ import annotations
 
+import asyncio
 import base64
 import binascii
 import os
@@ -40,14 +54,19 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from redis import asyncio as aioredis
 
 from core.cache.client import create_redis_client
-from core.settings import settings
 from core.logging import get_logger
+from core.security import kms
+from core.settings import settings
 
 logger = get_logger(__name__)
 
 _PARKED_KEY_PREFIX = "auth:parked:"
 _NONCE_BYTES = 12
 _DEVICE_ID_BYTES = 32
+_V2_PREFIX = "v2:"
+# KMS purpose of every parked-token data key; part of the KMS AAD, so a wrapped
+# DEK cannot be unwrapped for any other purpose.
+PARKED_DEK_PURPOSE = "parked_dek"
 
 
 class ParkedSessionError(Exception):
@@ -72,7 +91,10 @@ _DERIVED_KEY_INFO = b"magenticx/parked-token-key/v1"
 
 
 def _load_key() -> bytes:
-    """The AES-GCM key for parked tokens: 32 bytes, explicit or derived.
+    """The **v1** AES-GCM key: 32 bytes, explicit or derived. Read path only.
+
+    Kept so tokens parked before plan 48 still open until release R2, which
+    deletes it together with the v1 path.
 
     ``PARKED_TOKEN_KEY`` (or ``PARKED_TOKEN_KEY_FILE``) wins — production should
     supply a dedicated secret so this key rotates independently of anything else.
@@ -131,14 +153,78 @@ def _aad(device_id: str, user_id: str) -> bytes:
     return f"{device_id}:{user_id}".encode()
 
 
+def _parked_kms_key_id() -> str:
+    key_id = settings.session.parked_token_kms_key_id.strip()
+    if not key_id:
+        raise kms.KmsConfigError("PARKED_TOKEN_KMS_KEY_ID is not set.")
+    return key_id
+
+
+def _b64(data: bytes) -> str:
+    return base64.b64encode(data).decode("ascii")
+
+
 def _seal(device_id: str, user_id: str, token: str) -> str:
+    """Seal a token as v2: a fresh KMS data key per token, AES-256-GCM locally.
+
+    Synchronous (one blocking KMS call) — run it in a worker thread. Raises a
+    ``kms.KmsError`` when no provider is configured or KMS refuses: parking then
+    fails closed, never storing the token in plaintext or under a local key.
+    """
+    dek, wrapped = kms.get_key_provider().generate_data_key(
+        key_id=_parked_kms_key_id(), purpose=PARKED_DEK_PURPOSE
+    )
     nonce = os.urandom(_NONCE_BYTES)
-    sealed = AESGCM(_load_key()).encrypt(nonce, token.encode("utf-8"), _aad(device_id, user_id))
-    return base64.b64encode(nonce + sealed).decode("ascii")
+    sealed = AESGCM(dek).encrypt(nonce, token.encode("utf-8"), _aad(device_id, user_id))
+    return f"{_V2_PREFIX}{wrapped}:{_b64(nonce)}:{_b64(sealed)}"
 
 
-def _open(device_id: str, user_id: str, blob: str) -> str | None:
-    """Unseal a token, or ``None`` when it does not authenticate.
+def _discard(user_id: str) -> None:
+    logger.warning(
+        "parked_token_unsealable",
+        "A parked session could not be decrypted and was discarded",
+        user_id=user_id,
+    )
+
+
+def _open_v2(device_id: str, user_id: str, blob: str) -> str | None:
+    """Open a v2 value; ``None`` when it is malformed or does not authenticate.
+
+    A refused unwrap (tampered wrapped DEK, wrong key or purpose) is as final as
+    a bad local tag. ``KmsUnavailableError`` / ``KmsConfigError`` propagate: the
+    value may be fine and KMS merely unreachable, so it must not be discarded.
+    """
+    parts = blob[len(_V2_PREFIX):].split(":")
+    if len(parts) != 3:
+        _discard(user_id)
+        return None
+    wrapped, nonce_b64, sealed_b64 = parts
+    try:
+        nonce = base64.b64decode(nonce_b64, validate=True)
+        sealed = base64.b64decode(sealed_b64, validate=True)
+    except (binascii.Error, ValueError):
+        _discard(user_id)
+        return None
+    if len(nonce) != _NONCE_BYTES:
+        _discard(user_id)
+        return None
+    try:
+        dek = kms.get_key_provider().decrypt(
+            key_id=_parked_kms_key_id(), ciphertext_b64=wrapped, purpose=PARKED_DEK_PURPOSE
+        )
+    except kms.KmsRefusedError:
+        _discard(user_id)
+        return None
+    try:
+        return AESGCM(dek).decrypt(nonce, sealed, _aad(device_id, user_id)).decode("utf-8")
+    except (InvalidTag, ValueError):
+        # ValueError covers a DEK of the wrong length and a non-UTF-8 payload.
+        _discard(user_id)
+        return None
+
+
+def _open_v1(device_id: str, user_id: str, blob: str) -> str | None:
+    """Open a pre-plan-48 value with the old app-held key. Removed in R2.
 
     A failure here means the value was tampered with, moved between accounts, or
     encrypted under a rotated key — none of which are recoverable, so the caller
@@ -149,12 +235,19 @@ def _open(device_id: str, user_id: str, blob: str) -> str | None:
         nonce, payload = raw[:_NONCE_BYTES], raw[_NONCE_BYTES:]
         return AESGCM(_load_key()).decrypt(nonce, payload, _aad(device_id, user_id)).decode("utf-8")
     except (InvalidTag, binascii.Error, ValueError, IndexError):
-        logger.warning(
-            "parked_token_unsealable",
-            "A parked session could not be decrypted and was discarded",
-            user_id=user_id,
-        )
+        _discard(user_id)
         return None
+
+
+def _open(device_id: str, user_id: str, blob: str) -> str | None:
+    """Unseal a stored value of either format, or ``None`` if it is unusable.
+
+    Synchronous (a v2 value costs one blocking KMS call) — run it in a worker
+    thread. Anything without the ``v2:`` prefix takes the v1 path.
+    """
+    if blob.startswith(_V2_PREFIX):
+        return _open_v2(device_id, user_id, blob)
+    return _open_v1(device_id, user_id, blob)
 
 
 class ParkedSessionStore:
@@ -190,10 +283,20 @@ class ParkedSessionStore:
                     raise ParkedAccountLimit(
                         f"At most {settings.session.max_parked_accounts} accounts can be signed in."
                     )
-            await client.hset(key, user_id, _seal(device_id, user_id, refresh_token))
+            # One KMS call (GenerateDataEncryptionKey); the SDK is synchronous.
+            sealed = await asyncio.to_thread(_seal, device_id, user_id, refresh_token)
+            await client.hset(key, user_id, sealed)
             await client.expire(key, ttl_seconds)
         except (ParkedAccountLimit, ParkedSessionError):
             raise
+        except kms.KmsError as exc:
+            # Fail closed: without a KMS data key the token is not stored at all.
+            logger.error(
+                "parked_park_kms_failed",
+                "Could not get a KMS data key to park a session",
+                error_type=type(exc).__name__,
+            )
+            raise ParkedSessionError("Parked sessions are unavailable.") from exc
         except Exception as exc:  # Redis unreachable, encryption misconfigured
             logger.error("parked_park_failed", "Could not park a session", exc_info=True)
             raise ParkedSessionError("Parked sessions are unavailable.") from exc
@@ -203,6 +306,13 @@ class ParkedSessionStore:
 
         Deleted as it is read: a switch immediately rotates the token, so leaving
         the old one behind would only widen the window in which a copy is usable.
+        The entry is opened *before* it is deleted so a KMS outage leaves it in
+        place for a retry; single use still holds because only the caller whose
+        ``HDEL`` actually removed the field gets the token.
+
+        A v1 value (dual-read until R2) is opened with the old key. It is not
+        re-parked as v2: this read consumes it, and the switch that follows
+        rotates the token and parks the outgoing session as v2 anyway.
         """
         if not device_id or not user_id:
             raise ParkedSessionError("Missing device or user.")
@@ -212,16 +322,30 @@ class ParkedSessionStore:
             blob = await client.hget(key, user_id)
             if blob is None:
                 raise ParkedSessionError("That account is not signed in on this device.")
-            await client.hdel(key, user_id)
+            text = blob if isinstance(blob, str) else blob.decode("utf-8")
+            try:
+                token = await asyncio.to_thread(_open, device_id, user_id, text)
+            except kms.KmsError as exc:
+                logger.error(
+                    "parked_take_kms_failed",
+                    "Could not reach KMS to restore a parked session; it was kept",
+                    error_type=type(exc).__name__,
+                )
+                raise ParkedSessionError(
+                    "That session cannot be restored right now. Please try again."
+                ) from exc
+            removed = await client.hdel(key, user_id)
         except ParkedSessionError:
             raise
         except Exception as exc:
             logger.error("parked_take_failed", "Could not read a parked session", exc_info=True)
             raise ParkedSessionError("Parked sessions are unavailable.") from exc
 
-        token = _open(device_id, user_id, blob if isinstance(blob, str) else blob.decode("utf-8"))
         if token is None:
             raise ParkedSessionError("That session could not be restored. Please sign in again.")
+        if not removed:
+            # A concurrent take consumed it first; single use wins.
+            raise ParkedSessionError("That account is not signed in on this device.")
         return token
 
     async def list_user_ids(self, device_id: str) -> list[str]:

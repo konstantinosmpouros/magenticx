@@ -11,6 +11,7 @@ import httpx
 from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
+from core.security import kms
 
 _BASE_MODEL_CONFIG = SettingsConfigDict(
     env_file=".env",
@@ -156,6 +157,11 @@ class SessionSettings(BaseSettings):
     # no longer used for auth sessions, which are now stateless KMS-signed JWTs.
     token_secret: SecretStr = Field(default_factory=lambda: SecretStr(""))
 
+    # KMS key that wraps each parked token's data key (plan 48). Parking a
+    # session needs it and a configured KMS_BACKEND; without them parking fails
+    # closed. Reading still opens v1 tokens with parked_token_key until R2.
+    parked_token_kms_key_id: str = Field("", validation_alias="PARKED_TOKEN_KMS_KEY_ID")
+
     @field_validator("token_secret", mode="before")
     @classmethod
     def _load_token_secret(cls, value: object) -> object:
@@ -163,6 +169,11 @@ class SessionSettings(BaseSettings):
             return value
         if isinstance(value, str) and value:
             return value
+        # A KMS-wrapped key (SESSION_TOKEN_SECRET_WRAPPED, plan 48) wins over the
+        # plaintext file/env form, which R1 still accepts.
+        unwrapped = kms.unwrap_secret("SESSION_TOKEN_SECRET", purpose="session_hmac_key", encoding="hex")
+        if unwrapped:
+            return unwrapped
         resolved = _resolve_file_backed_secret("SESSION_TOKEN_SECRET")
         return resolved if resolved else ""
 
@@ -327,7 +338,12 @@ class SigningSettings(BaseSettings):
             return value
         if isinstance(value, str) and value:
             return value
-        return _resolve_file_backed_secret("SESSION_SIGNING_PRIVATE_KEY") or ""
+        resolved = _resolve_file_backed_secret("SESSION_SIGNING_PRIVATE_KEY") or ""
+        # Local dev keeps the PEM in `.env` on one line with literal `\n`s
+        # (a .env value can't span lines); restore the line breaks.
+        if "\\n" in resolved and "\n" not in resolved:
+            resolved = resolved.replace("\\n", "\n")
+        return resolved
 
     @field_validator("oci_api_key", mode="before")
     @classmethod
@@ -1461,6 +1477,11 @@ class LoggingSettings(BaseSettings):
             return value
         if isinstance(value, str) and value:
             return value
+        # A KMS-wrapped key (LOG_REDACTION_SECRET_WRAPPED, plan 48) wins over the
+        # plaintext file/env form, which R1 still accepts.
+        unwrapped = kms.unwrap_secret("LOG_REDACTION_SECRET", purpose="log_redaction_key", encoding="hex")
+        if unwrapped:
+            return unwrapped
         return _resolve_file_backed_secret("LOG_REDACTION_SECRET") or ""
 
 
