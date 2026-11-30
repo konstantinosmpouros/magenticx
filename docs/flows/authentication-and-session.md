@@ -487,12 +487,11 @@ These properties make that acceptable for a credential store:
 * **Fails closed.** If KMS refuses or is unreachable, `park()` stores nothing and
   the switch or add-account fails; `take()` leaves the entry in place so it can be
   retried. A tampered wrapped key or ciphertext is discarded (sign in again).
-* **Old `v1` values are still read until R2.** A value without the `v2:` prefix
-  (`base64(nonce || ciphertext)` under the app-held `PARKED_TOKEN_KEY`, or its
-  HKDF fallback from `SESSION_TOKEN_SECRET`) is opened with that key. Nothing
-  writes v1 any more, and a v1 value is not re-parked: `take()` consumes it, and
-  the switch parks the outgoing session as v2. R2 deletes the v1 path and the key;
-  a v1 value still left then means "sign in again".
+* **v2 is the only format.** The pre-plan-48 `v1` values (sealed under an
+  app-held key) can no longer be opened: that key, its HKDF fallback and the v1
+  read path are gone. A stored value without the `v2:` prefix is deleted unread
+  and that account is reported as not restorable, so the user signs in to it
+  again.
 * **Nothing identifying is stored** beside the token. Display names and emails for
   the switcher come from Postgres at request time, so a Redis dump does not also
   leak a roster of who is signed in on which browser.
@@ -612,7 +611,7 @@ holding dormant logins.
 | Concept | File | What to look for |
 | --- | --- | --- |
 | Session signing keys | [magenticx/dialogue_bridge/core/auth/signing.py](../../magenticx/dialogue_bridge/core/auth/signing.py) | `KmsSigner`, `FileSigner`, `Keyring.sign()` (self-check), `build_keyring()`, `get_keyring()` |
-| Parked sessions | [magenticx/dialogue_bridge/core/auth/parked.py](../../magenticx/dialogue_bridge/core/auth/parked.py) | `ParkedSessionStore` (`park`, `take`), `_seal` (v2, KMS data key), `_open_v2`, `_open_v1` (until R2) |
+| Parked sessions | [magenticx/dialogue_bridge/core/auth/parked.py](../../magenticx/dialogue_bridge/core/auth/parked.py) | `ParkedSessionStore` (`park`, `take`), `_seal` (v2, KMS data key), `_is_v2`, `_open` |
 | KMS key provider | [magenticx/dialogue_bridge/core/security/kms.py](../../magenticx/dialogue_bridge/core/security/kms.py) | `generate_data_key`, `decrypt`, `unwrap_secret`, `FileKeyProvider` (local dev) |
 | Normalized identity | [magenticx/dialogue_bridge/core/auth/providers.py](../../magenticx/dialogue_bridge/core/auth/providers.py) | `AuthIdentity` |
 | JWT mint / verify | [magenticx/dialogue_bridge/core/auth/tokens.py](../../magenticx/dialogue_bridge/core/auth/tokens.py) | `mint_tokens()`, `verify()`, claim model |

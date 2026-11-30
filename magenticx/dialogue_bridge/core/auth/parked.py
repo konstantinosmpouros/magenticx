@@ -24,15 +24,11 @@ Two properties make that safe enough to store server-side:
   for the account menu are read from Postgres at request time, so a Redis dump
   does not also leak a roster of who is signed in on which browser.
 
-Stored value formats:
-
-* **v2** (written now): ``v2:<wrapped DEK>:<nonce>:<ciphertext+tag>``, each part
-  standard base64. ``:`` is not in the base64 alphabet, so the split is
-  unambiguous and no v1 value can start with ``v2:``.
-* **v1** (read only, until release R2): ``base64(nonce || ciphertext+tag)``
-  under the old app-held key (``PARKED_TOKEN_KEY`` or the HKDF fallback from
-  ``SESSION_TOKEN_SECRET``). Nothing writes v1 any more; R2 deletes this path
-  and the key, and any v1 value left then is simply a sign-in-again.
+Stored value format: ``v2:<wrapped DEK>:<nonce>:<ciphertext+tag>``, each part
+standard base64. ``:`` is not in the base64 alphabet, so the split is
+unambiguous. Any other value (the pre-plan-48 v1 format, sealed under an
+app-held key that no longer exists) is never decrypted: ``take`` deletes it and
+the user signs in to that account again.
 
 Failure stance differs per operation, deliberately. ``park``/``take`` **fail
 closed** (raise): they change which identity a browser holds, and there is no
@@ -48,9 +44,7 @@ import os
 import secrets
 
 from cryptography.exceptions import InvalidTag
-from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from redis import asyncio as aioredis
 
 from core.cache.client import create_redis_client
@@ -85,67 +79,6 @@ def new_device_id() -> str:
 
 def _redis_key(device_id: str) -> str:
     return f"{_PARKED_KEY_PREFIX}{device_id}"
-
-
-_DERIVED_KEY_INFO = b"magenticx/parked-token-key/v1"
-
-
-def _load_key() -> bytes:
-    """The **v1** AES-GCM key: 32 bytes, explicit or derived. Read path only.
-
-    Kept so tokens parked before plan 48 still open until release R2, which
-    deletes it together with the v1 path.
-
-    ``PARKED_TOKEN_KEY`` (or ``PARKED_TOKEN_KEY_FILE``) wins — production should
-    supply a dedicated secret so this key rotates independently of anything else.
-    When it is absent the key is **derived** from ``SESSION_TOKEN_SECRET`` with
-    HKDF and a fixed info label, so a deployment that has not provisioned a
-    dedicated secret still encrypts rather than storing credentials in plaintext.
-
-    Never falls through to "no encryption" — that is the one outcome this module
-    exists to prevent. Two consequences worth knowing about the derived path:
-    rotating ``SESSION_TOKEN_SECRET`` invalidates every parked session (users
-    re-add their accounts), and the two secrets share a root, which is exactly why
-    production sets the dedicated one.
-    """
-    raw = settings.session.parked_token_key.get_secret_value()
-    if raw:
-        for decode in (base64.b64decode, bytes.fromhex):
-            try:
-                material = decode(raw)
-            except (binascii.Error, ValueError):
-                continue
-            if len(material) == 32:
-                return material
-            if len(material) > 32:
-                # AES-256 needs exactly 32 bytes, but an operator generating
-                # *more* entropy (e.g. `openssl rand -base64 64`) should not hit a
-                # runtime failure — condense it instead. Shorter material is
-                # refused rather than stretched: stretching weak key material only
-                # hides that it is weak.
-                return _hkdf32(material)
-            break
-        raise ParkedSessionError(
-            "PARKED_TOKEN_KEY must decode to at least 32 bytes (base64 or hex)."
-        )
-
-    root = settings.session.token_secret.get_secret_value()
-    if not root:
-        raise ParkedSessionError(
-            "Neither PARKED_TOKEN_KEY nor SESSION_TOKEN_SECRET is configured; refusing "
-            "to store parked sessions unencrypted."
-        )
-    return _hkdf32(root.encode("utf-8"))
-
-
-def _hkdf32(material: bytes) -> bytes:
-    """Condense key material to exactly 32 bytes for AES-256-GCM."""
-    return HKDF(
-        algorithm=hashes.SHA256(),
-        length=32,
-        salt=None,
-        info=_DERIVED_KEY_INFO,
-    ).derive(material)
 
 
 def _aad(device_id: str, user_id: str) -> bytes:
@@ -187,8 +120,16 @@ def _discard(user_id: str) -> None:
     )
 
 
-def _open_v2(device_id: str, user_id: str, blob: str) -> str | None:
+def _is_v2(blob: str) -> bool:
+    """Whether a stored value is in the only format this bridge can open."""
+    return blob.startswith(_V2_PREFIX)
+
+
+def _open(device_id: str, user_id: str, blob: str) -> str | None:
     """Open a v2 value; ``None`` when it is malformed or does not authenticate.
+
+    Synchronous (one blocking KMS call) — run it in a worker thread. The caller
+    checks the format first (``_is_v2``); only v2 values reach here.
 
     A refused unwrap (tampered wrapped DEK, wrong key or purpose) is as final as
     a bad local tag. ``KmsUnavailableError`` / ``KmsConfigError`` propagate: the
@@ -221,33 +162,6 @@ def _open_v2(device_id: str, user_id: str, blob: str) -> str | None:
         # ValueError covers a DEK of the wrong length and a non-UTF-8 payload.
         _discard(user_id)
         return None
-
-
-def _open_v1(device_id: str, user_id: str, blob: str) -> str | None:
-    """Open a pre-plan-48 value with the old app-held key. Removed in R2.
-
-    A failure here means the value was tampered with, moved between accounts, or
-    encrypted under a rotated key — none of which are recoverable, so the caller
-    treats the entry as gone rather than trying to use it.
-    """
-    try:
-        raw = base64.b64decode(blob)
-        nonce, payload = raw[:_NONCE_BYTES], raw[_NONCE_BYTES:]
-        return AESGCM(_load_key()).decrypt(nonce, payload, _aad(device_id, user_id)).decode("utf-8")
-    except (InvalidTag, binascii.Error, ValueError, IndexError):
-        _discard(user_id)
-        return None
-
-
-def _open(device_id: str, user_id: str, blob: str) -> str | None:
-    """Unseal a stored value of either format, or ``None`` if it is unusable.
-
-    Synchronous (a v2 value costs one blocking KMS call) — run it in a worker
-    thread. Anything without the ``v2:`` prefix takes the v1 path.
-    """
-    if blob.startswith(_V2_PREFIX):
-        return _open_v2(device_id, user_id, blob)
-    return _open_v1(device_id, user_id, blob)
 
 
 class ParkedSessionStore:
@@ -310,9 +224,9 @@ class ParkedSessionStore:
         place for a retry; single use still holds because only the caller whose
         ``HDEL`` actually removed the field gets the token.
 
-        A v1 value (dual-read until R2) is opened with the old key. It is not
-        re-parked as v2: this read consumes it, and the switch that follows
-        rotates the token and parks the outgoing session as v2 anyway.
+        A value that is not v2 (a pre-plan-48 v1 token, whose key is gone) is
+        deleted unread and reported as not restorable: the user signs in to
+        that account again.
         """
         if not device_id or not user_id:
             raise ParkedSessionError("Missing device or user.")
@@ -323,6 +237,15 @@ class ParkedSessionStore:
             if blob is None:
                 raise ParkedSessionError("That account is not signed in on this device.")
             text = blob if isinstance(blob, str) else blob.decode("utf-8")
+            if not _is_v2(text):
+                await client.hdel(key, user_id)
+                # Never the value itself: it is (or was) a sealed credential.
+                logger.warning(
+                    "parked_legacy_value_dropped",
+                    "A parked session in a retired format was deleted unread",
+                    user_id=user_id,
+                )
+                raise ParkedSessionError("That session could not be restored. Please sign in again.")
             try:
                 token = await asyncio.to_thread(_open, device_id, user_id, text)
             except kms.KmsError as exc:

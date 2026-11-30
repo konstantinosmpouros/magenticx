@@ -54,7 +54,7 @@ class LoggingSettings(BaseSettings):
         if isinstance(value, str) and value:
             return value
         # A KMS-wrapped key (LOG_REDACTION_SECRET_WRAPPED, plan 48) wins over the
-        # plaintext file/env form, which release R1 still accepts. A failed unwrap
+        # plaintext file/env form (local dev; Dennis sets only the wrapped form). A failed unwrap
         # raises and stops the boot: no silent fallback to the plaintext form.
         unwrapped = kms.unwrap_secret(
             "LOG_REDACTION_SECRET", purpose="log_redaction_key", encoding="hex"

@@ -7,12 +7,8 @@ ceiling, and every endpoint is unreachable while the feature is disabled.
 """
 from __future__ import annotations
 
-import base64
-import os
-
 import engine.account.auth as auth_utils
 import pytest
-from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from fakeredis import aioredis as fake_aioredis
 
 import core.auth.parked as parked_mod
@@ -38,25 +34,8 @@ async def _current_user_id(client) -> str:
     return (await client.get("/v1/auth/session")).json()["user_id"]
 
 
-def _seal_v1(device_id: str, user_id: str, token: str) -> str:
-    """A value in the pre-plan-48 v1 format, as older bridges wrote it."""
-    nonce = os.urandom(12)
-    sealed = AESGCM(parked_mod._load_key()).encrypt(
-        nonce, token.encode("utf-8"), parked_mod._aad(device_id, user_id)
-    )
-    return base64.b64encode(nonce + sealed).decode("ascii")
-
-
 @pytest.fixture
-def parked_key(monkeypatch):
-    """A real 32-byte v1 AES-GCM key, so the v1 read path runs for real."""
-    key = base64.b64encode(os.urandom(32)).decode("ascii")
-    monkeypatch.setattr(settings.session, "parked_token_key", type(settings.session.parked_token_key)(key))
-    return key
-
-
-@pytest.fixture
-def store(monkeypatch, parked_key):
+def store(monkeypatch):
     """A store bound to an in-process fakeredis.
 
     Patched at the module's factory rather than globally: unlike the logout
@@ -200,45 +179,6 @@ async def test_park_without_a_kms_key_id_refuses_and_stores_nothing(store, monke
 
     client = parked_mod.create_redis_client()
     assert await client.hgetall("auth:parked:device-1") == {}
-
-
-# The v1 key below is read-only since plan 48 (dual-read until release R2):
-# values parked by an older bridge must still open with it.
-@pytest.mark.parametrize("nbytes", [32, 64])
-async def test_a_v1_key_of_32_bytes_or_more_is_accepted(store, monkeypatch, nbytes):
-    """`openssl rand -base64 64` is a reasonable thing for an operator to run, and
-    must not fail at *runtime* just because AES-256 wants exactly 32 bytes."""
-    key = base64.b64encode(os.urandom(nbytes)).decode("ascii")
-    monkeypatch.setattr(settings.session, "parked_token_key", type(settings.session.parked_token_key)(key))
-    client = parked_mod.create_redis_client()
-    await client.hset("auth:parked:device-1", "user-a", _seal_v1("device-1", "user-a", "token-a"))
-
-    assert await store.take("device-1", "user-a") == "token-a"
-
-
-async def test_a_v1_key_shorter_than_32_bytes_is_refused(store, monkeypatch):
-    """Never stretch weak key material — that would hide that it is weak."""
-    client = parked_mod.create_redis_client()
-    await client.hset("auth:parked:device-1", "user-a", _seal_v1("device-1", "user-a", "token-a"))
-    short = base64.b64encode(os.urandom(16)).decode("ascii")
-    monkeypatch.setattr(settings.session, "parked_token_key", type(settings.session.parked_token_key)(short))
-
-    with pytest.raises(ParkedSessionError):
-        await store.take("device-1", "user-a")
-
-
-async def test_the_v1_key_is_derived_when_no_dedicated_secret_is_set(store, monkeypatch):
-    """Local dev set no PARKED_TOKEN_KEY, so v1 values were sealed under a key
-    derived from SESSION_TOKEN_SECRET — they still open that way until R2."""
-    secret_type = type(settings.session.parked_token_key)
-    monkeypatch.setattr(settings.session, "parked_token_key", secret_type(""))
-    monkeypatch.setattr(settings.session, "token_secret", secret_type("a-local-dev-session-secret"))
-    client = parked_mod.create_redis_client()
-    blob = _seal_v1("device-1", "user-a", "super-secret-refresh")
-    await client.hset("auth:parked:device-1", "user-a", blob)
-
-    assert "super-secret-refresh" not in blob
-    assert await store.take("device-1", "user-a") == "super-secret-refresh"
 
 
 # ---------------------------------------------------------------------------

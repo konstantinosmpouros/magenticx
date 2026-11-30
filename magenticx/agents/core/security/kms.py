@@ -158,8 +158,8 @@ class FileKeyProvider:
 class OciKeyProvider:
     """OCI KMS crypto operations. The master keys never leave the HSM.
 
-    The SDK is synchronous; it is only called at boot (``unwrap_secret``) and by
-    the one-shot wrap script, never on a request path. SDK retries are off so
+    The SDK is synchronous; it is only called at boot (``unwrap_secret``), never
+    on a request path. SDK retries are off so
     failures surface fast and typed; ``unwrap_secret`` owns the only retry loop.
     """
 

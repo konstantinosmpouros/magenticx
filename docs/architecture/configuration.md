@@ -403,7 +403,7 @@ LangGraph + DeepAgents runtime. Configuration splits into runtime infra, the dur
 | `AGENT_RUNTIME_POOL_TIMEOUT` | `30.0` | Wait for a pool connection (seconds). |
 | `AGENT_RUNTIME_SETUP_ON_STARTUP` | `true` | Run `AsyncPostgresSaver.setup()` (idempotent DDL) on boot. Emergency opt-out, mirrors the bridge's migration knob. |
 | `LANGGRAPH_STRICT_MSGPACK` | `true` | Strict msgpack deserialization allow-list — blocks the `JsonPlusSerializer` RCE class (CVE-2025-64439). Exported into the env LangGraph reads. **Leave on.** |
-| `LANGGRAPH_AES_KEY` | (secret, optional) | AES key for `EncryptedSerializer` (at-rest checkpoint encryption) — and, through the same cipher, for conversation file bytes (plan 36). Empty ⇒ no encryption of either. Resolved `LANGGRAPH_AES_KEY_WRAPPED` (KMS ciphertext + `LANGGRAPH_AES_KEY_KMS_KEY_ID`, plan 48) → `LANGGRAPH_AES_KEY_FILE` → `LANGGRAPH_AES_KEY`. Handed to the serializer directly; never copied into `os.environ`. |
+| `LANGGRAPH_AES_KEY` | (secret, optional) | AES key for `EncryptedSerializer` (at-rest checkpoint encryption) — and, through the same cipher, for conversation file bytes (plan 36). Empty ⇒ no encryption of either. Resolved `LANGGRAPH_AES_KEY_WRAPPED` (KMS ciphertext + `LANGGRAPH_AES_KEY_KMS_KEY_ID`, plan 48) → `LANGGRAPH_AES_KEY_FILE` → `LANGGRAPH_AES_KEY`. Handed to the serializer directly; never copied into `os.environ`. Dennis sets only the wrapped form. |
 
 ### Proxy trust, logging & redaction
 
@@ -551,7 +551,7 @@ The generic retrieval backend — the smallest surface (5 vars beyond TLS).
 | `ENVIRONMENT` | `development` | Environment name (note: this service uses `ENVIRONMENT`, not `APP_ENV`/`ENV`). |
 | `LOG_LEVEL` | `INFO` | Log level. |
 | `LOG_FORMAT` | `console` | `console` / `json` (production sets `json`). |
-| `LOG_REDACTION_SECRET` / `LOG_REDACTION_SECRET_FILE` | (secret) | `client_ip` hash key; random per-process fallback if unset. |
+| `LOG_REDACTION_SECRET` / `LOG_REDACTION_SECRET_FILE` | (secret) | `client_ip` hash key; random per-process fallback if unset. On Dennis it comes from `LOG_REDACTION_SECRET_WRAPPED` (plan 48). |
 | `RAG_HOST` | `vectordb` | ChromaDB host. |
 | `RAG_PORT` | `8000` | ChromaDB port. |
 | `OPENAI_API_KEY` / `OPENAI_API_KEY_FILE` | (secret) | Key for embedding queries. |
@@ -612,11 +612,10 @@ Read by `core/security/kms.py` in `dialogue_bridge`, `agents` and `rag_service` 
 | `KMS_DEV_KEY` / `KMS_DEV_KEY_FILE` | — | all three | `file` backend only: base64 of 32 random bytes, the local stand-in for the HSM keys. |
 | `OCI_KMS_CRYPTO_ENDPOINT`, `OCI_USER_OCID`, `OCI_TENANCY_OCID`, `OCI_API_KEY_FINGERPRINT`, `OCI_REGION`, `OCI_API_PRIVATE_KEY_FILE` | — | all three | `oci` backend: the service's own OCI principal (the bridge shares them with its session signer). Identifiers, not secrets, except the API key file (a Swarm secret). The endpoint must be `https://`. |
 | `OCI_KMS_CONNECT_TIMEOUT_SECONDS` / `OCI_KMS_READ_TIMEOUT_SECONDS` | `5` / `10` | all three | Per-call timeouts. SDK retries are off; only the boot unwrap retries (5 attempts, about 60 s). |
-| `<NAME>_WRAPPED` | — | per key | Base64 KMS ciphertext of the key; wins over `<NAME>_FILE` and `<NAME>`. Unwrapped once at boot; a failed unwrap stops the boot. Used for `SESSION_TOKEN_SECRET` (bridge), `LOG_REDACTION_SECRET` (all three), `ASYNC_TASKS_LAUNCH_SECRET` and `LANGGRAPH_AES_KEY` (agents). |
+| `<NAME>_WRAPPED` | — | per key | Base64 KMS ciphertext of the key; wins over `<NAME>_FILE` and `<NAME>`. Unwrapped once at boot; a failed unwrap stops the boot. Used for `SESSION_TOKEN_SECRET` (bridge), `LOG_REDACTION_SECRET` (all three), `ASYNC_TASKS_LAUNCH_SECRET` and `LANGGRAPH_AES_KEY` (agents). Dennis sets only this form for those keys (no `*_FILE`); the file and plain forms are for local dev. |
 | `<NAME>_KMS_KEY_ID` | — | per key | OCID of the KMS key that wrapped `<NAME>_WRAPPED`. Required when the wrapped value is set. |
 | `PARKED_TOKEN_KMS_KEY_ID` | — | bridge | KMS key for the per-token data keys of parked sessions ([§ Multi-account sign-in](#multi-account-sign-in-dialogue_bridge)). |
-| `ASYNC_TASKS_LAUNCH_SECRET` | — | agents | HMAC key of the async-task launch token. Unset ⇒ a key derived from `INTERNAL_SERVICE_SECRET` (local dev). On Dennis it comes from `ASYNC_TASKS_LAUNCH_SECRET_WRAPPED`. |
-| `ASYNC_TASKS_LAUNCH_ACCEPT_LEGACY` | `true` | agents | While true, tokens signed with the derived key still verify when an explicit launch secret is set (one TTL of overlap at the cut-over). Removed in R2. |
+| `ASYNC_TASKS_LAUNCH_SECRET` | — | agents | HMAC key of the async-task launch token. Unset ⇒ a key derived from `INTERNAL_SERVICE_SECRET` (local dev). On Dennis it comes from `ASYNC_TASKS_LAUNCH_SECRET_WRAPPED`. When a launch secret is set, only it signs and verifies; the derived key is never accepted alongside it. |
 
 ---
 
@@ -668,8 +667,7 @@ These flip behavior at boot; all are **fail-closed by default** (secure unless e
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `MULTI_ACCOUNT_ENABLED` | `true` | Master switch for several signed-in accounts per browser. Set `false` to remove the surface entirely — every `/v1/auth/accounts*` route then 404s. It does keep more live refresh tokens in one browser (blast radius of a stolen session goes from one account to N), bounded by the cap, at-rest encryption and per-switch rotation. |
-| `PARKED_TOKEN_KMS_KEY_ID` | — (needed to park) | Since plan 48 each parked refresh token is sealed under its own KMS data key generated with this key (`DenisBridgeKey` on Dennis; any value with `KMS_BACKEND=file` locally). Without it, or without a working `KMS_BACKEND`, parking fails closed. |
-| `PARKED_TOKEN_KEY` | *derived* | **Read-only since plan 48 R1, removed in R2:** opens the old `v1` parked values; nothing is encrypted with it any more. AES-GCM key encrypting parked refresh tokens at rest — **at least** 32 bytes, base64 or hex (more is fine: `openssl rand -base64 64` is condensed with HKDF; less is refused rather than stretched). Set it explicitly in production — on Dennis as the Swarm secret `magenticx_parked_token_key` via `PARKED_TOKEN_KEY_FILE` — so it rotates independently. When unset it is derived from `SESSION_TOKEN_SECRET` (HKDF, fixed info label), so local dev needs no extra variable. **Never falls back to plaintext:** with neither this nor `SESSION_TOKEN_SECRET` present, boot fails closed. Note the derived path ties the two together — rotating `SESSION_TOKEN_SECRET` signs every parked account out. |
+| `PARKED_TOKEN_KMS_KEY_ID` | — (needed to park) | Since plan 48 each parked refresh token is sealed under its own KMS data key generated with this key (`DenisBridgeKey` on Dennis; any value with `KMS_BACKEND=file` locally). Without it, or without a working `KMS_BACKEND`, parking fails closed. This v2 format is the only one: a stored value in the pre-plan-48 v1 format is dropped unread (that account signs in again). There is no app-held parked key (`PARKED_TOKEN_KEY` and its HKDF fallback are gone). |
 | `MAX_PARKED_ACCOUNTS` | `2` | Hard ceiling on accounts signed in **in total** (the active one plus the parked ones). A security bound, not a UI limit — each parked entry is a live bearer credential. Checked *before* authenticating on the add-account path; asking for one more surfaces the "log out of one to continue" dialog. |
 | `SESSION_DEVICE_COOKIE_NAME` | `__Host-mx_device` / `mx_device` | Cookie holding the opaque parked-session index id. Follows the same `__Host-` rule as the session cookies. |
 

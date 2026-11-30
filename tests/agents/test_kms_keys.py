@@ -4,9 +4,8 @@
   agent_runtime AES key (utf8), the launch key (hex) and the redaction key (hex);
 * the checkpointer: the key goes to ``EncryptedSerializer`` directly (never via
   ``os.environ``), and blobs written the old way still decrypt;
-* the launch token: signed only with the explicit key, the derived key still
-  verifies during the cut-over window;
-* the one-shot ``kms_wrap_existing`` on the file backend.
+* the launch token: one key signs and verifies — the explicit key when set
+  (a token signed by the derived key is then refused), else the derived key.
 """
 from __future__ import annotations
 
@@ -34,7 +33,6 @@ _ENV = (
     "LOG_REDACTION_SECRET_KMS_KEY_ID", "SESSION_TOKEN_SECRET", "SESSION_TOKEN_SECRET_FILE",
     "ASYNC_TASKS_LAUNCH_SECRET", "ASYNC_TASKS_LAUNCH_SECRET_FILE",
     "ASYNC_TASKS_LAUNCH_SECRET_WRAPPED", "ASYNC_TASKS_LAUNCH_SECRET_KMS_KEY_ID",
-    "ASYNC_TASKS_LAUNCH_ACCEPT_LEGACY",
 )
 
 
@@ -61,7 +59,6 @@ def env(agents_service, monkeypatch):
         bootstrap=importlib.import_module("harness.checkpointer.bootstrap"),
         cipher=importlib.import_module("harness.conversation_files.cipher"),
         token=importlib.import_module("harness.async_tasks.token"),
-        one_shot=importlib.import_module("core.security.kms_wrap_existing"),
     )
     get_key_provider.cache_clear()
 
@@ -117,12 +114,6 @@ def test_wrapped_launch_key_wins_as_hex(env, monkeypatch):
     monkeypatch.setenv("ASYNC_TASKS_LAUNCH_SECRET_KMS_KEY_ID", KEY_ID)
     cfg = env.settings_module.AsyncTasksSettings()
     assert cfg.launch_secret.get_secret_value() == raw.hex()
-    assert cfg.accept_legacy_launch_key is True
-
-
-def test_legacy_launch_window_can_be_closed(env, monkeypatch):
-    monkeypatch.setenv("ASYNC_TASKS_LAUNCH_ACCEPT_LEGACY", "false")
-    assert env.settings_module.AsyncTasksSettings().accept_legacy_launch_key is False
 
 
 def test_wrapped_key_without_a_provider_stops_boot(env, monkeypatch):
@@ -228,7 +219,7 @@ async def test_bootstrap_keeps_the_key_out_of_the_environment(env, monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Launch token: the cut-over window
+# Launch token: one key signs and verifies
 # ---------------------------------------------------------------------------
 def _mint(token, **overrides):
     claims = dict(
@@ -255,23 +246,17 @@ def test_without_an_explicit_key_the_derived_key_signs_and_verifies(env):
     assert env.token.verify_launch_token(token).user_id == "u1"
 
 
-def test_explicit_key_signs_and_the_legacy_key_verifies_in_the_window(env):
+def test_with_an_explicit_key_a_derived_key_token_is_refused(env):
     env.settings.async_tasks.launch_secret = SecretStr("")
-    legacy_token = _mint(env.token)
+    derived_token = _mint(env.token)
 
     env.settings.async_tasks.launch_secret = SecretStr(bytes(range(32)).hex())
-    env.settings.async_tasks.accept_legacy_launch_key = True
     new_token = _mint(env.token)
     body, signature = new_token.split(".")
-    assert signature != _derived_signature(env.settings, body)  # signed with the new key only
+    assert signature != _derived_signature(env.settings, body)  # signed with the explicit key
     assert env.token.verify_launch_token(new_token).user_id == "u1"
-    assert env.token.verify_launch_token(legacy_token).user_id == "u1"
-
-    # Window closed (R2): the legacy token is refused, the new one still works.
-    env.settings.async_tasks.accept_legacy_launch_key = False
     with pytest.raises(env.token.LaunchTokenError, match="bad signature"):
-        env.token.verify_launch_token(legacy_token)
-    assert env.token.verify_launch_token(new_token).user_id == "u1"
+        env.token.verify_launch_token(derived_token)
 
 
 def test_a_token_from_another_explicit_key_is_refused(env):
@@ -281,75 +266,3 @@ def test_a_token_from_another_explicit_key_is_refused(env):
     with pytest.raises(env.token.LaunchTokenError, match="bad signature"):
         env.token.verify_launch_token(foreign)
 
-
-# ---------------------------------------------------------------------------
-# The one-shot wrap (file backend)
-# ---------------------------------------------------------------------------
-def test_one_shot_wraps_the_plaintext_key(env, monkeypatch, tmp_path, capsys):
-    key_file = tmp_path / "agent_runtime_aes_key"
-    key_file.write_text(AES_KEY + "\n")
-    monkeypatch.setenv("LANGGRAPH_AES_KEY_FILE", str(key_file))
-    monkeypatch.setenv("LANGGRAPH_AES_KEY_KMS_KEY_ID", KEY_ID)
-    # A stale wrapped value is ignored: the one-shot reads the plaintext path.
-    monkeypatch.setenv("LANGGRAPH_AES_KEY_WRAPPED", "c3RhbGU=")
-
-    assert env.one_shot.main() == 0
-    out, err = capsys.readouterr()
-    assert err == ""
-    ciphertext = out.strip()
-    assert out == f"{ciphertext}\n" and AES_KEY not in out
-    base64.b64decode(ciphertext, validate=True)
-
-    # The output, used as LANGGRAPH_AES_KEY_WRAPPED, boots to the same key.
-    monkeypatch.delenv("LANGGRAPH_AES_KEY_FILE")
-    monkeypatch.setenv("LANGGRAPH_AES_KEY_WRAPPED", ciphertext)
-    assert env.settings_module.CheckpointerSettings().aes_key.get_secret_value() == AES_KEY
-
-
-@pytest.mark.parametrize(
-    ("key", "key_id", "expected"),
-    [
-        ("", KEY_ID, "No plaintext"),
-        ("short", KEY_ID, "16, 24, or 32"),
-        (AES_KEY, "", "KMS_KEY_ID"),
-    ],
-)
-def test_one_shot_errors_go_to_stderr(env, monkeypatch, capsys, key, key_id, expected):
-    if key:
-        monkeypatch.setenv("LANGGRAPH_AES_KEY", key)
-    if key_id:
-        monkeypatch.setenv("LANGGRAPH_AES_KEY_KMS_KEY_ID", key_id)
-    assert env.one_shot.main() == 1
-    out, err = capsys.readouterr()
-    assert out == ""
-    assert expected in err
-    assert AES_KEY not in err
-
-
-def test_one_shot_refuses_a_round_trip_mismatch(env, monkeypatch, capsys):
-    class _LyingProvider:
-        def encrypt(self, *, key_id, plaintext, purpose):
-            return "Y2lwaGVy"
-
-        def decrypt(self, *, key_id, ciphertext_b64, purpose):
-            return b"x" * 32
-
-    monkeypatch.setattr(env.one_shot, "get_key_provider", lambda: _LyingProvider())
-    monkeypatch.setenv("LANGGRAPH_AES_KEY", AES_KEY)
-    monkeypatch.setenv("LANGGRAPH_AES_KEY_KMS_KEY_ID", KEY_ID)
-    assert env.one_shot.main() == 1
-    out, err = capsys.readouterr()
-    assert out == "" and "did not decrypt back" in err
-
-
-def test_one_shot_reports_kms_refusal(env, monkeypatch, capsys):
-    class _RefusingProvider:
-        def encrypt(self, *, key_id, plaintext, purpose):
-            raise env.kms.KmsRefusedError("OCI KMS encrypt was refused with status 404 (NotAuthorizedOrNotFound).")
-
-    monkeypatch.setattr(env.one_shot, "get_key_provider", lambda: _RefusingProvider())
-    monkeypatch.setenv("LANGGRAPH_AES_KEY", AES_KEY)
-    monkeypatch.setenv("LANGGRAPH_AES_KEY_KMS_KEY_ID", KEY_ID)
-    assert env.one_shot.main() == 1
-    out, err = capsys.readouterr()
-    assert out == "" and "404" in err and AES_KEY not in err

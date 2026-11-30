@@ -238,8 +238,8 @@ flowchart TD
 
 | Key fact | Value / detail |
 | --- | --- |
-| Shared key | Since plan 48 R1: one fresh key, wrapped by the OCI KMS HSM key `DenisLogRedactionKey` (purpose `log_redaction_key`), as `LOG_REDACTION_SECRET_WRAPPED` in the compose env of all 3 services. Each unwraps it once at boot with its own OCI principal (Decrypt only, only from Dennis), so all three hash with the same key. Before R1: the `magenticx_log_redaction_secret` Swarm secret (`LOG_REDACTION_SECRET_FILE`), still mounted as a fallback until R2 |
-| Resolution | each `core/settings.py` `LoggingSettings.redaction_secret`: `LOG_REDACTION_SECRET_WRAPPED` (KMS unwrap; a failed unwrap **stops the boot**) → `LOG_REDACTION_SECRET_FILE` → env `LOG_REDACTION_SECRET` → a **random per-process key** (one-way; correlation disabled) |
+| Shared key | Since plan 48 R1: one fresh key, wrapped by the OCI KMS HSM key `DenisLogRedactionKey` (purpose `log_redaction_key`), as `LOG_REDACTION_SECRET_WRAPPED` in the compose env of all 3 services. Each unwraps it once at boot with its own OCI principal (Decrypt only, only from Dennis), so all three hash with the same key. Before R1: the `magenticx_log_redaction_secret` Swarm secret (`LOG_REDACTION_SECRET_FILE`), no longer mounted since R2 |
+| Resolution | each `core/settings.py` `LoggingSettings.redaction_secret`: `LOG_REDACTION_SECRET_WRAPPED` (KMS unwrap; a failed unwrap **stops the boot**) → `LOG_REDACTION_SECRET_FILE` → env `LOG_REDACTION_SECRET` → a **random per-process key** (one-way; correlation disabled). Dennis sets only the wrapped form; the file and env forms are for local dev |
 | Hashes reset at R1 | the KMS key is a new value, so `client_ip` hashes logged after R1 do not match those before it (accepted). The sandbox runner still hashes with its copy of the old secret, so its hashes no longer match mAgenticX's |
 | Local dev | set `LOG_REDACTION_SECRET` in `magenticx/.env` to make the `client_ip` hash correlate across the three local containers (optional) |
 | Content stance | LLM prompts/completions and retrieved documents are **never** logged — the drop set blocks the field names and the upstream services don't pass raw content as log fields |
@@ -285,9 +285,9 @@ The content drop-set was also expanded in all three services to cover LLM/RAG co
 | rag retrieval/SQL timing | [magenticx/rag_service/main.py](../../magenticx/rag_service/main.py) | `duration_ms` on retrieval + DuckDB events |
 | bridge secret resolution | [magenticx/dialogue_bridge/core/settings.py](../../magenticx/dialogue_bridge/core/settings.py) | `_load_redaction_secret` reads `LOG_REDACTION_SECRET_FILE` |
 | drop-set expansion | [magenticx/dialogue_bridge/core/logging/redaction.py](../../magenticx/dialogue_bridge/core/logging/redaction.py), [magenticx/agents/core/logging/redaction.py](../../magenticx/agents/core/logging/redaction.py) | content keys added |
-| compose wiring | [magenticx/docker-compose-denis.yaml](../../magenticx/docker-compose-denis.yaml) | `LOG_REDACTION_SECRET_FILE` env + `log_redaction_secret` secret on all 3 (since plan 48: `LOG_REDACTION_SECRET_WRAPPED`, which wins) |
+| compose wiring | [magenticx/docker-compose-denis.yaml](../../magenticx/docker-compose-denis.yaml) | `LOG_REDACTION_SECRET_FILE` env + `log_redaction_secret` secret on all 3 (since plan 48 only `LOG_REDACTION_SECRET_WRAPPED`; the file and secret were dropped in R2) |
 
-> **Operator step (historical):** create the Swarm secret `magenticx_log_redaction_secret` (32-byte hex) in Portainer **before** deploying this stack revision, exactly like the other `magenticx_*` secrets. Superseded by plan 48: the key is now KMS-wrapped in the compose, and R2 deletes this secret.
+> **Operator step (historical):** create the Swarm secret `magenticx_log_redaction_secret` (32-byte hex) in Portainer **before** deploying this stack revision, exactly like the other `magenticx_*` secrets. Superseded by plan 48: the key is now KMS-wrapped in the compose, and the secret was retired in R2.
 
 ---
 
@@ -470,7 +470,7 @@ Later, with Phase 3's OTel SDK: create the app's `TracerProvider` **before** `in
 | rag retrieval/SQL logging | [magenticx/rag_service/main.py](../../magenticx/rag_service/main.py) | `retrieval_*`, `sql_query_*`, `duration_ms` |
 | Redaction secret (all) | [magenticx/dialogue_bridge/core/settings.py](../../magenticx/dialogue_bridge/core/settings.py) | `LoggingSettings.redaction_secret` |
 | Redaction key unwrap (one copy per service) | [magenticx/dialogue_bridge/core/security/kms.py](../../magenticx/dialogue_bridge/core/security/kms.py), [agents](../../magenticx/agents/core/security/kms.py), [rag_service](../../magenticx/rag_service/core/security/kms.py) | `unwrap_secret("LOG_REDACTION_SECRET", purpose="log_redaction_key")` |
-| Deploy + secret wiring | [magenticx/docker-compose-denis.yaml](../../magenticx/docker-compose-denis.yaml) | `deploy.update_config`, `LOG_REDACTION_SECRET_WRAPPED` / `_KMS_KEY_ID`, `log_redaction_secret` (until R2) |
+| Deploy + secret wiring | [magenticx/docker-compose-denis.yaml](../../magenticx/docker-compose-denis.yaml) | `deploy.update_config`, `LOG_REDACTION_SECRET_WRAPPED` / `_KMS_KEY_ID` |
 | Monitoring project | [monitoring](https://github.com/konstantinosmpouros/monitoring) | layout, local run, Dennis release flow, adding an app |
 | Monitoring stack (Denis) | [monitoring/docker-compose-denis.yml](https://github.com/konstantinosmpouros/monitoring/blob/main/docker-compose-denis.yml) | Grafana, Prometheus, Loki, Alloy, cAdvisor, node-exporter, Alertmanager |
 | mAgenticX dashboards | [monitoring/grafana/dashboards/magenticx/](https://github.com/konstantinosmpouros/monitoring/tree/main/grafana/dashboards/magenticx) | the **magenticX** folder |

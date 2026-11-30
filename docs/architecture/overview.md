@@ -391,12 +391,12 @@ Only `agentic_ui` (port 8050) is bound to the host. All other services are inter
 | `ANTHROPIC_API_KEY` | agents | Claude model access (optional) |
 | `DATABASE_URL` | dialogue_bridge | async PostgreSQL connection string |
 | `DATABASE_POOL_SIZE` | dialogue_bridge | SQLAlchemy pool size |
-| `SESSION_TOKEN_SECRET` | dialogue_bridge | General-purpose HMAC key (e.g. DOCX-preview tokens); not used for auth sessions |
+| `SESSION_TOKEN_SECRET` | dialogue_bridge | General-purpose HMAC key (e.g. DOCX-preview tokens); not used for auth sessions. On Dennis it comes from `SESSION_TOKEN_SECRET_WRAPPED` (plan 48) |
 | `JWT_ACCESS_TTL_SECONDS` | dialogue_bridge | Access JWT lifetime (default 28800 / 8 h) |
 | `JWT_REFRESH_IDLE_TTL_SECONDS` / `JWT_REFRESH_ABSOLUTE_TTL_SECONDS` | dialogue_bridge | Refresh JWT idle and absolute lifetimes (defaults 1036800 / 12 d and 1728000 / 20 d) |
 | `TRUSTED_PROXY_SECRET` | agentic_ui (nginx), dialogue_bridge | Edge-proxy marker: the bridge trusts the forwarded client IP; authorizes nothing |
 | `INTERNAL_SERVICE_SECRET` | dialogue_bridge, agents, rag_service (+ sandbox runner) | Service-to-service authentication; must differ from `TRUSTED_PROXY_SECRET` |
-| `LOG_REDACTION_SECRET_FILE` / `LOG_REDACTION_SECRET` | dialogue_bridge, agents, rag_service | Shared HMAC key for hashing `client_ip` in logs. On Dennis since plan 48: `LOG_REDACTION_SECRET_WRAPPED` (KMS ciphertext, unwrapped at boot) wins over the Swarm `magenticx_log_redaction_secret` (removed in R2). Same key across services so hashes correlate; falls back to a random per-process key if nothing is set (correlation disabled). See [observability](../development/observability.md). |
+| `LOG_REDACTION_SECRET_WRAPPED` / `LOG_REDACTION_SECRET_FILE` / `LOG_REDACTION_SECRET` | dialogue_bridge, agents, rag_service | Shared HMAC key for hashing `client_ip` in logs. On Dennis only `LOG_REDACTION_SECRET_WRAPPED` (KMS ciphertext, unwrapped at boot, plan 48); the file and plain forms are for local dev. Same key across services so hashes correlate; falls back to a random per-process key if nothing is set (correlation disabled). See [observability](../development/observability.md). |
 | `LOG_LEVEL` / `LOG_FORMAT` | all Python services | Log verbosity (default `INFO`) and output mode (`json` in prod, `console` in dev) |
 | `REQUIRE_TLS` | agents, rag_service, dialogue_bridge, chat_postgres, agentic_ui | TLS-entrypoint gate; defaults to `true` (fail closed — refuse to start in plaintext if certs are missing/unreadable). Set `false` only as an emergency escape hatch. Not used in local dev (the TLS entrypoints are a prod-only override). |
 | `REQUIRE_MTLS` | agents, rag_service, dialogue_bridge | Mutual-TLS gate on the HTTP service hops; defaults to `true` (uvicorn requires a CA-signed client cert). Set `false` as the emergency escape hatch / zero-downtime rollout lever. Prod-only (TLS entrypoints don't run in local dev). |
@@ -431,7 +431,7 @@ Only `agentic_ui` (port 8050) is bound to the host. All other services are inter
 | `AGENT_RUNTIME_DATABASE_PASSWORD_FILE` | agents | File-mounted Postgres password (Swarm `postgres_password` secret) injected into `AGENT_RUNTIME_DATABASE_URL` at settings load; unset in local dev |
 | `AGENT_RUNTIME_SETUP_ON_STARTUP` | agents | Run the checkpointer `.setup()` (table create/migrate) at startup; defaults `true` |
 | `LANGGRAPH_STRICT_MSGPACK` | agents | Strict msgpack (de)serialization for checkpoint payloads; defaults `true` |
-| `LANGGRAPH_AES_KEY_WRAPPED` / `LANGGRAPH_AES_KEY_FILE` | agents | The AES key enabling at-rest `EncryptedSerializer` for checkpoints (and conversation files, sources, scratch rows): the KMS-wrapped value (plan 48, unwrapped at boot) wins over the file-mounted Swarm `agent_runtime_aes_key` secret (removed in R2). Passed to the serializer directly, never put in the environment; empty/unset disables encryption (local dev) |
+| `LANGGRAPH_AES_KEY_WRAPPED` / `LANGGRAPH_AES_KEY_FILE` | agents | The AES key enabling at-rest `EncryptedSerializer` for checkpoints (and conversation files, sources, scratch rows): on Dennis only the KMS-wrapped value (plan 48, unwrapped at boot; the same key the retired `agent_runtime_aes_key` secret held); `LANGGRAPH_AES_KEY_FILE` / `LANGGRAPH_AES_KEY` are for local dev. Passed to the serializer directly, never put in the environment; empty/unset disables encryption (local dev) |
 | `AGENTS_SERVICE_URL` | dialogue_bridge | Agents runtime base URL |
 | `DISABLED_AGENT_SLUGS` | agents | Comma-separated slugs to skip at startup |
 | `REALTIME_SUPPORTED_VOICES` | agents | Comma-separated allowed realtime voices (defaults to the OpenAI set) |

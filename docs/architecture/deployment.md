@@ -175,21 +175,16 @@ Labels can differ slightly between Portainer versions. If GitOps updates offers 
 
 ## One-time: encryption keys in OCI KMS (plan 48)
 
-Plan 48 moves every encryption and MAC key into OCI KMS ([secrets.md § Encryption keys in OCI KMS](secrets.md#encryption-keys-in-oci-kms-plan-48)). It ships in two releases with a manual wrap between them, so no data is re-encrypted and nobody is signed out. Done once; after step 6 this section is history.
+Plan 48 moved every encryption and MAC key into OCI KMS ([secrets.md § Encryption keys in OCI KMS](secrets.md#encryption-keys-in-oci-kms-plan-48)). It shipped in two releases with a one-time wrap between them, so no data was re-encrypted and nobody was signed out.
 
-**Already done (K0, 2026-12-01):** the four KMS keys, the principals `DenisAgentsKeyUser` and `DenisRagKeyUser`, the policies `DenisBridgeKeysPolicy` / `DenisAgentsKeysPolicy` / `DenisRagKeysPolicy`, the Swarm secrets `magenticx_agents_oci_key` and `magenticx_rag_oci_key` (the stack deploy fails without them), and the three fresh wrapped keys in `docker-compose-denis.yaml`.
+| Step | What | State |
+| --- | --- | --- |
+| K0 | The four KMS keys, principals `DenisAgentsKeyUser` / `DenisRagKeyUser`, the three `Denis*KeysPolicy` policies, the Swarm secrets `magenticx_agents_oci_key` / `magenticx_rag_oci_key`, the three fresh wrapped keys | Done 2026-12-01 |
+| **R1** | `dialogue_bridge` v2.20.28, `agents` v1.23.32, `rag_service` v1.4.5: session HMAC, log-redaction and async-launch keys unwrapped at boot; parked tokens become per-token KMS envelopes | Done 2026-12-01 |
+| Wrap | The existing agent_runtime AES key wrapped under `DenisAgentRuntimeKey` on Dennis, under a temporary `KEY_ENCRYPT` policy deleted right after; the result is `LANGGRAPH_AES_KEY_WRAPPED` (the same value, so old conversations still open) | Done 2026-12-01 |
+| **R2** | `dialogue_bridge` v2.20.29, `agents` v1.23.33, `rag_service` v1.4.6: the compose no longer mounts the four plaintext key secrets; the one-shot wrap command, the parked v1 read and HKDF fallback, and the old launch-key verify are deleted | Done 2026-12-01 |
 
-| # | Step | Who / where | What | Done when |
-| --- | --- | --- | --- | --- |
-| 1 | **R1** | User pushes | `dialogue_bridge` v2.20.28, `agents` v1.23.32, `rag_service` v1.4.5 **together** (the log-redaction key must switch in all three at once). The services unwrap the session HMAC, log-redaction and async-launch keys at boot; parked tokens become per-token KMS envelopes. The agent_runtime AES key is still the plaintext Swarm secret. | CD green; `/api/health` OK; on Dennis: sign-in, account switch, DOCX preview, data export, an async sub-agent and a chat run all work |
-| 2 | Temporary policy | User, OCI console → Identity → Policies (root compartment) | A policy with one statement: `Allow group DenisAgentsKeyUsers to use keys in tenancy where all {target.key.id = '<DenisAgentRuntimeKey OCID>', request.permission = 'KEY_ENCRYPT', request.networkSource.name = 'DenisEgress'}` | It exists |
-| 3 | Wrap | User, Portainer → Containers → the `magenticx_agents` task → **Console** | `python -m core.security.kms_wrap_existing`. It reads the current key from `/run/secrets/agent_runtime_aes_key`, encrypts it under `DenisAgentRuntimeKey` (purpose `agent_runtime_aes_key`), decrypts the result again and compares, then prints **only the ciphertext** (exit 0). Any error goes to stderr with exit 1 and prints no key. | One line of base64 printed |
-| 4 | Compose | User commits + pushes | Under `agents`, next to `LANGGRAPH_AES_KEY_KMS_KEY_ID`: `- LANGGRAPH_AES_KEY_WRAPPED=<the printed ciphertext>`. No tag bump needed: the changed compose file is enough to make CD redeploy. | `agents` healthy; logs show `kms_secret_unwrapped` for `LANGGRAPH_AES_KEY`; **old conversations still open** (same key value) |
-| 5 | Delete the temporary policy | User, OCI console | Delete the policy from step 2 (it can go as soon as step 3 printed the ciphertext). | A read-only check shows `DenisAgentsKeyUsers` with `KEY_DECRYPT` only |
-| 6 | **R2** | Code + user pushes, **at least 2 h after R1** (the launch-token TTL) | Patch bumps that drop the old paths: the compose mounts only wrapped keys, production refuses plaintext key files, and the one-shot, the parked v1 read, the old launch-key verify (`ASYNC_TASKS_LAUNCH_ACCEPT_LEGACY`) and the parked HKDF fallback are deleted. A v1 parked token still left means "sign in again". | CD green; old conversations open on Dennis |
-| 7 | Delete the old secrets | User, Portainer → Secrets, **after R2 is deployed** | `magenticx_agent_runtime_aes_key`, `magenticx_parked_token_key`, `magenticx_session_token_secret`, `magenticx_log_redaction_secret` | Gone; the stack still redeploys |
-
-**Order matters.** Deleting a Swarm secret while the running compose still references it makes the next stack deploy fail. Pushing R2 before step 4 would leave `agents` without its AES key and every stored conversation unreadable — R2 refuses the plaintext file in production, so check `LANGGRAPH_AES_KEY_WRAPPED` is in the compose first.
+**Remaining operator step:** once R2 is deployed (CD green, old conversations open on Dennis), Portainer → **Secrets** → delete `magenticx_agent_runtime_aes_key`, `magenticx_parked_token_key`, `magenticx_session_token_secret` and `magenticx_log_redaction_secret`. Not before: deleting a Swarm secret the running compose still references makes the next stack deploy fail. `tests/dialogue_bridge/core/test_kms_compose.py` fails if any of the four, or its `*_FILE` env var, comes back into the Dennis compose.
 
 ---
 
@@ -224,5 +219,4 @@ Plan 48 moves every encryption and MAC key into OCI KMS ([secrets.md § Encrypti
 | Bridge version on `/health` | [magenticx/dialogue_bridge/main.py](../../magenticx/dialogue_bridge/main.py) | `health()` |
 | UI version file | [magenticx/agentic_ui/Dockerfile](../../magenticx/agentic_ui/Dockerfile) | `/usr/share/nginx/html/version.txt` |
 | Deployment credentials | [docs/architecture/secrets.md](secrets.md) | § Deployment credentials |
-| One-time wrap (plan 48, deleted in R2) | [magenticx/agents/core/security/kms_wrap_existing.py](../../magenticx/agents/core/security/kms_wrap_existing.py) | `wrap_existing_key`, the stdout/exit-code contract |
 | KMS wiring per service | [magenticx/docker-compose-denis.yaml](../../magenticx/docker-compose-denis.yaml) | `KMS_BACKEND`, `OCI_*`, `*_KMS_KEY_ID`, `*_WRAPPED`, `agents_oci_key` / `rag_oci_key` |

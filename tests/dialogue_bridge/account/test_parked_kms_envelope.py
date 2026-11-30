@@ -1,4 +1,4 @@
-"""Parked tokens under per-token KMS envelopes (plan 48, v2) with the v1 dual-read.
+"""Parked tokens under per-token KMS envelopes (plan 48, v2); older formats are dropped.
 
 Each parked refresh token is sealed under its own KMS-generated data key; only
 the wrapped key is stored. These run on the real file backend (same AAD and
@@ -67,19 +67,7 @@ def store(monkeypatch, provider, redis) -> ParkedSessionStore:
     monkeypatch.setattr(parked_mod, "create_redis_client", lambda: redis)
     monkeypatch.setattr(settings.session, "multi_account_enabled", True)
     monkeypatch.setattr(settings.session, "max_parked_accounts", 3)
-    # A v1 key, so the dual-read path runs for real.
-    key = base64.b64encode(os.urandom(32)).decode("ascii")
-    monkeypatch.setattr(settings.session, "parked_token_key", type(settings.session.parked_token_key)(key))
     return ParkedSessionStore()
-
-
-def _seal_v1(device_id: str, user_id: str, token: str) -> str:
-    """A value in the pre-plan-48 v1 format, as older bridges wrote it."""
-    nonce = os.urandom(12)
-    sealed = AESGCM(parked_mod._load_key()).encrypt(
-        nonce, token.encode("utf-8"), parked_mod._aad(device_id, user_id)
-    )
-    return base64.b64encode(nonce + sealed).decode("ascii")
 
 
 async def test_park_stores_a_v2_envelope_and_take_opens_it(store, provider, redis):
@@ -117,32 +105,52 @@ async def test_kms_never_sees_device_or_user(store, provider):
         assert "user-a" not in flat
 
 
-async def test_a_v1_value_still_opens_and_is_consumed(store, redis):
-    """Dual-read until R2: a token parked by the previous release still switches."""
-    await redis.hset(_HASH, "user-a", _seal_v1("device-1", "user-a", "old-refresh"))
+class _RecordingLogger:
+    """Captures the parked module's log calls (event name + fields)."""
 
-    assert await store.take("device-1", "user-a") == "old-refresh"
+    def __init__(self) -> None:
+        self.events: list[tuple[str, dict]] = []
+
+    def _record(self, event: str, _message: str, **fields) -> None:
+        self.events.append((event, fields))
+
+    warning = error = info = _record
+
+
+def _legacy_v1_value() -> str:
+    """A value in the retired v1 shape: ``base64(nonce || ciphertext+tag)``."""
+    nonce = os.urandom(12)
+    sealed = AESGCM(os.urandom(32)).encrypt(nonce, b"old-refresh", b"device-1:user-a")
+    return base64.b64encode(nonce + sealed).decode("ascii")
+
+
+@pytest.mark.parametrize("value", [_legacy_v1_value(), "not-base64-at-all", "V2:a:b:c"], ids=["v1", "garbage", "case"])
+async def test_a_non_v2_value_is_dropped_unread(store, provider, redis, monkeypatch, value):
+    """The v1 key is gone (plan 48 R2): any other format is deleted, never
+    decrypted, never handed back, and the log names the event without the value."""
+    recorder = _RecordingLogger()
+    monkeypatch.setattr(parked_mod, "logger", recorder)
+    await redis.hset(_HASH, "user-a", value)
+
+    with pytest.raises(ParkedSessionError):
+        await store.take("device-1", "user-a")
+
     assert await redis.hget(_HASH, "user-a") is None
+    assert provider.calls == []  # KMS never asked to open it
+    assert [event for event, _ in recorder.events] == ["parked_legacy_value_dropped"]
+    assert value not in repr(recorder.events)
 
 
-async def test_reparking_after_a_v1_read_writes_v2(store, redis):
-    """The switch that follows a v1 read parks the outgoing session as v2."""
-    await redis.hset(_HASH, "user-a", _seal_v1("device-1", "user-a", "old-refresh"))
-    await store.take("device-1", "user-a")
+async def test_parking_after_a_dropped_value_writes_v2(store, redis):
+    """Signing back in to that account parks it again in the current format."""
+    await redis.hset(_HASH, "user-a", _legacy_v1_value())
+    with pytest.raises(ParkedSessionError):
+        await store.take("device-1", "user-a")
 
     await store.park("device-1", "user-a", "rotated-refresh", 60)
 
     assert (await redis.hget(_HASH, "user-a")).startswith("v2:")
     assert await store.take("device-1", "user-a") == "rotated-refresh"
-
-
-async def test_a_v1_value_under_another_key_is_discarded(store, redis):
-    other = base64.b64encode(os.urandom(12 + 40)).decode("ascii")
-    await redis.hset(_HASH, "user-a", other)
-
-    with pytest.raises(ParkedSessionError):
-        await store.take("device-1", "user-a")
-    assert await redis.hget(_HASH, "user-a") is None
 
 
 def _tamper_part(value: str, index: int) -> str:

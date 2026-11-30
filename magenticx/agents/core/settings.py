@@ -897,10 +897,6 @@ class AsyncTasksSettings(BaseSettings):
     # derived from INTERNAL_SERVICE_SECRET with a domain label (stable across
     # replicas, never the raw secret).
     launch_secret: SecretStr = Field(default_factory=lambda: SecretStr(""))
-    # While true, a token signed with the derived key still verifies after an
-    # explicit launch secret is set — one token TTL of overlap at the cut-over,
-    # so tasks launched before the release keep working. Plan 48 R2 removes it.
-    accept_legacy_launch_key: bool = Field(True, validation_alias="ASYNC_TASKS_LAUNCH_ACCEPT_LEGACY")
     # The Agent Protocol base URL the middleware is given. Requests never leave
     # the process (an in-process ASGI transport serves them), so this is only a
     # name; it is what makes deepagents treat the sub-agent as remote (no

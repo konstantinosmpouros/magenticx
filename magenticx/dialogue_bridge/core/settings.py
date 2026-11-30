@@ -145,13 +145,6 @@ class SessionSettings(BaseSettings):
     # the product allows. Two covers the common personal + work case; asking for a
     # third surfaces the "log out of one to continue" dialog.
     max_parked_accounts: int = Field(2, ge=1, le=10, validation_alias="MAX_PARKED_ACCOUNTS")
-    # AES-GCM key (32 bytes, base64 or hex) encrypting parked refresh tokens at
-    # rest. Redis otherwise holds usable credentials; with this, a Redis-only
-    # compromise is not enough. Supply it explicitly in production (a Swarm secret
-    # via PARKED_TOKEN_KEY_FILE) so it is rotatable independently; when absent it
-    # is derived from SESSION_TOKEN_SECRET, which keeps local dev free of an extra
-    # ops step without ever falling back to plaintext.
-    parked_token_key: SecretStr = Field(default_factory=lambda: SecretStr(""))
 
     # General-purpose HMAC secret (used e.g. for short-lived DOCX-preview tokens);
     # no longer used for auth sessions, which are now stateless KMS-signed JWTs.
@@ -159,7 +152,7 @@ class SessionSettings(BaseSettings):
 
     # KMS key that wraps each parked token's data key (plan 48). Parking a
     # session needs it and a configured KMS_BACKEND; without them parking fails
-    # closed. Reading still opens v1 tokens with parked_token_key until R2.
+    # closed: no token is ever stored in plaintext or under a local key.
     parked_token_kms_key_id: str = Field("", validation_alias="PARKED_TOKEN_KMS_KEY_ID")
 
     @field_validator("token_secret", mode="before")
@@ -170,21 +163,11 @@ class SessionSettings(BaseSettings):
         if isinstance(value, str) and value:
             return value
         # A KMS-wrapped key (SESSION_TOKEN_SECRET_WRAPPED, plan 48) wins over the
-        # plaintext file/env form, which R1 still accepts.
+        # plaintext file/env form (local dev; Dennis sets only the wrapped form).
         unwrapped = kms.unwrap_secret("SESSION_TOKEN_SECRET", purpose="session_hmac_key", encoding="hex")
         if unwrapped:
             return unwrapped
         resolved = _resolve_file_backed_secret("SESSION_TOKEN_SECRET")
-        return resolved if resolved else ""
-
-    @field_validator("parked_token_key", mode="before")
-    @classmethod
-    def _load_parked_token_key(cls, value: object) -> object:
-        if isinstance(value, SecretStr) and value.get_secret_value():
-            return value
-        if isinstance(value, str) and value:
-            return value
-        resolved = _resolve_file_backed_secret("PARKED_TOKEN_KEY")
         return resolved if resolved else ""
 
     @model_validator(mode="after")
@@ -200,18 +183,6 @@ class SessionSettings(BaseSettings):
         for field_name, default in defaults.items():
             if getattr(self, field_name) is None:
                 object.__setattr__(self, field_name, default)
-        # Fail closed rather than parking credentials in plaintext: with the
-        # feature on there must be *something* to derive an at-rest key from.
-        if (
-            self.multi_account_enabled
-            and not self.parked_token_key.get_secret_value()
-            and not self.token_secret.get_secret_value()
-        ):
-            raise ValueError(
-                "MULTI_ACCOUNT_ENABLED is true but neither PARKED_TOKEN_KEY nor "
-                "SESSION_TOKEN_SECRET is set. Parked refresh tokens must be encrypted "
-                "at rest; refusing to start."
-            )
         return self
 
 
@@ -1478,7 +1449,7 @@ class LoggingSettings(BaseSettings):
         if isinstance(value, str) and value:
             return value
         # A KMS-wrapped key (LOG_REDACTION_SECRET_WRAPPED, plan 48) wins over the
-        # plaintext file/env form, which R1 still accepts.
+        # plaintext file/env form (local dev; Dennis sets only the wrapped form).
         unwrapped = kms.unwrap_secret("LOG_REDACTION_SECRET", purpose="log_redaction_key", encoding="hex")
         if unwrapped:
             return unwrapped

@@ -18,7 +18,7 @@ COMPOSE = REPO_ROOT / "magenticx" / "docker-compose-denis.yaml"
 # Which principal's API key each service may hold, and the wrapped values it reads.
 SERVICES = {
     "dialogue_bridge": ("oci_signer_key", ("SESSION_TOKEN_SECRET", "LOG_REDACTION_SECRET")),
-    "agents": ("agents_oci_key", ("ASYNC_TASKS_LAUNCH_SECRET", "LOG_REDACTION_SECRET")),
+    "agents": ("agents_oci_key", ("ASYNC_TASKS_LAUNCH_SECRET", "LOG_REDACTION_SECRET", "LANGGRAPH_AES_KEY")),
     "rag_service": ("rag_oci_key", ("LOG_REDACTION_SECRET",)),
 }
 ALL_OCI_KEYS = {"oci_signer_key", "agents_oci_key", "rag_oci_key"}
@@ -57,6 +57,26 @@ def test_each_service_mounts_only_its_own_principal_key(service):
     assert f"      - {own}\n" in secrets_list + "\n"
     for other in ALL_OCI_KEYS - {own}:
         assert f"      - {other}\n" not in secrets_list + "\n"
+
+
+RETIRED_SECRETS = ("session_token_secret", "parked_token_key", "agent_runtime_aes_key", "log_redaction_secret")
+RETIRED_ENV = ("SESSION_TOKEN_SECRET_FILE", "PARKED_TOKEN_KEY", "LANGGRAPH_AES_KEY_FILE", "LOG_REDACTION_SECRET_FILE")
+
+
+@pytest.mark.parametrize("name", RETIRED_SECRETS)
+def test_no_service_mounts_a_retired_plaintext_key(name):
+    # Release R2: these keys exist only as KMS ciphertext now. Mounting the old
+    # Swarm secret again would bring a plaintext copy back onto Dennis, and the
+    # deploy would fail once the secret is deleted from Portainer.
+    text = COMPOSE.read_text(encoding="utf-8")
+    assert f"      - {name}\n" not in text
+    assert f"name: magenticx_{name}\n" not in text
+
+
+@pytest.mark.parametrize("env", RETIRED_ENV)
+def test_no_service_reads_a_retired_plaintext_key(env):
+    text = COMPOSE.read_text(encoding="utf-8")
+    assert f"- {env}" not in text
 
 
 def test_the_parked_tokens_use_the_bridge_key():
