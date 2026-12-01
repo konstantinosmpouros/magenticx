@@ -1,7 +1,7 @@
 """Request/response schemas for the agents service.
 
 One module per concept/router — agent_protocol, async_tasks, inference, embeddings, generation, voice,
-catalog, commands, skills, user_agents, memories, agent_tools, conversation_files, documents, document_comments, document_suggestions, conversation_sources, workflows. Re-exported so callers
+catalog, commands, mcp_access, skills, user_agents, memories, agent_tools, conversation_files, documents, document_comments, document_suggestions, conversation_sources, workflows. Re-exported so callers
 keep the stable ``from schema import ...`` import surface regardless of which
 module a DTO lives in.
 """
@@ -80,6 +80,7 @@ from schema.inference import (
     UndoCompactionRequest,
     UndoCompactionResponse,
 )
+from schema.mcp_access import CredentialsResponse, McpAccessBundle, McpServerAccess
 from schema.memories import MemoryDetail, MemoryEntry
 from schema.skills import (
     CatalogueSearchPage,
@@ -151,6 +152,9 @@ __all__ = [
     "AgentIssue",
     "AgentModelOption",
     "BuiltinToolInfo",
+    "CredentialsResponse",
+    "McpAccessBundle",
+    "McpServerAccess",
     "McpServer",
     "McpServersResponse",
     "McpServerTool",

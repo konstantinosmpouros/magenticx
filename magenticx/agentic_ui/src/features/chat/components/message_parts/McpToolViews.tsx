@@ -1,6 +1,6 @@
 /**
- * Results of MCP tool steps (Tavily, arXiv, and any future server), each in
- * the form its content takes: web results as cards, a paper as
+ * Results of MCP tool steps (Tavily, and any server a user adds), each in the
+ * form its content takes: web results as cards, an extracted page as
  * Markdown, a crawl as a list of pages.
  *
  * MCP output is **untrusted** — it is text from the open web or a third-party
@@ -11,10 +11,9 @@
  * recognise falls back to a readable key/value tree, never a JSON blob.
  *
  * MCP steps show no arguments pane: the title and meta already carry what
- * matters (query, URL, paper id). A failed call still shows them, through the
+ * matters (query, URL). A failed call still shows them, through the
  * generic view, so debugging never loses information.
  */
-import { CheckCircle2, ExternalLink, Loader2, TriangleAlert } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { ReactNode } from "react";
@@ -24,11 +23,7 @@ import { plainSnippet } from "@/shared/lib/citations";
 import { cn } from "@/shared/lib/utils";
 import type { TimelineToolExecution } from "@/shared/lib/types";
 import {
-  authorLine,
-  parseDownload,
   parseJson,
-  parsePaperContent,
-  parsePapers,
   parseTavilyPages,
   parseTavilyResults,
   safeHttpUrl,
@@ -39,15 +34,8 @@ const PANE = cn("min-w-0 rounded-md bg-muted/50 text-foreground text-xs", PAYLOA
 const COMPACT_MARKDOWN =
   "prose prose-sm max-w-none dark:prose-invert text-xs [&_h1]:text-sm [&_h2]:text-sm [&_h3]:text-xs [&_h4]:text-xs [&_:is(h1,h2,h3,h4)]:font-semibold [&_:is(h1,h2,h3,h4)]:mb-1 [&_:is(h1,h2,h3,h4)]:mt-2";
 
-const Note = ({ children, tone = "muted" }: { children: ReactNode; tone?: "muted" | "warn" }) => (
-  <p
-    className={cn(
-      "whitespace-pre-wrap break-words text-xs",
-      tone === "warn" ? "text-amber-600 dark:text-amber-500" : "text-muted-foreground italic",
-    )}
-  >
-    {children}
-  </p>
+const Note = ({ children }: { children: ReactNode }) => (
+  <p className="whitespace-pre-wrap break-words text-xs text-muted-foreground italic">{children}</p>
 );
 
 const TruncatedNote = ({ show }: { show?: boolean }) =>
@@ -68,7 +56,7 @@ const SafeLink = ({ href, children, className }: { href: string | null; children
     <span className={className}>{children}</span>
   );
 
-/** Markdown from the web or a paper: no raw HTML, no images, safe links. */
+/** Markdown from the web: no raw HTML, no images, safe links. */
 export const UntrustedMarkdown = ({ content }: { content: string }) => (
   <div className={COMPACT_MARKDOWN}>
     <ReactMarkdown
@@ -120,14 +108,6 @@ const JsonTree = ({ value, depth = 0 }: { value: unknown; depth?: number }) => {
       ))}
     </dl>
   );
-};
-
-/** A JSON result's `message`, for a non-success status. */
-const extractMessage = (result: string | undefined): string | null => {
-  const json = parseJson(result);
-  return json && typeof json === "object" && typeof (json as Record<string, unknown>).message === "string"
-    ? ((json as Record<string, unknown>).message as string)
-    : null;
 };
 
 // ---------------------------------------------------------------------------
@@ -217,82 +197,6 @@ export const McpResultView = ({ tool }: { tool: TimelineToolExecution }) => {
               </li>
             ))}
           </ul>
-          <TruncatedNote show={tool.resultTruncated} />
-        </div>
-      );
-    }
-
-    case "search_papers":
-    case "list_papers": {
-      const papers = parsePapers(result);
-      if (!papers) break;
-      if (!papers.length) return <Note>No papers found.</Note>;
-      return (
-        <div className="space-y-1.5">
-          <ul className={cn(PANE, "space-y-3 p-3")}>
-            {papers.map((paper, index) => (
-              <li key={`${paper.id ?? paper.title}-${index}`} className="min-w-0 space-y-0.5">
-                <SafeLink href={paper.url} className="font-medium">
-                  {paper.title || paper.id || "Untitled paper"}
-                </SafeLink>
-                <p className="text-muted-foreground">
-                  {[authorLine(paper.authors), paper.published].filter(Boolean).join(" · ")}
-                </p>
-                {paper.categories.length ? (
-                  <p className="flex flex-wrap gap-1">
-                    {paper.categories.map((category) => (
-                      <span key={category} className="rounded bg-background/60 px-1.5 py-0.5 font-mono">
-                        {category}
-                      </span>
-                    ))}
-                  </p>
-                ) : null}
-                {paper.abstract ? <p className="line-clamp-3 break-words">{paper.abstract}</p> : null}
-              </li>
-            ))}
-          </ul>
-          <TruncatedNote show={tool.resultTruncated} />
-        </div>
-      );
-    }
-
-    case "download_paper": {
-      const download = parseDownload(result);
-      if (!download) break;
-      const ok = download.status === "success";
-      const pending = download.status === "converting" || download.status === "downloading";
-      const Icon = ok ? CheckCircle2 : pending ? Loader2 : TriangleAlert;
-      return (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-          <span
-            className={cn(
-              "flex items-center gap-1.5",
-              ok ? "text-success" : pending ? "text-muted-foreground" : "text-amber-600 dark:text-amber-500",
-            )}
-          >
-            <Icon className="size-3.5 shrink-0" aria-hidden />
-            {download.message || download.status}
-          </span>
-          {download.pdf ? (
-            <SafeLink href={download.pdf} className="flex items-center gap-1">
-              PDF <ExternalLink className="size-3" aria-hidden />
-            </SafeLink>
-          ) : null}
-        </div>
-      );
-    }
-
-    case "read_paper": {
-      const paper = parsePaperContent(result);
-      if (!paper) break;
-      if (paper.status !== "success" || !paper.content) {
-        return <Note tone="warn">{extractMessage(result) ?? `Status: ${paper.status}`}</Note>;
-      }
-      return (
-        <div className="space-y-1.5">
-          <div className={cn(PANE, "p-3")}>
-            <UntrustedMarkdown content={paper.content} />
-          </div>
           <TruncatedNote show={tool.resultTruncated} />
         </div>
       );

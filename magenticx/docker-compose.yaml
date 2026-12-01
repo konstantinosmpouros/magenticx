@@ -66,12 +66,16 @@ services:
       # Reverse hop for the memory-search tool (agent → bridge). HTTP in local
       # dev (the bridge serves plaintext here); prod uses https (see denis compose).
       - DIALOGUE_BRIDGE_URL=http://dialogue_bridge:8002
-      # Sibling projects in the workspace, each started on its own (../../mcp_gateway,
-      # ../../sandbox). Unset (the default), mAgenticX boots without them: no MCP
-      # tools, no `execute`. Set them in .env when the siblings run:
-      #   MCP_GATEWAY_URL=http://mcp_gateway:8005/sse
+      # MCP (plan 46): every MCP session goes out through the mcp_gateway egress
+      # proxy below, and nothing else (an empty value would turn MCP off).
+      # Tavily is its official remote server with the platform key from .env
+      # (no key = no Tavily tools).
+      - MCP_GATEWAY_URL=http://mcp_gateway:4750
+      - TAVILY_MCP_URL=https://mcp.tavily.com/mcp/
+      - TAVILY_API_KEY=${TAVILY_API_KEY:-}
+      # The ../../sandbox sibling, started on its own. Unset (the default),
+      # mAgenticX boots without it: no `execute`. Set it in .env when it runs:
       #   SANDBOX_RUNNER_URL=http://sandbox_runner:8090
-      - MCP_GATEWAY_URL=${MCP_GATEWAY_URL:-}
       - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET}
       - LOG_FORMAT=${LOG_FORMAT:-console}   # json for ../../monitoring's log panels
       # Durable LangGraph checkpointer — separate DB on the same Postgres
@@ -121,6 +125,27 @@ services:
       - mcp_net
       - sandbox_net
       - langfuse
+
+
+  # The one door out for MCP traffic (plan 46): an egress proxy (Stripe
+  # Smokescreen), not an MCP server. Public internet only — see
+  # mcp_gateway/Dockerfile. No container_name: the retired ../../mcp_gateway
+  # sibling's container is also called `mcp_gateway`, and the two must not
+  # clash while it is being stopped; the service name is the DNS name.
+  mcp_gateway: # 4750
+    image: mcp_gateway
+    build:
+      context: ./mcp_gateway
+      dockerfile: Dockerfile
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    networks:
+      - mcp_net
+      - mcp_egress_net
 
 
   chat_postgres: # 5432
@@ -208,10 +233,16 @@ services:
       - KMS_BACKEND=${KMS_BACKEND:-file}
       - KMS_DEV_KEY=${KMS_DEV_KEY:-}
       - PARKED_TOKEN_KMS_KEY_ID=dev
+      # Per-user secrets (plan 46): MCP tokens, later provider keys. `dev` = the
+      # file backend on KMS_DEV_KEY; the version label drives the re-wrap job.
+      - USER_SECRETS_KMS_KEY_ID=dev
+      - USER_SECRETS_KMS_KEY_VERSION=1
       - SESSION_TOKEN_SECRET_KMS_KEY_ID=dev
       - SESSION_TOKEN_SECRET_WRAPPED=${SESSION_TOKEN_SECRET_WRAPPED:-}
       - LOG_REDACTION_SECRET_KMS_KEY_ID=dev
       - LOG_REDACTION_SECRET_WRAPPED=${LOG_REDACTION_SECRET_WRAPPED:-}
+      # MCP test connection and OAuth (plan 46) go out through the egress proxy only.
+      - MCP_GATEWAY_URL=http://mcp_gateway:4750
     depends_on:
       - agents
       - chat_postgres
@@ -222,6 +253,7 @@ services:
     networks:
       - backend
       - frontend
+      - mcp_net
 
 
   agentic_ui: # 8050
@@ -250,13 +282,16 @@ networks:
   backend:
     internal: true
   frontend:
-  # Owned here, so mAgenticX always boots; the sibling projects join them as
-  # external (../../mcp_gateway, ../../sandbox).
-  # agents ↔ mcp_gateway only. Not internal: the gateway needs the internet to
-  # pull MCP server images and reach Tavily/arXiv.
+  # agents + dialogue_bridge ↔ mcp_gateway only, and internal: the proxy is
+  # their one way to an MCP server (plan 46). Project-scoped (no fixed name),
+  # so the retired ../../mcp_gateway sibling, which joined a network named
+  # `mcp_net`, can never join this one.
   mcp_net:
-    name: mcp_net
-  # agents ↔ sandbox_runner only, and internal: no route out (the boxes have
+    internal: true
+  # mcp_gateway's own route to the internet, and nothing else's.
+  mcp_egress_net:
+  # Owned here, so mAgenticX always boots; the ../../sandbox sibling joins it
+  # as external. agents ↔ sandbox_runner only, and internal: no route out (the boxes have
   # no network of their own either).
   sandbox_net:
     name: sandbox_net

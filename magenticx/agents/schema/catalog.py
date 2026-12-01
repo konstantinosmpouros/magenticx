@@ -70,13 +70,13 @@ class McpServerTool(BaseModel):
 
 
 class McpServer(BaseModel):
-    """One MCP server the gateway offers, with its tools (GET /mcp/servers).
+    """One built-in MCP server, with its tools (GET /mcp/servers).
 
     A person installs a server as a whole (plan 39 B), so its tools are grouped
     under it rather than listed flat as GET /tools does.
     """
 
-    #: The server id the tool keys carry (``utils.mcp_tools._TOOL_SERVER_OVERRIDES``).
+    #: The server id the tool keys carry (``utils.mcp_builtins.BUILTIN_SERVERS``).
     id: str
     name: str
     #: A sentence or two for a person; "" when the server has no entry.
@@ -87,8 +87,8 @@ class McpServer(BaseModel):
 class McpServersResponse(BaseModel):
     """The installable MCP servers (GET /mcp/servers).
 
-    ``available`` is false when the gateway could not be read — MCP off on this
-    deployment, or the gateway down — and ``servers`` is then empty. That is a
+    ``available`` is false when the built-in servers could not be read — MCP
+    off on this deployment, or the servers down — and ``servers`` is then empty. That is a
     state the Plugins page shows, not an error, so it comes back with 200.
     """
 

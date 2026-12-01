@@ -1,7 +1,7 @@
 /**
  * The pages a search step found, as compact chips (plan 42): what a tool step
  * shows in place of its result whenever the result named sources — for any
- * search tool, Tavily, arXiv or a newly installed MCP server alike. The page
+ * search tool, Tavily or an MCP server a user added alike. The page
  * contents stay with the agent; the browser gets only each page's title and
  * link.
  *

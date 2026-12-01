@@ -21,7 +21,7 @@ if str(SERVICE_ROOT) not in sys.path:
 
 os.environ.setdefault("OPENAI_API_KEY", "test-openai-key")
 os.environ.setdefault("INTERNAL_SERVICE_SECRET", "agents-test-secret")
-os.environ.setdefault("MCP_GATEWAY_URL", "http://mcp.test/sse")
+os.environ.setdefault("MCP_GATEWAY_URL", "http://mcp-gateway.test:4750")
 
 #: Fixed timestamp for fake store rows — the shape matters, the value does not.
 STORE_NOW = datetime(2026, 9, 16, 12, 0, tzinfo=timezone.utc)
@@ -51,7 +51,7 @@ def _load_agents_service(monkeypatch):
 
     monkeypatch.setenv("OPENAI_API_KEY", "test-openai-key")
     monkeypatch.setenv("INTERNAL_SERVICE_SECRET", "agents-test-secret")
-    monkeypatch.setenv("MCP_GATEWAY_URL", "http://mcp.test/sse")
+    monkeypatch.setenv("MCP_GATEWAY_URL", "http://mcp-gateway.test:4750")
 
     main_module = importlib.import_module("main")
     schemas_module = importlib.import_module("schema")
@@ -184,6 +184,7 @@ _DICT_CACHES = (
     ("harness.conversation_files.inputs", "_cache"),
     ("utils.mcp_tools", "_MCP_TOOL_MANIFEST_CACHE"),
     ("utils.mcp_tools", "_FETCH_FAILED_UNTIL"),
+    ("utils.mcp_tools", "_MCP_TOOL_DEFINITIONS"),
 )
 
 

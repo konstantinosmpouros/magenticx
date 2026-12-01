@@ -223,9 +223,9 @@ async def test_a_slug_cannot_change_on_update(client, internal_headers, builder)
 
 
 # ---------------------------------------------------------------------------
-# MCP tools against the gateway
+# MCP tools against the built-in servers' catalogue
 # ---------------------------------------------------------------------------
-MCP_SPEC = _spec(tools=[{"server_id": "search", "tool_name": "web"}, {"server_id": "search", "tool_name": "gone"}])
+MCP_SPEC = _spec(tools=[{"server_id": "tavily", "tool_name": "tavily-search"}, {"server_id": "tavily", "tool_name": "gone"}])
 
 
 async def test_mcp_off_is_a_warning_and_still_valid(client, internal_headers, builder):
@@ -238,7 +238,7 @@ async def test_an_unknown_mcp_tool_is_an_error_on_its_row(client, agents_service
     _mcp(agents_service, monkeypatch, on=True)
 
     async def catalog():
-        return frozenset({"search/web"})
+        return frozenset({"tavily/tavily-search"})
 
     monkeypatch.setattr(builder, "known_mcp_tool_keys", catalog)
     body = (await client.post(f"{BASE}/validate", json={"spec": MCP_SPEC, "files": _files()}, headers=internal_headers)).json()
@@ -247,7 +247,7 @@ async def test_an_unknown_mcp_tool_is_an_error_on_its_row(client, agents_service
     assert "tools.1" in issues and "tools.0" not in issues
 
 
-async def test_a_gateway_outage_only_warns(client, agents_service, internal_headers, builder, monkeypatch):
+async def test_an_mcp_outage_only_warns(client, agents_service, internal_headers, builder, monkeypatch):
     _mcp(agents_service, monkeypatch, on=True)
 
     async def down():

@@ -64,7 +64,6 @@ from harness.filesystem import (
 )
 from harness.memory import get_memory_pool, has_memory_pool
 from harness.sources import has_extractor
-from utils.mcp_tools import is_mcp_tool
 from core.logging import get_logger
 from core.settings import EffortLevel, settings
 
@@ -566,7 +565,7 @@ class DeepAgent(BaseAgent, ABC):
         index = next((i for i, m in enumerate(items) if isinstance(m, ToolErrorMiddleware)), 0)
         items.insert(index, SourcesMiddleware(
             user_id=ctx.get("user_id") or None, conversation_id=ctx.get("conversation_id") or None,
-            is_mcp_tool=is_mcp_tool,
+            is_mcp_tool=self.is_mcp_tool,
         ))
         return items
 
@@ -668,7 +667,7 @@ class DeepAgent(BaseAgent, ABC):
             # The same registry SourcesMiddleware reads: the citing rule is
             # stated only when a tool will really hand out source ids.
             has_source_tools=any(
-                has_extractor(name, mcp=is_mcp_tool(name))
+                has_extractor(name, mcp=self.is_mcp_tool(name))
                 for name in (getattr(tool, "name", None) for tool in run_tools or ())
             ),
             sandbox_enabled=settings.filesystem.sandbox_execution_active,

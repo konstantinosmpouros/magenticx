@@ -1,17 +1,17 @@
 /**
- * Titles, meta notes and result parsers for MCP tools (Tavily, arXiv, …).
+ * Titles, meta notes and result parsers for MCP tools (Tavily, and any server a
+ * user adds).
  *
- * MCP tools reach the UI under their bare names (`tavily-search`,
- * `read_paper`); which server a name belongs to comes from the tool catalog the
- * workspace already loads (`ToolMetadata.serverId`). With it, every MCP step is
- * titled **Server · Tool** and gets a view for its content: result cards for a
- * web search, paper cards for arXiv, the paper itself as Markdown.
+ * MCP tools reach the UI under their model-facing names (`tavily-search`,
+ * `my_tools__search`); which server a name belongs to comes from the tool
+ * catalog the workspace already loads (`ToolMetadata.serverId`). With it, every
+ * MCP step is titled **Server · Tool** and gets a view for its content: result
+ * cards for a web search, an extracted page as Markdown, a crawl as a list.
  *
- * Everything here reads semi-trusted, possibly truncated text. The bridge cuts a
- * stored tool result at 16,000 characters, which leaves JSON unterminated — so
- * the JSON readers salvage what decodes rather than give up, and every parser
- * returns `null` for a shape it does not recognise so the step falls back to the
- * generic view. Pure functions only; rendering is `message_parts/McpToolViews.tsx`.
+ * Everything here reads semi-trusted, possibly truncated text (the bridge cuts
+ * a stored tool result at 16,000 characters), and every parser returns `null`
+ * for a shape it does not recognise so the step falls back to the generic view.
+ * Pure functions only; rendering is `message_parts/McpToolViews.tsx`.
  */
 
 import { escapeRegExp } from "@/shared/lib/utils";
@@ -35,20 +35,20 @@ const quoted = (text: string): string => (/["“”]/.test(text) ? text : `"${te
 // ---------------------------------------------------------------------------
 
 /** Brand spellings a plain capitalise would get wrong. */
-const SERVER_NAMES: Record<string, string> = { arxiv: "arXiv", tavily: "Tavily" };
+const SERVER_NAMES: Record<string, string> = { tavily: "Tavily" };
 
 const capitalise = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 
-/** `arxiv-mcp-server` → `arXiv`, `brave` → `Brave`. */
+/** `tavily-mcp-server` → `Tavily`, `brave` → `Brave`. */
 export const mcpServerTitle = (serverId: string): string => {
   const base = serverId.replace(/[-_]?mcp([-_]server)?$/i, "").replace(/^mcp[-_]/i, "") || serverId;
   return SERVER_NAMES[base.toLowerCase()] ?? capitalise(base);
 };
 
 /**
- * `tavily-search` on `tavily` → `Tavily · Search`; `search_papers` on `arxiv`
- * → `arXiv · Search papers`. Also accepts a `server/tool` name with no server
+ * `tavily-search` on `tavily` → `Tavily · Search`; `search_issues` on `github`
+ * → `Github · Search issues`. Also accepts a `server/tool` name with no server
  * id. A tool name repeating its server drops the prefix.
  */
 export const mcpToolTitle = (name: string, serverId?: string): string => {
@@ -93,14 +93,8 @@ export const shortUrl = (value: string): string => {
   }
 };
 
-/** An arXiv PDF link as its abstract page, the better landing for a reader. */
-export const arxivAbsUrl = (value: unknown): string | null => {
-  const safe = safeHttpUrl(value);
-  return safe ? safe.replace("/pdf/", "/abs/").replace(/\.pdf$/, "") : null;
-};
-
 // ---------------------------------------------------------------------------
-// Tolerant JSON (results cut at 16,000 characters)
+// JSON
 // ---------------------------------------------------------------------------
 
 /** Parse JSON, or return null. */
@@ -112,61 +106,6 @@ export const parseJson = (text: string | undefined): unknown => {
     return null;
   }
 };
-
-/**
- * `{"total": 3, "papers": [ {...}, {...}, {…cut` → the complete objects in the
- * array named `key`. Tries closing the array after each `}` from the end,
- * bounded so a pathological input cannot spin.
- */
-export const salvageJsonArray = (text: string | undefined, key: string): Record<string, unknown>[] | null => {
-  if (!text) return null;
-  const whole = parseJson(text);
-  if (whole && typeof whole === "object" && Array.isArray((whole as Record<string, unknown>)[key])) {
-    return ((whole as Record<string, unknown>)[key] as unknown[]).filter(
-      (item): item is Record<string, unknown> => !!item && typeof item === "object",
-    );
-  }
-  if (!text.includes(`"${key}"`)) return null;
-  let end = text.length;
-  for (let attempt = 0; attempt < 60; attempt += 1) {
-    end = text.lastIndexOf("}", end - 1);
-    if (end < 0) break;
-    const candidate = parseJson(`${text.slice(0, end + 1)}]}`);
-    if (candidate && typeof candidate === "object" && Array.isArray((candidate as Record<string, unknown>)[key])) {
-      return (candidate as Record<string, unknown>)[key] as Record<string, unknown>[];
-    }
-  }
-  return null;
-};
-
-/**
- * The string value of `"field": "…"` in possibly-truncated JSON, decoded
- * (so `\n` becomes a line break and `∗` a ∗). Returns null if absent.
- */
-export const extractJsonString = (text: string | undefined, field: string): string | null => {
-  if (!text) return null;
-  const whole = parseJson(text);
-  if (whole && typeof whole === "object") {
-    const value = (whole as Record<string, unknown>)[field];
-    return typeof value === "string" ? value : null;
-  }
-  const marker = new RegExp(`"${escapeRegExp(field)}"\\s*:\\s*"`).exec(text);
-  if (!marker) return null;
-  let raw = text.slice(marker.index + marker[0].length);
-  // Stop at the closing quote if the value was not cut.
-  const close = /(?<!\\)(?:\\\\)*"/.exec(raw);
-  if (close) raw = raw.slice(0, close.index + close[0].length - 1);
-  // Drop a dangling escape the cut left behind (`\`, `\u12`).
-  raw = raw.replace(/\\u[0-9a-fA-F]{0,3}$/, "").replace(/(?<!\\)(\\\\)*\\$/, "$1");
-  try {
-    return JSON.parse(`"${raw}"`) as string;
-  } catch {
-    return raw.replace(/\\n/g, "\n").replace(/\\"/g, '"');
-  }
-};
-
-/** The top-level `status` / `message` of a JSON result, also when cut. */
-const jsonField = (text: string | undefined, field: string): string | null => extractJsonString(text, field);
 
 // ---------------------------------------------------------------------------
 // Tavily
@@ -243,63 +182,6 @@ export const parseTavilyPages = (result: string | undefined): { base?: string; p
 };
 
 // ---------------------------------------------------------------------------
-// arXiv
-// ---------------------------------------------------------------------------
-
-export type Paper = {
-  id?: string;
-  title?: string;
-  authors: string[];
-  abstract?: string;
-  categories: string[];
-  published?: string;
-  url: string | null;
-};
-
-const toPaper = (raw: Record<string, unknown>): Paper => {
-  const strings = (value: unknown): string[] =>
-    Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
-  const links = strings(raw.links);
-  return {
-    id: typeof raw.id === "string" ? raw.id : undefined,
-    title: typeof raw.title === "string" ? raw.title : undefined,
-    authors: strings(raw.authors),
-    abstract:
-      typeof raw.abstract === "string" ? raw.abstract : typeof raw.summary === "string" ? raw.summary : undefined,
-    categories: strings(raw.categories),
-    published: typeof raw.published === "string" ? raw.published.slice(0, 10) : undefined,
-    url: arxivAbsUrl(raw.url ?? raw.pdf_url ?? links[0]),
-  };
-};
-
-/** `search_papers` / `list_papers`: the `papers` array, salvaged if cut. */
-export const parsePapers = (result: string | undefined): Paper[] | null => {
-  const papers = salvageJsonArray(result, "papers");
-  return papers ? papers.map(toPaper) : null;
-};
-
-/** "Ashish Vaswani, Noam Shazeer, Niki Parmar et al." */
-export const authorLine = (authors: string[]): string =>
-  authors.length > 3 ? `${authors.slice(0, 3).join(", ")} et al.` : authors.join(", ");
-
-/** `download_paper`: status, message and the PDF link — never the gateway's file path. */
-export const parseDownload = (
-  result: string | undefined,
-): { status: string; message: string; pdf: string | null } | null => {
-  const status = jsonField(result, "status");
-  if (!status) return null;
-  const pdf = safeHttpUrl(jsonField(result, "pdf_uri"));
-  return { status, message: jsonField(result, "message") ?? "", pdf };
-};
-
-/** `read_paper`: the paper as Markdown, decoded even when the JSON was cut. */
-export const parsePaperContent = (result: string | undefined): { status: string; content: string | null } | null => {
-  const status = jsonField(result, "status");
-  if (!status) return null;
-  return { status, content: extractJsonString(result, "content") };
-};
-
-// ---------------------------------------------------------------------------
 // Meta (the muted note after the title)
 // ---------------------------------------------------------------------------
 
@@ -324,21 +206,6 @@ export const mcpMeta = (name: string, args: ToolArgs | null, result: string | un
       if (pages) parts.push(plural(pages.pages.length, "page"));
       break;
     }
-    case "search_papers": {
-      if (str(args, "query")) parts.push(clip(str(args, "query")));
-      const papers = parsePapers(result);
-      if (papers) parts.push(plural(papers.length, "result"));
-      break;
-    }
-    case "list_papers": {
-      const papers = parsePapers(result);
-      if (papers) parts.push(plural(papers.length, "paper"));
-      break;
-    }
-    case "download_paper":
-    case "read_paper":
-      if (str(args, "paper_id")) parts.push(str(args, "paper_id"));
-      break;
     default:
       return undefined;
   }

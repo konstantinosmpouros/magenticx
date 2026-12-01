@@ -53,7 +53,7 @@ def _native_tools() -> list[dict[str, Any]]:
 
 async def tool_catalog() -> dict[str, Any]:
     """The tools a ``tool`` step may call: the allowed native ones, then the
-    gateway's. ``mcpAvailable`` is false when the gateway could not be read."""
+    built-in MCP servers'. ``mcpAvailable`` is false when they could not be read."""
     definitions = await mcp_tool_definitions()
     mcp: list[dict[str, Any]] = []
     for tool in definitions or []:

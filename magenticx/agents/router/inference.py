@@ -2,7 +2,6 @@ import asyncio
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import JSONResponse, StreamingResponse
-from langchain_mcp_adapters.tools import load_mcp_tools
 
 from core.security.internal_trust import require_internal_caller
 from core.logging import get_context, get_logger, set_context
@@ -19,16 +18,19 @@ from schema import (
     CompactRequest,
     CompactResponse,
     CustomAgentWrite,
+    McpAccessBundle,
     Request,
     UndoCompactionRequest,
     UndoCompactionResponse,
 )
 from router.user_agents import invalid_definition_response, validate_agent_payload
-from utils import emit_checkpoint_committed, optional_mcp_session, release_checkpoint_unless_paused
+from utils import emit_checkpoint_committed, release_checkpoint_unless_paused
 from utils.agents import build_trial_definition, resolve_agent_definition
 from utils.canvas_turn import CanvasEditRefused, prepare_canvas_turn
 from utils.compaction import compact_agent_thread, undo_agent_compaction
 from utils.hitl_resume import build_resume_command
+from utils.mcp_access import McpAccessInvalid, take_mcp_access
+from utils.mcp_sessions import open_mcp_sessions
 
 logger = get_logger(__name__)
 
@@ -75,12 +77,23 @@ async def _run_definition(
     return build_trial_definition(owner_id, spec, definition_texts(draft.files))
 
 
+def _run_mcp_access(body_value: object, config: object) -> McpAccessBundle | None:
+    """The run's MCP access bundle, taken out of the request before anything
+    reads its config (``utils.mcp_access``); 422 without its content when invalid."""
+    try:
+        return take_mcp_access(body_value, config)
+    except McpAccessInvalid as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
+
+
 # ------------------------------------------------------------------
 # Agent Interaction Endpoint
 # ------------------------------------------------------------------
 @router.post("/agents/{agent_slug}/stream", status_code=status.HTTP_200_OK, dependencies=[Depends(require_internal_caller)])
 async def stream_agent(agent_slug: str, req: Request):
     """Stream responses from the requested agent template."""
+    # First: the credentials must never ride into the agent's (checkpointed) context.
+    mcp_access = _run_mcp_access(req.mcp_access, req.config)
     context_data = req.config.get("context", {}) if isinstance(req.config, dict) else {}
     run_config = req.config.get("run_config", {}) if isinstance(req.config, dict) else {}
     configurable = run_config.get("configurable", {}) if isinstance(run_config, dict) else {}
@@ -173,12 +186,12 @@ async def stream_agent(agent_slug: str, req: Request):
     async def event_stream():
         try:
             agent_logger.info("agent_stream_started", "Agent stream execution started", context=request_context)
-            # MCP is optional: no gateway (off, or unreachable) means a run with
-            # the agent's own tools only, never a failed run.
-            async with optional_mcp_session() as session:
-                live_tools = await load_mcp_tools(session) if session is not None else []
-                agent_logger.info("mcp_tools_loaded", "Loaded live MCP tools for agent stream", context=request_context, live_tool_count=len(live_tools), mcp_available=session is not None)
-                agent.attach_tools(live_tools)
+            # MCP is optional: one session per server of the run's bundle;
+            # MCP off, or a server down, means a run without those tools,
+            # never a failed run.
+            async with open_mcp_sessions(mcp_access) as mcp_tools:
+                agent_logger.info("mcp_tools_loaded", "Loaded live MCP tools for agent stream", context=request_context, live_tool_count=len(mcp_tools.entries), mcp_available=mcp_tools.available)
+                agent.attach_tools(mcp_tools.tools)
                 agent_logger.info("agent_tools_attached", "Agent tools attached for stream", context=request_context, attached_tool_count=len(getattr(agent, "tools_names", [])))
                 if isinstance(fork_from, dict) and stream_thread_id:
                     # Build with tools first (deep agents compile against self.tools),
@@ -233,6 +246,8 @@ async def resume_agent(agent_slug: str, req: AgentResumeRequest):
     skip), told apart by the pending interrupt's value. One request answers
     one pending interrupt, or several at once through ``resumes``.
     """
+    # First: the credentials must never ride into the agent's (checkpointed) context.
+    mcp_access = _run_mcp_access(req.mcp_access, req.config)
     context_data = req.config.get("context", {}) if isinstance(req.config, dict) else {}
     run_config = req.config.get("run_config", {}) if isinstance(req.config, dict) else {}
     configurable = run_config.get("configurable", {}) if isinstance(run_config, dict) else {}
@@ -359,9 +374,8 @@ async def resume_agent(agent_slug: str, req: AgentResumeRequest):
     async def event_stream():
         try:
             agent_logger.info("agent_resume_started", "Agent resume execution started", context=request_context)
-            async with optional_mcp_session() as session:
-                live_tools = await load_mcp_tools(session) if session is not None else []
-                agent.attach_tools(live_tools)
+            async with open_mcp_sessions(mcp_access) as mcp_tools:
+                agent.attach_tools(mcp_tools.tools)
                 async for chunk in agent.astream(payload={"messages": []}, command=resume_command):
                     yield chunk
             committed = await emit_checkpoint_committed(agent, effective_thread_id, agent_logger, request_context)

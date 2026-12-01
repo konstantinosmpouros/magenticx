@@ -191,7 +191,7 @@ export const ToolCallArgsView = ({
     return rawArgs !== null && rawArgs !== undefined && !toolIsBare(tool.name) ? <ToolInput input={rawArgs} /> : null;
   }
   const a = args as ToolArgs;
-  // MCP: the title + meta say it (query, URL, paper id); no arguments pane.
+  // MCP: the title + meta say it (query, URL); no arguments pane.
   if (isMcpTool(tool.name, serverId)) return null;
 
   switch (tool.name) {

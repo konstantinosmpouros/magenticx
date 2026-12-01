@@ -108,9 +108,10 @@ def user_gates(
 ) -> dict[str, bool]:
     """Approval gates this user asked for, keyed the way ``interrupt_on`` is.
 
-    The Agents tab speaks in canonical cache keys (``arxiv/download_paper``),
-    but ``interrupt_on`` is keyed by the tool's *own* name — and MCP tool names
-    arrive from the gateway unprefixed. Writing a cache key straight through
+    The Agents tab speaks in canonical cache keys (``tavily/tavily-search``),
+    but ``interrupt_on`` is keyed by the tool's *own* name — and an MCP tool's
+    model-facing name is not its key (``my_tools__search`` is ``r-my-tools/search``,
+    ``utils.mcp_sessions``). Writing a cache key straight through
     would match nothing and produce a gate that looks armed in the UI and
     silently never fires, the worst failure an approval control can have.
 
@@ -191,7 +192,7 @@ def trust_level(tools: Sequence[NamedTool]) -> str:
     afterwards.
 
     Deliberately coarse. It is per-RUN, not per-turn, and it keys off the MCP
-    tool set (web search, arXiv and the rest) because that is the external
+    tool set (web search and the servers a user added) because that is the external
     surface this service actually exposes. It is a review signal, never an
     authorization decision — the enforcement, if any, belongs in retrieval.
     """

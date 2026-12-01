@@ -130,22 +130,51 @@ class RagSettings(BaseSettings):
 
 
 class McpSettings(BaseSettings):
+    """MCP: the per-run sessions to remote MCP servers (plan 46).
+
+    Every MCP connection leaves through the ``mcp_gateway`` egress proxy
+    (Smokescreen, a service in the stack) and nothing else: ``MCP_GATEWAY_URL``
+    is that proxy's address (``http://mcp_gateway:4750``). Empty turns MCP off —
+    runs use the agent's own tools only, the catalog reports MCP disabled, and
+    no MCP connection is ever attempted (there is no direct fallback).
+
+    The built-in Tavily server is the vendor's remote server
+    (``TAVILY_MCP_URL``) with the platform key (``TAVILY_API_KEY_FILE`` on
+    Dennis, ``TAVILY_API_KEY`` locally), sent as a bearer header, never in the
+    URL. Without both, the run simply has no Tavily tools.
+    """
     model_config = _BASE_MODEL_CONFIG
 
-    # MCP is an opt-in add-on, off by default: with MCP_GATEWAY_URL empty, runs
-    # use the agent's own tools only and the tool catalog reports MCP disabled.
-    # Set it (e.g. http://mcp_gateway:8005/sse, with docker-compose-mcp.yaml up)
-    # to turn MCP on. A configured gateway that cannot be reached within
-    # `connect_timeout_seconds` degrades a run the same way (logged) instead of
-    # failing it — see utils/mcp_tools.optional_mcp_session.
     mcp_gateway_url: str = Field("", validation_alias="MCP_GATEWAY_URL")
     manifest_cache_enabled: bool = Field(True, validation_alias="MCP_MANIFEST_CACHE_ENABLED")
+    # Connect + MCP handshake + tool listing, per server session. A server that
+    # misses it costs only its own tools.
     connect_timeout_seconds: float = Field(10.0, gt=0, le=120, validation_alias="MCP_CONNECT_TIMEOUT_SECONDS")
+    # How long one MCP response (a tool call, an SSE event) may take to arrive.
+    read_timeout_seconds: float = Field(300.0, gt=0, le=1800, validation_alias="MCP_READ_TIMEOUT_SECONDS")
+    tavily_mcp_url: str = Field("", validation_alias="TAVILY_MCP_URL")
+    tavily_api_key: SecretStr = Field(default_factory=lambda: SecretStr(""))
+
+    @field_validator("tavily_api_key", mode="before")
+    @classmethod
+    def _load_tavily_api_key(cls, value: object) -> object:
+        if isinstance(value, SecretStr) and value.get_secret_value():
+            return value
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+        return _resolve_file_backed_secret("TAVILY_API_KEY") or ""
 
     @property
     def enabled(self) -> bool:
-        """True when a gateway URL is configured — the one "is MCP on" check."""
+        """True when the egress proxy is configured — the one "is MCP on" check."""
         return bool(self.mcp_gateway_url.strip())
+
+    @property
+    def tavily_configured(self) -> bool:
+        """True when the built-in Tavily server can be opened (proxy, URL and key)."""
+        return bool(
+            self.enabled and self.tavily_mcp_url.strip() and self.tavily_api_key.get_secret_value()
+        )
 
 
 class TlsSettings(BaseSettings):
@@ -776,6 +805,8 @@ class BridgeSettings(BaseSettings):
     conversations_path: str = Field(
         "/v1/internal/conversations", validation_alias="BRIDGE_CONVERSATIONS_PATH"
     )
+    # The owner's MCP access bundle for a background task or workflow run (plan 46).
+    credentials_path: str = Field("/v1/internal/credentials", validation_alias="BRIDGE_CREDENTIALS_PATH")
     request_timeout_seconds: float = Field(20.0, validation_alias="BRIDGE_REQUEST_TIMEOUT_SECONDS")
     connect_timeout_seconds: float = Field(10.0, validation_alias="BRIDGE_CONNECT_TIMEOUT_SECONDS")
 
@@ -786,6 +817,10 @@ class BridgeSettings(BaseSettings):
     @property
     def conversations_url(self) -> str:
         return f"{self.base_url.rstrip('/')}{self.conversations_path}"
+
+    @property
+    def credentials_url(self) -> str:
+        return f"{self.base_url.rstrip('/')}{self.credentials_path}"
 
 
 class RedisSettings(BaseSettings):

@@ -1,0 +1,58 @@
+# mcp_gateway — Smokescreen's configuration (plan 46 §4.3). See the Dockerfile
+# header for what the service is. Unknown fields are rejected at start.
+#
+# No egress ACL file: the destinations are arbitrary public MCP servers that
+# users add, so a hostname allowlist cannot exist. What protects the stack is
+# the IP filter below, applied to the address Smokescreen resolves AND connects
+# to, after every DNS answer: it never lets a connection reach the stack's
+# overlays, the host, the tailnet or the cloud metadata service.
+#
+# Port 443 only is enforced by the clients, not here (Smokescreen filters by IP
+# range and hostname; it has no port-wide rule).
+
+ip: "0.0.0.0"
+port: 4750
+
+# Smokescreen already refuses every non-public range by default (loopback,
+# RFC 1918, link-local, CGNAT, ULA, multicast, reserved, 0.0.0.0/8, NAT64 and
+# 6to4/Teredo wrappers of those). The ranges that matter most here are listed
+# again so the policy is readable and survives a change of upstream defaults.
+deny_ranges:
+  - "0.0.0.0/8"         # "this network"
+  - "10.0.0.0/8"        # RFC 1918: the Docker / Swarm overlays live here
+  - "100.64.0.0/10"     # CGNAT: the Tailscale tailnet (Dennis is 100.69.109.19)
+  - "127.0.0.0/8"       # loopback
+  - "169.254.0.0/16"    # link-local, incl. the cloud metadata service
+  - "172.16.0.0/12"     # RFC 1918: Docker bridge networks
+  - "192.168.0.0/16"    # RFC 1918
+  - "192.0.0.0/24"      # IETF protocol assignments
+  - "198.18.0.0/15"     # benchmarking
+  - "224.0.0.0/4"       # multicast
+  - "240.0.0.0/4"       # reserved
+  - "::1/128"           # IPv6 loopback
+  - "fc00::/7"          # IPv6 ULA
+  - "fe80::/10"         # IPv6 link-local
+  - "ff00::/8"          # IPv6 multicast
+deny_addresses:
+  - "169.254.169.254"   # OCI / AWS / GCP / Azure instance metadata
+  - "fd00:ec2::254"     # the IPv6 metadata address
+
+# Never a proxy to itself, on any port.
+allow_self_connections: false
+
+# Connecting to the remote server, and waiting for DNS: an MCP session open
+# fails within the clients' own connect timeout anyway.
+connect_timeout: 10s
+dns_timeout: 5s
+# A CONNECT request's headers must arrive promptly (slowloris).
+read_header_timeout: 10s
+# A tunnel with no traffic for this long is closed. Long enough for an MCP
+# server's quiet SSE stream between events.
+idle_timeout: 900s
+# On SIGTERM (a deploy, start-first), open tunnels get this long to finish.
+exit_timeout: 8s
+
+# Caps per replica, far above a small deployment's need: a runaway client
+# exhausts these, not the VM.
+max_concurrent_connect_tunnels: 500
+max_concurrent_requests: 200

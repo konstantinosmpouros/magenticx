@@ -76,10 +76,7 @@ describe("MCP tools: Server · Tool", () => {
     ["tavily-extract", "tavily", "Tavily · Extract"],
     ["tavily-crawl", "tavily", "Tavily · Crawl"],
     ["tavily-map", "tavily", "Tavily · Map"],
-    ["search_papers", "arxiv", "arXiv · Search papers"],
-    ["download_paper", "arxiv", "arXiv · Download paper"],
-    ["list_papers", "arxiv", "arXiv · List papers"],
-    ["read_paper", "arxiv", "arXiv · Read paper"],
+    ["search_issues", "github", "Github · Search issues"],
     ["brave_web_search", "brave", "Brave · Web search"],
     ["get_docs", "context7-mcp-server", "Context7 · Get docs"],
   ])("%s on %s → %s", (name, serverId, title) => {

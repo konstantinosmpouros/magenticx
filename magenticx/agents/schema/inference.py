@@ -17,6 +17,12 @@ class Request(BaseModel):
     messages: List[Dict[str, Any]]
     config: Dict[str, Any]
     definition: Optional[CustomAgentWrite] = None
+    # The run's MCP access bundle (plan 46): which MCP servers it may open and
+    # their credentials. Kept raw here and validated by
+    # ``utils.mcp_access.take_mcp_access`` (so an invalid one is refused
+    # without its content echoed back); never part of ``config``, never
+    # printed in a repr or a dump.
+    mcp_access: Optional[Dict[str, Any]] = Field(default=None, repr=False, exclude=True)
 
 
 class ResumeActionDecision(BaseModel):
@@ -73,6 +79,8 @@ class AgentResumeRequest(BaseModel):
     resumes: Optional[List[ResumeItem]] = Field(default=None, min_length=1, max_length=64)
     # A trial's draft, resent on every resume leg (see ``Request.definition``).
     definition: Optional[CustomAgentWrite] = None
+    # The resume leg's MCP access bundle (see ``Request.mcp_access``).
+    mcp_access: Optional[Dict[str, Any]] = Field(default=None, repr=False, exclude=True)
 
 
 class CompactRequest(BaseModel):

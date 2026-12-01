@@ -8,8 +8,15 @@ hands-off:
 ``ask_changes``    Reads run; anything that changes something asks — plus the
                    tools the person gated ("Ask first").
 ``ask_selected``   Only ``execute`` and the tools the person gated ask.
-``autopilot``      Nothing asks.
+``autopilot``      Nothing asks — except the tools of an MCP server the
+                   person added and has not marked Trusted (plan 46).
 =================  ==========================================================
+
+**Untrusted servers.** A server a person added (``catalogue`` / ``remote``)
+is untrusted until they mark it Trusted: its own ``readOnlyHint`` /
+``destructiveHint`` are ignored (``utils.mcp_sessions`` leaves them out of the
+tool's metadata, so every tool is destructive), and its tools still ask in
+Autopilot.
 
 The **UX tools** (``ask_user``, ``present_artifact``, ``write_todos``,
 ``render_chart``, the canvas tools) never ask, in any mode. The per-tool
@@ -57,6 +64,7 @@ from harness.tools.builtins import (
     ToolCategory,
 )
 from utils import get_tool_cache_key
+from utils.mcp_sessions import META_TRUSTED
 
 logger = get_logger(__name__)
 
@@ -174,6 +182,8 @@ class ApprovalPolicy:
       mode reached it.
     * ``start`` — the snapshot from the run context, the fallback when Redis has
       nothing (or is down).
+    * ``untrusted`` — names of tools from an MCP server the person has not
+      marked Trusted: they ask even in Autopilot.
     """
 
     key_of: Mapping[str, str]
@@ -181,6 +191,7 @@ class ApprovalPolicy:
     author_gates: Mapping[str, bool]
     legacy_gated: frozenset[str]
     start: Snapshot
+    untrusted: frozenset[str] = frozenset()
 
     def gate(self, name: str, snapshot: Snapshot) -> bool:
         """Whether "Ask first" is on for ``name``: the person's choice, else the author's."""
@@ -200,6 +211,8 @@ class ApprovalPolicy:
         if mode is ApprovalMode.ALWAYS_ASK:
             return True, "mode"
         if mode is ApprovalMode.AUTOPILOT:
+            if name in self.untrusted:
+                return True, "untrusted_server"
             return False, "mode"
         if name == EXECUTE_TOOL_NAME:
             return True, "execute"
@@ -253,12 +266,16 @@ def build_policy(
     """
     key_of: dict[str, str] = {}
     categories: dict[str, ToolCategory] = {}
+    untrusted: set[str] = set()
     for tool in tools:
         name = getattr(tool, "name", None)
         if not isinstance(name, str) or not name:
             continue
         key_of[name] = name if name in BUILTIN_BY_NAME else get_tool_cache_key(tool)
         categories[name] = category_of(name, tool)
+        meta = getattr(tool, "metadata", None)
+        if isinstance(meta, Mapping) and meta.get(META_TRUSTED) is False:
+            untrusted.add(name)
     for name in builtin_names:
         key_of.setdefault(name, name)
         categories.setdefault(name, category_of(name))
@@ -275,6 +292,7 @@ def build_policy(
         author_gates=author,
         legacy_gated=frozenset(name for name, wanted in legacy_gated.items() if wanted),
         start=start,
+        untrusted=frozenset(untrusted),
     )
 
 

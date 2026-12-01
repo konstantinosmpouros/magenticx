@@ -95,7 +95,7 @@ def validate_spec(
 ) -> tuple[WorkflowSpec | None, list[ValidationIssue]]:
     """``(spec, [])`` for a valid workflow, else ``(None, issues)``.
 
-    ``known_mcp_tools`` is the gateway catalogue's tool names; ``None`` means
+    ``known_mcp_tools`` is the MCP catalogue's tool names; ``None`` means
     it could not be read, and MCP tool references are then not checked here
     (they still fail at run time if missing).
     """

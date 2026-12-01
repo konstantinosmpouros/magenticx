@@ -1,252 +1,161 @@
-import asyncio
+"""MCP tool keys, and the process-wide catalogue of the BUILT-IN servers' tools.
+
+Two things live here:
+
+* **Tool keys.** Every MCP tool is known by ``server_id/tool_name`` — the key
+  tool prefs, ``tool_config``, agent ``tools:`` and approval gates use. A run's
+  tools carry their key in ``tool.metadata`` (``utils.mcp_sessions``), which
+  :func:`get_tool_cache_key` reads; a bare name falls back to the built-in
+  servers' table (``utils.mcp_builtins``).
+* **The catalogue cache.** The Agents page (GET /tools, GET /mcp/servers),
+  agent-spec validation and the workflow catalogue need the tools that exist
+  before any run. That listing is the **built-in** servers' only (Tavily),
+  opened through the same per-run code (``open_mcp_sessions`` with no bundle).
+  A user's own servers never enter it: a process-wide cache would show one
+  user's tool names to another. Which of a run's tools are MCP tools is
+  therefore asked of the run (``BaseAgent.is_mcp_tool``), never of this cache.
+
+A failed catalogue fetch is remembered for 30 s so a cold cache with Tavily
+down does not make every Agents-page call wait out the connect timeout.
+"""
 import time
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
-from typing import Dict, List, Optional, Sequence
+from collections.abc import Mapping
+from typing import Any
 
-import mcp
 from mcp import types
-from mcp.client.sse import sse_client
 
-from core.settings import settings
 from core.logging import get_logger
+from core.settings import settings
 from schema import ToolManifest
+from utils.mcp_builtins import BUILTIN_TOOL_SERVER, builtin_servers_configured
+from utils.mcp_sessions import META_KEY, McpBoundTool, open_mcp_sessions
 
 logger = get_logger(__name__)
 
+
 class MCPToolsClientError(RuntimeError):
-    """Raised when the MCP tools endpoint cannot be queried."""
+    """Raised when the built-in MCP servers' catalogue cannot be read."""
 
 
-_MCP_TOOL_MANIFEST_CACHE: Dict[str, ToolManifest] = {}
-#: The raw definitions of the last successful gateway fetch (the workflow
-#: builder reads each tool's input schema from them).
+_MCP_TOOL_MANIFEST_CACHE: dict[str, ToolManifest] = {}
+#: The definitions of the last successful fetch (the workflow builder reads
+#: each tool's input schema from them), named as the model sees them.
 _MCP_TOOL_DEFINITIONS: list[types.Tool] = []
-#: After a failed catalog fetch, fetches fail fast for this long (seconds).
-#: Runs never consult it: each run tries the gateway itself, so a gateway that
-#: comes back is picked up by the next chat at once.
+#: After a failed catalogue fetch, fetches fail fast for this long (seconds).
+#: Runs never consult it: each run opens its own sessions.
 _FETCH_RETRY_AFTER_SECONDS = 30.0
-#: endpoint -> ``time.monotonic()`` until which a fetch is not retried. Keyed by
-#: endpoint so a changed gateway URL is tried straight away.
+#: ``time.monotonic()`` until which a fetch is not retried (0 = no failure).
 _FETCH_FAILED_UNTIL: dict[str, float] = {}
-_TOOL_SERVER_OVERRIDES: dict[str, str] = {
-    # Tavily MCP Server tools
-    "tavily-crawl": "tavily",
-    "tavily-extract": "tavily",
-    "tavily-map": "tavily",
-    "tavily-search": "tavily",
-    # Arxiv MCP Server tools
-    "download_paper": "arxiv",
-    "search_papers": "arxiv",
-    "read_paper": "arxiv",
-    "list_papers": "arxiv",
-}
-#: server_id -> (display name, description for a person), for the Plugins page
-#: (GET /mcp/servers). Kept next to ``_TOOL_SERVER_OVERRIDES`` so a new server is
-#: added in one place; a server missing here is shown by its id with no description.
-MCP_SERVER_INFO: dict[str, tuple[str, str]] = {
-    "tavily": ("Tavily", "Tavily web search: search, extract, crawl and map web pages."),
-    "arxiv": ("arXiv", "arXiv: search, download and read research papers."),
-}
+#: The one key of ``_FETCH_FAILED_UNTIL``: the built-in catalogue.
+_CATALOGUE = "builtin"
 
 
-def _extract_tool_identity(tool: types.Tool) -> tuple[str, str, str]:
-    """
-    Return (server_id, tool_name, qualified_name) extracted from the MCP tool.
-    Falls back gracefully to empty strings on unexpected shapes.
-    Tool names remain exactly as provided; only server_id is inferred.
-    """
-    tool_name = getattr(tool, "name", "") or ""
-    if not isinstance(tool_name, str):
-        try:
-            tool_name = str(tool_name)
-        except Exception:
-            tool_name = ""
-
-    # Always preserve the tool name as-is.
-    server_id = _map_server_id("", tool_name)
-
-    return str(server_id), str(tool_name)
-
-
-def _map_server_id(server_id: str, tool_name: str) -> str:
-    """
-    Enforce server_id mappings when the gateway does not prefix tool names.
-    Tool names remain unchanged; only the server_id is inferred.
-    """
-    if server_id:
-        return server_id
-
-    normalized = (tool_name or "").lower()
-    if normalized in _TOOL_SERVER_OVERRIDES:
-        return _TOOL_SERVER_OVERRIDES[normalized]
-
-    return server_id
+def build_tool_cache_key(server_id: str, tool_name: str) -> str:
+    """The canonical ``server_id/tool_name`` key (just the name without a server)."""
+    server = (server_id or "").strip()
+    name = (tool_name or "").strip()
+    return f"{server}/{name}" if server else name
 
 
 def build_cache_key_from_tool_name(tool_name: str) -> str:
-    """Public helper to build a cache key from a bare tool name string."""
-    raw_value = tool_name or ""
-    server_id = _map_server_id("", raw_value)
-    return _make_cache_key(server_id, raw_value)
-
-
-def _make_cache_key(server_id: str, tool_name: str) -> str:
-    """Return the canonical cache key using server_id/tool_name semantics."""
-    server = (server_id or "").strip()
+    """The key of a built-in server's tool from its bare name (else the name)."""
     name = (tool_name or "").strip()
-    if server:
-        return f"{server}/{name}"
-    return name
+    return build_tool_cache_key(BUILTIN_TOOL_SERVER.get(name, ""), name)
 
 
-def _build_manifest(tool: types.Tool) -> ToolManifest:
-    """Create the UI-friendly manifest while preserving server/tool split."""
-    annotations_obj = getattr(tool, "annotations", None)
-    annotations = annotations_obj.model_dump() if annotations_obj else {}
+def get_tool_cache_key(tool: Any) -> str:
+    """The key of a tool object: the one a run's MCP session stamped on it, else
+    the built-in table's for its name (a prebuilt tool's key is its name)."""
+    metadata = getattr(tool, "metadata", None)
+    if isinstance(metadata, Mapping):
+        key = metadata.get(META_KEY)
+        if isinstance(key, str) and key:
+            return key
+    name = getattr(tool, "name", "")
+    return build_cache_key_from_tool_name(name if isinstance(name, str) else str(name or ""))
 
-    schema = tool.inputSchema if isinstance(tool.inputSchema, dict) else {}
-    schema_properties = schema.get("properties")
-    annotations_properties = annotations.get("properties") if isinstance(annotations, dict) else None
-    if schema_properties and isinstance(schema_properties, dict) and schema_properties:
-        parameter_count = len(schema_properties)
-    elif annotations_properties and isinstance(annotations_properties, dict):
-        parameter_count = len(annotations_properties)
-    else:
-        parameter_count = 0
 
-    description = (tool.description or annotations.get("title") or "").strip()
-
-    server_id, tool_name = _extract_tool_identity(tool)
-
-    read_only = annotations.get("readOnlyHint") if isinstance(annotations, dict) else None
-    destructive = annotations.get("destructiveHint") if isinstance(annotations, dict) else None
+def _manifest(entry: McpBoundTool) -> ToolManifest:
+    """The UI manifest of one built-in tool."""
+    definition = entry.definition
+    schema = definition.inputSchema if isinstance(definition.inputSchema, dict) else {}
+    properties = schema.get("properties")
+    metadata = entry.tool.metadata or {}
+    read_only = metadata.get("readOnlyHint")
+    destructive = metadata.get("destructiveHint")
     return ToolManifest(
-        server_id=server_id,
-        tool_name=tool_name,
-        description=description,
-        parameter_count=parameter_count,
+        server_id=entry.server_id,
+        tool_name=entry.key.split("/", 1)[1],
+        description=(definition.description or "").strip(),
+        parameter_count=len(properties) if isinstance(properties, dict) else 0,
         read_only_hint=read_only if isinstance(read_only, bool) else None,
         destructive_hint=destructive if isinstance(destructive, bool) else None,
     )
 
 
-def _prime_manifest_cache(tools: Sequence[types.Tool]) -> None:
-    """Populate the UI manifest cache keyed by server_id/tool_name."""
-    global _MCP_TOOL_MANIFEST_CACHE
-
-    entries: list[tuple[str, ToolManifest]] = []
-    seen_keys: set[str] = set()
-
-    for tool in tools:
-        server_id, tool_name = _extract_tool_identity(tool)
-        cache_key = _make_cache_key(server_id, tool_name)
-        if not cache_key or cache_key in seen_keys:
-            continue
-        manifest = _build_manifest(tool)
-        entries.append((cache_key, manifest))
-        seen_keys.add(cache_key)
-
-    entries.sort(key=lambda item: item[0].lower())
-    _MCP_TOOL_MANIFEST_CACHE = {key: manifest for key, manifest in entries}
-
-
-def get_cached_tool_manifests_map() -> Dict[str, ToolManifest]:
-    """Return the cached ToolManifest objects keyed by server_id/tool_name."""
+def get_cached_tool_manifests_map() -> dict[str, ToolManifest]:
+    """The cached manifests keyed by ``server_id/tool_name``."""
     return dict(_MCP_TOOL_MANIFEST_CACHE)
 
 
-def is_mcp_tool(tool_name: object) -> bool:
-    """Whether ``tool_name`` is a tool the MCP gateway serves (by the manifest cache).
-
-    Lets the harness treat any MCP tool alike — e.g. read a newly installed
-    search server's results for citable sources without code of its own. A cold
-    cache (no listing yet) answers False: the caller then falls back to what it
-    knows by name.
-    """
-    if not isinstance(tool_name, str) or not tool_name:
-        return False
-    return build_cache_key_from_tool_name(tool_name) in _MCP_TOOL_MANIFEST_CACHE
-
-
-def get_cached_tool_manifests() -> List[ToolManifest]:
-    """Return cached ToolManifest instances in deterministic order."""
+def get_cached_tool_manifests() -> list[ToolManifest]:
+    """The cached manifests in deterministic order."""
     return list(_MCP_TOOL_MANIFEST_CACHE.values())
 
 
-def build_tool_cache_key(server_id: str, tool_name: str) -> str:
-    """Public helper to build a cache key from server/tool identifiers."""
-    return _make_cache_key(server_id, tool_name)
+async def _fetch_builtin_tools() -> list[McpBoundTool]:
+    """List the built-in servers' tools through a short-lived set of sessions.
 
-
-def get_tool_cache_key(tool: types.Tool) -> str:
-    """Public helper to build a cache key directly from an MCP tool object."""
-    server_id, tool_name = _extract_tool_identity(tool)
-    return _make_cache_key(server_id, tool_name)
-
-
-async def _fetch_tools_from_gateway() -> list[types.Tool]:
-    """Ask the gateway for its raw tools list (for the manifest cache).
-
-    Opens through ``_gateway_session``, so a gateway that is down or never
-    finishes its handshake costs at most the connect timeout — and only once per
-    ``_FETCH_RETRY_AFTER_SECONDS``: a failure is remembered, and fetches inside
-    that window fail fast with the same error instead of each waiting it out
-    again (a cold cache would otherwise stall every Agents-page call).
+    Fails (``MCPToolsClientError``) when no built-in server answered, and then
+    fails fast for ``_FETCH_RETRY_AFTER_SECONDS``.
     """
-    endpoint = settings.mcp.mcp_gateway_url
-    if time.monotonic() < _FETCH_FAILED_UNTIL.get(endpoint, 0.0):
-        logger.info("mcp_tools_fetch_skipped", "MCP gateway failed recently; not retrying yet", upstream_service="mcp_gateway", endpoint=endpoint)
-        raise MCPToolsClientError("MCP gateway failed recently; not retrying yet.")
-
-    try:
-        logger.info("mcp_tools_fetch_started", "MCP tools fetch started", upstream_service="mcp_gateway", endpoint=endpoint)
-        async with _gateway_session(endpoint) as session:
-            result = await session.list_tools()
-    except Exception as exc:
-        _FETCH_FAILED_UNTIL[endpoint] = time.monotonic() + _FETCH_RETRY_AFTER_SECONDS
-        logger.warning(
-            "mcp_tools_fetch_failed",
-            "Failed to fetch tools from MCP gateway",
-            exc_info=True,
-            upstream_service="mcp_gateway",
-            failure_reason="gateway_error",
-            exception_type=type(exc).__name__,
-            retry_after_seconds=_FETCH_RETRY_AFTER_SECONDS,
-        )
-        raise MCPToolsClientError("Failed to list tools from MCP server.") from exc
-
-    _FETCH_FAILED_UNTIL.pop(endpoint, None)
-    tools = list(result.tools)
-    logger.info("mcp_tools_fetch_completed", "MCP tools fetch completed", upstream_service="mcp_gateway", tool_count=len(tools))
-    return tools
+    if time.monotonic() < _FETCH_FAILED_UNTIL.get(_CATALOGUE, 0.0):
+        logger.info("mcp_tools_fetch_skipped", "MCP catalogue failed recently; not retrying yet")
+        raise MCPToolsClientError("MCP catalogue failed recently; not retrying yet.")
+    logger.info("mcp_tools_fetch_started", "MCP catalogue fetch started")
+    async with open_mcp_sessions(None) as run_tools:
+        entries = list(run_tools.entries)
+        available = run_tools.available
+    if not available:
+        _FETCH_FAILED_UNTIL[_CATALOGUE] = time.monotonic() + _FETCH_RETRY_AFTER_SECONDS
+        logger.warning("mcp_tools_fetch_failed", "No built-in MCP server could be read",
+                       failure_reason="servers_unavailable", retry_after_seconds=_FETCH_RETRY_AFTER_SECONDS)
+        raise MCPToolsClientError("Failed to list tools from the MCP servers.")
+    _FETCH_FAILED_UNTIL.pop(_CATALOGUE, None)
+    logger.info("mcp_tools_fetch_completed", "MCP catalogue fetch completed", tool_count=len(entries))
+    return entries
 
 
-async def list_mcp_tools(*, force_refresh: bool = False) -> List[types.Tool]:
-    """
-    Return MCP tools for discovery. Cache manifests for UI; return tools for
-    callers that need raw definitions (not callable LangChain tools).
+async def list_mcp_tools(*, force_refresh: bool = False) -> list[types.Tool]:
+    """Refresh the catalogue cache from the built-in servers; return their definitions.
+
+    MCP off, or no built-in server configured, is an empty catalogue, not an
+    error. With the cache warm (and no ``force_refresh``) nothing is fetched
+    and ``[]`` comes back — callers read the cache.
     """
     if not settings.mcp.enabled:
-        return []  # MCP turned off: an empty catalog, not an error
+        return []
     if settings.mcp.manifest_cache_enabled and _MCP_TOOL_MANIFEST_CACHE and not force_refresh:
         logger.info("mcp_tools_cache_hit", "Using cached MCP tool manifests", tool_count=len(_MCP_TOOL_MANIFEST_CACHE))
         return []
-
-    tools = await _fetch_tools_from_gateway()
-    _MCP_TOOL_DEFINITIONS[:] = tools
+    if not builtin_servers_configured():
+        return []
+    entries = await _fetch_builtin_tools()
+    definitions = [entry.definition for entry in entries]
+    _MCP_TOOL_DEFINITIONS[:] = definitions
     if settings.mcp.manifest_cache_enabled:
-        _prime_manifest_cache(tools)
+        manifests = sorted(((entry.key, _manifest(entry)) for entry in entries), key=lambda item: item[0].lower())
+        _MCP_TOOL_MANIFEST_CACHE.clear()
+        _MCP_TOOL_MANIFEST_CACHE.update(manifests)
         logger.info("mcp_tools_cache_refreshed", "MCP tool manifest cache refreshed", tool_count=len(_MCP_TOOL_MANIFEST_CACHE))
+    return definitions
 
-    return tools
 
-
-async def mcp_tool_definitions() -> Optional[list[types.Tool]]:
-    """The gateway's raw tool definitions (name, description, input schema).
+async def mcp_tool_definitions() -> list[types.Tool] | None:
+    """The built-in servers' tool definitions (name, description, input schema).
 
     Served from the last fetch when there is one, else fetched now. Empty when
-    MCP is off on this deployment; ``None`` when the gateway cannot be read.
+    MCP is off on this deployment; ``None`` when the servers cannot be read.
     """
     if not settings.mcp.enabled:
         return []
@@ -258,14 +167,14 @@ async def mcp_tool_definitions() -> Optional[list[types.Tool]]:
     return list(_MCP_TOOL_DEFINITIONS)
 
 
-async def known_mcp_tool_keys() -> Optional[frozenset[str]]:
-    """The gateway's tools as ``server/tool`` keys, for checking an agent spec.
+async def known_mcp_tool_keys() -> frozenset[str] | None:
+    """The built-in servers' tools as ``server/tool`` keys, for checking an agent spec.
 
-    Empty when MCP is off on this deployment; ``None`` when the catalog could
-    not be read (gateway down, or the manifest cache is disabled), which the
-    caller reports as "could not check" rather than as unknown tools.
+    Empty when MCP is off (or no built-in server is configured); ``None`` when
+    the catalogue could not be read, which the caller reports as "could not
+    check" rather than as unknown tools.
     """
-    if not settings.mcp.enabled:
+    if not settings.mcp.enabled or not builtin_servers_configured():
         return frozenset()
     if not _MCP_TOOL_MANIFEST_CACHE:
         try:
@@ -273,76 +182,10 @@ async def known_mcp_tool_keys() -> Optional[frozenset[str]]:
         except MCPToolsClientError:
             logger.warning(
                 "mcp_tool_keys_unavailable",
-                "Could not read the MCP catalog to check an agent's tools",
-                failure_reason="gateway_unavailable",
+                "Could not read the MCP catalogue to check an agent's tools",
+                failure_reason="servers_unavailable",
             )
             return None
     if not _MCP_TOOL_MANIFEST_CACHE:
         return None
     return frozenset(f"{m.server_id}/{m.tool_name}" for m in _MCP_TOOL_MANIFEST_CACHE.values())
-
-
-@asynccontextmanager
-async def _gateway_session(endpoint: str) -> AsyncIterator[mcp.ClientSession]:
-    """Connect to the gateway and finish the MCP handshake within the connect timeout.
-
-    The one place the connect deadline lives — the catalog fetch and every run's
-    session open through here. Connecting plus ``initialize()`` get
-    ``connect_timeout_seconds`` between them; then the deadline is lifted, so
-    whatever the caller does with the live session is never cut short by it.
-    A refused connection raises as is; a missed deadline raises ``TimeoutError``.
-    """
-    timeout_seconds = settings.mcp.connect_timeout_seconds
-    async with asyncio.timeout(timeout_seconds) as deadline:
-        async with (
-            sse_client(url=endpoint, timeout=timeout_seconds) as (read_stream, write_stream),
-            mcp.ClientSession(read_stream, write_stream) as session,
-        ):
-            await session.initialize()
-            deadline.reschedule(None)  # connected: the caller's work has no deadline
-            yield session
-
-
-@asynccontextmanager
-async def optional_mcp_session():
-    """Yield an initialized MCP session, or ``None`` when MCP is not available.
-
-    MCP is optional (``McpSettings``). With no gateway URL configured this yields
-    ``None`` without touching the network; with one configured, a gateway that is
-    down, unknown, or slow to finish its handshake also yields ``None`` — logged
-    as ``mcp_session_unavailable`` — so the run goes ahead with the agent's own
-    tools instead of failing. A missing MCP server costs its tools, not the chat.
-
-    Only connecting and the handshake are covered (``_gateway_session``): anything
-    raised by the caller's own work inside the block propagates unchanged — it is
-    never mistaken for a gateway outage.
-    """
-    if not settings.mcp.enabled:
-        logger.info("mcp_disabled", "MCP gateway not configured; running without MCP tools")
-        yield None
-        return
-
-    endpoint = settings.mcp.mcp_gateway_url
-    ready = False
-    try:
-        logger.info("mcp_session_starting", "Opening MCP session", upstream_service="mcp_gateway", endpoint=endpoint)
-        async with _gateway_session(endpoint) as session:
-            ready = True
-            logger.info("mcp_session_ready", "MCP session initialized", upstream_service="mcp_gateway")
-            try:
-                yield session
-            finally:
-                logger.info("mcp_session_closed", "MCP session closed", upstream_service="mcp_gateway")
-    except Exception as exc:
-        if ready:
-            raise  # the caller's work (or closing a live session) failed — not ours to swallow
-        logger.warning(
-            "mcp_session_unavailable",
-            "MCP gateway unavailable; running without MCP tools",
-            upstream_service="mcp_gateway",
-            endpoint=endpoint,
-            exception_type=type(exc).__name__,
-            timeout_seconds=settings.mcp.connect_timeout_seconds,
-        )
-    if not ready:
-        yield None

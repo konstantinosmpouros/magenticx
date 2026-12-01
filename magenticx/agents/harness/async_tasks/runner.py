@@ -42,13 +42,12 @@ import contextvars
 import json
 import time
 import uuid
-from collections.abc import Awaitable, Callable, Mapping, Sequence
-from contextlib import AbstractAsyncContextManager
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass, field
 from typing import Any
 
 from fastapi import HTTPException
-from langchain_mcp_adapters.tools import load_mcp_tools
 from langgraph.types import Command
 
 from core.logging import clear_context, get_logger, set_context
@@ -86,7 +85,8 @@ from schema.inference import ResumeItem
 from utils.agents import definition_candidates
 from utils.checkpointer import release_checkpoint_unless_paused
 from utils.hitl_resume import build_resume_command
-from utils.mcp_tools import optional_mcp_session
+from utils.mcp_access import fetch_background_mcp_access
+from utils.mcp_sessions import McpRunTools, open_mcp_sessions
 
 logger = get_logger(__name__)
 
@@ -257,7 +257,22 @@ def task_context(task: Mapping[str, Any], run_id: str) -> dict[str, Any]:
     return context
 
 
-McpSessionFactory = Callable[[], AbstractAsyncContextManager[Any]]
+McpToolsFactory = Callable[[Mapping[str, Any]], AbstractAsyncContextManager[McpRunTools]]
+
+
+@asynccontextmanager
+async def task_mcp_tools(task: Mapping[str, Any]) -> AsyncIterator[McpRunTools]:
+    """A task run's MCP tools: its owner's servers, opened for this run only.
+
+    A task outlives the request that started it, so its MCP access bundle is
+    fetched from the bridge (``POST /v1/internal/credentials`` with the task
+    id; refused unless the task is live and the user's) and held in memory for
+    the run — never on the task row, in its context or in Redis. No bundle (the
+    bridge refused, or is unreachable) means the built-in servers only.
+    """
+    bundle = await fetch_background_mcp_access(user_id=str(task["user_id"]), task_id=str(task["task_id"]))
+    async with open_mcp_sessions(bundle) as tools:
+        yield tools
 
 
 class TaskRunner:
@@ -268,11 +283,11 @@ class TaskRunner:
         store: AsyncTaskStore,
         publisher: TaskStreamPublisher,
         *,
-        mcp_session: McpSessionFactory = optional_mcp_session,
+        mcp_tools: McpToolsFactory = task_mcp_tools,
     ) -> None:
         self.store = store
         self.publisher = publisher
-        self._mcp_session = mcp_session
+        self._mcp_tools = mcp_tools
         self._active: dict[str, _Active] = {}
         self._queue: dict[str, list[_Pending]] = {}
         self._locks: dict[str, asyncio.Lock] = {}
@@ -560,9 +575,8 @@ class TaskRunner:
         failed = False
         timeout = asyncio.timeout(settings.async_tasks.run_timeout_seconds)
         try:
-            async with timeout, self._mcp_session() as session:
-                live_tools = await load_mcp_tools(session) if session is not None else []
-                agent.attach_tools(live_tools)
+            async with timeout, self._mcp_tools(task) as mcp_tools:
+                agent.attach_tools(mcp_tools.tools)
                 async for frame in agent.astream(payload, command=active.command):
                     for event in parse_sse_frames(frame):
                         usage.observe(event)

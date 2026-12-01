@@ -1,14 +1,17 @@
-"""``tool`` — call one native tool or one MCP gateway tool with templated args.
+"""``tool`` — call one native tool or one MCP tool with templated args.
 
 The tool is referenced, never defined here: ``{"source": "mcp", "name":
-"tavily-search"}`` resolves against the live gateway catalogue (the same one
-the agent builder lists, loaded the same way a chat run loads it —
-``optional_mcp_session`` + ``load_mcp_tools``), ``{"source": "native", "name":
-…}`` against the native registry.
+"tavily-search"}`` resolves against the MCP tools the run's owner may use,
+opened the same way a chat run opens them (``open_mcp_sessions``, one session
+per server, through the ``mcp_gateway`` egress proxy), with the owner's MCP
+access bundle fetched from the bridge for this workflow run (``POST
+/v1/internal/credentials``, held in memory for the call only); ``{"source":
+"native", "name": …}`` against the native registry.
 
 Only tools the owner can use without a conversation are reachable:
 
-* MCP — the gateway catalogue, which is the same for every user;
+* MCP — the built-in servers' tools (the catalogue a spec is checked
+  against) and the owner's own servers' tools, by their model-facing name;
 * native — :data:`WORKFLOW_NATIVE_TOOLS`. Native tools are built per run for a
   user, and most need a conversation (files, charts, artifacts, ``ask_user``)
   or are approval-gated writes (``forget``, ``create_skill``); a workflow has
@@ -27,7 +30,6 @@ import json
 from collections.abc import Mapping
 from typing import Any, Literal
 
-from langchain_mcp_adapters.tools import load_mcp_tools
 from pydantic import BaseModel, ConfigDict, Field
 
 from harness.agui.emitter import send
@@ -40,7 +42,8 @@ from harness.workflows.nodes.base import (
     ValidationContext,
     WorkflowNode,
 )
-from utils.mcp_tools import optional_mcp_session
+from utils.mcp_access import fetch_background_mcp_access
+from utils.mcp_sessions import open_mcp_sessions
 
 #: Native tools a workflow may call (see the module docstring for why so few).
 WORKFLOW_NATIVE_TOOLS = frozenset({"search_past_conversations"})
@@ -96,7 +99,7 @@ class ToolNode(WorkflowNode):
     kind = "tool"
     label = "Tool"
     group = "tools"
-    description = "Calls one MCP gateway tool or allowed native tool with the given arguments."
+    description = "Calls one MCP tool or allowed native tool with the given arguments."
     Config = ToolConfig
 
     def validate_semantics(self, ctx: ValidationContext) -> list[tuple[str, str]]:
@@ -106,7 +109,7 @@ class ToolNode(WorkflowNode):
                 allowed = ", ".join(sorted(WORKFLOW_NATIVE_TOOLS))
                 return [("tool.name", f"Native tool '{ref.name}' cannot be used in a workflow (allowed: {allowed}).")]
         elif ctx.known_mcp_tools is not None and ref.name not in ctx.known_mcp_tools:
-            return [("tool.name", f"MCP tool '{ref.name}' is not in the gateway catalogue.")]
+            return [("tool.name", f"MCP tool '{ref.name}' is not in the MCP catalogue.")]
         return []
 
     async def run(self, state: Mapping[str, Any], ctx: NodeContext) -> NodeResult:
@@ -119,7 +122,7 @@ class ToolNode(WorkflowNode):
                 if cfg.tool.source == "native":
                     raw = await self._call_native(name, cfg.args, ctx)
                 else:
-                    raw = await self._call_mcp(name, cfg.args)
+                    raw = await self._call_mcp(name, cfg.args, ctx)
             result = normalize_result(raw)
             if len(json.dumps(result, ensure_ascii=False).encode("utf-8")) > MAX_RESULT_BYTES:
                 raise NodeExecutionError("The tool result is larger than 1 MiB.", code="tool_too_large")
@@ -166,12 +169,15 @@ class ToolNode(WorkflowNode):
         return await tool.ainvoke(args)
 
     @staticmethod
-    async def _call_mcp(name: str, args: dict[str, Any]) -> Any:
-        async with optional_mcp_session() as session:
-            if session is None:
-                raise NodeExecutionError("The MCP gateway is not available.", code="tool_unavailable")
-            tools = await load_mcp_tools(session)
-            tool = next((t for t in tools if getattr(t, "name", None) == name), None)
-            if tool is None:
-                raise NodeExecutionError(f"MCP tool '{name}' is not in the gateway catalogue.", code="tool_unavailable")
-            return await tool.ainvoke(args)
+    async def _call_mcp(name: str, args: dict[str, Any], ctx: NodeContext) -> Any:
+        """Open the owner's MCP sessions for this one call and invoke ``name``."""
+        bundle = await fetch_background_mcp_access(
+            user_id=ctx.run.owner_user_id, workflow_run_id=ctx.run.run_id
+        )
+        async with open_mcp_sessions(bundle) as mcp_tools:
+            if not mcp_tools.available:
+                raise NodeExecutionError("No MCP server is available.", code="tool_unavailable")
+            entry = mcp_tools.by_name(name)
+            if entry is None:
+                raise NodeExecutionError(f"MCP tool '{name}' is not available to this run.", code="tool_unavailable")
+            return await entry.tool.ainvoke(args)

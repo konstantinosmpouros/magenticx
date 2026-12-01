@@ -12,7 +12,6 @@ from utils.mcp_tools import (
     get_tool_cache_key,
     known_mcp_tool_keys,
     list_mcp_tools,
-    optional_mcp_session,
 )
 
 __all__ = [
@@ -31,6 +30,5 @@ __all__ = [
     "make_merge_with_template",
     "normalise_user_input",
     "normalize_realtime_voice",
-    "optional_mcp_session",
     "release_checkpoint_unless_paused",
 ]

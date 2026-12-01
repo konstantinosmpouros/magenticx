@@ -1,6 +1,17 @@
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 from types import SimpleNamespace
+
+
+def fake_mcp_sessions(tools):
+    """Stands in for ``open_mcp_sessions``: yields these tools, opens nothing."""
+
+    @asynccontextmanager
+    async def open_sessions(_bundle):
+        yield SimpleNamespace(tools=list(tools), entries=list(tools), available=True)
+
+    return open_sessions
 
 
 class _FakeTranscriptionAPI:
@@ -11,14 +22,6 @@ class _FakeTranscriptionAPI:
 class _FakeOpenAIClient:
     def __init__(self):
         self.audio = SimpleNamespace(transcriptions=_FakeTranscriptionAPI())
-
-
-class _FakeSessionContext:
-    async def __aenter__(self):
-        return object()
-
-    async def __aexit__(self, exc_type, exc, tb):
-        return False
 
 
 class _FakeAgent:
@@ -131,11 +134,7 @@ async def test_stream_route_forwards_chunks_from_agent_runtime(
         )
     }
     _patch_agent_resolver(agents_service, monkeypatch, registry)
-    monkeypatch.setattr(agents_service.router_inference, "optional_mcp_session", lambda: _FakeSessionContext())
-    async def fake_load_mcp_tools(session):
-        return [{"name": "sql_query"}]
-
-    monkeypatch.setattr(agents_service.router_inference, "load_mcp_tools", fake_load_mcp_tools)
+    monkeypatch.setattr(agents_service.router_inference, "open_mcp_sessions", fake_mcp_sessions([{"name": "sql_query"}]))
 
     response = await client.post(
         "/agents/demo-agent/stream",
@@ -190,12 +189,7 @@ async def test_stream_route_encodes_runtime_errors(
         )
     }
     _patch_agent_resolver(agents_service, monkeypatch, registry)
-    monkeypatch.setattr(agents_service.router_inference, "optional_mcp_session", lambda: _FakeSessionContext())
-
-    async def fake_load_mcp_tools(session):
-        return []
-
-    monkeypatch.setattr(agents_service.router_inference, "load_mcp_tools", fake_load_mcp_tools)
+    monkeypatch.setattr(agents_service.router_inference, "open_mcp_sessions", fake_mcp_sessions([]))
 
     response = await client.post(
         "/agents/demo-agent/stream",

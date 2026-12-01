@@ -356,8 +356,8 @@ describe("approval presenter", () => {
       { kind: "text", label: "Max results", value: "5" },
     ]);
     // A `server/tool` name is recognised before the catalog has loaded.
-    expect(presentApproval({ toolName: "arxiv/search_papers", args: {} }).title).toBe(
-      "arXiv · Search papers",
+    expect(presentApproval({ toolName: "github/search_issues", args: {} }).title).toBe(
+      "Github · Search issues",
     );
   });
 

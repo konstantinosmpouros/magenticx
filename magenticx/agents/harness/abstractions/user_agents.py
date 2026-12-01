@@ -72,6 +72,8 @@ from harness.filesystem import layout
 from harness.memory import get_memory_pool
 from harness.tools.builtins import BUILTIN_BY_NAME
 from harness.tools.registry import is_known_native_tool
+from schema.mcp_access import USER_SERVER_PREFIX
+from utils.mcp_builtins import BUILTIN_SERVERS
 from schema import (
     AgentFile,
     AgentIssue,
@@ -350,10 +352,23 @@ def _reference_issues(
         model_issue(f"{path}.model", sa.model)
         tool_issues(f"{path}.tools", sa.tools)
 
-    # MCP tools: the gateway's live catalog is the authority. Down or off is a
-    # warning, not an error — the run filters to the live tools anyway, and an
-    # outage must not stop someone editing a prompt.
+    # MCP tools. A user's own server (``r-…``, plan 46) can never be declared:
+    # a definition can be shared or imported, and must not point at someone's
+    # private server — its tools are switched on per agent instead. The
+    # built-in servers' live catalogue is the authority for their tools; down
+    # or off is a warning, not an error — the run filters to the live tools
+    # anyway, and an outage must not stop someone editing a prompt. Another
+    # catalogue server's tools are checked when the agent runs (the bridge
+    # owns that catalogue).
     mcp_refs = [(i, ref) for i, ref in enumerate(spec.tools) if not ref.is_native]
+    for index, ref in mcp_refs:
+        if (ref.server_id or "").startswith(USER_SERVER_PREFIX):
+            issues.append(_issue(
+                f"tools.{index}",
+                "A server you added yourself can't be named in an agent definition; switch its "
+                "tools on in the agent's Tools tab instead.",
+            ))
+    mcp_refs = [(i, ref) for i, ref in mcp_refs if not (ref.server_id or "").startswith(USER_SERVER_PREFIX)]
     if mcp_refs and not mcp_enabled:
         issues.append(_issue(
             "tools", "MCP tools are turned off on this deployment, so these won't load.", "warning"
@@ -361,16 +376,18 @@ def _reference_issues(
     elif mcp_refs and known_mcp_tools is None:
         issues.append(_issue(
             "tools",
-            "Couldn't reach the MCP gateway to check these tools; they're checked again when "
+            "Couldn't reach the MCP servers to check these tools; they're checked again when "
             "the agent runs.",
             "warning",
         ))
     elif mcp_refs:
         for index, ref in mcp_refs:
+            if ref.server_id not in BUILTIN_SERVERS:
+                continue
             if f"{ref.server_id}/{ref.tool_name}" not in known_mcp_tools:
                 issues.append(_issue(
                     f"tools.{index}",
-                    f"{ref.server_id}/{ref.tool_name} isn't offered by the MCP gateway; remove it "
+                    f"{ref.server_id}/{ref.tool_name} isn't offered by that MCP server; remove it "
                     "or pick another tool.",
                 ))
 
@@ -453,7 +470,7 @@ def validate_definition(
 
     ``existing_slug`` is the slug being updated — supplied so a rename is
     detected and rejected (renaming is a delete-and-create, not an edit).
-    ``known_mcp_tools`` is the gateway's catalog as ``server/tool`` keys, or
+    ``known_mcp_tools`` is the built-in MCP catalogue as ``server/tool`` keys, or
     ``None`` when it could not be read.
     """
     raw = payload_spec if isinstance(payload_spec, dict) else {}

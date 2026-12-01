@@ -48,7 +48,7 @@ async def get_agent_tools(
         except MCPToolsClientError:
             logger.warning(
                 "agent_tools_catalog_warm_failed",
-                "MCP gateway unavailable while listing agent tools; catalog will be empty",
+                "Built-in MCP servers unavailable while listing agent tools; catalog will be empty",
                 agent_slug=agent_slug,
             )
     rows = await list_agent_tools(

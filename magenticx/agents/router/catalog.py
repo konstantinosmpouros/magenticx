@@ -38,10 +38,10 @@ async def get_available_agents() -> List[AgentManifest]:
     dependencies=[Depends(require_internal_caller)],
 )
 async def get_available_tools() -> List[ToolManifest]:
-    """Return the live tool catalog exposed by the MCP gateway.
+    """Return the tool catalog of the built-in MCP servers (plan 46: never a user's own).
 
-    MCP off is a normal state — an empty catalog with 200, and no gateway
-    call — while MCP on with the gateway down is an outage (502).
+    MCP off is a normal state — an empty catalog with 200, and no MCP
+    call — while MCP on with the servers down is an outage (502).
     """
     if not settings.mcp.enabled:
         logger.info("tools_mcp_disabled", "MCP is not enabled; served an empty tool catalog")
@@ -59,7 +59,7 @@ async def get_available_tools() -> List[ToolManifest]:
             "tools_refresh_failed",
             "Failed to refresh MCP tool manifests",
             exc_info=True,
-            failure_reason="gateway_unavailable",
+            failure_reason="servers_unavailable",
         )
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
@@ -79,8 +79,8 @@ async def get_available_tools() -> List[ToolManifest]:
     dependencies=[Depends(require_internal_caller)],
 )
 async def get_mcp_servers() -> McpServersResponse:
-    """The MCP servers the gateway offers, each with its tools — the Plugins page's
-    catalog (plan 39 B). A gateway that cannot be read is ``available: false``
+    """The built-in MCP servers, each with its tools — the Plugins page's
+    catalog (plan 39 B). Servers that cannot be read are ``available: false``
     with 200, never an error: the page shows it as a state."""
     return await list_mcp_servers()
 

@@ -104,11 +104,15 @@ services:
       - OPENAI_API_KEY_FILE=/run/secrets/openai_api_key
       - RAG_BASE_URL=https://rag_service:8001
       - DIALOGUE_BRIDGE_URL=https://dialogue_bridge:8002
-      # MCP is an add-on: the ../../mcp_gateway sibling project, plain Compose on
-      # the mcp_gateway overlay. To run without it, set this to empty
-      # (`- MCP_GATEWAY_URL=`): no gateway calls, an empty tool catalog. With it
-      # set but the gateway down, runs still carry on with the agents' own tools.
-      - MCP_GATEWAY_URL=http://mcp_gateway:8005/sse
+      # MCP (plan 46): one session per server of the run, every one out through
+      # the mcp_gateway egress proxy below (public internet only) and nothing
+      # else. Off switch: `- MCP_GATEWAY_URL=` and release (no MCP connection at
+      # all). With the proxy down, runs carry on with the agents' own tools.
+      # Tavily is its official remote server with the platform key (Swarm
+      # secret, sent as a bearer header, never in the URL).
+      - MCP_GATEWAY_URL=http://mcp_gateway:4750
+      - TAVILY_MCP_URL=https://mcp.tavily.com/mcp/
+      - TAVILY_API_KEY_FILE=/run/secrets/tavily_api_key
       # Sandboxed `execute` (plan 11): the ../../sandbox sibling project, plain
       # Compose on the `sandbox` overlay, mTLS with the same internal CA. Every
       # call still needs the user's approval. Kill switch: set this to false and
@@ -168,6 +172,7 @@ services:
       - langfuse_public_key
       - langfuse_secret_key
       - agents_oci_key
+      - tavily_api_key
     depends_on:
       - rag_service
       - chat_postgres
@@ -195,7 +200,7 @@ services:
     networks:
       - backend
       - frontend
-      - mcp_gateway
+      - mcp_net
       - sandbox
       - langfuse
     logging:
@@ -372,6 +377,15 @@ services:
       - LOG_REDACTION_SECRET_WRAPPED=QcTmn1qgKDGTAEmsSeM0rFWzXd1+4CEScvj4CFt5sfqvcobnP9eLAPE3BMIgydaWpeelGKkecfTVXhoOqztKORuLdo3UvwAAAAA=
       # Parked refresh tokens: a KMS data key per token (v2 format).
       - PARKED_TOKEN_KMS_KEY_ID=ocid1.key.oc1.uk-london-1.ervlqqtqaaalk.abwgiljs6fwfrs2pt6yr32vdnibztlqxrquxqtvzzyroa53nahlu3uxnsvcq
+      # Per-user secrets (plan 46): DenisUserSecretsKey (HSM). The bridge's principal
+      # may Encrypt/Decrypt with it from DenisEgress only. The version label is the
+      # key's current version: after a rotation in OCI, set the new one and release
+      # (the bridge re-wraps every row in the background).
+      - USER_SECRETS_KMS_KEY_ID=ocid1.key.oc1.uk-london-1.ervlqqtqaaalk.abwgiljstzhyelsdlnaadga452akerxpzcldh2eav456vqsjpqwg5oiljgua
+      - USER_SECRETS_KMS_KEY_VERSION=ocid1.keyversion.oc1.uk-london-1.ervlqqtqaaalk.bwignmg5cnaaa.abwgiljs4f7qwe4bth6gdntbzejb4opkmecks2piwgmumwdjn4uqsleolabq
+      # MCP test connection and OAuth (plan 46) go out through the egress proxy
+      # only (mcp_net); bridge_egress stays for Entra and KMS.
+      - MCP_GATEWAY_URL=http://mcp_gateway:4750
     secrets:
       - trusted_proxy_secret
       - internal_service_secret
@@ -412,6 +426,7 @@ services:
     networks:
       - backend
       - bridge_egress
+      - mcp_net
     logging:
       driver: "json-file"
       options:
@@ -423,6 +438,55 @@ services:
       timeout: 10s
       retries: 3
       start_period: 45s
+
+
+  # The one door out for MCP traffic (plan 46): an egress proxy (Stripe
+  # Smokescreen), not an MCP server and holding no secret. It resolves each
+  # destination and refuses every non-public address (the overlays, the host,
+  # the tailnet, the metadata service) at connect time; refusals are JSON log
+  # lines. Only agents and dialogue_bridge can reach it (mcp_net, internal);
+  # it alone has a route out (mcp_egress_net). Port 443 only is enforced by
+  # those clients. See mcp_gateway/Dockerfile.
+  mcp_gateway: # 4750
+    image: ghcr.io/konstantinosmpouros/magenticx_mcp_gateway:v1.0.0
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    deploy:
+      update_config:
+        order: start-first
+        monitor: 30s
+        # CD deploys unattended (no approval step): a new task that never turns
+        # healthy (or dies inside `monitor`) reverts the service to the
+        # previous image by itself instead of leaving it half-updated.
+        failure_action: rollback
+      rollback_config:
+        order: start-first
+      resources:
+        limits:
+          # Smokescreen uses ~20 MB; the cap keeps a flood of tunnels from
+          # touching anything else on the shared VM.
+          memory: 128M
+          pids: 128
+    networks:
+      - mcp_net
+      - mcp_egress_net
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "3"
+    healthcheck:
+      # A static binary in the image (distroless: no shell): a TCP connect to
+      # the listener, never an egress attempt.
+      test: ["CMD", "/usr/local/bin/healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
 
   agentic_ui: # 8050
@@ -481,12 +545,14 @@ networks:
   # agentic_ui, agents and rag_service for no reason. Least privilege.
   bridge_egress:
     driver: overlay
-  # Created once by hand on Dennis (`docker network create -d overlay --attachable
-  # mcp_gateway`) and shared with the MCP gateway's own compose, so it exists
-  # whether or not the gateway runs. Keep it: the stack must not create a network
-  # of that name, and agents needs it the day MCP is turned back on.
-  mcp_gateway:
-    external: true
+  # agents + dialogue_bridge ↔ mcp_gateway only, no route out: the proxy is
+  # their one way to an MCP server (plan 46). Pinned by a test.
+  mcp_net:
+    driver: overlay
+    internal: true
+  # mcp_gateway's own route to the internet, and nothing else's. Pinned by a test.
+  mcp_egress_net:
+    driver: overlay
   # Created once by hand on Dennis (`docker network create -d overlay
   # --attachable --internal sandbox`) and shared with the sandbox runner's own
   # compose: agents ↔ sandbox_runner only, no route out.
@@ -547,6 +613,11 @@ secrets:
   langfuse_secret_key:
     external: true
     name: langfuse_secret_key
+  # The platform's Tavily API key (agents only; plan 46). Create it in
+  # Portainer BEFORE the release that adds it, or the stack deploy fails.
+  tavily_api_key:
+    external: true
+    name: magenticx_tavily_api_key
 
 
 

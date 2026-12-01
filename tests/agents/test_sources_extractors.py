@@ -4,9 +4,9 @@ Pinned against results recorded from the real tools on 2026-11-12
 (``fixtures/sources/``) — exactly the ``ToolMessage.content`` string
 langchain-mcp-adapters hands the agent:
 
-* every page of a Tavily or arXiv result becomes a ``Source`` whose id is the
-  first 6 hex of ``sha256(normalised URL)``, and the model sees ``[src:ID]``
-  beside it (Tavily: before ``Title:``; arXiv: a ``cite`` first key);
+* every page of a Tavily result becomes a ``Source`` whose id is the first 6
+  hex of ``sha256(normalised URL)``, and the model sees ``[src:ID]`` beside it
+  (before ``Title:``);
 * the URL normalisation of the contract (§3.8), and the 8-character id when
   two pages clash on 6 inside one result;
 * untrusted input is contained: a non-http(s) URL is dropped, titles and
@@ -101,81 +101,9 @@ def test_crlf_line_endings_are_kept(sources):
     assert rewritten == f"[src:{page.id}] {content}" and page.snippet == "one"
 
 
-# ----------------------------------------------------------------------- arXiv
-def test_an_arxiv_result_gets_a_cite_key_first_on_every_paper(sources):
-    content = _fixture("search_papers")
-
-    found, rewritten = sources.extract_sources("search_papers", content)
-
-    assert [s.url for s in found] == ["https://arxiv.org/pdf/2610.00223v1", "https://arxiv.org/pdf/2610.24913v1"]
-    assert found[0].title.startswith("A Holistic Assessment of the Carbon Footprint of Noor")
-    assert found[0].snippet.startswith("As ever larger language models") and len(found[0].snippet) <= 300
-    assert found[0].snippet.endswith("…")
-    data = json.loads(rewritten)
-    original = json.loads(content)
-    for paper, before, source in zip(data["papers"], original["papers"], found):
-        assert next(iter(paper)) == "cite" and paper["cite"] == f"[src:{source.id}]"
-        assert {k: v for k, v in paper.items() if k != "cite"} == before
-    assert data["total_results"] == original["total_results"]
-    assert rewritten.startswith('{\n  "total_results": 2,')  # indent=2, as the server sends it
-
-
-def test_a_paper_with_a_bad_url_is_left_uncited(sources):
-    content = json.dumps({"papers": [
-        {"title": "Good", "url": "https://arxiv.org/abs/1", "abstract": "a"},
-        {"title": "Evil", "url": "javascript:alert(1)", "abstract": "b"},
-        "not a paper",
-    ]})
-    found, rewritten = sources.extract_sources("search_papers", content)
-    papers = json.loads(rewritten)["papers"]
-    assert [s.title for s in found] == ["Good"]
-    assert "cite" in papers[0] and "cite" not in papers[1] and papers[2] == "not a paper"
-
-
-def test_a_read_paper_result_is_one_source_the_paper_s_abs_page(sources):
-    content = _fixture("read_paper")
-    original = json.loads(content)
-
-    found, rewritten = sources.extract_sources("read_paper", content)
-
-    [paper] = found
-    assert paper.url == "https://arxiv.org/abs/2610.00223v1" and paper.tool == "read_paper"
-    assert paper.id == _sha6("https://arxiv.org/abs/2610.00223v1")
-    # The first markdown heading, without its emphasis.
-    assert paper.title == "A Holistic Assessment of the Carbon Footprint of Noor, a Very Large Arabic Language Model"
-    # The abstract, past the author blocks the conversion put in front of it.
-    assert paper.snippet.startswith("As ever larger language models grow more ubiquitous")
-    assert len(paper.snippet) <= 300
-    data = json.loads(rewritten)
-    assert next(iter(data)) == "cite" and data["cite"] == f"[src:{paper.id}]"
-    assert {k: v for k, v in data.items() if k != "cite"} == original  # the paper itself untouched
-
-
-def test_a_read_paper_without_an_abstract_heading_takes_the_first_prose(sources):
-    markdown = "# Title Here\n\nShort line\n\n" + " ".join(["word"] * 20) + "\n\n## Next"
-    found, _ = sources.extract_sources("read_paper", json.dumps(
-        {"status": "success", "paper_id": "hep-th/9901001v2", "content": markdown}))
-    [paper] = found
-    assert paper.url == "https://arxiv.org/abs/hep-th/9901001v2"
-    assert paper.title == "Title Here" and paper.snippet == " ".join(["word"] * 20)
-
-
-@pytest.mark.parametrize("content", [
-    json.dumps({"status": "error", "message": "Paper 1001.00001 not found in storage."}),  # not downloaded
-    json.dumps({"status": "success", "paper_id": "../../etc/passwd", "content": "# x"}),   # not an arXiv id
-    json.dumps({"status": "success", "paper_id": "2301.07041", "content": None}),          # no paper
-    json.dumps(["not", "an", "object"]),
-    "not json at all",
-])
-def test_a_read_paper_without_a_paper_is_left_uncited(sources, content):
-    assert sources.extract_sources("read_paper", content) == ([], content)
-
-
 # ---------------------------------------------------------- pass-through cases
 @pytest.mark.parametrize("tool, content", [
     ("read_file", "Title: X\nURL: https://a.example/\n"),       # no extractor
-    ("search_papers", "not json at all"),                        # unreadable
-    ("search_papers", json.dumps({"total_results": 0})),         # no papers
     ("tavily-search", "No results found."),                      # nothing to cite
     ("tavily-search", None),                                     # not content
 ])
@@ -292,8 +220,7 @@ def test_an_id_outside_the_contract_is_refused(sources, bad_id):
 
 
 def test_only_the_registered_tools_have_extractors(sources):
-    assert set(sources.EXTRACTORS) == {"tavily-search", "tavily-extract", "tavily-crawl", "search_papers",
-                                       "read_paper"}
+    assert set(sources.EXTRACTORS) == {"tavily-search", "tavily-extract", "tavily-crawl"}
     assert sources.has_extractor("tavily-search") and not sources.has_extractor("tavily-map")
     assert not sources.has_extractor(None)
     # Any MCP tool may cite: it is read generically.

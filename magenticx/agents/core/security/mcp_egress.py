@@ -1,0 +1,107 @@
+"""The one httpx client every MCP connection of this service uses (plan 46 §3).
+
+Every MCP session — the built-in Tavily server and each server a user added —
+goes out through ``mcp_gateway``, the stack's egress proxy (Smokescreen). The
+proxy refuses any non-public destination at connect time; this module is the
+client half of the same policy, and the half that owns what the proxy cannot
+see or filter:
+
+* **The proxy, always.** The client is built with ``proxy=MCP_GATEWAY_URL``
+  and ``trust_env=False`` (no ``HTTP(S)_PROXY`` / ``NO_PROXY`` / ``.netrc``
+  from the environment can change the route). With no proxy configured there
+  is no client at all — :class:`McpEgressUnavailable` — never a direct
+  connection.
+* **https, port 443, no userinfo** — checked on every request, redirects
+  included, before anything is sent (:func:`check_mcp_url`). Smokescreen has
+  no port-wide rule, so this is where "443 only" (plan 46 decision 10) is
+  enforced.
+* **No redirects followed by httpx** (``follow_redirects=False``). The MCP SDK
+  follows a same-origin redirect itself (scheme, host and port unchanged);
+  that hop passes the same request check.
+
+The bridge has its own copy of this module for its MCP test and OAuth calls.
+"""
+from __future__ import annotations
+
+import httpx
+
+from core.settings import settings
+
+#: The only port an MCP server may be reached on (plan 46 decision 10).
+MCP_PORT = 443
+
+
+class McpEgressRefused(httpx.RequestError):
+    """A request this service will not send to an MCP server (wrong scheme,
+    port or userinfo). Raised before connecting; the message names no URL."""
+
+
+class McpEgressUnavailable(RuntimeError):
+    """MCP is off on this deployment: no egress proxy is configured."""
+
+
+def check_mcp_url(url: str | httpx.URL) -> httpx.URL:
+    """``url`` parsed, if an MCP client may send to it: https, port 443, no userinfo.
+
+    Raises :class:`McpEgressRefused` otherwise. The address itself is the
+    proxy's to judge (it resolves and connects in one step).
+    """
+    try:
+        parsed = httpx.URL(url)
+    except (httpx.InvalidURL, TypeError) as exc:
+        raise McpEgressRefused("MCP server URL is not a valid URL") from exc
+    if parsed.scheme != "https":
+        raise McpEgressRefused("MCP servers are reached over https only")
+    if not parsed.host:
+        raise McpEgressRefused("MCP server URL has no host")
+    if parsed.port not in (None, MCP_PORT):
+        raise McpEgressRefused("MCP servers are reached on port 443 only")
+    if parsed.userinfo:
+        raise McpEgressRefused("MCP server URL must not carry credentials")
+    return parsed
+
+
+async def _refuse_disallowed(request: httpx.Request) -> None:
+    """httpx request hook: the URL rules, on every request the client sends."""
+    try:
+        check_mcp_url(request.url)
+    except McpEgressRefused as exc:
+        raise McpEgressRefused(str(exc), request=request) from None
+
+
+def mcp_http_client(
+    *,
+    headers: dict[str, str] | None = None,
+    timeout: httpx.Timeout | float | None = None,
+) -> httpx.AsyncClient:
+    """An ``httpx.AsyncClient`` for one MCP server session, through ``mcp_gateway``.
+
+    ``headers`` are that one server's (its credentials included): a client is
+    never shared between servers. ``timeout`` defaults to the MCP settings'
+    connect and read timeouts. Raises :class:`McpEgressUnavailable` when no
+    proxy is configured.
+    """
+    proxy = settings.mcp.mcp_gateway_url.strip()
+    if not proxy:
+        raise McpEgressUnavailable("MCP_GATEWAY_URL is not set")
+    if timeout is None:
+        timeout = httpx.Timeout(
+            settings.mcp.read_timeout_seconds, connect=settings.mcp.connect_timeout_seconds
+        )
+    return httpx.AsyncClient(
+        proxy=proxy,
+        headers=headers,
+        timeout=timeout,
+        follow_redirects=False,
+        trust_env=False,
+        event_hooks={"request": [_refuse_disallowed]},
+    )
+
+
+__all__ = [
+    "MCP_PORT",
+    "McpEgressRefused",
+    "McpEgressUnavailable",
+    "check_mcp_url",
+    "mcp_http_client",
+]

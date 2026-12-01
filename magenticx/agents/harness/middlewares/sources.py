@@ -90,9 +90,9 @@ class SourcesMiddleware(AgentMiddleware):
         self.user_id = user_id
         self.conversation_id = conversation_id
         self._store = store
-        # Which tools the MCP gateway serves: they are read generically for
-        # sources. Injected (utils.mcp_tools) rather than imported, which would
-        # close an import cycle through the AG-UI normalizer.
+        # Which of the run's tools came from an MCP session: they are read
+        # generically for sources. Injected by the agent (``is_mcp_tool``, per
+        # run: a user's own servers are never known process-wide).
         self._is_mcp_tool = is_mcp_tool or (lambda _name: False)
         # Every source this agent was shown, by id: what a marker in a file it
         # writes resolves against first.

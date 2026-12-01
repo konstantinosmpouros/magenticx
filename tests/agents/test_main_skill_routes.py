@@ -1,10 +1,21 @@
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 from types import SimpleNamespace
 from typing import ClassVar
 
 import httpx
 import pytest
+
+
+def fake_mcp_sessions(tools):
+    """Stands in for ``open_mcp_sessions``: yields these tools, opens nothing."""
+
+    @asynccontextmanager
+    async def open_sessions(_bundle):
+        yield SimpleNamespace(tools=list(tools), entries=list(tools), available=True)
+
+    return open_sessions
 
 
 def _custom_body(name: str, description: str = "from api", extra_files=None):
@@ -432,14 +443,6 @@ async def test_realtime_session_request_error_502(client, agents_service, intern
 # ---------------------------------------------------------------------------
 # POST /agents/{slug}/resume
 # ---------------------------------------------------------------------------
-class _FakeSessionContext:
-    async def __aenter__(self):
-        return object()
-
-    async def __aexit__(self, exc_type, exc, tb):
-        return False
-
-
 class _FakeInterrupt:
     def __init__(self, interrupt_id="int-1", action_requests=None):
         self.id = interrupt_id
@@ -515,12 +518,7 @@ def _resume_env(agents_service, monkeypatch, agent_cls=_FakeResumeAgent, has_cp=
         agent_cls = _NoInterruptResumeAgent
     registry = {"omni": agents_service.schemas.AgentDefinition(slug="omni", cls=agent_cls, manifest={})}
     _patch_agent_resolver(agents_service, monkeypatch, registry)
-    monkeypatch.setattr(agents_service.router_inference, "optional_mcp_session", lambda: _FakeSessionContext())
-
-    async def fake_load_mcp_tools(session):
-        return [{"name": "sql_query"}]
-
-    monkeypatch.setattr(agents_service.router_inference, "load_mcp_tools", fake_load_mcp_tools)
+    monkeypatch.setattr(agents_service.router_inference, "open_mcp_sessions", fake_mcp_sessions([{"name": "sql_query"}]))
     # The durable saver is wired in the lifespan (not run under ASGITransport),
     # so force the readiness probe true.
     monkeypatch.setattr(agents_service.router_inference, "has_checkpointer_initialized", lambda: True)

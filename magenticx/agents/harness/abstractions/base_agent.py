@@ -19,6 +19,7 @@ from utils import (
     build_tool_cache_key,
     get_tool_cache_key,
 )
+from utils.mcp_sessions import META_SERVER
 
 logger = get_logger(__name__)
 
@@ -28,7 +29,7 @@ class ToolConfig:
     """The user's per-(user, agent) tool choices, decoded once per run.
 
     ``enabled``/``disabled`` hold MCP cache keys and are applied only to live
-    gateway tools, so a builtin can never be reached by them.
+    MCP tools, so a builtin can never be reached by them.
 
     ``approvals`` maps a key to the user's explicit choice and mixes both kinds
     — a key with a ``/`` is an MCP cache key, one without is a builtin name. It
@@ -115,6 +116,9 @@ class BaseAgent:
         # Resolved tools (populated per-stream after loading from MCP)
         self.tools: List[Any] = []
         self.tools_names: List[str] = []
+        # Which of this run's tools came from an MCP session (per run, never
+        # process-wide: the run's own servers, plan 46).
+        self._mcp_tool_names: set[str] = set()
 
         # Resolve context parameters from config
         self.context: Dict[str, Any] = self.config.get("context", {})
@@ -184,7 +188,7 @@ class BaseAgent:
 
 
     def _filter_live_tools(self, tools: Sequence[Any]) -> List[Any]:
-        """Resolve which live gateway tools this run attaches, in one pass.
+        """Resolve which live MCP tools this run attaches, in one pass.
 
         ``(declared ∪ user-enabled) − user-disabled``. This is the only place MCP
         selection happens, and it lives on the base rather than on
@@ -192,7 +196,7 @@ class BaseAgent:
         code-defined deep agent ignored the user's choices entirely and ran with
         no MCP tools while the Agents tab showed them switched on.
 
-        Builtins are structurally out of reach here: only live gateway tools are
+        Builtins are structurally out of reach here: only live MCP tools are
         considered, so no user choice can drop one.
         """
         desired = (set(self.config_tool_names) | self.tool_config.enabled) - self.tool_config.disabled
@@ -233,6 +237,17 @@ class BaseAgent:
         """Attach filtered live tools and invalidate any cached agent state."""
         self.tools.extend(list(tools))
         self.tools_names = [getattr(tool, "name", "") for tool in self.tools]
+        self._mcp_tool_names = {
+            tool.name for tool in self.tools
+            if isinstance(getattr(tool, "metadata", None), Mapping) and tool.metadata.get(META_SERVER)
+        }
+
+
+    def is_mcp_tool(self, name: object) -> bool:
+        """Whether ``name`` is one of this run's MCP tools (an MCP session's,
+        as ``utils.mcp_sessions`` tagged it). ``SourcesMiddleware`` reads such
+        a tool's results for citable sources without code of its own."""
+        return isinstance(name, str) and name in self._mcp_tool_names
 
 
 

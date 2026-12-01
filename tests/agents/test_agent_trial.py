@@ -62,14 +62,6 @@ def _context(owner=USER):
     return {"context": context, "run_config": {"configurable": {"thread_id": "thread-1"}}}
 
 
-class _NoSession:
-    async def __aenter__(self):
-        return None
-
-    async def __aexit__(self, *exc):
-        return False
-
-
 @pytest.fixture
 def trial(agents_service, definition_store_memory, monkeypatch):
     """The real build path with the run itself stubbed out.
@@ -96,7 +88,6 @@ def trial(agents_service, definition_store_memory, monkeypatch):
     monkeypatch.setattr(routes, "list_user_skill_names", no_skills)
     monkeypatch.setattr(agents_service.settings_module.settings.mcp, "mcp_gateway_url", "")
     monkeypatch.setattr(yaml_agent.YamlDeepAgent, "astream", fake_astream)
-    monkeypatch.setattr(inference, "optional_mcp_session", lambda: _NoSession())
     monkeypatch.setattr(inference, "emit_checkpoint_committed", no_commit)
     monkeypatch.setattr(inference, "release_checkpoint_unless_paused", no_commit)
     return SimpleNamespace(built=built, store=definition_store_memory, yaml_agent=yaml_agent)
