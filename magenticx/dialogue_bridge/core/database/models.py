@@ -1318,6 +1318,81 @@ class UserMcpServerTable(Base):
     installed_at = Column(DateTime, server_default=func.now(), nullable=False)
 
 
+#: The scopes a secret's ``purpose`` may start with (``<scope>:<owner>:<name>``).
+#: The store is generic: MCP servers now (plan 46), model providers next
+#: (plan 47) — adding a scope is a migration, on purpose.
+USER_SECRET_SCOPES = ("mcp_server", "llm_provider")
+
+
+class UserSecretTable(Base):
+    """One secret a user stored (plan 46 Part A): an MCP token, an OAuth token, a provider key.
+
+    Envelope encryption: ``value_ciphertext`` is ``nonce(12) || AES-256-GCM(DEK,
+    value)`` and ``wrapped_dek`` is that DEK as wrapped by the OCI KMS HSM key
+    ``DenisUserSecretsKey`` — the bridge holds no key for these rows, so a
+    database dump or backup opens nothing. The value's AAD binds
+    (``v1``, ``user_id``, ``id``, ``purpose``), so a ciphertext moved to another
+    user, row or purpose fails to open.
+
+    **Only ``engine.account.user_secrets`` reads or writes this table** (a test
+    pins that no other module names ``wrapped_dek`` / ``value_ciphertext``).
+    Every other query on a user's data names its columns, so no code path loads
+    a ciphertext by accident.
+
+    ``kms_key_version`` is the KMS key version label the DEK was wrapped under
+    (``USER_SECRETS_KMS_KEY_VERSION``); the re-wrap loop moves rows whose label
+    is not the current one. ``hint`` is the last four characters of a long key,
+    null for tokens. ``issuer`` names the OAuth authorization server of an OAuth
+    token (RFC 9207). Times are naive UTC, like every other table here.
+    """
+
+    __tablename__ = "user_secrets"
+    __table_args__ = (
+        UniqueConstraint("user_id", "purpose", name="uq_user_secrets_user_purpose"),
+        # substr, not LIKE: `_` is a LIKE wildcard, and substr is the same
+        # function on Postgres and the test suite's sqlite.
+        CheckConstraint(
+            "substr(purpose, 1, 11) = 'mcp_server:' OR substr(purpose, 1, 13) = 'llm_provider:'",
+            name="ck_user_secrets_purpose_scope",
+        ),
+    )
+
+    id = Column(String, primary_key=True, default=gen_uuid)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    purpose = Column(String(160), nullable=False)
+    # Indexed for the re-wrap job's "rows not on the current version" scan.
+    kms_key_version = Column(String(255), nullable=False, index=True)
+    wrapped_dek = Column(LargeBinary, nullable=False)
+    value_ciphertext = Column(LargeBinary, nullable=False)
+    hint = Column(String(4), nullable=True)
+    issuer = Column(String(512), nullable=True)
+    expires_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime, server_default=func.now(), nullable=False)
+    # Written at most once a minute per secret, so a busy key is not a hot row.
+    last_used_at = Column(DateTime, nullable=True)
+
+
+class UserSecretUsageTable(Base):
+    """How many times a secret was opened on one UTC day (plan 46 Part A, layer 10).
+
+    Feeds "last used 2 h ago · 14 uses today" and the audit view. One upsert
+    per open (``uses = uses + 1``), never read back first; deleted with the
+    secret, and pruned after ``USER_SECRETS_USAGE_RETENTION_DAYS``.
+    """
+
+    __tablename__ = "user_secret_usage"
+    __table_args__ = (
+        PrimaryKeyConstraint("secret_id", "day", name="pk_user_secret_usage"),
+        # The retention prune filters on the day alone.
+        Index("ix_user_secret_usage_day", "day"),
+    )
+
+    secret_id = Column(String, ForeignKey("user_secrets.id", ondelete="CASCADE"), nullable=False)
+    day = Column(Date, nullable=False)
+    uses = Column(Integer, nullable=False, server_default="0")
+
+
 class MessageEmbeddingTable(Base):
     """One semantic embedding per message (pgvector), used to find the most
     relevant past conversations for a query — the foundation for cross-chat

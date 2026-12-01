@@ -66,6 +66,8 @@ os.environ.setdefault("SESSION_TOKEN_SECRET", "test-session-token-secret")
 os.environ.setdefault("KMS_BACKEND", "file")
 os.environ.setdefault("KMS_DEV_KEY", base64.b64encode(os.urandom(32)).decode("ascii"))
 os.environ.setdefault("PARKED_TOKEN_KMS_KEY_ID", "ocid1.key.test.parked")
+# Plan 46: the per-user secrets store seals on the same file backend.
+os.environ.setdefault("USER_SECRETS_KMS_KEY_ID", "ocid1.key.test.user_secrets")
 os.environ.setdefault("SESSION_COOKIE_SECURE", "false")
 os.environ.setdefault("TRUSTED_PROXY_SECRET", "test-trusted-proxy-secret")
 os.environ.setdefault("INTERNAL_SERVICE_SECRET", "test-internal-service-secret")
@@ -130,6 +132,8 @@ from engine.inference.steering import steer_doorbell
 from engine.agents.approval_modes import live_policy
 from engine.inference.tasks.streams import task_streams
 from engine.conversations.favicons import favicon_cache
+from engine.account.step_up import step_up_store
+from engine.account.user_secrets import open_limiter as secrets_open_limiter
 
 # Every raw-Redis singleton the app holds. Left alone, each would dial the real
 # (absent) server on first use: the logout denylist and revocation checks run
@@ -139,10 +143,12 @@ from engine.conversations.favicons import favicon_cache
 _REDIS_HOLDERS = (
     logout_denylist, session_revocation, refresh_guard, parked_sessions, compaction_locks, run_event_log, trial_drafts,
     workflow_event_log, conversation_channel, task_streams, favicon_cache, steer_doorbell, live_policy,
+    step_up_store, secrets_open_limiter,
 )
 # Holders with a second pool for blocking stream reads.
 _REDIS_READERS = (run_event_log, workflow_event_log, conversation_channel, task_streams)
 import router.account.auth as auth_router_module
+from core.auth.oidc import ReauthPurpose
 from core.auth.providers import AuthIdentity
 from core.auth.session import require_csrf_protection
 from core.database import (
@@ -315,6 +321,7 @@ def sso_login(client, monkeypatch, bind_sign_in):
         email: str | None = None,
         park: bool = False,
         reauth_for: str | None = None,
+        reauth_purpose: ReauthPurpose | None = None,
     ):
         identity = AuthIdentity(
             subject=subject or f"oid::{username}",
@@ -336,7 +343,12 @@ def sso_login(client, monkeypatch, bind_sign_in):
 
         monkeypatch.setattr(auth_router_module, "complete_login", complete_login)
         monkeypatch.setattr(auth_router_module, "consume_park_intent", consume_park_intent)
+        async def consume_reauth_purpose(_state):
+            # What the re-authentication was for (plan 46: the secrets window).
+            return reauth_purpose
+
         monkeypatch.setattr(auth_router_module, "consume_reauth_intent", consume_reauth_intent)
+        monkeypatch.setattr(auth_router_module, "consume_reauth_purpose", consume_reauth_purpose)
         await bind_sign_in("test-state")
         return await client.get("/v1/auth/oidc/callback", params={"state": "test-state", "code": "test-code"})
 

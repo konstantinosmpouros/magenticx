@@ -761,6 +761,48 @@ class AccountDeletionSettings(BaseSettings):
         return v
 
 
+class UserSecretsSettings(BaseSettings):
+    """The per-user secrets store (plan 46 Part A): MCP credentials, provider keys.
+
+    Every value is sealed under its own data key, generated and wrapped by the
+    OCI KMS HSM key ``DenisUserSecretsKey`` (``core.security.kms``); the bridge
+    never holds a key for them. Only ``engine.account.user_secrets`` reads these
+    settings (a test pins that).
+
+    ``kms_key_id`` is optional on purpose: without it the bridge still boots
+    (sign-in is unaffected) and every secret write or open fails closed with
+    ``secrets_unavailable``.
+
+    ``kms_key_version`` is the label stored with each wrapped data key. OCI's
+    GenerateDataEncryptionKey does not report which key version wrapped the key,
+    so the operator names it: after rotating ``DenisUserSecretsKey`` in OCI, set
+    this to the new key version's OCID and deploy; the re-wrap loop then moves
+    every row still carrying the old label onto the new version. Rotate first,
+    relabel second — the other order would mark rows as re-wrapped under a
+    version that does not exist yet.
+    """
+    model_config = _BASE_MODEL_CONFIG
+
+    kms_key_id: str = Field("", validation_alias="USER_SECRETS_KMS_KEY_ID")
+    kms_key_version: str = Field("1", min_length=1, max_length=255, validation_alias="USER_SECRETS_KMS_KEY_VERSION")
+    # Opens allowed per minute (plan 46 §4.2, layer 5). Past any of them the
+    # open fails with `secrets_rate_limited` and `secrets_open_anomaly` is logged.
+    open_limit_per_purpose: int = Field(60, ge=1, validation_alias="USER_SECRETS_OPEN_LIMIT_PER_PURPOSE")
+    open_limit_per_user: int = Field(300, ge=1, validation_alias="USER_SECRETS_OPEN_LIMIT_PER_USER")
+    open_limit_global: int = Field(1000, ge=1, validation_alias="USER_SECRETS_OPEN_LIMIT_GLOBAL")
+    # More distinct users than this opening secrets in one minute is unusual
+    # for this platform's size, so it is logged (and alerted) as an anomaly.
+    anomaly_distinct_users: int = Field(20, ge=1, validation_alias="USER_SECRETS_ANOMALY_DISTINCT_USERS")
+    # How long a fresh Microsoft sign-in lets a session manage its secrets.
+    step_up_window_seconds: int = Field(600, ge=60, le=3600, validation_alias="USER_SECRETS_STEP_UP_WINDOW_SECONDS")
+    # Fresh sign-ins for secrets one user may start per hour (§6).
+    step_up_starts_per_hour: int = Field(10, ge=1, validation_alias="USER_SECRETS_STEP_UP_STARTS_PER_HOUR")
+    # Rows per re-wrap transaction after a key rotation.
+    rewrap_batch: int = Field(500, ge=1, le=5000, validation_alias="USER_SECRETS_REWRAP_BATCH")
+    # Daily use counts are kept this long ("14 uses today", the audit view).
+    usage_retention_days: int = Field(90, ge=1, le=3650, validation_alias="USER_SECRETS_USAGE_RETENTION_DAYS")
+
+
 class ConversationSettings(BaseSettings):
     """Limits on how a user organises their conversation list.
 
@@ -1526,7 +1568,8 @@ class Settings(BaseSettings):
     workflows: WorkflowSettings = Field(default_factory=WorkflowSettings)
     export: ExportSettings = Field(default_factory=ExportSettings)
     account_deletion: AccountDeletionSettings = Field(default_factory=AccountDeletionSettings)
-    profile: ProfileSettings = Field(default_factory=ProfileSettings)
+    user_secrets: UserSecretsSettings = Field(default_factory=UserSecretsSettings)
+    profile:ProfileSettings = Field(default_factory=ProfileSettings)
     generation: GenerationSettings = Field(default_factory=GenerationSettings)
     embeddings: EmbeddingsSettings = Field(default_factory=EmbeddingsSettings)
     http: HttpTimeoutSettings = Field(default_factory=HttpTimeoutSettings)

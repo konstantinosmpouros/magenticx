@@ -43,6 +43,8 @@ from core.database import (
     UserAgentToolPrefTable,
     UserMcpServerTable,
     UserPreferencesTable,
+    UserSecretTable,
+    UserSecretUsageTable,
     UserTable,
 )
 from core.logging import hash_identifier
@@ -409,3 +411,50 @@ def test_purge_byte_limits_are_bounded():
     for bad in ({"ACCOUNT_PURGE_BLOB_BATCH_BYTES": 0}, {"ACCOUNT_PURGE_MAX_BYTES_PER_SECOND": 2 * 1024 ** 3}):
         with pytest.raises(ValidationError):
             AccountDeletionSettings.model_validate(bad)
+
+
+# -- stored secrets (plan 46) ----------------------------------------------------
+
+
+async def _secrets_of(session_factory, user_id) -> int:
+    return await _count(session_factory, UserSecretTable, UserSecretTable.user_id == user_id)
+
+
+@pytest.mark.asyncio
+async def test_a_purge_deletes_the_users_secrets_early_and_nobody_elses(
+    session_factory, seeded_user, seeded_agent, upstream, secrets_io, secrets_env
+):
+    await _seed_user_data(session_factory, seeded_user, seeded_agent, conversations=1)
+    other_id, _conv, _blob = await _other_user(session_factory, seeded_agent)
+    for purpose in ("mcp_server:r-notion:var:TOKEN", "llm_provider:openai:api_key"):
+        await secrets_io.put(user_id=seeded_user.id, purpose=purpose, value="a-stored-secret-value")
+        await secrets_io.read(seeded_user.id, purpose)
+    await secrets_io.put(user_id=other_id, purpose="mcp_server:r-notion:var:TOKEN", value="their-secret-value")
+    deletion_id = await _request(session_factory, seeded_user.id)
+    upstream.fail_user_delete = True                              # stop the purge after the early steps
+
+    assert await account_deletion.purge_due_once() is True
+    assert await _secrets_of(session_factory, seeded_user.id) == 0   # gone before the agents service step
+    assert await _count(session_factory, UserSecretUsageTable) == 0
+    assert await _secrets_of(session_factory, other_id) == 1
+    async with session_factory() as s:
+        row = await s.get(AccountDeletionTable, deletion_id)
+    assert row.counts["user_secrets"] == 2
+    assert account_deletion.STEPS.index(account_deletion.STEP_USER_SECRETS) == 1
+
+
+@pytest.mark.asyncio
+async def test_a_purge_resumed_past_the_secrets_step_still_deletes_them(
+    session_factory, seeded_user, seeded_agent, upstream, secrets_io, secrets_env
+):
+    """A deletion recorded before the step existed resumes after its last step; the user step catches the secrets."""
+    await _seed_user_data(session_factory, seeded_user, seeded_agent, conversations=1)
+    await secrets_io.put(user_id=seeded_user.id, purpose="mcp_server:r-x:var:K", value="a-stored-secret-value")
+    deletion_id = await _request(session_factory, seeded_user.id)
+    async with session_factory() as s:
+        (await s.get(AccountDeletionTable, deletion_id)).step = account_deletion.STEP_WORKFLOW_RUNS
+        await s.commit()
+
+    assert await account_deletion.purge_due_once() is True
+    assert await _secrets_of(session_factory, seeded_user.id) == 0
+    assert await _count(session_factory, UserTable, UserTable.id == seeded_user.id) == 0

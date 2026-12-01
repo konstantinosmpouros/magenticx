@@ -25,6 +25,11 @@ So every sign-in is also **bound to the browser**: ``/oidc/login`` sets a random
 binding cookie and its SHA-256 is stored against the state; the callback must
 present the matching cookie (:func:`consume_login_binding`, constant-time, single
 use) before the code is redeemed.
+
+A re-authentication may name a **purpose** (plan 46: ``secrets``, the fresh
+sign-in that opens the secret-management window) and ask to finish in a popup.
+Both ride server-side against the same single-use state
+(:func:`consume_reauth_purpose`), like the user id the re-authentication is for.
 """
 from __future__ import annotations
 
@@ -32,9 +37,11 @@ import asyncio
 import hashlib
 import hmac
 import json
+from dataclasses import dataclass
 
 import msal
 import redis.asyncio as aioredis
+from redis.exceptions import RedisError
 
 from core.auth.providers import AuthIdentity
 from core.cache import create_redis_client
@@ -51,6 +58,11 @@ _FLOW_TTL_SECONDS = 600  # 10 minutes to complete the redirect round-trip
 _PARK_KEY_PREFIX = "auth:oidc:park:"
 # Which user a re-authentication (plan 32) was started for, keyed by the flow state.
 _REAUTH_KEY_PREFIX = "auth:oidc:reauth:"
+# What a re-authentication is for (plan 46) and whether it ends in a popup, keyed by the flow state.
+_REAUTH_PURPOSE_KEY_PREFIX = "auth:oidc:reauth_purpose:"
+#: Purposes a re-authentication may name. Anything else is refused at the start
+#: and ignored if it were ever read back.
+REAUTH_PURPOSES = frozenset({"secrets"})
 # The SHA-256 of the browser binding a sign-in was started with, keyed by the flow state.
 _BIND_KEY_PREFIX = "auth:oidc:bind:"
 #: How long a started sign-in (and its browser binding cookie) stays valid.
@@ -59,6 +71,18 @@ OIDC_FLOW_TTL_SECONDS = _FLOW_TTL_SECONDS
 
 def _binding_digest(binding: str) -> str:
     return hashlib.sha256(binding.encode("utf-8")).hexdigest()
+
+
+@dataclass(frozen=True)
+class ReauthPurpose:
+    """Why a re-authentication was started, and whether it runs in a popup.
+
+    ``purpose`` is one of :data:`REAUTH_PURPOSES`; ``popup`` makes the callback
+    land on the small page that tells the opener and closes itself.
+    """
+
+    purpose: str
+    popup: bool = False
 
 
 class EntraOIDCError(Exception):
@@ -133,6 +157,7 @@ async def begin_login(
     binding: str,
     park: bool = False,
     reauth_user_id: str | None = None,
+    reauth_purpose: ReauthPurpose | None = None,
 ) -> str:
     """Start the auth-code flow: build the Entra authorize URL, persist the flow
     (state/nonce/PKCE) single-use in Redis, and return the URL to redirect to.
@@ -144,10 +169,15 @@ async def begin_login(
     for the credentials again (``prompt=login``, no silent single sign-on), and
     the callback must resolve to this same user — :func:`consume_reauth_intent`.
 
+    ``reauth_purpose`` (re-authentications only) records what the fresh sign-in
+    is for — :func:`consume_reauth_purpose`.
+
     ``binding`` is the random value the router puts in this browser's binding
     cookie; only its hash is stored (:func:`consume_login_binding`)."""
     if not binding:
         raise EntraOIDCError("A sign-in must be bound to the browser that starts it.")
+    if reauth_purpose is not None and (not reauth_user_id or reauth_purpose.purpose not in REAUTH_PURPOSES):
+        raise EntraOIDCError("Only a re-authentication may name a purpose, and only a known one.")
     app = await _get_app()
     # prompt=select_account lets the user pick which Microsoft account to use;
     # prompt=login forces a fresh credential entry for a re-authentication.
@@ -166,6 +196,12 @@ async def begin_login(
     await client.set(f"{_BIND_KEY_PREFIX}{state}", _binding_digest(binding), ex=_FLOW_TTL_SECONDS)
     if reauth_user_id:
         await client.set(f"{_REAUTH_KEY_PREFIX}{state}", reauth_user_id, ex=_FLOW_TTL_SECONDS)
+        if reauth_purpose is not None:
+            await client.set(
+                f"{_REAUTH_PURPOSE_KEY_PREFIX}{state}",
+                json.dumps({"purpose": reauth_purpose.purpose, "popup": reauth_purpose.popup}),
+                ex=_FLOW_TTL_SECONDS,
+            )
     elif park:
         await client.set(f"{_PARK_KEY_PREFIX}{state}", "1", ex=_FLOW_TTL_SECONDS)
     return auth_uri
@@ -222,6 +258,36 @@ async def consume_reauth_intent(state: str | None) -> str | None:
     if value is None:
         return None
     return value.decode() if isinstance(value, bytes) else str(value)
+
+
+async def consume_reauth_purpose(state: str | None) -> ReauthPurpose | None:
+    """What a re-authentication was started for, or ``None``. Single use.
+
+    Read-and-delete, like the re-authentication intent. A Redis error, a
+    missing value or anything malformed answers ``None``: the callback then
+    grants nothing beyond what a plain re-authentication does, so failing here
+    can only withhold the secrets window, never hand it out.
+    """
+    if not state:
+        return None
+    try:
+        client = await _get_redis()
+        key = f"{_REAUTH_PURPOSE_KEY_PREFIX}{state}"
+        value = await client.get(key)
+        if value is not None:
+            await client.delete(key)
+    except RedisError:
+        logger.warning("oidc_reauth_purpose_unavailable", "Could not read the re-authentication purpose")
+        return None
+    if value is None:
+        return None
+    try:
+        data = json.loads(value)
+    except ValueError:
+        return None
+    if not isinstance(data, dict) or data.get("purpose") not in REAUTH_PURPOSES:
+        return None
+    return ReauthPurpose(purpose=data["purpose"], popup=data.get("popup") is True)
 
 
 async def consume_park_intent(state: str | None) -> bool:

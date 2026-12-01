@@ -1,5 +1,6 @@
 import secrets
 from datetime import datetime, timezone
+from typing import Literal
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
@@ -54,13 +55,21 @@ from engine.account.auth import (
 )
 from core.auth.oidc import (
     OIDC_FLOW_TTL_SECONDS,
+    ReauthPurpose,
     begin_login,
     complete_login,
     consume_login_binding,
     consume_park_intent,
     consume_reauth_intent,
+    consume_reauth_purpose,
     EntraOIDCError,
     EntraAccessDeniedError,
+)
+from engine.account.step_up import (
+    SECRETS_PURPOSE,
+    StepUpUnavailableError,
+    grant_secrets_window,
+    step_up_store,
 )
 
 
@@ -528,8 +537,38 @@ def _with_query(base: str, query: dict) -> str:
     return f"{base}{'&' if '?' in base else '?'}{urlencode(query)}"
 
 
+#: Where a fresh sign-in for secrets lands (plan 46). Fixed paths on our own
+#: origin, never taken from the request: no open redirect. The popup page is a
+#: static file of the UI (no inline script — the CSP forbids it) that tells the
+#: opening tab how it went and closes itself.
+STEP_UP_DONE_PATH = "/plugins?tab=mcp&reauth=done"
+STEP_UP_FAILED_PATH = "/plugins?tab=mcp&reauth=failed"
+STEP_UP_POPUP_PATH = "/step-up-done.html"
+
+
+def _step_up_landing(purpose: ReauthPurpose, *, ok: bool, reason: str | None = None) -> str:
+    """The fixed landing page of a fresh sign-in for secrets, popup or not.
+
+    ``reason`` is one of the callback's own fixed refusal codes, never input.
+    """
+    if purpose.popup:
+        # `popup=1` tells the page to close itself rather than navigate back
+        # to Plugins: COOP has usually severed `window.opener` by now.
+        query = {"ok": "1", "popup": "1"} if ok else {"ok": "0", "reason": reason or "failed", "popup": "1"}
+        return _with_query(STEP_UP_POPUP_PATH, query)
+    if ok:
+        return STEP_UP_DONE_PATH
+    return _with_query(STEP_UP_FAILED_PATH, {"reason": reason or "failed"})
+
+
 @router.get("/oidc/login", dependencies=[Depends(auth_rate_limit)])
-async def oidc_login(request: Request, park: bool = False, reauth: bool = False) -> RedirectResponse:
+async def oidc_login(
+    request: Request,
+    park: bool = False,
+    reauth: bool = False,
+    purpose: Literal["secrets"] | None = None,
+    popup: bool = False,
+) -> RedirectResponse:
     """Begin the Entra auth-code flow — 302 the browser to Microsoft.
 
     ``?park=true`` is the "add another account" path. The intent cannot ride along
@@ -540,15 +579,31 @@ async def oidc_login(request: Request, park: bool = False, reauth: bool = False)
     deleting the account needs a recent sign-in). Microsoft is told to ask for the
     credentials again, and the callback accepts only the same account.
 
+    ``?reauth=true&purpose=secrets`` is the fresh sign-in before managing stored
+    secrets (plan 46): on success the new session gets a 10-minute window
+    (``engine.account.step_up``). ``&popup=1`` ends it on a page that tells the
+    opening tab and closes; without it the browser lands back on Plugins → MCP.
+    At most ``USER_SECRETS_STEP_UP_STARTS_PER_HOUR`` such starts per user.
+
     Every sign-in is bound to this browser (login-CSRF defence): a random binding
     goes in an httpOnly cookie, its hash with the flow. A browser that already
     holds one (a second tab signing in) reuses it, so both tabs' callbacks match.
     """
     if not settings.entra.enabled:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="SSO is not enabled.")
+    if purpose is not None and not reauth:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="A purpose needs reauth=true.")
     reauth_user_id: str | None = None
+    reauth_purpose: ReauthPurpose | None = None
     if reauth:
         reauth_user_id = (await require_session(request)).user_id
+        if purpose == SECRETS_PURPOSE:
+            if not await step_up_store.allow_start(reauth_user_id):
+                raise HTTPException(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    detail="Too many sign-in requests. Please try again later.",
+                )
+            reauth_purpose = ReauthPurpose(purpose=purpose, popup=popup)
     elif park:
         await guard_add_account(request)
     binding = get_oidc_binding(request) or secrets.token_urlsafe(32)
@@ -558,6 +613,7 @@ async def oidc_login(request: Request, park: bool = False, reauth: bool = False)
             binding=binding,
             park=park and not reauth,
             reauth_user_id=reauth_user_id,
+            reauth_purpose=reauth_purpose,
         )
     except EntraOIDCError as exc:
         logger.error(
@@ -604,8 +660,16 @@ async def _complete_oidc_callback(request: Request, db: AsyncSession) -> Redirec
     # (and consumed) by complete_login below.
     park_previous = await consume_park_intent(request.query_params.get("state"))
     reauth_user_id = await consume_reauth_intent(request.query_params.get("state"))
+    # Consumed either way (single use); it counts only for a re-authentication.
+    reauth_purpose = await consume_reauth_purpose(request.query_params.get("state"))
+    if reauth_user_id is None:
+        reauth_purpose = None
 
     def _deny(reason: str) -> RedirectResponse:
+        if reauth_purpose is not None:
+            return RedirectResponse(
+                _step_up_landing(reauth_purpose, ok=False, reason=reason), status_code=status.HTTP_302_FOUND
+            )
         if reauth_user_id is not None:
             # A failed re-authentication leaves the existing session untouched, so
             # the user is still signed in: land back in the app, not on login.
@@ -684,17 +748,28 @@ async def _complete_oidc_callback(request: Request, db: AsyncSession) -> Redirec
     # cookies, the device cookie and the refresh-guard registration, so the
     # account switcher sees the same thing either way.
     target = settings.entra.post_login_redirect
-    if reauth_user_id is not None:
+    if reauth_purpose is not None:
+        target = _step_up_landing(reauth_purpose, ok=True)
+    elif reauth_user_id is not None:
         # The SPA reopens the action that asked for the re-authentication.
         target = _with_query(target, {"reauth": "done"})
     redirect = RedirectResponse(target, status_code=status.HTTP_302_FOUND)
-    await finalize_login(
+    issued = await finalize_login(
         request,
         redirect,
         user,
         park_previous=park_previous and reauth_user_id is None,
         pending_deletion=await open_deletion(db, user.id) is not None,
     )
+    if reauth_purpose is not None:
+        # The window belongs to the session just minted — the one the browser
+        # now holds — never to the one that asked.
+        try:
+            await grant_secrets_window(issued.session_id)
+        except StepUpUnavailableError:
+            logger.warning("step_up_grant_failed", "Could not open the secrets window after a fresh sign-in",
+                           failure_reason="step_up_unavailable")
+            redirect.headers["location"] = _step_up_landing(reauth_purpose, ok=False, reason="unavailable")
     logger.info(
         "oidc_login_succeeded",
         "User authenticated via Microsoft Entra",

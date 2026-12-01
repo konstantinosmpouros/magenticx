@@ -17,6 +17,7 @@ from core.auth.signing import get_keyring
 from engine.inference.runs.records import cleanup_orphaned_inference_runs
 from engine.automation.scheduled_tasks import scheduler
 from engine.account.deletion import run_account_purger
+from engine.account.user_secrets import drain_usage_writes, run_user_secrets_maintenance
 from engine.agents.trials import run_trial_sweeper
 from engine.conversations.embeddings import run_embedding_sweeper
 from engine.conversations.runtime_reaps import drain_runtime_reaps
@@ -179,18 +180,29 @@ async def lifespan(app: FastAPI):
     # Workflow watchdog (plan 38): fails stalled legs, expires unanswered approvals.
     workflow_stop_event = asyncio.Event()
     workflow_task = asyncio.create_task(run_workflow_watchdog(workflow_stop_event))
+    # User secrets (plan 46): prune old use counts daily, and re-wrap data keys
+    # onto the current KMS key version when a rotation left rows behind (one
+    # indexed EXISTS decides; nothing to do on a normal day).
+    secrets_stop_event = asyncio.Event()
+    secrets_task = asyncio.create_task(run_user_secrets_maintenance(secrets_stop_event))
     yield
     embedding_stop_event.set()
     purger_stop_event.set()
     trial_stop_event.set()
     workflow_stop_event.set()
+    secrets_stop_event.set()
     await scheduler.stop()
     await task_consumers.stop()
-    for task in (embedding_task, purger_task, reap_task, trial_task, workflow_task):
+    for task in (embedding_task, purger_task, reap_task, trial_task, workflow_task, secrets_task):
         try:
             await asyncio.wait_for(task, timeout=10)
         except asyncio.TimeoutError:
             task.cancel()
+    # Let secret use counts still being written land (plan 46); bounded wait.
+    try:
+        await asyncio.wait_for(drain_usage_writes(), timeout=5)
+    except asyncio.TimeoutError:
+        logger.warning("user_secret_usage_drain_timeout", "Some secret use counts were not written before shutdown")
     logger.info("service_shutdown", "Dialogue bridge shutdown completed")
 
 

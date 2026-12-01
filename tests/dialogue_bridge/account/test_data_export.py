@@ -471,3 +471,38 @@ async def test_the_download_streams_a_zip_with_no_proxy_buffering(
     # The same token cannot start a second export inside the cooldown.
     again = await client.get(f"/v1/export/{seeded_user.id}/download", params={"token": token})
     assert again.status_code == 429
+
+
+@pytest.mark.asyncio
+async def test_stored_secrets_are_listed_but_never_their_values(
+    session_factory, seeded_user, seeded_agent, agents_upstream, secrets_io, secrets_env
+):
+    """Plan 46: what each key is for, its hint, dates and use counts — never the key or its ciphertext."""
+    await _seed(session_factory, seeded_user, seeded_agent)
+    value = "sk-live-THE-ACTUAL-KEY-0001"
+    meta = await secrets_io.put(user_id=seeded_user.id, purpose="llm_provider:openai:api_key", value=value)
+    await secrets_io.put(user_id=seeded_user.id, purpose="mcp_server:r-notion:oauth_access_token",
+                         value="oauth-access-token-value", hint=False)
+    await secrets_io.read(seeded_user.id, "llm_provider:openai:api_key")
+    async with session_factory() as session:
+        other = UserTable(username="secret-neighbour", oidc_subject="oid-neighbour", is_active=True)
+        session.add(other)
+        await session.commit()
+        other_id = other.id
+    await secrets_io.put(user_id=other_id, purpose="llm_provider:openai:api_key", value="NEIGHBOUR-KEY-000000")
+    row = await secrets_io.row(meta.id)
+
+    archive = await _collect(seeded_user.id, include_attachments=False)
+    with zipfile.ZipFile(io.BytesIO(archive)) as zf:
+        secrets_rows = [json.loads(l) for l in zf.read("account/secrets.ndjson").splitlines()]
+        manifest = json.loads(zf.read("manifest.json"))
+        everything = b"".join(zf.read(n) for n in zf.namelist())
+
+    assert sorted(r["purpose"] for r in secrets_rows) == ["llm_provider:openai:api_key",
+                                                          "mcp_server:r-notion:oauth_access_token"]
+    key_row = next(r for r in secrets_rows if r["purpose"] == "llm_provider:openai:api_key")
+    assert key_row["hint"] == "0001" and key_row["daily_uses"][0]["uses"] == 1 and key_row["created_at"]
+    assert manifest["records"]["account/secrets.ndjson"] == 2
+    for forbidden in (value.encode(), b"oauth-access-token-value", b"NEIGHBOUR-KEY", row.wrapped_dek,
+                      row.value_ciphertext, b"wrapped_dek", b"value_ciphertext"):
+        assert forbidden not in everything, forbidden

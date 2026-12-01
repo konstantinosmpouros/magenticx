@@ -17,7 +17,33 @@ _SENSITIVE_FIELD_TOKENS = (
     "csrf",
     "datab64",
     "data_b64",
+    # API keys under any spelling: api_key, x-api-key, tavilyApiKey (plan 46).
+    "api_key",
+    "api-key",
+    "apikey",
 )
+# Exact field names that carry a credential without saying so (plan 46): the
+# provider-credentials header, an MCP server's custom header value and the
+# `${VARIABLE}` values of an mcp.json.
+_SENSITIVE_FIELD_NAMES = frozenset({
+    "x-provider-credentials",
+    "custom_header_value",
+    "variables",
+})
+# Credentials recognised by their shape, wherever they appear in a logged string
+# (plan 46): OpenAI / Anthropic keys, Google API keys, GitHub tokens, Slack
+# tokens, Tavily keys. Bearer tokens keep the word "Bearer" so the line still
+# reads. Each pattern needs a long tail, so ordinary words never match.
+_SECRET_VALUE_RE = re.compile(
+    r"\bsk-ant-[A-Za-z0-9_\-]{8,}"
+    r"|\bsk-[A-Za-z0-9_\-]{16,}"
+    r"|\bAIza[0-9A-Za-z_\-]{30,}"
+    r"|\bgh[pousr]_[A-Za-z0-9]{20,}"
+    r"|\bgithub_pat_[A-Za-z0-9_]{20,}"
+    r"|\bxox[abprs]-[A-Za-z0-9-]{10,}"
+    r"|\btvly-[A-Za-z0-9_\-]{16,}"
+)
+_BEARER_RE = re.compile(r"\b(bearer)\s+[A-Za-z0-9._~+/=\-]{8,}", re.IGNORECASE)
 _DROP_FIELD_NAMES = {
     "username",
     "title",
@@ -60,7 +86,7 @@ def is_sensitive_key(key: str) -> bool:
     Shared with the Langfuse trace mask, so logs and traces redact the same fields.
     """
     lowered = key.lower()
-    return any(token in lowered for token in _SENSITIVE_FIELD_TOKENS)
+    return lowered in _SENSITIVE_FIELD_NAMES or any(token in lowered for token in _SENSITIVE_FIELD_TOKENS)
 
 
 def _should_drop_key(key: str) -> bool:
@@ -68,7 +94,19 @@ def _should_drop_key(key: str) -> bool:
     return lowered in _DROP_FIELD_NAMES
 
 
+def scrub_secret_values(text: str) -> str:
+    """Mask credentials recognised by their shape (``sk-…``, ``ghp_…``, ``Bearer …``).
+
+    The key-based rules cannot catch a key pasted into a free-text value — an
+    error message, a URL, a header echoed by a library — so every logged string
+    passes through this before it is truncated (truncating first could leave a
+    recognisable head of a key behind).
+    """
+    return _BEARER_RE.sub(r"\1 [REDACTED]", _SECRET_VALUE_RE.sub("[REDACTED]", text))
+
+
 def _truncate_string(value: str) -> str:
+    value = scrub_secret_values(value)
     if len(value) > _MAX_STRING_LENGTH:
         return value[:_MAX_STRING_LENGTH] + "...<truncated>"
     return value

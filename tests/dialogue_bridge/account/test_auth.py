@@ -266,7 +266,7 @@ def _signed_in_as(username: str):
 async def test_starting_a_sign_in_binds_it_to_this_browser(client, monkeypatch):
     seen = {}
 
-    async def begin_login(_redirect_uri, *, binding, park=False, reauth_user_id=None):
+    async def begin_login(_redirect_uri, *, binding, park=False, reauth_user_id=None, reauth_purpose=None):
         seen["binding"] = binding
         return "https://login.example/authorize"
 

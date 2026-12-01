@@ -71,6 +71,7 @@ from core.security.tls import get_httpx_client_cert, get_httpx_verify
 from core.settings import settings
 from engine.account.status import open_deletion
 from engine.account.auth import revoke_all_sessions
+from engine.account.user_secrets import purge_user as purge_user_secrets
 
 logger = get_logger(__name__)
 
@@ -81,21 +82,24 @@ _AGENTS_BASE_URL = settings.upstream.agents_service_url.rstrip("/")
 _LEASE = timedelta(minutes=15)
 
 STEP_SESSIONS = "sessions"
+STEP_USER_SECRETS = "user_secrets"
 STEP_AGENT_TASKS = "agent_tasks"
 STEP_AGENT_THREADS = "agent_threads"
 STEP_AGENT_RUNTIME = "agent_runtime"
 STEP_CONVERSATIONS = "conversations"
 STEP_WORKFLOW_RUNS = "workflow_runs"
 STEP_USER = "user"
-#: The purge order. Background tasks are stopped first (plan 41), so none is
-#: still writing while the rest goes. Threads need the messages, workflow runs
+#: The purge order. Stored secrets (plan 46) go right after the sessions end:
+#: they are credentials to other services, so they must not wait behind the
+#: long steps. Background tasks are stopped next (plan 41), so none is still
+#: writing while the rest goes. Threads need the messages, workflow runs
 #: and mirrored tasks (they name the threads), so they go before them; the agents service's data goes before
 #: chat_db's so a failure there never leaves chat_db already emptied; the user
 #: row goes last — until then the user still exists for every retry. A
 #: deletion recorded before ``workflow_runs`` existed resumes by step name, so
 #: it simply runs the new step too.
 STEPS = (
-    STEP_SESSIONS, STEP_AGENT_TASKS, STEP_AGENT_THREADS, STEP_AGENT_RUNTIME, STEP_WORKFLOW_RUNS,
+    STEP_SESSIONS, STEP_USER_SECRETS, STEP_AGENT_TASKS, STEP_AGENT_THREADS, STEP_AGENT_RUNTIME, STEP_WORKFLOW_RUNS,
     STEP_CONVERSATIONS, STEP_USER,
 )
 
@@ -364,6 +368,19 @@ async def _step_sessions(user_id: str, deletion_id: str, counts: dict[str, Any])
     async with SessionLocal() as session:
         if await session.get(UserTable, user_id) is not None:
             await revoke_all_sessions(session, user_id)
+
+
+async def _step_user_secrets(user_id: str, deletion_id: str, counts: dict[str, Any]) -> None:
+    """Delete every secret the user stored (plan 46): MCP credentials, OAuth tokens, keys.
+
+    Deleting a row deletes its wrapped data key, so the value is unrecoverable
+    from live data at once. (Revoking OAuth tokens at their issuer, best effort,
+    belongs before this delete once per-user OAuth lands.)
+    """
+    async with SessionLocal() as session:
+        removed = await purge_user_secrets(session, user_id=user_id)
+        await session.commit()
+    counts["user_secrets"] = counts.get("user_secrets", 0) + removed
 
 
 async def _step_agent_tasks(user_id: str, deletion_id: str, counts: dict[str, Any]) -> None:
@@ -635,6 +652,9 @@ async def _step_user(user_id: str, deletion_id: str, counts: dict[str, Any]) -> 
         ).scalar_one()
         if foreign:
             raise CrossUserReferenceError(f"{foreign} conversation(s) of other users use this user's agents")
+        # Secrets have their own step; this catches a deletion that resumed past
+        # it (recorded before the step existed) and any secret saved since.
+        await purge_user_secrets(session, user_id=user_id)
         for table, column in (
             (UserPreferencesTable, UserPreferencesTable.user_id),
             (UserAgentToolPrefTable, UserAgentToolPrefTable.user_id),
@@ -672,6 +692,7 @@ async def _step_user(user_id: str, deletion_id: str, counts: dict[str, Any]) -> 
 
 _STEP_FUNCS: dict[str, Callable[[str, str, dict[str, Any]], Awaitable[None]]] = {
     STEP_SESSIONS: _step_sessions,
+    STEP_USER_SECRETS: _step_user_secrets,
     STEP_AGENT_TASKS: _step_agent_tasks,
     STEP_AGENT_THREADS: _step_agent_threads,
     STEP_AGENT_RUNTIME: _step_agent_runtime,

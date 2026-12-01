@@ -20,6 +20,9 @@ disk — and the cost of an export does not grow with the size of the account.
   conversation, like every other ``conversations/*.ndjson`` part, and writes
   them as rows with their ``conversation_id``. Fail-open: an agents service
   that cannot answer leaves them out, and the manifest says so.
+* **Stored secrets** (plan 46) are listed by ``engine.account.user_secrets``
+  itself — purpose, hint, dates and daily use counts — so this module never
+  names the secrets table, and no value, wrapped key or ciphertext is selected.
 * **Workflow runs** (plan 38) are the user's own history — each run and every
   event the engine emitted for it — so they are exported, run by run.
 * **The archive** is built by :class:`utils.zip_stream.ZipStream`, which never
@@ -37,7 +40,8 @@ What protects the service, given that rate limiting fails open:
   CSRF-protected POST, so another site cannot start an export on the user's
   cookies.
 
-Never exported: session or refresh tokens, CSRF secrets, share-link tokens and
+Never exported: the value of any stored secret (or its ciphertext and wrapped
+key), session or refresh tokens, CSRF secrets, share-link tokens and
 their snapshots, raw chat-agent event logs, message embeddings, agent memories (the
 user's choice), and the shared copies of remote skills (third-party content,
 exported as references instead).
@@ -90,6 +94,7 @@ from core.security.internal_trust import internal_service_headers
 from core.security.tls import get_httpx_client_cert, get_httpx_verify
 from core.settings import settings
 from schema import keep_valid_sources
+from engine.account.user_secrets import export_rows as secret_export_rows
 from engine.agents.service_urls import build_conversation_sources_url
 from utils.zip_stream import ZipStream, check_archive_path, safe_file_name
 
@@ -730,6 +735,7 @@ moment it was created. All times are UTC.
 | `account/preferences.json` | Your settings |
 | `account/tool_preferences.ndjson` | Per-agent tool switches and approvals |
 | `account/mcp_servers.ndjson` | The MCP servers you installed on the Plugins page |
+| `account/secrets.ndjson` | The keys and tokens you stored: what each is for, its last four characters (keys only), when it was saved and last used, and how often it was used each day. Never the key itself |
 | `conversations/conversations.ndjson` | One conversation per line |
 | `conversations/messages.ndjson` | One message per line, with its `conversation_id` |
 | `conversations/message_usage.ndjson` | Where each answer's tokens went: the main agent and each sub-agent, by model |
@@ -916,6 +922,10 @@ async def stream_export(user_id: str, *, include_attachments: bool, claim: Expor
             _ndjson(zs, em, "account/mcp_servers.ndjson",
                     _pages(_by_id(select(*_MCP_SERVERS).where(UserMcpServerTable.user_id == user_id),
                                   UserMcpServerTable.server_id), lambda r: (r["server_id"],))),
+            # Names, hints, dates and use counts only (plan 46); never a value.
+            _ndjson(zs, em, "account/secrets.ndjson",
+                    secret_export_rows(user_id, page_rows=settings.export.page_rows,
+                                       session_factory=SessionLocal)),
             _ndjson(zs, em, "conversations/conversations.ndjson", _conversation_rows(user_id)),
             _ndjson(zs, em, "conversations/messages.ndjson", _all_messages(user_id)),
             _ndjson(zs, em, "conversations/message_usage.ndjson", _all_message_usage(user_id)),
