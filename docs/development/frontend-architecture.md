@@ -26,6 +26,7 @@ src/
     base.css                              #   reset, body, shared transition utils
     voice-transitions.css                 #   the stacked chat/voice body panels
     composer.css  orb.css                 #   the composer's light; the AI orb (shared/ui/orb.tsx) per state
+    companion.css                         #   the animated companion (shared/ui/companion.tsx; not placed in the app yet)
     skeleton.css  toast.css  markdown.css scrollbars.css  misc.css
 
   app/                       # the persistent workspace shell (App.tsx's layout route)

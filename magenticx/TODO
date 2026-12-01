@@ -8,7 +8,9 @@
 - Make the platform provider-agnostic — planned in [plan 47](../plans/47-llm-providers-and-user-keys.md): in Settings the user configures an LLM provider (OpenAI, Anthropic, Google, or an OpenAI-compatible endpoint such as a local vLLM server with LMCache), sets its keys and enables it; an agent's model can be chosen only from the user's **active** providers; cover the OpenAI-only paths too (embeddings, voice, speech).
 - Add Greek-and-English full-text search over messages: a `tsvector` column filled by a trigger, a per-user GIN index, and hybrid ranking with the pgvector search (research: `docs/draft/postgres/`).
 - Add a header button that opens a conversation overview panel: the files the agent produced (with previews), the files the user attached, and what the run used (web searches with their sources, memory reads, other tools), grouped and counted.
-- Upgrade the `vectordb` Chroma server off `chromadb/chroma:0.6.3` (in range of GHSA-36p7-vc44-83pf, GHSA-2wm9-hf6c-p5cr and GHSA-xph7-9rjv-w5fr) and give it authentication.
+- Replace the `vectordb` Chroma server (`chromadb/chroma:0.6.3`, in range of GHSA-36p7-vc44-83pf, GHSA-2wm9-hf6c-p5cr and GHSA-xph7-9rjv-w5fr) with a better, authenticated vector store, and delete the three LangGraph agents (retail, HR policies, orthodox) that use it.
+- Add a knowledge graph beside the vector store so users can build their own knowledge stores and attach them to their agents.
+- Retire `rag_service`: move DuckDB into its own service that the agents reach through MCP tools, or use a prebuilt DuckDB MCP server.
 - Evaluate switching the internal service-to-service calls (bridge → agents → rag_service, agents → sandbox runner) from REST to gRPC.
 
 ## New Features
@@ -32,6 +34,7 @@
 ## Agentic UI
 
 - Create an animated companion mark for the assistant (a pet-like icon that idles, listens, thinks and reacts, in the spirit of the OpenAI pet, the Grok bot or the OpenAI dot), and let users design their own for their custom agents, like the OpenAI dot.
+- Start a guided tour of the platform on a user's first visit, built on a shadcn tour component and led by the animated companion.
 - Profile panel — implement the "coming soon / not implemented" placeholders left by the ChatGPT-taxonomy refactor:
   - **Stub sections** (full ComingSoon pages): Notifications (lands with the Notification system + PWA item above), Storage (attachment/artifact quotas + cleanup), Safety (content-safety / moderation preferences).
   - **Stub rows** inside real tabs: General → UI language.
