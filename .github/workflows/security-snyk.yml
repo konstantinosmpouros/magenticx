@@ -27,14 +27,31 @@ jobs:
 
 
       # ---------- SNYK CODE (SAST) ----------
-      # Keep pipeline alive even when code issues are found (exit code 1)
+      # Fail fast and say why: without a token every Snyk step below fails too.
+      - name: Check the Snyk token is set
+        run: |
+          if [ -z "$SNYK_TOKEN" ]; then
+            echo "::error::SNYK_TOKEN is not set (Settings → Secrets and variables → Actions)."
+            exit 1
+          fi
+
+      # Snyk's exit codes: 0 = no issues, 1 = issues found (uploaded below, the
+      # job goes on), 2 = the scan failed (e.g. a rejected token), 3 = nothing
+      # to scan. Only 0 and 1 are a finished scan; anything else stops the job
+      # here with the real error, instead of uploading an empty SARIF file.
       - name: Snyk Code test (SARIF)
-        run: snyk code test --sarif > snyk-code.sarif || true
-        continue-on-error: true
+        run: |
+          set +e
+          snyk code test --sarif-file-output=snyk-code.sarif
+          code=$?
+          if [ "$code" -gt 1 ]; then
+            echo "::error::Snyk Code did not finish (exit $code). A rejected SNYK_TOKEN is the usual cause: create a new token on snyk.io and update the secret."
+            exit "$code"
+          fi
 
       - name: Upload Snyk Code SARIF to GitHub Code Scanning
         if: ${{ hashFiles('snyk-code.sarif') != '' }}
-        uses: github/codeql-action/upload-sarif@4bfa242aa49c5f7c6770b98670d354a7dfac05f8 # v3.39.1
+        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
         with:
           sarif_file: snyk-code.sarif
 
@@ -44,7 +61,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: "20"
+          node-version: "22" # same as CI and the agentic_ui image
 
       - name: Install Node dependencies
         working-directory: magenticx/agentic_ui
