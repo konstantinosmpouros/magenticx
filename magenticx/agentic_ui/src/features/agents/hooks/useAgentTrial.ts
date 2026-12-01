@@ -314,6 +314,7 @@ export function useAgentTrial({ userId }: { userId: string | null }): AgentTrial
       const owner = userIdRef.current;
       const id = conversationIdRef.current;
       if (!owner || !id || !attachment.blobId) throw new Error("This file can't be downloaded.");
+      // deepcode ignore DOMXSS: triggerBrowserDownload links a fresh blob: URL; the server's filename only sets the download attribute, never HTML.
       await downloadAttachment({
         userId: owner,
         conversationId: id,
@@ -330,6 +331,7 @@ export function useAgentTrial({ userId }: { userId: string | null }): AgentTrial
       const owner = userIdRef.current;
       const id = conversationIdRef.current;
       if (!owner || !id || !attachment.blobId) throw new Error("This file can't be loaded.");
+      // deepcode ignore DOMXSS: returns the attachment's blob; downloads go through triggerBrowserDownload (blob: URL + download attribute only).
       return fetchAttachmentBlob({ userId: owner, conversationId: id, messageId: message.id, blobId: attachment.blobId });
     },
     [],

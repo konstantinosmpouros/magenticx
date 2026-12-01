@@ -14,6 +14,8 @@
  * generic view. Pure functions only; rendering is `message_parts/McpToolViews.tsx`.
  */
 
+import { escapeRegExp } from "@/shared/lib/utils";
+
 export type ToolArgs = Record<string, unknown>;
 
 const str = (args: ToolArgs | null, key: string): string =>
@@ -37,7 +39,6 @@ const SERVER_NAMES: Record<string, string> = { arxiv: "arXiv", tavily: "Tavily" 
 
 const capitalise = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
-const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** `arxiv-mcp-server` → `arXiv`, `brave` → `Brave`. */
 export const mcpServerTitle = (serverId: string): string => {

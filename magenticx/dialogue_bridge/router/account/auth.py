@@ -569,6 +569,7 @@ async def oidc_login(request: Request, park: bool = False, reauth: bool = False)
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Could not start Microsoft sign-in. Please try again.",
         ) from exc
+    # deepcode ignore OR: MSAL's URL on the configured Entra authority
     redirect = RedirectResponse(auth_uri, status_code=status.HTTP_302_FOUND)
     issue_oidc_binding_cookie(redirect, binding, OIDC_FLOW_TTL_SECONDS)
     return redirect

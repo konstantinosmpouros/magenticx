@@ -1,6 +1,6 @@
 import { getInferenceStartErrorCopy } from "./inferenceErrors";
 import { toastError } from "@/shared/lib/toast";
-import { convertFileAttachments } from "@/shared/lib/utils";
+import { convertFileAttachments, escapeRegExp } from "@/shared/lib/utils";
 import { validateAttachmentsForUpload } from "@/shared/lib/uploadGuards";
 import type {
   Agent,
@@ -22,10 +22,15 @@ import { buildUserMessage, effortForAgent, effortForEdit } from "./messagePayloa
 
 // Inference handlers own every flow that starts an agent run:
 // send, edit-submit, retry, and stop-streaming.
-/** `text` without the first `/name` that stands as its own word (the name is
- *  command-shaped — [a-z0-9-] — so it is safe inside the pattern). */
+/** `text` without the first `/name` that stands as its own word. The name comes
+ *  from the command catalog over the network, so it is escaped rather than
+ *  trusted to be command-shaped: a stray `(`, `+` or `*` must not break the
+ *  pattern or make it backtrack. */
 const withoutCommandWord = (text: string, name: string): string =>
-  text.replace(new RegExp(`(^|\\s)/${name}(?=\\s|$)`), "$1").replace(/[ \t]{2,}/g, " ").trim();
+  text
+    .replace(new RegExp(`(^|\\s)/${escapeRegExp(name)}(?=\\s|$)`), "$1")
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
 
 type SetConversationMessages = (updater: (prev: MessageOut[]) => MessageOut[]) => void;
 

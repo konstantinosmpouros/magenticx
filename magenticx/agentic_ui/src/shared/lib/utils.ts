@@ -111,12 +111,15 @@ export function normalizeCustomInstructions(value: unknown): CustomInstructions 
   };
 }
 
+/** `text` as a literal inside a RegExp: every pattern built from data goes
+ *  through this, so a name can neither break the pattern nor make it backtrack. */
+export const escapeRegExp = (text: string): string => text.replace(/[-[\]/{}()*+?.\\^$|]/g, "\\$&");
+
 const CSRF_COOKIE_CANDIDATES = ["__Host-mx_csrf", "mx_csrf"];
 
 function getCookieValue(name: string): string | null {
   if (typeof document === "undefined") return null;
-  const escaped = name.replace(/[-[\]/{}()*+?.\\^$|]/g, "\\$&");
-  const match = document.cookie.match(new RegExp(`(?:^|; )${escaped}=([^;]*)`));
+  const match = document.cookie.match(new RegExp(`(?:^|; )${escapeRegExp(name)}=([^;]*)`));
   return match ? decodeURIComponent(match[1]) : null;
 }
 

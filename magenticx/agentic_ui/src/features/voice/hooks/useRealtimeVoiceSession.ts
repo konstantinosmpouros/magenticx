@@ -143,6 +143,7 @@ export function useRealtimeVoiceSession({ toast }: UseRealtimeVoiceSessionArgs) 
           if (isStale()) return;
           setStatus("listening");
         });
+        // deepcode ignore InsufficientPostmessageValidation: a WebRTC data-channel message from the realtime peer, not window.postMessage; no other origin can send on it.
         dc.addEventListener("message", (message) => {
           if (isStale()) return;
           try {

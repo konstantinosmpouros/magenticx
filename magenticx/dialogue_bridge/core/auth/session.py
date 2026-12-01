@@ -367,6 +367,7 @@ def issue_session_cookies(response: Response, issued: IssuedTokens) -> None:
         key=CSRF_COOKIE_NAME,
         value=issued.csrf_token,
         max_age=issued.refresh_ttl,
+        # deepcode ignore WebCookieWithHttpOnlyFalse: CSRF double-submit token: the UI must read it
         httponly=False,
         secure=SESSION_COOKIE_SECURE,
         samesite=SESSION_COOKIE_SAMESITE,

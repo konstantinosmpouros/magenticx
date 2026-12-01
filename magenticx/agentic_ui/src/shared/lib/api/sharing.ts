@@ -77,6 +77,7 @@ export async function downloadConversationPdfExport(
   );
 
   const blob = await res.blob();
+  // deepcode ignore DOMXSS: triggerBrowserDownload links a fresh blob: URL; the server's filename only sets the download attribute, never HTML.
   triggerBrowserDownload(
     blob,
     getFilenameFromDisposition(res.headers.get("Content-Disposition"), "conversation.pdf"),

@@ -45,6 +45,7 @@ export function useCanvasExport({
           { path, format, ...(version === null ? {} : { version }) },
           `${title || "document"}.${format}`,
         );
+        // deepcode ignore DOMXSS: triggerBrowserDownload links a fresh blob: URL; the server's filename only sets the download attribute, never HTML.
         triggerBrowserDownload(file.blob, file.filename);
         return true;
       } catch (error) {

@@ -24,6 +24,7 @@ type PersistedSession = {
   isPrivateMode?: boolean;
 };
 
+// deepcode ignore HardcodedNonCryptoSecret: a localStorage key name, not a secret.
 const KEY = "mx_auth_session";
 const DEFAULT_TTL_MS = 60 * 60 * 1000;
 

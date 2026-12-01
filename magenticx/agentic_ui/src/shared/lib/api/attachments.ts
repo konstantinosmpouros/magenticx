@@ -30,6 +30,7 @@ export async function downloadAttachment({
     messageId,
     blobId,
   });
+  // deepcode ignore DOMXSS: triggerBrowserDownload links a fresh blob: URL; the server's filename only sets the download attribute, never HTML.
   triggerBrowserDownload(blob, filename);
 }
 

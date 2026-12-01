@@ -1,0 +1,20 @@
+# Snyk policy for this repository.
+#
+# `exclude` keeps Snyk Code and IaC off code that never ships in an image or
+# that we do not maintain, so its findings there are unactionable noise:
+#   tests/, notebooks/      test fixtures and local experiments
+#   scripts/, agentic_ui/scripts/   repo tooling run by hand with local arguments
+#   platform_skills/        Anthropic's docx/xlsx/pptx/pdf skills, vendored
+#                           unchanged (pinned in its SOURCE file); they run only
+#                           inside the sandbox box
+# Bandit skips the same vendored and test folders
+# (.github/workflows/security-bandit.yml). A reviewed false positive in app code
+# is marked in place with `deepcode ignore <rule>: <reason>`.
+version: v1.25.0
+exclude:
+  global:
+    - tests/**
+    - notebooks/**
+    - scripts/**
+    - magenticx/agentic_ui/scripts/**
+    - magenticx/agents/harness/skill_registry/platform_skills/**

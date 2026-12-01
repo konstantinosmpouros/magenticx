@@ -603,6 +603,7 @@ function DocumentSession({
   };
 
   // Export (Phase 4.5): a saved version; unsaved edits ask first.
+  // deepcode ignore DOMXSS: the export downloads through triggerBrowserDownload: a blob: URL plus the download attribute, no HTML.
   const exporter = useCanvasExport({
     userId,
     conversationId,

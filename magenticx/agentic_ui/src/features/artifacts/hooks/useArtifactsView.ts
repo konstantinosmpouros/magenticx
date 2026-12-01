@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 
 import type { ArtifactsView } from "@/shared/lib/types";
 
+// deepcode ignore HardcodedNonCryptoSecret: a localStorage key name, not a secret.
 const KEY = "mx_artifacts_view";
 
 function readView(): ArtifactsView {

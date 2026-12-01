@@ -50,6 +50,20 @@ function deriveFilename(src: string, given?: string): string {
   return /\.[a-z0-9]{2,4}$/i.test(given) ? given : `${given}.${extension}`;
 }
 
+/** `src` as a fallback download link, only when following it cannot run
+ *  script: an http(s) or blob URL (a relative one resolves to this origin) or an
+ *  image data URL. Anything else (`javascript:`, `data:text/html`) gives null.
+ *  The CSP blocks inline script too; this keeps the link safe without relying on it. */
+function safeFallbackHref(src: string): string | null {
+  if (/^data:image\//i.test(src)) return src;
+  try {
+    const { protocol } = new URL(src, window.location.href);
+    return protocol === "https:" || protocol === "http:" || protocol === "blob:" ? src : null;
+  } catch {
+    return null;
+  }
+}
+
 export function ImageLightbox({
   src,
   filename,
@@ -88,12 +102,16 @@ export function ImageLightbox({
       objectUrl = null;
     }
 
-    const anchor = document.createElement("a");
-    anchor.href = objectUrl ?? src;
-    anchor.download = deriveFilename(src, filename);
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
+    const href = objectUrl ?? safeFallbackHref(src);
+    if (href) {
+      const anchor = document.createElement("a");
+      anchor.href = href;
+      anchor.download = deriveFilename(src, filename);
+      // deepcode ignore DOMXSS: href is a fresh blob: URL or a vetted http(s)/blob/image-data URL (safeFallbackHref); the filename only sets the download attribute.
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+    }
     if (objectUrl) URL.revokeObjectURL(objectUrl);
     setIsSaving(false);
   }, [src, filename]);

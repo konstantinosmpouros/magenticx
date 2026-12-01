@@ -372,6 +372,7 @@ export async function exportMyAgent(
     fallbackMessage: "Failed to export the agent",
   });
   const blob = await res.blob();
+  // deepcode ignore DOMXSS: triggerBrowserDownload links a fresh blob: URL; the server's filename only sets the download attribute, never HTML.
   triggerBrowserDownload(
     blob,
     getFilenameFromDisposition(res.headers.get("Content-Disposition"), `${fallbackName}.zip`),
