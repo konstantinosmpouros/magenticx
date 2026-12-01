@@ -15,9 +15,10 @@
     );
     --tint: 205 75%;
     --tint-line: 210 30%;
-    /* The orb's halo (styles/orb.css): the current orb artwork's own blue, violet and pink. */
-    --orb-glow-1: 217 100% 61%;
-    --orb-glow-2: 256 100% 65%;
-    --orb-glow-3: 309 80% 64%;
+    /* The orb's halo (styles/orb.css): the palette's blue, violet and pink,
+       as on the Fluid Orb artwork (same as cybermem-gov). */
+    --orb-glow-1: var(--daylight-1);
+    --orb-glow-2: var(--daylight-4);
+    --orb-glow-3: var(--daylight-3);
   }
 }

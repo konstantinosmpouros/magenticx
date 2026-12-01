@@ -269,9 +269,10 @@ export class LogoRenderer {
     gl.uniform1f(u.uScale, motion.scale);
   }
 
-  /** Amplitude of the flow and breathing, for the AI's active state. */
-  setLiveliness(flow: number, breath: number): void {
+  /** Amplitude of the flow, swirl and breathing, for the liquid's current mode. */
+  setLiveliness(flow: number, swirl: number, breath: number): void {
     this.gl.uniform1f(this.uniforms.uFlow, flow);
+    this.gl.uniform1f(this.uniforms.uSwirl, swirl);
     this.gl.uniform1f(this.uniforms.uBreath, breath);
   }
 

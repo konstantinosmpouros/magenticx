@@ -1,41 +1,39 @@
-/* The AI orb (shared/ui/orb.tsx): the artwork floating over a blurred ring of
-   its own colours, animated per state. The sphere never spins, so its wave stays
-   readable; it floats, tilts a few degrees and breathes. Transform, opacity and
-   filter only, so it all runs on the compositor.
+/* The AI orb (shared/ui/orb.tsx): the Fluid Orb artwork (the same as
+   cybermem-gov's) over a blurred ring of its own colours, animated per state.
+   The sphere never spins, floats or tilts, and nothing circles it: at rest only
+   the liquid inside moves (AnimatedLogo's shader, in the state's liquid mode,
+   shared/ui/logo/motion.ts LIQUID_MODES). The states add:
+
+     thinking   the whole orb pulses, its glow swelling in the same beat
+     listening  a soft ring breathing outwards; the liquid turns inward
+     speaking   the sphere and glow swell in a speech rhythm; the liquid churns
+     asleep     dimmed and greyed; the liquid all but stops
+
+   Transform, opacity and filter only, so it all runs on the compositor.
 
    Smooth state changes: no animation is ever swapped or re-timed (that restarts
-   or jumps it). Every layer runs all the time at a fixed tempo; a state only
-   changes HOW MUCH each one moves — amplitudes held in registered custom
-   properties, which transition — and which extra layers are visible (their
-   opacity transitions). So listening -> speaking eases over in ~0.7s.
+   or jumps it). The sphere's layers run all the time at a fixed tempo; a state
+   only changes HOW MUCH each one moves — amplitudes held in registered custom
+   properties, which transition. A state's glow layer fades in and out on its
+   wrapper, while its animation runs on the wrapper's ::before (a keyframe's
+   opacity outranks any state rule, so it must not sit on the faded element),
+   and it is paused while hidden.
 
-   The halo's colours are the theme's --orb-glow-1..3 (styles/theme/*): on
-   Daylight the current artwork's own blue, violet and pink, on every other
-   theme its palette, so the glow fits the theme. A per-theme orb image
-   (themes.ts `orb`) should come with its theme's --orb-glow-* retuned to it.
+   The halo's colours are the theme's --orb-glow-1..3 (styles/theme/*), retuned
+   to the artwork. A per-theme orb image (themes.ts `orb`) comes with its
+   theme's --orb-glow-*.
 
    Markup: .orb (sized by the caller; data-state) >
-     .orb-aura > .orb-aura-breathe > .orb-aura-spin   the halo, breathing and turning
-               + .orb-aura-swirl                      thinking: a faster turning glow
-               + .orb-aura-pulse                      listening: a ring pulsing out
-               + .orb-aura-voice                      speaking: the glow in the speech rhythm
-     + .orb-orbit                                     thinking: a highlight circling the sphere
-     + .orb-body (state scale, dimming) > .orb-float > .orb-listen > .orb-speak >
+     .orb-aura > .orb-aura-spin                      the halo, turning slowly
+               + .orb-aura-think                     thinking: the glow pulsing
+               + .orb-aura-pulse                     listening: a ring pulsing out
+               + .orb-aura-voice                     speaking: the glow in the speech rhythm
+     + .orb-body (state scale, dimming) > .orb-think > .orb-listen > .orb-speak >
          AnimatedLogo (the artwork, its liquid flowing: shared/ui/logo/)
    No `display` here: a caller's `hidden` on short windows must win, and this
    file loads after the utilities. */
 
-@property --orb-float {
-  syntax: "<number>";
-  inherits: true;
-  initial-value: 0;
-}
-@property --orb-tilt {
-  syntax: "<number>";
-  inherits: true;
-  initial-value: 0;
-}
-@property --orb-breathe {
+@property --orb-think {
   syntax: "<number>";
   inherits: true;
   initial-value: 0;
@@ -50,79 +48,47 @@
   inherits: true;
   initial-value: 0;
 }
-@property --orb-aura-amp {
-  syntax: "<number>";
-  inherits: true;
-  initial-value: 0;
-}
-/* Whether a state's own layer turns (plan 45): the thinking layers are
-   invisible in every other state, so they stop there instead of turning
-   unseen. Registered so the switch to `paused` can wait out the fade. */
+/* Whether a state's glow layer animates: running only while it shows.
+   Registered so the switch to `paused` can wait out the fade; inherited so the
+   wrapper's value reaches its ::before. */
 @property --orb-layer-play {
   syntax: "running | paused";
-  inherits: false;
+  inherits: true;
   initial-value: paused;
 }
 
 .orb {
-  /* Idle: a float of 7% of the size (~8px on the greeting's 112px orb) over
-     5.5s, a tilt of +-3.5deg, a breath of 4% in scale; the glow swells 10%. */
-  --orb-float: 7;
-  --orb-tilt: 3.5;
-  --orb-breathe: 0.04;
+  --orb-think: 0;
   --orb-listen: 0;
   --orb-speak: 0;
-  --orb-aura-amp: 0.1;
   --orb-ease: cubic-bezier(0.22, 1, 0.36, 1);
   position: relative;
   flex-shrink: 0;
   /* Lengths inside scale with the orb (cqw), whatever sizes it. */
   container-type: size;
   transition:
-    --orb-float 0.7s var(--orb-ease),
-    --orb-tilt 0.7s var(--orb-ease),
-    --orb-breathe 0.7s var(--orb-ease),
+    --orb-think 0.7s var(--orb-ease),
     --orb-listen 0.7s var(--orb-ease),
-    --orb-speak 0.7s var(--orb-ease),
-    --orb-aura-amp 0.7s var(--orb-ease);
-}
-
-.orb[data-state="listening"] {
-  --orb-float: 3;
-  --orb-tilt: 2;
-  --orb-breathe: 0.02;
-  --orb-listen: 0.05;
-  --orb-aura-amp: 0.14;
+    --orb-speak 0.7s var(--orb-ease);
 }
 
 .orb[data-state="thinking"] {
-  --orb-float: 4;
-  --orb-tilt: 2;
-  --orb-breathe: 0.02;
-  --orb-aura-amp: 0.12;
+  --orb-think: 0.08;
+}
+
+.orb[data-state="listening"] {
+  --orb-listen: 0.05;
 }
 
 .orb[data-state="speaking"] {
-  --orb-float: 2.5;
-  --orb-tilt: 1.5;
-  --orb-breathe: 0.02;
   --orb-speak: 0.07;
-  --orb-aura-amp: 0.1;
-}
-
-.orb[data-state="asleep"] {
-  --orb-float: 2;
-  --orb-tilt: 1;
-  --orb-breathe: 0.015;
-  --orb-aura-amp: 0.04;
 }
 
 /* Every layer fills the orb's box. */
 .orb > *,
 .orb-aura > *,
-.orb-aura-breathe > *,
 .orb-body > *,
-.orb-float > *,
+.orb-think > *,
 .orb-listen > * {
   position: absolute;
   inset: 0;
@@ -143,7 +109,7 @@
   opacity: 0.62;
 }
 .orb[data-state="thinking"] .orb-aura {
-  opacity: 0.56;
+  opacity: 0.6;
 }
 .orb[data-state="speaking"] .orb-aura {
   opacity: 0.66;
@@ -152,18 +118,15 @@
   opacity: 0.16;
 }
 
-.orb-aura-breathe {
-  animation: orb-aura-breathe 5.5s ease-in-out infinite;
-}
-
 .orb-aura-spin,
-.orb-aura-swirl,
-.orb-aura-pulse,
-.orb-aura-voice {
+.orb-aura-think::before,
+.orb-aura-pulse::before,
+.orb-aura-voice::before {
   border-radius: 9999px;
 }
 
-/* The three-colour ring turning slowly around the sphere. */
+/* The three-colour ring turning slowly behind the sphere (a blurred colour
+   wash, not a moving shape). */
 .orb-aura-spin {
   inset: -8%;
   background: conic-gradient(
@@ -178,28 +141,46 @@
   animation: orb-turn 16s linear infinite;
 }
 
-/* Thinking: brighter arcs turning fast. */
-.orb-aura-swirl {
-  inset: 2%;
-  background: conic-gradient(
-    from 90deg,
-    hsl(var(--orb-glow-1) / 0) 0deg,
-    hsl(var(--orb-glow-1)) 60deg,
-    hsl(var(--orb-glow-2) / 0) 130deg,
-    hsl(var(--orb-glow-2) / 0) 180deg,
-    hsl(var(--orb-glow-3)) 240deg,
-    hsl(var(--orb-glow-3) / 0) 310deg
-  );
-  filter: blur(9cqw);
+/* A state's glow layer: the wrapper fades with the state, the ::before moves. */
+.orb-aura-think,
+.orb-aura-pulse,
+.orb-aura-voice {
+  --orb-layer-play: paused;
   opacity: 0;
-  animation: orb-turn 2.4s linear infinite;
+  transition:
+    opacity 0.7s var(--orb-ease),
+    --orb-layer-play 0s linear 0.7s allow-discrete;
 }
-.orb[data-state="thinking"] .orb-aura-swirl {
+.orb-aura-think::before,
+.orb-aura-pulse::before,
+.orb-aura-voice::before {
+  content: "";
+  position: absolute;
+  animation-play-state: var(--orb-layer-play);
+}
+.orb[data-state="thinking"] .orb-aura-think,
+.orb[data-state="listening"] .orb-aura-pulse,
+.orb[data-state="speaking"] .orb-aura-voice {
+  --orb-layer-play: running;
   opacity: 0.9;
+  transition-delay: 0s;
+}
+
+/* Thinking: the glow swelling in the same beat as the sphere's pulse. */
+.orb-aura-think::before {
+  inset: -2%;
+  background: radial-gradient(
+    circle,
+    hsl(var(--orb-glow-2) / 0.9) 35%,
+    hsl(var(--orb-glow-1) / 0.5) 55%,
+    hsl(var(--orb-glow-3) / 0) 72%
+  );
+  filter: blur(8cqw);
+  animation: orb-think-glow 1.6s ease-in-out infinite;
 }
 
 /* Listening: a soft ring breathing outwards, steady as attention. */
-.orb-aura-pulse {
+.orb-aura-pulse::before {
   inset: 8%;
   background: radial-gradient(
     circle,
@@ -207,70 +188,15 @@
     hsl(var(--orb-glow-1) / 0.85) 64%,
     hsl(var(--orb-glow-3) / 0) 74%
   );
-  opacity: 0;
-  transition: opacity 0.7s var(--orb-ease);
-  animation: orb-pulse 1.6s ease-out infinite;
-}
-.orb[data-state="listening"] .orb-aura-pulse {
-  opacity: 0.8;
+  animation: orb-ring 1.6s ease-out infinite;
 }
 
 /* Speaking: the glow swelling in the same rhythm as the sphere. */
-.orb-aura-voice {
+.orb-aura-voice::before {
   inset: 4%;
   background: radial-gradient(circle, hsl(var(--orb-glow-2) / 0.9) 30%, hsl(var(--orb-glow-3) / 0) 70%);
   filter: blur(8cqw);
-  opacity: 0;
-  transition: opacity 0.7s var(--orb-ease);
   animation: orb-voice-glow 1.4s ease-in-out infinite;
-}
-.orb[data-state="speaking"] .orb-aura-voice {
-  opacity: 0.9;
-}
-
-/* Thinking: a highlight circling the sphere. */
-.orb-orbit {
-  inset: -3%;
-  opacity: 0;
-  animation: orb-turn 1.8s linear infinite;
-}
-.orb-orbit::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 50%;
-  width: 16%;
-  height: 16%;
-  translate: -50% 0;
-  border-radius: 9999px;
-  background: radial-gradient(
-    circle,
-    rgb(255 255 255 / 0.95),
-    hsl(var(--theme-glow) / 0.5) 45%,
-    hsl(var(--theme-glow) / 0) 70%
-  );
-}
-.orb[data-state="thinking"] .orb-orbit {
-  opacity: 1;
-}
-
-/* The thinking layers turn only while they show: they start at once on the
-   way in and stop only after the 0.7s fade on the way out (a discrete
-   transition delayed by the fade), so they never freeze while visible. The
-   listening pulse and speaking glow are not paused: their keyframes set
-   opacity, which outranks the state's `opacity: 0`, so they show in every
-   state. */
-.orb-aura-swirl,
-.orb-orbit {
-  --orb-layer-play: paused;
-  animation-play-state: var(--orb-layer-play);
-  transition:
-    opacity 0.7s var(--orb-ease),
-    --orb-layer-play 0s linear 0.7s allow-discrete;
-}
-.orb[data-state="thinking"] :is(.orb-aura-swirl, .orb-orbit) {
-  --orb-layer-play: running;
-  transition-delay: 0s;
 }
 
 /* ---- The sphere ---------------------------------------------------------- */
@@ -294,8 +220,8 @@
   filter: grayscale(0.6);
 }
 
-.orb-float {
-  animation: orb-float 5.5s ease-in-out infinite;
+.orb-think {
+  animation: orb-think 1.6s ease-in-out infinite;
 }
 .orb-listen {
   animation: orb-listen 1.6s ease-in-out infinite;
@@ -306,41 +232,32 @@
 
 /* ---- Keyframes ----------------------------------------------------------- */
 
-/* Rise, tilt and breathe together; the glow swells with the rise (same tempo). */
-@keyframes orb-float {
-  0%,
-  100% {
-    transform: translateY(0) rotate(calc(var(--orb-tilt) * -1deg)) scale(1);
-  }
-  25% {
-    transform: translateY(calc(var(--orb-float) * -0.6%)) rotate(0deg)
-      scale(calc(1 + var(--orb-breathe) * 0.6));
-  }
-  50% {
-    transform: translateY(calc(var(--orb-float) * -1%)) rotate(calc(var(--orb-tilt) * 1deg))
-      scale(calc(1 + var(--orb-breathe)));
-  }
-  75% {
-    transform: translateY(calc(var(--orb-float) * -0.4%)) rotate(0deg)
-      scale(calc(1 + var(--orb-breathe) * 0.4));
-  }
-}
-
-@keyframes orb-aura-breathe {
-  0%,
-  100% {
-    transform: scale(calc(1 - var(--orb-aura-amp) * 0.5));
-    opacity: 0.7;
-  }
-  50% {
-    transform: scale(calc(1 + var(--orb-aura-amp)));
-    opacity: 1;
-  }
-}
-
 @keyframes orb-turn {
   to {
     transform: rotate(360deg);
+  }
+}
+
+/* A heartbeat-soft pulse: a quick swell, a slower settle. */
+@keyframes orb-think {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(calc(1 + var(--orb-think)));
+  }
+}
+
+@keyframes orb-think-glow {
+  0%,
+  100% {
+    transform: scale(0.92);
+    opacity: 0.45;
+  }
+  40% {
+    transform: scale(1.12);
+    opacity: 1;
   }
 }
 
@@ -412,7 +329,7 @@
   }
 }
 
-@keyframes orb-pulse {
+@keyframes orb-ring {
   from {
     transform: scale(0.92);
     opacity: 1;
@@ -423,9 +340,9 @@
   }
 }
 
-/* Reduced motion: the orb holds still. The states stay apart by their glow
-   (brightness, the swirl and the orbiting highlight shown still), scale and
-   dimming, which change at once. */
+/* Reduced motion: the orb holds still (AnimatedLogo shows the still image).
+   The states stay apart by their glow (each state's layer shown still),
+   scale and dimming, which change at once. */
 @media (prefers-reduced-motion: reduce) {
   .orb,
   .orb *,

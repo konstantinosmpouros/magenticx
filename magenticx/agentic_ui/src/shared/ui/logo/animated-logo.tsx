@@ -4,14 +4,14 @@ import { useReducedMotion } from "framer-motion";
 import { cn } from "@/shared/lib/utils";
 
 import { LogoRenderer } from "./logo-renderer";
-import { ACTIVE_BOOST, type MotionPreset } from "./motion";
+import { LIQUID_MODES, type LiquidMode, type MotionPreset } from "./motion";
 
 type AnimatedLogoProps = {
   /** The artwork (the active theme's, from the theme registry). */
   src: string;
   motion: MotionPreset;
-  /** While the AI works: faster flow and a gentle pulse. */
-  active?: boolean;
+  /** How the liquid inside moves (LIQUID_MODES); a change eases over. */
+  liquid?: LiquidMode;
   /** Size it with width and height classes; the artwork fills the square. */
   className?: string;
   /** Accessible name; leave out for a decorative artwork. */
@@ -38,7 +38,7 @@ const FRAME_MS = 1000 / 30;
  * hidden tab. Reduced motion, no WebGL, or a size under 32px shows the still
  * image.
  */
-export function AnimatedLogo({ src, motion, active = false, className, label }: AnimatedLogoProps) {
+export function AnimatedLogo({ src, motion, liquid = "idle", className, label }: AnimatedLogoProps) {
   const reduceMotion = useReducedMotion();
   const boxRef = useRef<HTMLSpanElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -46,8 +46,8 @@ export function AnimatedLogo({ src, motion, active = false, className, label }: 
   const loadedSrcRef = useRef<string | null>(null);
   const srcRef = useRef(src);
   srcRef.current = src;
-  const activeRef = useRef(active);
-  activeRef.current = active;
+  const liquidRef = useRef(liquid);
+  liquidRef.current = liquid;
   // Measured before the first paint, then kept current: a small logo (or one
   // not laid out, e.g. hidden on a short window) never starts WebGL.
   const [small, setSmall] = useState(true);
@@ -82,7 +82,8 @@ export function AnimatedLogo({ src, motion, active = false, className, label }: 
     // zero once, so the first frame is the still image.
     let phase = 0;
     let ramp = 0;
-    let liveliness = 0;
+    // The liquid's current levels, eased towards the mode's each frame.
+    const levels = { ...LIQUID_MODES[liquidRef.current] };
     let last = 0;
     let frame = 0;
     let onScreen = true;
@@ -138,14 +139,18 @@ export function AnimatedLogo({ src, motion, active = false, className, label }: 
       }
       const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
       last = now;
-      const target = activeRef.current ? 1 : 0;
-      liveliness += (target - liveliness) * Math.min(1, dt * 2.5);
-      const speed = 1 + (ACTIVE_BOOST.speed - 1) * liveliness;
-      phase = (phase + (dt * speed * TAU) / motion.period) % TAU;
+      const target = LIQUID_MODES[liquidRef.current];
+      const ease = Math.min(1, dt * 2.5);
+      levels.speed += (target.speed - levels.speed) * ease;
+      levels.flow += (target.flow - levels.flow) * ease;
+      levels.swirl += (target.swirl - levels.swirl) * ease;
+      levels.breath += (target.breath - levels.breath) * ease;
+      phase = (phase + (dt * levels.speed * TAU) / motion.period) % TAU;
       ramp = Math.min(1, ramp + dt / RAMP_SECONDS);
       renderer.setLiveliness(
-        motion.flow * (1 + (ACTIVE_BOOST.flow - 1) * liveliness),
-        motion.breath + ACTIVE_BOOST.breath * liveliness,
+        motion.flow * levels.flow,
+        motion.swirl * levels.swirl,
+        motion.breath + levels.breath,
       );
       paint();
       if (!contextLost) frame = requestAnimationFrame(tick);

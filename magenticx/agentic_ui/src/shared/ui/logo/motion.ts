@@ -39,7 +39,13 @@ const STILL: MotionPreset = {
   scale: 0.9,
 };
 
-/** The AI orb: the liquid flows and swirls inside, a highlight circles the glass. */
+/**
+ * The AI orb (the Fluid Orb, same artwork as cybermem-gov): only the liquid
+ * inside moves — it flows and swirls, and a soft light passes over the glass.
+ * The sphere itself never floats or breathes here; its state cues (the pulse
+ * while the AI works, the voice states) are styles/orb.css's and the
+ * per-state liquid in LIQUID_MODES.
+ */
 export const ORB_MOTION: MotionPreset = {
   ...STILL,
   period: 10,
@@ -47,8 +53,6 @@ export const ORB_MOTION: MotionPreset = {
   swirl: 0.45,
   sweep: 0.3,
   sweepSpin: true,
-  float: 0.012,
-  breath: 0.012,
   scale: 0.95,
 };
 
@@ -60,5 +64,24 @@ export const ORB_MOTION: MotionPreset = {
  */
 export const MARK_MOTION: MotionPreset = { ...STILL, period: 15, flow: 0.014, sweep: 0.22 };
 
-/** While the AI works (thinking, speaking): faster, livelier, a gentle pulse. */
-export const ACTIVE_BOOST = { speed: 2.2, flow: 1.5, breath: 0.035 };
+/**
+ * How the liquid moves in each mode, as multipliers of the preset (`speed` of
+ * its tempo, `flow` and `swirl` of its amplitudes) plus an absolute `breath`.
+ * AnimatedLogo eases between them, so a mode change never jumps.
+ */
+export type LiquidMode = "idle" | "thinking" | "listening" | "speaking" | "asleep";
+
+export type LiquidLevels = { speed: number; flow: number; swirl: number; breath: number };
+
+export const LIQUID_MODES: Record<LiquidMode, LiquidLevels> = {
+  /** The calm flow everywhere the AI is not busy. */
+  idle: { speed: 1, flow: 1, swirl: 1, breath: 0 },
+  /** At work: quicker and fuller (the pulse itself is the orb's CSS). */
+  thinking: { speed: 2, flow: 1.45, swirl: 1.2, breath: 0 },
+  /** Hearing the user: the flow settles and the liquid turns inward, gathering. */
+  listening: { speed: 0.85, flow: 0.7, swirl: 2.2, breath: 0 },
+  /** Talking: lively, churning liquid that swells with the voice. */
+  speaking: { speed: 2.6, flow: 1.9, swirl: 1.4, breath: 0.03 },
+  /** Muted or dropped: the liquid all but stops, drifting slowly. */
+  asleep: { speed: 0.3, flow: 0.45, swirl: 0.4, breath: 0 },
+};

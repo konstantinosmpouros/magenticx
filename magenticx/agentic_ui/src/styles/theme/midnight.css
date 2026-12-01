@@ -67,8 +67,9 @@
     --subagent-active: 262 94% 70%;
     --subagent-active-glow: var(--midnight-4);
 
-    /* The orb's halo (styles/orb.css): royal, violet, pink, lifted for navy. */
-    --orb-glow-1: 227 85% 62%;
+    /* The orb's halo (styles/orb.css): the Fluid Orb's blue, violet and pink
+       (same as cybermem-gov). */
+    --orb-glow-1: var(--midnight-2);
     --orb-glow-2: var(--midnight-3);
     --orb-glow-3: var(--midnight-4);
 
