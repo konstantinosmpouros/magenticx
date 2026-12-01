@@ -4,6 +4,7 @@ export * from "./timeline";
 export * from "./planTiming";
 export * from "./useInferenceRuns";
 export * from "./useRunTimeline";
+export * from "./settledTimeline";
 export * from "./hitl-context";
 export * from "./decisionsInFlight";
 export * from "./inferenceErrors";

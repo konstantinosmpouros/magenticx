@@ -18,7 +18,7 @@ import type {
 } from "@/shared/lib/types";
 import type { MutableRefObject, Dispatch, SetStateAction } from "react";
 import { updateSession } from "@/shared/lib/authStorage";
-import { buildUserMessage, effortForAgent, effortForEdit } from "./messagePayload";
+import { buildUserMessage, effortForAgent, effortForEdit, rerunAgent } from "./messagePayload";
 
 // Inference handlers own every flow that starts an agent run:
 // send, edit-submit, retry, and stop-streaming.
@@ -112,6 +112,8 @@ type MessageEditHandlersCtx = {
   beginInferenceRun: (request: InferenceStartRequest) => Promise<InferenceStartResponse>;
   /** The composer's effort pick; see `effortForEdit` for when an edit uses it. */
   effort?: AgentEffortChoice | null;
+  /** The header picker's agent (an active one), which the edit runs with; null → the original's. */
+  pickerAgentId?: string | null;
 };
 
 // Retry flow dependencies for starting a fresh AI sibling under the same parent prompt.
@@ -135,6 +137,10 @@ type RetryHandlersCtx = {
   setIsSendingMessage?: (value: boolean) => void;
   persistUIState?: () => void;
   beginInferenceRun: (request: InferenceStartRequest) => Promise<InferenceStartResponse>;
+  /** The header picker's agent (an active one), which the retry runs with; null → the original's. */
+  pickerAgentId?: string | null;
+  /** The composer's effort pick: a retry handed to the picker's agent runs with it, like a send. */
+  effort?: AgentEffortChoice | null;
 };
 
 // Resolve the lineage from the root message to a specific node.
@@ -589,6 +595,16 @@ export function createMessageEditHandlers(ctx: MessageEditHandlersCtx) {
     // The new edit becomes the newest sibling under the original parent.
     const siblingCount = allMessages.filter((m) => (m.parentMessageId ?? null) === parentId).length;
 
+    // The edit runs on the picker's agent, like a send; with none picked the
+    // bridge keeps the agent that answered the original.
+    const originalReply = allMessages.find(
+      (m) => m.parentMessageId === target.id && m.sender === "ai",
+    );
+    const { agentId: runAgentId } = rerunAgent(
+      ctx.pickerAgentId,
+      originalReply?.agentId ?? currentConversation.agent?.id,
+    );
+
     try {
       setIsSendingMessage?.(true);
       const newFiles = await convertFileAttachments(attachments.files);
@@ -597,13 +613,16 @@ export function createMessageEditHandlers(ctx: MessageEditHandlersCtx) {
         content: trimmed,
         attachments: newFiles,
         // An edit keeps the command the message ran; only its text changes.
+        // The bridge checks it against the agent the edit runs on (422 if
+        // that agent does not offer it).
         command: target.command ?? undefined,
-        effort: effortForEdit(ctx.effort, target, allMessages, currentConversation.agent?.id),
+        effort: effortForEdit(ctx.effort, target, runAgentId),
       });
 
       if (setShowAiTransition) setShowAiTransition(true);
       await beginInferenceRun({
         mode: "edit",
+        ...(ctx.pickerAgentId ? { agentId: ctx.pickerAgentId } : {}),
         conversationId: currentConversation.id,
         targetMessageId,
         message: payload,
@@ -731,11 +750,22 @@ export function createRetryHandlers(ctx: RetryHandlersCtx) {
       setIsSendingMessage?.(true);
       if (setShowAiTransition) setShowAiTransition(true);
       const parentPath = buildPathToMessage(allMessages, parentId);
+      // The retry runs on the picker's agent, like a send. Handed to another
+      // agent than the one that answered, it also takes the effort a send to
+      // that agent would use; on the same agent the bridge keeps the effort
+      // the retried answer ran with.
+      const { agentId, changed } = rerunAgent(
+        ctx.pickerAgentId,
+        message.agentId ?? currentConversation.agent?.id,
+      );
+      const effort = changed ? effortForAgent(ctx.effort, agentId) : undefined;
       await beginInferenceRun({
         mode: "retry",
+        ...(ctx.pickerAgentId ? { agentId: ctx.pickerAgentId } : {}),
         conversationId: currentConversation.id,
         targetMessageId: message.id,
         messagePath: parentPath,
+        ...(effort ? { effort } : {}),
       });
       setBranchSelections((prev) => ({
         ...prev,

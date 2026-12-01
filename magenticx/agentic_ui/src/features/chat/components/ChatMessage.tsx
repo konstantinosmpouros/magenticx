@@ -9,6 +9,7 @@ import type {
   MessageOut,
   RunTimeline,
   ThinkingState,
+  WorkedGroupView,
 } from "@/shared/lib/types";
 import type { LucideIcon } from "lucide-react";
 import { Loader2, Plus, Square } from "lucide-react";
@@ -92,6 +93,10 @@ type ChatMessageProps = {
   /** The branch switcher the group's bar shows: the alternatives of the whole
    *  answer, which a "Try again" creates at the group's first message. */
   groupBranchData?: BranchData;
+  /** This answer heads its group: it draws the group's one "Worked for …" row. */
+  workedGroup?: WorkedGroupView;
+  /** A later member of a folded group: its head's row holds its steps. */
+  foldedInto?: "middle" | "tail";
 };
 
 type BranchData = {
@@ -145,6 +150,8 @@ function ChatMessageView({
   branchData,
   answerGroup,
   groupBranchData,
+  workedGroup,
+  foldedInto,
 }: ChatMessageProps) {
   const isUser = message.sender === "user";
   const isAi = message.sender === "ai";
@@ -380,6 +387,8 @@ function ChatMessageView({
               onDownloadAttachment={onDownloadAttachment}
               onLoadAttachment={onLoadAttachment}
               onPreviewAttachment={onPreviewAttachment}
+              workedGroup={workedGroup}
+              foldedInto={foldedInto}
             />
           ) : null}
 

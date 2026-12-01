@@ -32,6 +32,7 @@ import { MessageUsage, TruncatedMark } from "./MessageUsage";
 import { INTERACTIVE_SURFACE_QUIET } from "@/shared/lib/consts";
 import { returnFocusOnlyForKeyboard } from "@/shared/lib/focus-return";
 import { RADIX_MOTION } from "@/shared/lib/motion/panels";
+import { useRetryAgent } from "@/features/chat/hooks/useRetryAgent";
 
 type BranchControlsConfig = {
   parentId: string | null;
@@ -278,6 +279,10 @@ export const AIActionBar = ({
 }: AIActionBarProps) => {
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const isSpeaking = speakingMessageId === message.id;
+  // A retry runs on the header picker's agent: name it when that is not the
+  // agent that wrote this answer.
+  const retryAgent = useRetryAgent(message);
+  const retryLabel = retryAgent ? `Try again with ${retryAgent.name}` : "Try again";
   const usageVisible =
     showMessageTokenUsage &&
     (typeof message.inputTokens === "number" || typeof message.outputTokens === "number");
@@ -388,7 +393,7 @@ export const AIActionBar = ({
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => onRetryMessage?.(message)}
                   disabled={!onRetryMessage || isStreaming}
-                  aria-label="Try again"
+                  aria-label={retryLabel}
                 >
                   <RefreshCw className="h-4 w-4" />
                 </Button>
@@ -398,7 +403,7 @@ export const AIActionBar = ({
                 align="center"
                 className="!opacity-100 bg-background text-foreground border border-border shadow-card px-2 py-1 rounded-md"
               >
-                <p>Try again</p>
+                <p>{retryLabel}</p>
               </TooltipContent>
             </Tooltip>
           </div>

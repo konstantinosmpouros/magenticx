@@ -507,7 +507,10 @@ class MessageTable(Base):
     # The reasoning effort a USER message asked for (migration 0048): one of
     # "minimal" | "low" | "medium" | "high" | "xhigh", validated by
     # schema.base.EffortLevel. NULL = the model's default. Retry re-reads it from
-    # here, so a retried turn thinks as hard as the original.
+    # here, so a retried turn thinks as hard as the original. On an AI row it is
+    # the effort that answer ran with in place of its prompt's: set only by a
+    # retry handed to another agent (the picker's), whose level it is; NULL on
+    # every other answer.
     effort = Column(String(16), nullable=True)
     # The canvas passage a USER message asks the agent to change (plan 44 4.3,
     # migration 0050): {"path", "version", "selection", "headingPath",

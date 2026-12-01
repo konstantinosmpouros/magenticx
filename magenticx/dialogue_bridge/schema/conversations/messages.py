@@ -94,6 +94,12 @@ class MessageOut(BaseModel):
     # Final run lifecycle status of an assistant message (completed/cancelled/
     # failed) — the client's Done sentinel renders its flavor from this.
     streamingStatus: Optional[str] = Field(None, validation_alias="streaming_status")
+    # When the answer's run started and finished (the ``streaming_*`` columns),
+    # null on rows that never ran (user messages, answers that predate them).
+    # The chat's "Worked for ..." row measures the run from these; the event
+    # log's own timestamps are only its fallback.
+    startedAt: Optional[UTCDateTime] = Field(None, validation_alias="streaming_started_at")
+    completedAt: Optional[UTCDateTime] = Field(None, validation_alias="streaming_completed_at")
     rawEvents: List[dict] = Field(default_factory=list, validation_alias="raw_events")
     compaction: Optional[MessageCompactionOut] = None
     # The slash command this user message ran (plan 35), e.g. {"name": "explain"};

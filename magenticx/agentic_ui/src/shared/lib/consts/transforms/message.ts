@@ -2,7 +2,7 @@ import type { AttachmentOut } from "../../types/attachments";
 import type { CommandRef } from "../../types/commands";
 import type { MessageCompaction, MessageOut } from "../../types/messages";
 import { toCanvasEdit, toEffortLevel, toTaskNotice } from "../../schemas";
-import { toDate, toOptionalNumber, toOptionalString } from "./base";
+import { toDate, toOptionalDate, toOptionalNumber, toOptionalString } from "./base";
 
 // A manual compaction on an answer (plan 34), or null for anything that is not
 // one. Field-whitelisted like the rest of this module.
@@ -97,6 +97,10 @@ export const transformMessage = (message: Record<string, any>): MessageOut => ({
   error: message.error ?? undefined,
   errorMessage: message.errorMessage ?? undefined,
   streamingStatus: message.streamingStatus ?? message.streaming_status ?? null,
+  // The run's window, for the "Worked for …" row. Never `toDate`: that turns a
+  // missing value into "now", and a made-up start would be a made-up duration.
+  startedAt: toOptionalDate(message.startedAt),
+  completedAt: toOptionalDate(message.completedAt),
   rawEvents: message.rawEvents ?? message.raw_events ?? [],
   compaction: transformCompaction(message.compaction),
   command: transformCommand(message.command),

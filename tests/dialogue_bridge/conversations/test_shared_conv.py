@@ -5,6 +5,8 @@ Pure helpers (``resolve_share_expires_at``, ``share_status``, ``share_mode``,
 DB-backed helpers (``load_active_share``, ``create_conversation_from_share_record``)
 run against the real SQLite session: active-share filtering and full-share
 continuation including message-tree re-parenting and attachment import.
+The run window (``startedAt`` / ``completedAt``) is pinned through MessageOut,
+the share snapshot, share continuation and a fork.
 """
 
 from __future__ import annotations
@@ -15,15 +17,18 @@ from types import SimpleNamespace
 import pytest
 from fastapi import HTTPException
 from sqlalchemy import select
+from sqlalchemy.orm import selectinload
 
 from core.database import (
     AttachmentTable,
     ConversationShareTable,
+    ConversationTable,
     MessageTable,
     b64_encode,
 )
 from core.settings import settings
-from schema import MessageIn
+from schema import MessageIn, MessageOut
+from engine.conversations.conversations import _message_to_share_snapshot, clone_branch_to_conversation
 from engine.conversations.sharing import (
     build_share_list_item,
     create_conversation_from_share_record,
@@ -375,3 +380,153 @@ async def test_create_from_share_imports_full_conversation(session_factory, seed
         assert len(attachments) == 1
         assert attachments[0].file_name == "shot.png"
         assert attachments[0].mime_type == "image/png"
+
+
+# ---------------------------------------------------------------------------
+# The run window (startedAt / completedAt) — the chat's "Worked for ..." row
+# ---------------------------------------------------------------------------
+
+
+def _answer_row(**overrides) -> SimpleNamespace:
+    """A stand-in assistant row with the columns the share snapshot reads."""
+    base = dict(
+        id="m-1",
+        parent_message_id=None,
+        content="answer",
+        sender="ai",
+        liked=None,
+        created_at=datetime(2026, 1, 1, 12, 0, 0),
+        updated_at=datetime(2026, 1, 1, 12, 0, 40),
+        attachments=[],
+        reasoning_steps=None,
+        reasoning_time_seconds=None,
+        is_error=False,
+        error_message=None,
+        raw_events=[],
+        command=None,
+        kind=None,
+        task_notice=None,
+        streaming_started_at=datetime(2026, 1, 1, 12, 0, 1),
+        streaming_completed_at=datetime(2026, 1, 1, 12, 0, 39),
+    )
+    base.update(overrides)
+    return SimpleNamespace(**base)
+
+
+def test_message_out_exposes_the_run_window_from_the_row():
+    out = MessageOut.model_validate(_answer_row()).model_dump(mode="json")
+    assert out["startedAt"] == "2026-01-01T12:00:01Z"
+    assert out["completedAt"] == "2026-01-01T12:00:39Z"
+
+
+def test_message_out_run_window_is_null_when_the_row_never_ran():
+    out = MessageOut.model_validate(
+        _answer_row(streaming_started_at=None, streaming_completed_at=None)
+    ).model_dump(mode="json")
+    assert out["startedAt"] is None
+    assert out["completedAt"] is None
+
+
+def test_share_snapshot_carries_the_run_window_to_the_shared_page():
+    snapshot = _message_to_share_snapshot(_answer_row())
+    assert snapshot["startedAt"] == "2026-01-01T12:00:01"
+    # The shared page reads the snapshot dict through MessageOut by field name.
+    out = MessageOut.model_validate(snapshot).model_dump(mode="json")
+    assert out["startedAt"] == "2026-01-01T12:00:01Z"
+    assert out["completedAt"] == "2026-01-01T12:00:39Z"
+
+
+def test_share_snapshot_run_window_null_for_old_rows():
+    snapshot = _message_to_share_snapshot(
+        _answer_row(streaming_started_at=None, streaming_completed_at=None)
+    )
+    assert snapshot["startedAt"] is None
+    assert snapshot["completedAt"] is None
+
+
+async def test_create_from_share_keeps_the_run_window(session_factory, seeded_user, seeded_agent):
+    share = SimpleNamespace(
+        snapshot_json={
+            "shareMode": "full",
+            "title": "Timed chat",
+            "agent": {"id": seeded_agent.id},
+            "messages": [
+                {"id": "src-1", "sender": "user", "content": "q", "created_at": "2026-01-01T00:00:00Z"},
+                {
+                    "id": "src-2",
+                    "parentMessageId": "src-1",
+                    "sender": "ai",
+                    "content": "timed reply",
+                    "startedAt": "2026-01-01T00:00:01Z",
+                    "completedAt": "2026-01-01T00:01:13Z",
+                },
+                {
+                    "id": "src-3",
+                    "parentMessageId": "src-2",
+                    "sender": "ai",
+                    "content": "junk window",
+                    "startedAt": "not a date",
+                },
+            ],
+        },
+        title="fallback",
+    )
+    async with session_factory() as session:
+        conv, _ = await create_conversation_from_share_record(
+            db=session, share=share, current_user=seeded_user, first_message=_first_message()
+        )
+        conv_id = conv.id
+        await session.commit()
+
+    async with session_factory() as session:
+        rows = (
+            (await session.execute(select(MessageTable).where(MessageTable.conversation_id == conv_id)))
+            .scalars()
+            .all()
+        )
+        by_content = {m.content: m for m in rows}
+        timed = by_content["timed reply"]
+        assert timed.streaming_started_at == datetime(2026, 1, 1, 0, 0, 1)
+        assert timed.streaming_completed_at == datetime(2026, 1, 1, 0, 1, 13)
+        # The imported row is no run: the window rides along without a status.
+        assert timed.streaming_status is None
+        junk = by_content["junk window"]
+        assert junk.streaming_started_at is None
+        assert junk.streaming_completed_at is None
+
+
+async def test_a_fork_keeps_the_run_window_but_is_no_run(session_factory, seeded_user, seeded_agent):
+    started, completed = datetime(2026, 1, 1, 9, 0, 0), datetime(2026, 1, 1, 9, 1, 12)
+    async with session_factory() as db:
+        conversation = ConversationTable(user_id=seeded_user.id, agent_id=seeded_agent.id,
+                                         agent_name=seeded_agent.name, title="t", is_private=False)
+        db.add(conversation)
+        await db.flush()
+        question = MessageTable(conversation_id=conversation.id, sender="user", content="q")
+        db.add(question)
+        await db.flush()
+        answer = MessageTable(conversation_id=conversation.id, sender="ai", content="a",
+                              parent_message_id=question.id, streaming_status="completed",
+                              streaming_started_at=started, streaming_completed_at=completed)
+        db.add(answer)
+        await db.commit()
+        ids = [question.id, answer.id]
+    async with session_factory() as db:
+        source = await db.get(ConversationTable, conversation.id)
+        loaded = {
+            m.id: m for m in (await db.execute(
+                select(MessageTable).where(MessageTable.id.in_(ids)).options(selectinload(MessageTable.attachments))
+            )).scalars().all()
+        }
+        forked = await clone_branch_to_conversation(
+            db=db, source_conv=source, branch=[loaded[i] for i in ids], forked_message_id=ids[-1]
+        )
+        await db.commit()
+        forked_id = forked.id
+    async with session_factory() as db:
+        row = (await db.execute(
+            select(MessageTable).where(MessageTable.conversation_id == forked_id, MessageTable.sender == "ai")
+        )).scalar_one()
+    assert row.streaming_started_at == started
+    assert row.streaming_completed_at == completed
+    assert row.streaming_status is None

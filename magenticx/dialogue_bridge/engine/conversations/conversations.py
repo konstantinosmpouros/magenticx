@@ -425,6 +425,10 @@ async def clone_branch_to_conversation(
             # A background-task notice row forks as a notice (plan 41).
             kind=source_message.kind,
             task_notice=deepcopy(source_message.task_notice),
+            # The run's start/end ride along so the fork's answers keep their
+            # "Worked for ..." duration. No streaming_status: the copy is no run.
+            streaming_started_at=source_message.streaming_started_at,
+            streaming_completed_at=source_message.streaming_completed_at,
             created_at=source_message.created_at,
             updated_at=source_message.updated_at,
         )
@@ -506,6 +510,9 @@ def _message_to_share_snapshot(message: MessageTable) -> dict:
         "error": message.is_error,
         "errorMessage": message.error_message,
         "rawEvents": deepcopy(message.raw_events) or [],
+        # The run's start/end, so a shared answer shows its "Worked for ..." time.
+        "startedAt": message.streaming_started_at.isoformat() if message.streaming_started_at else None,
+        "completedAt": message.streaming_completed_at.isoformat() if message.streaming_completed_at else None,
         # Just the name — the chip on a shared user message (plan 35).
         "command": deepcopy(message.command),
         # A background-task notice (plan 41): the public keys only, never the

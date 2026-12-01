@@ -2,7 +2,7 @@
 from typing import Any, List, Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from core.settings import settings
-from schema.base import UTCDateTime
+from schema.base import EffortLevel, UTCDateTime
 from schema.conversations.conversations import ConversationDetail, ConversationSummary
 from schema.conversations.messages import MessageIn, MessageOut
 
@@ -27,6 +27,11 @@ class InferenceStartPayload(BaseModel):
     # An edit is a new message, so a file the user did not keep is left behind
     # on the old branch; new files ride `message.attachments` as on a send.
     keepAttachmentIds: list[str] = Field(default_factory=list)
+    # Retry only: the reasoning effort of a retry handed to another agent (the
+    # header picker's) — the level that agent's send would use. A retry has no
+    # new user message to carry it, so it rides the payload and is stored on the
+    # new answer row, where it wins over the prompt's own effort.
+    effort: Optional[EffortLevel] = None
 
     @field_validator("keepAttachmentIds")
     @classmethod
@@ -44,6 +49,9 @@ class InferenceStartPayload(BaseModel):
     def _keep_only_on_edit(self):
         if self.keepAttachmentIds and self.mode != "edit":
             raise ValueError("keepAttachmentIds is only accepted on an edit.")
+        if self.effort is not None and self.mode != "retry":
+            # Every other mode carries its effort on `message.effort`.
+            raise ValueError("A top-level effort is only accepted on a retry.")
         return self
 
 

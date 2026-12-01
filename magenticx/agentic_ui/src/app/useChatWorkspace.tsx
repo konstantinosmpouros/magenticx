@@ -895,11 +895,13 @@ export function useChatWorkspace({
     },
   });
 
-  // Reasoning effort (the composer's picker), for the agent the next message
-  // goes to — the same agent the send flow resolves: the selected one, else
-  // the conversation's.
-  const effortAgentId =
-    agents.find((a) => a.id === selectedAgent)?.id ?? currentConversation?.agent?.id ?? null;
+  // The header picker's agent when it names an active one: what a send, a
+  // retry and an edit run with (retry/edit fall back to the original answer's).
+  // Reasoning effort (the composer's picker) is for the agent the next message
+  // goes to — the same agent the send flow resolves: the picker's, else the
+  // conversation's.
+  const pickerAgentId = agents.find((a) => a.id === selectedAgent)?.id ?? null;
+  const effortAgentId = pickerAgentId ?? currentConversation?.agent?.id ?? null;
   const agentEffort = useAgentEffort({ userId, agentId: effortAgentId });
 
   // The approval mode (plan 39) of the chat in view, else your last one.
@@ -914,6 +916,7 @@ export function useChatWorkspace({
   const { handleConfirmEditMessage } = createMessageEditHandlers({
     userId,
     effort: agentEffort.choice,
+    pickerAgentId,
     currentConversation,
     setConversationMessages,
     setCurrentConversation,
@@ -1152,6 +1155,8 @@ export function useChatWorkspace({
     setIsSendingMessage,
     beginInferenceRun,
     persistUIState: requestPersist,
+    pickerAgentId,
+    effort: agentEffort.choice,
   });
 
   // Inference handler

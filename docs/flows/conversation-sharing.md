@@ -157,6 +157,8 @@ All modes produce the same JSON envelope:
       "error": false,
       "errorMessage": null,
       "rawEvents": [],
+      "startedAt": "2026-05-10T14:00:01",
+      "completedAt": "2026-05-10T14:01:13",
       "plan": {},
       "subagents": {}
     }
@@ -166,6 +168,8 @@ All modes produce the same JSON envelope:
   ]
 }
 ```
+
+`startedAt` / `completedAt` are the answer's run window (`streaming_started_at` / `streaming_completed_at`, null on user messages and old rows): the shared page's "Worked for …" row measures the answer from them, and continuing a share copies them onto the imported rows (an unparsable value is null). A share made before they existed has neither key; the row then falls back to the event log's own times.
 
 Attachment blobs are base64-encoded and embedded directly in the JSON. `sources` (plan 42) holds only the citation sources the shared messages cite, and is absent when they cite none. The snapshot is fully self-contained.
 

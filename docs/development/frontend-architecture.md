@@ -74,14 +74,17 @@ src/
                    #   answerSources (an answer's sources: pointed-at first, then More),
                    #   canvasOpener (the context ChatView provides so ArtifactCard can open a
                    #   presented `.md` in the canvas; absent on a share, so no button there —
-                   #   the user bubble's CanvasEditChip, plan 44 Phase 4.3, opens through it too)
+                   #   the user bubble's CanvasEditChip, plan 44 Phase 4.3, opens through it too),
+                   #   workedRow (the answer's "Worked for …" row: block split, duration, title)
       hooks/       #   useChatEffects, useActiveRunBranchSnap, useConversationRail,
-                   #   useKeyboardShortcuts, useTaskClock, useConversationSources,
+                   #   useKeyboardShortcuts, useTaskClock, useRunDuration, useWorkedGroups, useConversationSources,
                    #   useAnswerSources, useRejectPanel (an approval card's Reject step: focus
                    #   into the reason field on open, back onto Reject on close — never Approve)
       handlers/    #   conversations, messages, shortcuts, ui
     inference/     # the AG-UI run engine: agui, timeline, inference, hitl(+context),
-                   #   useInferenceRuns, useRunTimeline, inferenceErrors, index (barrel);
+                   #   useInferenceRuns, useRunTimeline, inferenceErrors, index (barrel),
+                   #   runTiming (the fold's working time, less waits on the user),
+                   #   settledTimeline (a settled answer's fold, shared by its row and its group's);
                    #   async sub-agent tasks (plan 41): taskTree (the conversation-level
                    #   tree fold), useBackgroundTasks (tree + conversation channel + task
                    #   streams + composer queue), backgroundTasks-context

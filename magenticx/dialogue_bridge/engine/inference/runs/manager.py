@@ -488,8 +488,10 @@ class InferenceRunManager:
                         # The reasoning effort the user picked for this turn,
                         # only when they picked one: without it the key is
                         # absent and the config is what it was before. Same
-                        # shared block, so retry and resume legs keep it.
-                        **effort_context(parent_user_message),
+                        # shared block, so retry and resume legs keep it. A
+                        # retry handed to another agent carries its own on
+                        # the answer row, which wins.
+                        **effort_context(parent_user_message, answer=run),
                         # Ask agent on a canvas selection (plan 44 4.3): the
                         # passage and the instruction, only on the turn whose
                         # user message carries one. Same shared block, so the

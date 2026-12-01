@@ -13,3 +13,11 @@ export const toOptionalString = (value: unknown): string | undefined =>
   typeof value === "string" && value ? value : undefined;
 
 export const toDate = (value: any): Date => (value ? new Date(value) : new Date());
+
+/** A valid date from the wire (an ISO string or epoch ms), or null — never "now". */
+export const toOptionalDate = (value: unknown): Date | null => {
+  if (typeof value !== "string" && typeof value !== "number") return null;
+  if (value === "") return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+};

@@ -9,6 +9,7 @@
 // lives there so this type stays derived from the wire contract; agui re-exports
 // it so the AG-UI consumers still have one import site.
 import type { AsyncTaskStatus, CitationSource, PlanSnapshot } from "../schemas";
+import type { MessageOut } from "./messages";
 
 export type ToolExecutionState =
   "input-streaming" | "input-available" | "output-available" | "output-error";
@@ -444,6 +445,77 @@ export type PlanStepTiming = {
   endedAt?: number | null;
 };
 
+/**
+ * How long the run worked, read off its own event log (features/inference/
+ * runTiming): the first and last event times, and the time it sat waiting on
+ * the user — an approval or an `ask_user` answer — which is not work. A pause
+ * runs from the interrupt that raised it to the BRIDGE_HITL_RESOLVED marker
+ * (or the resumed leg's RUN_STARTED) that ends it. The chat's "Worked for …"
+ * row measures the answer with it.
+ */
+export type RunTiming = {
+  /** Epoch ms of the earliest stamped event; null before one arrives. */
+  firstAt: number | null;
+  /** Epoch ms of the latest stamped event (its `timestampEnd` when merged). */
+  lastAt: number | null;
+  /** The waits on the user that have ended, summed. */
+  waitMs: number;
+  /** When the wait now open began; null while the run is not waiting. */
+  waitingSince: number | null;
+};
+
+/**
+ * One run counted by a "Worked for …" row: its window as the bridge recorded
+ * it, its fold's timing, and whether it is streaming now. A grouped answer
+ * (features/chat/lib/answerGroups) sums one leg per message.
+ */
+export type WorkedLeg = {
+  startedAt?: Date | null;
+  completedAt?: Date | null;
+  timing?: RunTiming | null;
+  live: boolean;
+};
+
+/**
+ * What an answer group's row holds, in display order: its messages and the
+ * task notices between them (`kind: "task_notification"` rows). A notice after
+ * the group's last message stays out: nothing of the answer follows it yet.
+ */
+export type WorkedGroupItem =
+  | { kind: "member"; message: MessageOut; isTail: boolean }
+  | { kind: "notice"; message: MessageOut };
+
+export type WorkedGroupLayout = {
+  headId: string;
+  items: WorkedGroupItem[];
+  /** No user turn after it: background tasks it started can still add to it. */
+  latest: boolean;
+};
+
+/** A group member with the timeline it renders from (live, or its settled log). */
+export type WorkedGroupMember = {
+  kind: "member";
+  message: MessageOut;
+  isTail: boolean;
+  timeline: RunTimeline;
+  /** This member is the run streaming to the view right now. */
+  isStreaming: boolean;
+};
+
+/** An answer group as its head message draws the group's one "Worked for …" row. */
+export type WorkedGroupView = {
+  headId: string;
+  memberIds: string[];
+  segments: Array<WorkedGroupMember | { kind: "notice"; message: MessageOut }>;
+  latest: boolean;
+  /**
+   * The head draws every member's steps and the notices between them in its
+   * row; the later members draw only what stays outside it. False for a
+   * one-message group and for a group with nothing to fold.
+   */
+  folded: boolean;
+};
+
 export type RunTimeline = {
   blocks: TimelineBlock[];
   /** Latest main-agent context occupancy; absent until a call reports one. */
@@ -460,6 +532,8 @@ export type RunTimeline = {
   subagentCount: number;
   terminal: boolean;
   terminalStatus?: TimelineTerminalStatus;
+  /** The run's working time, from its events; absent on hand-built timelines. */
+  timing?: RunTiming;
   lastSeq: number;
   fold: TimelineFoldIndexes;
 };

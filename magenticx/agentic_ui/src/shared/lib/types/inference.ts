@@ -4,7 +4,7 @@
 import type { ConversationDetail, ConversationSummary } from "./conversations";
 import type { MessageIn, MessageOut } from "./messages";
 import type { RunTimeline } from "./timeline";
-import type { QueuedMessage } from "../schemas";
+import type { EffortLevel, QueuedMessage } from "../schemas";
 
 export type InferenceRunStatus =
   "queued" | "running" | "cancelling" | "completed" | "cancelled" | "failed";
@@ -73,6 +73,11 @@ export type InferenceStartRequest = {
   message?: MessageIn;
   /** Edit only: the edited message's uploads to carry onto the new one. */
   keepAttachmentIds?: string[];
+  /**
+   * Retry only: the effort of a retry handed to another agent (the picker's).
+   * Every other mode carries its effort on `message.effort`.
+   */
+  effort?: EffortLevel;
 };
 
 export type InferenceStartResponse = {
