@@ -186,7 +186,7 @@ class AsyncTaskStore:
 
     async def get_task(self, task_id: str) -> dict[str, Any] | None:
         async with self._pool.connection() as conn:
-            cur = await conn.execute(f"SELECT {_TASK_COLUMNS} FROM async_tasks WHERE task_id = %s", (task_id,))
+            cur = await conn.execute(f"SELECT {_TASK_COLUMNS} FROM async_tasks WHERE task_id = %s", (task_id,))  # nosec B608
             row = await cur.fetchone()
         return None if row is None else _task(row)
 
@@ -210,7 +210,7 @@ class AsyncTaskStore:
         assignments = ", ".join(f"{name} = %s" for name in names)
         async with self._pool.connection() as conn:
             await conn.execute(
-                f"UPDATE async_tasks SET {assignments}, updated_at = now() WHERE task_id = %s",
+                f"UPDATE async_tasks SET {assignments}, updated_at = now() WHERE task_id = %s",  # nosec B608
                 (*[values[name] for name in names], task_id),
             )
 
@@ -235,7 +235,7 @@ class AsyncTaskStore:
     async def list_tasks(self, user_id: str, conversation_id: str, limit: int) -> list[dict[str, Any]]:
         async with self._pool.connection() as conn:
             cur = await conn.execute(
-                f"SELECT {_TASK_COLUMNS} FROM async_tasks WHERE user_id = %s AND conversation_id = %s "
+                f"SELECT {_TASK_COLUMNS} FROM async_tasks WHERE user_id = %s AND conversation_id = %s "  # nosec B608
                 "ORDER BY created_at, task_id LIMIT %s",
                 (user_id, conversation_id, limit),
             )
@@ -245,7 +245,7 @@ class AsyncTaskStore:
     async def children(self, task_id: str) -> list[dict[str, Any]]:
         async with self._pool.connection() as conn:
             cur = await conn.execute(
-                f"SELECT {_TASK_COLUMNS} FROM async_tasks WHERE parent_task_id = %s ORDER BY created_at, task_id",
+                f"SELECT {_TASK_COLUMNS} FROM async_tasks WHERE parent_task_id = %s ORDER BY created_at, task_id",  # nosec B608
                 (task_id,),
             )
             rows = await cur.fetchall()
@@ -307,7 +307,7 @@ class AsyncTaskStore:
         params.append(limit)
         async with self._pool.connection() as conn:
             cur = await conn.execute(
-                f"SELECT {_TASK_COLUMNS} FROM async_tasks WHERE {' AND '.join(clauses)} "
+                f"SELECT {_TASK_COLUMNS} FROM async_tasks WHERE {' AND '.join(clauses)} "  # nosec B608
                 "ORDER BY settled_at, task_id LIMIT %s",
                 tuple(params),
             )
@@ -328,7 +328,7 @@ class AsyncTaskStore:
             params.append(root_run_id)
         async with self._pool.connection() as conn:
             cur = await conn.execute(
-                f"SELECT task_id FROM async_tasks WHERE {' AND '.join(clauses)} ORDER BY created_at",
+                f"SELECT task_id FROM async_tasks WHERE {' AND '.join(clauses)} ORDER BY created_at",  # nosec B608
                 tuple(params),
             )
             rows = await cur.fetchall()
@@ -373,7 +373,7 @@ class AsyncTaskStore:
 
     async def get_run(self, run_id: str) -> dict[str, Any] | None:
         async with self._pool.connection() as conn:
-            cur = await conn.execute(f"SELECT {_RUN_COLUMNS} FROM async_task_runs WHERE run_id = %s", (run_id,))
+            cur = await conn.execute(f"SELECT {_RUN_COLUMNS} FROM async_task_runs WHERE run_id = %s", (run_id,))  # nosec B608
             row = await cur.fetchone()
         return None if row is None else _run(row)
 
@@ -387,13 +387,13 @@ class AsyncTaskStore:
         values = [Jsonb(fields[n]) if n == "usage" else fields[n] for n in names]
         assignments = ", ".join(f"{name} = %s" for name in names)
         async with self._pool.connection() as conn:
-            await conn.execute(f"UPDATE async_task_runs SET {assignments} WHERE run_id = %s", (*values, run_id))
+            await conn.execute(f"UPDATE async_task_runs SET {assignments} WHERE run_id = %s", (*values, run_id))  # nosec B608
 
     async def list_runs(self, task_id: str, *, limit: int, offset: int = 0) -> list[dict[str, Any]]:
         """Runs of one task, newest first."""
         async with self._pool.connection() as conn:
             cur = await conn.execute(
-                f"SELECT {_RUN_COLUMNS} FROM async_task_runs WHERE task_id = %s "
+                f"SELECT {_RUN_COLUMNS} FROM async_task_runs WHERE task_id = %s "  # nosec B608
                 "ORDER BY created_at DESC, run_id DESC LIMIT %s OFFSET %s",
                 (task_id, limit, offset),
             )

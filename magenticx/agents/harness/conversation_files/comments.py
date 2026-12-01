@@ -268,7 +268,7 @@ class DocumentCommentStore(DocumentVersionStore):
         """
         async with self._connect(user_id, conversation_id) as conn:
             cur = await conn.execute(
-                f"SELECT {_COLUMNS} FROM conversation_file_comments WHERE {_SCOPE} AND path = %(path)s "
+                f"SELECT {_COLUMNS} FROM conversation_file_comments WHERE {_SCOPE} AND path = %(path)s "  # nosec B608
                 "ORDER BY created_at, id LIMIT %(limit)s",
                 {"user_id": user_id, "conversation_id": conversation_id, "path": path,
                  "limit": MAX_COMMENTS_PER_DOCUMENT},
@@ -290,7 +290,7 @@ class DocumentCommentStore(DocumentVersionStore):
                   "threads": TURN_MAX_THREADS, "replies": TURN_MAX_REPLIES}
         async with self._connect(user_id, conversation_id) as conn:
             cur = await conn.execute(
-                "WITH open_threads AS ("
+                "WITH open_threads AS ("  # nosec B608
                 "SELECT id, path, cipher, anchor, body, author, created_at, "
                 "row_number() OVER (PARTITION BY path ORDER BY created_at DESC, id DESC) AS newest, "
                 "count(*) OVER (PARTITION BY path) AS open_total, "
@@ -309,7 +309,7 @@ class DocumentCommentStore(DocumentVersionStore):
             if not threads:
                 return []
             cur = await conn.execute(
-                "SELECT parent_id, cipher, body, author, total FROM ("
+                "SELECT parent_id, cipher, body, author, total FROM ("  # nosec B608
                 "SELECT parent_id, cipher, body, author, "
                 "row_number() OVER (PARTITION BY parent_id ORDER BY created_at DESC, id DESC) AS n, "
                 "count(*) OVER (PARTITION BY parent_id) AS total "
@@ -360,7 +360,7 @@ class DocumentCommentStore(DocumentVersionStore):
         }
         async with self._connect(user_id, conversation_id) as conn:
             cur = await conn.execute(
-                "WITH threads AS ("
+                "WITH threads AS ("  # nosec B608
                 "SELECT id, path, cipher, anchor, body, author, status, resolved_by, created_at, "
                 "count(*) OVER () AS total "
                 f"FROM conversation_file_comments WHERE {_SCOPE} AND parent_id IS NULL "
@@ -422,7 +422,7 @@ class DocumentCommentStore(DocumentVersionStore):
         async with self._connect(user_id, conversation_id) as conn, conn.transaction():
             await self._lock_comments(conn, conversation_id, path)
             cur = await conn.execute(
-                f"SELECT 1 FROM conversation_file_versions WHERE {_SCOPE} AND path = %(path)s "
+                f"SELECT 1 FROM conversation_file_versions WHERE {_SCOPE} AND path = %(path)s "  # nosec B608
                 "AND version = %(version)s",
                 {**scope, "version": version},
             )
@@ -449,7 +449,7 @@ class DocumentCommentStore(DocumentVersionStore):
         """
         async with self._connect(user_id, conversation_id) as conn:
             cur = await conn.execute(
-                f"SELECT {_COLUMNS} FROM conversation_file_comments WHERE {_SCOPE} AND id = %(id)s",
+                f"SELECT {_COLUMNS} FROM conversation_file_comments WHERE {_SCOPE} AND id = %(id)s",  # nosec B608
                 {"user_id": user_id, "conversation_id": conversation_id, "id": _comment_id(comment_id)},
             )
             row = await cur.fetchone()
@@ -527,7 +527,7 @@ class DocumentCommentStore(DocumentVersionStore):
         scope = {"user_id": user_id, "conversation_id": conversation_id, "id": _comment_id(comment_id)}
         async with self._connect(user_id, conversation_id) as conn, conn.transaction():
             cur = await conn.execute(
-                f"SELECT {_COLUMNS} FROM conversation_file_comments WHERE {_SCOPE} AND id = %(id)s FOR UPDATE",
+                f"SELECT {_COLUMNS} FROM conversation_file_comments WHERE {_SCOPE} AND id = %(id)s FOR UPDATE",  # nosec B608
                 scope,
             )
             row = await cur.fetchone()
@@ -558,7 +558,7 @@ class DocumentCommentStore(DocumentVersionStore):
                 sets.append("resolved_by = %(resolved_by)s, resolution_note = NULL")
                 params["resolved_by"] = "user" if status == "resolved" else None
             cur = await conn.execute(
-                f"UPDATE conversation_file_comments SET {', '.join(sets)} "
+                f"UPDATE conversation_file_comments SET {', '.join(sets)} "  # nosec B608
                 f"WHERE {_SCOPE} AND id = %(id)s RETURNING {_COLUMNS}",
                 params,
             )
@@ -577,7 +577,7 @@ class DocumentCommentStore(DocumentVersionStore):
         scope = {"user_id": user_id, "conversation_id": conversation_id, "id": _comment_id(comment_id)}
         async with self._connect(user_id, conversation_id) as conn, conn.transaction():
             cur = await conn.execute(
-                f"SELECT author FROM conversation_file_comments WHERE {_SCOPE} AND id = %(id)s FOR UPDATE",
+                f"SELECT author FROM conversation_file_comments WHERE {_SCOPE} AND id = %(id)s FOR UPDATE",  # nosec B608
                 scope,
             )
             row = await cur.fetchone()
@@ -586,7 +586,7 @@ class DocumentCommentStore(DocumentVersionStore):
             if row["author"] != "user":
                 raise InvalidComment("Only your own comments can be deleted.")
             cur = await conn.execute(
-                f"DELETE FROM conversation_file_comments WHERE {_SCOPE} "
+                f"DELETE FROM conversation_file_comments WHERE {_SCOPE} "  # nosec B608
                 "AND (id = %(id)s OR parent_id = %(id)s)",
                 scope,
             )
@@ -608,7 +608,7 @@ class DocumentCommentStore(DocumentVersionStore):
             if anchor_cipher != cipher:  # one cipher column for the row's fields
                 raise RuntimeError("The file cipher changed between two fields of one comment.")
         cur = await conn.execute(
-            "INSERT INTO conversation_file_comments "
+            "INSERT INTO conversation_file_comments "  # nosec B608
             "(id, user_id, conversation_id, branch_thread_id, path, version, parent_id, cipher, anchor, body, "
             "author, status) "
             "VALUES (%(id)s, %(user_id)s, %(conversation_id)s, %(branch)s, %(path)s, %(version)s, %(parent_id)s, "
@@ -623,7 +623,7 @@ class DocumentCommentStore(DocumentVersionStore):
     async def _check_thread_room(self, conn: Any, scope: dict[str, Any]) -> None:
         """Below the document's thread cap, under the caller's lock."""
         cur = await conn.execute(
-            f"SELECT count(*) AS n FROM conversation_file_comments WHERE {_SCOPE} "
+            f"SELECT count(*) AS n FROM conversation_file_comments WHERE {_SCOPE} "  # nosec B608
             "AND path = %(path)s AND parent_id IS NULL",
             scope,
         )
@@ -634,7 +634,7 @@ class DocumentCommentStore(DocumentVersionStore):
     async def _latest_version(self, conn: Any, scope: dict[str, Any]) -> int:
         """The document's latest version number (a thread's document always has one: the FK)."""
         cur = await conn.execute(
-            f"SELECT max(version) AS v FROM conversation_file_versions WHERE {_SCOPE} AND path = %(path)s",
+            f"SELECT max(version) AS v FROM conversation_file_versions WHERE {_SCOPE} AND path = %(path)s",  # nosec B608
             scope,
         )
         row = await cur.fetchone()
@@ -651,13 +651,13 @@ class DocumentCommentStore(DocumentVersionStore):
         """
         params = {"user_id": user_id, "conversation_id": conversation_id, "id": _comment_id(thread_id)}
         cur = await conn.execute(
-            f"SELECT path FROM conversation_file_comments WHERE {_SCOPE} AND id = %(id)s", params)
+            f"SELECT path FROM conversation_file_comments WHERE {_SCOPE} AND id = %(id)s", params)  # nosec B608
         found = await cur.fetchone()
         if found is None:
             raise CommentNotFound(thread_id)
         await self._lock_comments(conn, conversation_id, found["path"])
         cur = await conn.execute(
-            f"SELECT {_COLUMNS} FROM conversation_file_comments WHERE {_SCOPE} AND id = %(id)s FOR UPDATE",
+            f"SELECT {_COLUMNS} FROM conversation_file_comments WHERE {_SCOPE} AND id = %(id)s FOR UPDATE",  # nosec B608
             params,
         )
         row = await cur.fetchone()
@@ -672,7 +672,7 @@ class DocumentCommentStore(DocumentVersionStore):
     async def _check_reply(self, conn: Any, scope: dict[str, Any], parent_id: str) -> None:
         """A reply's thread: a thread (not a reply) of this document, below its reply cap."""
         cur = await conn.execute(
-            f"SELECT parent_id FROM conversation_file_comments WHERE {_SCOPE} AND path = %(path)s "
+            f"SELECT parent_id FROM conversation_file_comments WHERE {_SCOPE} AND path = %(path)s "  # nosec B608
             "AND id = %(parent)s",
             {**scope, "parent": parent_id},
         )
@@ -682,7 +682,7 @@ class DocumentCommentStore(DocumentVersionStore):
         if parent["parent_id"] is not None:
             raise InvalidComment("A reply answers a thread, not another reply.")
         cur = await conn.execute(
-            f"SELECT count(*) AS n FROM conversation_file_comments WHERE {_SCOPE} AND parent_id = %(parent)s",
+            f"SELECT count(*) AS n FROM conversation_file_comments WHERE {_SCOPE} AND parent_id = %(parent)s",  # nosec B608
             {**scope, "parent": parent_id},
         )
         if int((await cur.fetchone())["n"]) >= MAX_REPLIES_PER_THREAD:

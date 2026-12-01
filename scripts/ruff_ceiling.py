@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import argparse
 import re
-import subprocess
+import subprocess  # nosec B404
 import sys
 from pathlib import Path
 
@@ -29,7 +29,7 @@ _REPO_ROOT = _SELF.parent.parent
 
 def count_findings() -> int:
     """Number of ruff findings across the linted tree."""
-    result = subprocess.run(
+    result = subprocess.run(  # nosec B603
         [sys.executable, "-m", "ruff", "check", "magenticx", "tests", "--output-format", "concise"],
         cwd=_REPO_ROOT,
         capture_output=True,

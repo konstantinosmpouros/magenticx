@@ -63,7 +63,7 @@ def _is_public_https_origin(origin: str) -> bool:
     """``https://host[:port]`` on a host that is not loopback."""
     parsed = urlsplit(origin.strip())
     host = (parsed.hostname or "").lower()
-    return parsed.scheme == "https" and bool(host) and host not in {"localhost", "127.0.0.1", "::1", "0.0.0.0"}
+    return parsed.scheme == "https" and bool(host) and host not in {"localhost", "127.0.0.1", "::1", "0.0.0.0"}  # nosec B104
 
 
 class AppSettings(BaseSettings):

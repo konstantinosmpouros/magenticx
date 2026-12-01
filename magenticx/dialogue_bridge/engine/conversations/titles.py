@@ -159,7 +159,7 @@ async def generate_conversation_title(message: MessageIn) -> Optional[str]:
         )
         return None
 
-    selected_index = random.randrange(len(titles))
+    selected_index = random.randrange(len(titles))  # nosec B311
     title = titles[selected_index]
     logger.info(
         "title_generation_succeeded",

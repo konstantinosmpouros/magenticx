@@ -32,7 +32,7 @@ from __future__ import annotations
 import hashlib
 import re
 import shutil
-import subprocess
+import subprocess  # nosec B404
 import sys
 import tempfile
 from pathlib import Path
@@ -215,7 +215,7 @@ def upstream_ref(upstream: Path, commit: str, name: str) -> str:
     blobs), read from git's own tree so a checkout's line endings never matter.
     The sync compares it with what it sees upstream: a difference means "a
     newer upstream version exists, update locally"."""
-    listing = subprocess.run(
+    listing = subprocess.run(  # nosec B603 B607
         ["git", "-C", str(upstream), "ls-tree", "-r", commit, f"skills/{name}/"],
         check=True, capture_output=True, text=True,
     ).stdout
@@ -270,11 +270,11 @@ def update(commit: str | None) -> None:
     sandbox = repo_root.parent / "sandbox" / "box" / "platform_skills"
     with tempfile.TemporaryDirectory() as tmp:
         upstream = Path(tmp) / "upstream"
-        subprocess.run(["git", "-c", "core.autocrlf=false", "clone", "--quiet", f"{REPO_URL}.git", str(upstream)],
+        subprocess.run(["git", "-c", "core.autocrlf=false", "clone", "--quiet", f"{REPO_URL}.git", str(upstream)],  # nosec B603 B607
                        check=True)
         if commit:
-            subprocess.run(["git", "-C", str(upstream), "checkout", "--quiet", commit], check=True)
-        resolved = subprocess.run(["git", "-C", str(upstream), "rev-parse", "HEAD"],
+            subprocess.run(["git", "-C", str(upstream), "checkout", "--quiet", commit], check=True)  # nosec B603 B607
+        resolved = subprocess.run(["git", "-C", str(upstream), "rev-parse", "HEAD"],  # nosec B603 B607
                                   check=True, capture_output=True, text=True).stdout.strip()
         build(upstream, resolved, out)
     if sandbox.parent.is_dir():

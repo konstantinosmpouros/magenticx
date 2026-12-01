@@ -110,7 +110,7 @@ def export_job(fmt: ExportFormat) -> ConversionJob:
     # new file under output/ — the only one the runner sends back — is the PDF.
     lines = [
         _line(*pandoc, "--output=/tmp/document.docx", _box(MARKDOWN_INPUT)),
-        _soffice_to_pdf("/tmp/document.docx", _box("output")),
+        _soffice_to_pdf("/tmp/document.docx", _box("output")),  # nosec B108
     ]
     return ConversionJob(
         command="set -eu\n" + "\n".join(lines),

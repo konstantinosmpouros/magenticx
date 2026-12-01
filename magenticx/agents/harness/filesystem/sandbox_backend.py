@@ -333,7 +333,9 @@ class RemoteSandboxBackend(BranchScratchBackend, SandboxBackendProtocol):
     async def _collect_files(self) -> tuple[list[dict[str, str]], list[str]]:
         """The conversation's input/ and output/ as the request's ``files``,
         within the caps, plus notes on whatever was left out."""
-        assert self._files is not None and self._mount is not None
+        # An explicit check, not `assert`: asserts vanish under `python -O`.
+        if self._files is None or self._mount is None:
+            raise RuntimeError("The sandbox backend has no conversation files or mount bound")
         notes: list[str] = []
         entries = []
         try:
@@ -377,7 +379,8 @@ class RemoteSandboxBackend(BranchScratchBackend, SandboxBackendProtocol):
     async def _store_outputs(self, result: _ExecResult) -> list[str]:
         """Write the runner's returned output/ files back to
         ``/conversation/output/`` through the run's mount. Returns the notes."""
-        assert self._mount is not None
+        if self._mount is None:
+            raise RuntimeError("The sandbox backend has no conversation mount bound")
         notes: list[str] = []
         if result.killed_reason == "disk_limit":
             if result.files:

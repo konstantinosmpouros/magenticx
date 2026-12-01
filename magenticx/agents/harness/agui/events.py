@@ -9,7 +9,7 @@ from harness.sources.model import Source
 # Custom event names/constants for AG-UI
 HITL_INTERRUPT_EVENT_TYPE = "HITL_INTERRUPT"
 PLAN_SNAPSHOT_EVENT_TYPE = "PLAN_SNAPSHOT"
-TOKEN_USAGE_EVENT_TYPE = "TOKEN_USAGE"
+TOKEN_USAGE_EVENT_TYPE = "TOKEN_USAGE"  # nosec B105
 TOOL_USAGE_EVENT_TYPE = "TOOL_USAGE"
 #: The citable pages one tool call returned (plan 42).
 SOURCES_EVENT_TYPE = "SOURCES"

@@ -430,7 +430,7 @@ class ConversationFileStore:
         lower, upper = paths.children_range(directory)
         async with self._connect(user_id, conversation_id) as conn:
             cur = await conn.execute(
-                f"SELECT {_ENTRY_COLUMNS} FROM conversation_files WHERE {_SCOPE} "
+                f"SELECT {_ENTRY_COLUMNS} FROM conversation_files WHERE {_SCOPE} "  # nosec B608
                 "AND (path = %(path)s OR (path >= %(lower)s AND path < %(upper)s)) ORDER BY path",
                 _scope(user_id, conversation_id, path=directory, lower=lower, upper=upper),
             )
@@ -439,7 +439,7 @@ class ConversationFileStore:
     async def stat(self, user_id: str, conversation_id: str, path: str) -> FileEntry | None:
         async with self._connect(user_id, conversation_id) as conn:
             cur = await conn.execute(
-                f"SELECT {_ENTRY_COLUMNS} FROM conversation_files WHERE {_SCOPE} AND path = %(path)s",
+                f"SELECT {_ENTRY_COLUMNS} FROM conversation_files WHERE {_SCOPE} AND path = %(path)s",  # nosec B608
                 _scope(user_id, conversation_id, path=path),
             )
             row = await cur.fetchone()
@@ -501,7 +501,7 @@ class ConversationFileStore:
             if conflict is not None:
                 return conflict
             cur = await conn.execute(
-                f"SELECT sha256 FROM conversation_files WHERE {_SCOPE} AND path = %(path)s FOR UPDATE",
+                f"SELECT sha256 FROM conversation_files WHERE {_SCOPE} AND path = %(path)s FOR UPDATE",  # nosec B608
                 _scope(user_id, conversation_id, path=path),
             )
             previous = await cur.fetchone()
@@ -553,7 +553,7 @@ class ConversationFileStore:
             if sha256 == row["sha256"]:
                 return True
             await conn.execute(
-                f"UPDATE conversation_files SET sha256 = %(sha256)s, size_bytes = %(size)s, "
+                f"UPDATE conversation_files SET sha256 = %(sha256)s, size_bytes = %(size)s, "  # nosec B608
                 f"agent_slug = %(agent_slug)s, source_run_id = %(run_id)s, updated_at = now() "
                 f"WHERE {_SCOPE} AND path = %(path)s",
                 _scope(user_id, conversation_id, path=path, sha256=sha256, size=len(updated),
@@ -664,7 +664,7 @@ class ConversationFileStore:
                 "AND (message_id IS NULL OR message_id = ANY(%(messages)s)) ORDER BY path, id DESC"
             )
         cur = await conn.execute(
-            f"WITH picked AS ({picked}), "
+            f"WITH picked AS ({picked}), "  # nosec B608
             "copied AS ("
             "INSERT INTO conversation_files (conversation_id, branch_thread_id, path, user_id, sha256, size_bytes, "
             "agent_slug, source_run_id, created_at, updated_at) "
@@ -695,7 +695,7 @@ class ConversationFileStore:
         new_id = "md5(%(dst_conv)s || ':' || %(dst_branch)s || ':' || {column}::text)::uuid"
         for replies in (False, True):
             await conn.execute(
-                "INSERT INTO conversation_file_comments (id, user_id, conversation_id, branch_thread_id, path, "
+                "INSERT INTO conversation_file_comments (id, user_id, conversation_id, branch_thread_id, path, "  # nosec B608
                 "version, parent_id, cipher, anchor, body, author, status, resolved_by, resolution_note, "
                 "created_at, updated_at) "
                 f"SELECT {new_id.format(column='c.id')}, c.user_id, %(dst_conv)s, %(dst_branch)s, c.path, "
@@ -706,7 +706,7 @@ class ConversationFileStore:
                 "AND v.branch_thread_id = %(dst_branch)s AND v.path = c.path AND v.version = c.version "
                 "WHERE c.conversation_id = %(src_conv)s AND c.branch_thread_id = %(src_branch)s "
                 f"AND c.user_id = %(user_id)s AND c.parent_id IS {'NOT ' if replies else ''}NULL "
-                + ("AND EXISTS (SELECT 1 FROM conversation_file_comments t "
+                + ("AND EXISTS (SELECT 1 FROM conversation_file_comments t "  # nosec B608
                    f"WHERE t.conversation_id = %(dst_conv)s AND t.id = {new_id.format(column='c.parent_id')}) "
                    if replies else "")
                 + "ON CONFLICT (id) DO NOTHING",
@@ -778,21 +778,21 @@ class ConversationFileStore:
         scope = _scope(user_id, conversation_id)
         async with self._pool.connection() as conn, conn.transaction():
             cur = await conn.execute(
-                f"DELETE FROM conversation_files WHERE {every_branch} RETURNING sha256, size_bytes", scope,
+                f"DELETE FROM conversation_files WHERE {every_branch} RETURNING sha256, size_bytes", scope,  # nosec B608
             )
             rows = await cur.fetchall()
             writes = await conn.execute(
-                f"DELETE FROM conversation_file_writes WHERE {every_branch} RETURNING sha256", scope)
+                f"DELETE FROM conversation_file_writes WHERE {every_branch} RETURNING sha256", scope)  # nosec B608
             write_rows = await writes.fetchall()
             # Before the versions they name (the cascade would take them anyway).
-            await conn.execute(f"DELETE FROM conversation_file_comments WHERE {every_branch}", scope)
-            await conn.execute(f"DELETE FROM conversation_file_suggestions WHERE {every_branch}", scope)
+            await conn.execute(f"DELETE FROM conversation_file_comments WHERE {every_branch}", scope)  # nosec B608
+            await conn.execute(f"DELETE FROM conversation_file_suggestions WHERE {every_branch}", scope)  # nosec B608
             versions = await conn.execute(
-                f"DELETE FROM conversation_file_versions WHERE {every_branch} RETURNING sha256", scope,
+                f"DELETE FROM conversation_file_versions WHERE {every_branch} RETURNING sha256", scope,  # nosec B608
             )
             version_rows = await versions.fetchall()
-            await conn.execute(f"DELETE FROM conversation_file_seen WHERE {every_branch}", scope)
-            await conn.execute(f"DELETE FROM conversation_file_branches WHERE {every_branch}", scope)
+            await conn.execute(f"DELETE FROM conversation_file_seen WHERE {every_branch}", scope)  # nosec B608
+            await conn.execute(f"DELETE FROM conversation_file_branches WHERE {every_branch}", scope)  # nosec B608
             named = ({row["sha256"] for row in rows} | {row["sha256"] for row in write_rows}
                      | {row["sha256"] for row in version_rows})
             await self._collect_garbage(conn, user_id, sorted(named))
@@ -848,7 +848,7 @@ class ConversationFileStore:
         lower, upper = paths.children_range(path)
         probes = paths.ancestors(path) + ([] if allow_existing else [path])
         cur = await conn.execute(
-            f"SELECT path FROM conversation_files WHERE {_SCOPE} "
+            f"SELECT path FROM conversation_files WHERE {_SCOPE} "  # nosec B608
             "AND (path = ANY(%(probes)s) OR (path >= %(lower)s AND path < %(upper)s)) LIMIT 1",
             _scope(user_id, conversation_id, probes=probes, lower=lower, upper=upper),
         )

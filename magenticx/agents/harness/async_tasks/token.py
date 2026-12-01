@@ -34,7 +34,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from core.settings import EffortLevel, settings
 
 #: The header the middleware sends the token in.
-LAUNCH_TOKEN_HEADER = "X-Task-Launch-Token"
+LAUNCH_TOKEN_HEADER = "X-Task-Launch-Token"  # nosec B105
 
 #: Bumped when the claims change shape; an old token is then refused.
 _TOKEN_VERSION = 1

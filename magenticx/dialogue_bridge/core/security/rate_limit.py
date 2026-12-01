@@ -26,7 +26,7 @@ from __future__ import annotations
 from fastapi import Request
 from redis_fastapi import rate_limit
 
-from core.auth.tokens import ACCESS_TYPE, verify
+from core.auth.tokens import ACCESS_TYPE, TokenError, verify
 from core.security.internal_trust import resolve_client_ip
 from core.settings import settings
 
@@ -61,8 +61,9 @@ async def verified_identity(request: Request) -> str:
         try:
             claims = await verify(token, ACCESS_TYPE)
             return f"user:{claims['sub']}"
-        except Exception:
-            # Any verification failure → treat as unauthenticated for keying.
+        except TokenError:
+            # `verify` raises only TokenError for a bad token (the same contract
+            # the auth dependency relies on) → key it as unauthenticated.
             pass
     return f"ip:{resolve_client_ip(request) or 'unknown'}"
 

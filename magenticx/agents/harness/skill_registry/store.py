@@ -368,7 +368,7 @@ class SkillStore(BaseStore):
         """Every live pool entry for this user, newest name order stable."""
         async with self._pool.connection() as conn:
             cur = await conn.execute(
-                f"SELECT {_POOL_COLUMNS} "
+                f"SELECT {_POOL_COLUMNS} "  # nosec B608
                 "FROM skill_pool WHERE user_id = %s AND deleted_at IS NULL "
                 "ORDER BY skill_name",
                 (user_id,),
@@ -380,7 +380,7 @@ class SkillStore(BaseStore):
         """One live pool entry, or ``None`` when the user does not hold it."""
         async with self._pool.connection() as conn:
             cur = await conn.execute(
-                f"SELECT {_POOL_COLUMNS} "
+                f"SELECT {_POOL_COLUMNS} "  # nosec B608
                 "FROM skill_pool WHERE user_id = %s AND skill_name = %s "
                 "AND deleted_at IS NULL",
                 (user_id, skill_name),
@@ -732,7 +732,7 @@ class SkillStore(BaseStore):
         """
         async with self._pool.connection() as conn:
             cur = await conn.execute(
-                f"SELECT {_CATALOGUE_COLUMNS} FROM skill_catalogue WHERE source_id = %s",
+                f"SELECT {_CATALOGUE_COLUMNS} FROM skill_catalogue WHERE source_id = %s",  # nosec B608
                 (source_id,),
             )
             rows = await cur.fetchall()
@@ -884,7 +884,7 @@ class SkillStore(BaseStore):
         """One catalogue row, whatever its state — the caller checks refusal/withdrawal."""
         async with self._pool.connection() as conn:
             cur = await conn.execute(
-                f"SELECT {_CATALOGUE_COLUMNS} FROM skill_catalogue "
+                f"SELECT {_CATALOGUE_COLUMNS} FROM skill_catalogue "  # nosec B608
                 "WHERE source_id = %s AND skill_id = %s",
                 (source_id, skill_id),
             )
@@ -934,7 +934,7 @@ class SkillStore(BaseStore):
             params["tsq"] = " | ".join(f"{term}:*" for term in terms)
             params["exact"] = "-".join(terms)
             sql = (
-                f"SELECT {_CATALOGUE_COLUMNS}, count(*) OVER () AS total "
+                f"SELECT {_CATALOGUE_COLUMNS}, count(*) OVER () AS total "  # nosec B608
                 "FROM skill_catalogue c, to_tsquery('english', %(tsq)s) q "
                 f"WHERE {live} AND c.search @@ q "
                 "ORDER BY (c.skill_id = %(exact)s) DESC, ts_rank_cd(c.search, q) DESC, c.skill_id "
@@ -942,7 +942,7 @@ class SkillStore(BaseStore):
             )
         else:
             sql = (
-                f"SELECT {_CATALOGUE_COLUMNS}, count(*) OVER () AS total "
+                f"SELECT {_CATALOGUE_COLUMNS}, count(*) OVER () AS total "  # nosec B608
                 f"FROM skill_catalogue c WHERE {live} "
                 "ORDER BY c.skill_id, c.source_id LIMIT %(limit)s OFFSET %(offset)s"
             )
@@ -957,7 +957,7 @@ class SkillStore(BaseStore):
         """One page of the user's live pool entries, keyed after ``after_name``."""
         async with self._pool.connection() as conn:
             cur = await conn.execute(
-                f"SELECT {_POOL_COLUMNS} FROM skill_pool "
+                f"SELECT {_POOL_COLUMNS} FROM skill_pool "  # nosec B608
                 "WHERE user_id = %s AND deleted_at IS NULL AND skill_name > %s "
                 "ORDER BY skill_name LIMIT %s",
                 (user_id, after_name, limit),

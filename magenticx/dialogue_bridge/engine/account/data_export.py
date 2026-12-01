@@ -96,7 +96,7 @@ from utils.zip_stream import ZipStream, check_archive_path, safe_file_name
 logger = get_logger(__name__)
 
 _AGENTS_BASE_URL = settings.upstream.agents_service_url.rstrip("/")
-_TOKEN_PURPOSE = "export"
+_TOKEN_PURPOSE = "export"  # nosec B105
 #: NDJSON lines are gathered to about this size before each archive write, so a
 #: page of small rows is one write rather than fifty.
 _FLUSH_BYTES = 256 * 1024

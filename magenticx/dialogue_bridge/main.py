@@ -7,7 +7,7 @@ PACKAGE_ROOT = Path(os.path.abspath(os.path.dirname(__file__)))
 sys.path.append(str(PACKAGE_ROOT))
 
 import asyncio
-import subprocess
+import subprocess  # nosec B404
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -82,7 +82,7 @@ def _run_alembic_upgrade() -> None:
     deployment pattern. The subprocess inherits the parent's environment so
     DATABASE_URL and friends propagate automatically.
     """
-    result = subprocess.run(
+    result = subprocess.run(  # nosec B603 B607
         ["alembic", "-c", str(PACKAGE_ROOT / "alembic.ini"), "upgrade", "head"],
         cwd=str(PACKAGE_ROOT),
         capture_output=True,

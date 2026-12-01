@@ -77,8 +77,14 @@ def _make_loop_exception_handler(old_handler=None):
             try:
                 old_handler(loop, context)
                 return
-            except Exception:
-                pass
+            except Exception as handler_error:
+                # A foreign handler may raise anything. Say it broke, then let
+                # asyncio's default handler report the original exception instead.
+                logger.warning(
+                    "event_loop_previous_handler_failed",
+                    "The previous event loop exception handler raised; using the default handler",
+                    exception_type=type(handler_error).__name__,
+                )
         loop.default_exception_handler(context)
     return handler
 

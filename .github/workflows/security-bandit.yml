@@ -41,18 +41,23 @@ jobs:
           # Excluded from the scan:
           # - ./tests — bare `assert` is the pytest idiom; Bandit's B101 flagged
           #   every test assertion (~1.2K alerts of pure noise).
-          # - ./magenticx/agents/harness/skill_registry/registry — the vendored skills
-          #   catalog (third-party skill folders seeded from upstream). Their
-          #   scripts legitimately shell out / download / parse XML, and we don't
-          #   maintain that code; findings there are unactionable. The registry
-          #   *code* (skill_registry/*.py) stays scanned. NOTE: agents must never
-          #   execute these scripts outside the sandbox plan — that control lives
-          #   in SANDBOX_EXECUTION_ENABLED, not in this scan.
+          # - ./magenticx/agents/harness/skill_registry/platform_skills — Anthropic's
+          #   docx/xlsx/pptx/pdf skills, vendored unchanged from anthropics/skills
+          #   (pinned in its SOURCE file). Their scripts legitimately shell out /
+          #   parse XML, and we don't maintain that code; findings there are
+          #   unactionable. The registry *code* (skill_registry/*.py) stays
+          #   scanned. The scripts run only inside the sandbox box — that control
+          #   lives in SANDBOX_EXECUTION_ENABLED, not in this scan.
+          # - ./notebooks — local experiments, never shipped in an image.
+          # A finding reviewed as a false positive is marked in place with
+          # `# nosec <rule>` (reviewed 2026-12-01). The SQL ones (B608) in the
+          # agents stores interpolate only module-constant or allowlisted
+          # identifiers; every value is a bound parameter.
           # MUST be plain directory paths, never globs: the action interpolates
           # this value unquoted into the bandit command line, so a shell glob like
           # ./tests/* expands into the directory listing and breaks the invocation.
           # Bandit appends /* to directory entries itself (manager.discover_files).
-          excluded_paths: "./tests,./magenticx/agents/harness/skill_registry/registry"
+          excluded_paths: "./tests,./magenticx/agents/harness/skill_registry/platform_skills,./notebooks"
           # comma-separated list of test IDs to skip
           # skips: # optional, default is DEFAULT
           # path to a .bandit file that supplies command line arguments

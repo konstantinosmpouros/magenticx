@@ -118,7 +118,7 @@ class DocumentSuggestionStore(DocumentVersionStore):
         """The document's pending set, or None when it has none."""
         async with self._connect(user_id, conversation_id) as conn:
             cur = await conn.execute(
-                "SELECT path, base_version, cipher, content, updated_at FROM conversation_file_suggestions "
+                "SELECT path, base_version, cipher, content, updated_at FROM conversation_file_suggestions "  # nosec B608
                 f"WHERE {_SCOPE} AND path = %(path)s",
                 {"user_id": user_id, "conversation_id": conversation_id, "path": path},
             )
@@ -182,7 +182,7 @@ class DocumentSuggestionStore(DocumentVersionStore):
             if base is None:
                 raise DocumentNotFound(path)
             if base.content == content:
-                await conn.execute(f"DELETE FROM conversation_file_suggestions WHERE {_SCOPE} AND path = %(path)s",
+                await conn.execute(f"DELETE FROM conversation_file_suggestions WHERE {_SCOPE} AND path = %(path)s",  # nosec B608
                                    scope)
                 saved = None
             else:
@@ -221,7 +221,7 @@ class DocumentSuggestionStore(DocumentVersionStore):
         only_that = " AND updated_at = %(saved_at)s" if saved_at is not None else ""
         async with self._connect(user_id, conversation_id) as conn:
             cur = await conn.execute(
-                f"DELETE FROM conversation_file_suggestions WHERE {_SCOPE} AND path = %(path)s{only_that}",
+                f"DELETE FROM conversation_file_suggestions WHERE {_SCOPE} AND path = %(path)s{only_that}",  # nosec B608
                 {"user_id": user_id, "conversation_id": conversation_id, "path": path, "saved_at": saved_at},
             )
             deleted = bool(cur.rowcount)

@@ -552,7 +552,7 @@ async def run_remote_skill_sync_loop() -> None:
                 exc_info=True,
                 error_type=type(exc).__name__,
             )
-        await asyncio.sleep(cfg.sync_interval_hours * 3600 * random.uniform(0.9, 1.1))
+        await asyncio.sleep(cfg.sync_interval_hours * 3600 * random.uniform(0.9, 1.1))  # nosec B311
 
 
 __all__ = [

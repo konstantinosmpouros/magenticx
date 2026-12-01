@@ -122,7 +122,7 @@ class WorkflowStore:
         """One page of the owner's workflows, most recently changed first."""
         async with self._pool.connection() as conn:
             cur = await conn.execute(
-                f"SELECT {_SUMMARY_COLUMNS} FROM workflow_definitions "
+                f"SELECT {_SUMMARY_COLUMNS} FROM workflow_definitions "  # nosec B608
                 "WHERE owner_user_id = %s ORDER BY updated_at DESC, id LIMIT %s OFFSET %s",
                 (owner_user_id, min(limit, MAX_LIST_LIMIT), offset),
             )
@@ -326,7 +326,7 @@ class WorkflowStore:
         """One page of the owner's workflows (with drafts), keyed after ``after_id``."""
         async with self._pool.connection() as conn:
             cur = await conn.execute(
-                f"SELECT {_SUMMARY_COLUMNS}, draft FROM workflow_definitions "
+                f"SELECT {_SUMMARY_COLUMNS}, draft FROM workflow_definitions "  # nosec B608
                 "WHERE owner_user_id = %s AND id > %s ORDER BY id LIMIT %s",
                 (owner_user_id, after_id, limit),
             )

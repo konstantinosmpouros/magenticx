@@ -170,7 +170,7 @@ class DocumentVersionStore(ConversationFileStore):
         """The latest version of each document, newest first, at most ``limit``."""
         async with self._connect(user_id, conversation_id) as conn:
             cur = await conn.execute(
-                f"SELECT * FROM (SELECT DISTINCT ON (v.path) {_VERSION_COLUMNS} "
+                f"SELECT * FROM (SELECT DISTINCT ON (v.path) {_VERSION_COLUMNS} "  # nosec B608
                 "FROM conversation_file_versions v "
                 "WHERE v.conversation_id = %(conversation_id)s AND v.branch_thread_id = %(branch)s "
                 "AND v.user_id = %(user_id)s "
@@ -189,7 +189,7 @@ class DocumentVersionStore(ConversationFileStore):
         """
         async with self._connect(user_id, conversation_id) as conn:
             cur = await conn.execute(
-                f"SELECT DISTINCT path FROM conversation_file_versions WHERE {_SCOPE} "
+                f"SELECT DISTINCT path FROM conversation_file_versions WHERE {_SCOPE} "  # nosec B608
                 "ORDER BY path LIMIT %(limit)s",
                 {"user_id": user_id, "conversation_id": conversation_id, "limit": limit},
             )
@@ -201,7 +201,7 @@ class DocumentVersionStore(ConversationFileStore):
         """A document's versions without their text, newest first. Empty when it has none."""
         async with self._connect(user_id, conversation_id) as conn:
             cur = await conn.execute(
-                f"SELECT {_VERSION_COLUMNS} FROM conversation_file_versions v "
+                f"SELECT {_VERSION_COLUMNS} FROM conversation_file_versions v "  # nosec B608
                 "WHERE v.conversation_id = %(conversation_id)s AND v.branch_thread_id = %(branch)s "
                 "AND v.user_id = %(user_id)s "
                 "AND v.path = %(path)s ORDER BY v.version DESC LIMIT %(limit)s",
@@ -335,7 +335,7 @@ class DocumentVersionStore(ConversationFileStore):
         """One version (the latest when ``version`` is None) with its text."""
         where = "AND v.version = %(version)s " if version is not None else ""
         cur = await conn.execute(
-            f"SELECT {_VERSION_COLUMNS}, b.cipher, b.data FROM conversation_file_versions v "
+            f"SELECT {_VERSION_COLUMNS}, b.cipher, b.data FROM conversation_file_versions v "  # nosec B608
             "JOIN conversation_file_blobs b ON b.user_id = v.user_id AND b.sha256 = v.sha256 "
             "WHERE v.conversation_id = %(conversation_id)s AND v.branch_thread_id = %(branch)s "
             "AND v.user_id = %(user_id)s "
@@ -359,14 +359,14 @@ class DocumentVersionStore(ConversationFileStore):
         file, or it is over the size cap.
         """
         cur = await conn.execute(
-            f"SELECT sha256, size_bytes FROM conversation_files WHERE {_SCOPE} AND path = %(path)s FOR SHARE",
+            f"SELECT sha256, size_bytes FROM conversation_files WHERE {_SCOPE} AND path = %(path)s FOR SHARE",  # nosec B608
             {"user_id": user_id, "conversation_id": conversation_id, "path": path},
         )
         file_row = await cur.fetchone()
         if file_row is None or int(file_row["size_bytes"]) > MAX_DOCUMENT_BYTES:
             return None
         cur = await conn.execute(
-            f"SELECT version, sha256 FROM conversation_file_versions WHERE {_SCOPE} AND path = %(path)s "
+            f"SELECT version, sha256 FROM conversation_file_versions WHERE {_SCOPE} AND path = %(path)s "  # nosec B608
             "ORDER BY version DESC LIMIT 1",
             {"user_id": user_id, "conversation_id": conversation_id, "path": path},
         )
@@ -396,7 +396,7 @@ class DocumentVersionStore(ConversationFileStore):
         which, with a version naming every blob a document ever had, is rare.
         """
         cur = await conn.execute(
-            f"SELECT sha256 FROM conversation_files WHERE {_SCOPE} AND path = %(path)s FOR UPDATE",
+            f"SELECT sha256 FROM conversation_files WHERE {_SCOPE} AND path = %(path)s FOR UPDATE",  # nosec B608
             {"user_id": user_id, "conversation_id": conversation_id, "path": path},
         )
         previous = await cur.fetchone()

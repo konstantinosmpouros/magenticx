@@ -38,7 +38,7 @@ class AppSettings(BaseSettings):
     log_format: str = Field("console", validation_alias="LOG_FORMAT")
 
 
-_DEFAULT_REDACTION_SECRET = "rag-log-redaction"
+_DEFAULT_REDACTION_SECRET = "rag-log-redaction"  # nosec B105
 
 
 class LoggingSettings(BaseSettings):

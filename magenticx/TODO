@@ -8,7 +8,6 @@
 - Make the platform provider-agnostic — planned in [plan 47](../plans/47-llm-providers-and-user-keys.md): in Settings the user configures an LLM provider (OpenAI, Anthropic, Google, or an OpenAI-compatible endpoint such as a local vLLM server with LMCache), sets its keys and enables it; an agent's model can be chosen only from the user's **active** providers; cover the OpenAI-only paths too (embeddings, voice, speech).
 - Add Greek-and-English full-text search over messages: a `tsvector` column filled by a trigger, a per-user GIN index, and hybrid ranking with the pgvector search (research: `docs/draft/postgres/`).
 - Add a header button that opens a conversation overview panel: the files the agent produced (with previews), the files the user attached, and what the run used (web searches with their sources, memory reads, other tools), grouped and counted.
-- Move every encryption and MAC key (agent_runtime AES, parked tokens, session HMAC, async launch, log redaction) into OCI KMS — planned in [plan 48](../plans/48-encryption-keys-in-oci-kms.md).
 - Evaluate switching the internal service-to-service calls (bridge → agents → rag_service, agents → sandbox runner) from REST to gRPC.
 
 ## New Features

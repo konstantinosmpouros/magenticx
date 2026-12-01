@@ -261,7 +261,7 @@ class ProxySettings(BaseSettings):
         return resolved if resolved else ""
 
 
-_DEFAULT_REDACTION_SECRET = "agents-log-redaction"
+_DEFAULT_REDACTION_SECRET = "agents-log-redaction"  # nosec B105
 
 
 class LoggingSettings(BaseSettings):

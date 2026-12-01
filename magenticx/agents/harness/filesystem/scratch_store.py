@@ -270,7 +270,7 @@ class BranchScratchStore:
         lower, upper = paths.children_range(directory)
         async with self.pool.connection() as conn:
             cur = await conn.execute(
-                f"SELECT {_ENTRY_COLUMNS} FROM branch_scratch_files WHERE {_SCOPE} "
+                f"SELECT {_ENTRY_COLUMNS} FROM branch_scratch_files WHERE {_SCOPE} "  # nosec B608
                 "AND (path = %(path)s OR (path >= %(lower)s AND path < %(upper)s)) ORDER BY path",
                 scope.params(path=directory, lower=lower, upper=upper),
             )
@@ -286,7 +286,7 @@ class BranchScratchStore:
             return {}
         async with self.pool.connection() as conn:
             cur = await conn.execute(
-                f"SELECT {_ENTRY_COLUMNS}, cipher, data FROM branch_scratch_files WHERE {_SCOPE} "
+                f"SELECT {_ENTRY_COLUMNS}, cipher, data FROM branch_scratch_files WHERE {_SCOPE} "  # nosec B608
                 "AND path = ANY(%(paths)s)",
                 scope.params(paths=list(file_paths)),
             )
@@ -354,7 +354,7 @@ class BranchScratchStore:
         sha256 = content_hash(data)
         async with self.pool.connection() as conn, conn.transaction():
             cur = await conn.execute(
-                "UPDATE branch_scratch_files SET sha256 = %(sha256)s, size_bytes = %(size)s, "
+                "UPDATE branch_scratch_files SET sha256 = %(sha256)s, size_bytes = %(size)s, "  # nosec B608
                 "encoding = %(encoding)s, cipher = %(cipher)s, data = %(data)s, "
                 "agent_slug = %(agent_slug)s, updated_at = now() "
                 f"WHERE {_SCOPE} AND path = %(path)s AND sha256 = %(expected)s RETURNING sha256",
@@ -421,7 +421,7 @@ class BranchScratchStore:
         prefixed = ", ".join(f"p.{column}" for column in columns)
         async with self.pool.connection() as conn:
             cur = await conn.execute(
-                f"WITH picked AS ({picked}), "
+                f"WITH picked AS ({picked}), "  # nosec B608
                 "copied AS ("
                 f"INSERT INTO branch_scratch_files (conversation_id, branch_thread_id, path, user_id, {plain}) "
                 f"SELECT conversation_id, %(target)s, path, user_id, {plain} FROM picked "

@@ -119,7 +119,7 @@ class ConversationSourceStore:
         """
         async with self._pool.connection() as conn:
             cur = await conn.execute(
-                f"SELECT source_id, cipher, payload FROM conversation_sources WHERE {_SCOPE} "
+                f"SELECT source_id, cipher, payload FROM conversation_sources WHERE {_SCOPE} "  # nosec B608
                 "ORDER BY updated_at DESC, source_id LIMIT %(limit)s",
                 {"user_id": user_id, "conversation_id": conversation_id,
                  "limit": max(0, min(limit, MAX_LISTED_SOURCES))},
@@ -159,7 +159,7 @@ class ConversationSourceStore:
         """Delete every source of one conversation. Returns how many."""
         async with self._pool.connection() as conn:
             cur = await conn.execute(
-                f"DELETE FROM conversation_sources WHERE {_SCOPE}",
+                f"DELETE FROM conversation_sources WHERE {_SCOPE}",  # nosec B608
                 {"user_id": user_id, "conversation_id": conversation_id},
             )
             removed = cur.rowcount or 0

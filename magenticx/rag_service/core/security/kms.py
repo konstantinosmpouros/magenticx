@@ -404,7 +404,7 @@ def unwrap_secret(
                 raise
             delay = _UNWRAP_BASE_DELAY_SECONDS * (2 ** (attempt - 1))
             # Jitter only, so plain `random` is fine (not key material).
-            delay *= random.uniform(1 - _UNWRAP_JITTER, 1 + _UNWRAP_JITTER)
+            delay *= random.uniform(1 - _UNWRAP_JITTER, 1 + _UNWRAP_JITTER)  # nosec B311
             _log(
                 logging.WARNING,
                 "kms_secret_unwrap_retry",
