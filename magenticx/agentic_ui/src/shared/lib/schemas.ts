@@ -40,14 +40,14 @@ import { isCanvasDocumentPath } from "./canvasDocuments";
 // Loose gates — assert the container shape only. The camel-mapping for these
 // domain objects stays in consts/transforms/ (transformMessage, transformConversation…).
 // ---------------------------------------------------------------------------
-export const WireObjectSchema = z.record(z.unknown());
-export const WireObjectArraySchema = z.array(z.record(z.unknown())).catch([]);
+export const WireObjectSchema = z.record(z.string(), z.unknown());
+export const WireObjectArraySchema = z.array(z.record(z.string(), z.unknown())).catch([]);
 
 // A compaction request's reply (plan 34): the status, and the answer it was
 // recorded on — a raw message object, mapped by transformMessage.
 export const CompactConversationResponseSchema = z.object({
   status: z.enum(["compacted", "nothing_to_compact"]),
-  message: z.record(z.unknown()).nullable().catch(null),
+  message: z.record(z.string(), z.unknown()).nullable().catch(null),
 });
 
 // A fastapi-pagination `Page` envelope — `{ items, total, page, size, pages }` —
@@ -61,8 +61,8 @@ export const CompactConversationResponseSchema = z.object({
 // back silently empty in every environment.
 export const WirePageItemsSchema = z
   .union([
-    z.array(z.record(z.unknown())),
-    z.object({ items: z.array(z.record(z.unknown())).catch([]) }).transform((page) => page.items),
+    z.array(z.record(z.string(), z.unknown())),
+    z.object({ items: z.array(z.record(z.string(), z.unknown())).catch([]) }).transform((page) => page.items),
   ])
   .catch([]);
 
@@ -151,7 +151,7 @@ const toUserSkill = (raw: Record<string, unknown>) => ({
   category: typeof raw.category === "string" ? raw.category : "",
   provenance: toRemoteProvenance(raw.provenance),
 });
-export const UserSkillSchema = z.record(z.unknown()).transform(toUserSkill);
+export const UserSkillSchema = z.record(z.string(), z.unknown()).transform(toUserSkill);
 export const UserSkillListSchema = z
   .array(z.unknown())
   .catch([])
@@ -170,12 +170,12 @@ const toSkillFile = (
   encoding: raw.encoding === "base64" ? "base64" : "utf-8",
   size: typeof raw.size === "number" ? raw.size : undefined,
 });
-export const SkillFileSchema = z.record(z.unknown()).transform(toSkillFile);
+export const SkillFileSchema = z.record(z.string(), z.unknown()).transform(toSkillFile);
 export type SkillFile = z.infer<typeof SkillFileSchema>;
 
 // User-pool entry joined with its file inventory. `content` is the SKILL.md body
 // (quick preview); `files` is the full on-disk tree with path-less entries dropped.
-export const UserSkillDetailSchema = z.record(z.unknown()).transform((raw) => ({
+export const UserSkillDetailSchema = z.record(z.string(), z.unknown()).transform((raw) => ({
   ...toUserSkill(raw),
   content: typeof raw.content === "string" ? raw.content : "",
   files: Array.isArray(raw.files)
@@ -202,7 +202,7 @@ export type CatalogueSkill = ReturnType<typeof toCatalogueSkill>;
 // SKILL.md and its file tree, for the read-only viewer. `files` is parsed like
 // a user skill's (path-less entries dropped); a binary or oversized file
 // arrives with no content and the base64 encoding, shown as a size placeholder.
-export const CatalogueSkillDetailSchema = z.record(z.unknown()).transform((raw) => ({
+export const CatalogueSkillDetailSchema = z.record(z.string(), z.unknown()).transform((raw) => ({
   ...toCatalogueSkill(raw),
   content: typeof raw.content === "string" ? raw.content : "",
   files: Array.isArray(raw.files)
@@ -214,7 +214,7 @@ export type CatalogueSkillDetail = z.infer<typeof CatalogueSkillDetailSchema>;
 // A page of search results. `total` counts every match, not just this page;
 // `remoteEnabled` is false when the server has remote sources switched off.
 // Rows without an id are dropped: they could not be added anyway.
-export const CatalogueSearchPageSchema = z.record(z.unknown()).transform((raw) => ({
+export const CatalogueSearchPageSchema = z.record(z.string(), z.unknown()).transform((raw) => ({
   results: Array.isArray(raw.results)
     ? raw.results
         .map((row) => toCatalogueSkill((row ?? {}) as Record<string, unknown>))
@@ -254,7 +254,7 @@ export const PlatformSkillListSchema = z
 // read-only viewer. `files` is parsed like a user skill's: path-less entries
 // dropped. A binary or oversized file arrives with no content and the base64
 // encoding, which the viewer shows as a size placeholder.
-export const PlatformSkillDetailSchema = z.record(z.unknown()).transform((raw) => ({
+export const PlatformSkillDetailSchema = z.record(z.string(), z.unknown()).transform((raw) => ({
   ...toPlatformSkill(raw),
   content: typeof raw.content === "string" ? raw.content : "",
   files: Array.isArray(raw.files)
@@ -294,7 +294,7 @@ const toAgentFile = (
   encoding: raw.encoding === "base64" ? "base64" : "utf-8",
   size: typeof raw.size === "number" ? raw.size : undefined,
 });
-export const AgentFileSchema = z.record(z.unknown()).transform(toAgentFile);
+export const AgentFileSchema = z.record(z.string(), z.unknown()).transform(toAgentFile);
 export type AgentFile = z.infer<typeof AgentFileSchema>;
 
 // ---------------------------------------------------------------------------
@@ -333,7 +333,7 @@ const specList = <T extends z.ZodTypeAny>(item: T) =>
 /** A `{key: value}` map keeping only the entries whose value is a `T`. */
 const specMap = <T extends z.ZodTypeAny>(value: T) =>
   z
-    .record(z.unknown())
+    .record(z.string(), z.unknown())
     .transform((raw) =>
       Object.fromEntries(
         Object.entries(raw).flatMap(([key, v]) => {
@@ -369,7 +369,7 @@ export type AgentSubAgentSpec = {
   subagents?: AgentSubAgentSpec[];
   [key: string]: unknown;
 };
-export const AgentSubAgentSpecSchema: z.ZodType<AgentSubAgentSpec, z.ZodTypeDef, unknown> = z
+export const AgentSubAgentSpecSchema: z.ZodType<AgentSubAgentSpec, unknown> = z
   .object({
     name: specText,
     description: specText,
@@ -410,7 +410,7 @@ export type AgentSpec = z.infer<typeof AgentSpecSchema>;
 
 // A user-authored agent's full definition. `spec` is the agent.yaml document,
 // typed by `AgentSpecSchema` (fail-open, unknown keys kept).
-export const CustomAgentDetailSchema = z.record(z.unknown()).transform((raw) => ({
+export const CustomAgentDetailSchema = z.record(z.string(), z.unknown()).transform((raw) => ({
   id: typeof raw.id === "string" ? raw.id : "",
   slug: typeof raw.slug === "string" ? raw.slug : "",
   name: typeof raw.name === "string" ? raw.name : "",
@@ -467,7 +467,7 @@ export const AgentVersionListSchema = z
 
 // One version in full: the summary plus that version's agent.yaml (`spec`,
 // typed like CustomAgentDetail's) and every file it carried.
-export const AgentVersionDetailSchema = z.record(z.unknown()).transform((raw) => ({
+export const AgentVersionDetailSchema = z.record(z.string(), z.unknown()).transform((raw) => ({
   ...toAgentVersionSummary(raw),
   spec: AgentSpecSchema.parse(raw.spec),
   files: Array.isArray(raw.files)
@@ -559,14 +559,14 @@ const toMemorySummary = (raw: Record<string, unknown>) => ({
     string | null,
 });
 
-export const MemorySummarySchema = z.record(z.unknown()).transform(toMemorySummary);
+export const MemorySummarySchema = z.record(z.string(), z.unknown()).transform(toMemorySummary);
 export const MemorySummaryListSchema = z
   .array(z.unknown())
   .catch([])
   .transform((rows) => rows.map((row) => toMemorySummary(row as Record<string, unknown>)));
 export type MemorySummary = z.infer<typeof MemorySummarySchema>;
 
-export const MemoryDetailSchema = z.record(z.unknown()).transform((raw) => ({
+export const MemoryDetailSchema = z.record(z.string(), z.unknown()).transform((raw) => ({
   ...toMemorySummary(raw),
   content: typeof raw.content === "string" ? raw.content : "",
 }));
@@ -583,7 +583,7 @@ const toToolMetadata = (raw: Record<string, unknown>) => ({
     ? Math.max(0, Number(raw.parameter_count))
     : 0,
 });
-export const ToolMetadataSchema = z.record(z.unknown()).transform(toToolMetadata);
+export const ToolMetadataSchema = z.record(z.string(), z.unknown()).transform(toToolMetadata);
 export const ToolMetadataListSchema = z
   .array(z.unknown())
   .catch([])
@@ -700,7 +700,7 @@ const toAgentModelInfo = (raw: Record<string, unknown>) => {
     defaultEffort: defaultEffort && efforts.includes(defaultEffort) ? defaultEffort : null,
   };
 };
-export const AgentModelInfoSchema = z.record(z.unknown()).transform(toAgentModelInfo);
+export const AgentModelInfoSchema = z.record(z.string(), z.unknown()).transform(toAgentModelInfo);
 export type AgentModelInfo = z.infer<typeof AgentModelInfoSchema>;
 
 // ---------------------------------------------------------------------------
@@ -718,7 +718,7 @@ export const SuggestionsSchema = z
 // ---------------------------------------------------------------------------
 // Attachment preview token (DOCX) — accept camel or snake, default safely.
 // ---------------------------------------------------------------------------
-export const DocxPreviewTokenSchema = z.record(z.unknown()).transform((raw) => ({
+export const DocxPreviewTokenSchema = z.record(z.string(), z.unknown()).transform((raw) => ({
   token: typeof raw.token === "string" ? raw.token : "",
   expiresIn: Number.isFinite(raw.expiresIn)
     ? Number(raw.expiresIn)
@@ -766,7 +766,7 @@ const toUserFile = (raw: Record<string, unknown>) => ({
   sourcePath: toFileText(raw.sourcePath ?? raw.source_path),
 });
 
-export const UserFilesPageSchema = z.record(z.unknown()).transform((raw) => ({
+export const UserFilesPageSchema = z.record(z.string(), z.unknown()).transform((raw) => ({
   items: (Array.isArray(raw.items) ? raw.items : [])
     .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object")
     .map(toUserFile)
@@ -818,7 +818,7 @@ const toCanvasDocumentSummary = (raw: Record<string, unknown>) => {
 };
 
 /** `{"documents": [...]}`: the conversation's canvas documents, latest version each, newest first. */
-export const CanvasDocumentListSchema = z.record(z.unknown()).transform((raw) =>
+export const CanvasDocumentListSchema = z.record(z.string(), z.unknown()).transform((raw) =>
   (Array.isArray(raw.documents) ? raw.documents : [])
     .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object")
     .map(toCanvasDocumentSummary)
@@ -835,7 +835,7 @@ const toCanvasVersionMeta = (raw: Record<string, unknown>) => ({
 });
 
 /** `{"path", "versions": [...]}`: every version of one document, newest first. */
-export const CanvasDocumentVersionsSchema = z.record(z.unknown()).transform((raw) => ({
+export const CanvasDocumentVersionsSchema = z.record(z.string(), z.unknown()).transform((raw) => ({
   path: toFileText(raw.path) ?? "",
   versions: (Array.isArray(raw.versions) ? raw.versions : [])
     .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object")
@@ -848,7 +848,7 @@ export type CanvasDocumentVersionMeta = z.output<
 
 /** One version with its markdown: the latest (`/documents/latest`) or version n. */
 export const CanvasDocumentVersionSchema = z
-  .record(z.unknown())
+  .record(z.string(), z.unknown())
   .superRefine((raw, ctx) => {
     if (typeof raw.content !== "string") {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["content"], message: "content must be a string" });
@@ -877,7 +877,7 @@ export type CanvasDocumentVersion = z.output<typeof CanvasDocumentVersionSchema>
  * base of the next one, so a missing number is a contract break.
  */
 export const CanvasDocumentSavedSchema = z
-  .record(z.unknown())
+  .record(z.string(), z.unknown())
   .superRefine((raw, ctx) => {
     if (toCanvasVersionNo(raw.version) === null) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["version"], message: "version must be a positive integer" });
@@ -917,7 +917,7 @@ export type CanvasStaleBase = z.output<typeof CanvasStaleBaseSchema>;
  * the set cannot be drawn over anything, so both are a contract break.
  */
 export const CanvasDocumentSuggestionSchema = z
-  .record(z.unknown())
+  .record(z.string(), z.unknown())
   .superRefine((raw, ctx) => {
     if (typeof raw.content !== "string") {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["content"], message: "content must be a string" });
@@ -981,7 +981,7 @@ const toCanvasComment = (raw: Record<string, unknown>) => {
 
 /** One comment (`201` of a create, `200` of a change). */
 export const CanvasCommentSchema = z
-  .record(z.unknown())
+  .record(z.string(), z.unknown())
   .superRefine((raw, ctx) => {
     if (!toFileText(raw.id)) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["id"], message: "id is required" });
@@ -995,7 +995,7 @@ export type CanvasComment = z.output<typeof CanvasCommentSchema>;
 export type CanvasCommentAnchor = NonNullable<CanvasComment["anchor"]>;
 
 /** `{"comments": [...]}`: a document's threads and replies, oldest first, resolved ones too. */
-export const CanvasCommentListSchema = z.record(z.unknown()).transform((raw) =>
+export const CanvasCommentListSchema = z.record(z.string(), z.unknown()).transform((raw) =>
   (Array.isArray(raw.comments) ? raw.comments : [])
     .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object")
     .map(toCanvasComment)
@@ -1006,7 +1006,7 @@ export const CanvasCommentListSchema = z.record(z.unknown()).transform((raw) =>
 // ---------------------------------------------------------------------------
 // Realtime voice session (WebRTC SDP answer)
 // ---------------------------------------------------------------------------
-export const RealtimeVoiceSessionResponseSchema = z.record(z.unknown()).transform((raw) => ({
+export const RealtimeVoiceSessionResponseSchema = z.record(z.string(), z.unknown()).transform((raw) => ({
   sdp: typeof raw.sdp === "string" ? raw.sdp : "",
   model: typeof raw.model === "string" ? raw.model : "",
   voice: typeof raw.voice === "string" ? raw.voice : "",
@@ -1048,7 +1048,7 @@ const toWorkspaceSearchResult = (raw: Record<string, unknown>): WorkspaceSearchR
   snippet: (raw.snippet ?? null) as string | null,
   updatedAt: (raw.updatedAt ?? raw.updated_at ?? null) as string | Date | null,
 });
-export const WorkspaceSearchResultSchema = z.record(z.unknown()).transform(toWorkspaceSearchResult);
+export const WorkspaceSearchResultSchema = z.record(z.string(), z.unknown()).transform(toWorkspaceSearchResult);
 export const WorkspaceSearchResultListSchema = z
   .array(z.unknown())
   .catch([])
@@ -1181,7 +1181,7 @@ const toUsageSummary = (raw: Record<string, unknown>) => ({
   nearCompactionCount: toCount(raw.nearCompactionCount),
 });
 
-export const UsageSummarySchema = z.record(z.unknown()).transform(toUsageSummary);
+export const UsageSummarySchema = z.record(z.string(), z.unknown()).transform(toUsageSummary);
 export type UsageSummary = z.infer<typeof UsageSummarySchema>;
 export type UsageAgentBreakdown = UsageSummary["perAgent"][number];
 export type UsageModelBreakdown = UsageSummary["perModel"][number];
@@ -1209,7 +1209,7 @@ const toUsageConversationRow = (record: Record<string, unknown>) => ({
   truncatedCalls: toCount(record.truncatedCalls),
 });
 
-export const UsageConversationPageSchema = z.record(z.unknown()).transform((raw) => {
+export const UsageConversationPageSchema = z.record(z.string(), z.unknown()).transform((raw) => {
   const priv = raw.private ? toUsageRecord(raw.private) : null;
   return {
     items: toUsageList(raw.items).map(toUsageConversationRow).filter((row) => row.id),
@@ -1245,7 +1245,7 @@ const toUsageAgentGroup = (record: Record<string, unknown>) => ({
 });
 export type UsageAgentGroup = ReturnType<typeof toUsageAgentGroup>;
 
-export const UsageConversationDetailSchema = z.record(z.unknown()).transform((raw) => ({
+export const UsageConversationDetailSchema = z.record(z.string(), z.unknown()).transform((raw) => ({
   id: toText(raw.id) ?? "",
   title: toText(raw.title),
   isArchived: raw.isArchived === true,
@@ -1330,12 +1330,12 @@ const toUsageAgentEntity = (record: Record<string, unknown>) => ({
 });
 export type UsageAgentEntity = ReturnType<typeof toUsageAgentEntity>;
 
-export const UsageAgentListSchema = z.record(z.unknown()).transform((raw) => ({
+export const UsageAgentListSchema = z.record(z.string(), z.unknown()).transform((raw) => ({
   items: toUsageList(raw.items).map(toUsageAgentEntity).filter((agent) => agent.key),
 }));
 export type UsageAgentList = z.infer<typeof UsageAgentListSchema>;
 
-export const UsageAgentDetailSchema = z.record(z.unknown()).transform((raw) => ({
+export const UsageAgentDetailSchema = z.record(z.string(), z.unknown()).transform((raw) => ({
   agent: toUsageAgentEntity(toUsageRecord(raw.agent)),
   groups: toUsageList(raw.groups).map(toUsageAgentGroup),
   tools: toUsageTools(raw.tools),
@@ -1358,7 +1358,7 @@ export type UsageAgentDetail = z.infer<typeof UsageAgentDetailSchema>;
 // the parked credential stays server-side — so there is nothing sensitive here.
 // `current` marks the active account; `expired` a parked session whose refresh
 // token aged out (still listed, because vanishing silently reads as a bug).
-export const AccountSummarySchema = z.record(z.unknown()).transform((raw) => ({
+export const AccountSummarySchema = z.record(z.string(), z.unknown()).transform((raw) => ({
   id: typeof raw.id === "string" ? raw.id : "",
   username: typeof raw.username === "string" ? raw.username : "",
   email: typeof raw.email === "string" ? raw.email : undefined,
@@ -1373,7 +1373,7 @@ export const AccountSummarySchema = z.record(z.unknown()).transform((raw) => ({
 }));
 export type AccountSummary = z.infer<typeof AccountSummarySchema>;
 
-export const AccountListSchema = z.record(z.unknown()).transform((raw) => ({
+export const AccountListSchema = z.record(z.string(), z.unknown()).transform((raw) => ({
   accounts: Array.isArray(raw.accounts)
     ? raw.accounts.map((row) => AccountSummarySchema.parse(row))
     : [],
@@ -1432,7 +1432,7 @@ export const parseToolResultImages = (output: unknown): ToolResultImage[] => {
 // Whether exports are on, and when this user may start the next one.
 // `availableAt` is an ISO instant while the cooldown runs, null otherwise.
 // The cooldown falls back to the server's default window, one week.
-export const ExportStatusSchema = z.record(z.unknown()).transform((raw) => ({
+export const ExportStatusSchema = z.record(z.string(), z.unknown()).transform((raw) => ({
   enabled: raw.enabled === true,
   availableAt: typeof raw.availableAt === "string" && raw.availableAt ? raw.availableAt : null,
   cooldownMinutes:
@@ -1442,7 +1442,7 @@ export type ExportStatus = z.infer<typeof ExportStatusSchema>;
 
 // A one-time download token. Only the URL-safe alphabet is accepted, since the
 // token is placed into a download URL.
-export const ExportTokenSchema = z.record(z.unknown()).transform((raw) => ({
+export const ExportTokenSchema = z.record(z.string(), z.unknown()).transform((raw) => ({
   token: typeof raw.token === "string" && /^[A-Za-z0-9_-]+$/.test(raw.token) ? raw.token : "",
   expiresInSeconds: typeof raw.expiresInSeconds === "number" ? raw.expiresInSeconds : 0,
 }));
@@ -1469,7 +1469,7 @@ export type PendingDeletion = NonNullable<z.infer<typeof PendingDeletionSchema>>
 
 // Everything the Delete account card and the pending screen need. Fails safe:
 // a missing flag reads as "re-authentication required" and "not enabled".
-export const AccountDeletionStatusSchema = z.record(z.unknown()).transform((raw) => ({
+export const AccountDeletionStatusSchema = z.record(z.string(), z.unknown()).transform((raw) => ({
   enabled: raw.enabled === true,
   pending: raw.pending === true,
   requestedAt: isoOrNull(raw.requestedAt),
@@ -1484,7 +1484,7 @@ export type AccountDeletionStatus = z.infer<typeof AccountDeletionStatusSchema>;
 // One slash command in the composer's "/" menu (plan 35). Fails safe: a row
 // without a usable name or kind is dropped, and anything unclear reads as
 // unavailable — the server refuses an unavailable command anyway.
-const SlashCommandSchema = z.record(z.unknown()).transform((raw) => {
+const SlashCommandSchema = z.record(z.string(), z.unknown()).transform((raw) => {
   const name = typeof raw.name === "string" && /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(raw.name) ? raw.name : null;
   const kind = raw.kind === "action" || raw.kind === "prompt" ? raw.kind : null;
   if (!name || !kind) return null;
@@ -1502,7 +1502,7 @@ const SlashCommandSchema = z.record(z.unknown()).transform((raw) => {
 export type SlashCommand = NonNullable<z.infer<typeof SlashCommandSchema>>;
 
 export const SlashCommandListSchema = z
-  .record(z.unknown())
+  .record(z.string(), z.unknown())
   .transform((raw) =>
     (Array.isArray(raw.commands) ? raw.commands : [])
       .map((row) => SlashCommandSchema.safeParse(row))
@@ -1591,7 +1591,7 @@ const readWorkflowSchedule = (schedule: Record<string, unknown>) => ({
 const toWorkflowSchedule = (raw: unknown) =>
   raw && typeof raw === "object" && !Array.isArray(raw) ? readWorkflowSchedule(wfRecord(raw)) : null;
 /** `POST …/schedule/pause|resume`: the schedule as it now stands (`WorkflowScheduleOut`). */
-export const WorkflowScheduleSchema = z.record(z.unknown()).transform(readWorkflowSchedule);
+export const WorkflowScheduleSchema = z.record(z.string(), z.unknown()).transform(readWorkflowSchedule);
 
 // A workflow's newest run of any trigger (`WorkflowOut.lastRun`): null when it
 // never ran, or when what came is not a run (no id). An unknown status reads as
@@ -1623,7 +1623,7 @@ const toWorkflow = (raw: Record<string, unknown>) => ({
   // to the schedule's last fire.
   ...("lastRun" in raw ? { lastRun: toWorkflowLastRun(raw.lastRun) } : {}),
 });
-export const WorkflowSchema = z.record(z.unknown()).transform(toWorkflow);
+export const WorkflowSchema = z.record(z.string(), z.unknown()).transform(toWorkflow);
 export const WorkflowListSchema = z
   .array(z.unknown())
   .catch([])
@@ -1644,14 +1644,14 @@ const toWorkflowVersionSummary = (raw: Record<string, unknown>) => ({
   edgeCount: wfInt(raw.edgeCount),
 });
 /** `GET …/versions`: newest first; rows without a usable number are dropped. */
-export const WorkflowVersionPageSchema = z.record(z.unknown()).transform((raw) => ({
+export const WorkflowVersionPageSchema = z.record(z.string(), z.unknown()).transform((raw) => ({
   items: wfRecords(raw.items)
     .map(toWorkflowVersionSummary)
     .filter((version) => version.versionNo > 0),
   nextBefore: wfNullableInt(raw.nextBefore),
 }));
 /** `GET …/versions/{n}`: one version with its spec. */
-export const WorkflowVersionDetailSchema = z.record(z.unknown()).transform((raw) => ({
+export const WorkflowVersionDetailSchema = z.record(z.string(), z.unknown()).transform((raw) => ({
   versionNo: wfInt(raw.versionNo),
   createdAt: wfNullableString(raw.createdAt),
   createdBy: wfString(raw.createdBy),
@@ -1693,7 +1693,7 @@ const toWorkflowTool = (raw: Record<string, unknown>) => ({
   description: wfString(raw.description),
   inputSchema: wfRecord(raw.inputSchema),
 });
-export const WorkflowToolCatalogSchema = z.record(z.unknown()).transform((raw) => ({
+export const WorkflowToolCatalogSchema = z.record(z.string(), z.unknown()).transform((raw) => ({
   mcpAvailable: raw.mcpAvailable !== false,
   tools: wfRecords(raw.tools)
     .map(toWorkflowTool)
@@ -1714,9 +1714,9 @@ const toWorkflowRun = (raw: Record<string, unknown>) => ({
   createdAt: wfString(raw.createdAt),
   updatedAt: wfString(raw.updatedAt),
 });
-export const WorkflowRunSchema = z.record(z.unknown()).transform(toWorkflowRun);
+export const WorkflowRunSchema = z.record(z.string(), z.unknown()).transform(toWorkflowRun);
 
-export const WorkflowRunPageSchema = z.record(z.unknown()).transform((raw) => ({
+export const WorkflowRunPageSchema = z.record(z.string(), z.unknown()).transform((raw) => ({
   items: wfRecords(raw.items).map(toWorkflowRun).filter((run) => run.id),
   nextCursor: wfNullableString(raw.nextCursor),
 }));
@@ -1741,14 +1741,14 @@ const toWorkflowRunEvents = (value: unknown) =>
     return event ? [event] : [];
   });
 
-export const WorkflowRunDetailSchema = z.record(z.unknown()).transform((raw) => ({
+export const WorkflowRunDetailSchema = z.record(z.string(), z.unknown()).transform((raw) => ({
   run: toWorkflowRun(wfRecord(raw.run)),
   inputs: wfRecord(raw.inputs),
   events: toWorkflowRunEvents(raw.events),
   hasMoreEvents: raw.hasMoreEvents === true,
 }));
 
-export const WorkflowRunStartedSchema = z.record(z.unknown()).transform((raw) => ({
+export const WorkflowRunStartedSchema = z.record(z.string(), z.unknown()).transform((raw) => ({
   runId: wfString(raw.runId),
 }));
 
@@ -1765,7 +1765,7 @@ export const toWorkflowValidationIssues = (value: unknown) =>
     }))
     .filter((issue) => issue.message);
 
-export const WorkflowValidationSchema = z.record(z.unknown()).transform((raw) => {
+export const WorkflowValidationSchema = z.record(z.string(), z.unknown()).transform((raw) => {
   const errors = toWorkflowValidationIssues(raw.errors);
   return { ok: raw.ok === true && errors.length === 0, errors };
 });
@@ -1864,7 +1864,7 @@ const toAsyncTask = (raw: Record<string, unknown>) => {
   };
 };
 /** One `TaskOut` (cancel / resume answers). */
-export const AsyncTaskSchema = z.record(z.unknown()).transform(toAsyncTask);
+export const AsyncTaskSchema = z.record(z.string(), z.unknown()).transform(toAsyncTask);
 /** `GET …/tasks`: the conversation's tree, flat; rows without an id are dropped. */
 export const AsyncTaskListSchema = z
   .array(z.unknown())
@@ -1912,7 +1912,7 @@ export const toQueuedMessages = (raw: unknown): QueuedMessage[] =>
  * usual body, mapped by the api layer) or the 202 `{queued, queued_messages}`
  * — the whole queue, the new message last.
  */
-export const InferenceStartOrQueueSchema = z.record(z.unknown()).transform((raw) =>
+export const InferenceStartOrQueueSchema = z.record(z.string(), z.unknown()).transform((raw) =>
   raw.queued === true
     ? {
         queued: true as const,
@@ -2139,7 +2139,7 @@ export const toCitationSources = (value: unknown): CitationSource[] => {
 
 // `{"sources": [...]}` from the bridge, unwrapped to the list.
 export const ConversationSourcesSchema = z
-  .record(z.unknown())
+  .record(z.string(), z.unknown())
   .transform((raw) => toCitationSources(raw.sources));
 
 // `{"mode": …}` from the approval-mode routes (plan 39).

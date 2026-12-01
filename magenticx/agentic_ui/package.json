@@ -18,7 +18,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@ag-ui/core": "^0.0.37",
+    "@ag-ui/core": "^1.0.5",
     "@platejs/basic-nodes": "53.0.0",
     "@platejs/code-block": "53.0.0",
     "@platejs/find-replace": "53.0.0",
@@ -52,7 +52,7 @@
     "cmdk": "^1.1.1",
     "diff": "9.0.0",
     "framer-motion": "^12.23.12",
-    "katex": "^0.16.47",
+    "katex": "^0.18.11",
     "lucide-react": "^0.462.0",
     "next-themes": "^0.3.0",
     "papaparse": "^5.5.3",
@@ -62,7 +62,7 @@
     "react-dom": "^18.3.1",
     "react-icons": "^5.5.0",
     "react-markdown": "^10.1.0",
-    "react-router-dom": "^6.30.6",
+    "react-router-dom": "^7.18.7",
     "react-voice-visualizer": "^2.0.8",
     "recharts": "^2.12.7",
     "rehype-katex": "^7.0.1",
@@ -73,7 +73,7 @@
     "streamdown": "^1.4.0",
     "tailwind-merge": "^2.5.2",
     "tailwindcss-animate": "^1.0.7",
-    "zod": "^3.23.8",
+    "zod": "^4.6.7",
     "zustand": "^5.0.14"
   },
   "devDependencies": {
@@ -93,7 +93,7 @@
     "eslint-plugin-react-hooks": "^5.1.0-rc.0",
     "eslint-plugin-react-refresh": "^0.4.9",
     "globals": "^15.9.0",
-    "happy-dom": "^20.14.6",
+    "happy-dom": "^21.0.4",
     "postcss": "^8.5.34",
     "prettier": "^3.9.6",
     "tailwindcss": "^3.4.11",
@@ -105,6 +105,7 @@
   "overrides": {
     "@tailwindcss/typography": {
       "postcss-selector-parser": "^6.1.6"
-    }
+    },
+    "katex": "$katex"
   }
 }

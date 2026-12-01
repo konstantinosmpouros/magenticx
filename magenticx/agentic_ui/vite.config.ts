@@ -14,7 +14,7 @@ import path from "path";
 const VENDOR_GROUPS: ReadonlyArray<[name: string, pattern: RegExp]> = [
   [
     "react",
-    /\/node_modules\/(react|react-dom|scheduler|react-router|react-router-dom|@remix-run\/router)\//,
+    /\/node_modules\/(react|react-dom|scheduler|react-router|react-router-dom)\//,
   ],
   ["radix", /\/node_modules\/@radix-ui\//],
   ["data", /\/node_modules\/(@tanstack\/(react-query|query-core)|zod|zustand)\//],
