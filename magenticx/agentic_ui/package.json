@@ -46,7 +46,7 @@
     "@tanstack/react-query": "^5.56.2",
     "@tanstack/react-virtual": "^3.13.12",
     "@xyflow/react": "12.10.0",
-    "ai": "^5.0.183",
+    "ai": "5.0.222",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
@@ -62,7 +62,7 @@
     "react-dom": "^18.3.1",
     "react-icons": "^5.5.0",
     "react-markdown": "^10.1.0",
-    "react-router-dom": "^6.26.2",
+    "react-router-dom": "^6.30.6",
     "react-voice-visualizer": "^2.0.8",
     "recharts": "^2.12.7",
     "rehype-katex": "^7.0.1",
@@ -87,19 +87,24 @@
     "@types/react": "^18.3.24",
     "@types/react-dom": "^18.3.0",
     "@vitejs/plugin-react-swc": "^4.3.0",
-    "@vitest/coverage-v8": "^4.1.11",
+    "@vitest/coverage-v8": "^4.1.12",
     "autoprefixer": "^10.4.20",
     "eslint": "^9.9.0",
     "eslint-plugin-react-hooks": "^5.1.0-rc.0",
     "eslint-plugin-react-refresh": "^0.4.9",
     "globals": "^15.9.0",
-    "happy-dom": "^20.11.6",
-    "postcss": "^8.4.47",
+    "happy-dom": "^20.14.6",
+    "postcss": "^8.5.34",
     "prettier": "^3.9.6",
     "tailwindcss": "^3.4.11",
     "typescript": "^5.5.3",
     "typescript-eslint": "^8.46.4",
-    "vite": "^6.4.2",
-    "vitest": "^4.1.11"
+    "vite": "^6.4.6",
+    "vitest": "^4.1.12"
+  },
+  "overrides": {
+    "@tailwindcss/typography": {
+      "postcss-selector-parser": "^6.1.6"
+    }
   }
 }

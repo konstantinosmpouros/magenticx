@@ -42,6 +42,20 @@ if (hasDom) {
       disconnect() {}
     } as unknown as typeof ResizeObserver;
   }
+
+  // The Web Animations spec has `cancel()` reject `finished` with an
+  // AbortError AND mark that promise handled, so a browser reports nothing.
+  // happy-dom (since 20.14) rejects it unhandled, and every animation Framer
+  // Motion stops on unmount then surfaces as an "Unhandled Rejection" that
+  // fails the run. Mark it handled before cancelling, as a browser does.
+  const AnimationClass = window.Animation as typeof Animation | undefined;
+  if (AnimationClass?.prototype.cancel) {
+    const cancel = AnimationClass.prototype.cancel;
+    AnimationClass.prototype.cancel = function (this: Animation) {
+      this.finished.catch(() => {});
+      cancel.call(this);
+    };
+  }
 }
 
 if (hasDom) {
