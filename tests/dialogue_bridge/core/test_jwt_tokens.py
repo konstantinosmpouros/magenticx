@@ -3,7 +3,7 @@
 The shared ``_mock_vault_transit`` autouse fixture (conftest) signs exactly as
 Vault Transit does under the bridge's parameters (PKCS#1 v1.5 / SHA-256,
 base64url-no-pad), so this exercises the real ``jwt_tokens`` construction and
-``jose`` verification end to end — re-proving the Transit recipe without a live
+PyJWT verification end to end — re-proving the Transit recipe without a live
 Vault.
 """
 from __future__ import annotations

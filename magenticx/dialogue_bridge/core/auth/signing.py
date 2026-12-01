@@ -207,7 +207,7 @@ def _load_public_key(pem: bytes, source: str) -> tuple[rsa.RSAPublicKey, str]:
         raise SigningConfigError(f"{source} is not an RSA public key; RS256 needs RSA.")
     if key.key_size < MIN_RSA_KEY_BITS:
         raise SigningConfigError(f"{source} is a {key.key_size}-bit key; at least {MIN_RSA_KEY_BITS} is required.")
-    # Re-serialize so every PEM handed to `jose` is in one canonical form,
+    # Re-serialize so every PEM handed to PyJWT is in one canonical form,
     # whatever line endings or headers the file arrived with.
     canonical = key.public_bytes(
         serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo

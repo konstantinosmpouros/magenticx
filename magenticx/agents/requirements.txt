@@ -1,7 +1,7 @@
 langchain==1.4.9
 langgraph==1.2.20
 langgraph-prebuilt==1.1.0
-langgraph-checkpoint-postgres==3.1.0
+langgraph-checkpoint-postgres==3.1.3
 psycopg[binary,pool]>=3.2,<3.3
 pycryptodome>=3.20,<4  # EncryptedSerializer.from_pycryptodome_aes (at-rest checkpoint encryption)
 langchain-openai==1.3.2
@@ -10,19 +10,18 @@ langchain-community==0.4.2
 langchain-core==1.7.6
 pydantic==2.12.5  # google-genai (via deepagents -> langchain-google-genai) needs >=2.12.5
 pydantic-settings>=2.10.1,<3.0.0
-PyPDF2==3.0.1
 pytrends==4.9.2
 fastapi==0.135.3
 uvicorn==0.32.0
 httpx==0.28.1
 ag-ui-protocol==0.1.14
-python-multipart==0.0.26
-mcp==1.23.0
+python-multipart==0.0.31
+mcp==1.30.0
 langchain-mcp-adapters==0.1.13
 deepagents==0.7.34
 PyYAML==6.0.3  # directly used by the `remember` tool to (de)serialize memory entry yml
 langchain-text-splitters>=1.1.2 # not directly required, pinned by Snyk to avoid a vulnerability
-starlette==0.49.3 # pinned to a newer compatible release for FastAPI 0.135.x
+starlette==1.3.1  # FastAPI 0.135.x allows Starlette 1.x (no upper cap since 0.133); 1.x is the first release patched for its advisories
 Pillow==13.0.0  # thumbnails for image tool results (harness/agui/previews.py); the model still gets the full image
 croniter==2.0.5  # cron validation of the workflow trigger.schedule node (matches the bridge pin)
 tzdata==2025.2  # IANA zones for trigger.schedule timezones on hosts without a system tz database

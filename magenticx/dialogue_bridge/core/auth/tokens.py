@@ -14,7 +14,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
-from jose import jwt as jose_jwt, JWTError
+import jwt
 
 from core.settings import KID_MAX, KID_MIN, settings
 from core.auth.signing import SigningConfigError, SigningError, get_keyring
@@ -144,8 +144,8 @@ async def verify(token: str, expected_type: str) -> dict:
     """
     cfg = settings.jwt
     try:
-        header = jose_jwt.get_unverified_header(token)
-    except JWTError as exc:
+        header = jwt.get_unverified_header(token)
+    except jwt.PyJWTError as exc:
         raise TokenError(f"Malformed token header: {exc}") from exc
     kid = header.get("kid")
     if not kid or not str(kid).isdigit():
@@ -163,12 +163,13 @@ async def verify(token: str, expected_type: str) -> dict:
     if pem is None:
         raise TokenError("Token key id is not recognised.")
     try:
-        claims = jose_jwt.decode(
+        claims = jwt.decode(
             token,
             pem,
             algorithms=["RS256"],
             audience=cfg.audience,
             issuer=cfg.issuer,
+            leeway=cfg.leeway_seconds,
             options={
                 "verify_signature": True,
                 "verify_aud": True,
@@ -176,16 +177,10 @@ async def verify(token: str, expected_type: str) -> dict:
                 "verify_exp": True,
                 "verify_nbf": True,
                 "verify_iat": True,
-                "require_exp": True,
-                "require_iat": True,
-                "require_nbf": True,
-                "require_sub": True,
-                "require_aud": True,
-                "require_iss": True,
-                "leeway": cfg.leeway_seconds,
+                "require": ["exp", "iat", "nbf", "sub", "aud", "iss"],
             },
         )
-    except JWTError as exc:
+    except jwt.PyJWTError as exc:
         raise TokenError(f"Token verification failed: {exc}") from exc
     if claims.get("typ") != expected_type:
         raise TokenError("Token type mismatch.")

@@ -10,17 +10,16 @@ alembic==1.13.3
 psycopg2-binary==2.9.10  # used only by alembic migrations (sync driver)
 pydantic==2.12.5
 pydantic-settings==2.7.1
-python-jose[cryptography]==3.5.0
-msal==1.31.1  # Microsoft Entra ID OIDC relying-party (auth-code + PKCE) sign-in
-oci==2.184.2  # OCI KMS: HSM-held session-JWT signing key (core/auth/signing.py). 2.185+ needs a newer msal.
-cryptography==45.0.7  # imported directly by core/auth/signing.py; the version oci + msal + jose resolve to
+PyJWT[crypto]==2.15.1  # verifies the RS256 session JWTs (core/auth/tokens.py); signing is OCI KMS. Also msal's own dependency
+msal==1.39.0  # Microsoft Entra ID OIDC relying-party (auth-code + PKCE) sign-in. >=1.37 lifts the cryptography<46 cap
+oci==2.184.2  # OCI KMS: HSM-held session-JWT signing key (core/auth/signing.py)
+cryptography==50.0.2  # imported directly by core/auth/signing.py; same pin as rag_service
 requests==2.34.2  # imported directly by core/auth/signing.py (KMS transport errors); already pulled in by oci + msal
-python-multipart==0.0.26
+python-multipart==0.0.31
 Pillow==13.0.0  # re-encodes uploaded avatars (engine/account/profile.py) and Artifacts thumbnails (engine/conversations/thumbnails.py): strips metadata, bounds size
-fonttools==4.60.1
+fonttools==4.60.2
 redis==8.1.0
 fastapi-redis-sdk==0.8.0
 croniter==2.0.5  # cron-expression next-fire computation for scheduled tasks
 tzdata==2025.2
-pyasn1>=0.6.3 # not directly required, pinned by Snyk to avoid a vulnerability
-starlette==0.49.3 # pinned to a newer compatible release for FastAPI 0.135.x
+starlette==1.3.1  # FastAPI 0.135.x allows Starlette 1.x (no upper cap since 0.133); 1.x is the first release patched for its advisories

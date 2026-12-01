@@ -11,7 +11,7 @@ openpyxl
 langchain-core>=1.2.31 # aligned with the current langchain-openai requirement
 langchain-text-splitters>=1.1.2 # not directly required, pinned by Snyk to avoid a vulnerability
 langsmith>=0.7.31 # not directly required, pinned by Snyk to avoid a vulnerability
-starlette==0.49.3 # pinned to a newer compatible release for FastAPI 0.135.x
+starlette==1.3.1  # FastAPI 0.135.x allows Starlette 1.x (no upper cap since 0.133); 1.x is the first release patched for its advisories
 oci==2.184.2  # OCI KMS: unwraps LOG_REDACTION_SECRET_WRAPPED at boot (core/security/kms.py, plan 48). Same pin as dialogue_bridge.
 cryptography==50.0.2  # imported directly by core/security/kms.py (AES-GCM dev-key backend); the version oci resolves to here
 requests==2.34.2  # imported directly by core/security/kms.py (KMS transport errors); already pulled in by oci + langchain
