@@ -4,6 +4,7 @@ import { Download, HelpCircle } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
 import { triggerBrowserDownload } from "@/shared/lib/download";
 import type { AgentModelOption, BuiltinToolInfo } from "@/shared/lib/types";
+import { CopyButton } from "@/shared/ui/copy-button";
 import {
   COMMON_ERRORS,
   EXAMPLE_AGENT_YAML,
@@ -13,7 +14,6 @@ import {
   helpAnchor,
 } from "@/features/agents/lib/yamlHelp";
 import { YamlCode } from "./YamlCode";
-import { CopyButton } from "./CopyButton";
 import { SMALL_BUTTON } from "./inspector/fields";
 
 /**
@@ -53,7 +53,7 @@ export function YamlHelp({
           from it: copy it, or download it and change what you need.
         </p>
         <div className="flex items-center gap-2">
-          <CopyButton text={EXAMPLE_AGENT_YAML} label="Copy example" />
+          <CopyButton text={EXAMPLE_AGENT_YAML} label="Copy example" className={SMALL_BUTTON} />
           <button
             type="button"
             className={SMALL_BUTTON}

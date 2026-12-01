@@ -3,94 +3,95 @@ import { motion, type MotionProps } from "framer-motion";
 import { ChevronRight } from "lucide-react";
 
 import { Button } from "@/shared/ui/button";
-import { cn } from "@/shared/lib/utils";
+import { ToggleSwitch } from "@/shared/ui/surfaces";
 import type { McpServer } from "@/shared/lib/types";
-import { toolSummary } from "@/features/plugins/lib/mcpServers";
+import { connectAction, serverHost, toolSummary } from "@/features/plugins/lib/mcpServers";
 import { ExpandPanel } from "../plugins_parts/ExpandPanel";
-import { PluginsChip } from "../plugins_parts/PluginsChip";
 import { RowChevron } from "../plugins_parts/RowChevron";
-import { McpInstallButton } from "./McpInstallButton";
+import { McpConnectButton } from "./McpConnectButton";
+import { McpHealthChip } from "./McpHealthChip";
 import { McpServerTile } from "./McpServerTile";
 import { McpToolList } from "./McpToolList";
 
 /**
- * One MCP server on the Plugins page: what it is, a one-line summary of its
- * tools, and Installed when it is in your library.
+ * One of the user's MCP servers on the Plugins page (plan 46): its name and
+ * status chip, its host and tool count, Connect / Reconnect when it needs a
+ * sign-in, and its on/off switch.
  *
  * On a wide screen the row opens in place to list its tools (the chevron turns
- * over), with Details and Install / Remove beside it. On a phone there is no
- * room for either: the whole row opens the Details sheet, which carries the
- * tools and Install / Remove.
+ * over), with Details beside it. On a phone the row itself opens Details,
+ * which carries everything else (Connect included: the chip says it is
+ * needed); the switch stays on the row, a sibling of that button — never
+ * nested in it.
  */
 export function McpServerRow({
   server,
   busy,
+  connecting,
   compact,
   expanded,
   onToggle,
   onDetails,
-  onInstall,
-  onRemove,
+  onSetEnabled,
+  onConnect,
   motionProps,
 }: {
   server: McpServer;
-  /** Its install / remove is being saved. */
+  /** A write on this server is being saved. */
   busy: boolean;
+  /** Its OAuth sign-in is running. */
+  connecting: boolean;
   /** Phone layout: the row opens Details instead of expanding. */
   compact: boolean;
   expanded: boolean;
   onToggle: () => void;
   onDetails: () => void;
-  onInstall: (server: McpServer) => void;
-  onRemove: (server: McpServer) => void;
+  onSetEnabled: (server: McpServer, enabled: boolean) => void;
+  onConnect: (server: McpServer) => void;
   motionProps: MotionProps;
 }) {
   const toolsId = useId();
   const metaId = useId();
   const canExpand = server.tools.length > 0;
+  const host = serverHost(server.url);
+  const connect = connectAction(server);
 
   const summary = (
     <span className="min-w-0 flex-1">
       <span className="flex min-w-0 items-center gap-2">
         <span className="truncate text-sm font-semibold text-foreground">{server.name}</span>
-        {/* Always there, faded in and out: popping in would shift the line. */}
-        <PluginsChip
-          tone="accent"
-          aria-hidden={!server.installed}
-          data-state={server.installed ? "shown" : "hidden"}
-          className={cn(
-            "transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none",
-            server.installed ? "scale-100 opacity-100" : "scale-95 opacity-0",
-          )}
-        >
-          Installed
-        </PluginsChip>
+        <McpHealthChip server={server} />
       </span>
-      <span id={metaId}>
-        {server.description ? (
-          <span className="mt-0.5 block truncate text-[13px] text-muted-foreground">
-            {server.description}
-          </span>
-        ) : null}
-        <span className="mt-1 block text-xs tabular-nums text-muted-foreground">
-          {toolSummary(server.tools)}
-        </span>
+      <span id={metaId} className="mt-1 block truncate text-xs tabular-nums text-muted-foreground">
+        {[server.kind === "builtin" ? "Built in" : host, toolSummary(server.tools)].filter(Boolean).join(" · ")}
       </span>
     </span>
   );
 
+  const toggle = (
+    <ToggleSwitch
+      size="sm"
+      checked={server.enabled}
+      disabled={busy}
+      onToggle={() => onSetEnabled(server, !server.enabled)}
+      label={`${server.enabled ? "Turn off" : "Turn on"} ${server.name}`}
+    />
+  );
+
   if (compact) {
     return (
-      <motion.li {...motionProps}>
+      <motion.li {...motionProps} className="flex items-center gap-2 pr-4">
         <button
           type="button"
           onClick={onDetails}
           aria-label={`${server.name} details`}
-          className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors duration-150 hover:bg-[hsl(var(--hover-surface))] focus-ring focus-visible:ring-inset"
+          aria-describedby={metaId}
+          className="flex min-w-0 flex-1 items-center gap-3 py-3.5 pl-4 text-left transition-colors duration-150 hover:bg-[hsl(var(--hover-surface))] focus-ring focus-visible:ring-inset"
         >
           {summary}
           <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
         </button>
+        {toggle}
       </motion.li>
     );
   }
@@ -104,7 +105,7 @@ export function McpServerRow({
           onClick={canExpand ? onToggle : onDetails}
           aria-expanded={canExpand ? expanded : undefined}
           aria-controls={canExpand ? toolsId : undefined}
-          // The name alone: the description and tool count are read as its
+          // The name alone: the status, host and tool count are read as its
           // description, not crammed into the button's name.
           aria-label={server.name}
           aria-describedby={metaId}
@@ -123,7 +124,10 @@ export function McpServerRow({
         >
           Details
         </Button>
-        <McpInstallButton server={server} busy={busy} onInstall={onInstall} onRemove={onRemove} />
+        {connect ? (
+          <McpConnectButton server={server} action={connect} busy={connecting} onConnect={onConnect} />
+        ) : null}
+        {toggle}
       </div>
       {canExpand ? (
         <ExpandPanel

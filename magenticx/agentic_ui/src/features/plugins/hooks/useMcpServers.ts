@@ -1,26 +1,40 @@
 import { useCallback, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { getMcpServers, installMcpServer, removeMcpServer } from "@/shared/lib/api";
+import { deleteMcpServer, getMcpServers, testMcpServer, updateMcpServer } from "@/shared/lib/api";
 import { toast } from "@/shared/hooks/use-toast";
+import { useStepUp } from "@/shared/hooks/useStepUp";
+import { isQuietPopupOutcome } from "@/shared/lib/popupAuth";
 import { toastError } from "@/shared/lib/toast";
-import type { McpServer, McpServersResponse } from "@/shared/lib/types";
-import { withServerInstalled } from "@/features/plugins/lib/mcpServers";
+import type { McpServer, McpServersResponse, McpTestResult } from "@/shared/lib/types";
+import {
+  holdsSecret,
+  withServer,
+  withServerPatch,
+  withoutServer,
+} from "@/features/plugins/lib/mcpServers";
 
-/** The query key of the user's MCP server list (Plugins → MCP servers). */
+/** The query key of the user's MCP servers (Plugins → MCP servers). */
 export const mcpServersKey = (userId: string | null) => ["plugins", "mcp-servers", userId] as const;
 
+/** The query key of the user's `mcp.json` view. */
+export const mcpConfigKey = (userId: string | null) => ["plugins", "mcp-config", userId] as const;
+
+type Flag = "enabled" | "trusted";
+
 /**
- * The MCP servers the platform offers, and Install / Remove for each (plan 39).
+ * The user's MCP servers and the writes on a saved server (plan 46): on/off
+ * and Trusted (optimistic, rolled back with a toast), accept a tool change,
+ * test again, remove (behind the fresh sign-in when it holds a key).
  *
- * The list is one TanStack query per user. An install or a remove is written
- * optimistically — the card flips at once — then replaced by the refreshed list
- * the bridge answers with, or rolled back with a toast if the write fails.
+ * The list is one TanStack query per user. It never holds a secret value:
+ * the bridge sends at most a 4-character hint. Any write that may have changed
+ * what the `mcp.json` view shows invalidates that query too.
  *
- * Two writes can be in flight at once (different servers). The answer to the
- * first is the server's list from *before* the second landed, so the intent of
- * every write still in flight is laid back over each list that arrives; without
- * that, the second card would flip back until its own answer came.
+ * Two flag writes can be in flight at once (different servers or flags). A
+ * reply is the server as it was saved by that write; the intent of every write
+ * still in flight is laid back over it, so a second switch never flips back
+ * until its own reply lands.
  */
 export function useMcpServers(userId: string | null) {
   const queryClient = useQueryClient();
@@ -29,59 +43,161 @@ export function useMcpServers(userId: string | null) {
     queryFn: () => getMcpServers(userId as string),
     enabled: Boolean(userId),
   });
+  const stepUp = useStepUp();
 
-  // Synchronous mirrors: a double click must not send two writes, and a list
+  // Synchronous mirrors: a double click must not send two writes, and a reply
   // arriving mid-flight must see every pending intent, whatever has rendered.
-  const pendingRef = useRef<Map<string, boolean>>(new Map());
+  const pendingRef = useRef<Map<string, Partial<Record<Flag, boolean>>>>(new Map());
   const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(new Set());
+  const busyRef = useRef<Set<string>>(new Set());
+  const syncBusy = useCallback(
+    () => setBusyIds(new Set([...pendingRef.current.keys(), ...busyRef.current])),
+    [],
+  );
 
-  const syncBusy = useCallback(() => setBusyIds(new Set(pendingRef.current.keys())), []);
+  const setList = useCallback(
+    (update: (prev: McpServersResponse) => McpServersResponse) =>
+      queryClient.setQueryData<McpServersResponse>(mcpServersKey(userId), (prev) =>
+        prev ? update(prev) : prev,
+      ),
+    [queryClient, userId],
+  );
 
-  const withPending = useCallback((response: McpServersResponse): McpServersResponse => {
-    let next = response;
-    for (const [serverId, installed] of pendingRef.current) {
-      next = withServerInstalled(next, serverId, installed);
-    }
-    return next;
-  }, []);
+  /** Refetch the list and the JSON view: a write changed what the bridge knows. */
+  const refresh = useCallback(async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: mcpServersKey(userId) }),
+      queryClient.invalidateQueries({ queryKey: mcpConfigKey(userId) }),
+    ]);
+  }, [queryClient, userId]);
 
-  const setInstalled = useCallback(
-    async (server: McpServer, installed: boolean) => {
-      if (!userId || pendingRef.current.has(server.id)) return;
-      const queryKey = mcpServersKey(userId);
-      pendingRef.current.set(server.id, installed);
+  const setFlag = useCallback(
+    async (server: McpServer, flag: Flag, value: boolean) => {
+      if (!userId) return;
+      const pending = pendingRef.current.get(server.id) ?? {};
+      if (flag in pending) return;
+      pendingRef.current.set(server.id, { ...pending, [flag]: value });
       syncBusy();
-      // A refetch landing now would overwrite the optimistic flip with stale data.
-      await queryClient.cancelQueries({ queryKey });
-      queryClient.setQueryData<McpServersResponse>(queryKey, (prev) =>
-        prev ? withServerInstalled(prev, server.id, installed) : prev,
-      );
+      await queryClient.cancelQueries({ queryKey: mcpServersKey(userId) });
+      setList((prev) => withServerPatch(prev, server.id, { [flag]: value }));
       try {
-        const next = installed
-          ? await installMcpServer(userId, server.id)
-          : await removeMcpServer(userId, server.id);
-        pendingRef.current.delete(server.id);
-        queryClient.setQueryData<McpServersResponse>(queryKey, withPending(next));
+        const saved = await updateMcpServer(userId, server.id, { [flag]: value });
+        const rest = { ...(pendingRef.current.get(server.id) ?? {}) };
+        delete rest[flag];
+        if (Object.keys(rest).length) pendingRef.current.set(server.id, rest);
+        else pendingRef.current.delete(server.id);
+        setList((prev) => withServer(prev, { ...saved, ...rest }));
       } catch (error) {
-        pendingRef.current.delete(server.id);
-        // Undo only this server, against whatever the list holds now.
-        queryClient.setQueryData<McpServersResponse>(queryKey, (prev) =>
-          prev ? withServerInstalled(prev, server.id, !installed) : prev,
-        );
-        toastError(
-          toast,
-          installed ? `Could not install ${server.name}` : `Could not remove ${server.name}`,
-          error,
-        );
+        const rest = { ...(pendingRef.current.get(server.id) ?? {}) };
+        delete rest[flag];
+        if (Object.keys(rest).length) pendingRef.current.set(server.id, rest);
+        else pendingRef.current.delete(server.id);
+        // Undo only this flag, against whatever the list holds now.
+        setList((prev) => withServerPatch(prev, server.id, { [flag]: !value }));
+        const what =
+          flag === "enabled"
+            ? `Could not turn ${server.name} ${value ? "on" : "off"}`
+            : `Could not ${value ? "trust" : "stop trusting"} ${server.name}`;
+        toastError(toast, what, error);
       } finally {
         syncBusy();
       }
     },
-    [userId, queryClient, syncBusy, withPending],
+    [userId, queryClient, setList, syncBusy],
   );
 
-  const install = useCallback((server: McpServer) => setInstalled(server, true), [setInstalled]);
-  const remove = useCallback((server: McpServer) => setInstalled(server, false), [setInstalled]);
+  /** Run one non-optimistic write on a server, marking it busy meanwhile. */
+  const withBusy = useCallback(
+    async <T,>(serverId: string, work: () => Promise<T>): Promise<T | undefined> => {
+      if (busyRef.current.has(serverId)) return undefined;
+      busyRef.current.add(serverId);
+      syncBusy();
+      try {
+        return await work();
+      } finally {
+        busyRef.current.delete(serverId);
+        syncBusy();
+      }
+    },
+    [syncBusy],
+  );
+
+  const acceptToolChange = useCallback(
+    async (server: McpServer) => {
+      if (!userId) return;
+      await withBusy(server.id, async () => {
+        try {
+          const saved = await updateMcpServer(userId, server.id, { acceptToolChange: true });
+          setList((prev) => withServer(prev, saved));
+          toast({ title: `${server.name}'s new tools are accepted`, description: "New tools arrive off on every agent." });
+        } catch (error) {
+          toastError(toast, `Could not accept ${server.name}'s tool change`, error);
+        }
+      });
+    },
+    [userId, withBusy, setList],
+  );
+
+  /** Test a saved server again; the list is refetched for its new health and tools. */
+  const test = useCallback(
+    async (server: McpServer): Promise<McpTestResult | null> => {
+      if (!userId) return null;
+      const result = await withBusy(server.id, async () => {
+        try {
+          return await testMcpServer(userId, server.id);
+        } catch (error) {
+          toastError(toast, `Could not test ${server.name}`, error);
+          return null;
+        }
+      });
+      void refresh();
+      return result ?? null;
+    },
+    [userId, withBusy, refresh],
+  );
+
+  /**
+   * Remove a server with its keys and per-agent choices. True once removed;
+   * false when the sign-in was cancelled. Throws on failure so the
+   * confirmation dialog stays open for another try.
+   */
+  const remove = useCallback(
+    async (server: McpServer): Promise<boolean> => {
+      if (!userId) return false;
+      const secretsWindow = query.data?.secretsWindow ?? false;
+      try {
+        await stepUp.run(() => deleteMcpServer(userId, server.id), {
+          required: holdsSecret(server) && !secretsWindow,
+        });
+      } catch (error) {
+        if (isQuietPopupOutcome(error)) return false;
+        toastError(toast, `Could not remove ${server.name}`, error);
+        throw error;
+      }
+      setList((prev) => withoutServer(prev, server));
+      toast({ title: `${server.name} removed` });
+      void refresh();
+      return true;
+    },
+    [userId, query.data?.secretsWindow, stepUp, setList, refresh],
+  );
+
+  const setEnabled = useCallback(
+    (server: McpServer, enabled: boolean) => setFlag(server, "enabled", enabled),
+    [setFlag],
+  );
+  const setTrusted = useCallback(
+    (server: McpServer, trusted: boolean) => setFlag(server, "trusted", trusted),
+    [setFlag],
+  );
+  /** Put a server the bridge just answered with into the list (after an add or an edit). */
+  const upsert = useCallback(
+    (server: McpServer) => {
+      setList((prev) => withServer(prev, server));
+      void refresh();
+    },
+    [setList, refresh],
+  );
   const isBusy = useCallback((serverId: string) => busyIds.has(serverId), [busyIds]);
   const { refetch } = query;
   const retry = useCallback(() => void refetch(), [refetch]);
@@ -93,8 +209,15 @@ export function useMcpServers(userId: string | null) {
     loading: Boolean(userId) && query.isPending,
     error: query.error ? query.error.message || "Could not load the MCP servers." : null,
     retry,
-    install,
+    refresh,
+    setEnabled,
+    setTrusted,
+    acceptToolChange,
+    test,
     remove,
+    upsert,
     isBusy,
+    /** The fresh sign-in a remove started, while it waits (for the notice and its Cancel). */
+    stepUp: { pending: stepUp.pending, cancel: stepUp.cancel },
   };
 }

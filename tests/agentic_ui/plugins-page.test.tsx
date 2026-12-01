@@ -19,9 +19,10 @@ import type { ReactNode } from "react";
  * The Plugins page (plan 39): Skills and MCP servers in one place, the open
  * tab in the URL; your skills listed straight away (source chip, filter, a
  * confirmed Remove); the catalogue and builder as inner pages the header
- * opens; per-user MCP install / remove, optimistic with a rollback; a server
- * row that opens in place and a Details sheet; the calm "can't be reached"
- * notice; an agent's Skills tab and the
+ * opens; the user's own MCP servers (plan 46): status, an on/off switch that
+ * is optimistic with a rollback, a row that opens in place, Details with
+ * Trusted, the tool-change review and a confirmed Remove; an agent's Skills
+ * tab and the
  * Tools tab's "Not in your Plugins" line; and the old Settings tab ids that now
  * open this page.
  */
@@ -29,8 +30,16 @@ import type { ReactNode } from "react";
 const { api, toast, ws } = vi.hoisted(() => ({
   api: {
     getMcpServers: vi.fn(),
-    installMcpServer: vi.fn(),
-    removeMcpServer: vi.fn(),
+    addMcpServer: vi.fn(),
+    updateMcpServer: vi.fn(),
+    deleteMcpServer: vi.fn(),
+    testMcpServer: vi.fn(),
+    testNewMcpServer: vi.fn(),
+    getMcpConfig: vi.fn(),
+    previewMcpConfig: vi.fn(),
+    applyMcpConfig: vi.fn(),
+    startMcpOAuth: vi.fn(),
+    secretsStepUpUrl: vi.fn(),
     getPlatformSkills: vi.fn(),
     getPlatformSkillDetail: vi.fn(),
     searchCatalogue: vi.fn(),
@@ -60,45 +69,9 @@ import { DETAIL_SECTIONS } from "@/features/agents/lib/routes";
 import { useSettingsPanels } from "@/features/settings/hooks/useSettingsPanels";
 import { pluginsTabForSettingsTab, resolveSettingsTab } from "@/features/settings/lib/settingsTabs";
 import { NAV_ITEMS } from "@/features/settings/components/profile_parts/ProfileSidebar";
-import { AgentToolRowSchema, McpServersResponseSchema } from "@/shared/lib/schemas";
-import type { AgentToolRow, McpServersResponse, UserSkill } from "@/shared/lib/types";
-
-const servers = (over: Partial<Record<"tavily" | "arxiv", boolean>> = {}): McpServersResponse => ({
-  available: true,
-  servers: [
-    {
-      id: "tavily",
-      name: "Tavily",
-      description: "Web search and page extraction.",
-      installed: over.tavily ?? true,
-      tools: [
-        {
-          key: "tavily/search",
-          name: "search",
-          description: "Search the web. Returns ten results.",
-          category: "read",
-        },
-        { key: "tavily/extract", name: "extract", description: "Read a page.", category: "read" },
-      ],
-    },
-    {
-      id: "arxiv",
-      name: "arXiv",
-      description: "Search and read papers.",
-      installed: over.arxiv ?? false,
-      tools: [
-        { key: "arxiv/search_papers", name: "search_papers", description: "", category: "read" },
-        { key: "arxiv/download", name: "download", description: "", category: "change" },
-        {
-          key: "arxiv/delete_cache",
-          name: "delete_cache",
-          description: "",
-          category: "destructive",
-        },
-      ],
-    },
-  ],
-});
+import { AgentToolRowSchema, McpServersResponseWireSchema } from "@/shared/lib/schemas";
+import type { AgentToolRow, UserSkill } from "@/shared/lib/types";
+import { mcpList, myTools } from "./fixtures/mcpServers";
 
 const newClient = () =>
   new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -162,8 +135,13 @@ function renderPlugins(path: string, over: Record<string, unknown> = {}) {
   );
 }
 
-const withClient = (ui: ReactNode) =>
-  render(<QueryClientProvider client={newClient()}>{ui}</QueryClientProvider>);
+/** The MCP tab reads the URL (a full-page sign-in's return), so it needs a router too. */
+const withMcp = (ui: ReactNode) =>
+  render(
+    <QueryClientProvider client={newClient()}>
+      <MemoryRouter initialEntries={["/plugins?tab=mcp"]}>{ui}</MemoryRouter>
+    </QueryClientProvider>,
+  );
 
 beforeEach(() => {
   Object.values(api).forEach((fn) => fn.mockReset());
@@ -176,7 +154,7 @@ beforeEach(() => {
     offset: 0,
     remoteEnabled: true,
   });
-  api.getMcpServers.mockResolvedValue(servers());
+  api.getMcpServers.mockResolvedValue(mcpList());
 });
 
 describe("the Plugins page", () => {
@@ -238,14 +216,16 @@ describe("the Plugins page", () => {
     expect(await screen.findByRole("heading", { name: "New skill" })).toBeTruthy();
   });
 
-  it("gives the MCP tab its own action, New MCP server, which says it is coming soon", async () => {
+  it("gives the MCP tab its own action, New MCP server, which opens the add dialog", async () => {
     renderPlugins("/plugins?tab=mcp");
     expect(screen.queryByRole("button", { name: "Browse catalogue" })).toBeNull();
     expect(screen.queryByRole("button", { name: "New skill" })).toBeNull();
     fireEvent.click(screen.getAllByRole("button", { name: "New MCP server" })[0]);
-    expect(await screen.findByRole("dialog", { name: "Coming soon" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "OK" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Coming soon" })).toBeNull());
+    const dialog = await screen.findByRole("dialog", { name: "New MCP server" });
+    expect(within(dialog).queryByText(/coming soon/i)).toBeNull();
+    expect(within(dialog).getByText("Custom server")).toBeTruthy();
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "New MCP server" })).toBeNull());
     expect(screen.getByTestId("where").textContent).toBe("/plugins?tab=mcp");
   });
 
@@ -373,157 +353,204 @@ describe("your skills on the Skills tab", () => {
 describe("MCP servers", () => {
   const rowOf = async (name: string) =>
     (await screen.findByRole("button", { name })).closest("li") as HTMLElement;
-  // The Installed chip stays in the row and fades: "shown" or "hidden".
-  const installedChip = (row: HTMLElement) => within(row).getByText("Installed");
-  const chipState = async (name: string) =>
-    installedChip(await rowOf(name)).getAttribute("data-state");
 
-  it("sums up each server's tools as a count, with nothing about approvals", async () => {
-    withClient(<McpServersTab userId="u1" />);
-    expect(within(await rowOf("arXiv")).getByText("3 tools")).toBeTruthy();
-    const tavily = await rowOf("Tavily");
-    expect(within(tavily).getByText("2 tools")).toBeTruthy();
-    expect(installedChip(tavily)).toHaveAttribute("data-state", "shown");
-    expect(await chipState("arXiv")).toBe("hidden");
-    expect(installedChip(await rowOf("arXiv"))).toHaveAttribute("aria-hidden", "true");
-    expect(screen.queryByText(/destructive|ask first|asks first|read-only/i)).toBeNull();
+  it("lists your servers with a status chip, the host and a tool count", async () => {
+    withMcp(<McpServersTab userId="u1" addOpen={false} onAddOpenChange={vi.fn()} />);
+    const tavilyRow = await rowOf("Tavily");
+    expect(within(tavilyRow).getByText("Built in · 2 tools")).toBeTruthy();
+    expect(within(tavilyRow).getByText("Ready")).toBeTruthy();
+    const mine = await rowOf("My tools");
+    expect(within(mine).getByText("tools.example.com · 2 tools")).toBeTruthy();
+    expect(within(await rowOf("Notion")).getByText("Connect needed")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Connect Notion" })).toBeTruthy();
+    expect(screen.queryByText(/ask first|asks first/i)).toBeNull();
     expect(toolSummary([])).toBe("0 tools");
-    expect(toolSummary([{ key: "a" } as never])).toBe("1 tool");
+    expect(toolSummary([{ name: "a" } as never])).toBe("1 tool");
   });
 
-  it("expands a row in place to list its tools, with no approval labels", async () => {
-    withClient(<McpServersTab userId="u1" />);
-    const toggle = await screen.findByRole("button", { name: "arXiv" });
+  it("expands a row in place to list its tools", async () => {
+    withMcp(<McpServersTab userId="u1" addOpen={false} onAddOpenChange={vi.fn()} />);
+    const toggle = await screen.findByRole("button", { name: "My tools" });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByRole("list", { name: "arXiv tools" })).toBeNull();
-
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
-    const list = screen.getByRole("list", { name: "arXiv tools" });
+    const list = screen.getByRole("list", { name: "My tools tools" });
     expect(toggle.getAttribute("aria-controls")).toBe(list.closest("[id]")?.id);
-    expect(within(list).getByText("search_papers")).toBeTruthy();
-    expect(within(list).getByText("delete_cache")).toBeTruthy();
-    expect(within(list).queryByText(/destructive|asks first|^read$/i)).toBeNull();
-
+    expect(within(list).getByText("delete_all")).toBeTruthy();
     fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await waitFor(() => expect(screen.queryByRole("list", { name: "arXiv tools" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("list", { name: "My tools tools" })).toBeNull());
   });
 
-  it("opens Details in a sheet with the tools and Install, and installs from it", async () => {
-    api.installMcpServer.mockResolvedValue(servers({ arxiv: true }));
-    withClient(<McpServersTab userId="u1" />);
-    fireEvent.click(await screen.findByRole("button", { name: "arXiv details" }));
-    const sheet = await screen.findByRole("dialog", { name: "arXiv" });
-    expect(within(sheet).getByText("Search and read papers.")).toBeTruthy();
-    expect(within(sheet).getByText(/Not installed · 3 tools/)).toBeTruthy();
-    const tools = within(sheet).getByRole("list", { name: "arXiv tools" });
-    expect(within(tools).getAllByRole("listitem")).toHaveLength(3);
-    expect(within(tools).queryByText(/asks first/i)).toBeNull();
-
-    fireEvent.click(within(sheet).getByRole("button", { name: "Install arXiv" }));
-    await waitFor(() => expect(api.installMcpServer).toHaveBeenCalledWith("u1", "arxiv"));
-    // The sheet reads the live list: it shows the install at once.
-    expect(await within(sheet).findByText(/^Installed · 3 tools/)).toBeTruthy();
-    expect(await within(sheet).findByRole("button", { name: "Remove arXiv" })).toBeTruthy();
-
-    fireEvent.click(within(sheet).getByRole("button", { name: "Close" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  });
-
-  it("installs a server through the API and shows it installed", async () => {
-    api.installMcpServer.mockResolvedValue(servers({ arxiv: true }));
-    withClient(<McpServersTab userId="u1" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Install arXiv" }));
-    await waitFor(() => expect(api.installMcpServer).toHaveBeenCalledWith("u1", "arxiv"));
-    expect(await screen.findByRole("button", { name: "Remove arXiv" })).toBeTruthy();
-    expect(await chipState("arXiv")).toBe("shown");
-  });
-
-  it("swaps Install / Remove in place: one button, one width, a spinner while saving", async () => {
-    let land!: (value: McpServersResponse) => void;
-    api.installMcpServer.mockReturnValue(new Promise((resolve) => (land = resolve)));
-    withClient(<McpServersTab userId="u1" />);
-    const button = await screen.findByRole("button", { name: "Install arXiv" });
-    // Both labels and the spinner always share the pill, so its width never
-    // changes; only the shown one is opaque.
-    const layer = (text: string) => within(button).getByText(text);
-    expect(layer("Install").className).toContain("opacity-100");
-    expect(layer("Remove").className).toContain("opacity-0");
-    expect(button.className).toContain("min-w-[5.75rem]");
-    expect(button.className).toContain("bg-primary");
-
-    fireEvent.click(button);
-    // Saving: the same element, named for the write, keeping the Install look
-    // with its label faded out under the spinner.
-    const saving = await screen.findByRole("button", { name: "Installing arXiv" });
-    expect(saving).toBe(button);
-    expect(saving).toBeDisabled();
-    expect(saving).toHaveAttribute("aria-busy", "true");
-    expect(layer("Install").className).toContain("opacity-0");
-    expect(saving.querySelector(".animate-spin")).toBeTruthy();
-    expect(saving.className).toContain("bg-primary");
-
-    await act(async () => land(servers({ arxiv: true })));
-    const done = await screen.findByRole("button", { name: "Remove arXiv" });
-    expect(done).toBe(button);
-    expect(layer("Remove").className).toContain("opacity-100");
-    expect(done.querySelector(".animate-spin")).toBeNull();
-    expect(done.className).not.toContain("bg-primary");
-  });
-
-  it("removes a server, and rolls the row back with a toast when the write fails", async () => {
+  it("turns a server off at once, and rolls it back with a toast when the write fails", async () => {
     let fail!: (error: Error) => void;
-    api.removeMcpServer.mockReturnValue(new Promise((_, reject) => (fail = reject)));
-    withClient(<McpServersTab userId="u1" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Remove Tavily" }));
-    await waitFor(() => expect(api.removeMcpServer).toHaveBeenCalledWith("u1", "tavily"));
-    // Optimistic: the row already reads as not installed while the write runs.
-    await waitFor(async () => expect(await chipState("Tavily")).toBe("hidden"));
-    expect(screen.getByRole("button", { name: "Removing Tavily" })).toBeTruthy();
+    api.updateMcpServer.mockReturnValue(new Promise((_, reject) => (fail = reject)));
+    withMcp(<McpServersTab userId="u1" addOpen={false} onAddOpenChange={vi.fn()} />);
+    const toggle = await screen.findByRole("switch", { name: "Turn off My tools" });
+    expect(toggle).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(toggle);
+    await waitFor(() =>
+      expect(api.updateMcpServer).toHaveBeenCalledWith("u1", "r-my-tools", { enabled: false }),
+    );
+    // Optimistic: off while the write runs, and no second write meanwhile.
+    const off = await screen.findByRole("switch", { name: "Turn on My tools" });
+    expect(off).toHaveAttribute("aria-checked", "false");
+    expect(off).toBeDisabled();
 
-    await act(async () => fail(new Error("gateway down")));
-    expect(await screen.findByRole("button", { name: "Remove Tavily" })).toBeTruthy();
-    expect(await chipState("Tavily")).toBe("shown");
+    await act(async () => fail(new Error("bridge down")));
+    expect(await screen.findByRole("switch", { name: "Turn off My tools" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
     expect(toast).toHaveBeenCalledWith(
-      expect.objectContaining({ title: "Could not remove Tavily", variant: "destructive" }),
+      expect.objectContaining({ title: "Could not turn My tools off", variant: "destructive" }),
     );
   });
 
-  it("says calmly when the servers can't be reached", async () => {
-    api.getMcpServers.mockResolvedValue({ available: false, servers: [] });
-    withClient(<McpServersTab userId="u1" />);
-    expect(await screen.findByText("MCP servers can't be reached right now")).toBeTruthy();
-    expect(screen.queryByText(/couldn't load/i)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /check again/i }));
+  it("keeps the saved switch state from the bridge's answer", async () => {
+    api.updateMcpServer.mockResolvedValue(myTools({ enabled: false }));
+    withMcp(<McpServersTab userId="u1" addOpen={false} onAddOpenChange={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("switch", { name: "Turn off My tools" }));
+    const off = await screen.findByRole("switch", { name: "Turn on My tools" });
+    await waitFor(() => expect(off).not.toBeDisabled());
+    expect(within(await rowOf("My tools")).getByText("Off")).toBeTruthy();
+  });
+
+  it("opens Details with status, address, the saved key described, Trusted and the tools", async () => {
+    api.updateMcpServer.mockResolvedValue(myTools({ trusted: true }));
+    withMcp(<McpServersTab userId="u1" addOpen={false} onAddOpenChange={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "My tools details" }));
+    const sheet = await screen.findByRole("dialog", { name: "My tools" });
+    expect(within(sheet).getByText("tools.example.com")).toBeTruthy();
+    // Outside the fresh-sign-in window the bridge sends no hint: just "Saved".
+    expect(within(sheet).getByText("Saved")).toBeTruthy();
+    const tools = within(sheet).getByRole("list", { name: "My tools tools" });
+    expect(within(tools).getAllByRole("listitem")).toHaveLength(2);
+    expect(within(tools).getByText("Changes things")).toBeTruthy();
+
+    const trusted = within(sheet).getByRole("switch", { name: "Trust My tools" });
+    expect(trusted).toHaveAttribute("aria-checked", "false");
+    fireEvent.click(trusted);
+    await waitFor(() =>
+      expect(api.updateMcpServer).toHaveBeenCalledWith("u1", "r-my-tools", { trusted: true }),
+    );
+    await waitFor(() =>
+      expect(within(sheet).getByRole("switch", { name: "Trust My tools" })).toHaveAttribute(
+        "aria-checked",
+        "true",
+      ),
+    );
+  });
+
+  it("shows the saved key's hint and last use inside the fresh-sign-in window", async () => {
+    api.getMcpServers.mockResolvedValue(
+      mcpList({
+        secretsWindow: true,
+        servers: [
+          myTools({
+            secret: {
+              state: "saved",
+              hint: "abcd",
+              createdAt: null,
+              lastUsedAt: new Date(Date.now() - 2 * 3600_000).toISOString(),
+              usesToday: 3,
+            },
+          }),
+        ],
+      }),
+    );
+    withMcp(<McpServersTab userId="u1" addOpen={false} onAddOpenChange={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "My tools details" }));
+    const sheet = await screen.findByRole("dialog", { name: "My tools" });
+    expect(within(sheet).getByText("Saved · ends in abcd · last used 2 h ago")).toBeTruthy();
+  });
+
+  it("asks to review changed tools, and accepts the change", async () => {
+    api.getMcpServers.mockResolvedValue(
+      mcpList({
+        servers: [
+          myTools({
+            health: "changed",
+            pendingToolChange: { added: ["wipe"], removed: [], changed: ["lookup"] },
+          }),
+        ],
+      }),
+    );
+    api.updateMcpServer.mockResolvedValue(myTools());
+    withMcp(<McpServersTab userId="u1" addOpen={false} onAddOpenChange={vi.fn()} />);
+    expect(within(await rowOf("My tools")).getByText("Tools changed")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "My tools details" }));
+    const banner = await screen.findByRole("region", { name: "Tools changed" });
+    expect(within(banner).getByText("wipe")).toBeTruthy();
+    expect(within(banner).getByText("lookup")).toBeTruthy();
+    fireEvent.click(within(banner).getByRole("button", { name: "Accept" }));
+    await waitFor(() =>
+      expect(api.updateMcpServer).toHaveBeenCalledWith("u1", "r-my-tools", { acceptToolChange: true }),
+    );
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Tools changed" })).toBeNull());
+  });
+
+  it("asks before removing a server, then removes it", async () => {
+    api.getMcpServers.mockResolvedValue(mcpList({ secretsWindow: true }));
+    // The bridge's list no longer has it once the delete lands.
+    api.deleteMcpServer.mockImplementation(async () => {
+      const list = mcpList({ secretsWindow: true });
+      api.getMcpServers.mockResolvedValue({
+        ...list,
+        servers: list.servers.filter((row) => row.id !== "r-my-tools"),
+      });
+    });
+    withMcp(<McpServersTab userId="u1" addOpen={false} onAddOpenChange={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "My tools details" }));
+    const sheet = await screen.findByRole("dialog", { name: "My tools" });
+    fireEvent.click(within(sheet).getByRole("button", { name: "Remove" }));
+    const confirm = await screen.findByRole("dialog", { name: "Remove My tools?" });
+    expect(api.deleteMcpServer).not.toHaveBeenCalled();
+    fireEvent.click(within(confirm).getByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(api.deleteMcpServer).toHaveBeenCalledWith("u1", "r-my-tools"));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "My tools details" })).toBeNull());
+    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "My tools removed" }));
+  });
+
+  it("offers the add dialog from an empty list", async () => {
+    api.getMcpServers.mockResolvedValue(mcpList({ servers: [] }));
+    const onAddOpenChange = vi.fn();
+    withMcp(<McpServersTab userId="u1" addOpen={false} onAddOpenChange={onAddOpenChange} />);
+    expect(await screen.findByText("No MCP servers yet")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Add a server" }));
+    expect(onAddOpenChange).toHaveBeenCalledWith(true);
+  });
+
+  it("says when the list can't load, and tries again", async () => {
+    api.getMcpServers.mockRejectedValue(new Error("boom"));
+    withMcp(<McpServersTab userId="u1" addOpen={false} onAddOpenChange={vi.fn()} />);
+    expect(await screen.findByText("Couldn't load the MCP servers.")).toBeTruthy();
+    expect(screen.queryByText("boom")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /try again/i }));
     await waitFor(() => expect(api.getMcpServers).toHaveBeenCalledTimes(2));
   });
 
-  it("has a plain empty state", async () => {
-    api.getMcpServers.mockResolvedValue({ available: true, servers: [] });
-    withClient(<McpServersTab userId="u1" />);
-    expect(await screen.findByText("No servers here yet. An admin can add them.")).toBeTruthy();
-    expect(screen.queryByRole("button")).toBeNull();
-  });
-
   it("keeps the good rows of a list with a bad one", () => {
-    const parsed = McpServersResponseSchema.parse({
-      available: true,
+    const parsed = McpServersResponseWireSchema.parse({
       servers: [
         {
-          id: "tavily",
+          id: "r-x",
           name: "",
-          installed: true,
-          tools: [{ key: "k", name: "n", category: "weird" }, { name: 1 }],
+          kind: "weird",
+          tools: [{ name: "n", read_only: "no" }, { name: 1 }],
+          secret: { state: "saved", hint: "abcd" },
         },
         { name: "no id" },
       ],
+      catalogue: [{ id: "github", auth_type: "oauth" }, {}],
     });
     expect(parsed.servers).toHaveLength(1);
-    expect(parsed.servers[0].name).toBe("tavily");
+    expect(parsed.servers[0].kind).toBe("remote");
+    // Unknown access reads as the cautious one.
     expect(parsed.servers[0].tools).toEqual([
-      { key: "k", name: "n", description: "", category: "destructive" },
+      { name: "n", description: "", read_only: false, destructive: true },
     ]);
+    expect(parsed.catalogue).toHaveLength(1);
+    expect(parsed.secrets_window).toBe(false);
   });
 });
 

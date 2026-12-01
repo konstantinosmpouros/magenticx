@@ -1,6 +1,22 @@
 /**
  * Shared display + layout constants used across the profile/settings surfaces.
  */
+import type { CodeTokenKind } from "../types/ui";
+
+/**
+ * The theme colour of each code token kind in a read-only code view
+ * (`shared/ui/code-view`): the theme's own tokens, so a code block reads the
+ * same in light and dark (the app's highlight.js stylesheet is a dark one).
+ * Shared by the agent builder's YAML and the Plugins page's `mcp.json`.
+ */
+export const CODE_TOKEN_CLASS: Record<CodeTokenKind, string> = {
+  key: "text-primary",
+  string: "text-[hsl(var(--success))]",
+  scalar: "text-[hsl(var(--warning))]",
+  comment: "italic text-muted-foreground",
+  punct: "text-muted-foreground",
+  text: "text-foreground",
+};
 
 // Profile panel — shared display + layout constants.
 export const NA = "N/A";

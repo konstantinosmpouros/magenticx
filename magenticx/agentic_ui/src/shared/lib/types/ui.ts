@@ -1,6 +1,15 @@
 // ------------------------------------------------------
 // Other Schemas from UI
 // ------------------------------------------------------
+
+/**
+ * One coloured run of text in a read-only code view (`shared/ui/code-view`).
+ * A tokenizer per language (the agent builder's YAML, the Plugins page's
+ * `mcp.json`) turns text into lines of these; the view only paints them.
+ */
+export type CodeTokenKind = "key" | "string" | "scalar" | "comment" | "punct" | "text";
+export type CodeToken = { text: string; kind: CodeTokenKind };
+
 // Thinking state type used in the application
 export type ThinkingState = {
   messageId: string;

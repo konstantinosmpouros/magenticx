@@ -10,7 +10,6 @@ import { PLUGINS_PANEL_ID, PLUGINS_TAB_ITEMS, pluginsTabId } from "@/features/pl
 import { PluginsTabs } from "./plugins_parts/PluginsTabs";
 import SkillsTab from "./SkillsTab";
 import McpServersTab from "./McpServersTab";
-import { NewMcpServerDialog } from "./mcp_parts/NewMcpServerDialog";
 
 /**
  * The Plugins page (`/plugins`, plan 39): your library of what agents can use,
@@ -22,7 +21,8 @@ import { NewMcpServerDialog } from "./mcp_parts/NewMcpServerDialog";
  * Skills: Browse catalogue and New skill, which open the tab's inner pages (on
  * a phone, New skill alone, as a `+`; Browse sits by the skills heading); they
  * step aside while an inner page is open, since that page names itself and has
- * its own way back. MCP servers: New MCP server, which says it is coming soon.
+ * its own way back. MCP servers: New MCP server, which opens the add dialog
+ * (plan 46) that the MCP tab owns.
  * The body scrolls beneath the header.
  */
 export default function PluginsPage({
@@ -45,7 +45,7 @@ export default function PluginsPage({
     animate: { opacity: 1, y: 0, transition: { duration: 0.2, ease: "easeOut" as const } },
     exit: { opacity: 0, transition: { duration: 0.12, ease: "easeIn" as const } },
   };
-  const [mcpSoonOpen, setMcpSoonOpen] = useState(false);
+  const [mcpAddOpen, setMcpAddOpen] = useState(false);
 
   useEffect(() => {
     const previous = document.title;
@@ -78,7 +78,7 @@ export default function PluginsPage({
             <motion.div key="mcp-actions" {...actionsMotion} className="flex flex-shrink-0 items-center gap-2">
               <Button
                 type="button"
-                onClick={() => setMcpSoonOpen(true)}
+                onClick={() => setMcpAddOpen(true)}
                 className="hidden h-9 gap-1.5 rounded-full px-4 text-[13.5px] font-semibold transition-[background-color,transform] active:scale-[0.97] sm:inline-flex"
               >
                 <Plus aria-hidden />
@@ -88,7 +88,7 @@ export default function PluginsPage({
                 type="button"
                 size="icon"
                 aria-label="New MCP server"
-                onClick={() => setMcpSoonOpen(true)}
+                onClick={() => setMcpAddOpen(true)}
                 className="h-11 w-11 rounded-xl transition-[background-color,transform] active:scale-[0.94] sm:hidden"
               >
                 <Plus aria-hidden />
@@ -149,13 +149,18 @@ export default function PluginsPage({
                 exit={{ opacity: 0, transition: { duration: 0.12, ease: "easeIn" } }}
               >
                 {tab === "skills" ? <SkillsTab {...skills} /> : null}
-                {tab === "mcp" ? <McpServersTab userId={userId} /> : null}
+                {tab === "mcp" ? (
+                  <McpServersTab
+                    userId={userId}
+                    addOpen={mcpAddOpen}
+                    onAddOpenChange={setMcpAddOpen}
+                  />
+                ) : null}
               </motion.div>
             </AnimatePresence>
           </div>
         </div>
       </ScrollArea>
-      <NewMcpServerDialog open={mcpSoonOpen} onOpenChange={setMcpSoonOpen} />
     </div>
   );
 }

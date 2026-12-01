@@ -622,52 +622,166 @@ export type AgentToolRow = z.infer<typeof AgentToolRowSchema>;
 export type AgentToolsResponse = z.infer<typeof AgentToolsResponseSchema>;
 
 // ---------------------------------------------------------------------------
-// Plugins → MCP servers (plan 39) — GET/PUT/DELETE /v1/plugins/{user}/mcp-servers
-// The servers the platform offers, each with your installed flag and its tools.
-// A malformed server or tool is dropped, never the whole list.
+// Plugins → MCP servers (plan 46) — /v1/plugins/{user}/mcp-servers[...]
+// The user's own servers (catalogue picks and custom remote URLs), the
+// catalogue to add from, a connection test, the universal `mcp.json` view and
+// its review. Wire shapes only (snake_case, every field defaulted): the
+// camelCase app types live in types/plugins.ts and the mapping in
+// api/plugins.ts. A malformed server, tool or entry is dropped, never the
+// whole list. No response ever carries a secret value: a saved key is at most
+// a 4-character hint, and only inside the fresh-sign-in window.
 // ---------------------------------------------------------------------------
-/** The rows of `value` that parse as `item`; anything that is not a list is empty. */
+/**
+ * The rows of `value` that parse as `item`; anything that is not a list —
+ * a missing key included — is empty. (`z.unknown().transform` would fail a
+ * missing key in Zod 4: the `.catch([])` is what lets it default.)
+ */
 const keepParsed = <T extends z.ZodTypeAny>(item: T) =>
   z
-    .unknown()
-    .transform((value) =>
-      Array.isArray(value)
-        ? value.flatMap((row) => {
-            const parsed = item.safeParse(row);
-            return parsed.success ? [parsed.data as z.output<T>] : [];
-          })
-        : [],
+    .array(z.unknown())
+    .catch([])
+    .transform((rows) =>
+      rows.flatMap((row) => {
+        const parsed = item.safeParse(row);
+        return parsed.success ? [parsed.data as z.output<T>] : [];
+      }),
     );
 
-export const McpServerToolSchema = z.object({
-  key: z.string().min(1),
+const nullableString = z.string().nullable().catch(null);
+const stringList = keepParsed(z.string());
+
+export const McpTransportWireSchema = z.enum(["streamable_http", "sse"]).nullable().catch(null);
+
+export const McpToolWireSchema = z.object({
   name: z.string().min(1),
   description: z.string().catch(""),
-  // read | change | destructive from the server's hints; unknown → destructive,
-  // the cautious answer (ToolCategorySchema's own fallback).
-  category: ToolCategorySchema,
+  read_only: z.boolean().catch(false),
+  // Unknown → destructive: the cautious reading of a tool's access.
+  destructive: z.boolean().catch(true),
 });
-export type McpServerTool = z.infer<typeof McpServerToolSchema>;
+export type McpToolWire = z.output<typeof McpToolWireSchema>;
 
-export const McpServerSchema = z
-  .object({
-    id: z.string().min(1),
-    name: z.string().catch(""),
-    description: z.string().catch(""),
-    installed: z.boolean().catch(false),
-    tools: keepParsed(McpServerToolSchema),
-  })
-  // A server with no display name still needs a heading: its id.
-  .transform((server) => ({ ...server, name: server.name.trim() || server.id }));
-export type McpServer = z.infer<typeof McpServerSchema>;
-
-export const McpServersResponseSchema = z.object({
-  // False when the agents service / gateway could not be reached: the list is
-  // then what the bridge knows (possibly empty), and the page says so calmly.
-  available: z.boolean().catch(false),
-  servers: keepParsed(McpServerSchema),
+export const McpServerWireSchema = z.object({
+  id: z.string().min(1),
+  kind: z.enum(["builtin", "catalogue", "remote"]).catch("remote"),
+  catalogue_id: nullableString,
+  name: z.string().catch(""),
+  url: nullableString,
+  transport: McpTransportWireSchema,
+  auth_type: z.enum(["none", "token", "header", "oauth"]).catch("none"),
+  auth_header: nullableString,
+  enabled: z.boolean().catch(false),
+  trusted: z.boolean().catch(false),
+  // Unknown health is "not runnable" on the bridge; the page shows it as unchecked.
+  health: z
+    .enum(["unknown", "ok", "auth_required", "unreachable", "blocked", "changed"])
+    .catch("unknown"),
+  last_checked_at: nullableString,
+  last_error_code: nullableString,
+  tools: keepParsed(McpToolWireSchema),
+  secret: z
+    .object({
+      state: z.enum(["saved", "missing"]).catch("missing"),
+      hint: nullableString,
+      created_at: nullableString,
+      last_used_at: nullableString,
+      uses_today: z.number().nullable().catch(null),
+    })
+    .nullable()
+    .catch(null),
+  oauth: z
+    .object({
+      state: z.enum(["connected", "connect_needed", "reconnect_needed"]).catch("connect_needed"),
+    })
+    .nullable()
+    .catch(null),
+  pending_tool_change: z
+    .object({ added: stringList, removed: stringList, changed: stringList })
+    .nullable()
+    .catch(null),
 });
-export type McpServersResponse = z.infer<typeof McpServersResponseSchema>;
+export type McpServerWire = z.output<typeof McpServerWireSchema>;
+
+export const McpCatalogueEntryWireSchema = z.object({
+  id: z.string().min(1),
+  kind: z.enum(["builtin", "vendor_remote"]).catch("vendor_remote"),
+  name: z.string().catch(""),
+  description: z.string().catch(""),
+  logo: nullableString,
+  url: nullableString,
+  auth_type: z.enum(["none", "token", "oauth"]).catch("none"),
+  tools_hint: stringList,
+  added: z.boolean().catch(false),
+});
+export type McpCatalogueEntryWire = z.output<typeof McpCatalogueEntryWireSchema>;
+
+export const McpServersResponseWireSchema = z.object({
+  servers: keepParsed(McpServerWireSchema),
+  catalogue: keepParsed(McpCatalogueEntryWireSchema),
+  // Whether the fresh-sign-in window is open (hints and dates are sent only then).
+  secrets_window: z.boolean().catch(false),
+});
+export type McpServersResponseWire = z.output<typeof McpServersResponseWireSchema>;
+
+export const MCP_TEST_ERROR_CODES = [
+  "unreachable",
+  "address_not_allowed",
+  "sign_in_failed",
+  "oauth_required",
+  "not_mcp",
+  "too_many_tools",
+  "bad_tool_names",
+  "timeout",
+] as const;
+
+export const McpTestResultWireSchema = z.object({
+  ok: z.boolean().catch(false),
+  // An unknown code reads as "unreachable": a failure the page can still word.
+  error_code: z.enum(MCP_TEST_ERROR_CODES).nullable().catch("unreachable"),
+  transport: McpTransportWireSchema,
+  tools: keepParsed(McpToolWireSchema),
+});
+export type McpTestResultWire = z.output<typeof McpTestResultWireSchema>;
+
+export const McpConfigViewWireSchema = z.object({
+  json: z.string(),
+  variables: keepParsed(
+    z.object({
+      name: z.string().min(1),
+      server_id: z.string().catch(""),
+      state: z.enum(["saved", "missing"]).catch("missing"),
+      hint: nullableString,
+      last_used_at: nullableString,
+    }),
+  ),
+});
+export type McpConfigViewWire = z.output<typeof McpConfigViewWireSchema>;
+
+export const McpConfigPreviewWireSchema = z.object({
+  changes: keepParsed(
+    z.object({
+      server: z.string().min(1),
+      action: z.enum(["add", "change", "remove"]),
+      notes: stringList,
+    }),
+  ),
+  errors: keepParsed(
+    z.object({
+      line: z.number().int().nullable().catch(null),
+      message: z.string().min(1),
+    }),
+  ),
+  needs_variables: stringList,
+  needs_step_up: z.boolean().catch(false),
+});
+export type McpConfigPreviewWire = z.output<typeof McpConfigPreviewWireSchema>;
+
+export const McpOAuthStartWireSchema = z.object({
+  // Only an https URL may become a popup's location: a `javascript:` value from
+  // a compromised response must never be navigated to.
+  authorize_url: z.string().regex(/^https:\/\/[^\s]+$/),
+});
+export type McpOAuthStartWire = z.output<typeof McpOAuthStartWireSchema>;
 
 // ---------------------------------------------------------------------------
 // An agent's model and its reasoning-effort levels (the composer's effort

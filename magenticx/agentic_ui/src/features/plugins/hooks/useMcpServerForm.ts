@@ -1,0 +1,291 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import { addMcpServer, testNewMcpServer, updateMcpServer } from "@/shared/lib/api";
+import { toast } from "@/shared/hooks/use-toast";
+import { useStepUp } from "@/shared/hooks/useStepUp";
+import { isQuietPopupOutcome } from "@/shared/lib/popupAuth";
+import { toastError } from "@/shared/lib/toast";
+import type {
+  McpAddServerBody,
+  McpCustomHeader,
+  McpFormTest,
+  McpSecretAction,
+  McpServer,
+  McpUpdateServerBody,
+} from "@/shared/lib/types";
+import { looksLikeHttpsUrl } from "@/features/plugins/lib/mcpServers";
+
+const NAME_MAX = 80;
+
+/**
+ * The custom-server form (plan 46 §4.4.1): the Claude API's MCP connector
+ * fields — Name, URL, Authorization token — and, under Advanced, one custom
+ * header. Used to add a server and to edit one.
+ *
+ * Secrets: the token and the header value are write-only. They live only in
+ * this hook's state while the user types, are copied into the one request
+ * that sends them, and are cleared the moment Save (or Connect) is pressed —
+ * whatever the answer — and with the form when it unmounts. They never enter
+ * a query cache, a log, the URL or storage.
+ *
+ * A test answer of `oauth_required` turns Save into Connect: the server signs
+ * users in with OAuth, so the dialog adds it and starts the connection.
+ */
+export function useMcpServerForm({
+  userId,
+  server,
+  secretsWindow,
+  onSaved,
+  onConnect,
+}: {
+  userId: string | null;
+  /** The server being edited; null to add a custom one. */
+  server: McpServer | null;
+  /** The fresh-sign-in window is open (a secret write then needs no sign-in first). */
+  secretsWindow: boolean;
+  onSaved: (server: McpServer) => void;
+  /** Add the server and connect it with OAuth (opens the popup inside this click). */
+  onConnect: (add: () => Promise<McpServer>) => void;
+}) {
+  const editing = server !== null;
+  const [name, setNameState] = useState(server?.name ?? "");
+  const [url, setUrlState] = useState(server?.url ?? "");
+  const [token, setTokenState] = useState("");
+  const [tokenAction, setTokenAction] = useState<McpSecretAction>(
+    editing && server?.authType === "token" && server.secret?.state === "saved" ? "keep" : "replace",
+  );
+  const [headerName, setHeaderNameState] = useState(server?.authHeader ?? "");
+  const [headerValue, setHeaderValueState] = useState("");
+  const [headerAction, setHeaderAction] = useState<McpSecretAction>(
+    editing && server?.authType === "header" && server.secret?.state === "saved" ? "keep" : "replace",
+  );
+  const [advancedOpen, setAdvancedOpen] = useState(server?.authType === "header");
+  const [test, setTest] = useState<McpFormTest>({ status: "idle" });
+  const [saving, setSaving] = useState(false);
+  const stepUp = useStepUp();
+  // A test is about the fields it ran with; a later answer for older fields is dropped.
+  const testRun = useRef(0);
+
+  // A changed field makes the last test stale.
+  const staleTest = useCallback(() => {
+    testRun.current += 1;
+    setTest({ status: "idle" });
+  }, []);
+  const setName = useCallback((value: string) => setNameState(value), []);
+  const setUrl = useCallback(
+    (value: string) => {
+      setUrlState(value);
+      staleTest();
+    },
+    [staleTest],
+  );
+  const setToken = useCallback(
+    (value: string) => {
+      setTokenState(value);
+      staleTest();
+    },
+    [staleTest],
+  );
+  const setHeaderName = useCallback(
+    (value: string) => {
+      setHeaderNameState(value);
+      staleTest();
+    },
+    [staleTest],
+  );
+  const setHeaderValue = useCallback(
+    (value: string) => {
+      setHeaderValueState(value);
+      staleTest();
+    },
+    [staleTest],
+  );
+
+  // Belt and braces: the values go with the state on unmount, and a pending
+  // test answer for a closed form is dropped.
+  useEffect(
+    () => () => {
+      testRun.current += 1;
+    },
+    [],
+  );
+
+  const clearSecrets = useCallback(() => {
+    setTokenState("");
+    setHeaderValueState("");
+  }, []);
+
+  const trimmedName = name.trim();
+  const trimmedUrl = url.trim();
+  const nameError =
+    trimmedName.length > NAME_MAX ? `Keep the name to ${NAME_MAX} characters.` : null;
+  const urlHint =
+    trimmedUrl && !looksLikeHttpsUrl(trimmedUrl)
+      ? "Use the server's https:// address, e.g. https://tools.example.com/mcp."
+      : null;
+  const headerError =
+    headerAction === "replace" && headerValue && !headerName.trim()
+      ? "Name the header the key goes in, e.g. X-Api-Key."
+      : null;
+
+  // The URL is the server's identity for a custom server; a catalogue
+  // server's URL is the vendor's and is not edited here.
+  const needsUrl = !editing || server?.kind === "remote";
+  const ready =
+    Boolean(trimmedName && (!needsUrl || trimmedUrl)) &&
+    !nameError &&
+    !headerError &&
+    !saving &&
+    test.status !== "running";
+  // Only a new server turns Save into Connect; a saved one connects from its row and Details.
+  const connectMode = !editing && test.status === "done" && test.result.errorCode === "oauth_required";
+
+  /** Test the server as the form describes it (before it is saved). */
+  const runTest = useCallback(() => {
+    if (!userId || !trimmedUrl) return;
+    const run = ++testRun.current;
+    const body: Extract<McpAddServerBody, { url: string }> = {
+      name: trimmedName || "server",
+      url: trimmedUrl,
+      ...(tokenAction === "replace" && token ? { authorizationToken: token } : {}),
+      ...(headerAction === "replace" && headerName.trim() && headerValue
+        ? { customHeader: { name: headerName.trim(), value: headerValue } }
+        : {}),
+    };
+    setTest({ status: "running" });
+    stepUp
+      .run(() => testNewMcpServer(userId, body))
+      .then((result) => {
+        if (run === testRun.current) setTest({ status: "done", result });
+      })
+      .catch((error: unknown) => {
+        if (run !== testRun.current) return;
+        if (isQuietPopupOutcome(error)) {
+          setTest({ status: "idle" });
+          return;
+        }
+        setTest({
+          status: "failed",
+          message: error instanceof Error ? error.message : "The test could not run.",
+        });
+      });
+  }, [userId, trimmedName, trimmedUrl, token, tokenAction, headerName, headerValue, headerAction, stepUp]);
+
+  /** Save (or, in connect mode, add then connect). Clears the secret fields at once. */
+  const submit = useCallback(() => {
+    if (!userId || !ready) return;
+    // The values leave the form here: into this request's closure only.
+    const tokenValue = tokenAction === "replace" && token ? token : undefined;
+    const header: McpCustomHeader | undefined =
+      headerAction === "replace" && headerName.trim() && headerValue
+        ? { name: headerName.trim(), value: headerValue }
+        : undefined;
+    clearSecrets();
+
+    if (!server) {
+      const body: McpAddServerBody = {
+        name: trimmedName,
+        url: trimmedUrl,
+        ...(tokenValue ? { authorizationToken: tokenValue } : {}),
+        ...(header ? { customHeader: header } : {}),
+      };
+      const carriesSecret = Boolean(tokenValue || header);
+      if (connectMode && !carriesSecret) {
+        onConnect(() => addMcpServer(userId, body));
+        return;
+      }
+      setSaving(true);
+      stepUp
+        .run(() => addMcpServer(userId, body), { required: carriesSecret && !secretsWindow })
+        .then((saved) => {
+          toast({
+            title: `${saved.name} added`,
+            description: "Its tools are off on every agent: switch them on in an agent's Tools tab.",
+          });
+          onSaved(saved);
+        })
+        .catch((error: unknown) => {
+          if (!isQuietPopupOutcome(error)) toastError(toast, `Could not add ${trimmedName}`, error);
+        })
+        .finally(() => setSaving(false));
+      return;
+    }
+
+    const patch: McpUpdateServerBody = {};
+    if (trimmedName !== server.name) patch.name = trimmedName;
+    if (server.kind === "remote" && trimmedUrl !== (server.url ?? "")) patch.url = trimmedUrl;
+    if (tokenValue) patch.authorizationToken = tokenValue;
+    else if (tokenAction === "clear") patch.authorizationToken = null;
+    if (header) patch.customHeader = header;
+    else if (headerAction === "clear") patch.customHeader = null;
+    if (Object.keys(patch).length === 0) {
+      onSaved(server);
+      return;
+    }
+    const changesSecret = "authorizationToken" in patch || "customHeader" in patch;
+    setSaving(true);
+    stepUp
+      .run(() => updateMcpServer(userId, server.id, patch), {
+        required: changesSecret && !secretsWindow,
+      })
+      .then((saved) => {
+        toast({ title: `${saved.name} saved` });
+        onSaved(saved);
+      })
+      .catch((error: unknown) => {
+        if (!isQuietPopupOutcome(error)) toastError(toast, `Could not save ${server.name}`, error);
+      })
+      .finally(() => setSaving(false));
+  }, [
+    userId,
+    ready,
+    server,
+    trimmedName,
+    trimmedUrl,
+    token,
+    tokenAction,
+    headerName,
+    headerValue,
+    headerAction,
+    connectMode,
+    secretsWindow,
+    stepUp,
+    onSaved,
+    onConnect,
+    clearSecrets,
+  ]);
+
+  return {
+    editing,
+    fields: { name, url, token, headerName, headerValue },
+    setName,
+    setUrl,
+    setToken,
+    setHeaderName,
+    setHeaderValue,
+    tokenAction,
+    setTokenAction: (action: McpSecretAction) => {
+      setTokenAction(action);
+      if (action !== "replace") setTokenState("");
+      staleTest();
+    },
+    headerAction,
+    setHeaderAction: (action: McpSecretAction) => {
+      setHeaderAction(action);
+      if (action !== "replace") setHeaderValueState("");
+      staleTest();
+    },
+    advancedOpen,
+    setAdvancedOpen,
+    errors: { name: nameError, header: headerError },
+    urlHint,
+    test,
+    runTest,
+    canTest: Boolean(trimmedUrl) && test.status !== "running" && !saving,
+    ready,
+    saving,
+    connectMode,
+    submit,
+    stepUp: { pending: stepUp.pending, cancel: stepUp.cancel },
+  };
+}

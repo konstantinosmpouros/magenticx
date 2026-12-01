@@ -5,11 +5,11 @@
  * A line tokenizer rather than highlight.js, so the colours are the theme's own
  * tokens in every theme, light or dark (the app's highlight.js stylesheet is a
  * dark one), and nothing else loads. It only colours; it never parses — what
- * it gets wrong is a colour, never the text.
+ * it gets wrong is a colour, never the text. The colours are
+ * `CODE_TOKEN_CLASS`, shared with the Plugins page's `mcp.json` view.
  */
 
-export type YamlTokenKind = "key" | "string" | "scalar" | "comment" | "punct" | "text";
-export type YamlToken = { text: string; kind: YamlTokenKind };
+import type { CodeToken as YamlToken, CodeTokenKind as YamlTokenKind } from "@/shared/lib/types";
 
 const SCALAR = /^(true|false|null|~|yes|no|-?\d+(\.\d+)?)$/i;
 
@@ -89,12 +89,3 @@ export function tokenizeYaml(text: string): YamlToken[][] {
   }
   return out;
 }
-
-export const YAML_TOKEN_CLASS: Record<YamlTokenKind, string> = {
-  key: "text-primary",
-  string: "text-[hsl(var(--success))]",
-  scalar: "text-[hsl(var(--warning))]",
-  comment: "italic text-muted-foreground",
-  punct: "text-muted-foreground",
-  text: "text-foreground",
-};

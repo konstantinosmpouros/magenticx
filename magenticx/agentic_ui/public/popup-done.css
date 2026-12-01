@@ -1,0 +1,20 @@
+/* The two pages that end a sign-in popup (step-up-done.html, mcp-oauth-done.html).
+   They show one line for the moment before the window closes itself. Plain
+   system colours so they read in light and dark without the app's stylesheet. */
+:root {
+  color-scheme: light dark;
+}
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  background: Canvas;
+  color: CanvasText;
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+main {
+  max-width: 22rem;
+  padding: 1.5rem;
+  text-align: center;
+}

@@ -3,10 +3,10 @@ import { ArrowLeft, Download, FileUp, Loader2, RotateCw } from "lucide-react";
 
 import { renderMyAgentYaml } from "@/shared/lib/api";
 import type { AgentModelOption, BuiltinToolInfo, CustomAgentWritePayload } from "@/shared/lib/types";
+import { CopyButton } from "@/shared/ui/copy-button";
 import { SidePanel } from "./SidePanel";
 import { YamlCode } from "./YamlCode";
 import { YamlHelp, YamlHelpButton } from "./YamlHelp";
-import { CopyButton } from "./CopyButton";
 import { SMALL_BUTTON } from "./inspector/fields";
 
 const RENDER_DELAY_MS = 400;
@@ -110,7 +110,7 @@ export function YamlPanel({
       ) : (
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            <CopyButton text={yaml ?? ""} disabled={!yaml} />
+            <CopyButton text={yaml ?? ""} disabled={!yaml} className={SMALL_BUTTON} />
             {onDownloadZip ? (
               <button
                 type="button"

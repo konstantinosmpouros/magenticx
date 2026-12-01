@@ -1,10 +1,12 @@
 import { cn, summarizeDescription } from "@/shared/lib/utils";
 import type { McpServerTool } from "@/shared/lib/types";
+import { toolAccess } from "@/features/plugins/lib/mcpServers";
 
 /**
- * A server's tools: the monospace name and what the tool does. Nothing about
- * approvals: whether a tool asks first is set per agent (its Tools tab) and
- * per chat (the approval mode), not in the library.
+ * A server's tools: the monospace name and what the tool does, and in the
+ * Details sheet its access as the server declares it (Read-only / Changes
+ * things). Nothing about approvals: whether a tool asks first is set per
+ * agent (its Tools tab) and per chat (the approval mode), not in the library.
  *
  * Two layouts of one list. `inline` (a server row opened in place) is one
  * plain line per tool — name, then the first sentence of its description — set
@@ -45,7 +47,7 @@ export function McpToolList({
         const text = summarizeDescription(tool.description).summary;
         return (
           <li
-            key={tool.key}
+            key={tool.name}
             className={cn(
               "text-[13px]",
               layout === "inline"
@@ -67,8 +69,11 @@ export function McpToolList({
               </>
             ) : (
               <>
-                <span className="block font-mono text-[12.5px] font-semibold text-foreground [overflow-wrap:anywhere]">
-                  {tool.name}
+                <span className="flex items-baseline gap-2">
+                  <span className="min-w-0 flex-1 font-mono text-[12.5px] font-semibold text-foreground [overflow-wrap:anywhere]">
+                    {tool.name}
+                  </span>
+                  <span className="shrink-0 text-[11.5px] text-muted-foreground">{toolAccess(tool)}</span>
                 </span>
                 {text ? (
                   <p

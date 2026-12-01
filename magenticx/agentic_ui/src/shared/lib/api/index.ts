@@ -21,6 +21,7 @@ export {
   logoutAccount,
   logoutAllAccounts,
   beginEntraLogin,
+  secretsStepUpUrl,
 } from "./auth";
 
 export {
@@ -70,7 +71,18 @@ export {
   removeSkillFromPool,
 } from "./skills";
 
-export { getMcpServers, installMcpServer, removeMcpServer } from "./plugins";
+export {
+  getMcpServers,
+  addMcpServer,
+  updateMcpServer,
+  deleteMcpServer,
+  testNewMcpServer,
+  testMcpServer,
+  getMcpConfig,
+  previewMcpConfig,
+  applyMcpConfig,
+  startMcpOAuth,
+} from "./plugins";
 
 export { listAgentMemories, getAgentMemory, deleteAgentMemory } from "./memories";
 

@@ -184,3 +184,14 @@ export function beginEntraLogin(options: { park?: boolean } = {}): void {
   const query = options.park ? "?park=true" : "";
   window.location.href = `${AUTH_BASE_PATH}/oidc/login${query}`;
 }
+
+/**
+ * Where the fresh Microsoft sign-in for secrets starts (plan 46 "step-up"):
+ * the same re-auth route as account deletion, with the `secrets` purpose, so a
+ * success opens the 10-minute window in which this session may write a saved
+ * key. `popup` asks the bridge to finish on a page that tells the opener and
+ * closes; without it the bridge lands back on `/plugins?tab=mcp&reauth=done`.
+ * A URL, not a fetch: the browser has to follow the redirects to Microsoft.
+ */
+export const secretsStepUpUrl = (popup: boolean): string =>
+  `${AUTH_BASE_PATH}/oidc/login?reauth=true&purpose=secrets${popup ? "&popup=1" : ""}`;

@@ -1,9 +1,181 @@
 // ------------------------------------------------------
-// Plugins (plan 39)
+// Plugins (plans 39 and 46)
 // ------------------------------------------------------
-// The MCP server shapes are inferred from their Zod schemas (see `../schemas`)
-// so the contract and the type cannot drift.
-export type { McpServer, McpServerTool, McpServersResponse } from "../schemas";
+// The MCP shapes the app works with, in camelCase. The wire contracts are the
+// Zod schemas in `../schemas` (snake_case); `api/plugins.ts` maps one onto the
+// other. No type here ever holds a secret value: a saved key is at most a
+// 4-character hint. The values a user types live only in a form's state and
+// in the body of the one request that sends them.
+import type { MCP_TEST_ERROR_CODES } from "../schemas";
+
+/** Where a server came from: built in (platform-paid), a catalogue vendor, or the user's own URL. */
+export type McpServerKind = "builtin" | "catalogue" | "remote";
+
+/** How a server signs in, as the bridge derived it from what the user gave. */
+export type McpAuthType = "none" | "token" | "header" | "oauth";
+
+export type McpTransport = "streamable_http" | "sse";
+
+/** The bridge's last word on a server: tested fine, needs a sign-in, out of reach, refused, or its tools changed. */
+export type McpHealth = "unknown" | "ok" | "auth_required" | "unreachable" | "blocked" | "changed";
+
+export type McpOAuthState = "connected" | "connect_needed" | "reconnect_needed";
+
+/** One tool a server serves, with its access as the server declares it. */
+export type McpServerTool = {
+  name: string;
+  description: string;
+  readOnly: boolean;
+  destructive: boolean;
+};
+
+/**
+ * A server's saved key (token or custom header value). Never the value: a
+ * hint ("ends in abcd"), dates and today's uses, and those only while the
+ * fresh-sign-in window is open.
+ */
+export type McpSecretInfo = {
+  state: "saved" | "missing";
+  hint: string | null;
+  createdAt: string | null;
+  lastUsedAt: string | null;
+  usesToday: number | null;
+};
+
+/** What changed in a server's tools since the user last approved them (the rug-pull check). */
+export type McpToolChange = { added: string[]; removed: string[]; changed: string[] };
+
+/** One of the user's MCP servers. */
+export type McpServer = {
+  id: string;
+  kind: McpServerKind;
+  catalogueId: string | null;
+  name: string;
+  url: string | null;
+  transport: McpTransport | null;
+  authType: McpAuthType;
+  /** The custom header's name (`X-Api-Key`), when the key goes in one. */
+  authHeader: string | null;
+  enabled: boolean;
+  trusted: boolean;
+  health: McpHealth;
+  lastCheckedAt: string | null;
+  lastErrorCode: string | null;
+  tools: McpServerTool[];
+  secret: McpSecretInfo | null;
+  oauth: { state: McpOAuthState } | null;
+  pendingToolChange: McpToolChange | null;
+};
+
+/** A server the catalogue offers: built in, or a vendor's official remote server. */
+export type McpCatalogueEntry = {
+  id: string;
+  kind: "builtin" | "vendor_remote";
+  name: string;
+  description: string;
+  /** A same-origin logo path, or null (the MCP mark stands in). */
+  logo: string | null;
+  url: string | null;
+  authType: "none" | "token" | "oauth";
+  toolsHint: string[];
+  /** The user already has it. */
+  added: boolean;
+};
+
+export type McpServersResponse = {
+  servers: McpServer[];
+  catalogue: McpCatalogueEntry[];
+  /** The fresh-sign-in window is open: hints and dates are shown, secrets can be written. */
+  secretsWindow: boolean;
+};
+
+/** A custom server's own key header (for servers that do not take a Bearer token). */
+export type McpCustomHeader = { name: string; value: string };
+
+/**
+ * Add a server: a catalogue pick (its key, if it takes one, is saved after
+ * with an update), or a custom server with the Claude API's fields.
+ */
+export type McpAddServerBody =
+  | { catalogueId: string }
+  | {
+      name: string;
+      url: string;
+      authorizationToken?: string;
+      customHeader?: McpCustomHeader;
+    };
+
+/** Change a server. A secret field left out is kept; `null` clears it. */
+export type McpUpdateServerBody = {
+  name?: string;
+  url?: string;
+  authorizationToken?: string | null;
+  customHeader?: McpCustomHeader | null;
+  enabled?: boolean;
+  trusted?: boolean;
+  acceptToolChange?: true;
+};
+
+/** Why a connection test failed (the bridge's typed reasons; the page words each one). */
+export type McpTestErrorCode = (typeof MCP_TEST_ERROR_CODES)[number];
+
+/** A connection test's answer: the tools found, or why it failed. */
+export type McpTestResult = {
+  ok: boolean;
+  errorCode: McpTestErrorCode | null;
+  transport: McpTransport | null;
+  tools: McpServerTool[];
+};
+
+/** One `${VARIABLE}` of the `mcp.json` view and whether its value is saved. */
+export type McpConfigVariable = {
+  name: string;
+  serverId: string;
+  state: "saved" | "missing";
+  hint: string | null;
+  lastUsedAt: string | null;
+};
+
+/** The user's servers as the universal `mcp.json` (keys as `${VARIABLE}`, never values). */
+export type McpConfigView = { json: string; variables: McpConfigVariable[] };
+
+export type McpConfigChange = {
+  server: string;
+  action: "add" | "change" | "remove";
+  notes: string[];
+};
+
+/** The review of an edited `mcp.json`: what would change, what is wrong, what is still needed. */
+export type McpConfigPreview = {
+  changes: McpConfigChange[];
+  errors: { line: number | null; message: string }[];
+  needsVariables: string[];
+  needsStepUp: boolean;
+};
+
+/** The MCP tab's two views of the same servers, remembered per browser. */
+export type McpListView = "list" | "json";
+
+/** What a saved key field does on Save: keep the saved value, replace it, or clear it. */
+export type McpSecretAction = "keep" | "replace" | "clear";
+
+/** The server form's connection test: not run, running, answered, or the request failed. */
+export type McpFormTest =
+  | { status: "idle" }
+  | { status: "running" }
+  | { status: "done"; result: McpTestResult }
+  | { status: "failed"; message: string };
+
+/** An OAuth connection to start: a saved server, or a new one to add first (same click). */
+export type McpConnectRequest = { server?: McpServer; add?: () => Promise<McpServer> };
+
+/** The JSON editor's verdict on its text: JSON, or where and why it is not. */
+export type McpJsonCheck =
+  | { ok: true }
+  | { ok: false; message: string; line: number | null; column: number | null };
+
+/** The `mcp.json` view's step: reading, editing, or reviewing an edit. */
+export type McpJsonMode = "view" | "edit" | "review";
 
 /** The Plugins page's tabs, in order; `?tab=` in the URL. */
 export type PluginsTab = "skills" | "mcp";
