@@ -83,7 +83,7 @@ The canvas draws the draft as a tree (`@xyflow/react`). Clicking a node opens it
 | --- | --- |
 | Team depth | At most 3 levels below the lead |
 | Sub-agent name | A slug (`fact-checker`), ≤ 48 characters, unique among siblings, not repeated down its branch |
-| Name / description | Lead name ≤ 80 characters, description ≤ 500; sub-agent description ≤ 1,000 and required (the lead picks sub-agents by it) |
+| Name / description | Lead name ≤ 80 characters, description ≤ 50 (one short line for its card); sub-agent description ≤ 1,000 and required (the lead picks sub-agents by it) |
 | Instructions | Required at every node; ≤ 64 KiB each (lead and every sub-agent) |
 | Tools | A sub-agent's tools only narrow what the agent above it has |
 | Files | ≤ 20 in all (the generated prompt files included), ≤ 256 KiB each, ≤ 1 MiB total, `.md .txt .yaml .yml`, folders ≤ 3 deep |

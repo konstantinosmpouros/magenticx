@@ -16,6 +16,7 @@ import { ToggleSwitch } from "@/shared/ui/surfaces";
 import type { AgentDraftFile, AgentDraftSubAgent } from "@/shared/lib/types";
 import {
   FILE_EXTENSIONS,
+  MAX_DESCRIPTION_CHARS,
   MAX_FILE_BYTES,
   MAX_FILES,
   MAX_TOTAL_BYTES,
@@ -102,16 +103,16 @@ export function IdentitySection() {
         issuesId={`${fieldId(ROOT_UID, "description")}-issues`}
         aside={
           <span className="text-[11px] tabular-nums text-muted-foreground">
-            {draft.description.length}/500
+            {draft.description.length}/{MAX_DESCRIPTION_CHARS}
           </span>
         }
         hint="Shown on its card in Agents and in the chat's agent picker."
       >
         <textarea
           id={fieldId(ROOT_UID, "description")}
-          className={cn(INPUT, "min-h-[4.5rem] resize-y")}
+          className={cn(INPUT, "min-h-[3rem] resize-y")}
           value={draft.description}
-          rows={3}
+          rows={2}
           placeholder="Scans filings and news, and writes a short brief."
           onChange={(event) => dispatch({ type: "set", field: "description", value: event.target.value })}
           {...invalidProps(descriptionIssues, `${fieldId(ROOT_UID, "description")}-issues`)}

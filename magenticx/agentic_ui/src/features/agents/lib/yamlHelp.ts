@@ -98,7 +98,7 @@ export const HELP_FIELDS: HelpField[] = [
     id: "description",
     label: "description",
     required: false,
-    meaning: "One or two lines on what it is for, shown on its card.",
+    meaning: "One short line on what it is for, shown on its card.",
     rules: [`At most ${MAX_DESCRIPTION_CHARS} characters.`],
   },
   {

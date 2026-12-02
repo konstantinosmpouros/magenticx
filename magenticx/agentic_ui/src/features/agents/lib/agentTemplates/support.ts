@@ -6,7 +6,7 @@ import type { AgentTemplate } from "./shared";
 const draft = (model: string): AgentDraft => ({
   ...named(model, "Support Lead"),
   description:
-    "Handles a customer support case end to end: triages the message, works out the cause from the details and any pasted logs, writes a ready-to-send reply, and drafts an engineering escalation and a help-article entry when the case needs them.",
+    "Handles support cases from triage to reply.",
   icon: "library",
   prompt: lines(
     "You lead a support desk. Given a customer message, plus any logs, screenshots described in text or account details pasted in, you work out what is wrong and hand back a reply the agent can send as is, with an internal escalation note when the case needs one.",

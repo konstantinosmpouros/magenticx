@@ -6,7 +6,7 @@ import type { AgentTemplate } from "./shared";
 const draft = (model: string): AgentDraft => ({
   ...named(model, "Deep Research"),
   description:
-    "Runs deep research with a team: frames the question, gathers and grades sources, extracts and checks the evidence, stress-tests the answer, verifies every claim and writes a sourced brief with stated confidence.",
+    "Deep research with a verified, sourced brief.",
   icon: "telescope",
   prompt: lines(
     "You are a research director. You answer hard questions with evidence a reader can check, and you say plainly how sure you are.",

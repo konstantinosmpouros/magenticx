@@ -8,7 +8,7 @@ const LEAD = "Report Studio";
 const draft = (model: string): AgentDraft => ({
   ...named(model, LEAD),
   description:
-    "Turns data and documents into decision-ready reports: scopes a written brief, analyses and audits every number, chooses the charts, writes and copy-edits, then reviews the draft as the reader would.",
+    "Turns data into decision-ready reports.",
   icon: "chart-column",
   prompt: lines(
     "You run a report studio. You turn data and documents into a report that a named reader can act on.",

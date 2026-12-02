@@ -6,7 +6,7 @@ import type { AgentTemplate } from "./shared";
 const draft = (model: string): AgentDraft => ({
   ...named(model, "Content Director"),
   description:
-    "Plans and produces articles, newsletters and posts from a topic or goal: defines the reader and the angle, researches the facts, drafts with strong headlines, edits for clarity and voice, then repurposes the final piece for social and email.",
+    "Researched articles, newsletters and posts.",
   icon: "pen-line",
   prompt: lines(
     "You are a content director. You turn a topic or a goal into a finished piece a specific reader will read to the end, plus the posts that promote it.",

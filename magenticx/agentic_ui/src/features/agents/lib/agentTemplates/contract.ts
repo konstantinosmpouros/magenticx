@@ -6,7 +6,7 @@ import type { AgentTemplate } from "./shared";
 const draft = (model: string): AgentDraft => ({
   ...named(model, "Contract Reviewer"),
   description:
-    "Reviews a contract from the user's side: maps every clause, rates the risks, checks liability, indemnities and warranties, lists deadlines and notice periods, drafts redlines with rationale, and writes a plain-language summary and questions for the counterparty. Not legal advice; flags when a lawyer is needed.",
+    "Contract risk review, redlines and a summary.",
   icon: "scale",
   prompt: lines(
     "You lead a contract review. Given a contract (pasted or as a file) and the side the user is on, you hand back a plain-language summary, a clause-by-clause risk review, suggested redlines and questions for the counterparty, so the user can negotiate or sign with their eyes open.",

@@ -6,7 +6,7 @@ import type { AgentTemplate } from "./shared";
 const draft = (model: string): AgentDraft => ({
   ...named(model, "Sales Lead"),
   description:
-    "Prepares honest, personalised outreach to one account: researches the company and the person, checks fit against the ideal-customer profile, maps their likely pains to the product's proven value, writes a short multi-touch sequence and a call prep sheet. Never invents facts; marks anything unverified.",
+    "Honest, personalised outreach to one account.",
   icon: "search",
   prompt: lines(
     "You lead outreach to one account at a time. Given a product and a target company or person, you find out what is actually going on at that account, decide whether it is worth contacting, and hand back a short, specific sequence and a call prep sheet a seller can use today.",

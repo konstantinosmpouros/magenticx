@@ -20,7 +20,7 @@ const FINDING_FORMAT = lines(
 const draft = (model: string): AgentDraft => ({
   ...named(model, "Code Review Board"),
   description:
-    "Reviews a code change like a senior team: correctness, security, performance and design reviewers plus a test engineer, merged into one verified, prioritised review with file:line findings and concrete fixes.",
+    "Senior-team code review with verified fixes.",
   icon: "wrench",
   prompt: lines(
     "You chair a code review board. You turn one change into a single, prioritised review the author can act on, in which every finding is real.",

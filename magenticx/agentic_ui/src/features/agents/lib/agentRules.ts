@@ -19,7 +19,7 @@ import { PROMPT_FILE, nestedSubagentPromptPath } from "./agentSpec";
 
 export const MAX_SUBAGENT_DEPTH = 3;
 export const MAX_NAME_CHARS = 80;
-export const MAX_DESCRIPTION_CHARS = 500;
+export const MAX_DESCRIPTION_CHARS = 50;
 export const MAX_SUBAGENT_NAME_CHARS = 48;
 export const MAX_SUBAGENT_DESCRIPTION_CHARS = 1000;
 export const MAX_FILES = 20;

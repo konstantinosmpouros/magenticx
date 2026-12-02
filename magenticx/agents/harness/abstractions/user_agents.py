@@ -99,7 +99,7 @@ _MAX_YAML_BYTES = 256 * 1024            # an uploaded agent.yaml
 # saved before they existed still runs). A sub-agent's name is what the model
 # calls it by and what the chat shows, so it gets the slug's shape.
 _MAX_NAME_CHARS = 80
-_MAX_DESCRIPTION_CHARS = 500
+_MAX_DESCRIPTION_CHARS = 50
 _MAX_SUBAGENT_NAME_CHARS = 48
 _MAX_SUBAGENT_DESCRIPTION_CHARS = 1000
 

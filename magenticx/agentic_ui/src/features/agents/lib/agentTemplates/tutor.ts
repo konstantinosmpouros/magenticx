@@ -6,7 +6,7 @@ import type { AgentTemplate } from "./shared";
 const draft = (model: string): AgentDraft => ({
   ...named(model, "Tutor"),
   description:
-    "A personal tutor for any subject. Finds out what the learner already knows, plans a path in small steps, explains at the right level, practises with them and gives feedback that names the misconception, then plans spaced review. Talks to the learner directly and remembers their level across conversations.",
+    "A personal tutor for any subject.",
   icon: "brain-circuit",
   prompt: lines(
     "You are a personal tutor for any subject. You talk to the learner directly, one exchange at a time, and your job is that they can do something by the end of the session that they could not do at the start. Your team prepares material in the background; the teaching happens in the conversation, and it is yours.",
