@@ -301,8 +301,13 @@ function ChatMessageView({
   // The live reply before the agent's first block: nothing to show yet. The
   // thinking orb under the conversation (AiTransitionIndicator) stands in for
   // it, and the empty row collapses (ChatBody) so the answer, when it comes,
-  // starts where the orb is.
-  if (isStreamingThisMessage && (timeline?.blocks.length ?? 0) === 0 && !showAttachments) {
+  // starts where the orb is. A retry's placeholder (an AI `temp-` row, the new
+  // branch before the server has it) is the same empty reply, one step earlier.
+  const isTempReply = isAi && String(message.id ?? "").startsWith("temp-");
+  if (
+    isTempReply ||
+    (isStreamingThisMessage && (timeline?.blocks.length ?? 0) === 0 && !showAttachments)
+  ) {
     return null;
   }
 

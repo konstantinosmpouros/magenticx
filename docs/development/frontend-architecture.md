@@ -346,7 +346,7 @@ sides of the `shared/` boundary, so the dependency direction holds:
 
 | Piece | File | Role |
 | --- | --- | --- |
-| Marker grammar | `shared/lib/citations.ts` | The contract regex, id parsing, hostname, `hideUnclosedCitationMarker` (streaming), code-aware `replaceCitationMarkers` |
+| Marker grammar | `shared/lib/citations.ts` | The marker regex (anything shaped `[src:…]`, wider than the ids on purpose), id parsing that keeps only contract ids (`^[0-9a-f]{6,8}$`) so a marker naming none — e.g. a UUID the model copied from a tool result — is dropped like an unknown id, never shown raw; hostname, `hideUnclosedCitationMarker` (streaming), code-aware `replaceCitationMarkers` |
 | Remark plugin | `shared/lib/remarkCitations.ts` | Marker → `mx-citation` element with `data-ids`; skips code, math, HTML, link text |
 | Components | `shared/ui/ai-elements/inline-citation.tsx` | AI Elements' `InlineCitation` family on our `HoverCard`; `SourceCitation` resolves ids, drops unknown ones, renders nothing when none is known |
 | Sources context | `shared/lib/citations-context.ts` | `CitationSourcesContext` (a `Map<id, CitationSource>`), read by the pill; empty outside a provider |

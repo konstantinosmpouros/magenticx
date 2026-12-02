@@ -33,6 +33,17 @@ def test_markers_in_code_stay_as_written():
     assert texts == ["Use `[src:3fa2c1]` literally.\n```\n[src:9b02e4]\n```\nDone [1]."]
 
 
+def test_a_marker_naming_no_source_id_is_dropped_never_printed():
+    # The model once cited a tool result's request id (a UUID) as a source.
+    texts, cited = number_citations(
+        ["Zero issues [src:900f595c-4da0-4d29-b47c-b41766423797]. Real [src:3fa2c1, not-an-id]."], SOURCES
+    )
+    assert texts == ["Zero issues. Real [1]."]
+    assert len(cited) == 1
+
+
 def test_detects_markers_only_when_present():
     assert has_citation_markers(["no markers", None, "one [src:3fa2c1]"])
-    assert not has_citation_markers(["plain", None, "[src:XYZ]"])
+    # Malformed still counts: the export must run to strip it.
+    assert has_citation_markers(["plain", None, "[src:XYZ]"])
+    assert not has_citation_markers(["plain", None, "[source] and [src:] here"])

@@ -78,7 +78,7 @@ export const BRAND_LOGOS: Record<BrandLogoVariant, Record<ThemeMode, string>> = 
 export const DEFAULT_LOGOS: Record<ThemeMode, string> = BRAND_LOGOS.mark;
 
 /** The orb a theme without its own `orb` gets (the Daylight artwork). */
-export const DEFAULT_ORB = "/brand/logos/orb/daylight-orb.webp";
+export const DEFAULT_ORB = "/brand/logos/fluid-orb/daylight-mark.webp";
 
 /** The brand mark a theme without its own `mark` gets (the Daylight artwork). */
 export const DEFAULT_MARK = "/brand/logos/soft-node/daylight-mark.webp";
@@ -90,7 +90,7 @@ export const THEMES: readonly ThemeDefinition[] = [
     description: "Clear. Modern. Open.",
     mode: "light",
     preview: { background: "#f1f8fd", surface: "#dcebf7", accent: "#0277cd" },
-    orb: "/brand/logos/orb/daylight-orb.webp",
+    orb: "/brand/logos/fluid-orb/daylight-mark.webp",
     logo: "/brand/logos/magenticx/daylight-mark.webp",
     mark: "/brand/logos/soft-node/daylight-mark.webp",
   },
@@ -100,7 +100,7 @@ export const THEMES: readonly ThemeDefinition[] = [
     description: "Sophisticated. Secure. Powerful.",
     mode: "dark",
     preview: { background: "#081028", surface: "#111a36", accent: "#a576fa" },
-    orb: "/brand/logos/orb/midnight-orb.webp",
+    orb: "/brand/logos/fluid-orb/midnight-mark.webp",
     logo: "/brand/logos/magenticx/midnight-mark.webp",
     mark: "/brand/logos/soft-node/midnight-mark.webp",
   },
@@ -110,7 +110,7 @@ export const THEMES: readonly ThemeDefinition[] = [
     description: "Bold. Dynamic. Inspiring.",
     mode: "light",
     preview: { background: "#f0f6fd", surface: "#dde9f8", accent: "#8a45f6" },
-    orb: "/brand/logos/orb/aurora-orb.webp",
+    orb: "/brand/logos/fluid-orb/aurora-mark.webp",
     logo: "/brand/logos/magenticx/aurora-mark.webp",
     mark: "/brand/logos/soft-node/aurora-mark.webp",
   },
@@ -120,7 +120,7 @@ export const THEMES: readonly ThemeDefinition[] = [
     description: "Warm. Creative. Optimistic.",
     mode: "light",
     preview: { background: "#faf7f8", surface: "#f1e6ea", accent: "#dd0374" },
-    orb: "/brand/logos/orb/sunset-orb.webp",
+    orb: "/brand/logos/fluid-orb/sunset-mark.webp",
     logo: "/brand/logos/magenticx/sunset-mark.webp",
     mark: "/brand/logos/soft-node/sunset-mark.webp",
   },
@@ -130,7 +130,7 @@ export const THEMES: readonly ThemeDefinition[] = [
     description: "Balanced. Natural. Sustainable.",
     mode: "light",
     preview: { background: "#f1f9f9", surface: "#dcefef", accent: "#024d58" },
-    orb: "/brand/logos/orb/sage-orb.webp",
+    orb: "/brand/logos/fluid-orb/sage-mark.webp",
     logo: "/brand/logos/magenticx/sage-mark.webp",
     mark: "/brand/logos/soft-node/sage-mark.webp",
   },
@@ -140,7 +140,7 @@ export const THEMES: readonly ThemeDefinition[] = [
     description: "Vibrant. Creative. Positive.",
     mode: "light",
     preview: { background: "#f9f8f7", surface: "#efebe6", accent: "#c74b05" },
-    orb: "/brand/logos/orb/citrus-orb.webp",
+    orb: "/brand/logos/fluid-orb/citrus-mark.webp",
     logo: "/brand/logos/magenticx/citrus-mark.webp",
     mark: "/brand/logos/soft-node/citrus-mark.webp",
   },

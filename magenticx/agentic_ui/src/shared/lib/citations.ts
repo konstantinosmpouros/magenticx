@@ -8,20 +8,33 @@
  * through this module so they agree on what one is.
  */
 
-/** The marker grammar of the contract; the capture is the id list. */
-export const CITATION_MARKER_SOURCE = String.raw`\[src:\s*([0-9a-f]{6,8}(?:\s*,\s*[0-9a-f]{6,8})*)\s*\]`;
+/**
+ * What counts as a marker: anything shaped `[src:…]` on one line; the capture
+ * is the id list. Deliberately wider than the id grammar below: a marker whose
+ * id is not a real source id (the model once cited a tool result's request id,
+ * `[src:900f595c-4da0-…]`) is still taken for a marker, so it is dropped like an
+ * unknown id instead of showing as raw text.
+ */
+export const CITATION_MARKER_SOURCE = String.raw`\[src:([^\]\n]{1,200})\]`;
+
+/** A source id of the contract: 6 hex characters, 8 when two clash (plan 42 §3.2). */
+const SOURCE_ID = /^[0-9a-f]{6,8}$/;
 
 /** A fresh global matcher (a shared `/g` regex would carry `lastIndex` between callers). */
 export function citationMarkerPattern(): RegExp {
   return new RegExp(CITATION_MARKER_SOURCE, "g");
 }
 
-/** The ids of one marker's capture, in order, without repeats. */
+/**
+ * The valid ids of one marker's capture, in order, without repeats. Anything
+ * that is not a source id is left out, so a marker made only of those yields
+ * none — and every reader drops a marker that names no source.
+ */
 export function parseCitationIds(capture: string): string[] {
   const ids = capture
     .split(",")
     .map((id) => id.trim())
-    .filter(Boolean);
+    .filter((id) => SOURCE_ID.test(id));
   return [...new Set(ids)];
 }
 
@@ -35,8 +48,9 @@ export function citationHostname(url: string): string {
 }
 
 // What the end of a still-streaming answer looks like while a marker is being
-// written: `[`, `[s`, `[sr`, `[src`, `[src:3f`, `[src:3fa2c1, 9b`.
-const UNCLOSED_MARKER_AT_END = /\[(?:s(?:r(?:c(?::[\s0-9a-f,]*)?)?)?)?$/;
+// written: `[`, `[s`, `[sr`, `[src`, `[src:3f`, `[src:3fa2c1, 9b` — or any
+// other unclosed `[src:…` (a malformed one is dropped once it closes).
+const UNCLOSED_MARKER_AT_END = /\[(?:s(?:r(?:c(?::[^\]\n]{0,200})?)?)?)?$/;
 const FENCE_LINE = /^ {0,3}(?:`{3,}|~{3,})/;
 
 /** Whether the text ends inside a fenced code block or an inline code span. */

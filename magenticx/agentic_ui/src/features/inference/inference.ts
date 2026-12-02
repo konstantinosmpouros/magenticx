@@ -160,6 +160,52 @@ const buildPathToMessage = (messages: MessageOut[], messageId: string | null): s
   return path;
 };
 
+/** An id for an optimistic row; `temp-` marks it as not stored yet everywhere in the chat. */
+const tempMessageId = (now: Date): string =>
+  `temp-${now.getTime().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+
+/**
+ * Move the chat onto the branch an edit or a retry is about to create, before
+ * the server has it: `row` (the edited prompt, or an empty placeholder for the
+ * retried answer) joins its parent's children as the newest sibling and is
+ * selected at once. The old branch's later messages leave the screen and the
+ * reply-wait orb, shown right after, sits under the new branch instead of the
+ * old one. The stored detail replaces the row when the run starts (it lands at
+ * the same index, as the newest sibling); the returned undo takes it back out
+ * and restores the selection when the start fails.
+ */
+const showOptimisticBranch = ({
+  row,
+  parentKey,
+  siblingCount,
+  setConversationMessages,
+  setBranchSelections,
+}: {
+  row: MessageOut;
+  parentKey: string;
+  siblingCount: number;
+  setConversationMessages: SetConversationMessages;
+  setBranchSelections: Dispatch<SetStateAction<Record<string, number>>>;
+}): (() => void) => {
+  let previous: number | undefined;
+  setConversationMessages((prev) => [...prev, row]);
+  setBranchSelections((prev) => {
+    previous = prev[parentKey];
+    return { ...prev, [parentKey]: siblingCount };
+  });
+  return () => {
+    setConversationMessages((prev) => prev.filter((m) => m.id !== row.id));
+    setBranchSelections((prev) => {
+      // Someone picked another branch meanwhile: leave their choice alone.
+      if (prev[parentKey] !== siblingCount) return prev;
+      const next = { ...prev };
+      if (previous === undefined) delete next[parentKey];
+      else next[parentKey] = previous;
+      return next;
+    });
+  };
+};
+
 // Main entry point for the composer. This wires optimistic user messages,
 // placeholder AI rows, and the AG-UI stream into one send pipeline.
 export function createInferenceHandlers(ctx: InferenceCtx) {
@@ -304,7 +350,7 @@ export function createInferenceHandlers(ctx: InferenceCtx) {
     // detail lands; on a brand-new chat the message setter builds a temporary
     // conversation shell (empty id) so the hero view swaps immediately too.
     const now = new Date();
-    const tempId = `temp-${now.getTime().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+    const tempId = tempMessageId(now);
     const tempMessage: MessageOut = {
       id: tempId,
       parentMessageId: lastPersistedMessageId,
@@ -452,7 +498,7 @@ export function createInferenceHandlers(ctx: InferenceCtx) {
     setIsSendingMessage(true);
     const content = canvasEdit.instruction;
     const now = new Date();
-    const tempId = `temp-${now.getTime().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+    const tempId = tempMessageId(now);
     setMessages((prev) => [
       ...prev,
       {
@@ -522,6 +568,7 @@ export function createMessageEditHandlers(ctx: MessageEditHandlersCtx) {
   const {
     userId,
     currentConversation,
+    setConversationMessages,
     toast,
     setShowAiTransition,
     rootBranchKey,
@@ -605,6 +652,7 @@ export function createMessageEditHandlers(ctx: MessageEditHandlersCtx) {
       originalReply?.agentId ?? currentConversation.agent?.id,
     );
 
+    let undoBranch: (() => void) | null = null;
     try {
       setIsSendingMessage?.(true);
       const newFiles = await convertFileAttachments(attachments.files);
@@ -619,6 +667,37 @@ export function createMessageEditHandlers(ctx: MessageEditHandlersCtx) {
         effort: effortForEdit(ctx.effort, target, runAgentId),
       });
 
+      // First the new branch — the edited prompt alone, the old answers gone —
+      // then the reply-wait orb under it (never under the old branch).
+      const now = new Date();
+      const tempId = tempMessageId(now);
+      const keptIds = new Set(attachments.keptIds);
+      undoBranch = showOptimisticBranch({
+        row: {
+          id: tempId,
+          parentMessageId: parentId,
+          sender: "user",
+          content: trimmed,
+          command: target.command ?? null,
+          created_at: now,
+          updated_at: now,
+          attachments: [
+            ...(target.attachments ?? []).filter((att) => keptIds.has(att.id)),
+            ...newFiles.map((att, index) => ({
+              id: `${tempId}-att-${index}`,
+              name: att.name,
+              mime: att.mime,
+              size: att.size,
+              timestamp: now,
+              data: att.dataB64,
+            })),
+          ],
+        },
+        parentKey,
+        siblingCount,
+        setConversationMessages,
+        setBranchSelections,
+      });
       if (setShowAiTransition) setShowAiTransition(true);
       await beginInferenceRun({
         mode: "edit",
@@ -638,6 +717,7 @@ export function createMessageEditHandlers(ctx: MessageEditHandlersCtx) {
       persistUIState?.();
     } catch (error) {
       if (setShowAiTransition) setShowAiTransition(false);
+      undoBranch?.();
       const copy = getInferenceStartErrorCopy(error, {
         title: "Failed to edit message",
         description: "Please try again in a moment.",
@@ -703,6 +783,7 @@ export function createRetryHandlers(ctx: RetryHandlersCtx) {
   const {
     userId,
     currentConversation,
+    setConversationMessages,
     toast,
     setShowAiTransition,
     rootBranchKey,
@@ -746,8 +827,27 @@ export function createRetryHandlers(ctx: RetryHandlersCtx) {
     const siblingCount = allMessages.filter((m) => (m.parentMessageId ?? null) === parentId).length;
     const parentKey = parentId ?? rootBranchKey;
 
+    let undoBranch: (() => void) | null = null;
     try {
       setIsSendingMessage?.(true);
+      // First the new branch — the old answer and everything after it gone,
+      // an empty placeholder (it renders nothing) in its place — then the
+      // reply-wait orb under the prompt.
+      const now = new Date();
+      undoBranch = showOptimisticBranch({
+        row: {
+          id: tempMessageId(now),
+          parentMessageId: parentId,
+          sender: "ai",
+          created_at: now,
+          updated_at: now,
+          attachments: [],
+        },
+        parentKey,
+        siblingCount,
+        setConversationMessages,
+        setBranchSelections,
+      });
       if (setShowAiTransition) setShowAiTransition(true);
       const parentPath = buildPathToMessage(allMessages, parentId);
       // The retry runs on the picker's agent, like a send. Handed to another
@@ -774,6 +874,7 @@ export function createRetryHandlers(ctx: RetryHandlersCtx) {
       persistUIState?.();
     } catch (error) {
       if (setShowAiTransition) setShowAiTransition(false);
+      undoBranch?.();
       const copy = getInferenceStartErrorCopy(error, {
         title: "Failed to retry message",
         description: "Please try again in a moment.",

@@ -185,6 +185,27 @@ describe("remarkCitations in the markdown renderer", () => {
     expect(document.body.textContent).toContain("Invented.");
   });
 
+  it("drops a marker whose id is not a source id, never showing it raw", () => {
+    // The model once cited a Tavily result's request id as a source.
+    renderMarkdown(
+      `It shows 0 issues. [src:900f595c-4da0-4d29-b47c-b41766423797] Both [src:${A}, not-an-id].`,
+      registry,
+    );
+    expect(document.body.textContent).not.toContain("[src:");
+    expect(document.body.textContent).toContain("It shows 0 issues.");
+    const pills = screen.getAllByRole("link", { name: /^Open / });
+    expect(pills).toHaveLength(1);
+    expect(pills[0]).not.toHaveTextContent("+");
+  });
+
+  it("drops a malformed marker from copied text too", () => {
+    const text = `Zero issues [src:900f595c-4da0-4d29-b47c-b41766423797]. Grew [src:${A}].`;
+    expect(citationsToPlainText(text, registryOf(source(A)))).toBe(
+      `Zero issues. Grew [1].\n\nSources:\n1. Title ${A} — https://www.${A}.example.com/page`,
+    );
+    expect(hideUnclosedCitationMarker("Zero issues [src:900f595c-4da0")).toBe("Zero issues");
+  });
+
   it("renders nothing for a marker outside any provider", () => {
     render(<MarkdownRenderer content={`Fact [src:${A}].`} citations />);
     expect(screen.queryByRole("link")).toBeNull();

@@ -604,6 +604,8 @@ The composer send path (`createInferenceHandlers.handleSendMessage`) renders Cha
 
 Edit and retry share the same dot semantics (set at submit, cleared on first signal / rolled back on error). Send/edit/retry all clear the dot in their error paths only — the success path leaves clearing to `applyRunEvent`.
 
+**Edit and retry switch branches first, then show the dot.** Before `POST /start`, `showOptimisticBranch` (`features/inference/inference.ts`) appends a `temp-` row as the newest sibling under the parent and selects it: for an edit, the edited prompt (with its kept and new files); for a retry, an empty AI placeholder, which `ChatMessage` renders as nothing. The old branch's later messages leave the screen at once, and only then does `showAiTransition` turn on, so the dot never sits under the old answers during the round-trip. The server detail replaces the temp row when the run starts (the new sibling lands at the same index); a failed start removes it and restores the previous selection.
+
 ### Re-entering a mid-stream conversation
 
 `MessageTable.content` / `raw_events` / `plan` / `subagents` are written to the DB only inside `_finish_run`. A `getConversationDetail` fetched while a run is mid-stream therefore returns the empty placeholder row. The placeholder is mounted as-is: the streaming assistant message renders from the **live run timeline** (`runsByConversation[conversationId].timeline`), which `useInferenceRuns` folds incrementally from SSE frames — and which the fresh-subscribe snapshot frame fully reconstructs the moment the observer attaches, including for a HITL-paused run where no further delta is coming. There is no message-overlay step anymore; the live state never flows through `ConversationDetail`.

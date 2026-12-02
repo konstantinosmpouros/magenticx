@@ -93,10 +93,10 @@ describe("theme registry", () => {
     }
     expect(logoFor("dark")).toBe(logoFor("midnight"));
     expect(DEFAULT_LOGOS.dark).toBe("/brand/logos/magenticx/midnight-mark.webp");
-    expect(orbFor("daylight")).toBe("/brand/logos/orb/daylight-orb.webp");
-    expect(orbFor("dark")).toBe("/brand/logos/orb/midnight-orb.webp");
+    expect(orbFor("daylight")).toBe("/brand/logos/fluid-orb/daylight-mark.webp");
+    expect(orbFor("dark")).toBe("/brand/logos/fluid-orb/midnight-mark.webp");
     for (const theme of THEMES) {
-      expect(orbFor(theme.id)).toBe(`/brand/logos/orb/${theme.id}-orb.webp`);
+      expect(orbFor(theme.id)).toBe(`/brand/logos/fluid-orb/${theme.id}-mark.webp`);
       expect(() => readFileSync(path.join(UI, "public", orbFor(theme.id)))).not.toThrow();
     }
   });

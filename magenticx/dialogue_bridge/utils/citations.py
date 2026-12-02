@@ -16,8 +16,11 @@ from dataclasses import dataclass
 
 from schema import ConversationSource
 
-#: The marker the agent writes (shared contract with the agents service and the UI).
-CITATION_RE = re.compile(r"[ \t]*\[src:\s*([0-9a-f]{6,8}(?:\s*,\s*[0-9a-f]{6,8})*)\s*\]")
+#: The marker the agent writes (shared contract with the agents service and the
+#: UI). Deliberately wider than the id grammar: anything shaped ``[src:…]`` is a
+#: marker, so one naming no real source id (the model once cited a tool result's
+#: request id, a UUID) is dropped like an unknown id instead of being printed.
+CITATION_RE = re.compile(r"[ \t]*\[src:([^\]\n]{1,200})\]")
 
 #: Fenced code blocks and inline code spans, which keep their markers as written.
 _CODE_RE = re.compile(r"```.*?(?:```|$)|`[^`\n]*`", re.DOTALL)

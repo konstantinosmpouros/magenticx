@@ -63,18 +63,22 @@ Each theme file says which swatch it uses and why. The orb's halo uses
 All three are optional fields of the theme's `THEMES` entry; without them a
 theme gets the default (`DEFAULT_LOGOS[mode]`, `DEFAULT_ORB` (the Daylight
 orb), `DEFAULT_MARK` (the Daylight mark)).
-Every theme has its own orb today (`public/brand/logos/orb/<id>-orb.webp`;
-full-size sources in `brand-sources/orb/`) and its own mark
+Every theme has its own orb today (cybermem-gov's Fluid Orb, the same files:
+`public/brand/logos/fluid-orb/<id>-mark.webp`; full-size sources in
+`brand-sources/fluid-orb/`) and its own mark
 (`public/brand/logos/soft-node/<id>-mark.webp`); the logo is still the shared
 one per mode.
 
 - Logo: put the file in `public/` and set `logo: "/<file>"`. The sidebar and the
   theme's card in Settings → General use it (`logoFor`).
 - Orb: put a square WebP (512px, transparent background, lossy ~q86 / alpha
-  ~q95; the full-size PNG goes in `brand-sources/orb/`) in `public/` and set
+  ~q95; the full-size PNG goes in `brand-sources/fluid-orb/`) in `public/` and set
   `orb: "/<file>.webp"`. 512px covers the largest orb on a 3x screen, and a
   power-of-two square goes to the GPU without a redraw (`logo-renderer.ts`). Every orb uses it (`orbFor`, `src/shared/ui/orb.tsx`);
   only the active theme's file is fetched, and a theme change cross-fades it.
+  New artwork always gets a new file name, never the old one overwritten:
+  `public/` files are cached by the browser and Cloudflare for a day under
+  their URL, so a replaced file keeps showing the old artwork until then.
   Retune that theme's `--orb-glow-1..3` in its CSS file to the artwork's own
   colours, so the halo matches it.
 - Brand mark (the "soft node": a rounded glass diamond with a wave): put a
