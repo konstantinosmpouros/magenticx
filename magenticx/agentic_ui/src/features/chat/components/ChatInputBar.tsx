@@ -20,7 +20,7 @@ import { Loader } from "@/shared/ui/shadcn-io/loader";
 import type { DictationStatus } from "@/shared/lib/types";
 import { DraftHighlight } from "@/features/chat/components/DraftHighlight";
 import { SlashCommandMenu } from "@/features/chat/components/SlashCommandMenu";
-import { Companion } from "@/shared/ui/companion";
+import { GreetingPet } from "@/features/chat/components/GreetingPet";
 import type { SlashComposer } from "@/features/chat/hooks/useSlashCommands";
 import { MIN_TEXTAREA_HEIGHT } from "@/features/chat/hooks/useChatEffects";
 import { INTERACTIVE_SURFACE } from "@/shared/lib/consts";
@@ -260,11 +260,17 @@ export function ChatInputBar(props: ChatInputBarProps) {
   // Space afterwards never presses the now-Stop button.
   const submittedAtRef = React.useRef(0);
   const STOP_GRACE_MS = 800;
+  // A send from the new chat: the greeting holds on while its pet jumps
+  // (GreetingPet reads it through the greeting's AnimatePresence).
+  const [greetingSent, setGreetingSent] = React.useState(false);
   const submitDraft = () => {
     if (slash?.submitAction()) return;
     submittedAtRef.current = Date.now();
+    if (isMessagesEmpty) setGreetingSent(true);
     handleSendMessage();
   };
+  // The greeting's headline and the composer's card: the pet plays with them.
+  const greetingHeadlineRef = React.useRef<HTMLDivElement>(null);
 
   // The highlighted-command mirror behind the textarea (DraftHighlight): kept
   // scrolled with it, and wrapping at the same column as its scrollbar comes
@@ -815,7 +821,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                     Its height is measured (data-composer-above) to center it
                     with the composer; on short windows the orb, then the
                     description, step aside so nothing overlaps. */}
-                <AnimatePresence>
+                <AnimatePresence custom={greetingSent && !rm} onExitComplete={() => setGreetingSent(false)}>
                   {isMessagesEmpty && (
                     <motion.div
                       key="greeting"
@@ -823,20 +829,23 @@ export function ChatInputBar(props: ChatInputBarProps) {
                       className="pointer-events-none absolute inset-x-0 bottom-full pb-4 text-center md:pb-6"
                       initial={{ opacity: 0 }}
                       animate={{ opacity: 1, transition: { duration: 0.3, delay: rm ? 0 : 0.2 } }}
-                      exit={{ opacity: 0, transition: { duration: 0.15 } }}
+                      // After a send it waits for the pet's jump before fading.
+                      variants={{
+                        exit: (sent: boolean) => ({ opacity: 0, transition: { duration: 0.15, delay: sent ? 0.75 : 0 } }),
+                      }}
+                      exit="exit"
                     >
-                      <Companion
-                        state={isStreaming || thinkingActive ? "thinking" : "idle"}
-                        glow
-                        followPointer
-                        playful
-                        watching={hasDraft}
+                      <GreetingPet
+                        busy={isStreaming || Boolean(thinkingActive)}
+                        typing={hasDraft}
+                        headlineRef={greetingHeadlineRef}
+                        composerRef={composerSurfaceRef}
                         className="mx-auto -mb-1 size-24 md:size-36 [@media(max-height:680px)]:hidden"
                       />
 
                       {/* Random welcome quote: room for two lines, so a longer
                           quote never changes the greeting's height. */}
-                      <div className="flex h-[4rem] flex-col justify-center md:h-[4.75rem]">
+                      <div ref={greetingHeadlineRef} className="flex h-[4rem] flex-col justify-center md:h-[4.75rem]">
                         <AnimatePresence mode="wait" initial={false}>
                           <motion.div
                             key={quoteIndex}

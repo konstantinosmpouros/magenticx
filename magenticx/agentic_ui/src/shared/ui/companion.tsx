@@ -10,7 +10,6 @@ import { useReducedMotion } from "framer-motion";
 import { useTheme } from "next-themes";
 
 import { useCompanionGaze } from "@/shared/hooks/useCompanionGaze";
-import { useCompanionPlay } from "@/shared/hooks/useCompanionPlay";
 import type { CompanionGaze, CompanionState } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
 import { AnimatedLogo } from "@/shared/ui/logo/animated-logo";
@@ -56,10 +55,10 @@ type CompanionProps = {
    */
   reactive?: boolean;
   /**
-   * Alive while idle: every few seconds a little act (useCompanionPlay), a
-   * giggle when hovered or clicked (the new chat's greeting).
+   * Compact and thinking: three dots pulse beside it, like someone typing
+   * (the reply's transition; a panel header leaves them off).
    */
-  playful?: boolean;
+  dots?: boolean;
   /** The user is typing below it: it leans in and watches the text. */
   watching?: boolean;
   /**
@@ -93,9 +92,12 @@ type CompanionProps = {
  * `calm`), so the face reads on any colour of the orb.
  *
  * Every motion is CSS (styles/companion.css) on transform and opacity, its
- * amplitudes eased per state so a change never jumps; blinks, glances and a
- * playful companion's acts are timers (useCompanionGaze, useCompanionPlay).
- * Under reduced motion it holds each state's pose and plays no acts.
+ * amplitudes eased per state so a change never jumps; blinks and glances are
+ * timers (useCompanionGaze). On a pet stage (shared/ui/pet-stage.tsx) the
+ * pet-motion engine plays acts and scenes on its marked layers
+ * (`data-pet-part`: body, face, shadow, aura). Compact and thinking, it still
+ * works visibly (a bob, a sway, pondering glances, a breathing ring).
+ * Under reduced motion it holds each state's pose.
  * It is the assistant's pet: voice mode, the new chat's greeting, the reply's
  * transition and the Plan and Agent map panels.
  */
@@ -106,7 +108,7 @@ export function Companion({
   compact = false,
   glow = false,
   reactive = false,
-  playful = false,
+  dots = false,
   watching = false,
   voice,
   artwork,
@@ -121,10 +123,6 @@ export function Companion({
     rootRef,
     followPointer: followPointer && !watching,
     enabled: !reduceMotion,
-  });
-  const { act, poke } = useCompanionPlay({
-    enabled: playful && !reduceMotion,
-    paused: state !== "idle" || watching,
   });
   const eyes = watching && state === "idle" ? WATCH_GAZE : gaze;
 
@@ -147,19 +145,13 @@ export function Companion({
       data-blink={blinking ? "" : undefined}
       data-compact={compact ? "" : undefined}
       data-reactive={reactive ? "" : undefined}
-      data-playful={playful ? "" : undefined}
       data-watching={watching && state === "idle" ? "" : undefined}
-      data-act={act ?? undefined}
       data-voice={voice}
       style={style}
-      // A playful companion giggles when the pointer comes to it or clicks
-      // it: a mouse nicety only, it stays decorative for assistive tech.
-      onPointerEnter={playful ? poke : undefined}
-      onClick={playful ? poke : undefined}
       {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}
     >
       {glow ? (
-        <div className="companion-aura">
+        <div className="companion-aura" data-pet-part="aura">
           <div className="companion-aura-spin" />
           <div className="companion-aura-think" />
           <div className="companion-aura-pulse" />
@@ -168,7 +160,7 @@ export function Companion({
       ) : null}
 
       {compact ? null : (
-        <div className="companion-shadow">
+        <div className="companion-shadow" data-pet-part="shadow">
           <div className="companion-shadow-float">
             <div className="companion-shadow-hop" />
           </div>
@@ -183,7 +175,7 @@ export function Companion({
                 <div className="companion-jolt">
                   <div className="companion-breathe">
                     <div className="companion-pose">
-                      <div className="companion-act">
+                      <div className="companion-act" data-pet-part="body">
                         <AnimatedLogo
                           src={artwork ?? orbFor(resolvedTheme)}
                           motion={COMPANION_MOTION}
@@ -205,6 +197,13 @@ export function Companion({
       </div>
 
       {compact ? null : <CompanionEffects />}
+      {compact && dots ? (
+        <span className="companion-dots">
+          <span />
+          <span />
+          <span />
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -221,7 +220,7 @@ function CompanionFace() {
   // one would break when the first unmounts.
   const eyeFill = `companion-eye-${useId().replace(/:/g, "")}`;
   return (
-    <svg className="companion-face" viewBox="0 0 100 100" aria-hidden="true">
+    <svg className="companion-face" data-pet-part="face" viewBox="0 0 100 100" aria-hidden="true">
       <defs>
         <linearGradient id={eyeFill} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" style={{ stopColor: "hsl(var(--companion-eye))" }} />

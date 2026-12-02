@@ -26,7 +26,8 @@ src/
     base.css                              #   reset, body, shared transition utils
     voice-transitions.css                 #   the stacked chat/voice body panels
     composer.css  orb.css                 #   the composer's light; the AI orb (shared/ui/orb.tsx) per state
-    companion.css                         #   the pet (shared/ui/companion.tsx): voice mode (a way per voice), new chat (playful acts), reply transition, Plan + Agent map
+    companion.css                         #   the pet (shared/ui/companion.tsx): voice mode (a way per voice), reply transition + panel headers (compact thinking), Plan + Agent map; maps the pet-motion channels onto its face
+    pet-motion.css                        #   the pet stage (shared/ui/pet-stage.tsx): travel wrapper, scene props, the hover orbit
     skeleton.css  toast.css  markdown.css scrollbars.css  misc.css
 
   app/                       # the persistent workspace shell (App.tsx's layout route)
@@ -55,7 +56,7 @@ src/
                    #   the platform skills read-only); ToolList says "Not in your Plugins"
                    #   for a server only the agent's definition lists, and links to Plugins
     chat/          # conversation rendering + chat handlers/hooks + sidebar
-      components/  #   ChatBody, ChatMessage, ChatInputBar, ChatHeader, ChatSidebar,
+      components/  #   ChatBody, ChatMessage, ChatInputBar (+ GreetingPet: the new chat's pet, § The pet's scenes), ChatHeader, ChatSidebar,
                    #   AgentRunTimeline, HitlInputTakeover, ComposerTaskNotices,
                    #   message_parts/* (incl. the async-task parts: TaskTreeCards,
                    #   TaskRefBlockView, TaskSettledMarker, TaskNoticeRow, MessageTaskTree,
@@ -236,7 +237,9 @@ src/
                              #   (ai-elements/inline-citation: the citation pill + card, plan 42;
                              #   site-icon: a source's favicon from our own origin;
                              #   plate/: the canvas editor's node components, from Plate's
-                             #   shadcn registry; SectionBoundary: a section's error boundary)
+                             #   shadcn registry; SectionBoundary: a section's error boundary;
+                             #   pet-stage + pet-props: the box a pet plays its scenes in, see
+                             #   § The pet's scenes)
     lib/                     # api, http, schemas, types, consts, utils + persistence
                              #   (authStorage, uiStateStorage, cookieConsentStorage), shortcuts,
                              #   schedule + workflowSchedule (schedule wording / preview shared
@@ -249,14 +252,16 @@ src/
                              #   siteIcons (favicon host + failed-host memo), canvasDocuments
                              #   (which files are canvas documents: `sourcePath ?? "/conversation/
                              #   output/" + name`, `.md` only; the `?doc=` URL; a document's
-                             #   title and a passage's chip excerpt)
+                             #   title and a passage's chip excerpt), pet-motion/ (the pet's
+                             #   scenes engine, see § The pet's scenes)
     stores/                  # workspaceStore (Zustand)
     hooks/                   # use-mobile, use-toast (framework-generic), useSessionUserId,
                              #   usePlatformSkills (Plugins → Skills and an agent's Skills tab),
                              #   useResizablePanel (a dockable right-hand panel's width: the agent
                              #   builder's inspector and the document canvas), useTouchMenuTrigger
                              #   (a finger opens a Radix menu on the tap's click: the chat sidebar,
-                             #   the effort picker, the Artifacts page's touch menu)
+                             #   the effort picker, the Artifacts page's touch menu), usePetStage
+                             #   (brings a pet stage to life: scenes, hover, sleep)
 
 ```
 
@@ -475,7 +480,10 @@ it needed had loaded. The greeting's SplitText and `ShimmeringText` are CSS
 turn a pre-blurred element with `transform` and run only while focused, busy or
 active; the orb and the pet render a still image below 32 px (the pet then
 lays a CSS calm patch under its face) and their WebGL loop is capped at 30 fps
-with one decoded image per URL. The voice pet's sound level is one WebAudio
+with one decoded image per URL. The greeting pet's scenes are Web Animations
+on transform and opacity, sampled once when a scene starts. Its stage keeps
+one rAF loop, which writes a channel only when it changes, and a 250 ms
+scheduler timer; nothing plays in a hidden tab. The voice pet's sound level is one WebAudio
 analyser per stream, written to a CSS variable per frame (no React render). Long lists are virtualized through
 `shared/hooks/useVirtualList.ts`: the sidebar's Chats above 60 rows (memoized
 `ConversationRow`), Artifacts always. Schedule and workflow rows animate
@@ -510,6 +518,27 @@ the prefetch order if people open it often). A heavy library used by one panel
 or block loads with that panel, not in the entry chunk. Reach into a `*_parts`
 folder's light leaf (e.g. `attachment_preview_parts/registry`) rather than its
 barrel when the barrel re-exports heavy components.
+
+## The pet's scenes
+
+The new chat's pet (`features/chat/components/GreetingPet.tsx`) is the
+Companion on a **pet stage**. When the user is idle it plays a little scene now
+and then; it reacts to the pointer and to sending, and it dozes off when left
+alone. The engine is shared and knows nothing about the Companion, so a custom
+agent's dot pet will play the same scenes later.
+
+| Piece | Where | What it does |
+| --- | --- | --- |
+| Engine | `shared/lib/pet-motion/` (`index.ts` barrel) | `rig.ts`: plays a *plan* on a stage. It samples the plan's body pose into Web Animations, and the face drag, shadow and halo follow from the pose. Extra tracks move props, the travel wrapper or headline letters, and cues set the face. One clock lets a plan be held (Boo! waits for the pointer), seeked (filmstrips) or cancelled gracefully: everything eases home. `math.ts` holds poses, easing, hops and geometry. `scene-kit.ts` holds the building blocks. `pointer.ts` tracks the page pointer. |
+| Scenes | `scenes-objects.ts` (Bubble, Catch a star, Make a wish, Dandelion, Bubble trampoline, Balloon ride), `scenes-hiding.ts` (Peekaboo, Boo!), `scenes-letters.ts` (Tip a letter, Juggle the full stop), `acts.ts` (send jump, nod off, wake, giggle, the hover wobble, look around) | Each `make(env)` lays itself out against the live page and returns `null` when a target it needs is missing (no composer, no headline, no final full stop), so it is skipped. |
+| Scheduler | `scheduler.ts` | Pure logic over an injected clock (tested in `pet-scheduler.test.ts`). The first scene plays after 8–12 s with no input, then one every 15–25 s, drawn from a shuffle bag so none repeats until all have played. Between scenes a look-around may play, at most every 8 s. Nothing plays while the user types or has a draft, a run is busy, the tab is hidden, the pointer is on the pet, it sleeps, or motion is reduced. Input eases a scene home; a pointer move during Boo! does not, because Boo! is waiting for the pointer. After 45–60 s with no input it nods off; any input wakes it. Timings: `shared/lib/consts/petMotion.ts`. |
+| Hook | `shared/hooks/usePetStage.ts` | Wires a rig and a scheduler to a stage: the page's input, tab visibility, busy and typing. It also runs hover: the pet leans and squishes toward the pointer with happy eyes, its glow blooms and sparkles orbit it. Leaving gives a wobble back, and a click gives a giggle. A running scene eases home before hover takes over, except Boo!. It returns the state to show (asleep, a scene's cue) and `react(act)` (the send jump). |
+| Stage | `shared/ui/pet-stage.tsx` + `pet-props.tsx`, `styles/pet-motion.css` | The stage box, a travel wrapper around the pet, and the props layer (SVG in the theme's orb glows, outlined in `--pet-edge` so they read on a light page). |
+| Contract | `shared/lib/types/petMotion.ts` | A pet marks its layers `data-pet-part="body" \| "face" \| "shadow" \| "aura"` and gives its body's place in the stage (`PetGeometry`; the Companion: `COMPANION_PET_GEOMETRY`). The engine writes channels on the stage: `data-pet-face` (tokens: smile, blush, closed, wide, squint, sleepy, o, O, pucker, tiny), `data-pet-fx` (sparkle, burst), `data-pet-blink`, `data-pet-still`, `data-pet-gaze` with `--pet-gx`/`--pet-gy`, and `data-pet-head` with `--pet-hx`/`hy`/`hr`/`hsx`/`hsy`. The pet's own CSS maps them onto its face (`companion.css` § Pet motion channels). A new pet needs the parts, a geometry and that mapping, nothing more. |
+
+The send jump: `ChatInputBar` marks a send from the new chat (`greetingSent`) and hands it to the greeting's `AnimatePresence` as `custom`. The greeting then waits 0.75 s before it fades, and `GreetingPet` reads that through `usePresenceData` and jumps. The letter games move only the transforms of SplitText's `[data-split-char]` spans, so the text and its `aria-label` never change. Every inline style a scene borrows (a transform origin, a stacking order, the headline's `overflow`) is returned when the scene ends or is cancelled (`pet-headline.test.ts`). If the quote rotates mid-scene, the rig sees its letters leave the page and eases home.
+
+The waiting pet in the chat (`AiTransitionIndicator`, also used by the builder's Try it and the agent map's detail) is a compact Companion at 32 px, so its liquid shader runs; below 32 px it would be a still image. Compact and thinking, it bobs with a squash on each beat, sways, glances up-left then up-right and breathes a ring out (`companion.css` § Compact thinking). The `dots` prop adds three pulsing dots beside it. The panel headers reuse the same compact thinking, without the dots. Under reduced motion only a gentle opacity pulse remains.
 
 ## Adding to the frontend
 

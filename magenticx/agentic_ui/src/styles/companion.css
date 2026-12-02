@@ -14,7 +14,7 @@
      + .companion-shadow > .companion-shadow-float > .companion-shadow-hop   (not compact)
      + .companion-body > .companion-float > .companion-hop > .companion-talk >
          .companion-sway > .companion-jolt > .companion-breathe > .companion-pose >
-           .companion-act (a playful companion's one-off acts) >
+           .companion-act (data-pet-part="body": the pet-motion engine's acts and scenes) >
              AnimatedLogo (the orb, its liquid in the state's mode, calmed behind
              the face) + .companion-calm (the calm patch for the still image)
              + svg.companion-face
@@ -22,10 +22,13 @@
    Colours: the face is white glass with a hint of the orb's own glow, on the
    dark calm patch; the effects take the theme's --orb-glow-*.
 
-   Compact (data-compact): icon-sized. The body fills the box and holds its
-   place (no float), with no shadow and no effects.
-   Playful (data-playful, data-act): every few seconds an act plays once on
-   .companion-act and the face (useCompanionPlay); hover or click giggles.
+   Compact (data-compact): icon-sized. The body fills the box, with no shadow
+   and no effects. Thinking, it still works visibly (§ Compact thinking): a
+   bob with a squash on each beat, a sway, eyes glancing up-left / up-right in
+   turn, a ring breathing out around it and, with data-dots, three dots.
+   On a pet stage (shared/ui/pet-stage.tsx) the pet-motion engine writes its
+   channels; § Pet motion channels maps them onto this face, and the stage's
+   data-pet-hover blooms the halo.
    Watching (data-watching): leaning in, eyes down at the text being typed.
    Voices (data-voice): each realtime voice talks its own way (§ Voices).
    Reactive (data-reactive, voice mode): the caller sets --voice-level (0..1)
@@ -91,12 +94,6 @@
     --companion-sway 0.7s var(--companion-ease),
     --companion-breathe 0.8s var(--companion-ease);
 }
-/* A playful companion takes the pointer (its parent may not): hover and
-   click make it giggle. */
-.companion[data-playful] {
-  pointer-events: auto;
-}
-
 .companion[data-state="listening"] {
   --companion-float: 3;
 }
@@ -181,7 +178,7 @@
   );
   transition: opacity 0.3s var(--companion-ease);
 }
-.companion-pose > [data-live] ~ .companion-calm {
+.companion-act > [data-live] ~ .companion-calm {
   opacity: 0;
 }
 
@@ -590,8 +587,7 @@
 .companion[data-state="waking"] .companion-fx-wake,
 .companion[data-state="muted"] .companion-fx-muted,
 .companion[data-state="sad"] .companion-fx-sad,
-.companion[data-state="speaking"] .companion-fx-voice,
-.companion:is([data-act="hello"], [data-act="sparkle"]) .companion-fx-happy {
+.companion[data-state="speaking"] .companion-fx-voice {
   opacity: 1;
 }
 
@@ -728,91 +724,222 @@
   animation-delay: 0.8s;
 }
 
-/* ---- Acts: a playful companion's moments (useCompanionPlay) ------------- */
-
-/* Each act plays once on .companion-act (the timer clears data-act when it
-   ends); the face changes with it. */
-.companion-act {
-  transform-origin: 50% 90%;
-}
-.companion[data-act="hello"] .companion-act {
-  animation: companion-act-hop 1.5s var(--companion-ease);
-}
-.companion[data-act="hop"] .companion-act {
-  animation: companion-act-hop 1.1s ease-in-out;
-}
-.companion[data-act="roll"] .companion-act {
-  transform-origin: 50% 50%;
-  animation: companion-act-roll 1.3s cubic-bezier(0.65, 0, 0.35, 1);
-}
-.companion[data-act="wiggle"] .companion-act {
-  animation: companion-act-wiggle 1s ease-in-out;
-}
-.companion[data-act="peek"] .companion-act {
-  animation: companion-act-peek 2.6s var(--companion-ease);
-}
-.companion[data-act="yawn"] .companion-act {
-  animation: companion-act-yawn 2.4s ease-in-out;
-}
-.companion[data-act="wink"] .companion-act {
-  animation: companion-act-tilt 1.1s var(--companion-ease);
-}
-.companion[data-act="sparkle"] .companion-act {
-  animation: companion-act-pop 1.7s var(--companion-ease);
-}
-.companion[data-act="giggle"] .companion-act {
-  animation: companion-act-giggle 0.9s ease-in-out;
-}
-.companion:is([data-act="hello"], [data-act="hop"]) .companion-shadow {
-  animation: companion-act-shadow 1.1s ease-in-out;
-}
-
-/* Smiling acts: happy eyes, a smile, blush. */
-.companion:is([data-act="hello"], [data-act="sparkle"], [data-act="giggle"]) .companion-eye-shape {
-  transform: scaleY(0.2);
-  opacity: 0;
-}
-.companion:is([data-act="hello"], [data-act="sparkle"], [data-act="giggle"]) .companion-eye-happy,
-.companion[data-act="wink"] .companion-eye-r .companion-eye-happy {
-  opacity: 1;
-  transform: scale(1);
-}
-.companion[data-act="wink"] .companion-eye-r .companion-eye-shape {
-  transform: scaleY(0.2);
-  opacity: 0;
-}
-.companion:is([data-act="hello"], [data-act="sparkle"], [data-act="giggle"], [data-act="wink"])
-  .companion-mouth-smile {
-  opacity: 1;
-  transform: scale(1);
-}
-.companion:is([data-act="hello"], [data-act="sparkle"], [data-act="giggle"], [data-act="wink"])
-  .companion-blush
-  ellipse {
-  opacity: 1;
-  transform: scale(1);
-}
-/* Yawn: eyes shut, mouth wide open. */
-.companion[data-act="yawn"] .companion-eye-shape {
-  transform: scaleY(0.2);
-  opacity: 0;
-}
-.companion[data-act="yawn"] .companion-eye-closed {
-  opacity: 1;
-  transform: scale(1);
-}
-.companion[data-act="yawn"] .companion-mouth-o {
-  opacity: 1;
-  transform: scale(1.35, 1.7);
-}
-/* Peek: looking down and aside, at the text below. */
-.companion[data-act="peek"] .companion-eyes {
-  transform: translate(4.5px, 3.5px);
-}
 /* Watching the user type: a small, attentive smile. */
 .companion[data-watching] .companion-mouth-smile {
   opacity: 0.75;
   transform: scale(0.7);
+}
+
+/* ---- Pet motion channels: the engine's channels on this face ----------------
+
+   On a pet stage (styles/pet-motion.css) the engine writes the channels on
+   the stage; these map them onto the face. They outrank each state's own
+   face (same specificity, later), and only while a channel is set. */
+
+/* The body layer acts and scenes animate; the halo blooms with the pointer. */
+.companion-act {
+  transform-origin: 50% 90%;
+}
+.pet-stage .companion-aura {
+  transition:
+    opacity 0.7s var(--companion-ease),
+    scale 0.45s var(--companion-spring);
+}
+.pet-stage[data-pet-hover] .companion-aura {
+  opacity: 0.95;
+  scale: 1.2;
+}
+.pet-stage[data-pet-gaze] .companion-eyes {
+  transform: translate(var(--pet-gx), var(--pet-gy));
+  transition: transform 0.12s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+/* The head: a lean, a tilt and a squish, settling with a spring. */
+.pet-stage[data-pet-head] .companion-pose {
+  transform: translate(var(--pet-hx), var(--pet-hy)) rotate(var(--pet-hr)) scale(var(--pet-hsx), var(--pet-hsy));
+  transition: transform 0.6s var(--companion-spring);
+}
+.pet-stage[data-pet-blink] .companion .companion-eye-blink {
+  transform: scaleY(0.08);
+  transition-duration: 0.07s;
+}
+/* Still: no float while a scene needs exact contact (the amplitude eases out). */
+.pet-stage[data-pet-still] .companion {
+  --companion-float: 0;
+  --companion-breathe: 0.004;
+}
+.pet-stage[data-pet-fx~="sparkle"] .companion-fx-happy,
+.pet-stage[data-pet-fx~="burst"] .companion-fx-surprise {
+  opacity: 1;
+}
+.pet-stage[data-pet-fx~="burst"] .companion-burst {
+  animation: companion-burst 0.9s ease-out infinite;
+}
+
+/* Faces: space-separated tokens. */
+.pet-stage[data-pet-face~="smile"] .companion-eye-shape,
+.pet-stage[data-pet-face~="closed"] .companion-eye-shape {
+  transform: scaleY(0.2);
+  opacity: 0;
+}
+.pet-stage[data-pet-face~="smile"] .companion-eye-happy,
+.pet-stage[data-pet-face~="closed"] .companion-eye-closed {
+  opacity: 1;
+  transform: scale(1);
+}
+/* Closed and smiling: content, happy-closed eyes. */
+.pet-stage[data-pet-face~="closed"][data-pet-face~="smile"] .companion-eye-closed {
+  opacity: 0;
+}
+.pet-stage[data-pet-face~="wide"] .companion-eye-shape {
+  transform: scale(1.14, 1.2);
+}
+.pet-stage[data-pet-face~="squint"] .companion-eye-shape {
+  transform: scale(1.05, 0.55);
+}
+.pet-stage[data-pet-face~="sleepy"] .companion-eye-shape {
+  transform: translateY(1.8px) scale(1, 0.4);
+}
+.pet-stage[data-pet-face~="smile"] .companion-mouth-smile {
+  opacity: 1;
+  transform: scale(1);
+}
+.pet-stage[data-pet-face~="tiny"] .companion-mouth-smile {
+  opacity: 0.85;
+  transform: scale(0.68);
+}
+.pet-stage[data-pet-face~="o"] .companion-mouth-o {
+  opacity: 1;
+  transform: scale(0.9);
+}
+.pet-stage[data-pet-face~="O"] .companion-mouth-o {
+  opacity: 1;
+  transform: scale(1.35, 1.65);
+}
+.pet-stage[data-pet-face~="pucker"] .companion-mouth-o {
+  opacity: 1;
+  transform: scale(0.55, 0.62);
+}
+.pet-stage[data-pet-face~="blush"] .companion-blush ellipse {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* ---- Compact thinking: the small pet waiting for a reply works ---------------
+
+   Icon-sized and thinking (the reply's transition, the panel headers): a bob
+   with a squash on each beat, a tilt sway, eyes glancing up-left then
+   up-right as if pondering, and a ring breathing out around it. With
+   data-dots, three dots pulse beside it, like someone typing. Blinks come
+   from the gaze timer as ever. */
+.companion[data-compact][data-state="thinking"] {
+  --companion-sway: 6;
+}
+.companion[data-compact][data-state="thinking"] .companion-float {
+  animation: companion-ponder-bob 1.5s ease-in-out infinite;
+}
+.companion[data-compact][data-state="thinking"] .companion-eyes {
+  animation: companion-ponder-eyes 3.4s ease-in-out infinite;
+}
+.companion[data-compact][data-state="thinking"]::before {
+  content: "";
+  position: absolute;
+  inset: -12%;
+  border-radius: 9999px;
+  border: 1.5px solid hsl(var(--primary) / 0.55);
+  box-shadow: 0 0 6px hsl(var(--orb-glow-2) / 0.6);
+  pointer-events: none;
+  animation: companion-ponder-ring 1.5s ease-out infinite;
+}
+.companion-dots {
+  position: absolute;
+  left: calc(100% + 0.4rem);
+  top: 50%;
+  display: flex;
+  gap: 0.2rem;
+  transform: translateY(-50%);
+  opacity: 0;
+  transition: opacity 0.2s var(--companion-ease);
+}
+.companion-dots > span {
+  width: 0.3rem;
+  height: 0.3rem;
+  border-radius: 9999px;
+  background: hsl(var(--muted-foreground));
+  animation: companion-dot-pulse 1.2s ease-in-out infinite;
+}
+.companion-dots > span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.companion-dots > span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+.companion[data-state="thinking"] .companion-dots {
+  opacity: 1;
+}
+
+@keyframes companion-ponder-bob {
+  0%,
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  32% {
+    transform: translateY(-9%) scale(0.97, 1.04);
+  }
+  56% {
+    transform: translateY(0) scale(1.07, 0.93);
+  }
+  70% {
+    transform: translateY(-1.5%) scale(0.99, 1.01);
+  }
+}
+@keyframes companion-ponder-eyes {
+  0%,
+  8% {
+    transform: translate(0, -2px);
+  }
+  14%,
+  44% {
+    transform: translate(-3.8px, -4px);
+  }
+  56%,
+  86% {
+    transform: translate(3.8px, -4px);
+  }
+  94%,
+  100% {
+    transform: translate(0, -2px);
+  }
+}
+@keyframes companion-ponder-ring {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.82);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.22);
+  }
+}
+@keyframes companion-dot-pulse {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0) scale(0.85);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-30%) scale(1);
+  }
+}
+@keyframes companion-ponder-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.6;
+  }
 }
 
 /* ---- Voices: how each realtime voice talks --------------------------------
@@ -1273,170 +1400,6 @@
   }
 }
 
-/* Acts. Two hops with squash and stretch. */
-@keyframes companion-act-hop {
-  0%,
-  100% {
-    transform: translateY(0) scale(1, 1);
-  }
-  10% {
-    transform: translateY(0) scale(1.08, 0.92);
-  }
-  24% {
-    transform: translateY(-15%) scale(0.95, 1.06);
-  }
-  38% {
-    transform: translateY(0) scale(1.08, 0.92);
-  }
-  52% {
-    transform: translateY(-8%) scale(0.97, 1.03);
-  }
-  66% {
-    transform: translateY(0) scale(1.04, 0.96);
-  }
-  80% {
-    transform: translateY(0) scale(1, 1);
-  }
-}
-
-@keyframes companion-act-shadow {
-  0%,
-  10%,
-  38%,
-  66%,
-  100% {
-    transform: scale(1);
-    opacity: 1;
-  }
-  24% {
-    transform: scale(0.7);
-    opacity: 0.6;
-  }
-  52% {
-    transform: scale(0.85);
-    opacity: 0.8;
-  }
-}
-
-/* A full roll, squashing as it sets off and lands. */
-@keyframes companion-act-roll {
-  0% {
-    transform: rotate(0deg) scale(1, 1);
-  }
-  12% {
-    transform: rotate(-12deg) scale(1.05, 0.95);
-  }
-  80% {
-    transform: rotate(372deg) scale(1, 1);
-  }
-  90% {
-    transform: rotate(356deg) scale(1.04, 0.96);
-  }
-  100% {
-    transform: rotate(360deg) scale(1, 1);
-  }
-}
-
-/* A jelly wobble, settling. */
-@keyframes companion-act-wiggle {
-  0%,
-  100% {
-    transform: rotate(0deg) scale(1, 1);
-  }
-  15% {
-    transform: rotate(-9deg) scale(1.06, 0.94);
-  }
-  30% {
-    transform: rotate(8deg) scale(0.95, 1.05);
-  }
-  45% {
-    transform: rotate(-6deg) scale(1.04, 0.96);
-  }
-  60% {
-    transform: rotate(4deg) scale(0.98, 1.02);
-  }
-  78% {
-    transform: rotate(-2deg) scale(1, 1);
-  }
-}
-
-/* Leans aside and down for a look, holds, comes back. */
-@keyframes companion-act-peek {
-  0%,
-  100% {
-    transform: translate(0, 0) rotate(0deg);
-  }
-  22%,
-  72% {
-    transform: translate(8%, 3%) rotate(10deg);
-  }
-}
-
-/* Stretches up, holds the yawn, settles. */
-@keyframes companion-act-yawn {
-  0%,
-  100% {
-    transform: translateY(0) scale(1, 1);
-  }
-  25%,
-  65% {
-    transform: translateY(-3%) scale(0.96, 1.08);
-  }
-  80% {
-    transform: translateY(0) scale(1.03, 0.97);
-  }
-}
-
-@keyframes companion-act-tilt {
-  0%,
-  100% {
-    transform: rotate(0deg);
-  }
-  25%,
-  70% {
-    transform: rotate(-7deg) scale(1.03);
-  }
-}
-
-@keyframes companion-act-pop {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-  18% {
-    transform: scale(1.08);
-  }
-  34% {
-    transform: scale(0.98);
-  }
-  50% {
-    transform: scale(1.03);
-  }
-}
-
-/* A quick happy shake with a small bounce. */
-@keyframes companion-act-giggle {
-  0%,
-  100% {
-    transform: translateY(0) rotate(0deg);
-  }
-  15% {
-    transform: translateY(-4%) rotate(-7deg);
-  }
-  30% {
-    transform: translateY(0) rotate(6deg);
-  }
-  45% {
-    transform: translateY(-3%) rotate(-5deg);
-  }
-  60% {
-    transform: translateY(0) rotate(4deg);
-  }
-  75% {
-    transform: translateY(-1%) rotate(-2deg);
-  }
-}
-
 /* Reduced motion: every state's pose, face and effects, held still. The "z"
    and sparkles, whose keyframes hide them between beats, show at rest. */
 @media (prefers-reduced-motion: reduce) {
@@ -1453,5 +1416,14 @@
   .companion-twinkle,
   .companion-drop {
     opacity: 1;
+  }
+  .companion[data-compact][data-state="thinking"]::before {
+    display: none;
+  }
+  .companion[data-compact][data-state="thinking"] {
+    animation: companion-ponder-pulse 2s ease-in-out infinite !important;
+  }
+  .companion-dots > span {
+    opacity: 0.7;
   }
 }

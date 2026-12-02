@@ -53,6 +53,7 @@
 @import "./styles/private.css";
 @import "./styles/orb.css";
 @import "./styles/companion.css";
+@import "./styles/pet-motion.css";
 @import "./styles/subagent.css";
 @import "./styles/agent-map.css";
 @import "./styles/plan.css";

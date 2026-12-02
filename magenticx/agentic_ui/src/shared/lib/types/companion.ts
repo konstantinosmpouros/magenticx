@@ -27,31 +27,5 @@ export type CompanionState =
   | "muted"
   | "sad";
 
-/**
- * A one-off act a playful companion plays while idle (useCompanionPlay), on
- * top of its state: it never changes what the companion is doing, only adds a
- * moment of life.
- *
- * - `hello`    a hop with smiling eyes, on first appearing
- * - `hop`      two little hops
- * - `roll`     a full roll, squashing as it lands
- * - `wiggle`   a jelly wobble
- * - `peek`     leans aside and looks down, as if at the text below
- * - `yawn`     stretches up, eyes shut, mouth wide
- * - `wink`     one eye winks with a smile
- * - `sparkle`  a happy beat with sparkles and blush
- * - `giggle`   a quick happy shake (when poked or hovered)
- */
-export type CompanionAct =
-  | "hello"
-  | "hop"
-  | "roll"
-  | "wiggle"
-  | "peek"
-  | "yawn"
-  | "wink"
-  | "sparkle"
-  | "giggle";
-
 /** Where the eyes look, each axis -1..1 (left/up negative). */
 export type CompanionGaze = { x: number; y: number };
