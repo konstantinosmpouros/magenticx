@@ -9,6 +9,7 @@ from copy import deepcopy
 from typing import Any
 import httpx
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 from core.database import (
     ConversationTable,
     MessageTable,
@@ -19,6 +20,7 @@ from core.security.internal_trust import internal_service_headers
 from core.settings import settings
 from engine.agents import tool_prefs as agent_tool_prefs
 from engine.agents.approval_modes import live_policy, run_mode
+from engine.agents.mcp_access import build_bundle, default_ask_first, user_server_tool_keys
 from engine.agents.mcp_servers import filter_tool_config, installed_server_ids
 from core.security.tls import get_httpx_client_cert, get_httpx_verify
 from core.logging import get_context, get_logger
@@ -100,6 +102,27 @@ def _effective_personalization(prefs_row: UserPreferencesTable | None) -> dict[s
             payload["custom_instructions"] = fields
 
     return payload
+
+
+async def _mcp_access_field(run_id: str, run_meta: dict[str, Any]) -> dict[str, Any]:
+    """``{"mcp_access": …}`` for one leg's request body, or ``{}`` (plan 46 §2).
+
+    Built from the run owner's registry and secrets for this request only. With
+    no bundle (MCP off here, or the registry unreadable) the key is left out and
+    the agents load their built-in servers only; a server whose secret cannot
+    be opened is left out of the bundle, never the run.
+    """
+    user_id = run_meta.get("userId")
+    if not user_id:
+        return {}
+    try:
+        async with SessionLocal() as db:
+            bundle = await build_bundle(db, str(user_id), run_id=run_id)
+    except SQLAlchemyError:
+        logger.warning("mcp_access_unavailable", "Could not build the run's MCP access; built-in servers only",
+                       run_id=run_id)
+        return {}
+    return {"mcp_access": bundle.wire()} if bundle is not None else {}
 
 
 class InferenceRunManager:
@@ -433,6 +456,9 @@ class InferenceRunManager:
                     tool_config = filter_tool_config(
                         tool_config, await installed_server_ids(db, str(user_id))
                     )
+                # Plan 46: "Ask first" is on by default for the tools of a
+                # server the user added; an explicit choice wins.
+                tool_config = default_ask_first(tool_config, await user_server_tool_keys(db, str(user_id)))
                 if trial_draft is not None:
                     # The draft's Approvals choices, for this run only.
                     tool_config = overlay_approvals(tool_config, trial_draft.approvals)
@@ -678,10 +704,13 @@ class InferenceRunManager:
     ) -> str:
         sse_buffer = ""
         timeout = settings.http.inference_timeout
+        # The leg's MCP access bundle rides this one request body only (never
+        # request_payload, the run config, Redis or the event log).
+        body = {**request_payload, **(await _mcp_access_field(run_id, run_meta))}
         async with httpx.AsyncClient(timeout=timeout, verify=get_httpx_verify(), cert=get_httpx_client_cert()) as client:
             headers = internal_service_headers(get_context().get("request_id"))
             headers["Accept"] = "text/event-stream"
-            async with client.stream("POST", agent_url, json=request_payload, headers=headers) as response:
+            async with client.stream("POST", agent_url, json=body, headers=headers) as response:
                 response.raise_for_status()
                 async for chunk in response.aiter_bytes():
                     sse_buffer, events = parse_sse_bytes(sse_buffer, chunk)
@@ -732,6 +761,8 @@ class InferenceRunManager:
         if definition is not None:
             # A "Try it" trial (plan 40): the draft rides every leg.
             body["definition"] = definition
+        # Built again for every leg, so an OAuth token is fresh after a long pause.
+        body.update(await _mcp_access_field(run_id, run_meta))
         timeout = settings.http.inference_timeout
         async with httpx.AsyncClient(timeout=timeout, verify=get_httpx_verify(), cert=get_httpx_client_cert()) as client:
             headers = internal_service_headers(get_context().get("request_id"))

@@ -1,6 +1,6 @@
 fastapi==0.135.3
 fastapi-pagination==0.15.12
-httpx==0.27.0
+httpx==0.28.1  # same pin as the agents service; mcp 1.30 needs >0.27.0
 uvicorn==0.32.1
 websockets==13.1
 sqlalchemy[asyncio]==2.0.40
@@ -23,3 +23,5 @@ fastapi-redis-sdk==0.8.0
 croniter==2.0.5  # cron-expression next-fire computation for scheduled tasks
 tzdata==2025.2
 starlette==1.3.1  # FastAPI 0.135.x allows Starlette 1.x (no upper cap since 0.133); 1.x is the first release patched for its advisories
+mcp==1.30.0  # MCP client SDK for the connection test (engine/agents/mcp_probe.py); same pin as the agents service
+idna==3.20  # IDNA host normalisation in engine/agents/mcp_url_guard.py; already pulled in by httpx

@@ -18,6 +18,7 @@ from core.error_handling import upstream_error_handler
 from schema import AgentModelResponse
 from engine.agents.service_urls import AGENTS_SERVICE_URL
 from engine.agents.catalog import get_usable_agent
+from engine.agents import mcp_registry
 from engine.agents.mcp_servers import filter_tool_rows, installed_server_ids
 
 logger = get_logger(__name__)
@@ -128,8 +129,70 @@ async def _fetch_tool_manifest(db: AsyncSession, user_id: str, slug: str) -> dic
             public_detail="Agent tools returned an unexpected response.",
             upstream_service="agents", operation="agent_tools_fetch",
         )
-    payload["tools"] = filter_tool_rows(payload.get("tools") or [], await installed_server_ids(db, user_id))
+    payload["tools"] = filter_tool_rows(payload.get("tools") or [], await installed_server_ids(db, user_id)) + (
+        await user_server_tool_rows(db, user_id)
+    )
     return payload
+
+
+#: Why every tool of a server the user has not marked Trusted asks first, even in Autopilot.
+UNTRUSTED_REASON = "Asks: server not trusted"
+_UNAVAILABLE_REASONS = {
+    "changed": "This server's tools changed: review them in Plugins.",
+    "blocked": "This server's address isn't allowed.",
+    "auth_required": "This server needs you to sign in again in Plugins.",
+}
+
+
+def _tool_category(tool: dict[str, Any], trusted: bool) -> str:
+    """An untrusted server's hints are ignored: every tool is destructive (plan 46)."""
+    if not trusted:
+        return "destructive"
+    if tool.get("read_only"):
+        return "read"
+    return "destructive" if tool.get("destructive", True) else "change"
+
+
+async def user_server_tool_rows(db: AsyncSession, user_id: str) -> list[dict[str, Any]]:
+    """Tool rows for the user's own servers (catalogue vendor and custom), from their snapshots.
+
+    Plan 46: off on every agent until switched on (never declared: an agent
+    may not name a user's server), Ask first on by default, and while the
+    server is not Trusted every tool is destructive and always asks: the gate
+    is locked, with the reason "Asks: server not trusted". The agents service
+    cannot list these: only the bridge holds the snapshot, and the agents'
+    process-wide tool cache must never hold one user's tools.
+    """
+    entries = await mcp_registry.catalogue(db)
+    rows: list[dict[str, Any]] = []
+    for server in await mcp_registry.user_rows(db, user_id):
+        entry = entries.get(server.catalogue_id or "")
+        if not server.enabled or mcp_registry.is_builtin(server, entry):
+            continue
+        trusted = bool(server.trusted)
+        reason = _UNAVAILABLE_REASONS.get(server.health)
+        group = server.display_name or (entry.display_name if entry is not None else server.server_id)
+        for tool in mcp_registry.approved_tools(server):
+            rows.append({
+                "key": f"{server.server_id}/{tool['name']}",
+                "name": tool["name"],
+                "description": tool.get("description") or "",
+                "kind": "mcp",
+                "group": group,
+                "category": _tool_category(tool, trusted),
+                "declared": False,
+                "available": reason is None,
+                "unavailableReason": reason,
+                "enabled": False,
+                "approval": True,
+                "approvalLocked": not trusted,
+                "approvalReason": None if trusted else UNTRUSTED_REASON,
+                "serverId": server.server_id,
+                "serverKind": server.kind,
+                "trusted": trusted,
+                "serverInstalled": True,
+            })
+    return sorted(rows, key=lambda r: (str(r["group"]).lower(), str(r["name"]).lower()))
 
 
 def _agent_model_url(user_id: str, agent_slug: str) -> str:

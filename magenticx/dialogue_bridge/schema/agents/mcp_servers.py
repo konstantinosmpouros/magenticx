@@ -1,23 +1,39 @@
-"""The Plugins page's MCP servers (plan 39 B2/B3): the platform's catalog with your installed flag.
+"""Plugins → MCP servers (plan 46 Part D): the registry, the catalogue, tests, OAuth and ``mcp.json``.
 
-The catalog comes from the agents service (``GET /mcp/servers``), which alone
-sees the live gateway tools; the ``installed`` flag comes from
-``chat_db.user_mcp_servers``. Both directions are validated here: the upstream
-body before it is merged (a malformed catalog is a 502, never a 500 or a leak),
-and the response on the way out.
+Wire shapes of ``/v1/plugins/{user_id}/mcp-servers[...]`` (snake_case; the UI
+maps them in ``shared/lib/api/plugins.ts``) and of the internal credentials
+route. Secret inputs (an authorization token, a custom header's value, the
+JSON view's variables) are ``SecretStr``: they never appear in a ``repr``, and
+a validation error never echoes them (the bridge's 422 handler drops inputs).
+No response model has a field that could carry a secret value.
+
+The agents service's ``GET /mcp/servers`` (the built-in servers' live tools)
+is parsed with :class:`McpCatalog` before it is used.
 """
+from __future__ import annotations
+
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
 
-#: A server id as the agents service derives it (the part of a tool key before
-#: ``/``). Also the route's path pattern, so an id the catalog could never hold
-#: is refused before any lookup.
+#: A server id: a catalogue id (``tavily``, ``notion``) or ``r-<slug>``.
 MCP_SERVER_ID_PATTERN = r"^[a-z0-9][a-z0-9_-]{0,63}$"
+#: A custom header's name (the value is a secret).
+MCP_HEADER_NAME_PATTERN = r"^[A-Za-z0-9-]{1,64}$"
+
+McpHealth = Literal["unknown", "ok", "auth_required", "unreachable", "blocked", "changed"]
+McpTransport = Literal["streamable_http", "sse"]
+McpTestErrorCode = Literal[
+    "unreachable", "address_not_allowed", "sign_in_failed", "oauth_required",
+    "not_mcp", "too_many_tools", "bad_tool_names", "timeout",
+]
 
 
+# ---------------------------------------------------------------------------
+# Upstream: the agents service's built-in servers (GET {agents}/mcp/servers)
+# ---------------------------------------------------------------------------
 class McpServerToolOut(BaseModel):
-    """One tool of an MCP server, with the category its hints put it in."""
+    """One tool of a built-in server as the agents service lists it."""
     model_config = ConfigDict(populate_by_name=True, extra="ignore")
 
     key: str = Field(..., max_length=256)
@@ -27,7 +43,7 @@ class McpServerToolOut(BaseModel):
 
 
 class McpCatalogServer(BaseModel):
-    """One server as the agents service lists it (no installed flag yet)."""
+    """One built-in server with its live tools."""
     model_config = ConfigDict(populate_by_name=True, extra="ignore")
 
     id: str = Field(..., pattern=MCP_SERVER_ID_PATTERN)
@@ -37,23 +53,239 @@ class McpCatalogServer(BaseModel):
 
 
 class McpCatalog(BaseModel):
-    """``GET {agents}/mcp/servers``. ``available`` is false when the gateway
-    could not be reached; ``servers`` is then whatever the agents service knew."""
+    """``GET {agents}/mcp/servers``: ``available`` false when they could not be read."""
     model_config = ConfigDict(populate_by_name=True, extra="ignore")
 
     available: bool = False
     servers: list[McpCatalogServer] = Field(default_factory=list)
 
 
-class McpServerOut(McpCatalogServer):
-    """One server on the Plugins page: the catalog entry plus whether you installed it."""
+# ---------------------------------------------------------------------------
+# The list
+# ---------------------------------------------------------------------------
+class McpToolOut(BaseModel):
+    """One tool of a server: the server's own name and description (sanitised) and access."""
 
-    installed: bool
+    name: str
+    description: str = ""
+    read_only: bool = False
+    destructive: bool = True
+
+
+class McpSecretOut(BaseModel):
+    """A server's saved key: its state always; hint, dates and use count only in the fresh-sign-in window."""
+
+    state: Literal["saved", "missing"]
+    hint: str | None = None
+    created_at: str | None = None
+    last_used_at: str | None = None
+    uses_today: int | None = None
+
+
+class McpOAuthOut(BaseModel):
+    """An OAuth server's connection state."""
+
+    state: Literal["connected", "connect_needed", "reconnect_needed"]
+
+
+class McpPendingToolChange(BaseModel):
+    """What changed in a server's tool list since the user approved it."""
+
+    added: list[str] = Field(default_factory=list)
+    removed: list[str] = Field(default_factory=list)
+    changed: list[str] = Field(default_factory=list)
+
+
+class McpServerOut(BaseModel):
+    """One of the user's servers (contract §4 ``McpServer``)."""
+
+    id: str
+    kind: Literal["builtin", "catalogue", "remote"]
+    catalogue_id: str | None = None
+    name: str
+    url: str | None = None
+    transport: McpTransport | None = None
+    auth_type: Literal["none", "token", "header", "oauth"] = "none"
+    auth_header: str | None = None
+    enabled: bool
+    trusted: bool
+    health: McpHealth = "unknown"
+    last_checked_at: str | None = None
+    last_error_code: str | None = None
+    tools: list[McpToolOut] = Field(default_factory=list)
+    secret: McpSecretOut | None = None
+    oauth: McpOAuthOut | None = None
+    pending_tool_change: McpPendingToolChange | None = None
+
+
+class McpCatalogueEntryOut(BaseModel):
+    """One server the platform offers to add (contract §4 ``McpCatalogueEntry``)."""
+
+    id: str
+    kind: Literal["builtin", "vendor_remote"]
+    name: str
+    description: str = ""
+    logo: str | None = None
+    url: str | None = None
+    auth_type: Literal["none", "token", "oauth"] = "none"
+    tools_hint: list[str] = Field(default_factory=list)
+    added: bool = False
 
 
 class McpServersResponse(BaseModel):
-    """``GET``/``PUT``/``DELETE /v1/plugins/{user_id}/mcp-servers[/{server_id}]``."""
-    model_config = ConfigDict(populate_by_name=True)
+    """``GET /v1/plugins/{user_id}/mcp-servers``."""
 
-    available: bool
     servers: list[McpServerOut] = Field(default_factory=list)
+    catalogue: list[McpCatalogueEntryOut] = Field(default_factory=list)
+    secrets_window: bool = False
+
+
+# ---------------------------------------------------------------------------
+# Writes
+# ---------------------------------------------------------------------------
+class McpCustomHeader(BaseModel):
+    """A custom header for a server that wants its key outside ``Authorization``."""
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(..., pattern=MCP_HEADER_NAME_PATTERN)
+    value: SecretStr = Field(..., min_length=1, max_length=8192)
+
+
+class McpAddBody(BaseModel):
+    """``POST /mcp-servers`` (and the body of a test of an unsaved server).
+
+    Either ``catalogue_id`` alone, or the Claude API's MCP connector fields:
+    ``name``, ``url``, an optional ``authorization_token`` and, under
+    Advanced, one ``custom_header``.
+    """
+    model_config = ConfigDict(extra="forbid")
+
+    catalogue_id: str | None = Field(None, pattern=MCP_SERVER_ID_PATTERN)
+    name: str | None = Field(None, min_length=1, max_length=80)
+    url: str | None = Field(None, min_length=1, max_length=2048)
+    authorization_token: SecretStr | None = Field(None, min_length=1, max_length=8192)
+    custom_header: McpCustomHeader | None = None
+
+    @model_validator(mode="after")
+    def _one_shape(self) -> "McpAddBody":
+        if self.catalogue_id is not None:
+            if any(v is not None for v in (self.name, self.url, self.authorization_token, self.custom_header)):
+                raise ValueError("A catalogue add carries the catalogue id only.")
+            return self
+        if not self.name or not self.url:
+            raise ValueError("A custom server needs a name and a URL.")
+        if not self.name.strip():
+            raise ValueError("A custom server needs a name.")
+        return self
+
+
+class McpPatchBody(BaseModel):
+    """``PATCH /mcp-servers/{server_id}``. A field left out is unchanged;
+    ``authorization_token: null`` / ``custom_header: null`` clear that secret."""
+    model_config = ConfigDict(extra="forbid")
+
+    name: str | None = Field(None, min_length=1, max_length=80)
+    url: str | None = Field(None, min_length=1, max_length=2048)
+    authorization_token: SecretStr | None = Field(None, min_length=1, max_length=8192)
+    custom_header: McpCustomHeader | None = None
+    enabled: bool | None = None
+    trusted: bool | None = None
+    accept_tool_change: Literal[True] | None = None
+
+
+class McpTestResult(BaseModel):
+    """``POST /mcp-servers/test`` and ``/{server_id}/test``."""
+
+    ok: bool
+    error_code: McpTestErrorCode | None = None
+    transport: McpTransport | None = None
+    tools: list[McpToolOut] = Field(default_factory=list)
+
+
+# ---------------------------------------------------------------------------
+# The JSON view (mcp.json)
+# ---------------------------------------------------------------------------
+class McpConfigVariable(BaseModel):
+    """One ``${VARIABLE}`` of the JSON view: hint and last use only in the fresh-sign-in window."""
+
+    name: str
+    server_id: str
+    state: Literal["saved", "missing"]
+    hint: str | None = None
+    last_used_at: str | None = None
+
+
+class McpConfigView(BaseModel):
+    """``GET /mcp-servers/config``: the universal ``mcp.json`` (values as ``${VAR}``) and its variables."""
+
+    json_text: str = Field(..., serialization_alias="json")
+    variables: list[McpConfigVariable] = Field(default_factory=list)
+
+
+#: The largest ``mcp.json`` the review accepts (20 servers fit in a few KB).
+MAX_CONFIG_JSON_CHARS = 256 * 1024
+
+
+class McpConfigPreviewBody(BaseModel):
+    """``POST /mcp-servers/config/preview``."""
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+    json_text: str = Field(..., alias="json", max_length=MAX_CONFIG_JSON_CHARS)
+
+
+class McpConfigChange(BaseModel):
+    """One server the edit adds, changes or removes, and what that does."""
+
+    server: str
+    action: Literal["add", "change", "remove"]
+    notes: list[str] = Field(default_factory=list)
+
+
+class McpConfigError(BaseModel):
+    """A problem in the edited JSON, with its line when known. Never quotes a value."""
+
+    line: int | None = None
+    message: str
+
+
+class McpConfigPreview(BaseModel):
+    """The review of an edited ``mcp.json``; nothing is stored."""
+
+    changes: list[McpConfigChange] = Field(default_factory=list)
+    errors: list[McpConfigError] = Field(default_factory=list)
+    needs_variables: list[str] = Field(default_factory=list)
+    needs_step_up: bool = False
+
+
+class McpConfigApplyBody(BaseModel):
+    """``PUT /mcp-servers/config``: the JSON and the values of the variables the review asked for."""
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+    json_text: str = Field(..., alias="json", max_length=MAX_CONFIG_JSON_CHARS)
+    variables: dict[str, SecretStr] = Field(default_factory=dict, max_length=64)
+
+
+class McpOAuthStartOut(BaseModel):
+    """``POST /mcp-servers/{server_id}/oauth/start``: where to send the browser."""
+
+    authorize_url: str
+
+
+# ---------------------------------------------------------------------------
+# Internal: POST /v1/internal/credentials (the bundle itself is built and
+# serialised by engine.agents.mcp_access, so its header values are never
+# masked into "**********" nor kept in a model longer than one request)
+# ---------------------------------------------------------------------------
+class CredentialsRequest(BaseModel):
+    """``POST /v1/internal/credentials``: whose background run asks, and which run."""
+    model_config = ConfigDict(extra="forbid")
+
+    user_id: str = Field(..., min_length=1, max_length=128)
+    task_id: str | None = Field(None, min_length=1, max_length=128)
+    workflow_run_id: str | None = Field(None, min_length=1, max_length=128)
+
+    @model_validator(mode="after")
+    def _exactly_one_run(self) -> "CredentialsRequest":
+        if (self.task_id is None) == (self.workflow_run_id is None):
+            raise ValueError("Name exactly one of task_id and workflow_run_id.")
+        return self

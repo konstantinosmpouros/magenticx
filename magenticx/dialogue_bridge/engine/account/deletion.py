@@ -72,6 +72,7 @@ from core.settings import settings
 from engine.account.status import open_deletion
 from engine.account.auth import revoke_all_sessions
 from engine.account.user_secrets import purge_user as purge_user_secrets
+from engine.agents.mcp_oauth import revoke_all_for_user as revoke_mcp_oauth
 
 logger = get_logger(__name__)
 
@@ -371,13 +372,15 @@ async def _step_sessions(user_id: str, deletion_id: str, counts: dict[str, Any])
 
 
 async def _step_user_secrets(user_id: str, deletion_id: str, counts: dict[str, Any]) -> None:
-    """Delete every secret the user stored (plan 46): MCP credentials, OAuth tokens, keys.
+    """Revoke the user's MCP OAuth tokens, then delete every secret they stored (plan 46).
 
-    Deleting a row deletes its wrapped data key, so the value is unrecoverable
-    from live data at once. (Revoking OAuth tokens at their issuer, best effort,
-    belongs before this delete once per-user OAuth lands.)
+    Revocation (RFC 7009) is best effort and needs the tokens, so it runs
+    first; a provider that is down never blocks the purge. Deleting a row
+    deletes its wrapped data key, so the value is unrecoverable from live data
+    at once.
     """
     async with SessionLocal() as session:
+        counts["mcp_oauth_revoked"] = counts.get("mcp_oauth_revoked", 0) + await revoke_mcp_oauth(session, user_id)
         removed = await purge_user_secrets(session, user_id=user_id)
         await session.commit()
     counts["user_secrets"] = counts.get("user_secrets", 0) + removed

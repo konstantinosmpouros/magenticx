@@ -803,6 +803,77 @@ class UserSecretsSettings(BaseSettings):
     usage_retention_days: int = Field(90, ge=1, le=3650, validation_alias="USER_SECRETS_USAGE_RETENTION_DAYS")
 
 
+class McpSettings(BaseSettings):
+    """Per-user MCP servers (plan 46 Part D): the registry, test connection and OAuth.
+
+    ``gateway_url`` is the ``mcp_gateway`` egress proxy (Smokescreen,
+    ``http://mcp_gateway:4750``). Every connection the bridge makes to an
+    address a user gave — the connection test, OAuth discovery, the token,
+    refresh and revocation calls — goes through it and nowhere else
+    (``core.security.mcp_egress``). Empty means MCP is off here: no remote MCP
+    call is made at all, and the routes that need one answer with a clear error.
+
+    ``oauth_redirect_uri`` is the callback every MCP authorization server sends
+    the browser back to. Left empty it is derived from ``ENTRA_REDIRECT_URI``
+    (same public origin and API prefix: ``…/api/v1/plugins/oauth/callback``),
+    so Dennis and local need no extra line.
+
+    ``oauth_clients`` holds pre-registered OAuth clients per catalogue entry
+    (``{"<catalogue_id>": {"client_id": "…", "client_secret": "…"}}``), for
+    the providers that offer neither a Client ID Metadata Document nor Dynamic
+    Client Registration (Slack, Google). File-backed like other secrets
+    (``MCP_OAUTH_CLIENTS_FILE``); empty today.
+    """
+    model_config = _BASE_MODEL_CONFIG
+
+    gateway_url: str = Field("", validation_alias="MCP_GATEWAY_URL")
+    # The whole connection test (both transports) must finish within this.
+    probe_timeout_seconds: float = Field(10.0, gt=0, le=60, validation_alias="MCP_PROBE_TIMEOUT_SECONDS")
+    # One HTTP call of the OAuth client (discovery, token, revoke).
+    oauth_http_timeout_seconds: float = Field(10.0, gt=0, le=60, validation_alias="MCP_OAUTH_HTTP_TIMEOUT_SECONDS")
+    max_servers_per_user: int = Field(20, ge=1, le=100, validation_alias="MCP_MAX_SERVERS_PER_USER")
+    max_tools_per_server: int = Field(100, ge=1, le=1000, validation_alias="MCP_MAX_TOOLS_PER_SERVER")
+    max_tools_per_user: int = Field(300, ge=1, le=3000, validation_alias="MCP_MAX_TOOLS_PER_USER")
+    oauth_redirect_uri: str = Field("", validation_alias="MCP_OAUTH_REDIRECT_URI")
+    oauth_client_name: str = Field("mAgenticX", min_length=1, max_length=80, validation_alias="MCP_OAUTH_CLIENT_NAME")
+    oauth_clients: dict[str, dict[str, str]] = Field(
+        default_factory=dict, validate_default=True, validation_alias="MCP_OAUTH_CLIENTS"
+    )
+    # A started OAuth connection must come back within this.
+    oauth_state_ttl_seconds: int = Field(600, ge=60, le=3600, validation_alias="MCP_OAUTH_STATE_TTL_SECONDS")
+    # An access token with less than this left is refreshed before a run uses it.
+    oauth_refresh_leeway_seconds: int = Field(300, ge=30, le=3600, validation_alias="MCP_OAUTH_REFRESH_LEEWAY_SECONDS")
+    # The background sweep: token refreshes, and the daily tool re-list.
+    sweep_interval_seconds: int = Field(300, ge=30, le=86400, validation_alias="MCP_SWEEP_INTERVAL_SECONDS")
+    sweep_batch_size: int = Field(50, ge=1, le=1000, validation_alias="MCP_SWEEP_BATCH_SIZE")
+    tools_recheck_hours: int = Field(24, ge=1, le=720, validation_alias="MCP_TOOLS_RECHECK_HOURS")
+    # A background task's mirror row is written from a Redis stream, so it may
+    # lag the task's first credentials request by a moment; wait this long.
+    credentials_task_wait_seconds: float = Field(3.0, ge=0, le=30, validation_alias="MCP_CREDENTIALS_TASK_WAIT_SECONDS")
+
+    @field_validator("oauth_clients", mode="before")
+    @classmethod
+    def _load_oauth_clients(cls, value: object) -> object:
+        """``MCP_OAUTH_CLIENTS`` (or its ``_FILE``) as a JSON object; empty when unset."""
+        if isinstance(value, dict):
+            return value
+        raw = value if isinstance(value, str) and value.strip() else _resolve_file_backed_secret("MCP_OAUTH_CLIENTS")
+        if not raw:
+            return {}
+        try:
+            parsed = json.loads(raw)
+        except ValueError as exc:
+            raise ValueError("MCP_OAUTH_CLIENTS must be a JSON object.") from exc
+        if not isinstance(parsed, dict):
+            raise ValueError("MCP_OAUTH_CLIENTS must be a JSON object.")
+        return parsed
+
+    @property
+    def enabled(self) -> bool:
+        """Whether remote MCP calls may be made at all (a proxy is configured)."""
+        return bool(self.gateway_url.strip())
+
+
 class ConversationSettings(BaseSettings):
     """Limits on how a user organises their conversation list.
 
@@ -1378,6 +1449,32 @@ class RateLimitSettings(BaseSettings):
     favicon_window_seconds: int = Field(60, validation_alias="FAVICON_RATE_LIMIT_WINDOW_SECONDS")
     # Artifacts-page thumbnails: a fast scroll through a grid of photos asks
     # for dozens, and the browser cache answers repeats, so a roomy budget.
+    # Plugins → MCP servers (plan 46 §6). Reads (the list, the JSON view);
+    # adds, edits and removals (per hour: each may test a server or touch a
+    # secret); connection tests (each one an outbound call through the egress
+    # proxy, so a minute and an hour ceiling); the JSON review and apply; OAuth
+    # starts; and the two public OAuth routes, per client IP.
+    mcp_read_max_attempts: int = Field(60, validation_alias="MCP_READ_RATE_LIMIT_MAX_ATTEMPTS")
+    mcp_read_window_seconds: int = Field(60, validation_alias="MCP_READ_RATE_LIMIT_WINDOW_SECONDS")
+    mcp_add_max_attempts: int = Field(20, validation_alias="MCP_ADD_RATE_LIMIT_MAX_ATTEMPTS")
+    mcp_add_window_seconds: int = Field(3600, validation_alias="MCP_ADD_RATE_LIMIT_WINDOW_SECONDS")
+    mcp_update_max_attempts: int = Field(60, validation_alias="MCP_UPDATE_RATE_LIMIT_MAX_ATTEMPTS")
+    mcp_update_window_seconds: int = Field(3600, validation_alias="MCP_UPDATE_RATE_LIMIT_WINDOW_SECONDS")
+    mcp_remove_max_attempts: int = Field(20, validation_alias="MCP_REMOVE_RATE_LIMIT_MAX_ATTEMPTS")
+    mcp_remove_window_seconds: int = Field(3600, validation_alias="MCP_REMOVE_RATE_LIMIT_WINDOW_SECONDS")
+    mcp_test_max_attempts: int = Field(10, validation_alias="MCP_TEST_RATE_LIMIT_MAX_ATTEMPTS")
+    mcp_test_window_seconds: int = Field(60, validation_alias="MCP_TEST_RATE_LIMIT_WINDOW_SECONDS")
+    mcp_test_hourly_max_attempts: int = Field(60, validation_alias="MCP_TEST_HOURLY_RATE_LIMIT_MAX_ATTEMPTS")
+    mcp_preview_max_attempts: int = Field(30, validation_alias="MCP_PREVIEW_RATE_LIMIT_MAX_ATTEMPTS")
+    mcp_preview_window_seconds: int = Field(60, validation_alias="MCP_PREVIEW_RATE_LIMIT_WINDOW_SECONDS")
+    mcp_apply_max_attempts: int = Field(20, validation_alias="MCP_APPLY_RATE_LIMIT_MAX_ATTEMPTS")
+    mcp_apply_window_seconds: int = Field(3600, validation_alias="MCP_APPLY_RATE_LIMIT_WINDOW_SECONDS")
+    mcp_oauth_start_max_attempts: int = Field(10, validation_alias="MCP_OAUTH_START_RATE_LIMIT_MAX_ATTEMPTS")
+    mcp_oauth_start_window_seconds: int = Field(60, validation_alias="MCP_OAUTH_START_RATE_LIMIT_WINDOW_SECONDS")
+    mcp_oauth_callback_max_attempts: int = Field(20, validation_alias="MCP_OAUTH_CALLBACK_RATE_LIMIT_MAX_ATTEMPTS")
+    mcp_oauth_callback_window_seconds: int = Field(60, validation_alias="MCP_OAUTH_CALLBACK_RATE_LIMIT_WINDOW_SECONDS")
+    mcp_client_metadata_max_attempts: int = Field(60, validation_alias="MCP_CLIENT_METADATA_RATE_LIMIT_MAX_ATTEMPTS")
+    mcp_client_metadata_window_seconds: int = Field(60, validation_alias="MCP_CLIENT_METADATA_RATE_LIMIT_WINDOW_SECONDS")
     thumbnail_max_attempts: int = Field(600, validation_alias="THUMBNAIL_RATE_LIMIT_MAX_ATTEMPTS")
     thumbnail_window_seconds: int = Field(60, validation_alias="THUMBNAIL_RATE_LIMIT_WINDOW_SECONDS")
 
@@ -1569,6 +1666,7 @@ class Settings(BaseSettings):
     export: ExportSettings = Field(default_factory=ExportSettings)
     account_deletion: AccountDeletionSettings = Field(default_factory=AccountDeletionSettings)
     user_secrets: UserSecretsSettings = Field(default_factory=UserSecretsSettings)
+    mcp: McpSettings = Field(default_factory=McpSettings)
     profile:ProfileSettings = Field(default_factory=ProfileSettings)
     generation: GenerationSettings = Field(default_factory=GenerationSettings)
     embeddings: EmbeddingsSettings = Field(default_factory=EmbeddingsSettings)

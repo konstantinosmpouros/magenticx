@@ -104,7 +104,9 @@ os.environ.setdefault("DOCUMENT_COMMENT_RATE_LIMIT_MAX_ATTEMPTS", "1000000")
 os.environ.setdefault("DOCUMENT_EXPORT_RATE_LIMIT_MAX_ATTEMPTS", "1000000")
 os.environ.setdefault("OFFICE_PREVIEW_RATE_LIMIT_MAX_ATTEMPTS", "1000000")
 os.environ.setdefault("THUMBNAIL_RATE_LIMIT_MAX_ATTEMPTS", "1000000")
-
+for _mcp_limit in ("READ", "ADD", "UPDATE", "REMOVE", "TEST", "TEST_HOURLY", "PREVIEW", "APPLY",
+                   "OAUTH_START", "OAUTH_CALLBACK", "CLIENT_METADATA"):
+    os.environ.setdefault(f"MCP_{_mcp_limit}_RATE_LIMIT_MAX_ATTEMPTS", "1000000")
 from main import app as bridge_app
 
 # The fastapi-redis-sdk pool is normally created by the app lifespan, which
@@ -134,6 +136,7 @@ from engine.inference.tasks.streams import task_streams
 from engine.conversations.favicons import favicon_cache
 from engine.account.step_up import step_up_store
 from engine.account.user_secrets import open_limiter as secrets_open_limiter
+from engine.agents.mcp_oauth import state_store as mcp_oauth_state_store
 
 # Every raw-Redis singleton the app holds. Left alone, each would dial the real
 # (absent) server on first use: the logout denylist and revocation checks run
@@ -143,7 +146,7 @@ from engine.account.user_secrets import open_limiter as secrets_open_limiter
 _REDIS_HOLDERS = (
     logout_denylist, session_revocation, refresh_guard, parked_sessions, compaction_locks, run_event_log, trial_drafts,
     workflow_event_log, conversation_channel, task_streams, favicon_cache, steer_doorbell, live_policy,
-    step_up_store, secrets_open_limiter,
+    step_up_store, secrets_open_limiter, mcp_oauth_state_store,
 )
 # Holders with a second pool for blocking stream reads.
 _REDIS_READERS = (run_event_log, workflow_event_log, conversation_channel, task_streams)

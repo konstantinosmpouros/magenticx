@@ -406,3 +406,82 @@ stream_connect_rate_limit = rate_limit(
     emit_headers=True,
 )
 
+# Plugins → MCP servers (plan 46 §6): per user, except the two public OAuth
+# routes (the provider's redirect and our client metadata document), which
+# carry no session to key on and are counted per client IP.
+mcp_read_rate_limit = rate_limit(
+    (settings.rate_limit.mcp_read_max_attempts, settings.rate_limit.mcp_read_window_seconds),
+    scope="mcp-read",
+    identifier=user_path_identity,
+    emit_headers=True,
+)
+
+mcp_add_rate_limit = rate_limit(
+    (settings.rate_limit.mcp_add_max_attempts, settings.rate_limit.mcp_add_window_seconds),
+    scope="mcp-add",
+    identifier=user_path_identity,
+    emit_headers=True,
+)
+
+mcp_update_rate_limit = rate_limit(
+    (settings.rate_limit.mcp_update_max_attempts, settings.rate_limit.mcp_update_window_seconds),
+    scope="mcp-update",
+    identifier=user_path_identity,
+    emit_headers=True,
+)
+
+mcp_remove_rate_limit = rate_limit(
+    (settings.rate_limit.mcp_remove_max_attempts, settings.rate_limit.mcp_remove_window_seconds),
+    scope="mcp-remove",
+    identifier=user_path_identity,
+    emit_headers=True,
+)
+
+mcp_test_rate_limit = rate_limit(
+    (settings.rate_limit.mcp_test_max_attempts, settings.rate_limit.mcp_test_window_seconds),
+    scope="mcp-test",
+    identifier=user_path_identity,
+    emit_headers=True,
+)
+
+mcp_test_hourly_rate_limit = rate_limit(
+    (settings.rate_limit.mcp_test_hourly_max_attempts, 3600),
+    scope="mcp-test-hour",
+    identifier=user_path_identity,
+    emit_headers=True,
+)
+
+mcp_preview_rate_limit = rate_limit(
+    (settings.rate_limit.mcp_preview_max_attempts, settings.rate_limit.mcp_preview_window_seconds),
+    scope="mcp-preview",
+    identifier=user_path_identity,
+    emit_headers=True,
+)
+
+mcp_apply_rate_limit = rate_limit(
+    (settings.rate_limit.mcp_apply_max_attempts, settings.rate_limit.mcp_apply_window_seconds),
+    scope="mcp-apply",
+    identifier=user_path_identity,
+    emit_headers=True,
+)
+
+mcp_oauth_start_rate_limit = rate_limit(
+    (settings.rate_limit.mcp_oauth_start_max_attempts, settings.rate_limit.mcp_oauth_start_window_seconds),
+    scope="mcp-oauth-start",
+    identifier=user_path_identity,
+    emit_headers=True,
+)
+
+mcp_oauth_callback_rate_limit = rate_limit(
+    (settings.rate_limit.mcp_oauth_callback_max_attempts, settings.rate_limit.mcp_oauth_callback_window_seconds),
+    scope="mcp-oauth-callback",
+    identifier=ip_identity,
+    emit_headers=True,
+)
+
+mcp_client_metadata_rate_limit = rate_limit(
+    (settings.rate_limit.mcp_client_metadata_max_attempts, settings.rate_limit.mcp_client_metadata_window_seconds),
+    scope="mcp-client-metadata",
+    identifier=ip_identity,
+    emit_headers=True,
+)

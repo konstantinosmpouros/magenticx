@@ -3,6 +3,7 @@ from router.agents.catalog import router as catalog_router
 from router.agents.user_agents import router as user_agents_router
 from router.agents.tools import router as agent_tools_router
 from router.agents.mcp_servers import router as mcp_servers_router
+from router.agents.mcp_oauth import router as mcp_oauth_router
 from router.inference.runs import router as inference_router
 from router.account.preferences import router as preferences_router
 from router.conversations.conversations import router as conversations_router
@@ -28,6 +29,7 @@ from router.account.usage import router as usage_router
 from router.automation.workflows import router as workflows_router
 from router.automation.workflows import runs_router as workflow_runs_router
 from router.internal.conversations import router as internal_conversations_router
+from router.internal.credentials import router as internal_credentials_router
 from router.internal.memory import router as internal_memory_router
 
 __all__ = [
@@ -46,7 +48,9 @@ __all__ = [
     "favicons_router",
     "inference_router",
     "internal_conversations_router",
+    "internal_credentials_router",
     "internal_memory_router",
+    "mcp_oauth_router",
     "mcp_servers_router",
     "memories_router",
     "messages_router",

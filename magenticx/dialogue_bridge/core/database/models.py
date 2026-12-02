@@ -1290,32 +1290,100 @@ class UserAgentToolPrefTable(Base):
     )
 
 
+class McpCatalogueEntryTable(Base):
+    """One MCP server the platform offers to add (plan 46 Part D, the catalogue).
+
+    Seeded by migrations and changed only by a reviewed release, never by
+    users. ``kind`` is ``builtin`` (platform-run and platform-paid: Tavily, its
+    URL and key live in the agents service's settings) or ``vendor_remote``
+    (a vendor's official remote server: its real public ``url``, the user's
+    own credentials). ``auth_type`` is what the entry expects (``none`` /
+    ``token`` / ``oauth``); ``oauth`` holds the provider-specific OAuth
+    settings (``scopes``, ``registration`` hints such as a pre-registered
+    client id) — never a secret. ``tools_hint`` names a few tools for the
+    catalogue card before anything is connected. ``logo`` is a same-origin
+    static path.
+    """
+
+    __tablename__ = "mcp_catalogue_entries"
+    __table_args__ = (
+        CheckConstraint("kind IN ('builtin', 'vendor_remote')", name="ck_mcp_catalogue_entries_kind"),
+        CheckConstraint("auth_type IN ('none', 'token', 'oauth')", name="ck_mcp_catalogue_entries_auth_type"),
+    )
+
+    id = Column(String(64), primary_key=True)
+    kind = Column(String(16), nullable=False)
+    display_name = Column(String(80), nullable=False)
+    description = Column(Text, nullable=False, server_default="")
+    logo = Column(String(256), nullable=True)
+    url = Column(String(2048), nullable=True)
+    auth_type = Column(String(16), nullable=False, server_default="none")
+    oauth = Column(_nullable_jsonb(), nullable=True)
+    tools_hint = Column(_nullable_jsonb(), nullable=True)
+    enabled = Column(Boolean, nullable=False, server_default=text("true"))
+    created_at = Column(DateTime, server_default=func.now(), nullable=False)
+
+
 class UserMcpServerTable(Base):
-    """One MCP server a user installed into their library (plan 39 B3, the Plugins page).
+    """One MCP server of one user: a catalogue pick or their own remote URL (plan 46 Part D).
 
-    The platform's gateway runs a fixed set of servers for everyone; this table
-    says which of them each user *wants*. The bridge filters on it: an agent's
-    tool rows and the run's ``tool_config.enabled`` drop the tools of a server
-    the user has not installed — unless the agent itself declares the tool, which
-    always loads (Q6). The agents service is never told; it only ever sees the
-    already-filtered run config.
+    The registry. Grew out of plan 39's "installed catalogue ids" table: the
+    primary key is still ``(user_id, server_id)``, so every existing
+    ``user_agent_tool_prefs`` key (``tavily/…``) keeps working.
 
-    One row per installed server, keyed by ``(user_id, server_id)``: installing
-    is an idempotent upsert, uninstalling a real delete. The per-tool choices in
-    ``user_agent_tool_prefs`` are left alone on uninstall, so they come back on
-    reinstall. ``server_id`` is the agents service's server id — the part of a
-    tool key before ``/`` (``tavily``, ``arxiv``).
+    * ``kind`` — ``catalogue`` (``server_id`` = the catalogue id, e.g.
+      ``tavily``, ``notion``) or ``remote`` (``server_id`` = ``r-<slug>``, fixed
+      at creation; a rename changes ``display_name`` only, so tool keys,
+      secret purposes and per-agent choices never move).
+    * ``url`` — remote servers only (a catalogue server's URL is its entry's):
+      https, port 443, no userinfo, no query (``engine.agents.mcp_url_guard``).
+    * ``auth_type`` — ``none`` / ``token`` (``Authorization: Bearer``) /
+      ``header`` (a custom header, named by ``auth_header``) / ``oauth``,
+      derived from what the user gave. The values themselves live in
+      ``user_secrets`` (``mcp_server:<server_id>:…``), never here.
+    * ``health`` — ``unknown`` / ``ok`` / ``auth_required`` / ``unreachable`` /
+      ``blocked`` / ``changed``, from the last test, refresh or OAuth event;
+      ``last_error_code`` is that check's typed reason.
+    * ``tools_snapshot`` — the approved tool list (sanitised names,
+      descriptions, hints, per-tool schema hashes) and, after a change was
+      detected, the pending list awaiting review; ``tools_hash`` is the
+      approved list's fingerprint the agents compare at session open.
+    * ``oauth`` — the connection's non-secret OAuth settings (issuer, token
+      and revocation endpoints, how the client was registered, the
+      ``resource``); its tokens and any client secret are in ``user_secrets``.
 
-    Migration 0055 installed every server the gateway ran then for every
-    existing user, so the upgrade took nothing away; new users start with none.
+    At most ``MCP_MAX_SERVERS_PER_USER`` (20) rows per user.
     """
 
     __tablename__ = "user_mcp_servers"
-    __table_args__ = (PrimaryKeyConstraint("user_id", "server_id", name="pk_user_mcp_servers"),)
+    __table_args__ = (
+        PrimaryKeyConstraint("user_id", "server_id", name="pk_user_mcp_servers"),
+        Index("ix_user_mcp_servers_user_enabled", "user_id", "enabled"),
+        CheckConstraint("kind IN ('catalogue', 'remote')", name="ck_user_mcp_servers_kind"),
+        CheckConstraint(
+            "auth_type IN ('none', 'token', 'header', 'oauth')", name="ck_user_mcp_servers_auth_type"
+        ),
+    )
 
     user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     server_id = Column(String(64), nullable=False)
     installed_at = Column(DateTime, server_default=func.now(), nullable=False)
+    kind = Column(String(16), nullable=False, server_default="catalogue")
+    catalogue_id = Column(String(64), ForeignKey("mcp_catalogue_entries.id"), nullable=True)
+    display_name = Column(String(80), nullable=True)
+    url = Column(String(2048), nullable=True)
+    auth_type = Column(String(16), nullable=False, server_default="none")
+    auth_header = Column(String(64), nullable=True)
+    enabled = Column(Boolean, nullable=False, server_default=text("true"))
+    trusted = Column(Boolean, nullable=False, server_default=text("false"))
+    health = Column(String(16), nullable=False, server_default="unknown")
+    last_checked_at = Column(DateTime, nullable=True)
+    last_error_code = Column(String(32), nullable=True)
+    tools_snapshot = Column(_nullable_jsonb(), nullable=True)
+    tools_hash = Column(String(64), nullable=True)
+    oauth = Column(_nullable_jsonb(), nullable=True)
+    created_at = Column(DateTime, server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime, server_default=func.now(), nullable=False)
 
 
 #: The scopes a secret's ``purpose`` may start with (``<scope>:<owner>:<name>``).

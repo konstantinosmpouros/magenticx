@@ -18,6 +18,7 @@ from engine.inference.runs.records import cleanup_orphaned_inference_runs
 from engine.automation.scheduled_tasks import scheduler
 from engine.account.deletion import run_account_purger
 from engine.account.user_secrets import drain_usage_writes, run_user_secrets_maintenance
+from engine.agents.mcp_sweep import run_mcp_sweep
 from engine.agents.trials import run_trial_sweeper
 from engine.conversations.embeddings import run_embedding_sweeper
 from engine.conversations.runtime_reaps import drain_runtime_reaps
@@ -39,6 +40,7 @@ from router import (
     commands_router,
     user_agents_router,
     agent_tools_router,
+    mcp_oauth_router,
     mcp_servers_router,
     auth_router,
     catalog_router,
@@ -65,6 +67,7 @@ from router import (
     workflows_router,
     workflow_runs_router,
     internal_conversations_router,
+    internal_credentials_router,
     internal_memory_router,
 )
 
@@ -185,15 +188,20 @@ async def lifespan(app: FastAPI):
     # indexed EXISTS decides; nothing to do on a normal day).
     secrets_stop_event = asyncio.Event()
     secrets_task = asyncio.create_task(run_user_secrets_maintenance(secrets_stop_event))
+    # Per-user MCP servers (plan 46): refresh OAuth tokens before they expire,
+    # and re-list each enabled server's tools daily (the rug-pull check).
+    mcp_stop_event = asyncio.Event()
+    mcp_task = asyncio.create_task(run_mcp_sweep(mcp_stop_event))
     yield
     embedding_stop_event.set()
     purger_stop_event.set()
     trial_stop_event.set()
     workflow_stop_event.set()
     secrets_stop_event.set()
+    mcp_stop_event.set()
     await scheduler.stop()
     await task_consumers.stop()
-    for task in (embedding_task, purger_task, reap_task, trial_task, workflow_task, secrets_task):
+    for task in (embedding_task, purger_task, reap_task, trial_task, workflow_task, secrets_task, mcp_task):
         try:
             await asyncio.wait_for(task, timeout=10)
         except asyncio.TimeoutError:
@@ -291,9 +299,15 @@ app.include_router(
     prefix="/v1/agents",
     tags=["Agent Tools"],
 )
-# Plan 39 B3: the Plugins page — the MCP servers in your library.
+# Plugins → MCP servers (plan 39 B3, plan 46 Part D): the user's MCP servers,
+# and the two public OAuth routes (the callback and our client metadata).
 app.include_router(
     mcp_servers_router,
+    prefix="/v1/plugins",
+    tags=["Plugins"],
+)
+app.include_router(
+    mcp_oauth_router,
     prefix="/v1/plugins",
     tags=["Plugins"],
 )
@@ -418,6 +432,12 @@ app.include_router(
 )
 app.include_router(
     internal_conversations_router,
+    prefix="/v1/internal",
+    tags=["Internal"],
+)
+# Plan 46 §4.6: a live background task's or workflow run's MCP access bundle.
+app.include_router(
+    internal_credentials_router,
     prefix="/v1/internal",
     tags=["Internal"],
 )

@@ -137,7 +137,15 @@ _TOOL_PREFS = (
     UserAgentToolPrefTable.state, UserAgentToolPrefTable.requires_approval,
     UserAgentToolPrefTable.updated_at,
 )
-_MCP_SERVERS = (UserMcpServerTable.server_id, UserMcpServerTable.installed_at)
+# Plan 46: the registry row without anything secret (no header value, no
+# token, no OAuth settings): what the server is, where, how it signs in, and
+# the names of its tools.
+_MCP_SERVERS = (
+    UserMcpServerTable.server_id, UserMcpServerTable.kind, UserMcpServerTable.catalogue_id,
+    UserMcpServerTable.display_name, UserMcpServerTable.url, UserMcpServerTable.auth_type,
+    UserMcpServerTable.auth_header, UserMcpServerTable.enabled, UserMcpServerTable.trusted,
+    UserMcpServerTable.installed_at, UserMcpServerTable.tools_snapshot,
+)
 _CONVERSATIONS = (
     ConversationTable.id, ConversationTable.agent_id, ConversationTable.agent_name,
     ConversationTable.title, ConversationTable.is_private, ConversationTable.is_archived,
@@ -576,6 +584,19 @@ def _by_id(base: Select, column) -> Callable[[Optional[tuple]], Select]:
     return build
 
 
+async def _mcp_server_rows(user_id: str) -> AsyncIterator[dict]:
+    """The user's MCP servers (plan 46), each with its tool names instead of the snapshot.
+
+    Ordered by server_id within the user: the primary key, no sort.
+    """
+    base = select(*_MCP_SERVERS).where(UserMcpServerTable.user_id == user_id)
+    async for row in _pages(_by_id(base, UserMcpServerTable.server_id), lambda r: (r["server_id"],)):
+        snapshot = row.pop("tools_snapshot", None)
+        tools = snapshot.get("tools") if isinstance(snapshot, dict) else None
+        row["tools"] = [str(t.get("name")) for t in tools or [] if isinstance(t, dict) and t.get("name")]
+        yield row
+
+
 # A builder "Try it" chat (plan 40) is a scratch pad, not the user's history:
 # it is left out of the export with everything hanging off it.
 def _conversation_rows(user_id: str) -> AsyncIterator[dict]:
@@ -734,7 +755,7 @@ moment it was created. All times are UTC.
 | `account/avatar.webp` | Your profile photo, if you set one |
 | `account/preferences.json` | Your settings |
 | `account/tool_preferences.ndjson` | Per-agent tool switches and approvals |
-| `account/mcp_servers.ndjson` | The MCP servers you installed on the Plugins page |
+| `account/mcp_servers.ndjson` | The MCP servers you added on the Plugins page: name, kind, URL, how each signs in, whether it is on and trusted, and its tool names. Never a key |
 | `account/secrets.ndjson` | The keys and tokens you stored: what each is for, its last four characters (keys only), when it was saved and last used, and how often it was used each day. Never the key itself |
 | `conversations/conversations.ndjson` | One conversation per line |
 | `conversations/messages.ndjson` | One message per line, with its `conversation_id` |
@@ -918,10 +939,7 @@ async def stream_export(user_id: str, *, include_attachments: bool, claim: Expor
             _ndjson(zs, em, "account/tool_preferences.ndjson",
                     _pages(_by_id(select(*_TOOL_PREFS).where(UserAgentToolPrefTable.user_id == user_id),
                                   UserAgentToolPrefTable.id), lambda r: (r["id"],))),
-            # Ordered by server_id within the user: the primary key, no sort.
-            _ndjson(zs, em, "account/mcp_servers.ndjson",
-                    _pages(_by_id(select(*_MCP_SERVERS).where(UserMcpServerTable.user_id == user_id),
-                                  UserMcpServerTable.server_id), lambda r: (r["server_id"],))),
+            _ndjson(zs, em, "account/mcp_servers.ndjson", _mcp_server_rows(user_id)),
             # Names, hints, dates and use counts only (plan 46); never a value.
             _ndjson(zs, em, "account/secrets.ndjson",
                     secret_export_rows(user_id, page_rows=settings.export.page_rows,
