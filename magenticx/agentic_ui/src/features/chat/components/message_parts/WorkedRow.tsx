@@ -1,13 +1,11 @@
 import type { ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/shared/ui/collapsible";
-import { ShimmeringText } from "@/shared/ui/shadcn-io/shimmering-text";
 import { cn } from "@/shared/lib/utils";
 import type { WorkedTitle } from "@/features/chat/lib/workedRow";
 
 type WorkedRowProps = {
   title: WorkedTitle;
-  live: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** The run's steps (the timeline's own blocks), shown when open. */
@@ -19,10 +17,11 @@ type WorkedRowProps = {
  * (thinking, tool calls, sub-agents, and the text between them) away above the
  * answer. Built on the shadcn Radix Collapsible, styled like the thinking
  * blocks' own header (CoTBlock) so the two read as one family: the same size,
- * weight and muted tone, a leading chevron that turns as it opens. Open while
- * the run works, so its steps stream in view; the caller decides that.
+ * weight and muted tone, a leading chevron that turns as it opens. Drawn only
+ * once the answer is done (while it works its steps render flat); the caller
+ * decides that.
  */
-export function WorkedRow({ title, live, open, onOpenChange, children }: WorkedRowProps) {
+export function WorkedRow({ title, open, onOpenChange, children }: WorkedRowProps) {
   return (
     <Collapsible open={open} onOpenChange={onOpenChange} className="flex w-full min-w-0 flex-col">
       <CollapsibleTrigger
@@ -43,18 +42,7 @@ export function WorkedRow({ title, live, open, onOpenChange, children }: WorkedR
             The `{" "}` between the parts are for the button's accessible name
             ("Worked for 12s · Cancelled"); the flex gap does the spacing. */}
         <span className="flex min-w-0 items-baseline gap-1.5">
-          {live ? (
-            <ShimmeringText
-              text={title.label}
-              duration={1.1}
-              pause={1.4}
-              color="hsl(var(--muted-foreground))"
-              shimmeringColor="hsl(var(--foreground))"
-              className="min-w-0 whitespace-nowrap text-sm md:text-[15px] font-medium"
-            />
-          ) : (
-            <span className="truncate">{title.label}</span>
-          )}
+          <span className="truncate">{title.label}</span>
           {title.time ? (
             <>
               {" "}

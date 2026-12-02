@@ -138,25 +138,22 @@ export function groupWorkedDurationMs(legs: readonly WorkedLeg[], now: number): 
 }
 
 /**
- * What the group's background tasks are doing (plan 41): `working` while any
- * task one of its messages started has not settled — the answer is not over,
- * a wake-up will add to it — and `waiting` while one waits on an approval.
+ * Whether a background task one of the group's messages started (plan 41) has
+ * not settled yet: the answer is not over — a wake-up will add to it — so its
+ * steps stay flat and the "Worked for …" row waits.
  */
-export function groupTaskActivity(
+export function groupHasRunningTask(
   tasks: Readonly<Record<string, AsyncTask>> | null | undefined,
   memberIds: readonly string[],
-): { working: boolean; waiting: boolean } {
-  let working = false;
-  let waiting = false;
-  if (!tasks) return { working, waiting };
+): boolean {
+  if (!tasks) return false;
   const members = new Set(memberIds);
-  for (const task of Object.values(tasks)) {
-    if (!task.spawnedByMessageId || !members.has(task.spawnedByMessageId)) continue;
-    if (SETTLED_ASYNC_TASK_STATUSES.includes(task.status)) continue;
-    working = true;
-    if (task.status === "waiting") waiting = true;
-  }
-  return { working, waiting };
+  return Object.values(tasks).some(
+    (task) =>
+      Boolean(task.spawnedByMessageId) &&
+      members.has(task.spawnedByMessageId as string) &&
+      !SETTLED_ASYNC_TASK_STATUSES.includes(task.status),
+  );
 }
 
 /** A settled run's time, worded like the thinking blocks': "12s", "1m 12s", "1h 5m". */
@@ -176,7 +173,7 @@ const ENDED_LABEL: Partial<Record<TimelineTerminalStatus, string>> = {
 };
 
 export type WorkedTitle = {
-  /** The words: "Working…", "Waiting for you…", "Worked for", "Worked". */
+  /** The words: "Worked for", or "Worked" when no times are known. */
   label: string;
   /** The time beside them, already worded; null when unknown. */
   time: string | null;
@@ -184,22 +181,14 @@ export type WorkedTitle = {
   ended: string | null;
 };
 
-/** What the row's header says, for a live or a settled run. */
+/** What the row's header says. The row is drawn only once the answer is done. */
 export function workedTitle({
-  live,
-  waiting,
   durationMs,
   status,
 }: {
-  live: boolean;
-  waiting: boolean;
   durationMs: number | null;
   status?: TimelineTerminalStatus | null;
 }): WorkedTitle {
-  // A live run shows no clock — only the words; the time appears once it settles.
-  if (live) {
-    return { label: waiting ? "Waiting for you…" : "Working…", time: null, ended: null };
-  }
   return {
     label: durationMs === null ? "Worked" : "Worked for",
     time: durationMs === null ? null : formatWorkedDuration(durationMs),

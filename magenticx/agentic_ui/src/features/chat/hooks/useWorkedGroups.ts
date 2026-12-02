@@ -1,7 +1,7 @@
 import { useMemo, useRef } from "react";
-import { settledTimeline } from "@/features/inference";
+import { settledTimeline, useBackgroundTasksContext } from "@/features/inference";
 import { workedGroupLayout, type AnswerGroupPlace } from "@/features/chat/lib/answerGroups";
-import { hasRowContent } from "@/features/chat/lib/workedRow";
+import { groupHasRunningTask, hasRowContent } from "@/features/chat/lib/workedRow";
 import type {
   MessageOut,
   RunTimeline,
@@ -16,6 +16,12 @@ type WorkedGroups = {
   foldedMembers: ReadonlyMap<string, { isTail: boolean }>;
   /** Task notices drawn inside a group's row instead of as rows of their own. */
   foldedNoticeIds: ReadonlySet<string>;
+  /**
+   * Every message of a group that is still working — a run streams, or a
+   * background task one of its messages started has not settled (latest group
+   * only). These render flat, with no row: the row appears once the answer is done.
+   */
+  liveMembers: ReadonlySet<string>;
 };
 
 const sameView = (a: WorkedGroupView, b: WorkedGroupView): boolean =>
@@ -34,8 +40,9 @@ const sameView = (a: WorkedGroupView, b: WorkedGroupView): boolean =>
   });
 
 /**
- * One "Worked for …" row per answer group (ChatBody): the head message draws
- * it with every member's steps — the live member from the run's incremental
+ * One "Worked for …" row per answer group (ChatBody), drawn once the answer
+ * is done — while it works its steps stay flat, in view. The head message draws
+ * the row with every member's steps — the live member from the run's incremental
  * fold, the others from their persisted logs (shared with their own rows via
  * settledTimeline) — and the notices between them.
  *
@@ -57,10 +64,12 @@ export function useWorkedGroups({
   isStreaming: boolean;
 }): WorkedGroups {
   const previousRef = useRef<ReadonlyMap<string, WorkedGroupView>>(new Map());
+  const tasks = useBackgroundTasksContext()?.tree.tasks;
   const groups = useMemo(() => {
     const views = new Map<string, WorkedGroupView>();
     const foldedMembers = new Map<string, { isTail: boolean }>();
     const foldedNoticeIds = new Set<string>();
+    const liveMembers = new Set<string>();
     for (const layout of workedGroupLayout(messages, places)) {
       const segments = layout.items.map((item): WorkedGroupView["segments"][number] => {
         if (item.kind === "notice") return item;
@@ -75,9 +84,15 @@ export function useWorkedGroups({
         return member;
       });
       const memberIds = layout.items.filter((item) => item.kind === "member").map((item) => item.message.id);
-      // Several messages fold into one row only when something would be in it;
-      // a group of plain replies keeps each reply (and notice) as it was.
+      const live =
+        segments.some((segment) => segment.kind === "member" && segment.isStreaming && !segment.timeline.terminal) ||
+        (layout.latest && groupHasRunningTask(tasks, memberIds));
+      if (live) memberIds.forEach((id) => liveMembers.add(id));
+      // Several messages fold into one row only once the answer is done and
+      // something would be in it; a group of plain replies keeps each reply (and
+      // notice) as it was.
       const folded =
+        !live &&
         memberIds.length > 1 &&
         segments.some(
           (segment) => segment.kind === "member" && hasRowContent(segment.timeline.blocks, segment.isTail),
@@ -91,8 +106,8 @@ export function useWorkedGroups({
         else if (item.message.id !== layout.headId) foldedMembers.set(item.message.id, { isTail: item.isTail });
       }
     }
-    return { views, foldedMembers, foldedNoticeIds };
-  }, [messages, places, streamingMessageId, liveTimeline, isStreaming]);
+    return { views, foldedMembers, foldedNoticeIds, liveMembers };
+  }, [messages, places, streamingMessageId, liveTimeline, isStreaming, tasks]);
   // Remembered after the render that made them, for the next one to reuse.
   previousRef.current = groups.views;
   return groups;

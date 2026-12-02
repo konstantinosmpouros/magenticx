@@ -38,5 +38,3 @@
 - Profile panel — implement the "coming soon / not implemented" placeholders left by the ChatGPT-taxonomy refactor:
   - **Stub sections** (full ComingSoon pages): Notifications (lands with the Notification system + PWA item above), Storage (attachment/artifact quotas + cleanup), Safety (content-safety / moderation preferences).
   - **Stub rows** inside real tabs: General → UI language.
-- Add a **Worked** section to the assistant's answer: a collapsed row with how long the run worked, expanding to the run's steps.
-- Let the user switch agent on retry and on edit: when the header's agent picker differs from the answer's agent, the retry menu offers a second option, "Try again with `<agent>`" (e.g. "Try again with Omni"), and the message edit box gets its own agent picker like Cursor.

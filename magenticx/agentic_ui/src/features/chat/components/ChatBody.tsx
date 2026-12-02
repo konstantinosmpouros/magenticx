@@ -987,6 +987,7 @@ export default function ChatBody({
                     foldedInto={
                       folded ? (folded.isTail ? "tail" : "middle") : undefined
                     }
+                    flat={workedGroups.liveMembers.has(message.id)}
                   />
                   {compactingMessageId === message.id ? (
                     <CompactionMarker trigger="manual" status="running" />

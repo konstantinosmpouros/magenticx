@@ -97,6 +97,8 @@ type ChatMessageProps = {
   workedGroup?: WorkedGroupView;
   /** A later member of a folded group: its head's row holds its steps. */
   foldedInto?: "middle" | "tail";
+  /** Its answer is still working: steps render flat, the row comes once it is done. */
+  flat?: boolean;
 };
 
 type BranchData = {
@@ -152,6 +154,7 @@ function ChatMessageView({
   groupBranchData,
   workedGroup,
   foldedInto,
+  flat,
 }: ChatMessageProps) {
   const isUser = message.sender === "user";
   const isAi = message.sender === "ai";
@@ -389,6 +392,7 @@ function ChatMessageView({
               onPreviewAttachment={onPreviewAttachment}
               workedGroup={workedGroup}
               foldedInto={foldedInto}
+              flat={flat}
             />
           ) : null}
 

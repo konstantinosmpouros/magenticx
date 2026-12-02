@@ -1,10 +1,9 @@
-import { useCallback, useMemo, type ReactNode } from "react";
+import { useCallback, type ReactNode } from "react";
 import { TimelineSequence } from "@/features/chat/components/message_parts/TimelineSequence";
 import { TaskNoticeRow } from "@/features/chat/components/message_parts/TaskNoticeRow";
 import { WorkedRow } from "@/features/chat/components/message_parts/WorkedRow";
 import { useRunDuration } from "@/features/chat/hooks/useRunDuration";
-import { groupTaskActivity, workedTitle } from "@/features/chat/lib/workedRow";
-import { useBackgroundTasksContext } from "@/features/inference";
+import { workedTitle } from "@/features/chat/lib/workedRow";
 import { ShimmeringText } from "@/shared/ui/shadcn-io/shimmering-text";
 import { cn } from "@/shared/lib/utils";
 import type {
@@ -37,9 +36,12 @@ type AgentRunTimelineProps = {
    * step when it is the group's last ("tail"), else its deliverables alone.
    */
   foldedInto?: "middle" | "tail";
+  /**
+   * The answer is still working (ChatBody's useWorkedGroups: a run streams, or
+   * a background task it started has not settled): steps render flat, no row.
+   */
+  flat?: boolean;
 };
-
-const NO_TASK_ACTIVITY = { working: false, waiting: false };
 
 // AgentRunTimeline renders the whole body of an assistant message as the
 // temporal block sequence the reducer derived from the run's event log:
@@ -49,16 +51,15 @@ const NO_TASK_ACTIVITY = { working: false, waiting: false };
 // while the run streams and after it settles, with their status; the
 // action-bar side panel lists them again.
 //
-// An answer that did any work opens with its "Worked for 1m 12s" row
-// (WorkedRow): the steps fold away inside it and only the answer after the
-// last step stays in view. An answer group (an orchestrator's reply plus one
+// While an answer works, its steps render flat, in view, with no row. Once it
+// is done it opens with its "Worked for 1m 12s" row (WorkedRow), collapsed:
+// the steps fold away inside it and only the answer after the last step stays
+// in view. An answer group (an orchestrator's reply plus one
 // wake-up per finished background task) has ONE row, drawn by its head: every
 // member's steps and text and the task notices between them, in order, with
 // the members' worked times summed; only the last member's answer stays out.
-// Open while the answer works — a run streams, or a background task it started
-// is still going — closed once it settles, unless the user toggled it: its open
-// state is kept with the thinking blocks' (`expandedThinking`), under
-// `<headId>:worked`, so a wake-up joining the group does not reset it.
+// Its open state is kept with the thinking blocks' (`expandedThinking`), under
+// `<headId>:worked`.
 export function AgentRunTimeline({
   timeline,
   runId,
@@ -73,6 +74,7 @@ export function AgentRunTimeline({
   onPreviewAttachment,
   workedGroup,
   foldedInto,
+  flat,
 }: AgentRunTimelineProps) {
   const ownLive = isStreaming && !timeline.terminal;
   const groupMembers = workedGroup?.segments.filter((segment) => segment.kind === "member");
@@ -85,37 +87,22 @@ export function AgentRunTimeline({
       }))
     : [{ startedAt: message?.startedAt, completedAt: message?.completedAt, timing: timeline.timing, live: ownLive }];
   const durationMs = useRunDuration(legs);
-
-  // Between runs, a background task the answer started keeps it working: the
-  // wake-up it brings will join the group. Only for the latest answer — after
-  // a new user turn, a wake-up starts a group of its own.
-  const tasks = useBackgroundTasksContext()?.tree.tasks;
-  const memberIds = workedGroup?.memberIds;
-  const latest = workedGroup?.latest ?? false;
-  const taskActivity = useMemo(
-    () => (latest && memberIds ? groupTaskActivity(tasks, memberIds) : NO_TASK_ACTIVITY),
-    [latest, memberIds, tasks],
-  );
-
-  const legsWorking = legs.some((leg) => leg.live && leg.timing?.waitingSince == null);
-  const legsWaiting = legs.some((leg) => leg.live && leg.timing?.waitingSince != null);
-  const live = legs.some((leg) => leg.live) || taskActivity.working;
+  // `ownLive` too: the Try It panel renders answers without ChatBody's grouping.
+  const working = Boolean(flat) || ownLive;
   const tail = groupMembers?.[groupMembers.length - 1];
   const tailTimeline = tail?.timeline ?? timeline;
   const title = workedTitle({
-    live,
-    waiting: !legsWorking && (legsWaiting || taskActivity.waiting),
     durationMs,
     status: tailTimeline.terminal ? tailTimeline.terminalStatus : null,
   });
   const workedKey = `${workedGroup?.headId ?? runId}:worked`;
-  const workedOpen = expandedThinking[workedKey] ?? live;
+  const workedOpen = expandedThinking[workedKey] ?? false;
   const onWorkedOpenChange = useCallback(
     (next: boolean) => onToggleThinking(workedKey, next),
     [onToggleThinking, workedKey],
   );
   const stepsFrame = (steps: ReactNode) => (
-    <WorkedRow title={title} live={live} open={workedOpen} onOpenChange={onWorkedOpenChange}>
+    <WorkedRow title={title} open={workedOpen} onOpenChange={onWorkedOpenChange}>
       {steps}
     </WorkedRow>
   );
@@ -195,7 +182,9 @@ export function AgentRunTimeline({
         message={message}
         {...(foldedInto
           ? { only: "outside" as const, whole: foldedInto === "middle" }
-          : { stepsFrame: (steps: ReactNode[]) => stepsFrame(steps) })}
+          : working
+            ? {}
+            : { stepsFrame: (steps: ReactNode[]) => stepsFrame(steps) })}
       />
     </div>
   );

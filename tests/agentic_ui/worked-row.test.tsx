@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import type { ReactNode } from "react";
 import { fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -12,7 +13,7 @@ import { useWorkedGroups } from "@/features/chat/hooks/useWorkedGroups";
 import { groupAnswers, workedGroupLayout } from "@/features/chat/lib/answerGroups";
 import {
   formatWorkedDuration,
-  groupTaskActivity,
+  groupHasRunningTask,
   groupWorkedDurationMs,
   splitWholeBlocks,
   splitWorkedBlocks,
@@ -223,22 +224,15 @@ describe("the header's words", () => {
     expect(formatWorkedDuration(3_900_000)).toBe("1h 5m");
   });
 
-  it("says what the run did and how it ended (cases 2, 6, 7, 8)", () => {
-    expect(workedTitle({ live: false, waiting: false, durationMs: 12_000, status: "completed" })).toEqual({
+  it("says what the run did and how it ended (cases 2, 7, 8)", () => {
+    expect(workedTitle({ durationMs: 12_000, status: "completed" })).toEqual({
       label: "Worked for",
       time: "12s",
       ended: null,
     });
-    expect(workedTitle({ live: true, waiting: false, durationMs: 14_000 })).toEqual({
-      label: "Working…",
-      time: null,
-      ended: null,
-    });
-    expect(workedTitle({ live: false, waiting: false, durationMs: 38_000, status: "cancelled" }).ended).toBe(
-      "Cancelled",
-    );
-    expect(workedTitle({ live: false, waiting: false, durationMs: 38_000, status: "failed" }).ended).toBe("Failed");
-    expect(workedTitle({ live: false, waiting: false, durationMs: null, status: "completed" })).toEqual({
+    expect(workedTitle({ durationMs: 38_000, status: "cancelled" }).ended).toBe("Cancelled");
+    expect(workedTitle({ durationMs: 38_000, status: "failed" }).ended).toBe("Failed");
+    expect(workedTitle({ durationMs: null, status: "completed" })).toEqual({
       label: "Worked",
       time: null,
       ended: null,
@@ -315,12 +309,11 @@ describe("AgentRunTimeline's Worked row", () => {
     expect(screen.getByText("You have 42 orders.")).toBeInTheDocument();
   });
 
-  it("is open, with no clock, while the run works", () => {
+  it("draws no row while the run works: its steps stay flat, in view", () => {
     const live = foldTimeline(workedRun.slice(0, -2));
     renderAnswer(live, { isStreaming: true });
-    const trigger = screen.getByRole("button", { name: /Working…/ });
-    expect(trigger).toHaveAttribute("aria-expanded", "true");
-    expect(trigger.textContent?.trim()).toBe("Working…");
+    expect(screen.queryByRole("button", { name: /Work/ })).toBeNull();
+    expect(screen.getByText("Let me check…")).toBeInTheDocument();
   });
 
   it("says when the run was cancelled", () => {
@@ -430,6 +423,7 @@ describe("one row per answer group", () => {
     messages: MessageOut[],
     streamingMessageId: string | null = null,
     liveTimeline: RunTimeline | null = null,
+    tasks?: Record<string, AsyncTask>,
   ) =>
     renderHook(
       (props: { messages: MessageOut[] }) =>
@@ -440,7 +434,16 @@ describe("one row per answer group", () => {
           liveTimeline,
           isStreaming: streamingMessageId !== null,
         }),
-      { initialProps: { messages } },
+      {
+        initialProps: { messages },
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <BackgroundTasksContext.Provider
+            value={tasks ? ({ tree: { tasks } } as unknown as BackgroundTasksContextValue) : null}
+          >
+            {children}
+          </BackgroundTasksContext.Provider>
+        ),
+      },
     );
 
   describe("useWorkedGroups", () => {
@@ -495,13 +498,10 @@ describe("one row per answer group", () => {
     it("reads the group's background tasks", () => {
       const task = (status: AsyncTask["status"], by = "m1") =>
         ({ taskId: `t-${status}`, spawnedByMessageId: by, status }) as unknown as AsyncTask;
-      expect(groupTaskActivity({ a: task("running") }, ["m1"])).toEqual({ working: true, waiting: false });
-      expect(groupTaskActivity({ a: task("waiting") }, ["m1", "m2"])).toEqual({ working: true, waiting: true });
-      expect(groupTaskActivity({ a: task("success") }, ["m1"])).toEqual({ working: false, waiting: false });
-      expect(groupTaskActivity({ a: task("running", "other") }, ["m1"])).toEqual({
-        working: false,
-        waiting: false,
-      });
+      expect(groupHasRunningTask({ a: task("running") }, ["m1"])).toBe(true);
+      expect(groupHasRunningTask({ a: task("waiting") }, ["m1", "m2"])).toBe(true);
+      expect(groupHasRunningTask({ a: task("success") }, ["m1"])).toBe(false);
+      expect(groupHasRunningTask({ a: task("running", "other") }, ["m1"])).toBe(false);
     });
 
     it("folds a member before the last whole, deliverables aside", () => {
@@ -562,25 +562,39 @@ describe("one row per answer group", () => {
       expect(inside).not.toContain("The fictional project update is ready.");
     });
 
-    it("stays open while a live wake-up works, with no clock", () => {
-      vi.useFakeTimers({ toFake: ["Date"] });
-      vi.setSystemTime(at(45));
+    it("does not fold a group while a wake-up streams: every member stays flat", () => {
       const liveTail: MessageOut = { ...tail, streamingStatus: "running", completedAt: null };
       const liveTimeline = foldTimeline(tailEvents.slice(0, -2));
-      const view = groupsOf([user("u1"), head, wake, liveTail], "m2", liveTimeline).result.current.views.get("m1");
-      renderMember(head, { workedGroup: view });
-      const row = screen.getByRole("button", { name: /Working…/ });
-      expect(row).toHaveAttribute("aria-expanded", "true");
-      expect(row.textContent?.trim()).toBe("Working…");
+      const { result } = groupsOf([user("u1"), head, wake, liveTail], "m2", liveTimeline);
+      expect(result.current.views.get("m1")?.folded).toBe(false);
+      expect([...result.current.liveMembers].sort()).toEqual(["m1", "m2"]);
+      expect(result.current.foldedNoticeIds.size).toBe(0);
     });
 
-    it("stays working while a background task runs between runs", () => {
-      const view = groupsOf([user("u1"), head]).result.current.views.get("m1");
+    it("does not fold while a background task the group started runs, then folds once it settles", () => {
       const running = { a: { taskId: "task-1", spawnedByMessageId: "m1", status: "running" } as unknown as AsyncTask };
-      renderMember(head, { workedGroup: view }, running);
-      const row = screen.getByRole("button", { name: /Working…/ });
-      expect(row).toHaveAttribute("aria-expanded", "true");
-      expect(row.textContent?.trim()).toBe("Working…");
+      const live = groupsOf(conversation, null, null, running).result.current;
+      expect(live.views.get("m1")?.folded).toBe(false);
+      expect(live.liveMembers.has("m1")).toBe(true);
+      const settled = groupsOf(conversation).result.current;
+      expect(settled.views.get("m1")?.folded).toBe(true);
+      expect(settled.liveMembers.size).toBe(0);
+    });
+
+    it("draws no row for a member of a live group", () => {
+      render(
+        <AgentRunTimeline
+          timeline={foldTimeline(head.rawEvents, { status: "completed" })}
+          runId={head.id}
+          isStreaming={false}
+          expandedThinking={{}}
+          onToggleThinking={() => {}}
+          message={head}
+          flat
+        />,
+      );
+      expect(screen.queryByRole("button", { name: /Work/ })).toBeNull();
+      expect(screen.getByText("The sub-agent is drafting the update.")).toBeInTheDocument();
     });
 
     it("takes Cancelled from the group's last member", () => {
