@@ -306,6 +306,10 @@ async def create_conversation_from_share_record(
             is_error=bool(item.get("error")),
             error_message=item.get("errorMessage"),
             raw_events=deepcopy(item.get("rawEvents")) or [],
+            # The answer's run window (its "Worked for ..." time); a snapshot that
+            # predates these keys, or carries junk, leaves them null.
+            streaming_started_at=parse_snapshot_datetime(item.get("startedAt")),
+            streaming_completed_at=parse_snapshot_datetime(item.get("completedAt")),
             # Only a well-formed {"name"} survives the import — the snapshot came
             # from the owner's rows, but the import trusts nothing it carries.
             command=_snapshot_command(item),

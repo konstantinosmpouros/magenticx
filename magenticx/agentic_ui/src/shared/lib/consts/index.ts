@@ -21,6 +21,7 @@ export * from "./tools";
 export * from "./auth-events";
 export * from "./http-init";
 export * from "./voice";
+export * from "./petMotion";
 export * from "./personalization";
 export * from "./ui";
 export * from "./schedule";

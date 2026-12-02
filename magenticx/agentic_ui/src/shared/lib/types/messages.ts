@@ -75,6 +75,13 @@ export type MessageOut = {
   error?: boolean;
   errorMessage?: string;
   streamingStatus?: string | null;
+  /**
+   * When the answer's run started and finished (the bridge's `streaming_*`
+   * columns). Null on user messages and on answers that predate them; the
+   * "Worked for …" row then falls back to the event log's own times.
+   */
+  startedAt?: Date | null;
+  completedAt?: Date | null;
   rawEvents?: Record<string, any>[]; // defaults to [] on the backend
   compaction?: MessageCompaction | null;
   /** The slash command this user message ran (plan 35), shown as a chip. */

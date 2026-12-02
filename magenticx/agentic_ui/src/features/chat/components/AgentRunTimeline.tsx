@@ -1,7 +1,18 @@
+import { useCallback, type ReactNode } from "react";
 import { TimelineSequence } from "@/features/chat/components/message_parts/TimelineSequence";
+import { TaskNoticeRow } from "@/features/chat/components/message_parts/TaskNoticeRow";
+import { WorkedRow } from "@/features/chat/components/message_parts/WorkedRow";
+import { useRunDuration } from "@/features/chat/hooks/useRunDuration";
+import { workedTitle } from "@/features/chat/lib/workedRow";
 import { ShimmeringText } from "@/shared/ui/shadcn-io/shimmering-text";
 import { cn } from "@/shared/lib/utils";
-import type { AttachmentOut, MessageOut, RunTimeline } from "@/shared/lib/types";
+import type {
+  AttachmentOut,
+  MessageOut,
+  RunTimeline,
+  WorkedGroupView,
+  WorkedLeg,
+} from "@/shared/lib/types";
 
 type AgentRunTimelineProps = {
   timeline: RunTimeline;
@@ -17,6 +28,19 @@ type AgentRunTimelineProps = {
   /** Fetches an attachment's bytes (a generated image shown inline). */
   onLoadAttachment?: (attachment: AttachmentOut, message: MessageOut) => Promise<Blob>;
   onPreviewAttachment?: (attachment: AttachmentOut, message: MessageOut) => void;
+  /** This message heads an answer group (ChatBody's useWorkedGroups). */
+  workedGroup?: WorkedGroupView;
+  /**
+   * This message is a later member of a folded group: its head's row draws its
+   * steps, so it draws only what stays outside — the answer after its last
+   * step when it is the group's last ("tail"), else its deliverables alone.
+   */
+  foldedInto?: "middle" | "tail";
+  /**
+   * The answer is still working (ChatBody's useWorkedGroups: a run streams, or
+   * a background task it started has not settled): steps render flat, no row.
+   */
+  flat?: boolean;
 };
 
 // AgentRunTimeline renders the whole body of an assistant message as the
@@ -26,6 +50,16 @@ type AgentRunTimelineProps = {
 // alternating with markdown content blocks. Sub-agent cards render inline,
 // while the run streams and after it settles, with their status; the
 // action-bar side panel lists them again.
+//
+// While an answer works, its steps render flat, in view, with no row. Once it
+// is done it opens with its "Worked for 1m 12s" row (WorkedRow), collapsed:
+// the steps fold away inside it and only the answer after the last step stays
+// in view. An answer group (an orchestrator's reply plus one
+// wake-up per finished background task) has ONE row, drawn by its head: every
+// member's steps and text and the task notices between them, in order, with
+// the members' worked times summed; only the last member's answer stays out.
+// Its open state is kept with the thinking blocks' (`expandedThinking`), under
+// `<headId>:worked`.
 export function AgentRunTimeline({
   timeline,
   runId,
@@ -38,7 +72,89 @@ export function AgentRunTimeline({
   onDownloadAttachment,
   onLoadAttachment,
   onPreviewAttachment,
+  workedGroup,
+  foldedInto,
+  flat,
 }: AgentRunTimelineProps) {
+  const ownLive = isStreaming && !timeline.terminal;
+  const groupMembers = workedGroup?.segments.filter((segment) => segment.kind === "member");
+  const legs: WorkedLeg[] = groupMembers
+    ? groupMembers.map((member) => ({
+        startedAt: member.message.startedAt,
+        completedAt: member.message.completedAt,
+        timing: member.timeline.timing ?? null,
+        live: member.isStreaming && !member.timeline.terminal,
+      }))
+    : [{ startedAt: message?.startedAt, completedAt: message?.completedAt, timing: timeline.timing, live: ownLive }];
+  const durationMs = useRunDuration(legs);
+  // `ownLive` too: the Try It panel renders answers without ChatBody's grouping.
+  const working = Boolean(flat) || ownLive;
+  const tail = groupMembers?.[groupMembers.length - 1];
+  const tailTimeline = tail?.timeline ?? timeline;
+  const title = workedTitle({
+    durationMs,
+    status: tailTimeline.terminal ? tailTimeline.terminalStatus : null,
+  });
+  const workedKey = `${workedGroup?.headId ?? runId}:worked`;
+  const workedOpen = expandedThinking[workedKey] ?? false;
+  const onWorkedOpenChange = useCallback(
+    (next: boolean) => onToggleThinking(workedKey, next),
+    [onToggleThinking, workedKey],
+  );
+  const stepsFrame = (steps: ReactNode) => (
+    <WorkedRow title={title} open={workedOpen} onOpenChange={onWorkedOpenChange}>
+      {steps}
+    </WorkedRow>
+  );
+
+  const sequenceProps = {
+    expandedThinking,
+    onToggleThinking,
+    onDownloadAttachment,
+    onLoadAttachment,
+    onPreviewAttachment,
+  };
+
+  // The head of a folded group: one row for every member, then its own
+  // deliverables (its text is a progress note, inside the row).
+  if (workedGroup?.folded) {
+    return (
+      <div className={cn("flex w-full flex-col gap-3", className)}>
+        {stepsFrame(
+          workedGroup.segments.map((segment) =>
+            segment.kind === "notice" ? (
+              <TaskNoticeRow key={segment.message.id} message={segment.message} />
+            ) : (
+              <TimelineSequence
+                key={segment.message.id}
+                {...sequenceProps}
+                timeline={segment.timeline}
+                runId={segment.message.id}
+                isStreaming={segment.isStreaming}
+                fallbackThinkingSeconds={
+                  segment.message.id === runId ? fallbackThinkingSeconds : (segment.message.thinkingTime ?? null)
+                }
+                message={segment.message}
+                only="inside"
+                whole={!segment.isTail}
+              />
+            ),
+          ),
+        )}
+        <TimelineSequence
+          {...sequenceProps}
+          timeline={timeline}
+          runId={runId}
+          isStreaming={isStreaming}
+          fallbackThinkingSeconds={fallbackThinkingSeconds}
+          message={message}
+          only="outside"
+          whole
+        />
+      </div>
+    );
+  }
+
   if (!timeline.blocks.length) {
     if (!isStreaming) return null;
     return (
@@ -58,16 +174,17 @@ export function AgentRunTimeline({
   return (
     <div className={cn("flex w-full flex-col gap-3", className)}>
       <TimelineSequence
+        {...sequenceProps}
         timeline={timeline}
         runId={runId}
         isStreaming={isStreaming}
         fallbackThinkingSeconds={fallbackThinkingSeconds}
-        expandedThinking={expandedThinking}
-        onToggleThinking={onToggleThinking}
         message={message}
-        onDownloadAttachment={onDownloadAttachment}
-        onLoadAttachment={onLoadAttachment}
-        onPreviewAttachment={onPreviewAttachment}
+        {...(foldedInto
+          ? { only: "outside" as const, whole: foldedInto === "middle" }
+          : working
+            ? {}
+            : { stepsFrame: (steps: ReactNode[]) => stepsFrame(steps) })}
       />
     </div>
   );

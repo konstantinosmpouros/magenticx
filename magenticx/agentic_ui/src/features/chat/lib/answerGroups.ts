@@ -16,7 +16,12 @@
  * - Copy → the text of every member, in order, with citation markers turned
  *   into one numbered reference list for the whole answer (plan 42).
  */
-import type { CitationSourceMap, MessageOut } from "@/shared/lib/types";
+import type {
+  CitationSourceMap,
+  MessageOut,
+  WorkedGroupItem,
+  WorkedGroupLayout,
+} from "@/shared/lib/types";
 import { citationsToPlainText } from "./citationText";
 
 export type AnswerGroup = {
@@ -61,6 +66,59 @@ export function groupAnswers(messages: readonly MessageOut[]): Map<string, Answe
     });
   }
   return places;
+}
+
+/**
+ * What each answer group's one "Worked for …" row holds (WorkedRow), in display
+ * order: its messages, and between them the task notices that woke the later
+ * ones. The intermediate messages are progress notes, so they fold into the
+ * row with the notices; only the last message's answer stays outside it.
+ *
+ * Every group gets an entry, one-message groups too (their row is the plain
+ * one). A notice after a group's last message is left out — it heralds a
+ * wake-up that has not joined yet — and so is one after a user turn.
+ */
+export function workedGroupLayout(
+  messages: readonly MessageOut[],
+  places: ReadonlyMap<string, AnswerGroupPlace>,
+): WorkedGroupLayout[] {
+  const layouts: WorkedGroupLayout[] = [];
+  let current: { group: AnswerGroup; layout: WorkedGroupLayout } | null = null;
+  let notices: WorkedGroupItem[] = [];
+  let lastUserIndex = -1;
+  const tailIndex = new Map<WorkedGroupLayout, number>();
+
+  messages.forEach((message, index) => {
+    if (message.kind === "task_notification") {
+      if (current) notices.push({ kind: "notice", message });
+      return;
+    }
+    if (message.sender !== "ai") {
+      lastUserIndex = index;
+      current = null;
+      notices = [];
+      return;
+    }
+    const place = places.get(message.id);
+    if (!place) return;
+    const isTail = place.isTail;
+    if (!current || current.group !== place.group) {
+      const layout: WorkedGroupLayout = {
+        headId: place.group.head.id,
+        items: [{ kind: "member", message, isTail }],
+        latest: false,
+      };
+      layouts.push(layout);
+      current = { group: place.group, layout };
+    } else {
+      current.layout.items.push(...notices, { kind: "member", message, isTail });
+    }
+    notices = [];
+    tailIndex.set(current.layout, index);
+  });
+
+  for (const layout of layouts) layout.latest = (tailIndex.get(layout) ?? -1) > lastUserIndex;
+  return layouts;
 }
 
 /**

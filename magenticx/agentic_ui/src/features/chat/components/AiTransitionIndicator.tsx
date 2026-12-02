@@ -1,12 +1,17 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Orb } from "@/shared/ui/orb";
+import { Companion } from "@/shared/ui/companion";
 
 /**
- * The bridge between sending and the agent's first signal: a small thinking orb
+ * The bridge between sending and the agent's first signal: the small pet, thinking,
  * where the answer will start (the empty reply row collapses meanwhile, see
  * ChatMessage). When the first content arrives it fades out in place — popped
  * out of the layout, so the answer takes its spot while it goes — and the
  * answer's own entrance plays over it.
+ *
+ * It waits visibly: 32px so its liquid shader runs (a smaller pet shows a
+ * still image), compact and thinking so it bobs, sways and ponders with a
+ * ring breathing around it (styles/companion.css § Compact thinking), and
+ * three dots pulse beside it.
  */
 export function AiTransitionIndicator({ visible }: { visible: boolean }) {
   const rm = useReducedMotion() ?? false;
@@ -30,7 +35,7 @@ export function AiTransitionIndicator({ visible }: { visible: boolean }) {
             transition: { duration: rm ? 0.12 : 0.28, ease: "easeIn" },
           }}
         >
-          <Orb state="thinking" size={26} />
+          <Companion compact dots state="thinking" size={32} />
         </motion.div>
       ) : null}
     </AnimatePresence>

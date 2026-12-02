@@ -42,6 +42,7 @@ uniform float uFloat;
 uniform float uBreath;
 uniform float uTurn;
 uniform float uScale;
+uniform float uCalm;
 
 const float TAU = 6.28318531;
 
@@ -86,8 +87,12 @@ void main() {
   float s = sin(angle);
   vec2 q = vec2(c * d.x + s * d.y, -s * d.x + c * d.y) / scale + 0.5;
 
+  // A calm patch where a face sits (uCalm 0..1): the liquid barely moves
+  // there and is darkened, so the face reads on it.
+  float calm = uCalm * (1.0 - smoothstep(0.15, 0.33, length((q - vec2(0.5, 0.53)) * vec2(0.95, 1.2))));
+
   // Interior flow and swirl.
-  float inner = inside(q) * uAmp;
+  float inner = inside(q) * uAmp * (1.0 - 0.8 * calm);
   vec2 r = q - 0.5;
   float twist = uSwirl * inner * sin(p + length(r) * 6.0) * (1.0 - smoothstep(0.0, 0.5, length(r)));
   r = vec2(cos(twist) * r.x - sin(twist) * r.y, sin(twist) * r.x + cos(twist) * r.y);
@@ -107,12 +112,17 @@ void main() {
     light = exp(-t * t);
   }
   col.rgb += uAmp * uSweep * light * (col.a - col.rgb);
+
+  // The calm patch: desaturated, darkened towards a deep ink.
+  float lum = dot(col.rgb, vec3(0.3, 0.59, 0.11));
+  vec3 calmed = mix(col.rgb, vec3(lum), 0.45) * 0.36 + vec3(0.02, 0.03, 0.11) * col.a;
+  col.rgb = mix(col.rgb, calmed, calm * 0.88);
   gl_FragColor = col;
 }`;
 
 const UNIFORMS = [
   "uTex0", "uTex1", "uMix", "uPhase", "uAmp", "uFlow", "uSwirl", "uSweep", "uSweepAngle",
-  "uSweepSpin", "uFloat", "uBreath", "uTurn", "uScale",
+  "uSweepSpin", "uFloat", "uBreath", "uTurn", "uScale", "uCalm",
 ] as const;
 
 type Uniform = (typeof UNIFORMS)[number];
@@ -267,11 +277,13 @@ export class LogoRenderer {
     gl.uniform1f(u.uBreath, motion.breath);
     gl.uniform1f(u.uTurn, motion.turn ? 1 : 0);
     gl.uniform1f(u.uScale, motion.scale);
+    gl.uniform1f(u.uCalm, motion.calm);
   }
 
-  /** Amplitude of the flow and breathing, for the AI's active state. */
-  setLiveliness(flow: number, breath: number): void {
+  /** Amplitude of the flow, swirl and breathing, for the liquid's current mode. */
+  setLiveliness(flow: number, swirl: number, breath: number): void {
     this.gl.uniform1f(this.uniforms.uFlow, flow);
+    this.gl.uniform1f(this.uniforms.uSwirl, swirl);
     this.gl.uniform1f(this.uniforms.uBreath, breath);
   }
 

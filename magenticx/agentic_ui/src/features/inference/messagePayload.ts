@@ -50,21 +50,32 @@ export function effortForAgent(
 }
 
 /**
- * The effort an edited message runs with. The edit is answered by the agent
- * that answered the original (the bridge reuses it), so the composer's pick
- * decides whenever that is the agent it was picked for (no level: none);
- * otherwise the edit keeps the effort the original was sent with, like it
- * keeps its command.
+ * The agent a retry or an edit runs with. Like a send, it goes to the header
+ * picker's agent; with none picked the bridge keeps the agent of the original
+ * answer (`originalAgentId`). `changed` is true when that is not the agent
+ * that answered before — the "Try again with …" case.
+ */
+export function rerunAgent(
+  pickerAgentId: string | null | undefined,
+  originalAgentId: string | null | undefined,
+): { agentId: string | null; changed: boolean } {
+  const agentId = pickerAgentId || originalAgentId || null;
+  return { agentId, changed: Boolean(pickerAgentId) && pickerAgentId !== originalAgentId };
+}
+
+/**
+ * The effort an edited message runs with. The composer's pick decides
+ * whenever the edit goes to the agent it was picked for — always the case
+ * once the picker's agent answers, exactly as on a send (no level: none);
+ * otherwise (no agent picked, the original agent answers) the edit keeps the
+ * effort the original was sent with, like it keeps its command.
  */
 export function effortForEdit(
   choice: AgentEffortChoice | null | undefined,
   target: MessageOut,
-  messages: readonly MessageOut[],
-  conversationAgentId: string | null | undefined,
+  runAgentId: string | null | undefined,
 ): EffortLevel | undefined {
-  const reply = messages.find((m) => m.parentMessageId === target.id && m.sender === "ai");
-  const answeringAgentId = reply?.agentId ?? conversationAgentId ?? null;
-  if (choice && answeringAgentId && choice.agentId === answeringAgentId) {
+  if (choice && runAgentId && choice.agentId === runAgentId) {
     return choice.level ?? undefined;
   }
   return target.effort ?? undefined;

@@ -3,16 +3,17 @@ import { useTheme } from "next-themes";
 
 import { cn } from "@/shared/lib/utils";
 import { AnimatedLogo } from "@/shared/ui/logo/animated-logo";
-import { ORB_MOTION } from "@/shared/ui/logo/motion";
+import { ORB_MOTION, type LiquidMode } from "@/shared/ui/logo/motion";
 import { orbFor } from "@/styles/theme/themes";
 
 /**
- * What the orb is doing. `idle` floats and breathes; `listening` brightens and
- * pulses steadily; `thinking` turns its glow faster with a highlight orbiting
- * the sphere; `speaking` pulses in a speech-like rhythm; `asleep` (voice muted,
- * or the session dropped) dims and slows down.
+ * What the orb is doing — also the mode of the liquid inside it. `idle` only
+ * lets the liquid flow; `thinking` (the AI at work) pulses; `listening`
+ * brightens with a ring breathing out while the liquid turns inward;
+ * `speaking` swells in a speech-like rhythm with the liquid churning; `asleep`
+ * (voice muted, or the session dropped) dims and the liquid all but stops.
  */
-export type OrbState = "idle" | "listening" | "thinking" | "speaking" | "asleep";
+export type OrbState = LiquidMode;
 
 type OrbProps = {
   state?: OrbState;
@@ -24,14 +25,15 @@ type OrbProps = {
 };
 
 /**
- * The AI orb: the active theme's artwork (`orb` in themes.ts) over a soft halo
- * of its colours (--orb-glow-* in its CSS), animated per state
- * (styles/orb.css). Inside the glass the liquid flows and swirls while the
- * outline stays (AnimatedLogo, a WebGL shader on the artwork's own pixels),
- * livelier while the AI thinks or speaks; a theme change crossfades the
- * artwork. Every state change eases over (the motion amplitudes are
- * transitioned custom properties, the extra layers cross-fade). Under reduced
- * motion it holds still and the glow alone tells the states apart.
+ * The AI orb: the active theme's Fluid Orb artwork (`orb` in themes.ts, the
+ * same artwork as cybermem-gov) over a soft halo of its colours (--orb-glow-*
+ * in its CSS), animated per state (styles/orb.css). Nothing circles it and it
+ * never floats: inside the glass the liquid flows and swirls while the outline
+ * stays (AnimatedLogo, a WebGL shader on the artwork's own pixels), in the
+ * state's own liquid mode; a theme change crossfades the artwork. Every state
+ * change eases over (the motion amplitudes are transitioned custom properties,
+ * the glow layers cross-fade, the liquid's levels ease). Under reduced motion
+ * it holds still and the glow alone tells the states apart.
  */
 export function Orb({ state = "idle", size, label, className }: OrbProps) {
   const { resolvedTheme } = useTheme();
@@ -50,22 +52,19 @@ export function Orb({ state = "idle", size, label, className }: OrbProps) {
       {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}
     >
       <div className="orb-aura">
-        <div className="orb-aura-breathe">
-          <div className="orb-aura-spin" />
-        </div>
-        <div className="orb-aura-swirl" />
+        <div className="orb-aura-spin" />
+        <div className="orb-aura-think" />
         <div className="orb-aura-pulse" />
         <div className="orb-aura-voice" />
       </div>
-      <div className="orb-orbit" />
       <div className="orb-body">
-        <div className="orb-float">
+        <div className="orb-think">
           <div className="orb-listen">
             <div className="orb-speak">
               <AnimatedLogo
                 src={orbFor(resolvedTheme)}
                 motion={ORB_MOTION}
-                active={state === "thinking" || state === "speaking"}
+                liquid={state}
                 className="absolute inset-0 size-full"
               />
             </div>

@@ -3,7 +3,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { ChevronRight, History } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
-import { Orb } from "@/shared/ui/orb";
+import { Companion } from "@/shared/ui/companion";
 import {
   AGENT_MAP_ROOT_ID as ROOT_ID,
   answerItemId,
@@ -226,7 +226,7 @@ export function AgentMapTree({
           {...rowMotion(ROOT_ID)}
           className="agent-map-row flex items-center gap-3 rounded-2xl px-1 py-1"
         >
-          <Orb size={40} state={map.runningCount ? "thinking" : "idle"} className="flex-shrink-0" />
+          <Companion compact size={40} state={map.runningCount ? "thinking" : "idle"} />
           <div className="min-w-0">
             <p className="truncate text-[15px] font-semibold tracking-tight text-foreground">
               {agentName}

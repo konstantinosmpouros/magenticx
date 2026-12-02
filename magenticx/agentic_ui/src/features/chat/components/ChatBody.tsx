@@ -21,6 +21,7 @@ import { TaskSidePanel } from "./message_parts/RunSidePanels";
 
 import { findStreamAnchor, streamScrollTarget } from "@/features/chat/lib/streamScroll";
 import { groupAnswers } from "@/features/chat/lib/answerGroups";
+import { useWorkedGroups } from "@/features/chat/hooks/useWorkedGroups";
 import { useStableHandlers } from "@/shared/hooks/useStableHandlers";
 
 // Distance (px) of the newest REAL content below the fold before the
@@ -280,6 +281,15 @@ export default function ChatBody({
   // The assistant messages that answer one user turn together (an orchestrator's
   // reply plus one reply per finished background task): one action bar each.
   const answerGroups = React.useMemo(() => groupAnswers(messages), [messages]);
+  // Each group's one "Worked for …" row: its head draws every member's steps
+  // and the task notices between them; those notices then have no row here.
+  const workedGroups = useWorkedGroups({
+    messages,
+    places: answerGroups,
+    streamingMessageId,
+    liveTimeline,
+    isStreaming: Boolean(isStreaming),
+  });
 
   // The rail lists the user's questions; a wake-up's notice row (plan 41) is
   // not one.
@@ -867,6 +877,7 @@ export default function ChatBody({
               // A wake-up's input row (plan 41): a compact notice, never a
               // user bubble — no edit, copy or branch controls.
               if (message.kind === "task_notification") {
+                if (workedGroups.foldedNoticeIds.has(message.id)) return null;
                 return (
                   <div
                     key={rowKeys[index]}
@@ -893,6 +904,7 @@ export default function ChatBody({
               // A grouped answer's bar switches between alternatives of the
               // whole answer: the siblings of its first message.
               const answerGroup = answerGroups.get(message.id);
+              const folded = workedGroups.foldedMembers.get(message.id);
               const groupParentId = answerGroup?.group.head.parentMessageId ?? null;
               const groupBranchData = answerGroup
                 ? {
@@ -914,7 +926,10 @@ export default function ChatBody({
                   // `empty:hidden`: the live reply renders nothing before its
                   // first block, and its row then takes no room (or gap), so the
                   // answer starts where the thinking orb sits.
-                  className="animate-message-in space-y-2 empty:hidden"
+                  // A member folded into its group's Worked row drops the
+                  // column gap (`!mt-0` beats the space-y sibling selector), so
+                  // the group reads as one answer under one row.
+                  className={cn("animate-message-in space-y-2 empty:hidden", folded && "!mt-0")}
                 >
                   <ChatMessage
                     message={message}
@@ -968,6 +983,11 @@ export default function ChatBody({
                     }}
                     answerGroup={answerGroup}
                     groupBranchData={groupBranchData}
+                    workedGroup={workedGroups.views.get(message.id)}
+                    foldedInto={
+                      folded ? (folded.isTail ? "tail" : "middle") : undefined
+                    }
+                    flat={workedGroups.liveMembers.has(message.id)}
                   />
                   {compactingMessageId === message.id ? (
                     <CompactionMarker trigger="manual" status="running" />

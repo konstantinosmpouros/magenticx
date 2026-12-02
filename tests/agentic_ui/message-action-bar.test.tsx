@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AIActionBar } from "@/features/chat/components/message_parts/ActionBars";
-import type { MessageOut } from "@/shared/lib/types";
+import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
+import type { Agent, MessageOut } from "@/shared/lib/types";
 import { TooltipProvider } from "@/shared/ui/tooltip";
 
 /** An answer's action bar: Read aloud and Try again in the bar, Share in the ⋯ menu. */
@@ -80,5 +81,33 @@ describe("the answer's action bar", () => {
       expect(button.className).toContain("[--touch-hit-w:34px]");
       expect(button.className).not.toMatch(/(^|\s|:)(h|w|size|min-h)-11(\s|$)/);
     }
+  });
+});
+
+describe("Try again names the agent a retry goes to", () => {
+  const first = { id: "a1", name: "First" } as Agent;
+  const second = { id: "a2", name: "Second" } as Agent;
+  const answer = { ...message, agentId: "a1" } as MessageOut;
+
+  afterEach(() => useWorkspaceStore.setState({ agents: [], selectedAgent: "" }));
+
+  it("says which agent when the picker holds another one", () => {
+    useWorkspaceStore.setState({ agents: [first, second], selectedAgent: "a2" });
+    const { onRetryMessage } = renderBar({ message: answer });
+
+    fireEvent.click(screen.getByRole("button", { name: "Try again with Second" }));
+    expect(onRetryMessage).toHaveBeenCalledWith(answer);
+  });
+
+  it("stays plain when the picker holds the answer's agent, or none", () => {
+    useWorkspaceStore.setState({ agents: [first, second], selectedAgent: "a1" });
+    renderBar({ message: answer });
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+  });
+
+  it("stays plain when the picked agent is not an active one", () => {
+    useWorkspaceStore.setState({ agents: [first], selectedAgent: "gone" });
+    renderBar({ message: answer });
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
   });
 });

@@ -3,6 +3,7 @@ from datetime import datetime
 from typing import Any, cast
 
 from fastapi import HTTPException, status
+from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -10,6 +11,7 @@ from sqlalchemy.orm import selectinload
 from core.database import AgentTable, AttachmentTable, ConversationTable, MessageTable, UserTable
 from core.settings import settings
 from schema import (
+    CommandInvocation,
     ConversationDetail,
     ConversationSource,
     ConversationSummary,
@@ -82,6 +84,48 @@ async def _resolve_agent_or_400(agent_id: str | None, *, fallback_id: str | None
     return agent
 
 
+async def _resolve_rerun_agent(
+    requested_id: str | None, *, original_id: str | None, conversation_agent_id: str | None
+) -> AgentTable:
+    """The agent a retry or an edit runs with.
+
+    The client sends the header picker's agent, exactly as a send does, and it
+    wins: the user chose it. It is resolved strictly — an unknown or inactive
+    agent is a 400, never silently swapped for another. Whether the user may
+    run it (a platform agent, or a custom agent they own) is enforced for every
+    run in ``create_inference_run_record`` (403).
+
+    Without one (a queued start or a client from before this), the original
+    answer's agent is reused, falling back to the conversation's when that one
+    has since been deactivated.
+    """
+    if requested_id:
+        return await _resolve_agent_or_400(requested_id)
+    return await _resolve_agent_or_400(original_id, fallback_id=conversation_agent_id)
+
+
+async def _check_stored_command(
+    db: AsyncSession, user_id: str, agent: AgentTable, prompt: MessageTable
+) -> None:
+    """Refuse (422) a retry whose prompt's slash command the run's agent does not offer.
+
+    A retry re-runs the command its user message holds. That was checked
+    against the agent it was sent to; once the retry goes to another agent it
+    is checked against that one exactly like a send, so an unknown command
+    fails here with a clear detail instead of running as something else.
+    """
+    if prompt.command is None:
+        return
+    try:
+        invocation = CommandInvocation.model_validate(prompt.command)
+    except ValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="The retried message's command can't be run.",
+        ) from exc
+    await check_invocation(db, user_id, agent, invocation)
+
+
 async def start_inference_flow(
     *,
     db: AsyncSession,
@@ -93,6 +137,8 @@ async def start_inference_flow(
     mode = payload.mode
     # A continued share's frozen citation sources, kept for the new conversation below.
     shared_sources: list[ConversationSource] = []
+    # A retry's own effort, stored on its answer row (None = the prompt's).
+    retry_effort: str | None = None
     if mode in ("new", "shared_continue"):
         # A canvas edit (plan 44 4.3) needs the conversation holding its
         # document; these modes create theirs. Refused before any row exists.
@@ -104,7 +150,7 @@ async def start_inference_flow(
     elif mode == "edit":
         conversation, parent_message_id, agent = await _create_edit_branch_start(db, user_id, payload)
     elif mode == "retry":
-        conversation, parent_message_id, agent = await _create_retry_start(db, user_id, payload)
+        conversation, parent_message_id, agent, retry_effort = await _create_retry_start(db, user_id, payload)
     elif mode == "shared_continue":
         conversation, parent_message_id, agent, shared_sources = await _create_shared_continue_start(
             db, user, payload
@@ -114,7 +160,8 @@ async def start_inference_flow(
 
     # A slash command (plan 35) is checked against the agent's catalog before
     # anything commits; a retry re-runs the command its user message already
-    # holds, which was checked when it was sent. The agents service checks again.
+    # holds, checked in _create_retry_start only when the retry goes to another
+    # agent than the one it was sent to. The agents service checks again.
     if mode != "retry" and payload.message is not None and payload.message.command is not None:
         await check_invocation(db, user_id, agent, payload.message.command)
     # A canvas edit (plan 44 4.3) must name a version of one of THIS
@@ -138,6 +185,9 @@ async def start_inference_flow(
         # while the retried answer ran (steering); an edit rewrites the turn,
         # so it starts clean.
         await carry_interjections(db, from_answer_id=retried_answer_id, to_answer_id=new_answer.id)
+        # The effort this answer runs with when it is not its prompt's
+        # (engine/inference/effort.py reads the answer row first).
+        new_answer.effort = retry_effort
 
     started = await create_run_and_respond(
         db=db,
@@ -280,14 +330,18 @@ async def _create_edit_branch_start(
     target = _message_by_id(conversation.messages, payload.targetMessageId, detail="Edited message does not belong to this conversation.")
     if target.sender != "user":
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Only user messages can be edited into a new inference branch.")
-    # The edited branch reuses the agent that originally answered this prompt.
+    # The edited branch runs on the header picker's agent when the client sends
+    # it, else on the agent that originally answered this prompt. The command
+    # the edit keeps is checked against that agent like a send's
+    # (start_inference_flow).
     original_reply = next(
         (m for m in conversation.messages if m.parent_message_id == target.id and m.sender == "ai"),
         None,
     )
-    agent = await _resolve_agent_or_400(
-        getattr(original_reply, "agent_id", None),
-        fallback_id=conversation.agent_id,
+    agent = await _resolve_rerun_agent(
+        payload.agentId,
+        original_id=getattr(original_reply, "agent_id", None),
+        conversation_agent_id=conversation.agent_id,
     )
     # The files the user kept from the edited message, checked before anything
     # is written; together with the new ones they are still one message's worth.
@@ -317,7 +371,14 @@ async def _create_retry_start(
     db: AsyncSession,
     user_id: str,
     payload: InferenceStartPayload,
-) -> tuple[ConversationTable, str, AgentTable]:
+) -> tuple[ConversationTable, str, AgentTable, str | None]:
+    """Resolve a retry: its conversation, the prompt it re-answers, its agent, its effort.
+
+    The effort is the one stored on the new answer row (``None`` = the
+    prompt's own). A retry on the retried answer's agent keeps whatever that
+    answer ran with; one handed to another agent takes the effort the client
+    sends for it (the picker's), since the prompt's was picked for the old one.
+    """
     if not payload.conversationId or not payload.targetMessageId:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="conversationId and targetMessageId are required for retry inference starts.")
     conversation = await validate_convId_full(user_id, payload.conversationId, db)
@@ -327,10 +388,17 @@ async def _create_retry_start(
     parent_message_id = cast(str | None, target.parent_message_id)
     if not parent_message_id:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Retry target is missing a parent prompt.")
-    _message_by_id(conversation.messages, parent_message_id, detail="Retry parent message does not belong to this conversation.")
-    # The retry reuses the agent that produced the message being retried.
-    agent = await _resolve_agent_or_400(target.agent_id, fallback_id=conversation.agent_id)
-    return conversation, parent_message_id, agent
+    prompt = _message_by_id(conversation.messages, parent_message_id, detail="Retry parent message does not belong to this conversation.")
+    # The retry runs on the header picker's agent when the client sends it,
+    # else on the agent that produced the message being retried.
+    agent = await _resolve_rerun_agent(
+        payload.agentId, original_id=target.agent_id, conversation_agent_id=conversation.agent_id
+    )
+    if agent.id == target.agent_id:
+        # Same agent: the command was checked when it was sent.
+        return conversation, parent_message_id, agent, payload.effort or target.effort
+    await _check_stored_command(db, user_id, agent, prompt)
+    return conversation, parent_message_id, agent, payload.effort
 
 
 async def _create_shared_continue_start(

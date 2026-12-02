@@ -15,10 +15,10 @@
     );
     --tint: 180 40%;
     --tint-line: 180 18%;
-    /* The orb's halo (styles/orb.css): green, teal lifted and mint deepened
-       so both glow on white. */
+    /* The orb's halo (styles/orb.css): the palette's greens and teal, as on
+       the Fluid Orb artwork (same as cybermem-gov). */
     --orb-glow-1: var(--sage-2);
-    --orb-glow-2: 188 70% 36%;
-    --orb-glow-3: 107 55% 68%;
+    --orb-glow-2: var(--sage-3);
+    --orb-glow-3: var(--sage-1);
   }
 }

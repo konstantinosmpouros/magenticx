@@ -608,6 +608,34 @@ The **Done sentinel** (`finalizeTimeline`) closes all open blocks and stamps `te
 
 Legacy messages persisted before the full-log change carry CUSTOM-only logs; `foldTimeline` detects the absence of text/thinking/tool events and reconstructs a coarse `[Thinking, …subagents…, Content]` timeline from the aggregated `content`/`thinking` columns instead.
 
+### The "Worked for …" row
+
+In the chat, an answer that did any work opens with one collapsed row — `▸ Worked for 1m 12s` — and the answer below it. `AgentRunTimeline` passes `TimelineSequence` a `stepsFrame`; the agent map and the side panels pass none and keep the flat sequence. `TimelineSequence` still builds every block against the whole sequence (live state, Done sentinel, merged thinking), then `splitWorkedBlocks` (`features/chat/lib/workedRow.ts`) decides where each one goes:
+
+| Blocks | Where |
+| --- | --- |
+| No step at all (`thinking` with items, `subagent`, `task_ref`, `task_settled`, `task_input`) — a plain reply | No row |
+| Everything up to the **last** step: the steps and any text the agent wrote between them | Inside the row |
+| Everything after the last step — the answer | Below the row, always visible |
+| `artifact` / `chart` before the last step | Lifted out, below the row and ahead of the answer — a deliverable is never folded away |
+
+The row is a Radix `Collapsible` (`message_parts/WorkedRow.tsx`) styled like the thinking blocks' header. It is drawn only once the answer is done: while it works, its steps render flat and in view, with no row (`flat`, from ChatBody's `useWorkedGroups`, or the run streaming). When it settles the row appears collapsed; its open state sits in `expandedThinking` under `<runId>:worked`, like the thinking blocks'. A cancelled or failed run adds `· Cancelled` / `· Failed`; an answer with no times reads `Worked`.
+
+**Duration** (`workedDurationMs`, via `useRunDuration`) = end − start − time spent waiting on the user. Start and end are `MessageOut.startedAt` / `completedAt` (the `streaming_started_at` / `streaming_completed_at` columns), else the event log's first and last stamp (`timestampEnd` for merged text); a live run ends now. The fold keeps `RunTimeline.timing` (`features/inference/runTiming.ts`) as it walks the log: `firstAt`, `lastAt`, the closed waits (`waitMs`) and the open one (`waitingSince`). A wait opens when the fold's pending-interrupt count rises (`HITL_INTERRUPT`, top-level or inside a `SUBAGENT_EVENT`) and closes when no interrupt is pending (`BRIDGE_HITL_RESOLVED`) or the resumed leg's `RUN_STARTED` arrives — the latter so an old log without resolution markers does not count the rest of the run as waiting. A wait still open at the end (a run cancelled at an approval) counts up to the end. So 5s of work, a 10-minute approval and 10s more read `Worked for 15s`.
+
+**One row per answer group.** An orchestrator that starts background tasks answers in several runs — its reply, then a wake-up per finished task, each parented on a hidden `task_notification` row — which `groupAnswers` (`features/chat/lib/answerGroups.ts`) groups into one answer. The intermediate messages are progress notes, so the group gets **one** row, drawn by its head message where the head starts:
+
+| What | Where |
+| --- | --- |
+| Members before the last: every block but their deliverables (`splitWholeBlocks`) | Inside the row |
+| The task notices between members ("General Purpose finished · 20s") | Inside the row, in order; ChatBody draws no row of its own for them |
+| The last member: its blocks up to its last step | Inside the row |
+| The last member's answer after its last step, and every member's `artifact` / `chart` | Outside, at the member's own place |
+
+`workedGroupLayout` lays each group out (members and the notices between them; a notice after the last member — a wake-up not yet joined — stays a row of its own). ChatBody's `useWorkedGroups` turns that into one `WorkedGroupView` per head, with each member's timeline: the live run's incremental fold, the others from their logs through `settledTimeline` (one fold per log state, shared with the member's own row). A view keeps its identity while nothing it draws changed, so settled groups skip the renders a streaming answer causes. The head (`AgentRunTimeline` with `workedGroup.folded`) draws the row with every member's `TimelineSequence only="inside"` and the notices; a later member (`foldedInto`) draws only `only="outside"`. A group of one message, or one with nothing to fold, renders as a single answer.
+
+The group's time is the **sum** of its members' worked times (`groupWorkedDurationMs`), each without its approval waits; members without times add nothing, and only a group where no member has times reads `Worked`. A group folds only once it is done: while any member streams, or a background task one of its messages started is still unsettled (`groupHasRunningTask`, latest group only), every member renders flat with its notices as rows of their own (`liveMembers`), and no row is drawn. `· Cancelled` / `· Failed` comes from the last member. The open state is keyed `<headId>:worked`. The share page renders through ChatBody and gets the same; the Try It panel does not group answers, and the agent map and side panels keep the flat sequence.
+
 ### Plan Snapshot
 
 `timeline.plan` (type `PlanSnapshot`) drives the live plan card above the composer while the run streams and the post-run Plan side panel. Each `PlanItem` has a `content` string and a `status` that maps to a visual indicator (pending / in-progress spinner / completed checkmark); each `PLAN_SNAPSHOT` event wholesale-replaces the plan.
@@ -735,3 +763,6 @@ Frames sent while the stream was down are not replayed, so every (re)connect re-
 | Settled-message timeline | [magenticx/agentic_ui/src/features/inference/useRunTimeline.ts](../../magenticx/agentic_ui/src/features/inference/useRunTimeline.ts) | `useRunTimeline()` memoized fold |
 | Inference runtime | [magenticx/agentic_ui/src/features/inference/inference.ts](../../magenticx/agentic_ui/src/features/inference/inference.ts) | `handleSendMessage()`, `handleStopStreaming()`, edit/retry/shared continue start requests |
 | Timeline rendering | [magenticx/agentic_ui/src/features/chat/components/message_parts/TimelineSequence.tsx](../../magenticx/agentic_ui/src/features/chat/components/message_parts/TimelineSequence.tsx) | `TimelineBlocks`, `SubagentPanel`, Done sentinel, tool cards |
+| "Worked for …" row | [magenticx/agentic_ui/src/features/chat/lib/workedRow.ts](../../magenticx/agentic_ui/src/features/chat/lib/workedRow.ts), [components/message_parts/WorkedRow.tsx](../../magenticx/agentic_ui/src/features/chat/components/message_parts/WorkedRow.tsx), [hooks/useRunDuration.ts](../../magenticx/agentic_ui/src/features/chat/hooks/useRunDuration.ts) | `splitWorkedBlocks()`, `splitWholeBlocks()`, `workedDurationMs()`, `groupWorkedDurationMs()`, `groupTaskActivity()`, `workedTitle()`, `WorkedRow`, `useRunDuration()` |
+| One row per answer group | [magenticx/agentic_ui/src/features/chat/lib/answerGroups.ts](../../magenticx/agentic_ui/src/features/chat/lib/answerGroups.ts), [hooks/useWorkedGroups.ts](../../magenticx/agentic_ui/src/features/chat/hooks/useWorkedGroups.ts), [features/inference/settledTimeline.ts](../../magenticx/agentic_ui/src/features/inference/settledTimeline.ts) | `workedGroupLayout()`, `useWorkedGroups()`, `settledTimeline()` |
+| Run working time (fold) | [magenticx/agentic_ui/src/features/inference/runTiming.ts](../../magenticx/agentic_ui/src/features/inference/runTiming.ts) | `advanceRunTiming()` → `RunTimeline.timing` |

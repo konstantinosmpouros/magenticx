@@ -87,6 +87,21 @@ describe("transformMessage", () => {
       agentName: "Ops",
     });
   });
+
+  it("keeps the run's start and end, and never makes one up", () => {
+    // The "Worked for …" row measures the answer from these; `toDate` would
+    // turn a missing one into "now" and invent a duration.
+    const timed = transformMessage({
+      id: "m1",
+      startedAt: "2026-01-01T12:00:00Z",
+      completedAt: "2026-01-01T12:01:12Z",
+    });
+    expect(timed.startedAt?.toISOString()).toBe("2026-01-01T12:00:00.000Z");
+    expect(timed.completedAt?.toISOString()).toBe("2026-01-01T12:01:12.000Z");
+    const untimed = transformMessage({ id: "m2", startedAt: null, completedAt: "junk" });
+    expect(untimed.startedAt).toBeNull();
+    expect(untimed.completedAt).toBeNull();
+  });
 });
 
 describe("transformAgent", () => {

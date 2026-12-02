@@ -31,6 +31,7 @@ import {
 } from "./agui";
 import { askUserAnswers, askUserQuestions, isAskUserInterrupt, parseHitlInterrupt } from "./hitl";
 import { advancePlanTimings, planSnapshotTime } from "./planTiming";
+import { advanceRunTiming, createRunTiming } from "./runTiming";
 import type {
   ArtifactBlock,
   ChartBlock,
@@ -78,6 +79,12 @@ const FULL_LOG_TYPES = new Set([
   "TOOL_CALL_START",
 ]);
 const BRIDGE_HITL_RESOLVED_EVENT_TYPE = "BRIDGE_HITL_RESOLVED";
+// The per-token events: the run-timing walk skips its interrupt recount on them.
+const STREAMED_DELTA_TYPES = new Set([
+  ...TEXT_DELTA_TYPES,
+  "THINKING_TEXT_MESSAGE_CONTENT",
+  "TOOL_CALL_ARGS",
+]);
 const PLAN_EVENT_NAMES = new Set<string>(PLAN_SNAPSHOT_EVENT_NAMES);
 const SOURCES_NAMES = new Set<string>(SOURCES_EVENT_NAMES);
 
@@ -88,6 +95,7 @@ export function createTimeline(): RunTimeline {
     interrupts: [],
     subagentCount: 0,
     terminal: false,
+    timing: createRunTiming(),
     lastSeq: 0,
     fold: {
       openThinkingIndex: null,
@@ -132,6 +140,8 @@ function openSession(state: RunTimeline): Session {
       blocks: [...state.blocks],
       interrupts: [...state.interrupts],
       fold: { ...state.fold },
+      // Advanced in place by every event of the frame (runTiming).
+      timing: { ...(state.timing ?? createRunTiming()) },
     },
     clonedBlocks: new Set(),
     clonedSubBlocks: new Map(),
@@ -1661,9 +1671,20 @@ function applyEvent(session: Session, event: RawEvent): void {
   // structure; terminal state arrives via finalizeTimeline from run status.
 }
 
+/** How many of the run's interrupts still wait on the user. */
+function pendingInterruptCount(state: RunTimeline): number {
+  let count = 0;
+  for (const item of state.interrupts) if (item.status === "pending") count += 1;
+  return count;
+}
+
 export function reduceTimelineEvents(state: RunTimeline, events: RawEvent[]): RunTimeline {
   if (!events.length || state.terminal) return state;
   const session = openSession(state);
+  const timing = session.state.timing!;
+  // The streamed deltas never raise or resolve an interrupt, so the pending
+  // count is re-read after every other event only — not once per token.
+  let pending = pendingInterruptCount(session.state);
   for (const event of events) {
     if (!event || typeof event !== "object") continue;
     const seq = typeof event.seq === "number" ? event.seq : null;
@@ -1673,6 +1694,11 @@ export function reduceTimelineEvents(state: RunTimeline, events: RawEvent[]): Ru
     } catch {
       // A malformed event must never take down the timeline; skip it.
     }
+    const pendingAfter = STREAMED_DELTA_TYPES.has(event.type)
+      ? pending
+      : pendingInterruptCount(session.state);
+    advanceRunTiming(timing, event, pending, pendingAfter);
+    pending = pendingAfter;
     if (seq !== null) session.state.lastSeq = seq;
   }
   return session.state;

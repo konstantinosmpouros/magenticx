@@ -209,27 +209,25 @@ describe("which agent gets the effort", () => {
     ...over,
   });
 
-  it("an edit answered by the picked agent uses the pick", () => {
+  it("an edit run by the picked agent uses the pick, like a send", () => {
     const target = msg({ id: "u1", effort: "low" });
-    const reply = msg({ id: "r1", sender: "ai", parentMessageId: "u1", agentId: "a1" });
-    expect(effortForEdit(choice, target, [target, reply], "a9")).toBe("high");
+    expect(effortForEdit(choice, target, "a1")).toBe("high");
   });
 
-  it("an edit answered by another agent keeps the original's effort", () => {
+  it("an edit run by another agent (none picked) keeps the original's effort", () => {
     const target = msg({ id: "u1", effort: "low" });
-    const reply = msg({ id: "r1", sender: "ai", parentMessageId: "u1", agentId: "a2" });
-    expect(effortForEdit(choice, target, [target, reply], "a1")).toBe("low");
+    expect(effortForEdit(choice, target, "a2")).toBe("low");
+    expect(effortForEdit(null, target, "a2")).toBe("low");
   });
 
-  it("an edit with no reply goes to the conversation's agent", () => {
+  it("an edit with no effort of its own sends none to another agent", () => {
     const target = msg({ id: "u1", effort: null });
-    expect(effortForEdit(choice, target, [target], "a1")).toBe("high");
-    expect(effortForEdit(choice, target, [target], "a2")).toBeUndefined();
+    expect(effortForEdit(choice, target, "a2")).toBeUndefined();
   });
 
   it("an edit for the picked agent that takes no effort sends none", () => {
     const target = msg({ id: "u1", effort: "low" });
-    expect(effortForEdit({ agentId: "a1", level: null }, target, [target], "a1")).toBeUndefined();
+    expect(effortForEdit({ agentId: "a1", level: null }, target, "a1")).toBeUndefined();
   });
 });
 

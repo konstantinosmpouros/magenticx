@@ -25,7 +25,7 @@ import { Bot, History, Wrench } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
 import { LiveBorder } from "@/shared/ui/live-border";
-import { Orb } from "@/shared/ui/orb";
+import { Companion } from "@/shared/ui/companion";
 import {
   agentNodeDuration,
   answerItemId,
@@ -93,7 +93,7 @@ function RootFlowNode({ data }: NodeProps<AgentFlowRootNode>) {
   return (
     <>
       <div className="agent-map-flow-card flex h-full w-full items-center gap-3 rounded-2xl border border-border/70 bg-card px-3">
-        <Orb size={34} state={data.runningCount ? "thinking" : "idle"} className="flex-shrink-0" />
+        <Companion compact size={34} state={data.runningCount ? "thinking" : "idle"} />
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold tracking-tight text-foreground">
             {data.agentName}

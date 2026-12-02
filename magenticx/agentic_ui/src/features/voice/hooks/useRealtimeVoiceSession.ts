@@ -33,6 +33,10 @@ export function useRealtimeVoiceSession({ toast }: UseRealtimeVoiceSessionArgs) 
   const [status, setStatus] = useState<VoiceModeStatus>("closed");
   const [muted, setMuted] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  // The two live audio streams, for the voice body's sound level (the pet's
+  // mouth and halo follow them): the user's microphone and the reply's voice.
+  const [micStream, setMicStream] = useState<MediaStream | null>(null);
+  const [replyStream, setReplyStream] = useState<MediaStream | null>(null);
 
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const dcRef = useRef<RTCDataChannel | null>(null);
@@ -64,6 +68,8 @@ export function useRealtimeVoiceSession({ toast }: UseRealtimeVoiceSessionArgs) 
     pcRef.current = null;
     localStreamRef.current = null;
     remoteAudioRef.current = null;
+    setMicStream(null);
+    setReplyStream(null);
   }, []);
 
   const handleRealtimeEvent = useCallback(
@@ -110,6 +116,7 @@ export function useRealtimeVoiceSession({ toast }: UseRealtimeVoiceSessionArgs) 
           return;
         }
         localStreamRef.current = stream;
+        setMicStream(stream);
 
         const pc = new RTCPeerConnection();
         pcRef.current = pc;
@@ -135,6 +142,7 @@ export function useRealtimeVoiceSession({ toast }: UseRealtimeVoiceSessionArgs) 
         pc.ontrack = (event) => {
           if (isStale()) return;
           audio.srcObject = event.streams[0];
+          setReplyStream(event.streams[0] ?? null);
         };
 
         const dc = pc.createDataChannel("oai-events");
@@ -227,6 +235,8 @@ export function useRealtimeVoiceSession({ toast }: UseRealtimeVoiceSessionArgs) 
     status,
     muted,
     errorMessage,
+    micStream,
+    replyStream,
     isActive: status !== "closed",
     start,
     close,

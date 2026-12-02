@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useLayoutEffect, useMemo, useRef } from "react";
+import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { subagentRunStatus, subagentTree } from "@/features/inference";
 import type {
   AttachmentOut,
@@ -10,6 +10,7 @@ import type {
 } from "@/shared/lib/types";
 import { BLOCK_REGISTRY, type BlockRenderContext } from "./block-registry";
 import { useStableHandlers } from "@/shared/hooks/useStableHandlers";
+import { splitWholeBlocks, splitWorkedBlocks } from "@/features/chat/lib/workedRow";
 
 /**
  * How sub-agent cards behave when the timeline is not an answer of its own —
@@ -37,6 +38,23 @@ type TimelineSequenceProps = {
   onLoadAttachment?: (attachment: AttachmentOut, message: MessageOut) => Promise<Blob>;
   onPreviewAttachment?: (attachment: AttachmentOut, message: MessageOut) => void;
   subagentLinks?: TimelineSubagentLinks;
+  /**
+   * The chat answer's "Worked for …" row (AgentRunTimeline): given, the blocks
+   * up to the run's last step render inside what it returns and only the
+   * answer after them renders below it (`splitWorkedBlocks`). Each block is
+   * still built here, against the whole sequence, so its live state and Done
+   * sentinel do not depend on the split. Left out (the agent map, the side
+   * panels), the blocks render as one flat sequence.
+   */
+  stepsFrame?: (steps: ReactNode[]) => ReactNode;
+  /**
+   * One message of an answer group whose row its head draws: render only the
+   * blocks inside the row (the head draws them there) or only those outside
+   * it (the message's own place). `whole`: a member before the group's last,
+   * all of whose blocks go inside but its deliverables (`splitWholeBlocks`).
+   */
+  only?: "inside" | "outside";
+  whole?: boolean;
 };
 
 // The timeline construction object: walks the folded block sequence, computes
@@ -54,6 +72,9 @@ export function TimelineSequence({
   onLoadAttachment,
   onPreviewAttachment,
   subagentLinks,
+  stepsFrame,
+  only,
+  whole = false,
 }: TimelineSequenceProps) {
   // Sub-agent cards stay inline for good — while the run streams and after it
   // settles (also on reload), each with its final status. Only a `task` call
@@ -134,42 +155,58 @@ export function TimelineSequence({
     return -1;
   }, [renderBlocks]);
 
+  const splits = Boolean(stepsFrame) || only !== undefined;
+  const split = useMemo(
+    () => (!splits ? null : whole ? splitWholeBlocks(renderBlocks) : splitWorkedBlocks(renderBlocks)),
+    [splits, whole, renderBlocks],
+  );
+
   let subagentIndex = -1;
+  const nodes = renderBlocks.map((block, index) => {
+    if (block.kind === "subagent") subagentIndex += 1;
+    const isLast = index === lastThinkingIndex;
+    const isLastBlock = index === renderBlocks.length - 1;
+    const isLiveActive = isStreaming && !timeline.terminal && isLastBlock;
+    const expandKey = `${runId}:${block.id}`;
+    const open = expandedThinking[expandKey] ?? isLiveActive;
+    openByKeyRef.current[expandKey] = open;
+    const ctx: BlockRenderContext = {
+      runId,
+      subagentIndex,
+      isLiveActive,
+      subagentStatus: block.kind === "subagent" ? statusOf(block) : undefined,
+      onOpenSubagent: subagentLinks?.onOpen,
+      subagentChildrenOf: tree.childrenOf,
+      subagentStatusOf: statusOf,
+      onOpenDelegation,
+      doneStatus:
+        timeline.terminal && isLast
+          ? timeline.terminalStatus
+          : !isLastBlock
+            ? "completed"
+            : undefined,
+      fallbackDurationSeconds: isLast ? fallbackThinkingSeconds : null,
+      open,
+      onOpenChange: togglerFor(expandKey),
+      message,
+      onDownloadAttachment,
+      onLoadAttachment,
+      onPreviewAttachment,
+    };
+    return <Fragment key={block.id}>{BLOCK_REGISTRY[block.kind](block, ctx)}</Fragment>;
+  });
+
+  if (only) {
+    // No step at all: nothing goes inside, the whole answer stays outside.
+    const part = split ? (only === "inside" ? split.steps : split.final) : null;
+    if (!part) return only === "inside" ? null : <>{nodes}</>;
+    return <>{part.map((index) => nodes[index])}</>;
+  }
+  if (!split || !stepsFrame) return <>{nodes}</>;
   return (
     <>
-      {renderBlocks.map((block, index) => {
-        if (block.kind === "subagent") subagentIndex += 1;
-        const isLast = index === lastThinkingIndex;
-        const isLastBlock = index === renderBlocks.length - 1;
-        const isLiveActive = isStreaming && !timeline.terminal && isLastBlock;
-        const expandKey = `${runId}:${block.id}`;
-        const open = expandedThinking[expandKey] ?? isLiveActive;
-        openByKeyRef.current[expandKey] = open;
-        const ctx: BlockRenderContext = {
-          runId,
-          subagentIndex,
-          isLiveActive,
-          subagentStatus: block.kind === "subagent" ? statusOf(block) : undefined,
-          onOpenSubagent: subagentLinks?.onOpen,
-          subagentChildrenOf: tree.childrenOf,
-          subagentStatusOf: statusOf,
-          onOpenDelegation,
-          doneStatus:
-            timeline.terminal && isLast
-              ? timeline.terminalStatus
-              : !isLastBlock
-                ? "completed"
-                : undefined,
-          fallbackDurationSeconds: isLast ? fallbackThinkingSeconds : null,
-          open,
-          onOpenChange: togglerFor(expandKey),
-          message,
-          onDownloadAttachment,
-          onLoadAttachment,
-          onPreviewAttachment,
-        };
-        return <Fragment key={block.id}>{BLOCK_REGISTRY[block.kind](block, ctx)}</Fragment>;
-      })}
+      {stepsFrame(split.steps.map((index) => nodes[index]))}
+      {split.final.map((index) => nodes[index])}
     </>
   );
 }
