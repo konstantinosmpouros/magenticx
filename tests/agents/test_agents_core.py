@@ -804,6 +804,25 @@ def test_base_agent_attach_tools_filters_and_dedups(agents_service):
     assert agent.tools_names == ["fetch"]
 
 
+def test_attaching_tools_after_a_build_forces_a_rebuild(agents_service):
+    """The HITL resume builds the agent (to read the paused checkpoint) before
+    the run's MCP tools attach: the stale build must go, or an approved MCP call
+    reaches a tool node that does not know the tool."""
+    BaseAgent = agents_service.base_agent.BaseAgent
+    resets: list[bool] = []
+
+    class _Built(BaseAgent):
+        def reset_build(self) -> None:
+            resets.append(True)
+
+    agent = _Built()
+    agent.config_tool_names = ["fetch"]
+    agent.attach_tools([_NamedTool("other")])
+    assert resets == []  # nothing attached, nothing to rebuild
+    agent.attach_tools([_NamedTool("fetch")])
+    assert resets == [True]
+
+
 def test_base_agent_encode_run_error(agents_service):
     BaseAgent = agents_service.base_agent.BaseAgent
     frame = BaseAgent._encode_run_error(RuntimeError("boom"))

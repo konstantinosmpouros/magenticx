@@ -256,6 +256,12 @@ class DeepAgent(BaseAgent, ABC):
         return self.agent
 
 
+    def reset_build(self) -> None:
+        """Forget the assembled agent; ``ensure_built`` reassembles it with the
+        current tools on the same checkpointer."""
+        self.agent = None
+
+
     def _stream_config(self) -> Mapping[str, Any]:
         """``run_config`` plus the first-token callback: the only thing that sees
         a model call's streamed chunks, so ``UsageMetricsMiddleware`` can report

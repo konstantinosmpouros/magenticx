@@ -153,6 +153,12 @@ class LangGraphAgent(BaseAgent, ABC):
         return self.graph
 
 
+    def reset_build(self) -> None:
+        """Forget the compiled graph; ``ensure_built`` recompiles it with the
+        current tools on the same checkpointer."""
+        self.graph = None
+
+
     # ---------------------------------------------------------------------
     # Usage reporting
     # ---------------------------------------------------------------------

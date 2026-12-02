@@ -235,13 +235,30 @@ class BaseAgent:
 
 
     def _apply_live_tools(self, tools: Sequence[Any]) -> None:
-        """Attach filtered live tools and invalidate any cached agent state."""
-        self.tools.extend(list(tools))
+        """Attach filtered live tools and invalidate any cached agent state.
+
+        A graph compiled before these tools arrived does not know them: the
+        HITL resume builds the agent first (to read the paused checkpoint) and
+        attaches the run's MCP tools after, so without the reset an approved
+        MCP call would reach a tool node that has never heard of it.
+        """
+        tools = list(tools)
+        self.tools.extend(tools)
         self.tools_names = [getattr(tool, "name", "") for tool in self.tools]
         self._web_search_tool_names = {
             tool.name for tool in self.tools
             if isinstance(getattr(tool, "metadata", None), Mapping) and tool.metadata.get(META_WEB_SEARCH) is True
         }
+        if tools:
+            self.reset_build()
+
+
+    def reset_build(self) -> None:
+        """Drop a compiled runnable so the next run rebuilds it with the current
+        tools, keeping the checkpointer (the thread's state stays where it is).
+
+        A no-op here: the subclasses that cache a build override it.
+        """
 
 
     def is_web_search_tool(self, name: object) -> bool:
