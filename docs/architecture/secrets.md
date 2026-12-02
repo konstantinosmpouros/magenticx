@@ -1,6 +1,6 @@
 # Secrets — What Each One Is and Where It Belongs
 
-Every sensitive value the production stack needs is delivered as a **file**, never as a plaintext environment variable in the compose YAML or the Portainer "Environment variables" dropdown. The core stack uses **Docker Swarm secrets** (namespaced `magenticx_*`, mounted read-only at `/run/secrets/<alias>` on a tmpfs); the plain-Compose siblings (MCP gateway, sandbox runner) use **bind-mounted files**; the session-signing private key is **never delivered at all** — it lives in an OCI KMS HSM; and since plan 48 every encryption and MAC key arrives only as **KMS ciphertext** in the compose env, unwrapped once at boot ([§ Encryption keys in OCI KMS](#encryption-keys-in-oci-kms-plan-48)). This document is the authoritative inventory of every secret across `docker-compose-denis.yaml` and the Dennis composes of the sibling projects ([monitoring](https://github.com/konstantinosmpouros/monitoring), [mcp_gateway](https://github.com/konstantinosmpouros/mcp_gateway), [sandbox](https://github.com/konstantinosmpouros/sandbox)) — what it is, which services consume it, and what breaks without it. It does **not** contain any secret values; those live only in Portainer's Secrets tab, OCI, Microsoft Entra, GitHub environment secrets, or the operator's offline notes.
+Every sensitive value the production stack needs is delivered as a **file**, never as a plaintext environment variable in the compose YAML or the Portainer "Environment variables" dropdown. The core stack uses **Docker Swarm secrets** (namespaced `magenticx_*`, mounted read-only at `/run/secrets/<alias>` on a tmpfs); the plain-Compose sandbox sibling uses **bind-mounted files**; the session-signing private key is **never delivered at all** — it lives in an OCI KMS HSM; and since plan 48 every encryption and MAC key arrives only as **KMS ciphertext** in the compose env, unwrapped once at boot ([§ Encryption keys in OCI KMS](#encryption-keys-in-oci-kms-plan-48)). The credentials **users** hand the platform (an MCP server's token, OAuth tokens; later their model-provider keys) are a different kind of secret: they live in `chat_db`, each envelope-encrypted under its own KMS data key ([§ The per-user secrets store](#the-per-user-secrets-store-plan-46)). This document is the authoritative inventory of every secret across `docker-compose-denis.yaml` and the Dennis composes of the sibling projects ([monitoring](https://github.com/konstantinosmpouros/monitoring), [sandbox](https://github.com/konstantinosmpouros/sandbox)) — what it is, which services consume it, and what breaks without it. It does **not** contain any secret values; those live only in Portainer's Secrets tab, OCI, Microsoft Entra, GitHub environment secrets, or the operator's offline notes.
 
 ---
 
@@ -11,27 +11,28 @@ flowchart LR
     Portainer["Portainer<br/>Secrets tab"] -->|"Swarm secret<br/>(magenticx_*)"| Tmpfs["/run/secrets/<alias><br/>(tmpfs, ro)"]
     Tmpfs -->|"<NAME>_FILE env<br/>→ _resolve_file_backed_secret()"| Py["dialogue_bridge<br/>agents<br/>rag_service"]
     Tmpfs -->|"load-secrets-and-exec.sh<br/>(file → env var)"| Nginx["agentic_ui (nginx)"]
-    File["/opt/mcp_gateway/secrets/<br/>mcp_secret.env (bind mount)"] --> Gw["mcp_gateway<br/>(sibling repo)"]
     SbFile["/opt/sandbox/secrets/<br/>(bind mount)"] --> Sb["sandbox_runner<br/>(sibling repo)"]
     KMS["OCI KMS<br/>(HSM signing key)"] -->|"Sign(digest)<br/>API key scoped to Dennis"| Py
     Compose["compose env<br/>&lt;NAME&gt;_WRAPPED<br/>(KMS ciphertext)"] -->|"Decrypt once at boot"| KMSEnc["OCI KMS<br/>(HSM AES keys)"]
     KMSEnc -->|"plaintext key, in memory only<br/>API key scoped to Dennis"| Py
+    Rows[("chat_db user_secrets<br/>wrapped DEK + ciphertext")] -->|"per call: Decrypt(DEK)<br/>DenisUserSecretsKey"| KMSEnc
 ```
 
 ---
 
 ## How a secret reaches a service
 
-There are five delivery paths; a single service may use more than one.
+These are the delivery paths; a single service may use more than one.
 
 | Mechanism | Used by | How it works |
 | --- | --- | --- |
 | **Swarm secret → `*_FILE` env** | the three Python services | The compose `secrets:` list mounts `/run/secrets/<alias>`. A `<NAME>_FILE` env var points at that path; `_resolve_file_backed_secret()` in each `core/settings.py` reads the file, strips it, and feeds the value into a Pydantic `SecretStr`. If `*_FILE` is unset it falls back to the plain env var (this is what local `.env` dev uses). |
 | **Swarm secret → env via shim** | `agentic_ui` (nginx) | nginx's `envsubst` can only read env vars, not files. `load-secrets-and-exec.sh` reads `/run/secrets/trusted_proxy_secret` into `$TRUSTED_PROXY_SECRET`, then exec's the TLS entrypoint. The UI gets no other secret. |
 | **Swarm secret → file path in config** | `chat_postgres`, `redis`, `grafana`, `alertmanager` | The service's own config consumes the file directly: Postgres `POSTGRES_PASSWORD_FILE`, Redis `$(cat /run/secrets/redis_password)` in its command, Grafana `GF_SECURITY_ADMIN_USER__FILE` / `GF_SECURITY_ADMIN_PASSWORD__FILE`, Alertmanager `password_file:` in `alertmanager.yml`. |
-| **Bind-mounted file** | `mcp_gateway`, `sandbox_runner` | Both are plain `docker compose` (not Swarm), so they can't use Swarm secrets. The gateway's upstream MCP-server API keys live in `mcp_secret.env`, passed via `--secrets`; the runner reads copies of two magenticx secrets from `/opt/sandbox/secrets/`. |
+| **Bind-mounted file** | `sandbox_runner` | Plain `docker compose` (not Swarm), so it can't use Swarm secrets; the runner reads copies of two magenticx secrets from `/opt/sandbox/secrets/`. |
 | **Key held in an HSM (never delivered)** | `dialogue_bridge` | The session-JWT signing key lives in OCI KMS and is **never delivered to any service**. The bridge holds only an API key (Swarm secret) permitted to request signatures over a digest, from Dennis only. |
 | **KMS-wrapped key in the compose env** | the three Python services | `<NAME>_WRAPPED` holds KMS ciphertext (not a secret). `core/security/kms.py` decrypts it once at boot with the service's own OCI API key (a Swarm secret) and keeps the plaintext in process memory. Parked refresh tokens go further: one KMS data key per token, no key in the bridge at all. See [§ Encryption keys in OCI KMS](#encryption-keys-in-oci-kms-plan-48). |
+| **Per-user secret in `chat_db`** (plan 46) | `dialogue_bridge` (then, per run, `agents`) | A value a **user** saved: envelope-encrypted under its own KMS data key in `user_secrets`, opened by the bridge for one outgoing call, and passed to `agents` only inside one run's request body. See [§ The per-user secrets store](#the-per-user-secrets-store-plan-46). |
 
 The in-container **alias** (e.g. `openai_api_key`) is intentionally fixed so application code never changes when the external Swarm name is bumped during rotation.
 
@@ -39,7 +40,7 @@ The in-container **alias** (e.g. `openai_api_key`) is intentionally fixed so app
 
 ## Core stack secrets — `docker-compose-denis.yaml`
 
-Eleven Swarm secrets, declared at the bottom of the compose with `external: true` and a `magenticx_`-prefixed `name:` (the two Langfuse keys keep their sibling's names). The alias column is both the `secrets:` entry name and the `/run/secrets/<alias>` path. None of them is an encryption key: since plan 48 those arrive only as KMS ciphertext ([§ Encryption keys in OCI KMS](#encryption-keys-in-oci-kms-plan-48)).
+Twelve Swarm secrets, declared at the bottom of the compose with `external: true` and a `magenticx_`-prefixed `name:` (the two Langfuse keys keep their sibling's names). The alias column is both the `secrets:` entry name and the `/run/secrets/<alias>` path. None of them is an encryption key: since plan 48 those arrive only as KMS ciphertext ([§ Encryption keys in OCI KMS](#encryption-keys-in-oci-kms-plan-48)).
 
 | External Swarm name | Alias / path | Resolved via | Consumed by | Purpose / functionality |
 | --- | --- | --- | --- | --- |
@@ -54,6 +55,9 @@ Eleven Swarm secrets, declared at the bottom of the compose with `external: true
 | `magenticx_agents_oci_key` | `agents_oci_key` | `OCI_API_PRIVATE_KEY_FILE` | `agents` | API private key of OCI principal `DenisAgentsKeyUser` (plan 48): **Decrypt only**, with `DenisAgentRuntimeKey` and `DenisLogRedactionKey`, only from Dennis. Unwraps the agents' keys at boot; without it `agents` cannot start once a `*_WRAPPED` value is set. |
 | `magenticx_rag_oci_key` | `rag_oci_key` | `OCI_API_PRIVATE_KEY_FILE` | `rag_service` | API private key of OCI principal `DenisRagKeyUser` (plan 48): **Decrypt only**, with `DenisLogRedactionKey`, only from Dennis. Unwraps the log-redaction key at boot. |
 | `magenticx_entra_client_secret` | `entra_client_secret` | `ENTRA_CLIENT_SECRET_FILE` | `dialogue_bridge` | Microsoft Entra app-registration **client secret** for the OIDC relying-party (auth-code + PKCE) sign-in — **the only way into the platform**. The bridge refuses to start without it. **Expires on a calendar date: record it below and rotate before it lapses**, or nobody can sign in. |
+| `magenticx_tavily_api_key` (plan 46) | `tavily_api_key` | `TAVILY_API_KEY_FILE` | `agents` only | The platform's Tavily key for the built-in Tavily server (`TAVILY_MCP_URL`, Tavily's official remote MCP server). Sent as `Authorization: Bearer` on that one session, **never in a URL**; the bridge never holds it (Tavily appears in a run's bundle by id only). Without it the runs simply have no Tavily tools. Must exist **before** the release that references it, or the stack deploy fails. Rotate with a new key at Tavily, a versioned Swarm name, and a release. Locally: `TAVILY_API_KEY` in `magenticx/.env`. |
+
+**Optional, not in the compose today: `MCP_OAUTH_CLIENTS_FILE`** (bridge). The pre-registered OAuth clients for MCP vendors that offer neither a Client ID Metadata Document nor Dynamic Client Registration (Slack, Google; GitHub's OAuth path too): a JSON object `{"<catalogue_id>": {"client_id": "…", "client_secret": "…"}}`, read by `McpSettings.oauth_clients` (`MCP_OAUTH_CLIENTS` or its `_FILE`; anything but a JSON object refuses the boot). When the owner registers such an app, the file becomes a Swarm secret mounted in `dialogue_bridge` only. Empty today: those vendors are not in the catalogue, and GitHub connects with a token.
 
 > `dialogue_bridge`, `agents`, and `rag_service` **refuse to start** without `internal_service_secret`; the bridge also requires `trusted_proxy_secret` and refuses to start if the two are equal. Outside `development`/`test`, the bridge additionally requires a session HMAC key (on Dennis `SESSION_TOKEN_SECRET_WRAPPED`). In **every** environment it requires the Entra config (`entra_client_secret` + tenant/client ids) and the session-signing config (`oci_signer_key` + the KMS settings, or the local-dev file key). Any service with a `<NAME>_WRAPPED` value set **refuses to start** if it cannot unwrap it (no OCI config, KMS refused, or still unreachable after the retries) — it never falls back to the plaintext file in that case.
 
@@ -102,7 +106,7 @@ All in vault `MpourosVault` (root compartment), AES-256, protection mode **HSM**
 | `DenisAgentRuntimeKey` | agent_runtime AES key, async launch key | `agents` (`KEY_DECRYPT`) |
 | `DenisBridgeKey` | session HMAC key, parked-token data keys | `dialogue_bridge` (`KEY_ENCRYPT` + `KEY_DECRYPT`) |
 | `DenisLogRedactionKey` | the shared log-redaction key | `dialogue_bridge`, `agents`, `rag_service` (`KEY_DECRYPT`) |
-| `DenisUserSecretsKey` | user-secret data keys | reserved for plan 46 (`secrets_service`); no principal yet |
+| `DenisUserSecretsKey` | one data key per stored user secret (plan 46, [§ The per-user secrets store](#the-per-user-secrets-store-plan-46)) | `dialogue_bridge` (`KEY_ENCRYPT` + `KEY_DECRYPT`) |
 
 ### Principals and policies
 
@@ -110,7 +114,7 @@ OCI IAM users with **API keys only** (no console password, auth tokens or other 
 
 | Principal | Group | Service | API key (Swarm secret) | Policy |
 | --- | --- | --- | --- | --- |
-| `DenisTokenSigner` (plan 29) | `DenisTokenSigners` | `dialogue_bridge` | `magenticx_oci_signer_key` | `DenisTokenSignerPolicy` (`KEY_SIGN` on `DenisSessionSigningKey`) + `DenisBridgeKeysPolicy` (3 statements: `KEY_ENCRYPT` and `KEY_DECRYPT` on `DenisBridgeKey`, `KEY_DECRYPT` on `DenisLogRedactionKey`) |
+| `DenisTokenSigner` (plan 29) | `DenisTokenSigners` | `dialogue_bridge` | `magenticx_oci_signer_key` | `DenisTokenSignerPolicy` (`KEY_SIGN` on `DenisSessionSigningKey`) + `DenisBridgeKeysPolicy` (3 statements: `KEY_ENCRYPT` and `KEY_DECRYPT` on `DenisBridgeKey`, `KEY_DECRYPT` on `DenisLogRedactionKey`) + plan 46's 2 statements: `KEY_ENCRYPT` and `KEY_DECRYPT` on `DenisUserSecretsKey` ([§ The per-user secrets store](#the-per-user-secrets-store-plan-46)) |
 | `DenisAgentsKeyUser` | `DenisAgentsKeyUsers` | `agents` | `magenticx_agents_oci_key` | `DenisAgentsKeysPolicy` (2 statements: `KEY_DECRYPT` on `DenisAgentRuntimeKey` and on `DenisLogRedactionKey`) |
 | `DenisRagKeyUser` | `DenisRagKeyUsers` | `rag_service` | `magenticx_rag_oci_key` | `DenisRagKeysPolicy` (1 statement: `KEY_DECRYPT` on `DenisLogRedactionKey`) |
 
@@ -121,6 +125,136 @@ OCI IAM users with **API keys only** (no console password, auth tokens or other 
 | **A KMS master key** (new key version) | OCI console → `MpourosVault` → the key → **Rotate key**. Old ciphertexts keep decrypting (KMS knows which version wrapped them); re-wrap a value under the new version only if you plan to disable the old one. Costs one of the 20 free HSM versions. |
 | **A wrapped key itself** (fresh value) | Session HMAC, log redaction and async launch only — never the agent_runtime AES key (its value must stay; re-encrypting every checkpoint is a separate job). In OCI Cloud Shell: `oci kms crypto generate-data-encryption-key --endpoint <crypto endpoint> --key-id <key OCID> --include-plaintext-key false --key-shape '{"algorithm":"AES","length":32}' --associated-data '{"app":"magenticx","purpose":"<purpose>","v":"1"}'`. It returns **only the ciphertext**, so nobody sees the key. Put it in `<NAME>_WRAPPED` in the compose and release. Effects: preview/export links in flight stop verifying (session HMAC), log hashes reset (log redaction: update all three services in one release), in-flight async tasks fail their launch token (async launch). |
 | **A principal's API key** | Per principal: add a second API key to the OCI user, create the new Swarm secret under a versioned name (`magenticx_<service>_oci_key_<date>`), point the compose's `secrets:` entry at it and update that service's `OCI_API_KEY_FINGERPRINT`, release, then delete the old API key in OCI and the old Swarm secret. Same procedure as `magenticx_oci_signer_key` (below). |
+| **`DenisUserSecretsKey`** | Its own runbook, because every row records the version label: [§ Rotating `DenisUserSecretsKey`](#rotating-denisusersecretskey). |
+
+---
+
+## The per-user secrets store (plan 46)
+
+Users hand the platform credentials: an MCP server's authorization token or custom-header key, the OAuth access and refresh tokens of a vendor server, the client secret a Dynamic Client Registration returned, and (plan 47) their own model-provider keys. These are not service secrets: there is one per (user, purpose), they are created at runtime, and they must survive in the database. `engine/account/user_secrets.py` is the **one** module that encrypts, decrypts or even selects them, and the only caller of `DenisUserSecretsKey`; `tests/dialogue_bridge/core/test_user_secrets_boundary.py` fails if any other module names the ciphertext columns or the key id. It is the parked-token pattern above (a KMS data key per item) applied to `chat_db`. The MCP flow that uses it: [mcp-servers.md](../flows/mcp-servers.md).
+
+```mermaid
+sequenceDiagram
+    participant C as Caller (MCP registry, OAuth, run bundle)
+    participant S as user_secrets.py
+    participant R as Redis
+    participant K as OCI KMS (DenisUserSecretsKey)
+    participant D as chat_db user_secrets
+
+    Note over C,D: seal (put): every save, a replace too
+    C->>S: put(user, purpose, value)
+    S->>K: GenerateDataEncryptionKey (AAD purpose user_secret_dek)
+    K-->>S: DEK (32 bytes) + wrapped DEK
+    S->>S: AES-256-GCM(DEK, value, AAD v1|user|secret_id|purpose), drop DEK
+    S->>D: wrapped_dek, kms_key_version label, nonce‖ciphertext, hint
+    Note over C,D: open (read_for_call): one outgoing call
+    C->>S: read_for_call(user, purpose, reason)
+    S->>D: select wrapped_dek, value_ciphertext
+    S->>R: count the open (per purpose, per user, global)
+    S->>K: Decrypt(wrapped DEK)
+    K-->>S: DEK
+    S-->>C: plaintext, for this call only
+    S-)D: background: user_secret_usage +1, last_used_at
+```
+
+### The envelope
+
+| What | Value |
+| --- | --- |
+| Data key | A fresh 32-byte DEK from KMS `GenerateDataEncryptionKey` on `DenisUserSecretsKey` for **every** save (a replace too), so an old and a new ciphertext never share a key. The plaintext DEK is dropped after sealing. |
+| Cipher | AES-256-GCM, a random 12-byte nonce per seal. `value_ciphertext` = `nonce(12) ‖ ciphertext+tag`. Values up to 16 KB (UTF-8). |
+| Local AAD | The length-prefixed tuple (`v1`, user_id, secret_id, purpose), each part with a 4-byte big-endian length. A ciphertext copied to another user, row or purpose — or a wrapped DEK moved to another row — fails to open. The row id is settled before sealing (a racing insert is re-sealed for the winner's id). |
+| KMS AAD | `{"app":"magenticx","purpose":"user_secret_dek","v":"1"}` only: **no user or row id ever reaches OCI** (the plan 48 rule). A wrapped DEK cannot be unwrapped for another purpose (a parked token's, say). |
+| Purpose | `<scope>:<owner>:<name>`, at most 160 characters, scope `mcp_server` or `llm_provider` (the database CHECK `ck_user_secrets_purpose_scope`; the module also pins the whole shape). MCP uses `mcp_server:<server_id>:var:<VARIABLE>`, `…:oauth_access_token`, `…:oauth_refresh_token`, `…:oauth_client_id`, `…:oauth_client_secret`. |
+| Hint | The last 4 characters, kept only for values of 12 characters or more (so a hint never gives away a large share of a short value); never for OAuth tokens. |
+| Issuer / expiry | OAuth tokens record their authorization server's `issuer` and the access token's `expires_at`. |
+| Usage | Every open adds one to `user_secret_usage (secret_id, day)` and moves `last_used_at` at most once a minute, in a background task (best effort: a database hiccup costs one count, never the call). Counts are pruned after 90 days (`USER_SECRETS_USAGE_RETENTION_DAYS`). |
+| Callers commit | `put`, `remove`, `remove_prefix` and `purge_user` write inside the caller's transaction, so a server and its keys are saved or rolled back together. |
+
+Schema: [database-schema.md § user_secrets](database-schema.md#user_secrets). Plaintext lives only in memory, for the one outgoing call: from `user_secrets.py` into the bridge's own call (test connection, OAuth token, refresh and revocation calls) or into one run's MCP access bundle, sent to `agents` inside that run's request body (mTLS) and used there in one header of one session. **Never** in Redis, the run config, LangGraph `configurable` / `context` (checkpointed), the trial-draft stash, a task row, the sandbox, a tool argument, a log, a trace or an API response.
+
+### The KMS key, its version label, and the policy
+
+`USER_SECRETS_KMS_KEY_ID` names the key (`DenisUserSecretsKey`'s OCID on Dennis; `dev` locally, the `file` backend on `KMS_DEV_KEY`). OCI's `GenerateDataEncryptionKey` does not report which key version wrapped the DEK, and its ciphertext is opaque, so every row stores the operator's label `USER_SECRETS_KMS_KEY_VERSION` (on Dennis the key's current **version OCID**; `1` locally). Decrypt needs only the key id: OCI finds the version inside its own ciphertext, so rows on an older, still-enabled version keep opening throughout a rotation.
+
+The bridge's principal `DenisTokenSigner` (group `DenisTokenSigners`) uses the key through two statements in the house style of [§ Principals and policies](#principals-and-policies) (one key, one permission, `DenisEgress`), added by the owner **before** the release that ships the store — in `DenisBridgeKeysPolicy` or a policy of its own:
+
+```text
+Allow group DenisTokenSigners to use keys in tenancy where all {target.key.id = '<DenisUserSecretsKey OCID>', request.permission = 'KEY_ENCRYPT', request.networkSource.name = 'DenisEgress'}
+Allow group DenisTokenSigners to use keys in tenancy where all {target.key.id = '<DenisUserSecretsKey OCID>', request.permission = 'KEY_DECRYPT', request.networkSource.name = 'DenisEgress'}
+```
+
+`KEY_ENCRYPT` covers `GenerateDataEncryptionKey` and the re-wrap's `Encrypt`; `KEY_DECRYPT` covers every open and the re-wrap's `Decrypt`. Without the statements the bridge still boots and signs people in; every secret write and open answers 503 `secrets_unavailable`. Disabling the key or a statement is the kill switch. `agents` and `rag_service` have no permission on this key and no access to the table.
+
+### Fail closed
+
+Each of these raises `SecretsUnavailableError` (HTTP 503 `{"code":"secrets_unavailable"}`); a value is never served from anywhere but a live unwrap:
+
+| Case | Note |
+| --- | --- |
+| `USER_SECRETS_KMS_KEY_ID` empty | The bridge still boots (sign-in unaffected); the store is unusable. |
+| No KMS provider configured | `kms.get_key_provider()` failed. |
+| The dev `file` provider outside development | Refused **at use**, not at boot (refusing at boot would stop sign-in too), unless `APP_ENV` is `development` or `test`; logged `user_secrets_file_backend_refused`. |
+| KMS unreachable or refusing | `user_secrets_kms_failed` / `user_secrets_kms_refused` (the KMS message never reaches the caller or the log, only its type). |
+| A value that does not authenticate | Tampered, moved between rows, or its wrapped key refused: `SecretIntegrityError`, answered like an outage (replacing the value fixes it); logged `user_secret_open_refused` with `reason=integrity`. |
+| Redis unreachable for the open limits | `user_secrets_limits_unavailable`: no open without a count. Runs cannot stream without Redis anyway. |
+
+Other errors: 429 `secrets_rate_limited` (past an open limit), 422 `invalid_secret` (an empty, oversized or malformed value or purpose). Every error body is `{"detail": {"code", "message"}}` with a fixed message, never the cause.
+
+### Open limits and the anomaly alarm
+
+Fixed one-minute windows in Redis (`secrets:open:*`, keys hashed so Redis holds no raw purpose), counted **before** KMS is asked:
+
+| Limit | Default | Setting |
+| --- | --- | --- |
+| Per (user, purpose) | 60 / min | `USER_SECRETS_OPEN_LIMIT_PER_PURPOSE` |
+| Per user | 300 / min | `USER_SECRETS_OPEN_LIMIT_PER_USER` |
+| Global | 1,000 / min | `USER_SECRETS_OPEN_LIMIT_GLOBAL` |
+| Distinct users opening in one minute | > 20 → `secrets_open_anomaly` | `USER_SECRETS_ANOMALY_DISTINCT_USERS` |
+
+A tripped limit logs `user_secret_open_refused` (`reason=rate_limited`) and `secrets_open_anomaly` (once per kind per minute). These catch bugs and abuse through the app's own paths; a compromised bridge process could bypass them (the residual below).
+
+### Write-only, behind a fresh sign-in
+
+No route returns a value, a wrapped key or a ciphertext. Adding, replacing or clearing a secret, removing a server that holds one, starting an OAuth connection — and seeing a secret's hint, dates and use counts — need a **fresh Microsoft sign-in** in the last 10 minutes (`403 {"code":"step_up_required"}` otherwise). The window is a Redis marker on the session that signed in again, never a cookie flag or a token claim: [authentication-and-session.md § Fresh sign-in for secrets](../flows/authentication-and-session.md#fresh-sign-in-for-secrets-step-up). A stolen session cookie or an XSS script can use the app as the user, but cannot read secrets or change them silently.
+
+### Audit events
+
+Structured logs with keyed hashes of the user and secret ids and the purpose's **scope** only — never a value, a hint, a DEK, the purpose's owner or name:
+
+| Event | When |
+| --- | --- |
+| `user_secret_created` / `user_secret_replaced` | A save (new row / existing row) |
+| `user_secret_deleted` | One secret, or every secret under a prefix (`count`) |
+| `user_secret_validated` | A value opened with reason `validate` (an OAuth code exchange) |
+| `user_secret_open_refused` | Rate limit (`reason=rate_limited`) or integrity (`reason=integrity`) |
+| `secrets_open_anomaly` | A limit tripped, or too many distinct users in a minute |
+| `user_secrets_purged` | The account purge removed every secret (`count`) |
+| `user_secrets_rewrap_started` / `user_secrets_rewrap_progress` | A re-wrap pass, per batch and at the end (`remaining`) |
+| `user_secret_rewrap_refused` | KMS refused one row's wrapped key during a re-wrap (the row is left as it was) |
+| `user_secret_usage_pruned` / `user_secret_usage_not_recorded` | Retention; a use count that could not be written |
+
+Every open names a reason (`mcp_session`, `side_call`, `validate`, `oauth_refresh`, `revoke`, `test`). OCI Audit records every `GenerateDataEncryptionKey`, `Decrypt` and `Encrypt` on the key.
+
+### Rotating `DenisUserSecretsKey`
+
+The maintenance loop (`run_user_secrets_maintenance`, bridge lifespan) runs at boot and then daily: it prunes old use counts and, only when one indexed `EXISTS` finds a row whose `kms_key_version` differs from the current label, re-wraps. The re-wrap unwraps and re-wraps each DEK through KMS (two calls, the value is never opened), with no transaction open, then writes each batch of 500 (`USER_SECRETS_REWRAP_BATCH`) in one transaction as a compare-and-set on the old wrapped key: a row saved again meanwhile is already current and is skipped. A crash mid-batch leaves the batch on the old label, and the next pass does it again. A pass that leaves rows behind is retried after 5 minutes.
+
+| Step | Action |
+| --- | --- |
+| 1 | OCI console → `MpourosVault` → `DenisUserSecretsKey` → **Rotate key**. Note the new key version's OCID. (Costs one of the 20 free HSM versions.) |
+| 2 | Set `USER_SECRETS_KMS_KEY_VERSION` in `docker-compose-denis.yaml` to the new version OCID and release. **Rotate first, relabel second**: the other order labels rows as re-wrapped under a version that does not exist yet. |
+| 3 | Watch the bridge logs for `user_secrets_rewrap_progress … done=true remaining=0`. Every value keeps opening throughout (the old version is still enabled). |
+| 4 | Only then disable the old key version in OCI. Old database backups, whose wrapped DEKs name that version, become unreadable — which is the point. |
+
+### Honest residuals
+
+- **Code execution in the bridge, or root on Dennis**, can use the bridge's KMS permission to open secrets while it holds the machine, and can bypass the in-process open limits — as it could sign a session as any user. Every unwrap is in OCI Audit, disabling the key or a policy statement stops it, and there is no offline decryption: the master key never leaves the HSM.
+- **`agents` holds plaintext credentials of the runs in flight** in its process (the bundle), and the Tavily platform key. It has no KMS permission on `DenisUserSecretsKey` and no access to `user_secrets`, so past runs and other users' secrets are out of its reach.
+- **Backups keep wrapped DEKs.** Deleting a row does not erase old backups, and those DEKs still open while their key version is enabled. Disabling old versions after a rotation makes old backups unreadable.
+- **Redaction covers log fields, not free text.** Every service's `core/logging/redaction.py` (bridge, agents, rag_service) masks fields by name — any name containing `api_key`, `api-key` or `apikey` (so `tavilyApiKey`, `x-api-key`), the existing token/authorization rules, and exactly `x-provider-credentials`, `custom_header_value`, `variables` — and masks credential-shaped values inside logged strings (`sk-ant-…`, `sk-…`, `AIza…`, `gh[pousr]_…`, `github_pat_…`, `xox[abprs]-…`, `tvly-…`, `Bearer …`). A log **message** or exception text is not scrubbed, so code never formats a value into one ([observability.md](../development/observability.md)).
+
+Export and deletion: "Export my data" writes `account/secrets.ndjson` (id, purpose, hint, issuer, expiry, dates, daily use counts — never a value, wrapped key or ciphertext; [data-export.md](../flows/data-export.md)). Account deletion's `user_secrets` step, right after `sessions`, first revokes the user's MCP OAuth tokens at their providers (best effort) and then deletes every row — deleting a row deletes its wrapped DEK, so the value is unrecoverable from live data at once ([account-deletion.md](../flows/account-deletion.md)).
 
 ---
 
@@ -136,15 +270,11 @@ Three Swarm secrets, created once by hand for the sibling project's Swarm stack 
 
 ---
 
-## MCP gateway secret — `docker-compose-denis.yaml` in the mcp_gateway repo
+## The `mcp_gateway` egress proxy holds no secret
 
-The MCP gateway (sibling project, [mcp_gateway](https://github.com/konstantinosmpouros/mcp_gateway)) runs as **plain `docker compose`** (the dind variant can't run under Swarm), so it cannot consume Swarm secrets. Its upstream API keys are a bind-mounted file.
+`mcp_gateway` (plan 46) is a service of the core stack: Stripe Smokescreen, an HTTP CONNECT proxy. It has no secrets, no volumes and no environment, and it sees only TLS tunnels (the TLS goes end to end from `agents` or the bridge to the MCP server), so it never sees a credential. Details: [mcp-servers.md § Phase 6](../flows/mcp-servers.md#phase-6--the-egress-proxy-mcp_gateway).
 
-| Source file (on VM) | Mount → flag | Consumed by | Purpose / functionality |
-| --- | --- | --- | --- |
-| `/opt/mcp_gateway/secrets/mcp_secret.env` | `→ /app/mcp_secret` (`--secrets`) | `mcp_gateway` | API keys for the upstream MCP servers the gateway spawns (e.g. the **Tavily** API key for web search; `arxiv-mcp-server` needs none). The gateway injects these into the per-server containers it launches. |
-
-> Treat `mcp_secret.env` like any other secret: root-owned, `chmod 600`, created by hand outside the CD checkout in `/opt/mcp_gateway/repo`, never committed. It is not managed by Swarm, so it won't appear in Portainer's Secrets tab.
+**History — the Docker MCP Gateway sibling (retired with plan 46).** The old `../mcp_gateway` project (dind, plain `docker compose`, its own CD over Tailscale) read the upstream MCP servers' keys from a bind-mounted `/opt/mcp_gateway/secrets/mcp_secret.env` (`--secrets`), the Tavily key among them. Tavily's key is now the Swarm secret `magenticx_tavily_api_key` (agents only). After the plan 46 release is live the owner removes `/opt/mcp_gateway/` (that file included), the sibling's deploy key and its production environment ([deployment.md](deployment.md)).
 
 ## Sandbox runner secrets — `docker-compose-denis.yaml` in the sandbox repo
 
@@ -166,9 +296,9 @@ The sandbox runner (sibling project, plain `docker compose`) reads two bind-moun
 | **OCI KMS signing key** | Key `DenisSessionSigningKey` in vault `MpourosVault` (a default/virtual vault — free tier), protection mode HSM | The RSA-2048 private key that signs every session JWT. **Never exported, never in any container.** Its public key per version is exported to `/opt/magenticx/dialogue_bridge/signing_keys/<kid>.pem` (public, not secret; version 1 of the key is `kid 100`). Rotate by adding a key version — see [authentication-and-session.md § Phase 3](../flows/authentication-and-session.md#phase-3--token-minting-kms-signed-jwts). |
 | **The signing principal** | OCI IAM user `DenisTokenSigner` in group `DenisTokenSigners` (Default domain) | Capabilities: **API keys only** — no console password, auth tokens, SMTP, DB or secret keys. One API key, fingerprint `e1:52:33:d4:7c:83:bb:ac:45:1f:ad:29:ee:b8:93:8f` (created 2026-09-26); its private half is `magenticx_oci_signer_key`. |
 | **The signing key's IAM policy** | OCI IAM policy `DenisTokenSignerPolicy` + network source `DenisEgress` | `use keys` on the one key, for the one group, with `request.permission = 'KEY_SIGN'` and `request.networkSource.name = 'DenisEgress'` — the network source holds only Denis's reserved public IP (`DenisPublicIP`). Not a value, but security-critical: a policy that drops the network-source condition makes a leaked `magenticx_oci_signer_key` usable from anywhere. Proven 2026-09-26: a Sign call with the real key from outside Denis is refused (`404 NotAuthorizedOrNotFound`). **Denis's egress IP must stay `DenisPublicIP`** — a rebuilt VM with a new IP cannot sign, so nobody can log in, and (plan 48) `dialogue_bridge`, `agents` and `rag_service` cannot unwrap their keys, so they cannot boot. |
-| **Encryption master keys** (plan 48) | Keys `DenisAgentRuntimeKey`, `DenisBridgeKey`, `DenisLogRedactionKey`, `DenisUserSecretsKey` in `MpourosVault` (root compartment), AES-256, HSM | Wrap every encryption and MAC key of the stack; never exported. `DenisUserSecretsKey` is reserved for plan 46. See [§ Encryption keys in OCI KMS](#encryption-keys-in-oci-kms-plan-48). |
+| **Encryption master keys** (plan 48) | Keys `DenisAgentRuntimeKey`, `DenisBridgeKey`, `DenisLogRedactionKey`, `DenisUserSecretsKey` in `MpourosVault` (root compartment), AES-256, HSM | Wrap every encryption and MAC key of the stack; never exported. `DenisUserSecretsKey` generates and wraps one data key per stored user secret (plan 46). See [§ Encryption keys in OCI KMS](#encryption-keys-in-oci-kms-plan-48) and [§ The per-user secrets store](#the-per-user-secrets-store-plan-46). |
 | **The encryption-key principals** (plan 48) | OCI IAM users `DenisAgentsKeyUser` (group `DenisAgentsKeyUsers`) and `DenisRagKeyUser` (group `DenisRagKeyUsers`); the bridge reuses `DenisTokenSigner` | API keys only. `DenisAgentsKeyUser`: fingerprint `8e:6d:98:33:48:83:df:18:d8:f3:65:d7:61:d5:57:a6`, private half `magenticx_agents_oci_key`. `DenisRagKeyUser`: fingerprint `24:2a:64:61:52:2f:2c:9a:90:37:be:1f:83:d0:7b:cf`, private half `magenticx_rag_oci_key` — this key was exposed in an assistant session on 2026-12-01 and kept by the owner's choice (it can only Decrypt the log-redaction key, only from Dennis); **replace it at the next rotation**. |
-| **The encryption-key policies** (plan 48) | OCI IAM policies `DenisBridgeKeysPolicy`, `DenisAgentsKeysPolicy`, `DenisRagKeysPolicy`, all on network source `DenisEgress` | One key OCID, one permission and `DenisEgress` per statement (table in [§ Principals and policies](#principals-and-policies)). The one-time wrap (2026-12-01) used a temporary statement giving `DenisAgentsKeyUsers` `KEY_ENCRYPT` on `DenisAgentRuntimeKey`, deleted right after. |
+| **The encryption-key policies** (plan 48) | OCI IAM policies `DenisBridgeKeysPolicy`, `DenisAgentsKeysPolicy`, `DenisRagKeysPolicy`, all on network source `DenisEgress` | One key OCID, one permission and `DenisEgress` per statement (table in [§ Principals and policies](#principals-and-policies)). The one-time wrap (2026-12-01) used a temporary statement giving `DenisAgentsKeyUsers` `KEY_ENCRYPT` on `DenisAgentRuntimeKey`, deleted right after. Plan 46 adds two statements for `DenisTokenSigners` on `DenisUserSecretsKey` (`KEY_ENCRYPT`, `KEY_DECRYPT`; text in [§ The KMS key, its version label, and the policy](#the-kms-key-its-version-label-and-the-policy)). |
 | **Entra app registration** | Microsoft Entra ID | Tenant, client id, redirect URIs (production + `http://localhost:8050/...` for local dev), and the client secret surfaced as `magenticx_entra_client_secret`. The allowed security group (`ENTRA_ALLOWED_GROUP_IDS`) decides who may sign in at all. |
 
 ### Expiry dates — calendar these
@@ -199,7 +329,7 @@ The CD pipeline ([deployment.md](deployment.md)) needs two credentials, plus a t
 | **GHCR pull token** | Portainer → Registries → `ghcr` (password field) | Classic GitHub token with **only** `read:packages`, so Swarm can pull the private images. Cannot push, cannot read code. **Expires — record the date above.** |
 | **Repository read token** (only if still saved) | Portainer → the `magenticx` stack's Git authentication (saved credential `mAgenticX read`) | Fine-grained GitHub token for **only** the `mAgenticX` repository, **Contents: Read-only**. It was needed while the repository was private; the repository is public now, so Portainer can pull `main` without it. Cannot write, cannot see other repositories. **Expires — record the date above, or remove it.** |
 
-The sibling projects keep their own deploy credentials in their own repositories' `production` environments: monitoring its Portainer webhook, and mcp_gateway / sandbox a Tailscale OAuth client and a forced-command SSH key that can only run that project's deploy script on Dennis.
+The sibling projects keep their own deploy credentials in their own repositories' `production` environments: monitoring its Portainer webhook, and sandbox a Tailscale OAuth client and a forced-command SSH key that can only run that project's deploy script on Dennis. (The retired mcp_gateway sibling had the same pair; its deployer key entry and production environment go with its retirement.)
 
 ---
 
@@ -227,7 +357,10 @@ Rotation of a key/cert is a file copy + `chown 1000:1000` + container restart �
 - **`DenisPublicIP` now gates boot, not only login.** Every KMS policy is limited to network source `DenisEgress`. A rebuilt VM that egresses from a new IP cannot unwrap, so `dialogue_bridge`, `agents` and `rag_service` exit at boot (and nobody can log in). Re-attach `DenisPublicIP`; never widen `DenisEgress` or drop the condition.
 - **KMS is a boot dependency of the three Python services.** A KMS outage at boot costs about 60 s of retries, then the task exits and Swarm restarts it (in a rolling update the old task keeps serving). Running containers are unaffected; only parking or switching an account needs KMS at runtime.
 - **Wrapped values are public, on purpose.** The compose (and so the public repository) holds the `*_WRAPPED` ciphertexts. They are useless without a principal's API key **and** Dennis's IP. Never put a plaintext key there, and never copy a ciphertext to another env name: the AAD purpose makes it fail to unwrap.
-- **Blast radius, highest first:** `magenticx_postgres_password` (all chat + agent state), the OCI principals' API keys and the KMS IAM policies (`magenticx_oci_signer_key` signs every session JWT and opens parked tokens; `magenticx_agents_oci_key` opens checkpoints, files and sources — all only from Dennis, as long as every statement keeps its `DenisEgress` condition), `magenticx_openai_api_key` (cost + data egress), `magenticx_internal_service_secret` (internal trust boundary). Rotate these first on any suspected exposure.
+- **Blast radius, highest first:** `magenticx_postgres_password` (all chat + agent state), the OCI principals' API keys and the KMS IAM policies (`magenticx_oci_signer_key` signs every session JWT, opens parked tokens and, since plan 46, every user's stored MCP credentials; `magenticx_agents_oci_key` opens checkpoints, files and sources — all only from Dennis, as long as every statement keeps its `DenisEgress` condition), `magenticx_openai_api_key` (cost + data egress), `magenticx_internal_service_secret` (internal trust boundary; it is also what lets `agents` ask the bridge for a live background run's MCP credentials), `magenticx_tavily_api_key` (cost). Rotate these first on any suspected exposure.
+- **A database dump holds no usable user secret.** `user_secrets` keeps only wrapped DEKs and ciphertext; opening one needs the bridge's API key, Dennis's IP and an enabled key version. A leaked `magenticx_oci_signer_key` alone is refused off Dennis.
+- **`USER_SECRETS_KMS_KEY_VERSION` is a label, not a lookup.** Changing it without a rotation in OCI makes the maintenance loop re-wrap every row under the same version (harmless, two KMS calls per row); rotating without changing it means nothing is re-wrapped and the labels no longer say which rows need the old version, so the old version must stay enabled until the label is set and the re-wrap has run.
+- **A new KMS policy statement is a release prerequisite.** Without plan 46's two `DenisUserSecretsKey` statements the bridge boots but answers 503 `secrets_unavailable` to every secret write and open: users can add servers without keys, nothing that needs one.
 - **Local dev needs none of this.** Copy `magenticx/.env.example` to `magenticx/.env` (gitignored); with no `*_FILE` vars set, settings read the plain env vars from it, and the dev defaults fill in the rest (random redaction secret). `KMS_BACKEND=file` with `KMS_DEV_KEY` stands in for OCI KMS (parked accounts need it), and `SESSION_SIGNING_PRIVATE_KEY` is the dev signing key as a one-line PEM with `\n`. There is no `magenticx/secrets/` folder. Local dev still needs the `ENTRA_*` values for the shared app registration. See `CLAUDE.md` § Local Development Setup.
 
 ---
@@ -238,7 +371,12 @@ Rotation of a key/cert is a file copy + `chown 1000:1000` + container restart �
 | --- | --- | --- |
 | Core stack secret declarations | [magenticx/docker-compose-denis.yaml](../../magenticx/docker-compose-denis.yaml) | top-level `secrets:` block, per-service `secrets:` lists |
 | Monitoring stack secrets | [monitoring/docker-compose-denis.yml](https://github.com/konstantinosmpouros/monitoring/blob/main/docker-compose-denis.yml) | `grafana_admin_user`, `grafana_admin_password`, `alert_smtp_password` |
-| MCP gateway secret file | [mcp_gateway/docker-compose-denis.yaml](https://github.com/konstantinosmpouros/mcp_gateway/blob/main/docker-compose-denis.yaml) | `--secrets` flag + `mcp_secret.env` bind mount |
+| Tavily key (agents) | [magenticx/agents/core/settings.py](../../magenticx/agents/core/settings.py), [magenticx/agents/utils/mcp_builtins.py](../../magenticx/agents/utils/mcp_builtins.py) | `McpSettings.tavily_api_key` (`TAVILY_API_KEY_FILE`), `_tavily_headers` (bearer header) |
+| User secrets store | [magenticx/dialogue_bridge/engine/account/user_secrets.py](../../magenticx/dialogue_bridge/engine/account/user_secrets.py) | `put`, `read_for_call`, `remove_prefix`, `purge_user`, `aad`, `OpenLimiter`, `rewrap_all`, `run_user_secrets_maintenance`, `export_rows` |
+| User secrets settings | [magenticx/dialogue_bridge/core/settings.py](../../magenticx/dialogue_bridge/core/settings.py) | `UserSecretsSettings` (`USER_SECRETS_*`), `McpSettings.oauth_clients` (`MCP_OAUTH_CLIENTS_FILE`) |
+| Fresh sign-in window | [magenticx/dialogue_bridge/engine/account/step_up.py](../../magenticx/dialogue_bridge/engine/account/step_up.py) | `StepUpStore`, `require_secrets_window` |
+| User secrets tables | [magenticx/dialogue_bridge/core/database/migrations/versions/0057_user_secrets.py](../../magenticx/dialogue_bridge/core/database/migrations/versions/0057_user_secrets.py) | `user_secrets`, `user_secret_usage`, `ck_user_secrets_purpose_scope` |
+| Boundary test | [tests/dialogue_bridge/core/test_user_secrets_boundary.py](../../tests/dialogue_bridge/core/test_user_secrets_boundary.py) | only `user_secrets.py` names the ciphertext columns and the key id |
 | Sandbox runner secret files | [sandbox/docker-compose-denis.yaml](https://github.com/konstantinosmpouros/sandbox/blob/main/docker-compose-denis.yaml) | `/opt/sandbox/secrets/` bind mount |
 | File-backed secret resolution | [magenticx/dialogue_bridge/core/settings.py](../../magenticx/dialogue_bridge/core/settings.py) | `_resolve_file_backed_secret` |
 | nginx secret shim | [magenticx/agentic_ui/load-secrets-and-exec.sh](../../magenticx/agentic_ui/load-secrets-and-exec.sh) | `/run/secrets/trusted_proxy_secret` → env |

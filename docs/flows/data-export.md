@@ -106,7 +106,12 @@ account/profile.json                 profile (allowlisted columns)
 account/avatar.webp                  the profile photo, if set
 account/preferences.json             settings
 account/tool_preferences.ndjson
-account/mcp_servers.ndjson           the MCP servers installed on the Plugins page (server_id, installed_at)
+account/mcp_servers.ndjson           the MCP servers added on the Plugins page (plan 46): server_id, kind, catalogue_id,
+                                     display_name, url, auth_type, auth_header (the name only), enabled, trusted,
+                                     installed_at, tools (the approved tool names) — never a key or OAuth setting
+account/secrets.ndjson               the stored keys and tokens (plan 46): id, purpose, hint (last 4, keys only),
+                                     issuer, expires_at, created_at, updated_at, last_used_at, daily_uses [{day, uses}]
+                                     — never the value, its wrapped key or its ciphertext
 conversations/conversations.ndjson
 conversations/messages.ndjson        one message per line, with conversation_id (and any manual compaction)
 conversations/message_usage.ndjson   where each answer's tokens went: main agent and each sub-agent, by model
@@ -136,7 +141,8 @@ manifest.json                        counts, sizes, missing parts — written la
 - **Allowlists, not `SELECT *`.** Every exported column is named in `engine/account/data_export.py`. A column added to any of these tables later is not exported until someone adds it there — so a future secret can never ship by accident.
 - **The agent's working files are not exported as such.** Since plan 36 they live in `agent_runtime.conversation_files`; the export carries the attachments — uploads and the files the agent *presented* (snapshotted on the answer), plus generated files captured before plan 36 — i.e. what the user was shown. Offloaded tool results, summarised history and unpresented scratch files are agent internals, like checkpoints.
 - **Workflow runs are exported run by run** (plan 38): the bridge's own `workflow_runs` rows by keyset on `id`, then each run's `workflow_run_events` by `seq`. An event stored truncated is exported as its truncation marker. The run's `thread_id` is the engine's internal handle, not user data, and is left out.
-- **Never exported:** session or refresh tokens, CSRF secrets, share-link tokens and snapshots, raw agent event logs (`messages.raw_events`), message embeddings, agent memories (the user's choice), and the shared copies of remote skills (exported as references with source, commit and licence).
+- **Stored secrets are listed by the secrets store itself** (plan 46). `account/secrets.ndjson` comes from `engine/account/user_secrets.py` `export_rows` (keyset pages by id, one short session per page from the exporter's own session factory), so the exporter never names the `user_secrets` table and the ciphertext columns are not even selected. `account/mcp_servers.ndjson` replaces the row's tool snapshot with the list of its tool names and leaves out the OAuth settings. See [secrets](../architecture/secrets.md) and [mcp-servers](mcp-servers.md).
+- **Never exported:** the value of any stored secret (or its wrapped data key and ciphertext), session or refresh tokens, CSRF secrets, share-link tokens and snapshots, raw agent event logs (`messages.raw_events`), message embeddings, agent memories (the user's choice), and the shared copies of remote skills (exported as references with source, commit and licence).
 - **A cut download is not a valid zip.** `manifest.json` and the zip directory are written last, so a stream that stops early fails to open rather than passing for a partial archive.
 - **A client that stops reading is cut off.** Under backpressure a write simply waits — forever, if the client neither reads nor disconnects — and the generator, suspended at its `yield`, cannot notice. `StallGuardedStreamingResponse` bounds every write by `EXPORT_STALL_SECONDS` (5 min); past it the download is abandoned and the generator closed, which frees the slot and hands the cooldown back.
 - **One export is capped at `EXPORT_MAX_BYTES_PER_SECOND`** (25 MiB/s, ~200 Mbit/s), so a fast client cannot take most of the uplink and disk reads of a VM every other stack shares. A slow client is already slower and is not delayed further.
@@ -151,6 +157,7 @@ manifest.json                        counts, sizes, missing parts — written la
 | Concern | File | What to look for |
 | --- | --- | --- |
 | Token, cooldown, slots, paging, the archive | [magenticx/dialogue_bridge/engine/account/data_export.py](../../magenticx/dialogue_bridge/engine/account/data_export.py) | allowlists, `claim_export`, `_ExportSlots`, `stream_export` |
+| Secrets and MCP servers rows | [magenticx/dialogue_bridge/engine/account/user_secrets.py](../../magenticx/dialogue_bridge/engine/account/user_secrets.py), [data_export.py](../../magenticx/dialogue_bridge/engine/account/data_export.py) | `export_rows()`; `_MCP_SERVERS`, `_mcp_server_rows()` |
 | Streaming zip | [magenticx/dialogue_bridge/utils/zip_stream.py](../../magenticx/dialogue_bridge/utils/zip_stream.py) | `_Pipe`, `ZipStream`, `check_archive_path` |
 | Routes | [magenticx/dialogue_bridge/router/account/export.py](../../magenticx/dialogue_bridge/router/account/export.py) | status, token, download |
 | Settings | [magenticx/dialogue_bridge/core/settings.py](../../magenticx/dialogue_bridge/core/settings.py) | `ExportSettings` |

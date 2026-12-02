@@ -15,7 +15,7 @@ This document describes the full mAgenticX platform: every service, its port, it
 | vectordb | `vectordb` | **8000** | ChromaDB 0.6.3 — vector store |
 | chat_postgres | `chat_postgres` | **5432** | PostgreSQL 16 + **pgvector** (`pgvector/pgvector:pg16`) — relational store (`chat_db` + `agent_runtime` DBs); pgvector backs per-message conversation embeddings |
 | redis | `redis` | **6379** | Redis 7.4 — per-run Redis Streams as the inference event log |
-| mcp_gateway | `mcp_gateway` | **8005** | Docker MCP Gateway — optional sibling project [mcp_gateway](https://github.com/konstantinosmpouros/mcp_gateway), not in this repo's composes |
+| mcp_gateway | `mcp_gateway` | **4750** | Egress proxy for MCP traffic — Stripe Smokescreen (plan 46): the one door out for the agents' MCP sessions and the bridge's MCP test / OAuth calls; public internet only. Not an MCP server |
 | sandbox_runner | `sandbox_runner` | **8090** | Runs `execute` in gVisor boxes — optional sibling project [sandbox](https://github.com/konstantinosmpouros/sandbox), not in this repo's composes |
 
 The frontend Vite dev server (no nginx) uses **port 8080**.
@@ -41,8 +41,11 @@ flowchart TB
         redis["redis<br/>:6379"]
     end
 
-    mcp["mcp_gateway<br/>:8005 (optional sibling)"]
+    subgraph mcp_net_box["mcp_net (internal)"]
+        mcp["mcp_gateway<br/>:4750 (egress proxy)"]
+    end
     sandbox["sandbox_runner<br/>:8090 (optional sibling)"]
+    remote["remote MCP servers<br/>(Tavily, GitHub, Notion, a user's URL…)"]
 
     Browser -->|"HTTPS (REST + SSE)"| nginx
     nginx -->|"rewrite /api/ → /v1/"| bridge
@@ -52,7 +55,9 @@ flowchart TB
 
     agents -->|"agent_runtime (AsyncPostgresSaver)"| pg
     agents -->|"REST"| rag
-    agents -.->|"SSE"| mcp
+    agents -.->|"MCP sessions (CONNECT)"| mcp
+    bridge -.->|"test connection, OAuth (CONNECT)"| mcp
+    mcp -->|"TLS tunnel, port 443<br/>(mcp_egress_net)"| remote
     agents -.->|"POST /v1/exec (mTLS on Dennis)"| sandbox
     agents -->|"REST"| OpenAI["OpenAI API"]
     agents -->|"REST"| Anthropic["Anthropic API (optional)"]
@@ -126,6 +131,8 @@ Key nginx settings:
 - Serves TTS audio and dictation transcription
 - Runs the **Scheduled Tasks** loop: a single `asyncio` task started in the FastAPI lifespan that claims due jobs (`SELECT ... FOR UPDATE SKIP LOCKED`) and fires them headlessly through the same inference pipeline. The bridge stays single-replica (the in-process `InferenceRunManager` already assumes it); the SKIP-LOCKED claim guards against the deploy-overlap double-fire.
 - Owns **workflow runs** (plan 38): proxies workflow definitions to the agents service, runs each run's stream in a background `WorkflowRunManager` leg, persists every event to `workflow_runs` / `workflow_run_events` before publishing it to Redis (`workflow:run:{id}:events`), and serves history + live tail over SSE; a watchdog fails stalled legs and expired approvals — see [workflows](../flows/workflows.md)
+- Owns **per-user MCP servers** (plan 46): the registry (`user_mcp_servers`, `mcp_catalogue_entries`), test connection, the OAuth client, the `mcp.json` view, and the **MCP access bundle** it builds for every run leg from the run owner's rows and secrets — see [mcp-servers](../flows/mcp-servers.md)
+- Owns the **per-user secrets store** (`user_secrets`): MCP credentials and OAuth tokens, envelope-encrypted under the OCI KMS HSM key `DenisUserSecretsKey`; writes need a fresh Microsoft sign-in — see [secrets](secrets.md)
 
 ### Router Structure
 
@@ -161,7 +168,7 @@ So a compromised UI container cannot call agents, rag_service, the sandbox runne
 
 There is one **reverse hop**: the agents service calls the bridge's internal `POST /v1/internal/memory/search` for the `search_past_conversations` agent tool (the bridge owns the pgvector index — see [conversation-embeddings](../flows/conversation-embeddings.md)). That endpoint is guarded by `require_internal_caller` (the service secret, which nginx never sends) **and** explicitly denied at the nginx edge (`location ^~ /api/v1/internal/ → 404`), so it is reachable only service-to-service on the `backend` network — never from a browser. The agents service authenticates with its existing internal client cert + `INTERNAL_SERVICE_SECRET` (no new credentials).
 
-In production this application-layer credential is backed by **transport-layer mutual TLS** on the three HTTP service hops — `agentic_ui → dialogue_bridge`, `dialogue_bridge → agents`, and `agents → rag_service`. Each server requires a client certificate signed by the internal CA (`entrypoint-tls.sh` adds `--ssl-cert-reqs 2 --ssl-ca-certs ca.crt` to uvicorn when `REQUIRE_MTLS` is true, default `true`); each caller presents its own service cert (nginx `proxy_ssl_certificate`, Python services via httpx `cert=get_httpx_client_cert()`). So a peer is authenticated cryptographically by its cert, not only by the shared header. `chat_postgres` and `redis` stay password-over-verified-TLS (not mTLS); `agents → mcp_gateway` remains plaintext. `REQUIRE_MTLS=false` is the escape hatch and the zero-downtime rollout lever (deploy cert-presenting clients first, then flip enforcement on).
+In production this application-layer credential is backed by **transport-layer mutual TLS** on the three HTTP service hops — `agentic_ui → dialogue_bridge`, `dialogue_bridge → agents`, and `agents → rag_service`. Each server requires a client certificate signed by the internal CA (`entrypoint-tls.sh` adds `--ssl-cert-reqs 2 --ssl-ca-certs ca.crt` to uvicorn when `REQUIRE_MTLS` is true, default `true`); each caller presents its own service cert (nginx `proxy_ssl_certificate`, Python services via httpx `cert=get_httpx_client_cert()`). So a peer is authenticated cryptographically by its cert, not only by the shared header. `chat_postgres` and `redis` stay password-over-verified-TLS (not mTLS). MCP traffic is TLS end to end: the agents and the bridge open an HTTP `CONNECT` tunnel through `mcp_gateway` to each remote server on port 443, so the proxy sees only the destination, never a request or a credential. `REQUIRE_MTLS=false` is the escape hatch and the zero-downtime rollout lever (deploy cert-presenting clients first, then flip enforcement on).
 
 ### Sign-in and session signing
 
@@ -178,7 +185,7 @@ In production this application-layer credential is backed by **transport-layer m
 - Discovers and registers all agent classes at startup
 - Runs inference for a given agent slug and conversation history
 - Persists durable LangGraph checkpoints in its own `agent_runtime` Postgres database (a single process-wide `AsyncPostgresSaver` over a long-lived connection pool, opened in the FastAPI lifespan) so a branch's run state survives across turns and process restarts
-- Integrates MCP tools from `mcp_gateway` (optional sibling)
+- Opens one MCP session per server of the run's MCP access bundle (the built-in Tavily server plus the user's own), every one through the `mcp_gateway` egress proxy
 - Runs the `execute` tool through `sandbox_runner` (optional sibling) — see [sandboxed-execution.md](../flows/sandboxed-execution.md)
 - Owns **workflow definitions** (`agent_runtime.workflow_*`) and the workflow engine: validates a `WorkflowSpec`, compiles it onto the durable checkpointer and streams a run as AG-UI frames stamped with a run envelope; its `fetch` node is SSRF-guarded — see [workflows.md](../flows/workflows.md)
 - Calls `rag_service` for retrieval and structured data queries
@@ -201,7 +208,9 @@ Each discovered agent class is registered by its `agent_id` slug. The `DISABLED_
 
 ### MCP Tool Loading
 
-MCP comes from an optional sibling project. `docker-compose-denis.yaml` sets `MCP_GATEWAY_URL`; the local compose passes `${MCP_GATEWAY_URL:-}`, empty unless `magenticx/.env` sets it. Empty (also the code default) means MCP is off. When it is set, at the start of each inference request (and HITL resume) the agents service opens an SSE session to the gateway (e.g. `mcp_gateway:8005/sse`), loads the live tools with `load_mcp_tools(session)`, and closes the session after the request completes. The `optional_mcp_session()` async context manager handles the lifecycle: connect + handshake must finish within `MCP_CONNECT_TIMEOUT_SECONDS` (default 10), and when MCP is off, the gateway is unreachable, or the deadline is missed it yields `None` — the run proceeds with the agent's own tools, never fails for lack of MCP. Runs do not use `_MCP_TOOL_MANIFEST_CACHE`; that cache serves only the tool catalog (`GET /tools`), which returns `[]` when MCP is off and 502 when it is on but the gateway is down.
+`MCP_GATEWAY_URL` is the address of the `mcp_gateway` egress proxy (`http://mcp_gateway:4750`), set on both the agents and the bridge in both composes. Empty (the code default) turns MCP off: no MCP connection is attempted at all, because there is no direct route to fall back to.
+
+Every stream and resume leg carries a top-level `mcp_access` field (never inside `config`, which is checkpointed): the MCP access bundle the bridge built for that leg from the run owner's registry and secrets. `open_mcp_sessions(bundle)` (`utils/mcp_sessions.py`) opens one MCP session per server in parallel — streamable HTTP via the pinned `mcp` SDK, or SSE when the server uses it — each through the proxy with only that server's headers and its own `MCP_CONNECT_TIMEOUT_SECONDS` deadline (default 10). A server that fails, times out or serves a tool list that changed since the user approved it costs only its own tools; the run never fails for lack of MCP. The built-in Tavily server appears in the bundle by id only; the agents fill its URL (`TAVILY_MCP_URL`) and the platform key (`TAVILY_API_KEY_FILE`) themselves. Async tasks and the workflow Tool node fetch their bundle from the bridge (`POST /v1/internal/credentials`). The process-wide `_MCP_TOOL_MANIFEST_CACHE` holds the built-in servers' tools only (the catalog, `GET /tools`, spec validation): `[]` when MCP is off, 502 when it is on but they cannot be read. Full flow: [mcp-servers](../flows/mcp-servers.md).
 
 ---
 
@@ -258,11 +267,21 @@ The `agent_runtime` DB is created automatically on a fresh volume (dev: `chat_po
 
 Redis 7.4 (alpine) backs the durable per-run AG-UI event log used by the SSE observers. `dialogue_bridge` writes each parsed AG-UI event into a per-run stream (`inference:run:{message_id}:events`) via `XADD … MAXLEN ~ 5000`; the SSE handler reads from that stream with `XREAD BLOCK`, replaying from the client's `since=<seq>` cursor on reconnect. On terminal status the stream key gets an `EXPIRE` (default 3600 s), so late reconnects can still replay missed events. The Redis service is reachable only via the `backend` Docker network; AUTH is enforced via the `magenticx_redis_password` Swarm secret (or `REDIS_PASSWORD` env var in local dev). Persistence is disabled — the authoritative final state lives in Postgres. Workflow runs use the same mechanism under `workflow:run:{run_id}:events`, but their events are persisted to `workflow_run_events` **before** they are published, so Redis is only the live fan-out.
 
-### mcp_gateway (Optional)
+### mcp_gateway (Egress Proxy)
 
-The MCP gateway is Docker's MCP Gateway (`docker/mcp-gateway`, dind variant) that wraps external MCP servers (Tavily, arxiv-mcp-server, etc.) into a single SSE endpoint. The agents service treats it as a single MCP origin. It is a sibling project, [mcp_gateway](https://github.com/konstantinosmpouros/mcp_gateway), with its own composes: locally it joins this stack's `mcp_net` (no host port); on Dennis it is a plain-Compose project on the `mcp_gateway` overlay, because Swarm ignores `privileged` and dind's inner daemon would never start. With `MCP_GATEWAY_URL` empty (the local default) the platform still runs — no MCP tools, an empty tool catalog.
+`mcp_gateway` is a service of this stack (plan 46), built from [magenticx/mcp_gateway/](../../magenticx/mcp_gateway/): [Stripe Smokescreen](https://github.com/stripe/smokescreen) v1.0.1, an HTTP `CONNECT` proxy, pinned to a release commit. It is **not** an MCP server: every connection to an address a user gave (the agents' MCP sessions, the bridge's test connection, OAuth discovery, token, refresh and revocation calls) and the Tavily session go through it, and those clients have no other route out. It resolves each destination and connects to the very address it checked, refusing loopback, RFC 1918, link-local and the metadata address (`169.254.169.254`, `fd00:ec2::254`), CGNAT `100.64.0.0/10` (the tailnet), ULA, multicast and reserved ranges (`smokescreen.yaml`), so DNS rebinding cannot reach an internal address. It has no hostname ACL (users add arbitrary public servers) and no port rule: "443 only" is enforced by the clients (`core/security/mcp_egress.py` in the bridge and the agents checks every request before it is sent). Refusals are JSON log lines (`CANONICAL-PROXY-DECISION allow=false`).
 
-Catalog, per-server config and the secret file live in that project — see [its repository](https://github.com/konstantinosmpouros/mcp_gateway).
+| Fact | Value |
+| --- | --- |
+| Image | `ghcr.io/konstantinosmpouros/magenticx_mcp_gateway` (locally built from `./mcp_gateway`) |
+| Base | `gcr.io/distroless/static:nonroot` (UID 65532), no shell |
+| Port | 4750, never published |
+| Hardening | `read_only`, `cap_drop: ALL`, `no-new-privileges`; on Dennis `memory: 128M`, `pids: 128` |
+| Holds | Nothing: no volumes, no secrets; it sees only TLS tunnels |
+| Health | A static `/usr/local/bin/healthcheck` binary: a TCP connect to the listener, never an egress attempt |
+| Networks | `mcp_net` (internal, shared with agents and dialogue_bridge) and `mcp_egress_net` (its route out, nobody else's) |
+
+The Docker MCP Gateway sibling project (dind, `privileged`, an SSE endpoint per catalogue) that used to serve Tavily and arXiv is retired: Tavily is its official remote server now, and arXiv was dropped. See [mcp-servers](../flows/mcp-servers.md).
 
 ### sandbox_runner (Optional)
 
@@ -280,7 +299,7 @@ sequenceDiagram
     participant N as nginx :8050
     participant D as dialogue_bridge :8002
     participant A as agents :8003
-    participant M as mcp_gateway :8005
+    participant M as mcp_gateway :4750
     participant R as rag_service :8001
     participant C as vectordb :8000
     participant Rd as redis :6379
@@ -293,9 +312,10 @@ sequenceDiagram
     B->>N: GET /api/v1/inference/runs/{user}/{run}/events (SSE)
     N->>D: GET /v1/inference/runs/{user}/{run}/events (unbuffered)
     D-->>B: event: snapshot
-    D->>A: POST /agents/{slug}/stream (SSE, background task)
-    opt MCP on (MCP_GATEWAY_URL set) and gateway reachable
-        A->>M: SSE connect → load live MCP tools
+    D->>D: build the leg's MCP access bundle (owner's servers + secrets)
+    D->>A: POST /agents/{slug}/stream {…, mcp_access} (SSE, background task)
+    opt MCP on (MCP_GATEWAY_URL set)
+        A->>M: CONNECT per server of the bundle → MCP session, tools/list
     end
     A->>O: LLM call (streaming)
     O-->>A: token stream
@@ -340,11 +360,10 @@ sequenceDiagram
 
 ### Docker Compose Layers
 
-Locally one compose file runs the whole platform; the MCP gateway and sandbox runner are optional sibling projects that join its networks:
+Locally one compose file runs the whole platform, `mcp_gateway` included; the sandbox runner is an optional sibling project that joins its network:
 
 ```text
-magenticx/docker-compose.yaml              ← ui, bridge, agents, rag, chroma, postgres, redis; owns mcp_net + sandbox_net
-mcp_gateway repo: docker-compose.yaml     ← mcp_gateway (optional), joins mcp_net
+magenticx/docker-compose.yaml              ← ui, bridge, agents, rag, chroma, postgres, redis, mcp_gateway; owns mcp_net, mcp_egress_net, sandbox_net
 sandbox repo: docker-compose.yaml         ← sandbox_runner (optional), joins sandbox_net
 ```
 
@@ -352,7 +371,7 @@ sandbox repo: docker-compose.yaml         ← sandbox_runner (optional), joins s
 docker-compose -p magenticx -f magenticx/docker-compose.yaml up -d --build
 ```
 
-`MCP_GATEWAY_URL` and `SANDBOX_RUNNER_URL` default to empty locally (no MCP tools, no `execute`); set them in `magenticx/.env` when the siblings run. On Dennis the core platform is the Swarm stack `magenticx` (Portainer, from `docker-compose-denis.yaml` — see [deployment.md](deployment.md)). Both siblings are plain-Compose projects outside it, because Swarm ignores `privileged` and dind needs it; each is deployed by its own repository's pipeline. The monitoring stack is a separate Swarm stack, `monitoring`, and joins no app network.
+The local compose hardcodes `MCP_GATEWAY_URL=http://mcp_gateway:4750` on the agents and the bridge (it is no longer an `.env` setting); Tavily needs `TAVILY_API_KEY` in `magenticx/.env` (empty = no Tavily tools). `SANDBOX_RUNNER_URL` defaults to empty locally (no `execute`); set it in `magenticx/.env` when the sibling runs. On Dennis the core platform, `mcp_gateway` included, is the Swarm stack `magenticx` (Portainer, from `docker-compose-denis.yaml` — see [deployment.md](deployment.md)). The sandbox sibling is a plain-Compose project outside it, because Swarm ignores `privileged` and dind needs it; it is deployed by its own repository's pipeline. The monitoring stack is a separate Swarm stack, `monitoring`, and joins no app network.
 
 ### Docker Networks
 
@@ -360,20 +379,22 @@ Local (`docker-compose.yaml`):
 
 | Network | Members |
 | --- | --- |
-| `backend` | internal — every service |
+| `backend` | internal — every service except `mcp_gateway` |
 | `frontend` | agentic_ui, dialogue_bridge, agents, rag_service, chat_postgres |
-| `mcp_net` | agents, mcp_gateway — created by `docker-compose.yaml`; the optional gateway joins it |
+| `mcp_net` | agents, dialogue_bridge, mcp_gateway — internal, project-scoped (no fixed name, so the retired sibling, which joined a network named `mcp_net`, cannot join it) |
+| `mcp_egress_net` | mcp_gateway only — its route to the internet |
 | `sandbox_net` | agents, sandbox_runner — internal (no route out), created by `docker-compose.yaml`; the optional runner joins it |
 
 Dennis (`docker-compose-denis.yaml`):
 
 | Network | Members |
 | --- | --- |
-| `backend` | internal — every service |
+| `backend` | internal — every service except `mcp_gateway` |
 | `frontend` | agentic_ui, agents, rag_service |
 | `bridge_egress` | dialogue_bridge — its only route out, to Microsoft Entra and OCI KMS |
 | `proxy` | external — agentic_ui, reached by Nginx Proxy Manager |
-| `mcp_gateway` | external overlay, made by hand — agents and the MCP gateway's compose project |
+| `mcp_net` | overlay, internal — agents, dialogue_bridge, mcp_gateway: the proxy is their only way to an MCP server |
+| `mcp_egress_net` | overlay — mcp_gateway only, its route out |
 | `sandbox` | external overlay, internal, made by hand — agents and the sandbox runner's compose project |
 
 Only `agentic_ui` (port 8050) is bound to the host. All other services are internal.
@@ -422,8 +443,11 @@ Only `agentic_ui` (port 8050) is bound to the host. All other services are inter
 | `GENERATION_SUGGESTION_MAX_LEN` / `GENERATION_SUGGESTION_MIN_CANDIDATES` / `GENERATION_SUGGESTION_COUNT` | dialogue_bridge | Suggestion length cap, minimum candidates, and returned count (defaults 160 / 6 / 10) |
 | `GENERATION_SUGGESTION_RECENT_CONTEXT_COUNT` | dialogue_bridge | Recent conversations sampled for suggestion context (default 8) |
 | `HTTP_<PROFILE>_{CONNECT,READ,WRITE,POOL}_SECONDS` | dialogue_bridge | Upstream httpx timeouts per profile (`AGENTS`, `GENERATION`, `SKILLS`, `VOICE`, `INFERENCE`) |
-| `MCP_GATEWAY_URL` | agents | MCP gateway SSE endpoint; set on Dennis, empty locally unless `.env` sets it; empty = MCP off |
-| `MCP_CONNECT_TIMEOUT_SECONDS` | agents | Connect + handshake deadline for the gateway (default 10); past it a run continues without MCP tools |
+| `MCP_GATEWAY_URL` | agents, dialogue_bridge | The `mcp_gateway` egress proxy, `http://mcp_gateway:4750` in both composes; empty = MCP off (no MCP connection at all) |
+| `MCP_CONNECT_TIMEOUT_SECONDS` / `MCP_READ_TIMEOUT_SECONDS` | agents | Per-server session deadline for connect + handshake + tool listing (default 10) and one MCP response (default 300); a server past it costs only its tools |
+| `TAVILY_MCP_URL` / `TAVILY_API_KEY_FILE` (`TAVILY_API_KEY` locally) | agents | The built-in Tavily remote server and the platform key (Swarm secret `magenticx_tavily_api_key`), sent as a bearer header |
+| `USER_SECRETS_KMS_KEY_ID` / `USER_SECRETS_KMS_KEY_VERSION` | dialogue_bridge | The KMS key of the per-user secrets store (`DenisUserSecretsKey`) and its version label; unset = secrets fail closed — see [secrets](secrets.md) |
+| `MCP_*` (registry, OAuth, sweep, rate limits) | dialogue_bridge | Per-user MCP servers — see [configuration](configuration.md) |
 | `SANDBOX_EXECUTION_ENABLED` / `SANDBOX_RUNNER_URL` | agents | `execute` exists only when the flag is true **and** the URL is set. Dennis: `true` + `https://sandbox_runner:8090`; locally the flag defaults to `true` and the URL to empty |
 | `SANDBOX_RUNNER_TIMEOUT_SECONDS` | agents | Read timeout for one `execute` call (default 330, above the runner's 300 s wall clock) |
 | `RAG_BASE_URL` | agents | RAG service base URL |
@@ -454,7 +478,9 @@ Only `agentic_ui` (port 8050) is bound to the host. All other services are inter
 
 - **Agent inference is always a detached background task.** `dialogue_bridge` spawns an asyncio task to stream from `agents`. If the browser disconnects, the task runs to completion (the inference run is still persisted). Cancellation requires an explicit API call to the cancellation endpoint, which sends a cancellation signal to the running graph.
 
-- **mcp_gateway is per-request, not per-session — and optional.** When MCP is on, the agents service opens and closes an SSE connection to `mcp_gateway` on every inference request; when it is off or the gateway can't be reached, the run carries on without MCP tools. The catalog's tool manifest is cached in memory (`_MCP_TOOL_MANIFEST_CACHE`) across requests within the same process; runs always load live tools instead.
+- **MCP sessions are per run leg, per server — and optional.** When MCP is on, the agents service opens one session per server of the leg's bundle through `mcp_gateway` and closes them all when the leg ends; a server that is down costs only its tools, and with `mcp_gateway` down the run carries on with the agent's own tools. The process-wide manifest cache (`_MCP_TOOL_MANIFEST_CACHE`) holds the built-in servers' tools only: a user's own servers never enter anything process-wide.
+
+- **The bundle carries live credentials, so it rides one request body only.** The bridge rebuilds it for every stream and resume leg (an OAuth token is refreshed when under 5 minutes are left) and sends it as the top-level `mcp_access`; it is never in the run config, Redis, the event log, a task row or a log.
 
 - **ChromaDB collections must exist before the rag_service starts.** The rag_service does not create collections — it reads them from the persistent volume. Missing collections cause retrieval errors at inference time, not at startup.
 
@@ -477,7 +503,7 @@ Only `agentic_ui` (port 8050) is bound to the host. All other services are inter
 | Concept | File | What to look for |
 | --- | --- | --- |
 | Core compose (services, networks, volumes) | [magenticx/docker-compose.yaml](../../magenticx/docker-compose.yaml) | port bindings, environment variable names, volume mounts |
-| MCP gateway | [mcp_gateway](https://github.com/konstantinosmpouros/mcp_gateway) | sibling project: composes, catalog, secret, Dennis runbook |
+| MCP egress proxy | [magenticx/mcp_gateway/](../../magenticx/mcp_gateway/) | `Dockerfile` (pinned Smokescreen, distroless), `smokescreen.yaml` (deny ranges, timeouts, caps), `healthcheck/main.go` |
 | Sandbox runner | [sandbox](https://github.com/konstantinosmpouros/sandbox) | sibling project: runner service, box image, Dennis runbook |
 | nginx config template | [magenticx/agentic_ui/nginx.conf.template](../../magenticx/agentic_ui/nginx.conf.template) | proxy_pass rules, header injection, buffer settings |
 | Vite dev config | [magenticx/agentic_ui/vite.config.ts](../../magenticx/agentic_ui/vite.config.ts) | dev server port, API proxy target |
@@ -489,6 +515,7 @@ Only `agentic_ui` (port 8050) is bound to the host. All other services are inter
 | RAG service app | [magenticx/rag_service/main.py](../../magenticx/rag_service/main.py) | endpoint definitions, DuckDB table loading |
 | RAG settings | [magenticx/rag_service/core/settings.py](../../magenticx/rag_service/core/settings.py) | Chroma host/port, proxy secret |
 | Internal proxy trust | [magenticx/dialogue_bridge/core/security/internal_trust.py](../../magenticx/dialogue_bridge/core/security/internal_trust.py) | `require_internal_caller` dependency |
-| MCP tool catalog | [mcp_gateway/mcp_catalog.yaml](https://github.com/konstantinosmpouros/mcp_gateway/blob/main/mcp_catalog.yaml) | list of registered MCP servers |
+| MCP catalogue | [0058_user_mcp_registry.py](../../magenticx/dialogue_bridge/core/database/migrations/versions/0058_user_mcp_registry.py), [0059_mcp_vendor_catalogue.py](../../magenticx/dialogue_bridge/core/database/migrations/versions/0059_mcp_vendor_catalogue.py) | `mcp_catalogue_entries` seeds: Tavily (built-in) and the vendor remote servers |
+| Built-in MCP servers | [magenticx/agents/utils/mcp_builtins.py](../../magenticx/agents/utils/mcp_builtins.py) | `TAVILY`, the served → stable tool-name map |
 | Frontend API client | [magenticx/agentic_ui/src/shared/lib/api/](../../magenticx/agentic_ui/src/shared/lib/api/) | all REST call definitions, base URL construction |
 | Frontend constants | [magenticx/agentic_ui/src/shared/lib/consts/](../../magenticx/agentic_ui/src/shared/lib/consts/) | `API_BASE`, feature flags |

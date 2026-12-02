@@ -105,17 +105,21 @@ src/
     plugins/       # the Plugins page (plan 39): PluginsPage (header with Browse catalogue /
                    #   New skill, the tab row, one tabpanel), SkillsTab (your skills listed
                    #   first, built-in folded below; catalogue + builder as inner pages),
-                   #   McpServersTab (one row per server: opens in place to its tools, Details
-                   #   sheet, Install / Remove), plugins_parts/* (PluginsTabs, PluginsList,
+                   #   McpServersTab (List · JSON; one row per server: opens in place to its
+                   #   tools, health chip, Connect, Details sheet), plugins_parts/* (PluginsTabs, PluginsList,
                    #   PluginsChip, RowChevron), skills_parts/* (SkillsLibrary, SkillRow,
                    #   BuiltInSkills, SkillCatalogue, SkillsSubviewHeader, SkillBuilder,
-                   #   SkillFilesViewer, SkillProvenance), mcp_parts/* (McpServerRow,
-                   #   McpServerDetails, McpToolList, McpInstallButton, McpServerTile,
-                   #   McpServersStates, NewMcpServerDialog); hooks also hold useRowMotion (the rows' entrance);
+                   #   SkillFilesViewer, SkillProvenance), mcp_parts/* (plan 46: McpServerRow,
+                   #   McpServerDetails, McpToolList, McpServerTile, McpServersStates,
+                   #   AddMcpServerDialog, McpCataloguePicker, McpServerForm, McpSecretField,
+                   #   McpTestResult, McpHealthChip, McpConnectButton, McpToolChangeBanner,
+                   #   McpStepUpNotice, McpModal, McpJsonPanel, McpJsonView, McpJsonEditor,
+                   #   McpJsonReview); hooks also hold useRowMotion (the rows' entrance);
                    #   hooks (useSkillLibrary — the shell's one skill library, wrapping useSkills;
-                   #   useCatalogueSearch; useMcpServers — TanStack query, optimistic install /
-                   #   remove with rollback + toast; useFillAvailableHeight), lib/ (routes:
-                   #   PLUGINS_PATH, `?tab=`; tabs; mcpServers — category counts, optimistic patch)
+                   #   useCatalogueSearch; useMcpServers — TanStack query, optimistic on/off and
+                   #   Trusted with rollback + toast; useMcpServerForm; useMcpCatalogueAdd;
+                   #   useMcpOAuthConnect; useMcpConfigJson; useFillAvailableHeight), lib/ (routes:
+                   #   PLUGINS_PATH, `?tab=`; tabs; mcpServers — counts, optimistic patch; mcpJson)
     sharing/       # SharePanel + share handler
     reporting/     # ReportPanel + report handler
     search/        # SearchPanel + search handler
@@ -296,6 +300,12 @@ src/
 - **Settings-style surfaces** (`shared/ui/surfaces.tsx`: `InfoCard`, `SoftPanel`,
   `ToggleSwitch`, `DangerButton`; `shared/ui/coming-soon.tsx`) moved out of
   `features/settings` once the Agents and Plugins pages used them too.
+- **Code views** (`shared/ui/code-view.tsx`: `CodeView`, a read-only tokenized
+  block with line numbers; `shared/ui/copy-button.tsx`) moved out of the agent
+  builder once the Plugins page's `mcp.json` view used them too (plan 46).
+- **Sign-in popups** (`shared/hooks/useStepUp.ts`, `shared/lib/popupAuth.ts`):
+  the fresh Microsoft sign-in before a secret write and an MCP server's OAuth
+  connect; shared with plan 47's provider keys.
 - **Selection is shown in place.** Every tab row, segmented control and sidebar
   highlight marks the chosen item with `shared/ui/selected-indicator.tsx`: the fill
   or underline fades in on the chosen item and never slides from the previous one.
@@ -370,15 +380,17 @@ on its own page. Skills and MCP servers left Settings for it.
 | --- | --- | --- |
 | Route + tab | `pages/PluginsView.tsx`, `features/plugins/lib/routes.ts` | `?tab=skills\|mcp` (missing or unknown → Skills) and the Skills inner page `?view=catalogue\|create` (none, or an unknown or retired value such as `mine` / `platform` → the list); each switch pushes a history entry, so the browser's Back and Forward move between them, and the in-page Back steps back (or replaces with the list when opened from a link). The header opens an inner page from either tab, which also lands on Skills; hands the page the shell's skill library |
 | Skill library | `features/plugins/hooks/useSkillLibrary.ts` → `useSkills.ts` | One instance in `app/useChatWorkspace`: the pool (Plugins → Skills) and the per-agent assignments (an agent's Skills tab, through `AgentsPageContext.skills`), so a change on one shows on the other |
-| MCP servers | `shared/lib/api/plugins.ts` (`getMcpServers`, `installMcpServer`, `removeMcpServer`), `McpServersResponseSchema`, `features/plugins/hooks/useMcpServers.ts` | `GET/PUT/DELETE /api/v1/plugins/{user}/mcp-servers[/{id}]`, each answering the refreshed list; writes are optimistic, rolled back with a toast, and every write still in flight is laid back over a list that arrives meanwhile. `available: false` → a calm "can't be reached" notice. A row sums its tools as a count only; the page shows nothing about approvals (whether a tool asks first is set per agent and per chat). Every server carries the MCP mark (`shared/ui/mcp-icon.tsx`) in its `McpServerTile`. The tab's header action, **New MCP server**, opens a "Coming soon" dialog (`NewMcpServerDialog`) until plug-and-play servers land |
-| Agent side | `AgentToolRow.serverInstalled` (`null` for built-ins and from an older bridge), `features/agents/components/detail/ToolList.tsx`, `AgentSkills.tsx` | A server the agent's definition lists loads even when not installed (Q6): its source header says "Not in your Plugins · loaded because this agent lists it"; both tabs link to Plugins |
+| MCP servers (plan 46) | `shared/lib/api/plugins.ts` (`getMcpServers`, `addMcpServer`, `updateMcpServer`, `deleteMcpServer`, `testNewMcpServer`, `testMcpServer`, `getMcpConfig`, `previewMcpConfig`, `applyMcpConfig`, `startMcpOAuth`), `McpServersResponseSchema`, `features/plugins/hooks/useMcpServers.ts` | The user's own registry (built-in Tavily, catalogue vendor servers, their own servers) — the flow end to end is [mcp-servers.md](../flows/mcp-servers.md). **+ New MCP server** opens `AddMcpServerDialog`: a catalogue pick (`McpCataloguePicker`, cmdk) or the custom form with the Claude API connector's fields (Name, URL, Authorization token, and under Advanced one custom header), **Test connection** (`McpTestResult`) before Save. Rows carry a health chip, Connect / Reconnect for OAuth (`McpConnectButton`, `useMcpOAuthConnect`) and the tool-change banner; Details holds Trusted, Test, Edit, Remove (confirmed). On/off and Trusted are optimistic, rolled back with a toast. Secrets are write-only (`McpSecretField`: "Saved · ends in abcd · last used …" only inside the fresh-sign-in window). Every server carries the MCP mark (`shared/ui/mcp-icon.tsx`) in its `McpServerTile` |
+| List · JSON | `McpJsonPanel`, `McpJsonView`, `McpJsonEditor`, `McpJsonReview`, `features/plugins/hooks/useMcpConfigJson.ts`, `features/plugins/lib/mcpJson.ts` | A segmented control in the tab's header (the choice remembered per browser) switches the card to the universal `mcp.json`: read-only and highlighted (`shared/ui/code-view.tsx`), Copy (`shared/ui/copy-button.tsx`), Download, the Variables list; **Edit JSON** → **Review changes** (the bridge's per-server review, per-line errors, write-only fields for missing `${VARIABLE}`s) → **Apply** |
+| Fresh sign-in (step-up) | `shared/hooks/useStepUp.ts`, `shared/lib/popupAuth.ts`, `secretsStepUpUrl` in `shared/lib/api/auth.ts`, `public/step-up-done.html` + `.js`, `public/mcp-oauth-done.html` + `.js`, `public/popup-done.css` | A secret write that answers `403 step_up_required` opens the Microsoft re-authentication (`/api/v1/auth/oidc/login?reauth=true&purpose=secrets&popup=1`) in a popup and retries once on its answer. The popup's last page is a static file (the CSP allows no inline script) that posts `{type: "magenticx:step-up", ok}` to `window.opener` **and** on `BroadcastChannel("magenticx:popup")`, because `Cross-Origin-Opener-Policy: same-origin` severs the opener after the trip to Microsoft — so there is no "popup closed" polling; the wait ends on the answer, Cancel or a 5-minute timeout. Popups blocked → the whole page goes to the sign-in and comes back to `/plugins?tab=mcp&reauth=done\|failed`. An MCP server's OAuth popup ends the same way on `mcp-oauth-done.html`. Shared with plan 47 |
+| Agent side | `AgentToolRow.serverInstalled` (`null` for built-ins and from an older bridge), `serverId`, `serverKind`, `trusted`, `approvalReason`, `features/agents/components/detail/ToolList.tsx`, `AgentSkills.tsx` | A server the agent's definition lists loads even when not installed (Q6): its source header says "Not in your Plugins · loaded because this agent lists it"; both tabs link to Plugins. A user-added server's tools are listed under it, off until switched on, Ask first on; while the server is not Trusted the approval is locked with "Asks: server not trusted" |
 | Old links | `features/settings/lib/settingsTabs.ts` (`PLUGINS_TAB_FOR_SETTINGS_TAB`), `useSettingsPanels` | Opening Settings on `skills`, `mcp` or `plugins` (a link, `/skills`, a stored id) navigates to `/plugins?tab=…` instead; the shell hands in `openPluginsPage` |
 
 Every list on the page — your skills, the catalogue results, the MCP servers —
 sits in one `PluginsList` card (rounded, bordered, hairline rows) with the same
 row anatomy: name · chip · one line of description · trailing action. Removing a
-skill is confirmed with the shared `ConfirmDialog`; removing an MCP server is
-not (it is a reversible toggle). The builder keeps the shared `InfoCard`
+skill, or an MCP server (its keys, OAuth sign-in and per-agent choices go with it),
+is confirmed with the shared `ConfirmDialog`. The builder keeps the shared `InfoCard`
 chrome (`shared/ui/surfaces.tsx`); the inner pages name themselves with
 `SkillsSubviewHeader`, since the panel header that used to do it is not on this page. The body is a
 Radix `ScrollArea` because `SkillBuilder` sizes itself to the room left in the

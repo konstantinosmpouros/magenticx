@@ -16,7 +16,9 @@ flowchart LR
     BFF -->|"per-inference"| AGENTS["agents"]
     AGENTS -->|"checkpointer pool<br/>BOOT (fail-fast)"| PG_RT[("chat_postgres<br/>agent_runtime")]
     AGENTS -->|"per-run, lazy"| RAG["rag_service"]
-    AGENTS -.->|"per-run, lazy, optional"| MCP["mcp_gateway"]
+    AGENTS -.->|"per-run, lazy, optional"| MCP["mcp_gateway<br/>(egress proxy)"]
+    BFF -.->|"MCP test / OAuth, lazy"| MCP
+    BFF -.->|"user secrets, lazy"| KMS
     RAG -->|"per-retrieval, lazy"| CHROMA[("vectordb")]
 ```
 
@@ -59,8 +61,19 @@ The BFF has the largest boot surface — it is the only service that is both the
 | **Microsoft Entra** reachable | 🟢 | Not a boot gate. Without it nobody can start a new session; existing sessions and refreshes are unaffected (refresh never calls Microsoft). | [Entra](configuration.md#microsoft-entra-id--oidc-entrasettings) |
 | **Redis** reachable | 🟢 | Connected lazily for the per-run event streams. Boot succeeds; inference streaming fails if Redis is down. | [Redis](configuration.md#redis-redissettings) |
 | **agents** service reachable | 🟢 | Contacted per-inference only. | [Upstream, inference, rate limits](configuration.md#upstream-inference-rate-limits) |
+| `USER_SECRETS_KMS_KEY_ID` | 🟢 | **Not** a boot gate, on purpose (sign-in must not depend on it). Unset, unreachable KMS, or the `file` KMS backend outside `development`/`test` (refused at use, logged `user_secrets_file_backend_refused`): every secret write or open fails closed with 503 `secrets_unavailable`, so MCP servers that need a key drop out of runs. Redis down also refuses every open (the open limits fail closed). | [User secrets](configuration.md#user-secrets-usersecretssettings) |
+| **mcp_gateway** reachable | 🟢 | Not a boot gate. With `MCP_GATEWAY_URL` empty the bridge makes no remote MCP call at all (tests and OAuth answer 503 `mcp_unavailable`, servers are saved untested) and sends no `mcp_access` to the agents. With it set but the proxy down, a test reports `unreachable`. | [MCP servers](configuration.md#mcp-servers-mcpsettings) |
 
-**Minimum to boot (prod):** `TRUSTED_PROXY_SECRET` + a different `INTERNAL_SERVICE_SECRET`, `DATABASE_URL` (+ DB password secret), the KMS signing config + its public key files, `SESSION_TOKEN_SECRET`, `APP_ENV=production`, a reachable `chat_db`, and valid TLS material. In **dev/test**, the hard gates are both proxy secrets, `DATABASE_URL` and a signing key (the `file` backend is allowed); session secrets auto-fallback and TLS entrypoints aren't used.
+**Minimum to boot (prod):** `TRUSTED_PROXY_SECRET` + a different `INTERNAL_SERVICE_SECRET`, `DATABASE_URL` (+ DB password secret), the KMS signing config + its public key files, `SESSION_TOKEN_SECRET`, `APP_ENV=production`, a reachable `chat_db`, and valid TLS material. In **dev/test**, the hard gates are both proxy secrets, `DATABASE_URL` and a signing key (the `file` backend is allowed); session secrets auto-fallback and TLS entrypoints aren't used. `MCP_OAUTH_CLIENTS` (or its `_FILE`), when set, must be a JSON object, or settings raise.
+
+**Background loops** started in the lifespan after migrations (none blocks the boot; each never dies on an error and is stopped on shutdown):
+
+| Loop | Module | What it does |
+| --- | --- | --- |
+| `run_user_secrets_maintenance` | `engine/account/user_secrets.py` | At boot and then daily: prunes `user_secret_usage` older than `USER_SECRETS_USAGE_RETENTION_DAYS`, and — only when `USER_SECRETS_KMS_KEY_ID` is set and an indexed `EXISTS` finds rows on an old `kms_key_version` label — re-wraps their data keys (`user_secrets_rewrap_progress`). Retries after 5 minutes on a KMS or database failure. |
+| `run_mcp_sweep` | `engine/agents/mcp_sweep.py` | Every `MCP_SWEEP_INTERVAL_SECONDS` while MCP is on: refreshes OAuth tokens that expire soon and re-lists the tools of servers not checked for `MCP_TOOLS_RECHECK_HOURS`. |
+
+On shutdown the bridge also waits up to 5 s for secret use-count writes still in flight (`drain_usage_writes`; `user_secret_usage_drain_timeout` if some are lost).
 
 ---
 
@@ -75,7 +88,8 @@ The LangGraph + DeepAgents runtime. Smaller config surface, but it has a **hard 
 | TLS cert/key (+ CA for mTLS) | 🔒 | `REQUIRE_TLS`/`REQUIRE_MTLS` default `true`; the entrypoint refuses to start without readable certs. The checkpointer URL also auto-appends `sslmode=verify-full` when `INTERNAL_CA_CERT_PATH` is set. | [Deploy-time safety toggles](configuration.md#deploy-time-safety-toggles-cross-service) |
 | `OPENAI_API_KEY` | 🟢* | **Not** a startup raise — the field tolerates empty. But every agent run, title, suggestion, and voice call needs it, so it is *functionally* required. Treat as mandatory in any real deployment. | [App, API keys, RAG, MCP](configuration.md#app-api-keys-rag-mcp) |
 | **rag_service** reachable | 🟢 | Only the HR/Orthodox/Retail workflow agents call it, per-run. | [App, API keys, RAG, MCP](configuration.md#app-api-keys-rag-mcp) |
-| **mcp_gateway** reachable | 🟢 | An optional sibling project, never a start gate — and not needed at all if `MCP_GATEWAY_URL` is set empty (MCP off). When set, each run connects to load live MCP tools; a gateway that is down or misses `MCP_CONNECT_TIMEOUT_SECONDS` costs the run its MCP tools, never the run (`mcp_session_unavailable`). The tool catalog (`GET /tools`) is served from the manifest cache once warm, and 502s on a cold cache with the gateway down. | [App, API keys, RAG, MCP](configuration.md#app-api-keys-rag-mcp) |
+| **mcp_gateway** reachable | 🟢 | A service of the stack, never a start gate — and not contacted at all if `MCP_GATEWAY_URL` is empty (MCP off: no MCP connection is attempted, there is no direct route). When set, each run leg opens one session per server of its bundle through the proxy; a server (or the proxy) that is down or misses `MCP_CONNECT_TIMEOUT_SECONDS` costs the run those tools, never the run (`mcp_session_unavailable`). The tool catalog (`GET /tools`) is served from the built-in manifest cache once warm, and 502s on a cold cache with Tavily unreachable. | [App, API keys, RAG, MCP](configuration.md#app-api-keys-rag-mcp) |
+| `TAVILY_API_KEY_FILE` | 🔴 when set | Like every `*_FILE`: set but unreadable raises at settings import. Unset and `TAVILY_API_KEY` empty is fine — the run just has no Tavily tools. On Dennis the Swarm secret `magenticx_tavily_api_key` must exist before the release, or the stack deploy itself fails. | [App, API keys, RAG, MCP](configuration.md#app-api-keys-rag-mcp) |
 | **sandbox_runner** reachable | 🟢 | An optional sibling project, never a start gate. It only decides whether `execute` works: with `SANDBOX_RUNNER_URL` empty the tool does not exist; with it set but the runner down, each `execute` call returns an error result and the run continues — there is no unsandboxed fallback. | [sandboxed-execution.md](../flows/sandboxed-execution.md) |
 
 **Minimum to boot (prod):** `INTERNAL_SERVICE_SECRET`, a reachable `agent_runtime` DB (+ its password secret), and valid TLS material. `OPENAI_API_KEY` isn't boot-enforced but nothing useful runs without it.
@@ -108,6 +122,7 @@ These have no `settings.py`; they boot from image env vars + command flags. Thei
 | **redis** | `/run/secrets/redis_password` | Configured purely by command flags; TLS is **hardwired** in the command (`--tls-port 6379`, plain port disabled) — no `REQUIRE_TLS` toggle. Ephemeral (`--save "" --appendonly no`). |
 | **vectordb** | `vectorstore` volume mount | `IS_PERSISTENT=TRUE`, `PERSIST_DIRECTORY=/chroma/chroma`. No auth/TLS today (tracked in the security audit). |
 | **agentic_ui (nginx)** | `BFF_BASE_URL`, `TRUSTED_PROXY_SECRET` (via the secret shim), TLS material | 🔒 `REQUIRE_TLS` via `entrypoint-nginx-tls.sh`; needs the CA to verify the bridge upstream. The `load-secrets-and-exec.sh` shim reads the proxy secret from `/run/secrets` into the env before `envsubst` renders the template. Never holds `INTERNAL_SERVICE_SECRET`. |
+| **mcp_gateway** | Nothing: no dependencies, no secrets, no volumes, no env vars | Smokescreen starts from the baked-in `/etc/smokescreen.yaml` (an unknown field there stops it). Health is a static `/usr/local/bin/healthcheck` binary that TCP-connects to `:4750` (distroless, no shell), never an egress attempt. No TLS of its own: it only relays `CONNECT` tunnels whose TLS is end to end. |
 
 ---
 
@@ -123,7 +138,7 @@ The single most common "service won't boot" cause after secrets is TLS. The `mag
 - **A shell variable overrides `.env`.** docker compose takes a Windows/shell environment variable over `magenticx/.env`; a stale `TRUSTED_PROXY_SECRET` in the shell equal to `INTERNAL_SERVICE_SECRET` makes the bridge refuse to start.
 - **"Dev mode" relaxes three of the bridge's four hard gates.** With `APP_ENV` unset or `development`/`test`, `SESSION_TOKEN_SECRET` is not required (an auto-fallback kicks in), the dev file signer is allowed, and the TLS entrypoints aren't used — but both proxy secrets, `DATABASE_URL`, Entra and a signing key are *always* required. **Unset means `development`**, so the production compose sets `APP_ENV=production` explicitly; it went unset for a long time, silently disabling the production-only checks.
 - **agents fails fast on its own DB, by design.** Unlike a lazily-connected store, the checkpointer is opened in the lifespan and the comment is explicit: *fail fast and loud if `agent_runtime` is unreachable.* This is intentional — a running agents service with no checkpointer would lose every conversation on the first turn, so it refuses to serve at all.
-- **rag_service starts without Chroma; agents starts without the MCP gateway; the bridge starts without KMS/Redis.** These are all 🟢 lazy — the service boots green and only the dependent feature 500s. MCP goes further: it is optional, so a missing gateway does not even fail the run — the agent just runs without its MCP tools. Don't diagnose a down vectordb by looking at whether rag_service started; look at whether `/retrieve` calls fail.
+- **rag_service starts without Chroma; agents and the bridge start without `mcp_gateway`; the bridge starts without KMS/Redis and without `USER_SECRETS_KMS_KEY_ID`.** These are all 🟢 lazy — the service boots green and only the dependent feature fails. MCP goes further: it is optional, so a missing proxy does not even fail the run — the agent just runs without its MCP tools. The secrets store fails **closed**: no key id, no KMS or no Redis means 503 `secrets_unavailable`, never a cached value. Don't diagnose a down vectordb by looking at whether rag_service started; look at whether `/retrieve` calls fail.
 - **Swarm ignores `depends_on`.** Boot order is not guaranteed. The whole design leans on fail-fast + restart loops: bring up Postgres and the dependent services stop crash-looping on their own. There is no orchestrated "wait for X."
 - **Two databases, one instance.** The bridge migrates `chat_db`; agents owns `agent_runtime` on the *same* Postgres. Either can independently block its owner's boot. See [configuration.md → agents reads two databases](configuration.md#sharp-edges-and-behavioral-notes).
 - **`*_FILE` unreadable is fail-loud; unset is a silent fallback** to the plain env var (what local `.env` relies on). A permission slip on a mounted secret raises at startup — it does not quietly skip.
@@ -135,7 +150,9 @@ The single most common "service won't boot" cause after secrets is TLS. The `mag
 | Concept | File | What to look for |
 | --- | --- | --- |
 | bridge start gates | [magenticx/dialogue_bridge/core/settings.py](../../magenticx/dialogue_bridge/core/settings.py) | `_finalize_secrets` (`TRUSTED_PROXY_SECRET`, `INTERNAL_SERVICE_SECRET`, must-differ check, Entra, `SESSION_TOKEN_SECRET`, dev-signer refusal); `SigningSettings` (signing config); `DatabaseSettings.url = Field(...)` |
-| bridge migration lifespan | [magenticx/dialogue_bridge/main.py](../../magenticx/dialogue_bridge/main.py) | `lifespan` → `_run_alembic_upgrade`, `RUN_MIGRATIONS_ON_STARTUP` |
+| bridge migration lifespan | [magenticx/dialogue_bridge/main.py](../../magenticx/dialogue_bridge/main.py) | `lifespan` → `_run_alembic_upgrade`, `RUN_MIGRATIONS_ON_STARTUP`; `run_user_secrets_maintenance`, `run_mcp_sweep`, `drain_usage_writes` |
+| secrets store fail-closed | [magenticx/dialogue_bridge/engine/account/user_secrets.py](../../magenticx/dialogue_bridge/engine/account/user_secrets.py) | `_key_id`, `_provider` (file backend refused outside dev/test), `OpenLimiter` |
+| mcp_gateway image | [magenticx/mcp_gateway/Dockerfile](../../magenticx/mcp_gateway/Dockerfile) | Smokescreen build, `HEALTHCHECK`, `USER 65532` |
 | agents proxy gate | [magenticx/agents/core/settings.py](../../magenticx/agents/core/settings.py) | `_require_proxy_secret` |
 | agents checkpointer boot | [magenticx/agents/main.py](../../magenticx/agents/main.py) | `_init_durable_checkpointer`, `_ensure_checkpointer_database` (fail-fast) |
 | rag start gate | [magenticx/rag_service/core/settings.py](../../magenticx/rag_service/core/settings.py) | `_require_proxy_secret` |
@@ -143,5 +160,3 @@ The single most common "service won't boot" cause after secrets is TLS. The `mag
 | TLS fail-closed | [magenticx/tls/entrypoint-tls.sh](../../magenticx/tls/entrypoint-tls.sh) | `REQUIRE_TLS`, `REQUIRE_MTLS`, `-r` readability check |
 | full tunable surface | [docs/architecture/configuration.md](configuration.md) | every env var, per service |
 | secret delivery | [docs/architecture/secrets.md](secrets.md) | which var is backed by which secret |
-</content>
-</invoke>

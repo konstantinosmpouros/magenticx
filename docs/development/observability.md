@@ -134,6 +134,45 @@ Every event name below is a stable string emitted via `EventLogger`. The `http_r
 | `conversation_reap_outbox_failed` | WARN | the outbox itself could not be read or updated (`error_type`); rows stay for the next drain |
 | `conversation_files_copy_failed` | WARN | a fork could not be given its source's agent files (`error_type`); the fork works without them |
 
+### dialogue_bridge — secrets, fresh sign-in and MCP servers (plan 46)
+
+Audit-grade events: ids are keyed hashes (`user_ref`, `secret_ref`, `server_ref` = hash of `user_id:server_id`, `host_ref`, `run_ref`, `session_ref`); never a value, a hint, a token, a code, a full URL or a header. A secret's purpose is logged as its `scope` only (`mcp_server` / `llm_provider`).
+
+| Event | Level | Notes |
+| --- | --- | --- |
+| `user_secret_created` / `user_secret_replaced` / `user_secret_deleted` | INFO | a secret saved, replaced or deleted (`remove_prefix` adds `count`) |
+| `user_secret_validated` | INFO | a secret opened to validate it (`run_ref`) |
+| `user_secret_open_refused` | WARN | an open refused: `reason=rate_limited` (`limit` = `per_purpose` \| `per_user` \| `global`) or `integrity` (the value did not authenticate) |
+| `secrets_open_anomaly` | WARN | at most once per kind per minute: a tripped open limit, or more than `USER_SECRETS_ANOMALY_DISTINCT_USERS` users opening secrets in one minute (`kind`, `distinct_users`) — alert on any |
+| `user_secrets_kms_refused` / `user_secrets_kms_failed` | WARN | KMS refused / failed a key operation (`operation`, `error_type`) → 503 `secrets_unavailable` |
+| `user_secrets_limits_unavailable` | WARN | Redis could not count an open; the open is refused (fail closed) |
+| `user_secrets_file_backend_refused` | ERROR | the dev `file` KMS backend used outside development/test |
+| `user_secrets_purged` | INFO | the account purge deleted every secret of a user (`count`) |
+| `user_secret_usage_pruned` / `user_secret_usage_not_recorded` / `user_secret_usage_drain_timeout` | INFO / WARN / WARN | daily use counts past retention deleted (`rows`); one count lost to a DB error; counts still in flight at shutdown |
+| `user_secrets_rewrap_started` / `user_secrets_rewrap_progress` | INFO | a re-wrap after a key rotation (`key_version_label`); per batch and at the end (`rewrapped`, `skipped`, `failed`, `remaining`, `done`) — wait for `remaining=0` before disabling the old key version |
+| `user_secret_rewrap_refused` | ERROR | KMS refused to re-wrap one row's data key (`secret_ref`); the row is left as it was |
+| `user_secrets_maintenance_kms_unavailable` / `_db_failed` / `_unexpected_error` | WARN / WARN / ERROR | a maintenance pass failed; retried after 5 minutes |
+| `step_up_granted` / `step_up_required` | INFO | a fresh sign-in opened the 10-minute secrets window (`session_ref`); a secret action was refused with `403 step_up_required` (`user_ref`) |
+| `step_up_grant_failed` / `step_up_window_unavailable` / `step_up_start_limit_unavailable` | WARN | Redis down: the window could not be recorded (the sign-in lands on `reason=unavailable`), could not be read (treated as closed), or the start cap could not be counted (allowed) |
+| `oidc_reauth_purpose_unavailable` | WARN | the re-authentication's purpose could not be read back; no window is granted |
+| `mcp_ssrf_refused` | INFO | a URL the URL rules refused (`reason`, `host_ref`) — a user typing an internal or private address |
+| `mcp_user_server_test` / `mcp_probe_failed` | INFO | a connection test (`ok`, `error_code`, `transport`, `tool_count`, `host_ref`); a failure's `exception_type` |
+| `mcp_user_server_added` / `_updated` / `_removed` / `_enabled` / `_disabled` / `_trusted` | INFO | registry changes (`kind`, `auth_type`, `health`, the PATCH's `fields`, `trusted`) |
+| `mcp_config_applied` | INFO | an edited `mcp.json` applied (`added`, `changed`, `removed`) |
+| `mcp_oauth_started` / `mcp_oauth_connected` / `mcp_oauth_refreshed` / `mcp_oauth_revoked` | INFO | OAuth connection lifecycle (`registration`, `tools_ok`) |
+| `mcp_oauth_failed` | WARN | a callback refused (`reason`: `state_mismatch`, `issuer_mismatch`, `access_denied`, `token_exchange_failed`, …) |
+| `mcp_oauth_refresh_unavailable` / `mcp_oauth_revoke_failed` / `mcp_oauth_state_unavailable` | WARN | a refresh that could not run; a best-effort revocation that failed (`exception_type`); Redis down for the OAuth state (the callback is refused) |
+| `mcp_tools_changed` | WARN | a test, re-list or OAuth connect found a tool list different from the approved one: health `changed`, held as pending (`added`, `removed`, `changed` counts) |
+| `mcp_server_skipped` | INFO / WARN | a server left out of a run's bundle: `reason=credentials_missing`, or its secret could not be opened (`reason` = the store's error code) |
+| `mcp_access_unavailable` | WARN | the run's bundle could not be built (DB error): built-in servers only |
+| `mcp_credentials_issued` / `mcp_credentials_refused` | INFO | `POST /v1/internal/credentials` answered (`kind`, `servers`) or refused (not live, not that user's) |
+| `mcp_sweep_pass` | INFO | the background sweep did work (`refreshed`, `rechecked`) |
+| `mcp_sweep_refresh_skipped` / `mcp_sweep_recheck_skipped` / `mcp_sweep_db_failed` / `mcp_sweep_unexpected_error` | WARN / WARN / WARN / ERROR | one server skipped (its secret could not be used); a failed pass |
+
+### mcp_gateway (Smokescreen)
+
+The egress proxy writes Smokescreen's own JSON log lines, one per decision. A refusal is a `CANONICAL-PROXY-DECISION` line with `allow=false` and `requested_host` — the **plain host** (Smokescreen does not hash), never a path, header or credential (the tunnel is TLS end to end). Sustained refusals for internal names or private addresses are SSRF attempts through a user's server URL or a hostile server's redirect target; a monitoring panel for them is built from these lines in `../monitoring` (that repository's own change, not part of plan 46's release).
+
 ### Scheduler alert events
 
 The scheduler (scheduled tasks + workflow schedules, [scheduled-tasks § Alert log events](../flows/scheduled-tasks.md#alert-log-events)) emits these for the Loki alert rules in `../monitoring`. **The event and field names are a contract** — the rules match them literally. All fields are integers or ids; no content, prompt or title is ever logged.
@@ -167,14 +206,23 @@ In JSON logs (`LOG_FORMAT=json`) the fields sit under `fields`, e.g. `{"event": 
 | `agent_initialization_started` / `_completed` / `_failed` | INFO/WARN | per-run agent build |
 | `agent_stream_started` / `agent_stream_completed` | INFO | run lifecycle |
 | `agent_stream_failed` | ERROR | traceback |
-| `mcp_session_starting` / `mcp_session_ready` / `mcp_session_closed`, `mcp_tools_loaded`, `agent_tools_attached` | INFO | tool wiring: `live_tool_count`, `mcp_available` (false = run went ahead without MCP), `attached_tool_count` |
-| `mcp_disabled` | INFO | MCP is off (`MCP_GATEWAY_URL` empty) — the run uses the agent's own tools; expected on deployments without the add-on |
-| `mcp_session_unavailable` | WARN | MCP is on but the gateway refused, was unknown, or missed the connect + handshake deadline: `endpoint`, `exception_type`, `timeout_seconds`. The run continues **without** MCP tools — sustained bursts mean the gateway is down |
+| `mcp_tools_loaded`, `agent_tools_attached` | INFO | tool wiring: `live_tool_count`, `mcp_available` (false = run went ahead without MCP tools), `attached_tool_count` |
+| `mcp_disabled` | INFO | MCP is off (`MCP_GATEWAY_URL` empty) — no MCP connection is made; the run uses the agent's own tools |
+| `mcp_sessions_ready` | INFO | the run's MCP sessions (plan 46): `server_count`, `open_count`, `tool_count` |
+| `mcp_session_unavailable` | WARN | one server of the run could not be opened (refused by the proxy, unreachable, timed out, not MCP): `server_id`, `server_kind`, `outcome`. The run continues **without that server's** tools — a burst across every server means `mcp_gateway` is down |
+| `mcp_session_lost` | WARN | a session ended during the run: `server_id`, `server_kind`, `exception_type` |
+| `mcp_server_skipped` | INFO / WARN | a bundle entry not opened: `reason=not_configured` (a built-in server without its URL or key here) or `url_refused` (not https:443, userinfo) |
+| `mcp_tools_changed` | WARN | the served tool list's `tools_hash` differs from the one the user approved: that server's tools are dropped for this run (`server_id`, `server_kind`) |
+| `mcp_server_too_many_tools` / `mcp_run_too_many_tools` | WARN | more than 100 tools on one server (the server is dropped) / past 300 tools in the run (this server's are dropped): `limit` |
+| `mcp_tool_dropped` | WARN | one tool refused by the hygiene rules (name, schema size or depth): `reason` |
+| `mcp_tool_name_collision` | WARN | a tool's name was still taken after prefixing; the tool is dropped |
+| `mcp_access_in_context` | WARN | an `mcp_access` bundle arrived inside `config.context`; it was moved out before the agent was built |
+| `mcp_credentials_unavailable` | INFO / WARN | a background task or workflow run got no MCP access from the bridge (`reason=not_found` / `fetch_failed`): built-in servers only |
 | `agent_tools_mcp_disabled` | INFO | MCP off, so the agent's declared/enabled MCP tools are skipped (`skipped_tools`) — replaces the `agent_tools_missing` WARN in that case |
-| `agent_tools_missing` | WARN | MCP on, but declared tools are absent from the live gateway manifest: `missing_tools` |
-| `tools_mcp_disabled` | INFO | `GET /tools` served an empty catalog because MCP is off (200, no gateway call) |
-| `tools_refresh_failed`, `agent_tools_catalog_warm_failed` | WARN | MCP on, gateway unavailable for the catalog (`GET /tools` → 502; Agents tab lists no gateway tools) |
-| `mcp_tools_fetch_failed` / `mcp_tools_fetch_skipped` | WARN / INFO | a catalog fetch failed (`exception_type`, `retry_after_seconds`=30); fetches within the next 30 s are skipped and fail fast |
+| `agent_tools_missing` | WARN | MCP on, but declared tools are absent from the run's live MCP tools: `missing_tools` |
+| `tools_mcp_disabled` | INFO | `GET /tools` served an empty catalog because MCP is off (200, no MCP call) |
+| `tools_refresh_failed`, `agent_tools_catalog_warm_failed` | WARN | MCP on, the built-in servers could not be read for the catalog (`GET /tools` → 502; the Agents tab lists no built-in MCP tools) |
+| `mcp_tools_fetch_failed` / `mcp_tools_fetch_skipped` | WARN / INFO | a built-in catalogue fetch failed (`failure_reason=servers_unavailable`, `retry_after_seconds`=30); fetches within the next 30 s are skipped and fail fast |
 | `checkpoint_committed` | INFO | durable LangGraph head (`thread_id`, `checkpoint_id`) |
 | `checkpoint_commit_emit_failed`, `checkpoint_interrupt_probe_failed`, `checkpoint_release_failed` | WARN | checkpointer edge cases |
 | `tool_call_error` | WARN | tool raised → encoded as `ToolMessage(status=error)`, `exception_type` |
@@ -231,8 +279,11 @@ flowchart TD
 | --- | --- | --- |
 | **Drop** | `username, title, file_name, filename, message_content, content, history, messages, prompt, completion, query, answer, text, input, output, delta, chunk, sql, page_content, documents` | `[OMITTED]` |
 | **Hash** | `client_ip` only | `h:<HMAC-SHA256 prefix>` (one-way, correlatable) |
-| **Redact** | key *contains* `password, token, authorization, cookie, secret, csrf, datab64, data_b64` | `[REDACTED]` |
+| **Redact** | key *contains* `password, token, authorization, cookie, secret, csrf, datab64, data_b64, api_key, api-key, apikey` (so `authorization_token`, `tavilyApiKey`, `x-api-key` too), or is exactly `x-provider-credentials`, `custom_header_value`, `variables` (plan 46) | `[REDACTED]` |
+| **Scrub** (plan 46) | any string value, before truncation: `sk-ant-…`, `sk-…`, `AIza…`, `gh[pousr]_…`, `github_pat_…`, `xox[abprs]-…`, `tvly-…` (each with a long tail, so ordinary words never match) → `[REDACTED]`; `Bearer <token>` → `Bearer [REDACTED]` (`scrub_secret_values`) | masked in place |
 | **Truncate** | any string | first 256 chars + `...<truncated>` |
+
+> **Known gap.** Redaction and the scrub run over the logged **fields** only; the event's message text and exception text are not scrubbed. Never interpolate a value into a message or raise an exception whose text carries a credential — MCP and secrets code log types and hashed ids only.
 
 > **Why `user_id`/`session_id` are not in the Hash tier.** They were originally hashed alongside `client_ip`, but that made the logs impossible to reconcile with the database (where those ids are stored raw) and broke the per-user / per-session Grafana dashboards (*User flow*, *Users & Sessions*). Hashing was removed for those two fields in `_should_hash_field` (now `return k == "client_ip"`); `client_ip` stays hashed — it is genuinely sensitive and never needs a DB join. The `username` field is still **dropped** entirely (`[OMITTED]`), so a human-readable handle never leaks; only the opaque DB id is logged.
 
@@ -429,6 +480,7 @@ Later, with Phase 3's OTel SDK: create the app's `TracerProvider` **before** `in
 ## Sharp Edges and Behavioral Notes
 
 - **The redaction key must be provisioned in prod, or `client_ip` correlation silently degrades.** With neither `LOG_REDACTION_SECRET_WRAPPED` nor the file, each service hardens to a *random per-process* key — the `client_ip` hash no longer matches across services or survives a restart (`user_id`/`session_id` are unaffected — they are logged raw). This is fail-safe (never the reversible default), not fail-loud. With the wrapped value set (Dennis since plan 48 R1) it **is** fail-loud: a failed KMS unwrap stops the service at boot.
+- **MCP and secrets logs carry no values or URLs.** The bridge hashes every server, host, user, secret and run id in those events; the agents log the bundle's `server_id` (a catalogue id or `r-<slug>`) and kind, never its URL or headers. Only `mcp_gateway`'s Smokescreen lines name a host in clear.
 - **Change the redaction key in all three services in one release.** They must hash with the same key; a fresh wrapped key (see [secrets.md § Rotation](../architecture/secrets.md#rotation)) resets every `client_ip` hash, as R1 did.
 - **The inference hop inherits the id from the request task, not an explicit hand-off.** `_run`/`_do_stream` run in `asyncio.create_task` children of the `/start` request, so they inherit a *copy* of its context (including `request_id`) — that's why `get_context().get("request_id")` returns the right id in the detached run even though it executes after `/start` has returned and the middleware cleared its own context. If a run were ever launched outside a request context, `get_context()` returns `{}` and `internal_service_headers(None)` falls back to agents minting its own id (graceful degradation, not a crash).
 - **The correlation id is untrusted and validated everywhere.** `sanitize_request_id()` rejects anything outside `[A-Za-z0-9._-]{1,128}` (newlines, the `|` console delimiter, oversized values) and regenerates a server-side UUID — verified: a request with `X-Request-ID: evil|injected …` is dropped and replaced, never written to the log. The id is for correlation only and is never consulted for auth.
@@ -460,7 +512,7 @@ Later, with Phase 3's OTel SDK: create the app's `TracerProvider` **before** `in
 | Request middleware | [magenticx/dialogue_bridge/core/logging/middleware.py](../../magenticx/dialogue_bridge/core/logging/middleware.py) | `RequestLoggingMiddleware`, `duration_ms` |
 | Context binding | [magenticx/dialogue_bridge/core/logging/filters.py](../../magenticx/dialogue_bridge/core/logging/filters.py) | `RequestContextFilter.filter` |
 | Formatters | [magenticx/dialogue_bridge/core/logging/formatters.py](../../magenticx/dialogue_bridge/core/logging/formatters.py) | `JsonFormatter`, `ConsoleFormatter` |
-| Redaction | [magenticx/dialogue_bridge/core/logging/redaction.py](../../magenticx/dialogue_bridge/core/logging/redaction.py) | `sanitize_for_logging`, `_stable_hash`, drop set |
+| Redaction | [magenticx/dialogue_bridge/core/logging/redaction.py](../../magenticx/dialogue_bridge/core/logging/redaction.py) | `sanitize_for_logging`, `_stable_hash`, drop set, `_SENSITIVE_FIELD_NAMES`, `scrub_secret_values` |
 | DB operation timing | [magenticx/dialogue_bridge/core/logging/operations.py](../../magenticx/dialogue_bridge/core/logging/operations.py) | `logged_db_operation`, `elapsed_ms` |
 | Stream metrics | [magenticx/dialogue_bridge/core/logging/stream_metrics.py](../../magenticx/dialogue_bridge/core/logging/stream_metrics.py) | `StreamMetrics`, `first_byte_latency_ms` |
 | Cross-service headers | [magenticx/dialogue_bridge/core/security/internal_trust.py](../../magenticx/dialogue_bridge/core/security/internal_trust.py) | `internal_service_headers` (X-Request-ID injection) |

@@ -724,6 +724,8 @@ To refresh it, the SPA sends the user through `GET /v1/auth/oidc/login?reauth=tr
 | Callback | resolves or creates the user by `oid` | the returned `oid` must equal the session user's **before** the user table is touched — a mismatch neither switches nor creates an account |
 | Lands on | `ENTRA_POST_LOGIN_REDIRECT` | the same, with `?reauth=done` (or `?reauth=failed&reason=…`, the old session untouched) |
 
+A re-authentication may also name a **purpose** (`?purpose=secrets`, plan 46) and ask to end in a popup — see [§ Fresh sign-in for secrets](#fresh-sign-in-for-secrets-step-up).
+
 ### The `pdl` claim: a frozen session
 
 While an account has an open `account_deletions` row, every session minted for it — at sign-in (`finalize_login`), refresh, and account switch, each reading the row it already has a database session for — carries `pdl: true`. On the hot path nothing new is read:
@@ -735,3 +737,80 @@ While an account has an open `account_deletions` row, every session minted for i
 | `require_session` (`/session`, sign-out, account switching) | allowed — `/session` returns `pendingDeletion` so the SPA shows the pending screen |
 
 Cancelling the deletion does not re-mint the session; the SPA calls `/session/refresh`, which re-reads the row and mints tokens without `pdl`.
+
+## Fresh sign-in for secrets (step-up)
+
+Plan 46 stores credentials users hand the platform (an MCP server's token, OAuth tokens; plan 47 adds model-provider keys) in the per-user secrets store ([secrets.md § The per-user secrets store](../architecture/secrets.md#the-per-user-secrets-store-plan-46)). Changing one — and even seeing its last four characters, dates and use counts — needs a **fresh Microsoft sign-in** in the last 10 minutes. A stolen session cookie or an XSS script can use the app as the user, but it cannot complete a Microsoft credential prompt, so it cannot add, replace or remove a secret silently. The fresh sign-in is the plan 32 re-authentication above with `purpose=secrets`; its callback mints a new session as usual and then grants **that new session** a window.
+
+```mermaid
+sequenceDiagram
+    participant UI as agentic_ui (Plugins)
+    participant P as popup (same origin)
+    participant BR as dialogue_bridge
+    participant R as Redis
+    participant E as Microsoft Entra
+
+    UI->>BR: a write that carries a secret
+    BR-->>UI: 403 {"code":"step_up_required"}
+    UI->>P: open /api/v1/auth/oidc/login?reauth=true&purpose=secrets&popup=1
+    P->>BR: GET /oidc/login (session cookie)
+    BR->>R: count the start (10 per user per hour)
+    BR->>R: flow state + reauth intent + reauth_purpose {purpose, popup}
+    BR-->>P: 302 to Entra (prompt=login)
+    P->>E: credentials again
+    E-->>P: 302 to /oidc/callback
+    P->>BR: GET /oidc/callback
+    BR->>BR: same oid as the session user? mint a new session (cookies)
+    BR->>R: SET stepup:secrets:<sha256(new sid)> EX 600
+    BR-->>P: 302 /step-up-done.html?ok=1&popup=1
+    P-->>UI: postMessage to opener + BroadcastChannel("magenticx:popup")
+    UI->>BR: the same write again (now inside the window)
+```
+
+| Key fact | Value / detail |
+| --- | --- |
+| Start | `GET /v1/auth/oidc/login?reauth=true&purpose=secrets[&popup=1]` (browser path `/api/v1/…`); needs a session like every re-authentication |
+| `purpose` without `reauth=true` | 400 |
+| Unknown `purpose` | 422 (the parameter accepts only `secrets`; `REAUTH_PURPOSES` in `core/auth/oidc.py`) |
+| Start cap | `USER_SECRETS_STEP_UP_STARTS_PER_HOUR` (10) per user and hour → 429; counted in Redis (`stepup:starts:*`) and **fails open** like every rate limit (the start only sends the browser to Microsoft, the real gate). The general `auth_rate_limit` applies too |
+| Purpose storage | `auth:oidc:reauth_purpose:<state>` = `{"purpose", "popup"}`, beside the plan 32 intent, single use (read and deleted at the callback). A Redis error or anything malformed reads as "no purpose" (`oidc_reauth_purpose_unavailable`), which can only withhold the window |
+| The window | Redis `stepup:secrets:<sha256(session id)>`, TTL `USER_SECRETS_STEP_UP_WINDOW_SECONDS` (600, 60–3600). Granted to the session **just minted** — the one the browser now holds — never to the one that asked, and never a cookie flag or token claim the browser could set or replay. Another session, even the same user's in another browser, has none |
+| Checked by | `require_secrets_window` (a dependency) and `has_secrets_window` (`engine/account/step_up.py`); **fails closed** — Redis down = no window (`step_up_window_unavailable`) |
+| Refusal | `403 {"detail": {"code": "step_up_required", "message": "Please sign in again to manage your keys."}}`, logged `step_up_required`; a grant logs `step_up_granted` (session id hashed) |
+| Grant failure | Redis down at the callback: the user is signed in again but lands on the failure page with `reason=unavailable` (`step_up_grant_failed`) |
+
+**What needs the window** (the MCP routes are in [mcp-servers.md](mcp-servers.md)): adding a custom server with a token or custom header, replacing or clearing a key (`PATCH` with `authorization_token` / `custom_header`), removing a server that holds a secret, applying an `mcp.json` that adds, replaces or removes a key, and starting an OAuth connection. Reading the list or the JSON view never needs it, but outside the window a secret shows only "Saved" / "Not set" — no hint, dates or use counts. Switching a server on or off, Trusted, and accepting a tool change never need it.
+
+### Fixed landings, no open redirect
+
+The callback never takes a return address from the request. A fresh sign-in for secrets lands on one of:
+
+| Case | Lands on |
+| --- | --- |
+| Popup, success | `/step-up-done.html?ok=1&popup=1` |
+| Popup, failure | `/step-up-done.html?ok=0&reason=<code>&popup=1` |
+| Full page (popups blocked), success | `/plugins?tab=mcp&reauth=done` |
+| Full page, failure | `/plugins?tab=mcp&reauth=failed&reason=<code>` |
+
+`<code>` is one of the callback's own refusal codes: `failed`, `denied`, `mismatch` (another Microsoft account than the session's), `conflict`, `disabled`, `unavailable` (the window could not be recorded). As with every re-authentication, a failure leaves the existing session untouched.
+
+### The popup page and COOP
+
+The app is served with `Cross-Origin-Opener-Policy: same-origin` (`agentic_ui/security-headers.conf`). Once a popup has been to Microsoft and back, the browser has severed the opener link: `window.opener` is null in the popup, and the opener's handle reports the popup `closed` while it is still open. So the end page cannot rely on the opener alone:
+
+- `public/step-up-done.html` loads `step-up-done.js` (a file, not an inline script: the CSP allows scripts from this origin only). It posts `{type: "magenticx:step-up", ok}` to `window.opener` (our origin only) **and** on `BroadcastChannel("magenticx:popup")`, which reaches the app because it is keyed by origin, not by opener. Then a popup closes itself; a full-page sign-in (no opener, no `popup=1`) goes on to `/plugins?tab=mcp&reauth=done|failed`.
+- `shared/lib/popupAuth.ts` listens on both channels and checks every message (same origin, the expected `type`, its fields). There is no "popup closed" polling, because that signal lies after the first redirect; the wait ends with the answer, a Cancel, or 5 minutes.
+- `shared/hooks/useStepUp.ts` wraps a write: it sends it and, on `403 step_up_required`, opens the popup, waits, and sends the same write once more (a second refusal is the caller's error). When the caller already knows the window is closed, the popup opens first, inside the click, because a popup opened after a request returns is often blocked. With popups blocked the whole page goes to the sign-in and comes back to `/plugins?tab=mcp&reauth=done`.
+
+The same COOP-proof pattern ends an MCP server's OAuth popup (`/mcp-oauth-done.html`, [mcp-servers.md § Phase 4](mcp-servers.md#phase-4--oauth)).
+
+| Concept | File | What to look for |
+| --- | --- | --- |
+| Purpose + popup on the flow | [magenticx/dialogue_bridge/core/auth/oidc.py](../../magenticx/dialogue_bridge/core/auth/oidc.py) | `REAUTH_PURPOSES`, `ReauthPurpose`, `consume_reauth_purpose` |
+| Start, callback, landings | [magenticx/dialogue_bridge/router/account/auth.py](../../magenticx/dialogue_bridge/router/account/auth.py) | `oidc_login` (`purpose`, `popup`), `_step_up_landing`, `grant_secrets_window` after `finalize_login` |
+| The window | [magenticx/dialogue_bridge/engine/account/step_up.py](../../magenticx/dialogue_bridge/engine/account/step_up.py) | `StepUpStore` (`grant`, `has`, `allow_start`), `require_secrets_window`, `STEP_UP_REQUIRED` |
+| Popup end page | [magenticx/agentic_ui/public/step-up-done.js](../../magenticx/agentic_ui/public/step-up-done.js) | opener message + BroadcastChannel, close or navigate |
+| Popup plumbing | [magenticx/agentic_ui/src/shared/lib/popupAuth.ts](../../magenticx/agentic_ui/src/shared/lib/popupAuth.ts) | `POPUP_CHANNEL`, `POPUP_TIMEOUT_MS`, the message checks |
+| The hand-off hook | [magenticx/agentic_ui/src/shared/hooks/useStepUp.ts](../../magenticx/agentic_ui/src/shared/hooks/useStepUp.ts) | `useStepUp` (`run`), the full-page return |
+| Start URL | [magenticx/agentic_ui/src/shared/lib/api/auth.ts](../../magenticx/agentic_ui/src/shared/lib/api/auth.ts) | `secretsStepUpUrl` |
+| Tests | [tests/dialogue_bridge/account/test_step_up.py](../../tests/dialogue_bridge/account/test_step_up.py) | the window, its expiry and its binding to the session |

@@ -176,7 +176,8 @@ sequenceDiagram
     O->>AP: runs.create {assistant_id = graph_id, input}
     AP->>TR: create_run → asyncio task
     AP-->>O: run (pending) — the tool returns the task id
-    TR->>TR: build the node via build_deep_agent, own MCP session
+    TR->>TR: build the node via build_deep_agent
+    TR->>TR: owner's MCP bundle from the bridge (POST /v1/internal/credentials), own MCP sessions
     loop the run streams
         TR->>R: XADD task:{id}:events (AG-UI event)
     end
@@ -203,7 +204,19 @@ sequenceDiagram
 
 1. rebuilds the run context **from the task row** — `user_id`, `conversation_id`, `run_id` (the task run's id), `thread_id` = task id, `branch_thread_id` = the root's branch (the shared scratch store reads it), `async_task_id` (no `ask_user`; the tool is not even attached), and the inherited fields;
 2. builds the agent through the **same** `build_deep_agent` with `agent.async_task_node` set: the node is resolved down the tree (model and tools inherit from above, a spec can only narrow tools, never `ask_user`; gates are the run's re-resolved for its tools with the spec's on top), then built as a deep agent of its own — planning, our filesystem with the write-deny rules, our summarizer, the platform middleware, and, if it has children, its own `AsyncTaskMiddleware` whose `graph_id`s continue its path;
-3. opens its own MCP session, streams through the AG-UI normalizer into `task:{task_id}:events`, sums `TOKEN_USAGE` into the run's `usage`, and stores the final message (encrypted) as the task's result.
+3. opens its own MCP sessions (below), streams through the AG-UI normalizer into `task:{task_id}:events`, sums `TOKEN_USAGE` into the run's `usage`, and stores the final message (encrypted) as the task's result.
+
+**MCP credentials for a task run** (plan 46). A task outlives the request that started it, so the chat run's `mcp_access` bundle is not available to it — and it is never copied into the task row, its `context` or Redis. Instead every task run asks the bridge for its owner's bundle (`task_mcp_tools` in `runner.py` → `utils/mcp_access.py` `fetch_background_mcp_access`): `POST /v1/internal/credentials` with `{"user_id", "task_id"}`, over the internal hop (internal-caller header, mTLS on Dennis; `BRIDGE_CREDENTIALS_PATH`). The bridge (`engine/inference/credentials.py`) answers only for a task it knows as **live** and **owned by that user**:
+
+| Case | Bridge answer | Task run |
+| --- | --- | --- |
+| Mirror row in `conversation_tasks`, same user, not settled | `200 {"mcp_access": {...}}`, built like a chat leg's (`build_bundle`), `Cache-Control: no-store`, logged `mcp_credentials_issued` | opens one session per server, as a chat run does |
+| No mirror row yet (the `tasks:status` mirror lags the task's first request) | looked up again every 0.25 s for up to `MCP_CREDENTIALS_TASK_WAIT_SECONDS` (3 s), then as below | — |
+| Unknown, settled or another user's task | `404` (one answer for all, so an id reveals nothing), logged `mcp_credentials_refused` | built-in servers only, logged `mcp_credentials_unavailable` (`reason=not_found`) |
+| MCP off on the bridge | `200 {"mcp_access": null}` | built-in servers only |
+| Bridge unreachable or a bad answer | — | built-in servers only, `mcp_credentials_unavailable` (`reason=fetch_failed`) |
+
+With MCP off on the agents service no request is made at all. The bundle lives in memory for that run only; each run of the task (start, update, resume, wake) fetches it again. See [mcp-servers.md § Phase 9](mcp-servers.md).
 
 **`agent_runtime` tables** (`harness/async_tasks/store.py`, DDL on boot like the other stores): `async_tasks` (identity, tree position, `definition_version`, `subagent_path`, encrypted `context` and `result`, `status`, `name`, `description`, `model`, `result_preview`, `error`, `cancel_reason`, `settled_at`, `parent_notified_at`) and `async_task_runs` (`kind` start / update / resume / wake, `multitask_strategy`, `status` pending / running / success / error / interrupted / timeout, `waiting`, `error`, `usage`). The runner starts with the service (`main.py` lifespan) and is the only one; before it is up, the task routes answer 503.
 
@@ -278,6 +291,7 @@ flowchart TD
 - **Raw events are captured at settle only.** A live node is read from Redis; if the bridge first sees a settle after the agents service's stream TTL (3600 s after settle) the mirror has no `raw_events`. A task settling more than once (re-opened) is captured again.
 - **Interactive comes from the root run's `scheduled_task_id`.** An outbox item with `interactive=false` whose root run carries no scheduled task is woken interactively and logged (`task_wake_interactive_unknown`).
 - **Usage is booked on the answer that launched the tree**, not on the wake-up answer, and adds no answer to `usage_answers`.
+- **A task's MCP tools depend on the bridge at run start.** A task run whose credentials request is refused or fails still runs, with the built-in servers only: tools of the user's own servers that its parent had are then missing for that run (logged `mcp_credentials_unavailable`). A task that settled is never given credentials again until it is reopened (its mirror row is live again).
 
 ---
 
@@ -303,7 +317,8 @@ flowchart TD
 | Settings | [magenticx/dialogue_bridge/core/settings.py](../../magenticx/dialogue_bridge/core/settings.py) | `AsyncTaskSettings` (`ASYNC_TASKS_*`), `TASK_READ_*` / `TASK_MUTATE_*` rate limits |
 | Agent Protocol router (agents) | [magenticx/agents/router/agent_protocol.py](../../magenticx/agents/router/agent_protocol.py) + [utils/async_tasks.py](../../magenticx/agents/utils/async_tasks.py) | the six `/ap` endpoints, `is_parent()`, `run_view()` (settle-only masking), `_delivered()` |
 | Internal task API (agents) | [magenticx/agents/router/tasks.py](../../magenticx/agents/router/tasks.py) | `/tasks/*` (§14.3) |
-| TaskRunner (agents) | [magenticx/agents/harness/async_tasks/runner.py](../../magenticx/agents/harness/async_tasks/runner.py) | `create_task()`, `create_run()` (pending guard, reopen), `_evaluate()`, `_child_settled()`, `cancel()`, `resume()`, `recover()` |
+| TaskRunner (agents) | [magenticx/agents/harness/async_tasks/runner.py](../../magenticx/agents/harness/async_tasks/runner.py) | `create_task()`, `create_run()` (pending guard, reopen), `_evaluate()`, `_child_settled()`, `cancel()`, `resume()`, `recover()`, `task_mcp_tools()` |
+| Background MCP credentials | [magenticx/agents/utils/mcp_access.py](../../magenticx/agents/utils/mcp_access.py) + bridge [engine/inference/credentials.py](../../magenticx/dialogue_bridge/engine/inference/credentials.py), [router/internal/credentials.py](../../magenticx/dialogue_bridge/router/internal/credentials.py) | `fetch_background_mcp_access()`; `background_credentials()`, `_task_is_live()`, `POST /v1/internal/credentials` |
 | Launch token, specs, in-process client (agents) | [magenticx/agents/harness/async_tasks/](../../magenticx/agents/harness/async_tasks/) | `token.py`, `specs.py` (`graph_id_for()`, `resolve_chain()`), `client.py` (`AsyncTaskMiddleware`) |
 | Notification shape (agents) | [magenticx/agents/harness/async_tasks/notification.py](../../magenticx/agents/harness/async_tasks/notification.py) | `build_notification()`, `normalize_payload_messages()` |
 | Task tables (agents) | [magenticx/agents/harness/async_tasks/store.py](../../magenticx/agents/harness/async_tasks/store.py) | `async_tasks`, `async_task_runs` |

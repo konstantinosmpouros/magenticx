@@ -189,13 +189,35 @@ Tool enablement used to be a global user preference: the frontend subtracted a g
 Tools are now owned by the agents service:
 
 - **Declared per agent.** A deep agent declares its tool set (native + MCP) in its `agent.yaml` `tools:` list. A `YamlDeepAgent` resolves those tools from its spec at build time, independently of any request — the client no longer tells the agent which tools to attach.
-- **Switched per (user, agent).** On the agent's page (**Tools**), a user can disable a declared MCP tool or enable another gateway tool for that agent. The bridge stores the choice in `chat_db.user_agent_tool_prefs`, not in `user_preferences`, and sends it on the run config. The agent's effective MCP set is `(declared ∪ enabled) − disabled` (`BaseAgent._filter_live_tools`).
-- **Only installed servers' gateway tools (plan 39 B3).** The user installs MCP servers into their library on the Plugins page (`chat_db.user_mcp_servers`). The bridge hides an undeclared tool of a server that is not installed from the agent's Tools rows and drops its key from the run's `tool_config.enabled`; a tool the agent declares always loads (Q6). Uninstalling keeps the per-tool choices for a reinstall. See [tool-harness § Installed servers](../development/tool-harness.md#installed-servers--the-plugins-library-plan-39-b3).
-- **MCP servers are installed in Plugins, switched per agent.** **Plugins → MCP servers** lists the servers the platform offers with Install / Remove (per user); an installed server's tools appear on each agent's Tools tab, where they are switched on or off. A server an agent's own definition lists loads even when not installed, and its Tools tab says so ("Not in your Plugins").
-- **MCP can be switched off.** With `MCP_GATEWAY_URL` empty the catalog is empty, so Plugins → MCP servers offers nothing and the Agents tab offers no gateway tools to add; an agent's declared MCP tools still list, but as unavailable ("MCP is not enabled on this deployment"). Runs use the agent's own tools only. See [catalog.md § Phase 2](catalog.md#phase-2--tool-catalog).
+- **Switched per (user, agent).** On the agent's page (**Tools**), a user can disable a declared MCP tool or enable another MCP tool for that agent. The bridge stores the choice in `chat_db.user_agent_tool_prefs`, not in `user_preferences`, and sends it on the run config. The agent's effective MCP set is `(declared ∪ enabled) − disabled` (`BaseAgent._filter_live_tools`).
+- **Only enabled servers' tools (plan 39 B3, plan 46).** The user adds MCP servers to their library on the Plugins page (`chat_db.user_mcp_servers`) and can switch each on or off. For the built-in server (Tavily) plan 39's rule still holds: the bridge hides an undeclared tool of a server that is not added (or is switched off) from the agent's Tools rows and drops its key from the run's `tool_config.enabled` (`filter_tool_config`); a tool the agent declares always loads (Q6). Removing the built-in server keeps its per-tool choices for when it is added back. See [tool-harness § The user's servers](../development/tool-harness.md#the-users-servers--the-plugins-library-plan-39-b3-plan-46).
+- **MCP servers are added in Plugins, switched per agent.** **Plugins → MCP servers** lists the catalogue (Tavily, GitHub, Notion, Linear, Atlassian, Sentry, Stripe) and the user's own servers, with add, Connect, Test, Edit, Remove and the `mcp.json` view ([mcp-servers.md](mcp-servers.md)). An added server's tools appear on each agent's Tools tab, where they are switched on or off. A built-in server an agent's own definition lists loads even when not added, and its Tools tab says so ("Not in your Plugins").
+- **MCP can be switched off.** With `MCP_GATEWAY_URL` empty no MCP connection is made at all: the built-in catalogue is empty, the Agents tab offers no Tavily tools to add, and an agent's declared MCP tools still list, but as unavailable ("MCP is not enabled on this deployment"). The bridge sends no MCP access bundle, so runs use the agent's own tools only. See [catalog.md § Phase 2](catalog.md#phase-2--tool-catalog).
 - **LangGraph agents are unaffected.** `hr_policies` / `orthodox` / `retail` reach RAG through a graph **node** that calls `rag_service` over HTTP — retrieval is never a bound tool — so they have no tool set to disable and an empty request tool list changes nothing for them.
 
 Because none of this is a `user_preferences` field, none of the mutation/normalization/IndexedDB flow below applies to tool control.
+
+### User-server tools (plan 46)
+
+The tools of a server the user added themselves — a vendor catalogue server (GitHub, Notion, …) or their own `r-…` server — are not known to the agents service's catalogue (it is process-wide and lists built-in tools only). The bridge adds their rows to an agent's Tools tab from each server's approved tool snapshot (`engine/agents/tools.py` `user_server_tool_rows`, appended after the agents service's rows):
+
+| Row field | Value for a user-server tool |
+| --- | --- |
+| `key` | `<server_id>/<tool name>` (e.g. `r-my-tools/search`, `notion/search`) |
+| `declared` | always `false`: an agent definition may never name a user's own server (a declared `r-…` key is rejected at save), so these tools are **off on every agent** until the user switches them on |
+| `enabled` | `false` in the row; the user's choice in `user_agent_tool_prefs` applies over it like any MCP tool |
+| `approval` | `true`: **Ask first** is on by default |
+| `category` | from the server's `readOnlyHint` / `destructiveHint` when the server is **Trusted**; `destructive` for every tool while it is not |
+| `approvalLocked`, `approvalReason` | `true` and `"Asks: server not trusted"` while the server is not Trusted: its tools ask in every mode, Autopilot included |
+| `available`, `unavailableReason` | `false` with a reason when the server's health is `changed` ("This server's tools changed: review them in Plugins."), `blocked` ("This server's address isn't allowed.") or `auth_required` ("This server needs you to sign in again in Plugins.") |
+| `serverId`, `serverKind`, `trusted` | new fields (plan 46): the server id, `catalogue` or `remote`, and whether it is Trusted. `null` on every other row |
+| `serverInstalled` | `true` |
+
+Only enabled servers contribute rows; a switched-off server's tools disappear from every agent until it is switched on again.
+
+**Ask first by default, at run time.** The agents gate only the keys `tool_config.approvals` names, so the bridge writes the default into the run: `default_ask_first` (`engine/agents/mcp_access.py`) sets `approvals[key] = true` for every approved tool key of the user's non-built-in servers that has no explicit choice. An explicit choice either way wins. The untrusted rule is enforced again in the agents: a session of an untrusted server leaves the tool hints out of the tool's metadata and marks it untrusted, so `ApprovalPolicy` asks even in Autopilot (`untrusted_server`).
+
+**Removing a server** deletes its `<server_id>/…` rows from `user_agent_tool_prefs` (not the built-in server's, which are kept for when it is added back), its stored keys and OAuth tokens. Migration `0058` deleted every `arxiv/…` pref when arXiv was dropped.
 
 ---
 
@@ -337,6 +359,8 @@ On the agents side the main logic lives in [`harness/personalization/personaliza
 | Backend settings (voice) | [magenticx/dialogue_bridge/core/settings.py](../../magenticx/dialogue_bridge/core/settings.py) | `VoiceSettings`, `REALTIME_SUPPORTED_VOICES`, `REALTIME_DEFAULT_VOICE` |
 | TypeScript types | [magenticx/agentic_ui/src/shared/lib/types/](../../magenticx/agentic_ui/src/shared/lib/types/) | `UserPreferences`, `RealtimeVoice`, `VoiceModeLanguage` (the `ToolPreference` type was deleted) |
 | Per-(user, agent) tool disabling | [magenticx/dialogue_bridge/engine/agents/tool_prefs.py](../../magenticx/dialogue_bridge/engine/agents/tool_prefs.py) | `read_config`, `set_enabled`, `set_approval` — the replacement for the old global tool preference |
+| User-server tool rows | [magenticx/dialogue_bridge/engine/agents/tools.py](../../magenticx/dialogue_bridge/engine/agents/tools.py) | `user_server_tool_rows()`, `UNTRUSTED_REASON`, `_tool_category()` |
+| Ask-first default, plan 39 filter | [magenticx/dialogue_bridge/engine/agents/mcp_access.py](../../magenticx/dialogue_bridge/engine/agents/mcp_access.py), [mcp_servers.py](../../magenticx/dialogue_bridge/engine/agents/mcp_servers.py) | `default_ask_first()`, `user_server_tool_keys()`; `filter_tool_rows()`, `filter_tool_config()`, `delete_server()` |
 | API calls | [magenticx/agentic_ui/src/shared/lib/api/](../../magenticx/agentic_ui/src/shared/lib/api/) | `getUserPreferences()`, `updateUserPreferences()` |
 | Frontend constants | [magenticx/agentic_ui/src/shared/lib/consts/](../../magenticx/agentic_ui/src/shared/lib/consts/) | `REALTIME_VOICES`, `VOICE_MODE_LANGUAGES`, `DEFAULT_REALTIME_VOICE` |
 | Preference handlers | [magenticx/agentic_ui/src/features/settings/handlers/preferences.ts](../../magenticx/agentic_ui/src/features/settings/handlers/preferences.ts) | `usePreferencesHandlers()`, `snapshotPrefs`/`persistPrefs`, optimistic update pattern, rollback |

@@ -1,6 +1,6 @@
 # Configuration — Every Environment Variable, Per Service
 
-Each Python service is configured entirely through environment variables read by **Pydantic `BaseSettings`** classes in its `core/settings.py`; the infrastructure services (Postgres, Redis, Chroma, nginx) are configured by image env vars and command flags. The sibling projects — the MCP gateway, the sandbox runner and the monitoring stack — are configured in their own repositories. This document is the exhaustive reference for *how much you can tune each service without touching code* — every var, its default, and what it does. For the inverse — the short list of *what each service cannot boot without* — see its companion, [service-startup.md](service-startup.md). Defaults shown are the **in-code defaults**; the production compose overrides only a handful (mostly URLs, TLS paths, `LOG_FORMAT=json`, and `*_FILE` secret pointers). Settings are **case-insensitive**, load from `magenticx/.env` in local dev, and ignore unknown vars (`extra="ignore"`). Anything backed by a secret follows the `<NAME>_FILE` indirection documented in [secrets.md](secrets.md).
+Each Python service is configured entirely through environment variables read by **Pydantic `BaseSettings`** classes in its `core/settings.py`; the infrastructure services (Postgres, Redis, Chroma, nginx, the `mcp_gateway` egress proxy) are configured by image env vars, command flags or a baked-in config file. The sibling projects — the sandbox runner and the monitoring stack — are configured in their own repositories. This document is the exhaustive reference for *how much you can tune each service without touching code* — every var, its default, and what it does. For the inverse — the short list of *what each service cannot boot without* — see its companion, [service-startup.md](service-startup.md). Defaults shown are the **in-code defaults**; the production compose overrides only a handful (mostly URLs, TLS paths, `LOG_FORMAT=json`, and `*_FILE` secret pointers). Settings are **case-insensitive**, load from `magenticx/.env` in local dev, and ignore unknown vars (`extra="ignore"`). Anything backed by a secret follows the `<NAME>_FILE` indirection documented in [secrets.md](secrets.md).
 
 ---
 
@@ -27,7 +27,7 @@ flowchart LR
 
 ## dialogue_bridge
 
-The BFF. The richest configuration surface — 19 settings groups.
+The BFF. The richest configuration surface — 21 settings groups.
 
 ### App & lifecycle
 
@@ -172,6 +172,17 @@ Who signs session JWTs and which public keys verify them. Production signs with 
 | `FILES_LIST_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `120` / `60` | The Artifacts page's file listing (`GET /v1/attachments/files/{user_id}`, plan 44), per user, after auth. Metadata only, but each page (search, filters, load more) joins across all of the user's files. |
 | `REFRESH_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `10` / `60` | Session refresh (OCI KMS mint) per client IP. |
 | `STREAM_CONNECT_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `20` / `60` | Connects to the live SSE streams per user — the run stream, the conversation channel and the task drill-down share one budget (`stream_connect_rate_limit`, `429`). Replaces `WS_CONNECT_RATE_LIMIT_*`. |
+| `MCP_READ_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `60` / `60` | Plugins → MCP servers (plan 46), per user: the server list and the `mcp.json` view. |
+| `MCP_ADD_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `20` / `3600` | Adding an MCP server (`POST …/mcp-servers` and the catalogue shortcut `PUT …/mcp-servers/{id}`), per user — each may test a server or save a secret. |
+| `MCP_UPDATE_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `60` / `3600` | Changing a server (`PATCH`), per user. |
+| `MCP_REMOVE_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `20` / `3600` | Removing a server (`DELETE`), per user. |
+| `MCP_TEST_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `10` / `60` | Connection tests (unsaved form or saved server), per user — each is an outbound call through `mcp_gateway`. |
+| `MCP_TEST_HOURLY_RATE_LIMIT_MAX_ATTEMPTS` | `60` | The same tests' hourly ceiling (window fixed at 3600 s). |
+| `MCP_PREVIEW_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `30` / `60` | Reviewing an edited `mcp.json` (`POST …/config/preview`), per user. |
+| `MCP_APPLY_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `20` / `3600` | Applying an edited `mcp.json` (`PUT …/config`), per user. |
+| `MCP_OAUTH_START_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `10` / `60` | Starting an MCP OAuth connection, per user. |
+| `MCP_OAUTH_CALLBACK_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `20` / `60` | The public OAuth callback (`GET /v1/plugins/oauth/callback`), **per client IP** (no session to key on). |
+| `MCP_CLIENT_METADATA_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `60` / `60` | Our public OAuth client metadata document (`GET /v1/plugins/oauth/client-metadata.json`), **per client IP**. |
 | `USER_RATE_LIMIT_MAX_CALLS` | `300` | App-wide aggregate budget per verified user (per-IP fallback) per window. |
 | `USER_RATE_LIMIT_WINDOW_SECONDS` | `60` | Budget window. |
 | `INFERENCE_MAX_ACTIVE_RUNS_PER_USER` | `5` | Concurrent in-flight runs per user. |
@@ -243,6 +254,47 @@ See [account-deletion](../flows/account-deletion.md). The batch and rate bounds 
 | `ACCOUNT_PURGE_MESSAGE_BATCH` | `1000` | Messages per delete transaction. |
 | `ACCOUNT_PURGE_BLOB_BATCH` / `_BLOB_BATCH_BYTES` | `20` / `67108864` | Attachment blobs per transaction — at most this many and this many bytes (always at least one). |
 | `ACCOUNT_PURGE_MAX_BYTES_PER_SECOND` | `33554432` | Ceiling on attachment bytes deleted per second — and so on the WAL written (1 MiB – 1 GiB). |
+
+### User secrets (`UserSecretsSettings`)
+
+The per-user secrets store (plan 46 Part A): MCP tokens, custom-header keys, OAuth tokens, later provider keys. Read only by `engine/account/user_secrets.py` and `engine/account/step_up.py`. Design, rotation and residuals: [secrets.md](secrets.md).
+
+| Env var | Default | What it does |
+| --- | --- | --- |
+| `USER_SECRETS_KMS_KEY_ID` | `""` | The KMS key that generates and wraps every secret's data key (`DenisUserSecretsKey` on Dennis; `dev` locally with `KMS_BACKEND=file`). Optional on purpose: unset, the bridge still boots and every secret write or open fails closed with 503 `secrets_unavailable`. The `file` backend is refused at use (not at boot) unless `APP_ENV` is `development` or `test`. |
+| `USER_SECRETS_KMS_KEY_VERSION` | `1` | The label stored with each wrapped data key (1–255 characters; on Dennis the key's current version OCID). OCI does not report which version wrapped a key, so after a rotation the operator sets the new label and releases; the maintenance loop re-wraps every row still on the old one. Rotate first, relabel second. |
+| `USER_SECRETS_OPEN_LIMIT_PER_PURPOSE` | `60` | Opens per minute per (user, secret purpose). Past it: 429 `secrets_rate_limited`. |
+| `USER_SECRETS_OPEN_LIMIT_PER_USER` | `300` | Opens per minute per user. |
+| `USER_SECRETS_OPEN_LIMIT_GLOBAL` | `1000` | Opens per minute across the service. |
+| `USER_SECRETS_ANOMALY_DISTINCT_USERS` | `20` | More distinct users opening secrets in one minute logs `secrets_open_anomaly`. |
+| `USER_SECRETS_STEP_UP_WINDOW_SECONDS` | `600` | How long a fresh Microsoft sign-in (`purpose=secrets`) lets the newly minted session manage secrets (60–3600). |
+| `USER_SECRETS_STEP_UP_STARTS_PER_HOUR` | `10` | Fresh sign-ins for secrets one user may start per hour (429 past it). |
+| `USER_SECRETS_REWRAP_BATCH` | `500` | Rows per re-wrap transaction after a key rotation (1–5000). |
+| `USER_SECRETS_USAGE_RETENTION_DAYS` | `90` | Daily use counts (`user_secret_usage`) are pruned after this (1–3650). |
+
+The open limits are counted in Redis in one-minute fixed windows and, unlike the route rate limits, **fail closed**: Redis down means no secret is opened (503).
+
+### MCP servers (`McpSettings`)
+
+Per-user MCP servers (plan 46 Part D): the registry, test connection, OAuth and the background sweep. See [mcp-servers](../flows/mcp-servers.md). Rate limits are in the table above (`MCP_*_RATE_LIMIT_*`).
+
+| Env var | Default | What it does |
+| --- | --- | --- |
+| `MCP_GATEWAY_URL` | `""` (MCP off) | The `mcp_gateway` egress proxy, `http://mcp_gateway:4750` in both composes. Every connection to a user's server or an OAuth endpoint goes through it, with no direct fallback. Empty: no remote MCP call, routes that need one answer 503 `mcp_unavailable`, servers are saved untested, and runs carry no `mcp_access` (the agents load built-in servers only). |
+| `MCP_PROBE_TIMEOUT_SECONDS` | `10.0` | The whole connection test, both transports (0 < x ≤ 60). |
+| `MCP_OAUTH_HTTP_TIMEOUT_SECONDS` | `10.0` | One OAuth HTTP call: discovery, token, refresh, revoke (0 < x ≤ 60). |
+| `MCP_MAX_SERVERS_PER_USER` | `20` | Servers one user may have, built-in included (1–100). |
+| `MCP_MAX_TOOLS_PER_SERVER` | `100` | A test that lists more fails with `too_many_tools` (1–1000). |
+| `MCP_MAX_TOOLS_PER_USER` | `300` | Tools across one user's servers (1–3000). Declared but not read by any bridge code yet; the enforced ceiling is the agents' per-run cap of 300 (`MAX_TOOLS_PER_RUN`, a code constant). |
+| `MCP_OAUTH_REDIRECT_URI` | `""` | The OAuth callback. Empty: derived from `ENTRA_REDIRECT_URI` (same origin and API prefix, `…/api/v1/plugins/oauth/callback`), so neither compose sets it. |
+| `MCP_OAUTH_CLIENT_NAME` | `mAgenticX` | `client_name` of our client metadata document and DCR registrations (1–80 characters). |
+| `MCP_OAUTH_CLIENTS` / `MCP_OAUTH_CLIENTS_FILE` | `{}` | Pre-registered OAuth clients per catalogue entry, a JSON object `{"<catalogue_id>": {"client_id": "…", "client_secret": "…"}}` — for providers with neither CIMD nor DCR (Slack, Google; GitHub OAuth). File-backed like other secrets; not a JSON object → startup error. Empty today. |
+| `MCP_OAUTH_STATE_TTL_SECONDS` | `600` | A started OAuth connection must come back within this (60–3600). |
+| `MCP_OAUTH_REFRESH_LEEWAY_SECONDS` | `300` | An access token with less than this left is refreshed before a run or test uses it; the sweep refreshes at twice this (30–3600). |
+| `MCP_SWEEP_INTERVAL_SECONDS` | `300` | The background sweep's cadence (30–86400). |
+| `MCP_SWEEP_BATCH_SIZE` | `50` | Servers re-listed per sweep pass (1–1000). |
+| `MCP_TOOLS_RECHECK_HOURS` | `24` | A server last checked longer ago than this is re-listed by the sweep (the rug-pull check; 1–720). |
+| `MCP_CREDENTIALS_TASK_WAIT_SECONDS` | `3.0` | `POST /v1/internal/credentials` waits up to this for a new background task's mirror row before answering 404 (0–30). |
 | `ACCOUNT_PURGE_THREAD_BATCH` | `200` | Checkpoint thread ids per call to the agents service. |
 | `ACCOUNT_PURGE_RETRY_MAX_SECONDS` | `3600` | Ceiling for the back-off after a failed purge step. |
 
@@ -375,13 +427,17 @@ LangGraph + DeepAgents runtime. Configuration splits into runtime infra, the dur
 | `RAG_BASE_URL` | `https://rag_service:8001` | rag_service base URL. |
 | `RAG_REQUEST_TIMEOUT_SECONDS` | `30` | Read timeout for rag calls. |
 | `RAG_CONNECT_TIMEOUT_SECONDS` | `15` | Connect timeout for rag calls. |
-| `MCP_GATEWAY_URL` | `""` (MCP off) | MCP gateway SSE endpoint (plaintext — the dind gateway can't terminate TLS). **Empty = MCP off**: runs use the agent's own tools only, `GET /tools` returns `[]`, and declared MCP tools list as unavailable. Local passes `${MCP_GATEWAY_URL:-}` — empty unless `magenticx/.env` sets `http://mcp_gateway:8005/sse`, because the gateway is a sibling project ([mcp_gateway](https://github.com/konstantinosmpouros/mcp_gateway)) that may not be running; `docker-compose-denis.yaml` sets it. |
-| `MCP_CONNECT_TIMEOUT_SECONDS` | `10` | Deadline (0 < x ≤ 120) for connecting to the gateway **plus** the MCP handshake, for both run sessions and catalog fetches. A run whose gateway misses it carries on without MCP tools (`mcp_session_unavailable`); a failed catalog fetch is not retried for 30 s. The deadline is lifted once the session is up. |
+| `MCP_GATEWAY_URL` | `""` (MCP off) | The `mcp_gateway` egress proxy (Smokescreen), `http://mcp_gateway:4750`; every MCP session leaves through it as a `CONNECT` tunnel, with no direct fallback. **Empty = MCP off**: no MCP connection at all, runs use the agent's own tools only, `GET /tools` returns `[]`, and declared MCP tools list as unavailable. Both composes hardcode it (it is no longer an `.env` setting). See [mcp-servers](../flows/mcp-servers.md). |
+| `MCP_CONNECT_TIMEOUT_SECONDS` | `10` | Deadline (0 < x ≤ 120) per server session for connect, MCP handshake and tool listing, for both run sessions and catalog fetches. A server that misses it costs only its own tools (`mcp_session_unavailable`); a failed catalog fetch is not retried for 30 s. |
+| `MCP_READ_TIMEOUT_SECONDS` | `300` | How long one MCP response (a tool call, an SSE event) may take to arrive (0 < x ≤ 1800). |
+| `TAVILY_MCP_URL` | `""` | The built-in Tavily server: its official remote server, `https://mcp.tavily.com/mcp/` in both composes. |
+| `TAVILY_API_KEY` / `TAVILY_API_KEY_FILE` | (secret) | The platform's Tavily key, sent as `Authorization: Bearer` (never in the URL). Dennis: `TAVILY_API_KEY_FILE=/run/secrets/tavily_api_key` (Swarm secret `magenticx_tavily_api_key`, agents only); locally `TAVILY_API_KEY` from `magenticx/.env` (`.env.example` § MCP). Tavily opens only with the proxy, the URL and the key all set; otherwise the run simply has no Tavily tools. |
+| `BRIDGE_CREDENTIALS_PATH` | `/v1/internal/credentials` | The bridge route (on `DIALOGUE_BRIDGE_URL`) async tasks and the workflow Tool node call for their owner's MCP access bundle. |
 | `LANGFUSE_BASE_URL` | `""` (tracing off) | Langfuse's internal URL, `http://langfuse-web:3000` on the `langfuse` network — never the public host. Tracing is on only with this **and** both keys set. Both composes set it (local: `${LANGFUSE_BASE_URL:-http://langfuse-web:3000}`, so `LANGFUSE_BASE_URL=` in `.env` turns it off). See [observability.md § Agent traces](../development/observability.md#agent-traces--langfuse-a-sibling-project-opt-in). |
 | `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` | (secret, optional) | Keys of the Langfuse project `magenticx`, via `*_FILE`. An unreadable key file turns tracing off instead of stopping the service. |
 | `LANGFUSE_SAMPLE_RATE` | `1.0` | Share of runs traced (0–1). |
 | `LANGFUSE_TIMEOUT_SECONDS` | `5` | Per export request (1–30); exports run in a background thread either way. |
-| `MCP_MANIFEST_CACHE_ENABLED` | `true` | Cache the MCP tool manifest for the catalog / Agents tab instead of refetching it per listing. Runs never use it — each run loads the live tools from its own session. |
+| `MCP_MANIFEST_CACHE_ENABLED` | `true` | Cache the built-in servers' tool manifest for the catalog / Agents tab instead of refetching it per listing. Runs never use it — each run opens its own sessions — and a user's own servers never enter it. |
 
 ### Internal TLS client
 
@@ -596,9 +652,17 @@ Configured entirely by **command flags**, no env vars: password from `/run/secre
 | `TRUSTED_PROXY_SECRET` | (from secret via shim) | Injected as `X-Internal-Proxy-Secret` on proxied requests. Edge-proxy marker only: the bridge trusts the forwarded client IP and nothing else. The UI never holds `INTERNAL_SERVICE_SECRET`. |
 | `REQUIRE_TLS` | `true` | Fail-closed HTTPS (via `entrypoint-nginx-tls.sh`). |
 
+### mcp_gateway (Smokescreen)
+
+No env vars: configured by the baked-in [smokescreen.yaml](../../magenticx/mcp_gateway/smokescreen.yaml) (listen `0.0.0.0:4750`, the `deny_ranges` / `deny_addresses` list, `allow_self_connections: false`, `connect_timeout` 10 s, `dns_timeout` 5 s, `read_header_timeout` 10 s, `idle_timeout` 900 s, `exit_timeout` 8 s, at most 500 concurrent tunnels and 200 concurrent requests). Unknown fields are rejected at start. Changing it is a code change and an image release. The Smokescreen version and commit are build args of its `Dockerfile` (`SMOKESCREEN_VERSION`, `SMOKESCREEN_COMMIT`, bumped together).
+
 ### Sibling projects
 
-The MCP gateway, the sandbox runner and the monitoring stack are separate repositories and are configured there: [mcp_gateway](https://github.com/konstantinosmpouros/mcp_gateway), [sandbox](https://github.com/konstantinosmpouros/sandbox), [monitoring](https://github.com/konstantinosmpouros/monitoring). mAgenticX only points at the first two, through `MCP_GATEWAY_URL` and `SANDBOX_RUNNER_URL` on agents (above). Monitoring needs nothing from it except `LOG_FORMAT=json`.
+The sandbox runner and the monitoring stack are separate repositories and are configured there: [sandbox](https://github.com/konstantinosmpouros/sandbox), [monitoring](https://github.com/konstantinosmpouros/monitoring). mAgenticX only points at the first, through `SANDBOX_RUNNER_URL` on agents (above). Monitoring needs nothing from it except `LOG_FORMAT=json`. The Docker MCP Gateway sibling is retired (plan 46): MCP traffic goes through the `mcp_gateway` service above.
+
+### `.env.example` — MCP section
+
+Locally the only MCP value in `magenticx/.env` is `TAVILY_API_KEY` (the platform's Tavily key; empty = no Tavily tools, the rest of MCP still works). `MCP_GATEWAY_URL` left the "Sibling services" section: the local compose sets `http://mcp_gateway:4750` itself, and `USER_SECRETS_KMS_KEY_ID=dev` / `USER_SECRETS_KMS_KEY_VERSION=1` on the bridge use the same `KMS_DEV_KEY` as every other local KMS key.
 
 ---
 
@@ -615,6 +679,7 @@ Read by `core/security/kms.py` in `dialogue_bridge`, `agents` and `rag_service` 
 | `<NAME>_WRAPPED` | — | per key | Base64 KMS ciphertext of the key; wins over `<NAME>_FILE` and `<NAME>`. Unwrapped once at boot; a failed unwrap stops the boot. Used for `SESSION_TOKEN_SECRET` (bridge), `LOG_REDACTION_SECRET` (all three), `ASYNC_TASKS_LAUNCH_SECRET` and `LANGGRAPH_AES_KEY` (agents). Dennis sets only this form for those keys (no `*_FILE`); the file and plain forms are for local dev. |
 | `<NAME>_KMS_KEY_ID` | — | per key | OCID of the KMS key that wrapped `<NAME>_WRAPPED`. Required when the wrapped value is set. |
 | `PARKED_TOKEN_KMS_KEY_ID` | — | bridge | KMS key for the per-token data keys of parked sessions ([§ Multi-account sign-in](#multi-account-sign-in-dialogue_bridge)). |
+| `USER_SECRETS_KMS_KEY_ID` / `USER_SECRETS_KMS_KEY_VERSION` | `""` / `1` | bridge | KMS key and version label for the per-secret data keys of the user-secrets store (plan 46) — [§ User secrets](#user-secrets-usersecretssettings). |
 | `ASYNC_TASKS_LAUNCH_SECRET` | — | agents | HMAC key of the async-task launch token. Unset ⇒ a key derived from `INTERNAL_SERVICE_SECRET` (local dev). On Dennis it comes from `ASYNC_TASKS_LAUNCH_SECRET_WRAPPED`. When a launch secret is set, only it signs and verifies; the derived key is never accepted alongside it. |
 
 ---
@@ -660,6 +725,8 @@ These flip behavior at boot; all are **fail-closed by default** (secure unless e
 | TLS toggles | [magenticx/tls/entrypoint-tls.sh](../../magenticx/tls/entrypoint-tls.sh) | `REQUIRE_TLS`, `REQUIRE_MTLS` |
 | nginx env substitution | [magenticx/agentic_ui/nginx.conf.template](../../magenticx/agentic_ui/nginx.conf.template) | `BFF_BASE_URL`, `TRUSTED_PROXY_SECRET` (edge-proxy marker only) |
 | core stack compose | [magenticx/docker-compose-denis.yaml](../../magenticx/docker-compose-denis.yaml) | per-service `environment:` overrides |
+| MCP egress proxy config | [magenticx/mcp_gateway/smokescreen.yaml](../../magenticx/mcp_gateway/smokescreen.yaml) | deny ranges, timeouts, concurrency caps |
+| MCP rate limits | [magenticx/dialogue_bridge/core/security/rate_limit.py](../../magenticx/dialogue_bridge/core/security/rate_limit.py) | `mcp_*_rate_limit` (per user, the two OAuth routes per IP) |
 | secret delivery | [docs/architecture/secrets.md](secrets.md) | which var is backed by which secret |
 
 ### Multi-account sign-in (dialogue_bridge)

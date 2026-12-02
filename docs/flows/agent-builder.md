@@ -90,7 +90,7 @@ The canvas draws the draft as a tree (`@xyflow/react`). Clicking a node opens it
 | How many agents / versions | No cap on either |
 | Icon | A Lucide icon name, ≤ 64 characters of letters, digits and hyphens (see the icon note below) |
 
-The server checks what only it can know (the model allowlist, the MCP gateway's catalog, the user's skill pool, reserved slugs) when the user saves, not on a timer. Its issues are placed on the nodes of the draft that was sent (by `uid`), and a node's server issues are dropped as soon as that node is edited.
+The server checks what only it can know (the model allowlist, the built-in MCP servers' catalogue, the user's skill pool, reserved slugs; a tool of a server the user added themselves — an `r-…` key — is refused outright, since a definition can be shared or imported and must never point at someone's private server) when the user saves, not on a timer. Its issues are placed on the nodes of the draft that was sent (by `uid`), and a node's server issues are dropped as soon as that node is edited.
 
 ---
 

@@ -1,6 +1,6 @@
 # Catalog
 
-The catalog is the discovery layer that tells the frontend which agents and tools are available at any given moment. `dialogue_bridge` exposes three endpoints under `/v1/catalog`: one for agents (backed by an in-memory cache synced from the agents service), one for tools (proxied per request to the agents service, which serves them from its cached MCP gateway manifest — or an empty list when MCP is off), and one that generates personalized conversation starter suggestions via an LLM call. On page load the frontend fetches both lists in parallel, merges them with any previously cached snapshot from IndexedDB, and uses the result to populate the agent selector and the **read-only** MCP Servers browse tab. The catalog is purely informational for tools: an inference request carries only the selected agent UUID — it does **not** carry a tool list. Tool enablement is owned by the agents service (declared per agent in `agent.yaml`, disabled per (user, agent) in Settings → Agents), not computed from the catalog and sent per request. See [user-preferences.md § Tool control moved to the Agents tab](user-preferences.md#tool-control-moved-to-the-agents-tab).
+The catalog is the discovery layer that tells the frontend which agents and tools are available at any given moment. `dialogue_bridge` exposes three endpoints under `/v1/catalog`: one for agents (backed by an in-memory cache synced from the agents service), one for tools (proxied per request to the agents service, which serves the **built-in** MCP servers' tools from its manifest cache — or an empty list when MCP is off), and one that generates personalized conversation starter suggestions via an LLM call. On page load the frontend fetches both lists in parallel, merges them with any previously cached snapshot from IndexedDB, and uses the result to populate the agent selector. Plugins → MCP servers has its own source since plan 46 — the bridge's catalogue table and the user's registry ([Phase 2 § MCP servers for the Plugins page](#mcp-servers-for-the-plugins-page-plan-39-b-plan-46), [mcp-servers.md](mcp-servers.md)). The catalog is purely informational for tools: an inference request carries only the selected agent UUID — it does **not** carry a tool list. Tool enablement is owned by the agents service (declared per agent in `agent.yaml`, disabled per (user, agent) in Settings → Agents), not computed from the catalog and sent per request. See [user-preferences.md § Tool control moved to the Agents tab](user-preferences.md#tool-control-moved-to-the-agents-tab).
 
 ---
 
@@ -12,9 +12,9 @@ flowchart LR
     nginx --> bridge["dialogue_bridge :8002"]
     bridge -->|"GET /agents (cached)"| agents["agents service :8003"]
     bridge -->|"GET /tools (per-request)"| agents
-    agents -.->|"SSE tool manifest<br/>(only when MCP is on)"| mcp["mcp_gateway :8005<br/>(optional sibling)"]
-    mcp --> servers["MCP Servers<br/>(tavily, arxiv, ...)"]
-    bridge --- pg[("chat_postgres<br/>agents table")]
+    agents -.->|"MCP session, built-in servers only<br/>(only when MCP is on)"| gw["mcp_gateway :4750<br/>(egress proxy)"]
+    gw --> tavily["Tavily remote MCP server<br/>mcp.tavily.com"]
+    bridge --- pg[("chat_postgres<br/>agents, mcp_catalogue_entries,<br/>user_mcp_servers")]
 ```
 
 ---
@@ -27,7 +27,7 @@ sequenceDiagram
     participant IDB as IndexedDB (mx_ui_state)
     participant D as dialogue_bridge
     participant A as agents :8003
-    participant M as mcp_gateway :8005
+    participant M as Tavily (via mcp_gateway)
 
     B->>IDB: loadUISnapshot(userId)
     IDB-->>B: { agents[], availableTools[], ... } (may be stale)
@@ -48,13 +48,13 @@ sequenceDiagram
         B->>D: GET /v1/catalog/tools
         D->>A: GET /tools (no bridge cache)
         alt MCP off (MCP_GATEWAY_URL empty)
-            A-->>D: [] (200, no gateway call)
+            A-->>D: [] (200, no MCP call)
         else manifest cache warm
             A-->>D: cached ToolManifest[]
         else cache cold
-            A->>M: SSE connect → fetch tool manifest
-            M-->>A: ToolManifest[]
-            A-->>D: ToolManifest[] (or 502 if the gateway is down)
+            A->>M: MCP session (streamable HTTP) → tools/list
+            M-->>A: tool definitions
+            A-->>D: ToolManifest[] (or 502 if no built-in server answers)
         end
         D-->>B: ToolManifest[]
         B->>B: setAvailableTools(fresh)
@@ -146,38 +146,34 @@ type Agent = {
 
 `GET /v1/catalog/tools` proxies directly to the agents service on every request. The bridge caches nothing and forwards the result as-is (a bare list).
 
-The agents service (`router/catalog.py` `GET /tools`) answers in one of three ways:
+The agents service (`router/catalog.py` `GET /tools`) lists the **built-in** MCP servers' tools only (today Tavily, `utils/mcp_builtins.py`). A user's own servers never appear here: the cache is process-wide, and one user's tool names must never reach another (plan 46). It answers in one of three ways:
 
-| State | Response | Gateway call |
+| State | Response | MCP call |
 | --- | --- | --- |
-| **MCP off** — `MCP_GATEWAY_URL` empty (the default) | `[]` with **200**, logged `tools_mcp_disabled` | none |
-| MCP on, manifest cache warm | the cached manifests (`tools_cache_hit`) | none |
-| MCP on, cache cold | opens an SSE session (connect + handshake within `MCP_CONNECT_TIMEOUT_SECONDS`), reads the full manifest, primes the cache, returns it; a gateway that is down → **502** "Tool catalog is temporarily unavailable." | one |
+| **MCP off** — `MCP_GATEWAY_URL` empty | `[]` with **200**, logged `tools_mcp_disabled` | none |
+| MCP on, manifest cache warm | the cached manifests (`mcp_tools_cache_hit`) | none |
+| MCP on, cache cold | opens the built-in servers' sessions the way a run does (`open_mcp_sessions(None)`, through the `mcp_gateway` egress proxy, each within `MCP_CONNECT_TIMEOUT_SECONDS`), lists their tools, primes the cache, returns it; no built-in server answering → **502** "Tool catalog is temporarily unavailable." | one per built-in server |
 
-The manifest cache (`_MCP_TOOL_MANIFEST_CACHE`, `MCP_MANIFEST_CACHE_ENABLED`) has no TTL — once primed it is served until the process restarts. A failed fetch is remembered per gateway URL for 30 s (`mcp_tools_fetch_skipped`): fetches inside that window fail fast instead of each waiting out the connect timeout, and the next success clears it. Runs never read this cache — each run loads the live tools from its own MCP session — so a stale catalog cannot hand a run a tool the gateway no longer serves.
+MCP is on when the agents service has `MCP_GATEWAY_URL` set (both composes set `http://mcp_gateway:4750`). Tavily also needs `TAVILY_MCP_URL` and the platform key (`TAVILY_API_KEY` / `TAVILY_API_KEY_FILE`); without them the catalogue is empty.
 
-MCP off is a normal state, not an outage: the UI already renders an empty catalog (nothing offered in Plugins → MCP servers, nothing "available to add" on an agent's Tools tab).
+The manifest cache (`_MCP_TOOL_MANIFEST_CACHE`, `MCP_MANIFEST_CACHE_ENABLED`) has no TTL — once primed it is served until the process restarts. A failed fetch is remembered for 30 s (`mcp_tools_fetch_skipped`): fetches inside that window fail fast instead of each waiting out the connect timeout, and the next success clears it. Runs never read this cache — each run opens its own sessions from its MCP access bundle — so a stale catalog cannot hand a run a tool a server no longer serves.
+
+MCP off is a normal state, not an outage: the UI renders an empty built-in catalogue (no Tavily tools "available to add" on an agent's Tools tab).
 
 **Response shape:**
 
 ```json
 [
   {
-    "server_id": "arxiv-mcp-server",
-    "tool_name": "search_arxiv",
-    "description": "Search for academic papers on arXiv",
-    "parameter_count": 4
-  },
-  {
     "server_id": "tavily",
-    "tool_name": "tavily_search",
+    "tool_name": "tavily-search",
     "description": "Web search via Tavily",
     "parameter_count": 3
   }
 ]
 ```
 
-The frontend maps `server_id → serverId` and `tool_name → toolName` (camelCase keys).
+The frontend maps `server_id → serverId` and `tool_name → toolName` (camelCase keys). Tool names are the platform's stable spelling: Tavily's remote server serves `tavily_search`, and `utils/mcp_builtins.py` maps it to `tavily-search` (likewise `-extract`, `-crawl`, `-map`, `-research`), so existing tool prefs, agent definitions and citation extractors keep working.
 
 ### Builder catalogs: models and built-in tools
 
@@ -190,9 +186,17 @@ The agent builder reads two more lists, proxied the same way (uncached, `require
 
 A draft agent has no slug yet, so the per-agent `GET /v1/agents/{userId}/{agentId}/tools` cannot answer for it; `builtin-tools` can. An upstream 404 is returned as a 404 (not a 502), so the bridge can ship before the agents service serves these routes and the UI falls back to its own lists meanwhile. Other upstream failures follow the house errors (502 / 503).
 
-### MCP servers for the Plugins page (plan 39 B)
+### MCP servers for the Plugins page (plan 39 B, plan 46)
 
-The Plugins page installs an MCP server as a whole, so it needs the gateway's tools grouped by server. The agents service serves that as `GET /mcp/servers` (`router/catalog.py` → `utils/mcp_servers.py`, internal only like every route here), built from the same manifest cache as `GET /tools`:
+Since plan 46 the Plugins page's list comes from the **bridge**: `GET /v1/plugins/{user_id}/mcp-servers` (`engine/agents/mcp_servers.py` `list_mcp_servers`) answers with
+
+| Part | Source |
+| --- | --- |
+| `catalogue` | `chat_db.mcp_catalogue_entries` (enabled rows), each with `added` for the entries the user already has. Seeded and changed only by migrations: `0058` the built-in `tavily`, `0059` the vendor remote servers GitHub, Notion, Linear, Atlassian, Sentry and Stripe |
+| `servers` | the user's rows of `chat_db.user_mcp_servers` (catalogue picks and their own `r-…` servers), joined with the catalogue. A vendor or custom server's tools come from the row's stored, sanitised tool snapshot |
+| `secrets_window` | whether this session is inside the fresh-sign-in window ([authentication-and-session.md](authentication-and-session.md)) |
+
+The registry, the form, OAuth and the snapshot are described in [mcp-servers.md](mcp-servers.md). The built-in server's tools are the one part the bridge cannot list itself (only the agents service holds the Tavily key), so when the user has Tavily the bridge asks the agents service's `GET /mcp/servers` (`router/catalog.py` → `utils/mcp_servers.py`, internal only like every route here), built from the same built-in manifest cache as `GET /tools`:
 
 ```json
 {
@@ -212,12 +216,14 @@ The Plugins page installs an MCP server as a whole, so it needs the gateway's to
 
 | Field | Where it comes from |
 | --- | --- |
-| `id` | the tool's `server_id` (`_TOOL_SERVER_OVERRIDES` in `utils/mcp_tools.py`); a tool with none is left out |
-| `name`, `description` | `MCP_SERVER_INFO` in `utils/mcp_tools.py`; an id missing there → name = id, description `""` |
+| `id` | the tool's `server_id` (the built-in server it came from, `BUILTIN_SERVERS` in `utils/mcp_builtins.py`); a tool with none is left out |
+| `name`, `description` | the built-in server's entry in `BUILTIN_SERVERS`; an id missing there → name = id, description `""` |
 | `key` | `build_tool_cache_key(server_id, tool_name)`: the same `server/tool` key the gates and tool prefs use |
 | `category` | `category_from_hints` in `harness/tools/approval_policy.py`: `readOnlyHint` → `read`, `destructiveHint` → `destructive`, both false → `change`, no hints → `destructive` |
 
-Servers are sorted by name, tools by name. Unlike `GET /tools`, a gateway that cannot be read is not a 502: MCP off or the gateway down answers `{"available": false, "servers": []}` with 200 (logged `mcp_servers_unavailable`, `failure_reason` `mcp_disabled` or `gateway_unavailable`), because the page shows that as a state.
+Servers are sorted by name, tools by name. Unlike `GET /tools`, servers that cannot be read are not a 502: MCP off or no built-in server answering gives `{"available": false, "servers": []}` with 200 (logged `mcp_servers_unavailable`, `failure_reason` `mcp_disabled` or `servers_unavailable`), because the page shows that as a state. On the bridge, an agents service that cannot answer (502 / 503) leaves the built-in row with no tools; the rest of the list still loads (`builtin_tools`).
+
+An agent's **Tools** tab (`GET /v1/agents/{userId}/{agentId}/tools`) lists the built-in tools from the agents service and adds one row per approved tool of the user's own servers from the bridge's snapshots (`engine/agents/tools.py` `user_server_tool_rows`); see [user-preferences.md § User-server tools](user-preferences.md#user-server-tools-plan-46).
 
 ```typescript
 type ToolMetadata = {
@@ -228,13 +234,15 @@ type ToolMetadata = {
 };
 ```
 
-### MCP gateway tool registration
+### Where MCP servers are registered
 
-Tools are registered in the sibling project [mcp_gateway](https://github.com/konstantinosmpouros/mcp_gateway) (optional; with `MCP_GATEWAY_URL` empty the tool catalog is empty):
+| Kind | Where | Changed by |
+| --- | --- | --- |
+| Built-in (Tavily) | `utils/mcp_builtins.py` in the agents service (URL `TAVILY_MCP_URL`, platform key `TAVILY_API_KEY` / `TAVILY_API_KEY_FILE`, the name map) plus a `mcp_catalogue_entries` row with `kind = 'builtin'` | a release |
+| Vendor remote (GitHub, Notion, Linear, Atlassian, Sentry, Stripe) | `mcp_catalogue_entries` rows with `kind = 'vendor_remote'` (URL, `auth_type`, `oauth` registration order and scopes) | a reviewed migration (`0059`) |
+| A user's own server | that user's `user_mcp_servers` row (`kind = 'remote'`, id `r-<slug>`) | the user, in Plugins |
 
-- **`mcp_catalog.yaml`** — the registry of available MCP server metadata (names, descriptions, tool lists, icons). Large file (~506 KB); used for discovery.
-- **`mcp_config.yaml`** — runtime parameters for each server (e.g., `storage_path` for the arxiv server).
-- **`mcp_secret.env`** — API keys for MCP tools (e.g., Tavily API key); not checked into version control.
+The retired Docker MCP Gateway sibling (docker-in-docker, its `mcp_catalog.yaml` and `mcp_secret.env`) no longer serves any tool. arXiv was dropped with it: migration `0058` deleted its `user_mcp_servers` rows and every `arxiv/…` tool pref. A user who wants arXiv adds a remote arXiv server as their own.
 
 ### Tool search
 
@@ -314,7 +322,7 @@ The frontend always works with agent UUIDs. The `slug` (the URL path segment use
 
 ### Tools → resolved by the agent, not sent by the client
 
-The catalog's tool list is **display-only**. It populates the read-only MCP Servers browse tab and gives the Agents tab the names to render, but the frontend no longer computes an `enabledTools` list and no inference request carries one. The bridge does not forward a `config["tools"]` list to the agents service.
+The catalog's tool list is **display-only**. It gives the Agents tab the built-in tools' names to render, but the frontend no longer computes an `enabledTools` list and no inference request carries one. The bridge does not forward a `config["tools"]` list to the agents service.
 
 ```mermaid
 flowchart TD
@@ -369,7 +377,8 @@ Edit, retry, and shared conversation continuation use the same `/start` endpoint
 | Data | Backend cache | Frontend cache | Refresh trigger |
 | --- | --- | --- | --- |
 | Agents | In-memory `_AGENT_CACHE` (no TTL) | IndexedDB snapshot | Process restart; empty cache on first request |
-| Tools | agents: in-memory manifest cache (no TTL; failed fetch remembered 30 s). Bridge: none. MCP off → always `[]` | IndexedDB snapshot | Every page load if not in snapshot |
+| Tools (built-in MCP servers only) | agents: in-memory manifest cache (no TTL; failed fetch remembered 30 s). Bridge: none. MCP off → always `[]` | IndexedDB snapshot | Every page load if not in snapshot |
+| A user's own MCP servers' tools | bridge: the row's `tools_snapshot` in `user_mcp_servers` (re-listed daily by the MCP sweep) | none | Test connection, OAuth connect, the sweep |
 | Suggestions | None | None | Every new-chat open |
 | Selected agent | — | IndexedDB `selectedAgent` (UUID) | On agent change |
 
@@ -385,11 +394,11 @@ Edit, retry, and shared conversation continuation use the same `/start` endpoint
 
 - **Tool search is entirely client-side.** There is no `GET /catalog/tools/search` endpoint. The full tool list is always loaded, and filtering is a local substring match. For deployments with very large MCP tool catalogs, this could become slow.
 
-- **Tools are fetched on every load, agents are not.** The bridge asks the agents service for tools on every load, but the agents service answers from its manifest cache once warm, so a gateway that gains or loses a server is not reflected until the agents process restarts. This is display-only: runs load live tools from their own session, never from the catalog.
+- **Tools are fetched on every load, agents are not.** The bridge asks the agents service for tools on every load, but the agents service answers from its manifest cache once warm, so a built-in server that gains or loses a tool is not reflected until the agents process restarts. This is display-only: runs load live tools from their own sessions, never from the catalog.
 
 - **If the agents service is down, the catalog 503s and the UI shows no agents.** If the IndexedDB snapshot has a stale agent list, the UI will briefly show it and then overwrite it with an empty list when the fresh fetch fails. There is no "use stale data on error" fallback for the agents fetch.
 
-- **Tool enablement is not in the request path at all.** No `enabledTools` list is computed by the frontend or sent to the bridge; the agents service resolves an agent's tools from its `agent.yaml` declaration minus the per-(user, agent) disabled set. Each run filters the declared tools against the live gateway manifest of its own session: a declared tool the gateway does not serve is dropped (`agent_tools_missing`), and with MCP off or the gateway unreachable the run gets no MCP tools at all and carries on with the agent's own tools — never a failed run. The catalog is not a pre-flight availability check.
+- **Tool enablement is not in the request path at all.** No `enabledTools` list is computed by the frontend or sent to the bridge; the agents service resolves an agent's tools from its `agent.yaml` declaration minus the per-(user, agent) disabled set. Each run filters the declared tools against what its own MCP sessions serve (one session per server of the run's bundle, [mcp-servers.md](mcp-servers.md)): a declared tool no session serves is dropped (`agent_tools_missing`), a server that cannot be opened costs only its own tools, and with MCP off the run gets no MCP tools at all and carries on with the agent's own tools — never a failed run. The catalog is not a pre-flight availability check.
 
 - **A conversation is permanently bound to an agent UUID.** The `agentId` is written to the `conversations` table at creation time and never changes. If the agent is later removed from the service and deactivated, the conversation record still references it. The inference flow will fail for that conversation until a different agent is selected.
 
@@ -404,8 +413,11 @@ Edit, retry, and shared conversation continuation use the same `/start` endpoint
 | Agent DB table | [magenticx/dialogue_bridge/core/database/models.py](../../magenticx/dialogue_bridge/core/database/models.py) | `AgentTable`, `is_active` column |
 | Pydantic schemas | [magenticx/dialogue_bridge/schema/agents/catalog.py](../../magenticx/dialogue_bridge/schema/agents/catalog.py) | `AgentPublic`, `ToolManifest`, `ModelChoice`, `BuiltinToolInfo` |
 | Suggestion generation | [magenticx/dialogue_bridge/engine/conversations/conversations.py](../../magenticx/dialogue_bridge/engine/conversations/conversations.py) | `generate_conversation_suggestions()` |
-| MCP catalog registry | [mcp_gateway/mcp_catalog.yaml](https://github.com/konstantinosmpouros/mcp_gateway/blob/main/mcp_catalog.yaml) | registered MCP servers and tool lists |
-| MCP server config | [mcp_gateway/mcp_config.yaml](https://github.com/konstantinosmpouros/mcp_gateway/blob/main/mcp_config.yaml) | runtime parameters per server |
+| Built-in tool catalogue (agents) | [magenticx/agents/utils/mcp_tools.py](../../magenticx/agents/utils/mcp_tools.py) | `list_mcp_tools()`, `_MCP_TOOL_MANIFEST_CACHE`, `_fetch_builtin_tools()` |
+| Built-in servers | [magenticx/agents/utils/mcp_builtins.py](../../magenticx/agents/utils/mcp_builtins.py) | `TAVILY`, `BUILTIN_SERVERS`, the served → stable name map |
+| `GET /mcp/servers` grouping | [magenticx/agents/utils/mcp_servers.py](../../magenticx/agents/utils/mcp_servers.py) | `group_mcp_servers()`, `list_mcp_servers()` |
+| Plugins list (bridge) | [magenticx/dialogue_bridge/engine/agents/mcp_servers.py](../../magenticx/dialogue_bridge/engine/agents/mcp_servers.py) | `list_mcp_servers()`, `builtin_tools()`, `server_view()` |
+| Catalogue table and seeds | [0058_user_mcp_registry.py](../../magenticx/dialogue_bridge/core/database/migrations/versions/0058_user_mcp_registry.py), [0059_mcp_vendor_catalogue.py](../../magenticx/dialogue_bridge/core/database/migrations/versions/0059_mcp_vendor_catalogue.py) | `mcp_catalogue_entries`, the `tavily` and vendor rows, the arXiv clean-up |
 | Frontend API calls | [magenticx/agentic_ui/src/shared/lib/api/](../../magenticx/agentic_ui/src/shared/lib/api/) | `getAgents()`, `getTools()`, `getSuggestions()` |
 | Frontend types | [magenticx/agentic_ui/src/shared/lib/types/](../../magenticx/agentic_ui/src/shared/lib/types/) | `Agent`, `ToolMetadata` (the `ToolPreference` type was deleted) |
 | Icon mapping | [magenticx/agentic_ui/src/shared/lib/consts/](../../magenticx/agentic_ui/src/shared/lib/consts/) | `mapIcon()`, icon name → LucideIcon lookup |

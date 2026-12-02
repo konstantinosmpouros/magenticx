@@ -1,8 +1,8 @@
 # Database Schema
 
-This document describes the bridge's **`chat_db`** database (the render + relational store), accessed through an async SQLAlchemy engine backed by asyncpg. Its schema is defined in `magenticx/dialogue_bridge/core/database/models.py` via SQLAlchemy ORM models and **versioned with Alembic** — migration files live in `magenticx/dialogue_bridge/core/database/migrations/versions/` (`0001_baseline` → `0055_user_mcp_servers`), applied via `alembic upgrade head` automatically on bridge startup (see the CLAUDE.md schema-change workflow). A separate **`agent_runtime`** database on the same Postgres instance is owned by the agents service and holds five things: LangGraph `AsyncPostgresSaver` checkpoints, **`agent_memories`** (per-(user, agent) long-term memory — see [agent-memory](../flows/agent-memory.md)), the **skill tables** (`skill_pool`, `skill_files`, `agent_skills`, plus the remote-skill catalogue `skill_catalogue`, `remote_skill_manifest`, `remote_skill_files` and `remote_skill_sources` — see [remote-skills](../flows/remote-skills.md)), the **agent-definition tables** (`agent_definitions`, `agent_definition_files`, and their version history `agent_definition_versions` — see [agent-version-history](../flows/agent-version-history.md)), every conversation's files, kept per branch (**`conversation_files`** + **`conversation_file_blobs`**, plan 36, with the write log **`conversation_file_writes`** and **`conversation_file_branches`**) and its canvas documents' versions (**`conversation_file_versions`**, plan 44) with what the agent last saw of each (**`conversation_file_seen`**, plan 44 Phase 4.3) the user's comments on them (**`conversation_file_comments`**, plan 44 Phase 4.4) and the user's pending suggestions on them (**`conversation_file_suggestions`**, plan 44 Phase 4.6), every conversation's citable sources (**`conversation_sources`**, plan 42), each branch's shared scratch files (**`branch_scratch_files`**, plan 41, with the write log **`branch_scratch_writes`**), the **workflow tables** (`workflow_definitions`, `workflow_versions`, `workflow_persisted_state`, plan 38 — see [workflows](../flows/workflows.md)), and the **background-task tables** (`async_tasks`, `async_task_runs`, plan 41 — see [async-subagents](../flows/async-subagents.md)). None of them is part of these ORM models; that database has no alembic chain and its tables are created by `setup()` calls on boot.
+This document describes the bridge's **`chat_db`** database (the render + relational store), accessed through an async SQLAlchemy engine backed by asyncpg. Its schema is defined in `magenticx/dialogue_bridge/core/database/models.py` via SQLAlchemy ORM models and **versioned with Alembic** — migration files live in `magenticx/dialogue_bridge/core/database/migrations/versions/` (`0001_baseline` → `0059_mcp_vendor_catalogue`), applied via `alembic upgrade head` automatically on bridge startup (see the CLAUDE.md schema-change workflow). A separate **`agent_runtime`** database on the same Postgres instance is owned by the agents service and holds five things: LangGraph `AsyncPostgresSaver` checkpoints, **`agent_memories`** (per-(user, agent) long-term memory — see [agent-memory](../flows/agent-memory.md)), the **skill tables** (`skill_pool`, `skill_files`, `agent_skills`, plus the remote-skill catalogue `skill_catalogue`, `remote_skill_manifest`, `remote_skill_files` and `remote_skill_sources` — see [remote-skills](../flows/remote-skills.md)), the **agent-definition tables** (`agent_definitions`, `agent_definition_files`, and their version history `agent_definition_versions` — see [agent-version-history](../flows/agent-version-history.md)), every conversation's files, kept per branch (**`conversation_files`** + **`conversation_file_blobs`**, plan 36, with the write log **`conversation_file_writes`** and **`conversation_file_branches`**) and its canvas documents' versions (**`conversation_file_versions`**, plan 44) with what the agent last saw of each (**`conversation_file_seen`**, plan 44 Phase 4.3) the user's comments on them (**`conversation_file_comments`**, plan 44 Phase 4.4) and the user's pending suggestions on them (**`conversation_file_suggestions`**, plan 44 Phase 4.6), every conversation's citable sources (**`conversation_sources`**, plan 42), each branch's shared scratch files (**`branch_scratch_files`**, plan 41, with the write log **`branch_scratch_writes`**), the **workflow tables** (`workflow_definitions`, `workflow_versions`, `workflow_persisted_state`, plan 38 — see [workflows](../flows/workflows.md)), and the **background-task tables** (`async_tasks`, `async_task_runs`, plan 41 — see [async-subagents](../flows/async-subagents.md)). None of them is part of these ORM models; that database has no alembic chain and its tables are created by `setup()` calls on boot.
 
-**Why those live there and not here.** The consumer owns the store. The agent reads its memory and its skills on *every run*, so putting them in the agents service's own database makes the hot path a local read and leaves the rare path — the Memories and Skills tabs — as an HTTP call the bridge already makes. Skills previously existed **twice**, as rows here and as directories on the agents volume, reconciled by a 900-second per-user pass that read and hashed every user's entire tree whether or not anything had changed — `O(content × users)`, which does not degrade gracefully. Migration `0024` dropped the four `chat_db` skill tables; there is now one copy and nothing to reconcile. The trade is that these tables have no FK to `users` (deleting a user does not cascade) and no versioned migration history. All primary keys are UUIDs generated by a server-side `gen_uuid()` helper. All timestamps are timezone-naive UTC, except `user_mcp_servers.installed_at` (`timestamptz`). `updated_at` columns are maintained via SQLAlchemy's `onupdate=func.now()`.
+**Why those live there and not here.** The consumer owns the store. The agent reads its memory and its skills on *every run*, so putting them in the agents service's own database makes the hot path a local read and leaves the rare path — the Memories and Skills tabs — as an HTTP call the bridge already makes. Skills previously existed **twice**, as rows here and as directories on the agents volume, reconciled by a 900-second per-user pass that read and hashed every user's entire tree whether or not anything had changed — `O(content × users)`, which does not degrade gracefully. Migration `0024` dropped the four `chat_db` skill tables; there is now one copy and nothing to reconcile. The trade is that these tables have no FK to `users` (deleting a user does not cascade) and no versioned migration history. All primary keys are UUIDs generated by a server-side `gen_uuid()` helper. All timestamps are timezone-naive UTC. `updated_at` columns are maintained via SQLAlchemy's `onupdate=func.now()`.
 
 ---
 
@@ -14,7 +14,10 @@ erDiagram
     users ||--o| user_preferences : "has"
     users ||--o{ agents : "authors (owner_user_id)"
     users ||--o{ user_agent_tool_prefs : "overrides"
-    users ||--o{ user_mcp_servers : "installs"
+    users ||--o{ user_mcp_servers : "adds"
+    mcp_catalogue_entries |o--o{ user_mcp_servers : "catalogue_id"
+    users ||--o{ user_secrets : "stores"
+    user_secrets ||--o{ user_secret_usage : "used per day"
     users |o--o{ account_deletions : "requested (SET NULL on purge)"
     users ||--o{ workflow_runs : "runs"
     workflow_runs ||--o{ workflow_run_events : "emitted"
@@ -225,6 +228,53 @@ erDiagram
         int attempts
         datetime claimed_at
         string run_id
+    }
+
+    mcp_catalogue_entries {
+        string id PK
+        string kind
+        string display_name
+        string url
+        string auth_type
+        jsonb oauth
+        jsonb tools_hint
+        boolean enabled
+    }
+
+    user_mcp_servers {
+        string user_id PK
+        string server_id PK
+        string kind
+        string catalogue_id FK
+        string display_name
+        string url
+        string auth_type
+        string auth_header
+        boolean enabled
+        boolean trusted
+        string health
+        jsonb tools_snapshot
+        string tools_hash
+        jsonb oauth
+    }
+
+    user_secrets {
+        string id PK
+        string user_id FK
+        string purpose
+        string kms_key_version
+        bytea wrapped_dek
+        bytea value_ciphertext
+        string hint
+        string issuer
+        datetime expires_at
+        datetime last_used_at
+    }
+
+    user_secret_usage {
+        string secret_id PK
+        date day PK
+        int uses
     }
 ```
 
@@ -738,7 +788,7 @@ An agent declares a baseline tool set and the always-on native builtins sit on t
 | `user_id` | `String` | No | — | FK → `users.id` CASCADE, indexed |
 | `agent_slug` | `String` | No | — | The agent **slug**, indexed — the pairing is meaningful for platform agents too |
 | `tool_key` | `String` | No | — | Canonical tool-cache-key: `<server>/<tool>` for MCP, the bare name for native. Stored **verbatim** — the runtime matches it against live tools by this exact string, so normalising it differently would silently stop matching |
-| `state` | `String` | **Yes** | — | **MCP tools only.** `'disabled'` (turned OFF a declared tool), `'enabled'` (turned ON a gateway tool the agent did not declare), or `NULL` — no on/off opinion |
+| `state` | `String` | **Yes** | — | **MCP tools only.** `'disabled'` (turned OFF a declared tool), `'enabled'` (turned ON an MCP tool the agent did not declare), or `NULL` — no on/off opinion |
 | `requires_approval` | `Boolean` | **Yes** | — | Tri-state: `NULL` follows the baseline, `true` gates, `false` clears a gate the baseline sets |
 | `updated_at` | `DateTime` | No | `func.now()` | `onupdate=func.now()` |
 
@@ -762,23 +812,107 @@ An agent declares a baseline tool set and the always-on native builtins sit on t
 
 ---
 
+### `mcp_catalogue_entries`
+
+The MCP servers the platform offers to add (plan 46 Part D, migration `0058`). Seeded and changed **only by migrations** (a reviewed release), never by users. It replaced the agents service's hard-coded server tables. See [mcp-servers](../flows/mcp-servers.md).
+
+| Column | Type | Null | Default | Notes |
+| --- | --- | --- | --- | --- |
+| `id` | `String(64)` | No | — | PK; the server id tool keys carry (`tavily`, `github`, `notion` …) |
+| `kind` | `String(16)` | No | — | `builtin` (platform-run and platform-paid; its URL and key live in the agents' settings) or `vendor_remote` (a vendor's official remote server, the user's own account). `ck_mcp_catalogue_entries_kind` |
+| `display_name` | `String(80)` | No | — | |
+| `description` | `Text` | No | `''` | One line for the catalogue card |
+| `logo` | `String(256)` | Yes | — | A same-origin static path; none shipped yet (the UI shows a generic tile) |
+| `url` | `String(2048)` | Yes | — | The vendor's public MCP URL; `NULL` for `builtin` |
+| `auth_type` | `String(16)` | No | `'none'` | What the entry expects: `none`, `token`, `oauth`. `ck_mcp_catalogue_entries_auth_type` |
+| `oauth` | `JSONB` | Yes | — | `{"registration": [...], "scopes": [...]}` — the client-registration order to try (`preregistered`, `cimd`, `dcr`) and the scopes (empty = what the server advertises). Never a secret |
+| `tools_hint` | `JSONB` | Yes | — | A few tool names for the card before anything is connected |
+| `enabled` | `Boolean` | No | `true` | Only enabled entries are offered or join runs |
+| `created_at` | `DateTime` | No | `now()` | |
+
+**Seeds.** `0058` inserts the one built-in entry, `tavily` (`builtin`, `auth_type 'none'`, `tools_hint` `tavily-search`, `tavily-extract`, `tavily-crawl`, `tavily-map`). `0059_mcp_vendor_catalogue` inserts the vendor remote entries (URLs checked against each vendor's documentation on 2026-12-02):
+
+| `id` | `url` | `auth_type` | `oauth.registration` |
+| --- | --- | --- | --- |
+| `github` | `https://api.githubcopilot.com/mcp/` | `token` (a PAT) | `["preregistered"]` — OAuth only with our own GitHub OAuth app (no DCR) |
+| `notion` | `https://mcp.notion.com/mcp` | `oauth` | `["preregistered", "cimd", "dcr"]` |
+| `linear` | `https://mcp.linear.app/mcp` | `oauth` | same |
+| `atlassian` | `https://mcp.atlassian.com/v2/mcp` | `oauth` | same |
+| `sentry` | `https://mcp.sentry.dev/mcp` | `oauth` | same |
+| `stripe` | `https://mcp.stripe.com` | `oauth` | same |
+
+Slack and Google Workspace are left out: they need an OAuth app the owner registers first (`MCP_OAUTH_CLIENTS`). Downgrading `0059` deletes the users' servers added from these entries first (they reference them), then the entries.
+
 ### `user_mcp_servers`
 
-One MCP server a user installed into their library on the Plugins page (plan 39 B3, migration `0055`). The platform's gateway runs one fixed set of servers for everyone; this table says which of them each user wants. The bridge filters on it (`engine/agents/mcp_servers.py`): an agent's tool rows drop the undeclared tools of a server not installed, and the run's `tool_config.enabled` never carries their keys. A tool the agent **declares** always loads (Q6), shown with `serverInstalled: false`.
+The per-user MCP registry (plan 46 Part D): one MCP server of one user, either a catalogue pick (`kind = 'catalogue'`) or the user's own remote URL (`kind = 'remote'`). It began as plan 39's "installed catalogue ids" (migration `0055`, three columns) and grew into the registry in `0058`. The bridge is the source of truth: the agents service sees only one run's bundle built from these rows. Read only through `engine/agents/mcp_registry.py` helpers, always scoped by the user (another user's server id is a 404). See [mcp-servers](../flows/mcp-servers.md).
 
 | Column | Type | Null | Default | Notes |
 | --- | --- | --- | --- | --- |
 | `user_id` | `String` | No | — | PK part; FK → `users.id` CASCADE |
-| `server_id` | `String(64)` | No | — | PK part; the agents service's server id — the part of a tool key before `/` (`tavily`, `arxiv`). The route accepts only `^[a-z0-9][a-z0-9_-]{0,63}$` |
-| `installed_at` | `DateTime` | No | `now()` | When the user installed it; an idempotent reinstall keeps the first time |
+| `server_id` | `String(64)` | No | — | PK part; a catalogue id (`tavily`, `notion`) or `r-<slug>` for the user's own server, fixed at creation (a rename changes `display_name` only). The part of a tool key before `/`. The route accepts only `^[a-z0-9][a-z0-9_-]{0,63}$`; `test`, `config` and `oauth` are reserved |
+| `installed_at` | `DateTime` | No | `now()` | When the user added it (plan 39's column) |
+| `kind` | `String(16)` | No | `'catalogue'` | `catalogue` or `remote`. `ck_user_mcp_servers_kind` |
+| `catalogue_id` | `String(64)` | Yes | — | FK → `mcp_catalogue_entries.id` (`fk_user_mcp_servers_catalogue_id`, no cascade); `NULL` for remote |
+| `display_name` | `String(80)` | Yes | — | The user's name for it (unique per user); a catalogue row copies the entry's |
+| `url` | `String(2048)` | Yes | — | Remote only: `https`, port 443, no userinfo, no query string, a public FQDN (the URL rules) |
+| `auth_type` | `String(16)` | No | `'none'` | `none`, `token`, `header` or `oauth`, derived from what the user gave. `ck_user_mcp_servers_auth_type` |
+| `auth_header` | `String(64)` | Yes | — | The custom header's **name** (at most one per server); its value is a secret |
+| `enabled` | `Boolean` | No | `true` | |
+| `trusted` | `Boolean` | No | `false` | Untrusted: the server's tool hints are ignored (every tool destructive) and its tools ask even in Autopilot |
+| `health` | `String(16)` | No | `'unknown'` | `unknown`, `ok`, `auth_required`, `unreachable`, `blocked` or `changed` (not CHECK-constrained). Only `ok` / `unreachable` with an approved hash and no pending change are runnable |
+| `last_checked_at` | `DateTime` | Yes | — | The last test, OAuth connect or sweep re-list |
+| `last_error_code` | `String(32)` | Yes | — | The last test's code (`unreachable`, `address_not_allowed`, `sign_in_failed`, `oauth_required`, `not_mcp`, `too_many_tools`, `bad_tool_names`, `timeout`) |
+| `tools_snapshot` | `JSONB` | Yes | — | `{"transport", "tools", "pending"}` — see below |
+| `tools_hash` | `String(64)` | Yes | — | sha256 of the approved tool list **as served** (`tools_hash`, the same function in both services); `NULL` = never tested, not runnable |
+| `oauth` | `JSONB` | Yes | — | OAuth servers: `issuer`, `token_endpoint`, `revocation_endpoint`, `registration` (`preregistered` / `cimd` / `dcr`), `auth_method`, `resource`, `client_id` (except DCR, whose client id is a secret), `connected_at`. **Never a token or a client secret** |
+| `created_at` / `updated_at` | `DateTime` | No | `now()` | `updated_at` is set by the registry code on every change |
 
-`PRIMARY KEY (user_id, server_id)` (`pk_user_mcp_servers`) — also the index for "this user's installs".
+`PRIMARY KEY (user_id, server_id)` (`pk_user_mcp_servers`); index `ix_user_mcp_servers_user_enabled` (`user_id`, `enabled`) for the per-run read. At most `MCP_MAX_SERVERS_PER_USER` (20) rows per user, enforced by the bridge.
 
-**Default installs.** Migration `0055` installed every server the gateway ran then (`tavily`, `arxiv`) for every existing user, so the upgrade took no tool away. New users start with none installed.
+**`tools_snapshot`.** `transport` is `streamable_http` or `sse` (what the test found). `tools` is the **approved** list after the hygiene rules — per tool `name`, `description` (cleaned, ≤ 1,024 characters), `read_only`, `destructive` (the server's hints, MCP defaults when absent), `schema_hash`, `description_hash`; never the input schema itself. `pending` is `NULL`, or a changed list waiting for the user's review: `{"tools", "tools_hash", "added", "removed", "changed"}`. While `pending` is set, `health` is `changed` and the server is out of every run until Accept (the rug-pull rule).
 
-**Uninstalling deletes the install only.** The user's per-tool choices in [`user_agent_tool_prefs`](#user_agent_tool_prefs) stay, so they come back on a reinstall. Install writes `ON CONFLICT DO NOTHING`; a reinstall is a no-op.
+**Secrets live elsewhere.** A server's token, custom-header value and OAuth tokens are rows of [`user_secrets`](#user_secrets) with purpose `mcp_server:<server_id>:…`; no column here holds one.
 
-**Purge and export.** The account purge deletes the rows explicitly with the user's other preference tables; the data export writes them to `account/mcp_servers.ndjson` (`server_id`, `installed_at`).
+**Backfill (`0058`).** Existing rows (plan 39's catalogue installs) became `kind = 'catalogue'`, `catalogue_id = server_id`, enabled, named after their entry, `created_at` / `updated_at` = `installed_at`. The same migration **deleted arXiv**: the `arxiv` rows here and every `arxiv/…` key in [`user_agent_tool_prefs`](#user_agent_tool_prefs) (no official remote arXiv server exists; a user may add one as their own). Downgrade deletes `remote` rows and drops the new columns; the arXiv rows are not restored.
+
+**Removing a server** revokes its OAuth tokens (best effort), deletes its secrets and its `<server_id>/…` rows in `user_agent_tool_prefs` — except for the built-in server, whose per-tool choices stay so they return when it is added back.
+
+**Purge and export.** The account purge deletes the rows explicitly with the user's other preference tables. The data export writes `account/mcp_servers.ndjson`: `server_id`, `kind`, `catalogue_id`, `display_name`, `url`, `auth_type`, `auth_header`, `enabled`, `trusted`, `installed_at`, and `tools` (the snapshot's tool names) — never a secret or the `oauth` settings.
+
+### `user_secrets`
+
+The per-user secrets store (plan 46 Part A, migration `0057`): one envelope-encrypted value per (user, purpose) — an MCP server's token or header key, an OAuth token, later (plan 47) a model-provider key. `value_ciphertext` is `nonce(12) || AES-256-GCM(DEK, value)`; `wrapped_dek` is that data key as generated and wrapped by the OCI KMS HSM key `DenisUserSecretsKey`, so the database and its backups hold nothing that decrypts. **Only `engine/account/user_secrets.py` reads or writes this table** (a test pins that no other module names `wrapped_dek` / `value_ciphertext`). Design, AAD binding, rotation and residuals: [secrets.md](secrets.md).
+
+| Column | Type | Null | Default | Notes |
+| --- | --- | --- | --- | --- |
+| `id` | `String` | No | `gen_uuid()` | PK; part of the AAD |
+| `user_id` | `String` | No | — | FK → `users.id` CASCADE; `ix_user_secrets_user_id`; part of the AAD |
+| `purpose` | `String(160)` | No | — | `<scope>:<owner>:<name>`, e.g. `mcp_server:r-my-tools:var:MY_TOOLS_TOKEN`, `mcp_server:notion:oauth_refresh_token`; part of the AAD. `ck_user_secrets_purpose_scope` admits exactly the scopes `mcp_server:` and `llm_provider:` (`USER_SECRET_SCOPES`); the code checks the full shape |
+| `kms_key_version` | `String(255)` | No | — | The key-version label the DEK was wrapped under (`USER_SECRETS_KMS_KEY_VERSION`); `ix_user_secrets_kms_key_version` serves the re-wrap scan |
+| `wrapped_dek` | `LargeBinary` | No | — | The KMS ciphertext of the data key |
+| `value_ciphertext` | `LargeBinary` | No | — | nonce + AES-GCM ciphertext and tag; the value is ≤ 16 KB |
+| `hint` | `String(4)` | Yes | — | Last four characters, only for values of 12+ characters; `NULL` for OAuth tokens |
+| `issuer` | `String(512)` | Yes | — | OAuth tokens: the authorization server's issuer (RFC 9207) |
+| `expires_at` | `DateTime` | Yes | — | OAuth access tokens |
+| `created_at` / `updated_at` | `DateTime` | No | `now()` | `updated_at` set by the store on every save |
+| `last_used_at` | `DateTime` | Yes | — | Moved at most once a minute per secret |
+
+`UNIQUE (user_id, purpose)` (`uq_user_secrets_user_purpose`). No plaintext, ever. A replace keeps the row id and seals the value under a **fresh** DEK; the re-wrap after a key rotation changes `wrapped_dek` and `kms_key_version` only, in compare-and-set batches.
+
+### `user_secret_usage`
+
+How often a secret was opened per UTC day (plan 46, migration `0057`) — "last used 2 h ago · 14 uses today" and the audit view. One upsert per open (`uses = uses + 1`), written in a background task.
+
+| Column | Type | Null | Default | Notes |
+| --- | --- | --- | --- | --- |
+| `secret_id` | `String` | No | — | PK part; FK → `user_secrets.id` CASCADE |
+| `day` | `Date` | No | — | PK part; `ix_user_secret_usage_day` for the retention prune |
+| `uses` | `Integer` | No | `0` | |
+
+`PRIMARY KEY (secret_id, day)` (`pk_user_secret_usage`). Pruned after `USER_SECRETS_USAGE_RETENTION_DAYS` (90) by the bridge's daily maintenance loop. The store deletes these rows explicitly before their secret (it does not rely on the cascade).
+
+**Purge and export (both tables).** The account purge has its own step `user_secrets`, right after `sessions`: it revokes the user's MCP OAuth tokens at their providers (best effort), then deletes every secret; the final `user` step purges again as a safety net. The export writes `account/secrets.ndjson` — `id`, `purpose`, `hint`, `issuer`, `expires_at`, `created_at`, `updated_at`, `last_used_at`, `daily_uses` — never the value, the wrapped key or the ciphertext (those columns are not even selected).
 
 ---
 
@@ -881,7 +1015,7 @@ One "delete my account" request (plan 32): the purge's state machine **and** the
 | `requested_at` / `scheduled_for` | `DateTime` | No | — | `scheduled_for = requested_at + ACCOUNT_DELETION_GRACE_DAYS` |
 | `cancelled_at` | `DateTime` | Yes | — | Set by a cancel; only possible while `started_at` is `NULL` |
 | `started_at` / `completed_at` | `DateTime` | Yes | — | The purge's first claim; its end |
-| `step` | `String` | Yes | — | Last purge step that finished (`sessions` → `agent_tasks` → `agent_threads` → `agent_runtime` → `workflow_runs` → `conversations` → `user`) — a resumed purge continues after it |
+| `step` | `String` | Yes | — | Last purge step that finished (`sessions` → `user_secrets` → `agent_tasks` → `agent_threads` → `agent_runtime` → `workflow_runs` → `conversations` → `user`) — a resumed purge continues after it |
 | `attempts` | `Integer` | No | `0` | Claims so far |
 | `next_attempt_at` | `DateTime` | Yes | — | The claim's lease while running; the back-off after a failure |
 | `last_error_type` | `String` | Yes | — | Exception class only — never a message |
@@ -919,6 +1053,17 @@ One "delete my account" request (plan 32): the purge's state machine **and** the
 | `uq_user_preferences_user_id` | `user_preferences` | `user_id` |
 | `uq_conversation_reports_conversation_id` | `conversation_reports` | `conversation_id` |
 | `uq_schedule_fires_slot` | `schedule_fires` | `kind, schedule_id, scheduled_for` — one fire per schedule slot (migration `0056`) |
+| `uq_user_secrets_user_purpose` | `user_secrets` | `user_id, purpose` — one secret per purpose per user (migration `0057`) |
+
+### Check Constraints (plan 46)
+
+| Constraint name | Table | Rule |
+| --- | --- | --- |
+| `ck_user_secrets_purpose_scope` | `user_secrets` | `purpose` starts with `mcp_server:` or `llm_provider:` (`substr`, not `LIKE`) |
+| `ck_mcp_catalogue_entries_kind` | `mcp_catalogue_entries` | `kind IN ('builtin', 'vendor_remote')` |
+| `ck_mcp_catalogue_entries_auth_type` | `mcp_catalogue_entries` | `auth_type IN ('none', 'token', 'oauth')` |
+| `ck_user_mcp_servers_kind` | `user_mcp_servers` | `kind IN ('catalogue', 'remote')` |
+| `ck_user_mcp_servers_auth_type` | `user_mcp_servers` | `auth_type IN ('none', 'token', 'header', 'oauth')` |
 
 ### Implicit Unique Constraints (column-level)
 
@@ -964,6 +1109,9 @@ One "delete my account" request (plan 32): the purge's state machine **and** the
 | `attachment_pdf_previews.attachment_id` | `attachments.id` | CASCADE |
 | `scheduled_tasks.user_id` | `users.id` | CASCADE |
 | `user_mcp_servers.user_id` | `users.id` | CASCADE (the purge also deletes it explicitly) |
+| `user_mcp_servers.catalogue_id` | `mcp_catalogue_entries.id` | NO ACTION — an entry is deleted only by a migration that first deletes the users' servers added from it |
+| `user_secrets.user_id` | `users.id` | CASCADE (the purge's `user_secrets` step deletes them explicitly first) |
+| `user_secret_usage.secret_id` | `user_secrets.id` | CASCADE (the store also deletes them explicitly, before the secret) |
 | `account_deletions.user_id` | `users.id` | SET NULL — the deletion record outlives the user it deleted |
 | `scheduled_tasks.agent_id` | `agents.id` | SET NULL |
 | `scheduled_tasks.conversation_id` | `conversations.id` | SET NULL |
@@ -1024,7 +1172,7 @@ These rules are enforced by Pydantic schemas, not database constraints:
 
 ## Sharp Edges and Behavioral Notes
 
-- **Schema changes go through Alembic migrations.** Edit the ORM model in `core/database/models.py`, then autogenerate + hand-review a migration in `core/database/migrations/versions/` (the ordered chain `0001_baseline` → `0041_inference_metrics`). `alembic upgrade head` runs automatically on bridge startup. Never use `metadata.create_all`. See the CLAUDE.md "Schema Changes — Migration Workflow" section.
+- **Schema changes go through Alembic migrations.** Edit the ORM model in `core/database/models.py`, then autogenerate + hand-review a migration in `core/database/migrations/versions/` (the ordered chain `0001_baseline` → `0059_mcp_vendor_catalogue`). `alembic upgrade head` runs automatically on bridge startup. Never use `metadata.create_all`. See the CLAUDE.md "Schema Changes — Migration Workflow" section.
 
 - **Tool enablement left this database in `0016`.** Migration `0016_retire_enabled_tools` (down_revision `0015_personalization`) dropped `user_preferences.tools`, `messages.streaming_enabled_tools`, and `scheduled_tasks.enabled_tools` in one step. The global "enabled tools" model is gone entirely — tools are declared per agent (`agent.yaml`) and disabled per (user, agent) on the agents service (`tool_prefs.json`). Nothing in `chat_db` records tool enablement anymore.
 
@@ -1054,6 +1202,8 @@ These rules are enforced by Pydantic schemas, not database constraints:
 | User resolution on sign-in | [magenticx/dialogue_bridge/core/database/models.py](../../magenticx/dialogue_bridge/core/database/models.py) | `upsert_user_from_identity()` (by `oid` only), `IdentityConflictError` |
 | Active run status set | [magenticx/dialogue_bridge/engine/inference/runs/state.py](../../magenticx/dialogue_bridge/engine/inference/runs/state.py) | `ACTIVE_RUN_STATUSES` |
 | The firing ledger | [magenticx/dialogue_bridge/engine/automation/schedule_fires.py](../../magenticx/dialogue_bridge/engine/automation/schedule_fires.py), [0056_schedule_fires.py](../../magenticx/dialogue_bridge/core/database/migrations/versions/0056_schedule_fires.py) | `insert_claimed_fire`, `execute_claim`, `sweep_stale_fires`, `prune_old_fires` |
+| User secrets (plan 46) | [magenticx/dialogue_bridge/engine/account/user_secrets.py](../../magenticx/dialogue_bridge/engine/account/user_secrets.py), [0057_user_secrets.py](../../magenticx/dialogue_bridge/core/database/migrations/versions/0057_user_secrets.py) | `put`, `read_for_call`, `remove_prefix`, `purge_user`, `export_rows`, `rewrap_all`; the only module that touches `wrapped_dek` / `value_ciphertext` |
+| MCP registry (plan 46) | [magenticx/dialogue_bridge/engine/agents/mcp_registry.py](../../magenticx/dialogue_bridge/engine/agents/mcp_registry.py), [0058_user_mcp_registry.py](../../magenticx/dialogue_bridge/core/database/migrations/versions/0058_user_mcp_registry.py), [0059_mcp_vendor_catalogue.py](../../magenticx/dialogue_bridge/core/database/migrations/versions/0059_mcp_vendor_catalogue.py) | ids, secret purposes, `record_probe` (snapshot + rug-pull), `runnable`; the catalogue seeds |
 | Stateless session JWTs | [magenticx/dialogue_bridge/core/auth/tokens.py](../../magenticx/dialogue_bridge/core/auth/tokens.py) | `mint_tokens()`, `verify()` |
 | Async engine and session factory | [magenticx/dialogue_bridge/core/database/engine.py](../../magenticx/dialogue_bridge/core/database/engine.py) | `engine`, `SessionLocal`, `get_db()` |
 | Conversation access control | [magenticx/dialogue_bridge/router/conversations/conversations.py](../../magenticx/dialogue_bridge/router/conversations/conversations.py) | `validate_convId_full()` — user\_id + conversation\_id filter |

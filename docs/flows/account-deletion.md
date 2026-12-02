@@ -12,6 +12,7 @@ flowchart LR
     B -->|"account_deletions<br/>+ the user's rows"| PG[("chat_db")]
     B -->|"POST /users/{id}/purge/threads<br/>DELETE /users/{id}"| A["agents"]
     A --> AR[("agent_runtime<br/>rows + checkpoints")]
+    B -.->|"revoke MCP OAuth tokens (RFC 7009)<br/>through mcp_gateway, best effort"| P["MCP authorization servers"]
 ```
 
 ---
@@ -87,16 +88,18 @@ Nothing is deleted; everything is **gated**, so a cancel restores the account ex
 | Step | What | Bound |
 | --- | --- | --- |
 | `sessions` | set the watermark again — the purge does not rely on the request having done it | — |
+| `user_secrets` (plan 46) | first revoke every MCP server's OAuth tokens at its provider (`mcp_oauth.revoke_all_for_user`: RFC 7009, through the `mcp_gateway` egress proxy, best effort — a provider that is down or refuses never blocks the purge; counted as `mcp_oauth_revoked`), then delete every `user_secrets` row with its daily use counts (`user_secrets.purge_user`; counted as `user_secrets`). Deleting a row deletes its wrapped data key, so the value is unrecoverable from live data at once ([secrets](../architecture/secrets.md)) | one transaction |
 | `agent_threads` | per page of conversations, the distinct `checkpoint_thread_id`s, then every workflow run's `thread_id` (`workflow_runs`, plan 38) → agents `POST /users/{id}/purge/threads` | 200 ids / call |
 | `agent_runtime` | agents `DELETE /users/{id}`: memories, skill pool + files + assignments, custom agent definitions + files + version history (`agent_definition_versions`), every conversation file and its blobs (by `user_id`, plan 36), workflow definitions + versions + persisted state (plan 38, counted as `workflows` / `workflow_versions`), and the per-user agent cache | one transaction per store |
 | `workflow_runs` | per 25 runs: each run's `workflow_run_events` in batches, then the runs (plan 38; counted as `workflow_run_events` / `workflow_runs`). A deletion recorded before this step existed resumes by step name and runs it too | 1000 events per transaction |
 | `conversations` | per 25 conversations: attachment blobs, remaining attachments, messages + embeddings + their `message_usage` rows, reports, shares, then the conversations | ≤ 20 blobs **and** ≤ 64 MiB per transaction, ≤ 32 MiB/s; 1000 messages per transaction |
-| `user` | **stop** if another user's conversation uses one of this user's custom agents; else preferences, tool prefs, the scheduler's firing ledger (`schedule_fires`), tasks, workflow schedules (`workflow_schedules`, plan 38 §3.9), reports, shares, the usage rollups (`usage_daily`, `usage_daily_groups` — they outlive deleted conversations by design, so only this step removes them), custom agents and the user row — with the step recorded in the same transaction | one transaction |
+| `user` | **stop** if another user's conversation uses one of this user's custom agents; else a safety-net purge of `user_secrets` (a deletion that resumed past the `user_secrets` step because it was recorded before the step existed, or a secret saved since), preferences, tool prefs, the scheduler's firing ledger (`schedule_fires`), tasks, workflow schedules (`workflow_schedules`, plan 38 §3.9), reports, shares, the usage rollups (`usage_daily`, `usage_daily_groups` — they outlive deleted conversations by design, so only this step removes them), custom agents and the user row — with the step recorded in the same transaction | one transaction |
 
 Then the record is closed: `completed_at`, `counts` (rows and bytes removed per store), and an `account_purged` log line with the hashed id.
 
 - **Resumable and idempotent.** Each step deletes "whatever is still there" and is recorded when it finishes, so a crash, redeploy or failed call resumes after the last finished step. Running totals are saved after every batch.
 - **Children before parents.** Deleting explicitly, rather than relying on `ON DELETE CASCADE`, is what keeps each transaction small — and makes the purge independent of the database enforcing foreign keys at all.
+- **Stored secrets go right after the sessions** (plan 46). They are credentials to other services, so they do not wait behind the long steps; revocation runs before the delete because it needs the tokens. `STEPS` is `sessions`, `user_secrets`, `agent_tasks`, `agent_threads`, `agent_runtime`, `workflow_runs`, `conversations`, `user`.
 - **The agents service before chat_db.** A failure there never leaves chat_db already emptied with orphans elsewhere. Threads go first because the messages and workflow runs are what name them.
 - **Failures** back off (60 s doubling, capped by `ACCOUNT_PURGE_RETRY_MAX_SECONDS`) and log `account_purge_step_failed` with the exception class only.
 
@@ -141,4 +144,5 @@ The `account_deletions` row, with `user_id` set to `NULL` by the delete itself a
 | Settings | [magenticx/dialogue_bridge/core/settings.py](../../magenticx/dialogue_bridge/core/settings.py) | `AccountDeletionSettings` |
 | Agents service part | [magenticx/agents/utils/account_purge.py](../../magenticx/agents/utils/account_purge.py), [router/account.py](../../magenticx/agents/router/account.py) | `purge_threads`, `purge_user`, each store's `purge_user` (incl. `WorkflowStore.purge_user`) |
 | Workflow runs step | [magenticx/dialogue_bridge/engine/account/deletion.py](../../magenticx/dialogue_bridge/engine/account/deletion.py) | `_workflow_thread_id_pages`, `_step_workflow_runs` |
+| Secrets step | [magenticx/dialogue_bridge/engine/account/deletion.py](../../magenticx/dialogue_bridge/engine/account/deletion.py), [engine/agents/mcp_oauth.py](../../magenticx/dialogue_bridge/engine/agents/mcp_oauth.py), [engine/account/user_secrets.py](../../magenticx/dialogue_bridge/engine/account/user_secrets.py) | `_step_user_secrets`, `revoke_all_for_user`, `purge_user` |
 | UI | [DeleteAccountCard.tsx](../../magenticx/agentic_ui/src/features/settings/components/profile_parts/DeleteAccountCard.tsx), [DeleteAccountDialog.tsx](../../magenticx/agentic_ui/src/features/settings/components/profile_parts/DeleteAccountDialog.tsx), [PendingDeletionScreen.tsx](../../magenticx/agentic_ui/src/features/settings/components/PendingDeletionScreen.tsx) | the two gates; the pending screen |

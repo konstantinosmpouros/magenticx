@@ -303,6 +303,20 @@ The agents service keeps a **durable LangGraph checkpoint** per branch (an `Asyn
 
 So the bridge can record which durable checkpoint a run produced (for the next turn's resume/fork), the agent emits a **terminal AG-UI custom event** `CHECKPOINT_COMMITTED {thread_id, checkpoint_id}` (emitter method `checkpoint_committed`, type `CHECKPOINT_COMMITTED` in [`events.py`](../../magenticx/agents/harness/agui/events.py)). `InferenceRunRuntime.apply_event` captures it, and `_finish_run` persists `checkpoint_id` (alongside the already-stamped `checkpoint_thread_id`) on the AI message row. A branch's leaf AI message therefore always carries the head its next turn resumes from.
 
+### The run's MCP access bundle (plan 46)
+
+Which MCP servers a run may open, and the credentials for them, travel beside the run config — never inside it. Every `/agents/{slug}/stream` and `/agents/{slug}/resume` body gets a **top-level** `mcp_access` field (`{"servers": [...]}`), built by `_mcp_access_field` in [`engine/inference/runs/manager.py`](../../magenticx/dialogue_bridge/engine/inference/runs/manager.py) from the run owner's registry and secrets (`engine/agents/mcp_access.py` `build_bundle`). The full rules are in [mcp-servers.md § Phase 5](mcp-servers.md); what matters for a run:
+
+| Rule | Detail |
+| --- | --- |
+| Rebuilt for every leg | `_do_stream` and `_do_resume` each build it just before their request, so a resume after a long HITL pause carries a fresh OAuth token. An access token with less than `MCP_OAUTH_REFRESH_LEEWAY_SECONDS` (300 s) left is refreshed while the bundle is built |
+| One request body only | Added to the outgoing body, never to `request_payload`, the run config (`configurable` / `context` are checkpointed), Redis, the event log or a log line |
+| Absent when there is nothing to send | MCP off on the bridge (`MCP_GATEWAY_URL` empty) → no field. The registry unreadable (`SQLAlchemyError`) → no field, logged `mcp_access_unavailable`. Without the field the agents open their built-in servers only |
+| A server, never the run | A server whose secret cannot be opened (KMS down, rate-limited) or that has no saved credential is left out, logged `mcp_server_skipped`; the run goes on without its tools |
+| Stripped on arrival | The agents take it out of the request before anything reads the config (`utils/mcp_access.py` `take_mcp_access`); a copy a caller put inside `config.context` is removed (`mcp_access_in_context`). An invalid bundle is a 422 that never echoes its content |
+
+The run's `tool_config` also changes once per run: after the plan 39 filter, `default_ask_first` turns **Ask first** on for every tool of the user's own servers that has no explicit choice (see [user-preferences.md § User-server tools](user-preferences.md#user-server-tools-plan-46)).
+
 ---
 
 ## Phase 2 - Detached Task Lifecycle
@@ -638,6 +652,7 @@ The original shared conversation is not mutated. The copied conversation belongs
 ## Sharp Edges and Behavioral Notes
 
 - **A silent agent sends keepalives.** The bridge reads the agents stream with a 180 s read timeout (`HTTP_INFERENCE_READ_SECONDS`) and fails the run with `httpx.ReadTimeout` when no byte arrives for that long. A working agent can be silent longer — a reasoning model thinking before a long tool call, a slow tool — so `/stream`, `/resume` and the workflow stream go through `with_keepalive()` (`harness/agui/keepalive.py`): after every 15 s of silence it sends `: keepalive`, an SSE comment `_parse_sse_bytes` skips. Only an agent that is truly gone times out. The stream runs in one task of its own (the MCP session's anyio scopes and the context variables need that), feeding a queue the response reads; a client that goes away cancels it.
+- **MCP credentials ride the leg, not the run.** The `mcp_access` bundle is rebuilt for each `/stream` and `/resume` request and lives only in that request body; nothing about it is in the run config, the checkpoint, Redis or the event log. A server dropped from one leg's bundle (a secret that would not open) can be back on the next.
 - **Start is atomic; launch is not part of the DB transaction.** The AI placeholder commits before `launch()`. If launch fails, the bridge marks the message `streaming_status='failed'` so the conversation is not left active.
 - **The run id is the assistant message id.** There is no separate `inference_runs` table — every reference to `run_id` in URLs, SSE frames, Redis stream keys, and runtime caches is the AI `messages.id`. The LangGraph checkpoint key is a **different** id — the branch-scoped `checkpoint_thread_id` — shared across a branch's runs.
 
@@ -663,6 +678,8 @@ The original shared conversation is not mutated. The copied conversation belongs
 | Lineage validation | [magenticx/dialogue_bridge/engine/inference/history.py](../../magenticx/dialogue_bridge/engine/inference/history.py) | `resolve_inference_message_path()` |
 | Task lifecycle | [magenticx/dialogue_bridge/engine/inference/runs/manager.py](../../magenticx/dialogue_bridge/engine/inference/runs/manager.py) | `InferenceRunManager._run()` |
 | Stream loop | [magenticx/dialogue_bridge/engine/inference/runs/manager.py](../../magenticx/dialogue_bridge/engine/inference/runs/manager.py) | `InferenceRunManager._do_stream()` |
+| MCP access bundle per leg | [magenticx/dialogue_bridge/engine/inference/runs/manager.py](../../magenticx/dialogue_bridge/engine/inference/runs/manager.py) + [engine/agents/mcp_access.py](../../magenticx/dialogue_bridge/engine/agents/mcp_access.py) | `_mcp_access_field()`, `build_bundle()`, `default_ask_first()` |
+| MCP bundle intake (agents) | [magenticx/agents/router/inference.py](../../magenticx/agents/router/inference.py) + [utils/mcp_access.py](../../magenticx/agents/utils/mcp_access.py) | `_run_mcp_access()`, `take_mcp_access()`, `open_mcp_sessions()` |
 | Runtime accumulator | [magenticx/dialogue_bridge/engine/inference/runs/runtime.py](../../magenticx/dialogue_bridge/engine/inference/runs/runtime.py) | `InferenceRunRuntime.apply_event()` |
 | Terminal write | [magenticx/dialogue_bridge/engine/inference/runs/finish.py](../../magenticx/dialogue_bridge/engine/inference/runs/finish.py) | `_finish_run()` |
 | Observer generator | [magenticx/dialogue_bridge/engine/inference/runs/](../../magenticx/dialogue_bridge/engine/inference/runs/) | `stream_run_events()`, `SNAPSHOT_SEQ_SENTINEL`, `InferenceRunManager.build_live_snapshot()` |

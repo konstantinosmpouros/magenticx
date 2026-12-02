@@ -10,14 +10,14 @@ The platform supports two agent patterns: **LangGraph agents** (explicit graph-b
 flowchart LR
     Registry["AGENT_REGISTRY<br/>(populated at startup)"]
     Stream["POST /agents/{slug}/stream"]
-    MCP["MCP Gateway (optional)"]
+    MCP["MCP servers (optional)<br/>one session each, via mcp_gateway"]
     Agent["Agent instance<br/>(LangGraph or Deep)"]
     Norm["AGUIStreamNormalizer"]
     Bridge["dialogue_bridge"]
 
     Registry -->|"definition.cls(config)"| Agent
     Stream --> Registry
-    Stream -.->|"load_mcp_tools(session), when MCP is on"| MCP
+    Stream -.->|"open_mcp_sessions(mcp_access), when MCP is on"| MCP
     MCP -.->|"live LangChain tools"| Agent
     Agent -->|"raw LangGraph chunks"| Norm
     Norm -->|"AG-UI SSE bytes"| Bridge
@@ -32,24 +32,24 @@ sequenceDiagram
     participant Bridge as dialogue_bridge
     participant EP as /agents/{slug}/stream
     participant Registry as AGENT_REGISTRY
-    participant MCP as MCP Gateway
+    participant MCP as MCP servers (via mcp_gateway)
     participant Agent
     participant Norm as AGUIStreamNormalizer
 
-    Bridge->>EP: POST {messages, config}
+    Bridge->>EP: POST {messages, config, mcp_access}
     EP->>Registry: lookup definition by slug
     Registry-->>EP: AgentDefinition {cls, manifest}
     EP->>EP: agent = cls(config=config)
     Note over EP,Agent: _validate_config: tools, run_config, context
 
-    EP->>MCP: optional_mcp_session() → SSE session or None
-    alt session (MCP on, gateway reachable)
-        EP->>MCP: load_mcp_tools(session)
-        MCP-->>EP: live LangChain tool objects
-    else None (MCP off / unreachable / handshake timeout)
-        Note over EP: live_tools = [] — the run goes on with the agent's own tools
+    EP->>EP: take_mcp_access() — the bundle out of the request
+    alt MCP on
+        EP->>MCP: open_mcp_sessions(bundle) — one session per server, in parallel
+        MCP-->>EP: each server's tools (a failed server costs only its own)
+    else MCP off (MCP_GATEWAY_URL empty)
+        Note over EP: no tools, no connection — the run goes on with the agent's own tools
     end
-    EP->>Agent: attach_tools(live_tools)
+    EP->>Agent: attach_tools(mcp_tools.tools)
     Note over Agent: filter by config_tool_names, exclude reserved
 
     EP->>Agent: astream({messages})
@@ -101,10 +101,10 @@ self.context            # {"user_id": "...", "conversation_id": "..."}
 
 ### Tool Attachment
 
-`attach_tools(live_tools)` is called once per request after the MCP session loads tools (an empty list when MCP is off or the gateway can't be reached — `optional_mcp_session()` yields `None` and the run is never failed for lack of MCP):
+`attach_tools(live_tools)` is called once per request after the run's MCP sessions open (`open_mcp_sessions(bundle)`, one per server of the run's MCP access bundle; an empty list when MCP is off, and a server that can't be reached costs only its own tools — the run is never failed for lack of MCP):
 
 1. `_filter_live_tools(live_tools)` — keeps only tools whose cache key is in `self.config_tool_names`. Logs a WARNING (`agent_tools_missing`) for any configured key that has no matching live tool — unless MCP is off on the deployment, where it returns `[]` with one INFO `agent_tools_mcp_disabled` instead.
-2. `_apply_live_tools(filtered)` — extends `self.tools` and updates `self.tools_names`.
+2. `_apply_live_tools(filtered)` — extends `self.tools`, updates `self.tools_names`, and records which of them are MCP tools for `is_mcp_tool(name)` (per run, read from `tool.metadata["mcp_server_id"]`).
 
 After `attach_tools()`, `self.tools` is the list of LangChain tool objects to pass to LLMs or agent factories.
 
@@ -698,15 +698,14 @@ Tools are declared **per agent**, not per request — the old client-computed `e
 ```yaml
 tools:
   - { tool_name: tavily-search, server_id: tavily }   # MCP tool
-  - { tool_name: download_paper, server_id: arxiv }   # MCP tool
   - native: remember                                  # native builtin
 ```
 
-`YamlDeepAgent` seeds these into `self.config_tool_names` via `_build_tool_key_from_config()` (cache keys like `"tavily/tavily-search"`, `"arxiv/download_paper"`) — the base `BaseAgent` leaves them empty, since nothing tool-related rides on the request anymore.
+`YamlDeepAgent` seeds these into `self.config_tool_names` via `_build_tool_key_from_config()` (cache keys like `"tavily/tavily-search"`) — the base `BaseAgent` leaves them empty, since nothing tool-related rides on the request anymore.
 
-At stream time, the MCP gateway provides live LangChain tool objects. `attach_tools()` keeps only the ones whose cache key is in `(config_tool_names ∪ user-enabled) − user-disabled` (`_filter_live_tools`; the user's choices, made on the agent's page, arrive on the run config as `tool_config`).
+At stream time, the run's MCP sessions provide live LangChain tool objects (one session per server the run may use, see [retrieval-and-tools.md § Phase 2](retrieval-and-tools.md)). `attach_tools()` keeps only the ones whose cache key is in `(config_tool_names ∪ user-enabled) − user-disabled` (`_filter_live_tools`; the user's choices, made on the agent's page, arrive on the run config as `tool_config`).
 
-MCP comes from an optional sibling project and is never required (`MCP_GATEWAY_URL` empty = off). With MCP off, or a gateway that can't be reached within `MCP_CONNECT_TIMEOUT_SECONDS`, the run gets no MCP tools and goes ahead with the agent's native and framework tools — so write instructions that still make sense without the MCP tools. Declared MCP refs stay in `agent.yaml`; the Agents tab lists them as unavailable ("MCP is not enabled on this deployment").
+MCP is never required (`MCP_GATEWAY_URL` empty = off; it is the address of the `mcp_gateway` egress proxy in the stack). With MCP off, or a server that can't be reached within `MCP_CONNECT_TIMEOUT_SECONDS`, the run gets no tools from that server and goes ahead with the agent's native and framework tools — so write instructions that still make sense without the MCP tools. Declared MCP refs stay in `agent.yaml`; the Agents tab lists them as unavailable ("MCP is not enabled on this deployment"). Only built-in and catalogue servers can be declared: a `server_id` starting `r-` (a server a user added themselves) is refused at save — switch its tools on in the agent's Tools tab instead.
 
 ### Tool Cache Key Format
 
@@ -715,7 +714,7 @@ MCP comes from an optional sibling project and is never required (`MCP_GATEWAY_U
 | Yes | `"{server_id}/{tool_name}"` |
 | No | `"{tool_name}"` |
 
-Server ID overrides apply automatically for known servers (tavily, arxiv). If you register a new MCP server and its tools need a non-default server ID, add an entry to `_TOOL_SERVER_OVERRIDES` in `mcp_tools.py`.
+A run's MCP tools carry their key in `tool.metadata["mcp_key"]` (stamped by `utils/mcp_sessions.py`), which `get_tool_cache_key()` reads; a bare name falls back to the built-in servers' table (`BUILTIN_TOOL_SERVER` in `utils/mcp_builtins.py`). A built-in server is added in `utils/mcp_builtins.py` (with its served-name → platform-name map); every other server is a row of the bridge's catalogue or a user's registry, not code. Note that a tool's model-facing name is not always its key: a user's remote server's tools are named `<prefix>__<tool>`.
 
 ### Accessing Tools in Agent Code
 
@@ -1021,7 +1020,8 @@ Each lifecycle hook runs exactly once per instance. Exceptions in `register_agen
 | Checkpointer settings | [magenticx/agents/core/settings.py](../../magenticx/agents/core/settings.py) | `CheckpointerSettings` — `AGENT_RUNTIME_DATABASE_URL`, `LANGGRAPH_STRICT_MSGPACK`, `LANGGRAPH_AES_KEY_WRAPPED` / `LANGGRAPH_AES_KEY_FILE` |
 | Namespace-cache release | [magenticx/agents/utils/checkpointer.py](../../magenticx/agents/utils/checkpointer.py) | `release_checkpoint_unless_paused()` (RAM cache only; never deletes Postgres) |
 | Agent discovery | [magenticx/agents/utils/agents.py](../../magenticx/agents/utils/agents.py) | `_discover_agents()`, `AGENT_REGISTRY`, `AgentDefinition` |
-| Tool cache key logic | [magenticx/agents/utils/mcp_tools.py](../../magenticx/agents/utils/mcp_tools.py) | `build_tool_cache_key()`, `_TOOL_SERVER_OVERRIDES`, `optional_mcp_session()`, `_gateway_session()` |
+| Tool cache key logic | [magenticx/agents/utils/mcp_tools.py](../../magenticx/agents/utils/mcp_tools.py) | `build_tool_cache_key()`, `get_tool_cache_key()`, `list_mcp_tools()` (built-in catalogue only) |
+| Per-run MCP sessions | [magenticx/agents/utils/mcp_sessions.py](../../magenticx/agents/utils/mcp_sessions.py) | `open_mcp_sessions()`, `McpRunTools`, `META_KEY` / `META_SERVER` / `META_TRUSTED` |
 | AG-UI event emitter | [magenticx/agents/harness/agui/emitter.py](../../magenticx/agents/harness/agui/emitter.py) | `AGUIEmitter` — all emit methods |
 | AG-UI normalizer | [magenticx/agents/harness/agui/normalizer.py](../../magenticx/agents/harness/agui/normalizer.py) | `AGUIStreamNormalizer.handle_chunk()` |
 | Custom event types | [magenticx/agents/harness/agui/events.py](../../magenticx/agents/harness/agui/events.py) | `PlanItem`, `PlanSnapshot`, `TaskSubAgentEvent`, `HITLInterruptEvent` |
