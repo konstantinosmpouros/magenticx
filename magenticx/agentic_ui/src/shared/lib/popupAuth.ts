@@ -11,8 +11,11 @@
  * opener link: `window.opener` is null in the popup and the popup handle here
  * reports `closed` although it is still open. The channel still reaches us,
  * because it is keyed by origin, not by opener. For the same reason there is
- * no "popup was closed" polling — that signal lies after the first redirect;
- * waiting ends with the answer, a Cancel, or a timeout.
+ * no "popup was closed" polling — that signal lies after the first redirect.
+ * What does tell us the popup is gone is the page getting focus back: closing
+ * the popup (or finishing in it — the ending page posts, then closes itself)
+ * hands focus back to the app. So waiting ends with the answer, a short grace
+ * after the app regains focus with no answer, a Cancel, or a timeout.
  *
  * Every message is checked: same origin, the expected `type`, and the fields
  * it must carry. Anything else is ignored.
@@ -24,6 +27,13 @@ export const POPUP_CHANNEL = "magenticx:popup";
 
 /** How long to wait for a popup's answer before giving up. */
 export const POPUP_TIMEOUT_MS = 5 * 60 * 1000;
+
+/**
+ * Once the app has focus again, how long an answer may still take to arrive
+ * before the popup counts as closed. A finished sign-in posts just before its
+ * window closes, so its answer lands well inside this.
+ */
+export const POPUP_RETURN_GRACE_MS = 1500;
 
 /** Thrown when the user cancels the wait or the popup never answers. Callers stay quiet on it. */
 export class PopupCancelledError extends Error {
@@ -84,7 +94,8 @@ export function openAuthPopup(url: string, name: string): Window | null {
 /**
  * Wait for the popup-ending page's message of one `type`. Resolves with the
  * message once `accept` recognises it; rejects with `PopupCancelledError` on
- * `signal` abort or after `timeoutMs`.
+ * `signal` abort, after `timeoutMs`, or `POPUP_RETURN_GRACE_MS` after the app
+ * regains focus with no answer (the user closed the popup).
  */
 export function waitForPopupMessage<T>({
   type,
@@ -101,12 +112,24 @@ export function waitForPopupMessage<T>({
   return new Promise<T>((resolve, reject) => {
     let channel: BroadcastChannel | null = null;
     let timer = 0;
+    let returnTimer = 0;
 
     const cleanup = () => {
       window.removeEventListener("message", onMessage);
+      window.removeEventListener("focus", onReturn);
       channel?.close();
       window.clearTimeout(timer);
+      window.clearTimeout(returnTimer);
       signal?.removeEventListener("abort", onAbort);
+    };
+    // Focus back on the app: the popup was closed or has just finished. Give a
+    // finished sign-in's answer a moment to land, then stop waiting.
+    const onReturn = () => {
+      window.clearTimeout(returnTimer);
+      returnTimer = window.setTimeout(() => {
+        cleanup();
+        reject(new PopupCancelledError("The sign-in window was closed."));
+      }, POPUP_RETURN_GRACE_MS);
     };
     const onAbort = () => {
       cleanup();
@@ -131,6 +154,7 @@ export function waitForPopupMessage<T>({
       return;
     }
     window.addEventListener("message", onMessage);
+    window.addEventListener("focus", onReturn);
     if (typeof BroadcastChannel !== "undefined") {
       channel = new BroadcastChannel(POPUP_CHANNEL);
       channel.onmessage = onMessage;
