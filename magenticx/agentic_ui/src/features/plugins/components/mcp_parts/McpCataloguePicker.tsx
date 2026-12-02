@@ -35,7 +35,30 @@ export function McpCataloguePicker({
     <Command className="rounded-none bg-transparent" label="Add an MCP server">
       <CommandInput placeholder="Search the catalogue" aria-label="Search the catalogue" />
       <CommandList className="max-h-[min(22rem,55dvh)] px-1.5 pb-1.5 scrollbar-muted">
-        <CommandEmpty>No catalogue server matches. Add it as a custom server below.</CommandEmpty>
+        <CommandEmpty>No catalogue server matches. Add it as a custom server above.</CommandEmpty>
+        <CommandGroup forceMount>
+          <CommandItem
+            value="custom server"
+            forceMount
+            onSelect={onCustom}
+            className="gap-3 rounded-xl px-2.5 py-2"
+          >
+            <span
+              aria-hidden
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-dashed border-border text-muted-foreground"
+            >
+              <PenLine className="h-4 w-4" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-medium text-foreground">Custom server</span>
+              <span className="block truncate text-xs text-muted-foreground">
+                Any remote MCP server: a name, its https:// URL and a token
+              </span>
+            </span>
+            <ChevronRight className="text-muted-foreground" aria-hidden />
+          </CommandItem>
+        </CommandGroup>
+        <CommandSeparator className="my-1" alwaysRender />
         {catalogue.length ? (
           <CommandGroup heading="Catalogue">
             {catalogueOrder(catalogue).map((entry) => {
@@ -72,29 +95,6 @@ export function McpCataloguePicker({
             })}
           </CommandGroup>
         ) : null}
-        <CommandSeparator className="my-1" alwaysRender />
-        <CommandGroup forceMount>
-          <CommandItem
-            value="custom server"
-            forceMount
-            onSelect={onCustom}
-            className="gap-3 rounded-xl px-2.5 py-2"
-          >
-            <span
-              aria-hidden
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-dashed border-border text-muted-foreground"
-            >
-              <PenLine className="h-4 w-4" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-medium text-foreground">Custom server</span>
-              <span className="block truncate text-xs text-muted-foreground">
-                Any remote MCP server: a name, its https:// URL and a token
-              </span>
-            </span>
-            <ChevronRight className="text-muted-foreground" aria-hidden />
-          </CommandItem>
-        </CommandGroup>
       </CommandList>
     </Command>
   );
