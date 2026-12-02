@@ -1,8 +1,11 @@
+import { useEffect, useRef, useState } from "react";
 import { Radio } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import type { Variants } from "framer-motion";
-import { Orb } from "@/shared/ui/orb";
-import { orbStateForVoice } from "@/features/voice/lib/voiceOrb";
+import { Companion } from "@/shared/ui/companion";
+import { useVoiceLevel } from "@/features/voice/hooks/useVoiceLevel";
+import { petStateForVoice } from "@/features/voice/lib/voicePet";
+import { REALTIME_VOICES, type RealtimeVoice } from "@/shared/lib/consts";
 import type { Agent, VoiceModeStatus } from "@/shared/lib/types";
 
 type VoiceModeBodyProps = {
@@ -10,7 +13,15 @@ type VoiceModeBodyProps = {
   muted: boolean;
   currentAgent?: Agent | null;
   errorMessage?: string | null;
+  /** The live audio, so the pet reacts to the voices (useVoiceLevel). */
+  micStream?: MediaStream | null;
+  replyStream?: MediaStream | null;
+  /** The voice it speaks with: the pet talks that voice's way. */
+  voice?: RealtimeVoice;
 };
+
+/** How long the pet cheers when the session comes up. */
+const GREETING_MS = 1400;
 
 const labelForStatus = (status: VoiceModeStatus, muted: boolean) => {
   if (muted) return "Microphone muted";
@@ -25,10 +36,10 @@ const labelForStatus = (status: VoiceModeStatus, muted: boolean) => {
 const EASE = [0.22, 1, 0.36, 1] as const;
 
 // Driven by the panel that swaps the chat and voice surfaces (ChatView's
-// `hidden` / `shown` / `exit`): the orb scales in first, then the status, the
+// `hidden` / `shown` / `exit`): the pet scales in first, then the status, the
 // name and the line under it; leaving, they go in reverse, quicker. Reduced
 // motion: a plain fade.
-const orbVariants: Variants = {
+const petVariants: Variants = {
   hidden: { opacity: 0, scale: 0.82 },
   shown: { opacity: 1, scale: 1, transition: { duration: 0.5, ease: EASE } },
   exit: { opacity: 0, scale: 0.9, transition: { duration: 0.22, ease: "easeIn" } },
@@ -53,29 +64,65 @@ export default function VoiceModeBody({
   muted,
   currentAgent,
   errorMessage,
+  micStream = null,
+  replyStream = null,
+  voice,
 }: VoiceModeBodyProps) {
-  const statusLabel = labelForStatus(status, muted);
+  const voiceLabel = REALTIME_VOICES.find((v) => v.id === voice)?.label;
+  const statusLabel =
+    status === "speaking" && voiceLabel
+      ? `${labelForStatus(status, muted)} · ${voiceLabel}`
+      : labelForStatus(status, muted);
   const rm = useReducedMotion() ?? false;
   const item = rm ? fadeVariants : textVariants;
 
+  // The pet follows the voices: its mouth with the reply, its arcs with the
+  // user's microphone, its halo with both (written to --voice-level here).
+  const levelRef = useRef<HTMLDivElement>(null);
+  const reactive = useVoiceLevel({
+    status,
+    muted,
+    micStream,
+    replyStream,
+    targetRef: levelRef,
+    enabled: !rm,
+  });
+
+  // A short cheer when the session comes up (connecting, then listening), so
+  // the user sees it is ready before speaking.
+  const previousStatus = useRef(status);
+  const [greeting, setGreeting] = useState(false);
+  useEffect(() => {
+    const cameUp = previousStatus.current === "connecting" && status === "listening";
+    previousStatus.current = status;
+    if (!cameUp) return;
+    setGreeting(true);
+    const timer = window.setTimeout(() => setGreeting(false), GREETING_MS);
+    return () => window.clearTimeout(timer);
+  }, [status]);
+  const petState = greeting && status === "listening" ? "happy" : petStateForVoice(status, muted);
+
   return (
-    // The orb's halo reaches well past the sphere, and this box clips (it sits
+    // The pet's halo reaches well past its body, and this box clips (it sits
     // right under the chat header). The mask fades the halo out before either
-    // edge, so it never ends in a hard line; on a short window the orb also
+    // edge, so it never ends in a hard line; on a short window the pet also
     // shrinks with the height, leaving the halo room.
     <div className="flex flex-1 min-h-0 items-center justify-center overflow-hidden px-6 py-10 [mask-image:linear-gradient(to_bottom,transparent,#000_3.5rem,#000_calc(100%-2.5rem),transparent)]">
       <motion.div
         variants={rm ? undefined : stackVariants}
         className="flex w-full max-w-2xl flex-col items-center text-center"
       >
-        <motion.div variants={rm ? fadeVariants : orbVariants}>
-          <Orb
-            state={orbStateForVoice(status, muted)}
-            className="size-[clamp(9rem,min(34vw,30vh),14rem)]"
+        <motion.div ref={levelRef} variants={rm ? fadeVariants : petVariants}>
+          <Companion
+            state={petState}
+            voice={voice}
+            glow
+            reactive={reactive}
+            className="size-[clamp(11rem,min(44vw,36vh),18rem)]"
           />
         </motion.div>
 
-        <div className="mt-4 space-y-1.5">
+        <div className="mt-1 space-y-1.5">
           <motion.div
             variants={item}
             className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-background/70 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground"

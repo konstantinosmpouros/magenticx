@@ -20,7 +20,7 @@ import { Loader } from "@/shared/ui/shadcn-io/loader";
 import type { DictationStatus } from "@/shared/lib/types";
 import { DraftHighlight } from "@/features/chat/components/DraftHighlight";
 import { SlashCommandMenu } from "@/features/chat/components/SlashCommandMenu";
-import { Orb } from "@/shared/ui/orb";
+import { Companion } from "@/shared/ui/companion";
 import type { SlashComposer } from "@/features/chat/hooks/useSlashCommands";
 import { MIN_TEXTAREA_HEIGHT } from "@/features/chat/hooks/useChatEffects";
 import { INTERACTIVE_SURFACE } from "@/shared/lib/consts";
@@ -825,9 +825,13 @@ export function ChatInputBar(props: ChatInputBarProps) {
                       animate={{ opacity: 1, transition: { duration: 0.3, delay: rm ? 0 : 0.2 } }}
                       exit={{ opacity: 0, transition: { duration: 0.15 } }}
                     >
-                      <Orb
+                      <Companion
                         state={isStreaming || thinkingActive ? "thinking" : "idle"}
-                        className="mx-auto mb-1 size-20 md:size-28 [@media(max-height:680px)]:hidden"
+                        glow
+                        followPointer
+                        playful
+                        watching={hasDraft}
+                        className="mx-auto -mb-1 size-24 md:size-36 [@media(max-height:680px)]:hidden"
                       />
 
                       {/* Random welcome quote: room for two lines, so a longer

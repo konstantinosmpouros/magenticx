@@ -1,8 +1,8 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Orb } from "@/shared/ui/orb";
+import { Companion } from "@/shared/ui/companion";
 
 /**
- * The bridge between sending and the agent's first signal: a small thinking orb
+ * The bridge between sending and the agent's first signal: the small pet, thinking,
  * where the answer will start (the empty reply row collapses meanwhile, see
  * ChatMessage). When the first content arrives it fades out in place — popped
  * out of the layout, so the answer takes its spot while it goes — and the
@@ -30,7 +30,7 @@ export function AiTransitionIndicator({ visible }: { visible: boolean }) {
             transition: { duration: rm ? 0.12 : 0.28, ease: "easeIn" },
           }}
         >
-          <Orb state="thinking" size={26} />
+          <Companion compact state="thinking" size={28} />
         </motion.div>
       ) : null}
     </AnimatePresence>

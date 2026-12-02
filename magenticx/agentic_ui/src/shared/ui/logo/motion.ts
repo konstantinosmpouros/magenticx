@@ -24,6 +24,11 @@ export type MotionPreset = {
   turn: boolean;
   /** The artwork's size in the canvas, leaving room for the motion. */
   scale: number;
+  /**
+   * 0..1: a calm patch where a face sits (the companion's) — the liquid there
+   * all but stops and is darkened, so the face reads on any colour.
+   */
+  calm: number;
 };
 
 const STILL: MotionPreset = {
@@ -37,6 +42,7 @@ const STILL: MotionPreset = {
   breath: 0,
   turn: false,
   scale: 0.9,
+  calm: 0,
 };
 
 /**
@@ -55,6 +61,12 @@ export const ORB_MOTION: MotionPreset = {
   sweepSpin: true,
   scale: 0.95,
 };
+
+/**
+ * The companion's body (shared/ui/companion.tsx): the orb's motion, with the
+ * liquid calmed and darkened behind the face so its eyes and mouth read.
+ */
+export const COMPANION_MOTION: MotionPreset = { ...ORB_MOTION, calm: 1 };
 
 /**
  * The soft-node brand mark: a calm flow and a light passing. No turns: the

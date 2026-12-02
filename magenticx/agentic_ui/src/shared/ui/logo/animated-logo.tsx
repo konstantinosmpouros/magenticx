@@ -205,6 +205,9 @@ export function AnimatedLogo({ src, motion, liquid = "idle", className, label }:
       role={label ? "img" : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : true}
+      // Marks the shader as drawing, so a caller can style the still image's
+      // stand-ins (the companion's calm patch under its face) only while it isn't.
+      data-live={live ? "" : undefined}
     >
       {!live && (
         <img

@@ -1,5 +1,6 @@
-/* The animated companion (shared/ui/companion.tsx): the Fluid Orb with a face.
-   Not placed in the app yet.
+/* The animated companion (shared/ui/companion.tsx): the Fluid Orb with a face,
+   the assistant's pet: voice mode, the new chat's greeting, the reply's
+   transition and the Plan and Agent map panels.
 
    Smooth state changes, as in orb.css: the body's motion layers run all the
    time at a fixed tempo and a state only changes HOW MUCH each one moves
@@ -7,14 +8,29 @@
    shapes and each state's effects cross-fade. Transform and opacity only
    (plus the asleep body's filter), so it runs on the compositor.
 
-   Markup: .companion (sized by the caller; data-state, data-blink, --companion-gx/gy) >
-     .companion-shadow > .companion-shadow-float > .companion-shadow-hop
+   Markup: .companion (sized by the caller; data-state, data-blink,
+           data-compact, data-reactive, --companion-gx/gy) >
+     .companion-aura (glow only) > -spin + -think + -pulse + -voice
+     + .companion-shadow > .companion-shadow-float > .companion-shadow-hop   (not compact)
      + .companion-body > .companion-float > .companion-hop > .companion-talk >
-         .companion-jolt > .companion-breathe > .companion-pose >
-           AnimatedLogo (the orb, its liquid in the state's mode) + svg.companion-face
-     + svg.companion-fx (each state's effects)
-   Colours: the face is white glass with a hint of the orb's own glow; the
-   mouth is a deep ink; the effects take the theme's --orb-glow-*. */
+         .companion-sway > .companion-jolt > .companion-breathe > .companion-pose >
+           .companion-act (a playful companion's one-off acts) >
+             AnimatedLogo (the orb, its liquid in the state's mode, calmed behind
+             the face) + .companion-calm (the calm patch for the still image)
+             + svg.companion-face
+     + svg.companion-fx (each state's effects; not compact)
+   Colours: the face is white glass with a hint of the orb's own glow, on the
+   dark calm patch; the effects take the theme's --orb-glow-*.
+
+   Compact (data-compact): icon-sized. The body fills the box and holds its
+   place (no float), with no shadow and no effects.
+   Playful (data-playful, data-act): every few seconds an act plays once on
+   .companion-act and the face (useCompanionPlay); hover or click giggles.
+   Watching (data-watching): leaning in, eyes down at the text being typed.
+   Voices (data-voice): each realtime voice talks its own way (§ Voices).
+   Reactive (data-reactive, voice mode): the caller sets --voice-level (0..1)
+   on an ancestor every frame; the mouth opens with it, the body and the halo
+   swell with it and the listening arcs reach out with it. */
 
 @property --companion-float {
   syntax: "<number>";
@@ -36,6 +52,11 @@
   inherits: true;
   initial-value: 0;
 }
+@property --companion-sway {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
 @property --companion-breathe {
   syntax: "<number>";
   inherits: true;
@@ -47,11 +68,14 @@
   --companion-eye: 0 0% 100%;
   --companion-eye-low: 220 100% 94%;
   --companion-ink: 234 55% 18%;
+  /* The calm patch's deep ink, matching the shader's darkened liquid. */
+  --companion-calm: 234 62% 9%;
   /* Amplitudes, idle: a float of 6% of the body, a slight breath. */
   --companion-float: 6;
   --companion-hop: 0;
   --companion-talk: 0;
   --companion-jolt: 0;
+  --companion-sway: 0;
   --companion-breathe: 0.012;
   --companion-ease: cubic-bezier(0.22, 1, 0.36, 1);
   /* A little overshoot for the pose: the head settles like it has weight. */
@@ -64,7 +88,13 @@
     --companion-hop 0.5s var(--companion-ease),
     --companion-talk 0.4s var(--companion-ease),
     --companion-jolt 0.3s var(--companion-ease),
+    --companion-sway 0.7s var(--companion-ease),
     --companion-breathe 0.8s var(--companion-ease);
+}
+/* A playful companion takes the pointer (its parent may not): hover and
+   click make it giggle. */
+.companion[data-playful] {
+  pointer-events: auto;
 }
 
 .companion[data-state="listening"] {
@@ -89,6 +119,20 @@
   --companion-float: 0;
   --companion-breathe: 0.035;
 }
+.companion[data-state="waking"] {
+  --companion-float: 2;
+  --companion-breathe: 0.025;
+}
+.companion[data-state="muted"] {
+  --companion-float: 3;
+}
+.companion[data-state="sad"] {
+  --companion-float: 1.5;
+  --companion-breathe: 0.02;
+}
+.companion[data-watching] {
+  --companion-float: 2.5;
+}
 
 /* ---- Layout -------------------------------------------------------------- */
 
@@ -105,9 +149,11 @@
 .companion-float,
 .companion-hop,
 .companion-talk,
+.companion-sway,
 .companion-jolt,
 .companion-breathe,
-.companion-pose {
+.companion-pose,
+.companion-act {
   position: absolute;
   inset: 0;
 }
@@ -120,6 +166,146 @@
   height: 100%;
   overflow: visible;
   pointer-events: none;
+}
+
+/* The calm patch under the face, for the still image (an icon under 32px,
+   reduced motion, no WebGL): the shader draws its own once it is live. */
+.companion-calm {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: radial-gradient(
+    ellipse 34% 28% at 50% 53%,
+    hsl(var(--companion-calm) / 0.86) 42%,
+    hsl(var(--companion-calm) / 0) 100%
+  );
+  transition: opacity 0.3s var(--companion-ease);
+}
+.companion-pose > [data-live] ~ .companion-calm {
+  opacity: 0;
+}
+
+/* ---- Compact: an icon (panel headers, the reply's transition) ------------- */
+
+.companion[data-compact] .companion-body {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.companion[data-compact] .companion-float {
+  animation: none;
+}
+
+/* ---- The halo (glow): the orb's, pulsing with the state ------------------ */
+
+/* As styles/orb.css: each state's layer fades in on its wrapper while its
+   animation runs on the ::before, paused while hidden (its keyframes are
+   orb.css's). It sits behind the body (the body's box) and holds still while
+   the body floats. Blurs are in cqw of the companion's box, the body being 70%
+   of it. */
+.companion-aura {
+  position: absolute;
+  left: 15%;
+  top: 14%;
+  width: 70%;
+  height: 70%;
+  pointer-events: none;
+  opacity: 0.5;
+  transition: opacity 0.7s var(--companion-ease);
+}
+.companion-aura > * {
+  position: absolute;
+  inset: 0;
+}
+.companion[data-state="listening"] .companion-aura {
+  opacity: 0.62;
+}
+.companion[data-state="thinking"] .companion-aura {
+  opacity: 0.6;
+}
+.companion:is([data-state="speaking"], [data-state="happy"]) .companion-aura {
+  opacity: 0.66;
+}
+.companion[data-state="sleeping"] .companion-aura {
+  opacity: 0.16;
+}
+.companion[data-state="waking"] .companion-aura {
+  opacity: 0.4;
+}
+.companion[data-state="muted"] .companion-aura {
+  opacity: 0.34;
+}
+.companion[data-state="sad"] .companion-aura {
+  opacity: 0.2;
+}
+.companion-aura-spin,
+.companion-aura-think::before,
+.companion-aura-pulse::before,
+.companion-aura-voice::before {
+  border-radius: 9999px;
+}
+.companion-aura-spin {
+  inset: -8%;
+  background: conic-gradient(
+    from 0deg,
+    hsl(var(--orb-glow-1)),
+    hsl(var(--orb-glow-2)),
+    hsl(var(--orb-glow-3)),
+    hsl(var(--orb-glow-2)),
+    hsl(var(--orb-glow-1))
+  );
+  filter: blur(8.5cqw);
+  animation: orb-turn 16s linear infinite;
+}
+.companion-aura-think,
+.companion-aura-pulse,
+.companion-aura-voice {
+  --orb-layer-play: paused;
+  opacity: 0;
+  transition:
+    opacity 0.7s var(--companion-ease),
+    --orb-layer-play 0s linear 0.7s allow-discrete;
+}
+.companion-aura-think::before,
+.companion-aura-pulse::before,
+.companion-aura-voice::before {
+  content: "";
+  position: absolute;
+  animation-play-state: var(--orb-layer-play);
+}
+.companion:is([data-state="thinking"], [data-state="waking"]) .companion-aura-think,
+.companion[data-state="listening"] .companion-aura-pulse,
+.companion:is([data-state="speaking"], [data-state="happy"]) .companion-aura-voice {
+  --orb-layer-play: running;
+  opacity: 0.9;
+  transition-delay: 0s;
+}
+.companion-aura-think::before {
+  inset: -2%;
+  background: radial-gradient(
+    circle,
+    hsl(var(--orb-glow-2) / 0.9) 35%,
+    hsl(var(--orb-glow-1) / 0.5) 55%,
+    hsl(var(--orb-glow-3) / 0) 72%
+  );
+  filter: blur(5.6cqw);
+  animation: orb-think-glow 1.6s ease-in-out infinite;
+}
+.companion-aura-pulse::before {
+  inset: 8%;
+  background: radial-gradient(
+    circle,
+    hsl(var(--orb-glow-2) / 0) 52%,
+    hsl(var(--orb-glow-1) / 0.85) 64%,
+    hsl(var(--orb-glow-3) / 0) 74%
+  );
+  animation: orb-ring 1.6s ease-out infinite;
+}
+.companion-aura-voice::before {
+  inset: 4%;
+  background: radial-gradient(circle, hsl(var(--orb-glow-2) / 0.9) 30%, hsl(var(--orb-glow-3) / 0) 70%);
+  filter: blur(5.6cqw);
+  animation: orb-voice-glow 1.4s ease-in-out infinite;
 }
 
 /* ---- The shadow: a soft glow under the body, smaller as it rises ---------- */
@@ -146,7 +332,7 @@
   );
   transition: opacity 0.6s var(--companion-ease);
 }
-.companion[data-state="sleeping"] .companion-shadow-hop {
+.companion:is([data-state="sleeping"], [data-state="sad"]) .companion-shadow-hop {
   opacity: 0.5;
 }
 .companion-shadow-float {
@@ -167,6 +353,10 @@
 }
 .companion-talk {
   animation: companion-talk 1.3s ease-in-out infinite;
+}
+.companion-sway {
+  transform-origin: 50% 85%;
+  animation: companion-sway 2.8s ease-in-out infinite;
 }
 .companion-jolt {
   animation: companion-jolt 2.6s ease-out infinite;
@@ -195,6 +385,22 @@
 .companion[data-state="sleeping"] .companion-pose {
   transform: translateY(3%) rotate(-4deg) scale(0.97);
   filter: saturate(0.55) brightness(0.92);
+}
+/* Waking: a stretch up as it comes round. */
+.companion[data-state="waking"] .companion-pose {
+  transform: scale(0.97, 1.04);
+}
+.companion[data-state="muted"] .companion-pose {
+  transform: rotate(-2deg);
+}
+/* Sad: slumped and dimmed. */
+.companion[data-state="sad"] .companion-pose {
+  transform: translateY(3.5%) rotate(-5deg) scale(0.96);
+  filter: saturate(0.6) brightness(0.88);
+}
+/* Watching the user type: leaning in towards the text. */
+.companion[data-watching] .companion-pose {
+  transform: translateY(3%) rotate(-4deg) scale(1.03);
 }
 
 /* ---- The face ------------------------------------------------------------ */
@@ -252,6 +458,17 @@
   transform: scaleY(0.2);
   opacity: 0;
 }
+/* Waking: drowsy eyes, opening, drooping, then open. */
+.companion[data-state="waking"] .companion-eye-shape {
+  animation: companion-wake-eyes 2.2s ease-in-out infinite;
+}
+/* Sad: drooping eyes, looking down. */
+.companion[data-state="sad"] .companion-eye-shape {
+  transform: scale(0.92, 0.72);
+}
+.companion[data-state="sad"] .companion-eyes {
+  transform: translate(0, 2.5px);
+}
 
 .companion-eye-happy,
 .companion-eye-closed,
@@ -293,18 +510,35 @@
   transform: scale(1);
 }
 
-/* The mouth: talking, a small "o", or a smile; hidden otherwise. */
+/* The mouth: talking, a small "o", or a smile; hidden otherwise. White
+   glass like the eyes, on the calm patch. */
 .companion-mouth-talk,
 .companion-mouth-o {
-  fill: hsl(var(--companion-ink) / 0.78);
+  fill: hsl(var(--companion-eye) / 0.92);
 }
 .companion-mouth-smile {
-  stroke: hsl(var(--companion-ink) / 0.75);
+  stroke: hsl(var(--companion-eye) / 0.92);
   stroke-width: 2.6;
+}
+.companion-mouth-frown,
+.companion-mouth-zip {
+  fill: none;
+  stroke: hsl(var(--companion-eye) / 0.92);
+  stroke-linecap: round;
+}
+.companion-mouth-frown {
+  stroke-width: 2.6;
+}
+.companion-mouth-zip {
+  stroke-width: 1.8;
 }
 .companion-mouth-talk,
 .companion-mouth-o,
-.companion-mouth-smile {
+.companion-mouth-smile,
+.companion-mouth-frown,
+.companion-mouth-zip {
+  transform-box: fill-box;
+  transform-origin: center;
   opacity: 0;
   transform: scale(0.4);
   transition:
@@ -313,9 +547,30 @@
 }
 .companion[data-state="speaking"] .companion-mouth-talk,
 .companion[data-state="surprised"] .companion-mouth-o,
-.companion[data-state="happy"] .companion-mouth-smile {
+.companion[data-state="happy"] .companion-mouth-smile,
+.companion[data-state="sad"] .companion-mouth-frown,
+.companion[data-state="muted"] .companion-mouth-zip {
   opacity: 1;
   transform: scale(1);
+}
+
+/* Brows: only a sad face has them, slanting up at the middle. */
+.companion-brow {
+  fill: none;
+  stroke: hsl(var(--companion-eye) / 0.9);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  transform: translateY(2px);
+  transition:
+    opacity 0.3s var(--companion-ease),
+    transform 0.35s var(--companion-spring);
+}
+.companion[data-state="sad"] .companion-brow {
+  opacity: 1;
+  transform: translateY(0);
 }
 .companion[data-state="speaking"] .companion-mouth-talk {
   animation: companion-mouth 1.3s ease-in-out infinite;
@@ -331,7 +586,12 @@
 .companion[data-state="thinking"] .companion-fx-think,
 .companion[data-state="happy"] .companion-fx-happy,
 .companion[data-state="surprised"] .companion-fx-surprise,
-.companion[data-state="sleeping"] .companion-fx-sleep {
+.companion[data-state="sleeping"] .companion-fx-sleep,
+.companion[data-state="waking"] .companion-fx-wake,
+.companion[data-state="muted"] .companion-fx-muted,
+.companion[data-state="sad"] .companion-fx-sad,
+.companion[data-state="speaking"] .companion-fx-voice,
+.companion:is([data-act="hello"], [data-act="sparkle"]) .companion-fx-happy {
   opacity: 1;
 }
 
@@ -339,7 +599,12 @@
 .companion-dot,
 .companion-sparkle,
 .companion-burst,
-.companion-z {
+.companion-z,
+.companion-signal,
+.companion-drop,
+.companion-ring,
+.companion-note,
+.companion-twinkle {
   transform-box: fill-box;
   transform-origin: center;
 }
@@ -409,6 +674,316 @@
 }
 .companion-z-3 {
   animation-delay: 2.4s;
+}
+
+/* Waking: the signal arcs light up one after another, from the dot out. */
+.companion-signal {
+  fill: none;
+  stroke: hsl(var(--orb-glow-2));
+  stroke-width: 2;
+  stroke-linecap: round;
+  animation: companion-signal 1.6s ease-in-out infinite;
+}
+.companion-signal-0 {
+  fill: hsl(var(--orb-glow-2));
+  stroke: none;
+}
+.companion-signal-1 {
+  animation-delay: 0.2s;
+}
+.companion-signal-2 {
+  stroke: hsl(var(--orb-glow-3));
+  animation-delay: 0.4s;
+}
+.companion-signal-3 {
+  animation-delay: 0.6s;
+}
+
+/* Muted: the mic with a slash through it. */
+.companion-mic {
+  fill: none;
+  stroke: hsl(var(--orb-glow-2));
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.companion-mic-slash {
+  stroke: hsl(var(--orb-glow-3));
+  stroke-width: 1.9;
+}
+
+/* Sad: a grey cloud with drops falling one after another. */
+.companion-cloud {
+  fill: hsl(var(--muted-foreground) / 0.55);
+}
+.companion-drop {
+  stroke: hsl(var(--orb-glow-1));
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  animation: companion-drop 1.2s ease-in infinite;
+}
+.companion-drop-2 {
+  animation-delay: 0.4s;
+}
+.companion-drop-3 {
+  animation-delay: 0.8s;
+}
+
+/* ---- Acts: a playful companion's moments (useCompanionPlay) ------------- */
+
+/* Each act plays once on .companion-act (the timer clears data-act when it
+   ends); the face changes with it. */
+.companion-act {
+  transform-origin: 50% 90%;
+}
+.companion[data-act="hello"] .companion-act {
+  animation: companion-act-hop 1.5s var(--companion-ease);
+}
+.companion[data-act="hop"] .companion-act {
+  animation: companion-act-hop 1.1s ease-in-out;
+}
+.companion[data-act="roll"] .companion-act {
+  transform-origin: 50% 50%;
+  animation: companion-act-roll 1.3s cubic-bezier(0.65, 0, 0.35, 1);
+}
+.companion[data-act="wiggle"] .companion-act {
+  animation: companion-act-wiggle 1s ease-in-out;
+}
+.companion[data-act="peek"] .companion-act {
+  animation: companion-act-peek 2.6s var(--companion-ease);
+}
+.companion[data-act="yawn"] .companion-act {
+  animation: companion-act-yawn 2.4s ease-in-out;
+}
+.companion[data-act="wink"] .companion-act {
+  animation: companion-act-tilt 1.1s var(--companion-ease);
+}
+.companion[data-act="sparkle"] .companion-act {
+  animation: companion-act-pop 1.7s var(--companion-ease);
+}
+.companion[data-act="giggle"] .companion-act {
+  animation: companion-act-giggle 0.9s ease-in-out;
+}
+.companion:is([data-act="hello"], [data-act="hop"]) .companion-shadow {
+  animation: companion-act-shadow 1.1s ease-in-out;
+}
+
+/* Smiling acts: happy eyes, a smile, blush. */
+.companion:is([data-act="hello"], [data-act="sparkle"], [data-act="giggle"]) .companion-eye-shape {
+  transform: scaleY(0.2);
+  opacity: 0;
+}
+.companion:is([data-act="hello"], [data-act="sparkle"], [data-act="giggle"]) .companion-eye-happy,
+.companion[data-act="wink"] .companion-eye-r .companion-eye-happy {
+  opacity: 1;
+  transform: scale(1);
+}
+.companion[data-act="wink"] .companion-eye-r .companion-eye-shape {
+  transform: scaleY(0.2);
+  opacity: 0;
+}
+.companion:is([data-act="hello"], [data-act="sparkle"], [data-act="giggle"], [data-act="wink"])
+  .companion-mouth-smile {
+  opacity: 1;
+  transform: scale(1);
+}
+.companion:is([data-act="hello"], [data-act="sparkle"], [data-act="giggle"], [data-act="wink"])
+  .companion-blush
+  ellipse {
+  opacity: 1;
+  transform: scale(1);
+}
+/* Yawn: eyes shut, mouth wide open. */
+.companion[data-act="yawn"] .companion-eye-shape {
+  transform: scaleY(0.2);
+  opacity: 0;
+}
+.companion[data-act="yawn"] .companion-eye-closed {
+  opacity: 1;
+  transform: scale(1);
+}
+.companion[data-act="yawn"] .companion-mouth-o {
+  opacity: 1;
+  transform: scale(1.35, 1.7);
+}
+/* Peek: looking down and aside, at the text below. */
+.companion[data-act="peek"] .companion-eyes {
+  transform: translate(4.5px, 3.5px);
+}
+/* Watching the user type: a small, attentive smile. */
+.companion[data-watching] .companion-mouth-smile {
+  opacity: 0.75;
+  transform: scale(0.7);
+}
+
+/* ---- Voices: how each realtime voice talks --------------------------------
+
+   While speaking, each voice (shared/lib/consts/voice.ts, its description in
+   brackets) moves and looks its own way. Alloy (balanced) is the default. */
+
+/* Ash (clear): upright, crisp quick nods, focused eyes. */
+.companion[data-voice="ash"][data-state="speaking"] {
+  --companion-talk: 0.8;
+}
+.companion[data-voice="ash"][data-state="speaking"] .companion-talk {
+  animation-duration: 1s;
+}
+.companion[data-voice="ash"][data-state="speaking"] .companion-eye-shape {
+  transform: scale(0.95, 0.86);
+}
+/* Ballad (warm): sways like a song, soft half-closed eyes, blush, notes. */
+.companion[data-voice="ballad"][data-state="speaking"] {
+  --companion-sway: 7;
+}
+.companion[data-voice="ballad"][data-state="speaking"] .companion-eye-shape {
+  transform: scale(1, 0.55);
+}
+.companion[data-voice="ballad"][data-state="speaking"] .companion-blush ellipse {
+  opacity: 0.7;
+  transform: scale(0.9);
+}
+/* Cedar (rich): slow, deep nods, relaxed eyes, low and steady. */
+.companion[data-voice="cedar"][data-state="speaking"] {
+  --companion-talk: 1.6;
+  --companion-float: 1;
+}
+.companion[data-voice="cedar"][data-state="speaking"] .companion-talk {
+  animation-duration: 1.9s;
+}
+.companion[data-voice="cedar"][data-state="speaking"] .companion-eye-shape {
+  transform: scale(1.02, 0.62);
+}
+/* Coral (bright): bouncy little hops, wide eyes, sparkles. */
+.companion[data-voice="coral"][data-state="speaking"] {
+  --companion-hop: 0.35;
+  --companion-float: 1;
+}
+.companion[data-voice="coral"][data-state="speaking"] .companion-eye-shape {
+  transform: scale(1.08, 1.1);
+}
+/* Echo (deep): slow nods, rings rippling out from the body. */
+.companion[data-voice="echo"][data-state="speaking"] .companion-talk {
+  animation-duration: 1.7s;
+}
+/* Marin (natural): a gentle sway, otherwise itself. */
+.companion[data-voice="marin"][data-state="speaking"] {
+  --companion-sway: 3.5;
+}
+/* Sage (calm): serene closed smiling eyes, barely moving. */
+.companion[data-voice="sage"][data-state="speaking"] {
+  --companion-talk: 0.45;
+  --companion-float: 1.5;
+}
+.companion[data-voice="sage"][data-state="speaking"] .companion-eye-shape {
+  transform: scaleY(0.2);
+  opacity: 0;
+}
+.companion[data-voice="sage"][data-state="speaking"] .companion-eye-happy {
+  opacity: 1;
+  transform: scale(1);
+}
+/* Shimmer (light): floats high, light twinkling around it. */
+.companion[data-voice="shimmer"][data-state="speaking"] {
+  --companion-float: 8;
+}
+.companion[data-voice="shimmer"][data-state="speaking"] .companion-eye-shape {
+  transform: scale(1.04, 1.06);
+}
+/* Verse (expressive): big head tilts, lively nods, wide eyes. */
+.companion[data-voice="verse"][data-state="speaking"] {
+  --companion-sway: 10;
+  --companion-talk: 1.7;
+}
+.companion[data-voice="verse"][data-state="speaking"] .companion-sway {
+  animation-duration: 1.9s;
+}
+.companion[data-voice="verse"][data-state="speaking"] .companion-eye-shape {
+  transform: scale(1.12, 1.15);
+}
+
+/* Each voice's own effect, inside the speaking group. */
+.companion-fx-voice > g {
+  opacity: 0;
+}
+.companion[data-voice="echo"] .companion-voice-echo,
+.companion[data-voice="ballad"] .companion-voice-ballad,
+.companion[data-voice="coral"] .companion-voice-coral,
+.companion[data-voice="shimmer"] .companion-voice-shimmer {
+  opacity: 1;
+}
+.companion-ring {
+  fill: none;
+  stroke: hsl(var(--orb-glow-2));
+  stroke-width: 1.2;
+  animation: companion-ring 2.2s ease-out infinite;
+}
+.companion-ring-2 {
+  stroke: hsl(var(--orb-glow-3));
+  animation-delay: 1.1s;
+}
+.companion-note {
+  fill: hsl(var(--orb-glow-3));
+  animation: companion-note 2.4s ease-out infinite;
+}
+.companion-note path {
+  fill: none;
+  stroke: hsl(var(--orb-glow-3));
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+.companion-note-2 {
+  fill: hsl(var(--orb-glow-2));
+  animation-delay: 1.2s;
+}
+.companion-note-2 path {
+  stroke: hsl(var(--orb-glow-2));
+}
+.companion-twinkle {
+  fill: hsl(var(--orb-glow-1));
+  animation: companion-sparkle 2.2s ease-in-out infinite;
+}
+.companion-twinkle-2 {
+  fill: hsl(var(--orb-glow-2));
+  animation-delay: 0.4s;
+}
+.companion-twinkle-3 {
+  animation-delay: 0.8s;
+}
+.companion-twinkle-4 {
+  fill: hsl(var(--orb-glow-3));
+  animation-delay: 1.2s;
+}
+.companion-twinkle-5 {
+  animation-delay: 1.6s;
+}
+.companion-twinkle-6 {
+  fill: hsl(var(--orb-glow-2));
+  animation-delay: 1.9s;
+}
+
+/* ---- Reactive: the live sound level (voice mode) ------------------------- */
+
+/* The mouth opens with the reply's voice instead of its own loop; between
+   words it closes to a line. */
+.companion[data-reactive][data-state="speaking"] .companion-mouth-talk {
+  animation: none;
+  transform: scale(calc(0.8 + var(--voice-level, 0) * 0.45), calc(0.4 + var(--voice-level, 0) * 1.9));
+  transition:
+    transform 0.08s linear,
+    opacity 0.2s var(--companion-ease);
+}
+/* The body swells a touch with the sound (`scale` composes with the layer's
+   own animated transform), the halo more. */
+.companion[data-reactive] .companion-breathe {
+  scale: calc(1 + var(--voice-level, 0) * 0.045);
+}
+.companion[data-reactive] .companion-aura {
+  transform: scale(calc(1 + var(--voice-level, 0) * 0.3));
+}
+/* Listening: the arcs reach out with the user's voice. */
+.companion[data-reactive] .companion-fx-listen {
+  transform-box: view-box;
+  transform-origin: 50% 49%;
+  transform: scale(calc(0.92 + var(--voice-level, 0) * 0.32));
 }
 
 /* ---- Keyframes ----------------------------------------------------------- */
@@ -620,6 +1195,248 @@
   }
 }
 
+@keyframes companion-sway {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(calc(var(--companion-sway) * 1deg));
+  }
+  75% {
+    transform: rotate(calc(var(--companion-sway) * -1deg));
+  }
+}
+
+@keyframes companion-wake-eyes {
+  0% {
+    transform: scaleY(0.12);
+  }
+  30% {
+    transform: scaleY(0.55);
+  }
+  42% {
+    transform: scaleY(0.2);
+  }
+  72%,
+  100% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes companion-signal {
+  0%,
+  100% {
+    opacity: 0.2;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+
+@keyframes companion-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+}
+
+@keyframes companion-ring {
+  0% {
+    opacity: 0.75;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.32);
+  }
+}
+
+@keyframes companion-note {
+  0% {
+    opacity: 0;
+    transform: translate(0, 4px) rotate(-8deg);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(3px, -12px) rotate(10deg);
+  }
+}
+
+/* Acts. Two hops with squash and stretch. */
+@keyframes companion-act-hop {
+  0%,
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  10% {
+    transform: translateY(0) scale(1.08, 0.92);
+  }
+  24% {
+    transform: translateY(-15%) scale(0.95, 1.06);
+  }
+  38% {
+    transform: translateY(0) scale(1.08, 0.92);
+  }
+  52% {
+    transform: translateY(-8%) scale(0.97, 1.03);
+  }
+  66% {
+    transform: translateY(0) scale(1.04, 0.96);
+  }
+  80% {
+    transform: translateY(0) scale(1, 1);
+  }
+}
+
+@keyframes companion-act-shadow {
+  0%,
+  10%,
+  38%,
+  66%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  24% {
+    transform: scale(0.7);
+    opacity: 0.6;
+  }
+  52% {
+    transform: scale(0.85);
+    opacity: 0.8;
+  }
+}
+
+/* A full roll, squashing as it sets off and lands. */
+@keyframes companion-act-roll {
+  0% {
+    transform: rotate(0deg) scale(1, 1);
+  }
+  12% {
+    transform: rotate(-12deg) scale(1.05, 0.95);
+  }
+  80% {
+    transform: rotate(372deg) scale(1, 1);
+  }
+  90% {
+    transform: rotate(356deg) scale(1.04, 0.96);
+  }
+  100% {
+    transform: rotate(360deg) scale(1, 1);
+  }
+}
+
+/* A jelly wobble, settling. */
+@keyframes companion-act-wiggle {
+  0%,
+  100% {
+    transform: rotate(0deg) scale(1, 1);
+  }
+  15% {
+    transform: rotate(-9deg) scale(1.06, 0.94);
+  }
+  30% {
+    transform: rotate(8deg) scale(0.95, 1.05);
+  }
+  45% {
+    transform: rotate(-6deg) scale(1.04, 0.96);
+  }
+  60% {
+    transform: rotate(4deg) scale(0.98, 1.02);
+  }
+  78% {
+    transform: rotate(-2deg) scale(1, 1);
+  }
+}
+
+/* Leans aside and down for a look, holds, comes back. */
+@keyframes companion-act-peek {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  22%,
+  72% {
+    transform: translate(8%, 3%) rotate(10deg);
+  }
+}
+
+/* Stretches up, holds the yawn, settles. */
+@keyframes companion-act-yawn {
+  0%,
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  25%,
+  65% {
+    transform: translateY(-3%) scale(0.96, 1.08);
+  }
+  80% {
+    transform: translateY(0) scale(1.03, 0.97);
+  }
+}
+
+@keyframes companion-act-tilt {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  25%,
+  70% {
+    transform: rotate(-7deg) scale(1.03);
+  }
+}
+
+@keyframes companion-act-pop {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  18% {
+    transform: scale(1.08);
+  }
+  34% {
+    transform: scale(0.98);
+  }
+  50% {
+    transform: scale(1.03);
+  }
+}
+
+/* A quick happy shake with a small bounce. */
+@keyframes companion-act-giggle {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  15% {
+    transform: translateY(-4%) rotate(-7deg);
+  }
+  30% {
+    transform: translateY(0) rotate(6deg);
+  }
+  45% {
+    transform: translateY(-3%) rotate(-5deg);
+  }
+  60% {
+    transform: translateY(0) rotate(4deg);
+  }
+  75% {
+    transform: translateY(-1%) rotate(-2deg);
+  }
+}
+
 /* Reduced motion: every state's pose, face and effects, held still. The "z"
    and sparkles, whose keyframes hide them between beats, show at rest. */
 @media (prefers-reduced-motion: reduce) {
@@ -630,7 +1447,11 @@
     transition: none !important;
   }
   .companion-z,
-  .companion-sparkle {
+  .companion-sparkle,
+  .companion-signal,
+  .companion-note,
+  .companion-twinkle,
+  .companion-drop {
     opacity: 1;
   }
 }

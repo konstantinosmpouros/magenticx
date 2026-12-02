@@ -26,7 +26,7 @@ src/
     base.css                              #   reset, body, shared transition utils
     voice-transitions.css                 #   the stacked chat/voice body panels
     composer.css  orb.css                 #   the composer's light; the AI orb (shared/ui/orb.tsx) per state
-    companion.css                         #   the animated companion (shared/ui/companion.tsx; not placed in the app yet)
+    companion.css                         #   the pet (shared/ui/companion.tsx): voice mode (a way per voice), new chat (playful acts), reply transition, Plan + Agent map
     skeleton.css  toast.css  markdown.css scrollbars.css  misc.css
 
   app/                       # the persistent workspace shell (App.tsx's layout route)
@@ -123,7 +123,7 @@ src/
     sharing/       # SharePanel + share handler
     reporting/     # ReportPanel + report handler
     search/        # SearchPanel + search handler
-    voice/         # VoiceModeBody + useChatVoiceMode + useRealtimeVoiceSession + voice handler
+    voice/         # VoiceModeBody (the pet) + useChatVoiceMode + useRealtimeVoiceSession + useVoiceLevel + voice handler
     attachments/   # AttachmentPreviewPanel + attachment_preview_parts/* + attachment handler
     artifacts/     # the Artifacts page (plan 44): ArtifactsPage (title + Grid / List, pinned toolbar,
                    #   date-grouped files), artifacts_parts/* (ArtifactList — the virtualized grid / list;
@@ -473,8 +473,10 @@ lazy chunks: a build-only Vite plugin (`lazyStreamdownPlugins` in
 it needed had loaded. The greeting's SplitText and `ShimmeringText` are CSS
 (no gsap, no `motion`). Rotating glows (composer, live cards: `LiveBorder`)
 turn a pre-blurred element with `transform` and run only while focused, busy or
-active; the orb renders a still image below 32 px and its WebGL loop is capped
-at 30 fps with one decoded image per URL. Long lists are virtualized through
+active; the orb and the pet render a still image below 32 px (the pet then
+lays a CSS calm patch under its face) and their WebGL loop is capped at 30 fps
+with one decoded image per URL. The voice pet's sound level is one WebAudio
+analyser per stream, written to a CSS variable per frame (no React render). Long lists are virtualized through
 `shared/hooks/useVirtualList.ts`: the sidebar's Chats above 60 rows (memoized
 `ConversationRow`), Artifacts always. Schedule and workflow rows animate
 layout only for 1.5 s after a change the user made, never on a poll. Rule: an

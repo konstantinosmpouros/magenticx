@@ -229,6 +229,45 @@ stateDiagram-v2
     error --> closed : close()
 ```
 
+### The voice body: the pet
+
+While voice mode is open, the conversation area shows `VoiceModeBody`: the assistant's pet (`shared/ui/companion.tsx`, the Fluid Orb with a face, its liquid calmed behind the face) with its halo, then the status, the agent's name and its description.
+
+| Session | Pet state | What it does |
+| --- | --- | --- |
+| `connecting` | `waking` | drowsy eyes opening, a stretch, signal arcs lighting up over its head |
+| `connecting` → `listening` | `happy` for 1.4 s | a cheer (hop, smiling eyes, sparkles) so the user sees it is ready |
+| `listening` | `listening` | leans in with wide eyes; sound arcs and a ring breathe out |
+| `thinking` | `thinking` | head tilted, eyes up and narrowed, a thought bubble, the halo pulsing |
+| `speaking` | `speaking` | the mouth talks, the liquid churns, the halo swells, in the voice's own way (below) |
+| `muted` | `muted` | awake and attentive, its mouth zipped; a mic-off sign |
+| `error` | `sad` | drooping eyes and brows, a frown, slumped; a little rain cloud |
+
+The mapping is `petStateForVoice()` (`features/voice/lib/voicePet.ts`).
+
+**Each voice talks its own way.** `VoiceModeBody` passes the chosen voice (`voiceModeVoice`) to the pet, and the status pill reads "Speaking · <voice>". While speaking (`styles/companion.css` § Voices):
+
+| Voice | Character | The pet |
+| --- | --- | --- |
+| Alloy | Balanced | the default |
+| Ash | Clear | upright, crisp quick nods, focused eyes |
+| Ballad | Warm | sways like a song, soft half-closed eyes, blush, music notes |
+| Cedar | Rich | slow deep nods, relaxed eyes, low and steady |
+| Coral | Bright | bouncy little hops, wide eyes, sparkles |
+| Echo | Deep | slow nods, rings rippling out from the body |
+| Marin | Natural | a gentle sway |
+| Sage | Calm | serene closed smiling eyes, barely moving |
+| Shimmer | Light | floats high, light twinkling around it |
+| Verse | Expressive | big head tilts, lively nods, wide eyes |
+
+**It reacts to the voices.** `useRealtimeVoiceSession` exposes the two live streams (`micStream`, the user's microphone; `replyStream`, the reply's voice). `useVoiceLevel` feeds each to a WebAudio analyser **on the device only**: nothing is recorded, sent or routed to the speakers. Every animation frame it writes the eased level (0..1) to `--voice-level` on the pet's wrapper, without a React render:
+
+- while `speaking`, the reply's level opens the mouth (it closes to a line between words);
+- while `listening`, the microphone's level makes the sound arcs reach out;
+- in both, the body and its halo swell with it.
+
+Under reduced motion, or without WebAudio, there is no live level, and the pet keeps its own still or looping cues.
+
 **`interrupt()`** — sends `{ type: "response.cancel" }` over the data channel, asking OpenAI to stop the current response mid-speech. Status returns to `"listening"` or `"muted"`.
 
 **`sendText(text)`** — sends a `conversation.item.create` followed by `response.create` over the data channel, setting status to `"thinking"`. Used when the user types a message while in voice mode.
@@ -343,6 +382,9 @@ The two lists must stay in sync. An id the bridge rejects silently falls back to
 | TTS endpoint (agents) | [magenticx/agents/main.py](../../magenticx/agents/main.py) | `generate_read_aloud_speech()` |
 | Whisper endpoint (agents) | [magenticx/agents/main.py](../../magenticx/agents/main.py) | `transcribe_audio()` |
 | WebRTC session hook | [magenticx/agentic_ui/src/features/voice/hooks/useRealtimeVoiceSession.ts](../../magenticx/agentic_ui/src/features/voice/hooks/useRealtimeVoiceSession.ts) | `start()`, `close()`, `toggleMute()`, `interrupt()`, `handleRealtimeEvent()` |
+| Voice body (the pet) | [magenticx/agentic_ui/src/features/voice/components/VoiceModeBody.tsx](../../magenticx/agentic_ui/src/features/voice/components/VoiceModeBody.tsx) | `VoiceModeBody` |
+| Pet state for a session status | [magenticx/agentic_ui/src/features/voice/lib/voicePet.ts](../../magenticx/agentic_ui/src/features/voice/lib/voicePet.ts) | `petStateForVoice()` |
+| Live sound level | [magenticx/agentic_ui/src/features/voice/hooks/useVoiceLevel.ts](../../magenticx/agentic_ui/src/features/voice/hooks/useVoiceLevel.ts) | `useVoiceLevel()` |
 | Voice mode chat hook | [magenticx/agentic_ui/src/features/voice/hooks/useChatVoiceMode.ts](../../magenticx/agentic_ui/src/features/voice/hooks/useChatVoiceMode.ts) | `handleStartVoiceMode()` |
 | Voice mode status type | [magenticx/agentic_ui/src/shared/lib/types/](../../magenticx/agentic_ui/src/shared/lib/types/) | `VoiceModeStatus` |
 | Voice catalogs | [magenticx/agentic_ui/src/shared/lib/consts/voice.ts](../../magenticx/agentic_ui/src/shared/lib/consts/voice.ts) | `REALTIME_VOICES`, `VOICE_MODE_LANGUAGES` |

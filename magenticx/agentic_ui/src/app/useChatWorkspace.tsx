@@ -1557,6 +1557,9 @@ export function useChatWorkspace({
           muted={voiceSession.muted}
           currentAgent={currentAgent}
           errorMessage={voiceSession.errorMessage}
+          micStream={voiceSession.micStream}
+          replyStream={voiceSession.replyStream}
+          voice={resolvedPreferences.voiceModeVoice}
         />
       );
     }

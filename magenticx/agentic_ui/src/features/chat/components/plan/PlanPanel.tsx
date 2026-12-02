@@ -3,7 +3,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { ChevronRight, X } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
-import { Orb } from "@/shared/ui/orb";
+import { Companion } from "@/shared/ui/companion";
 import {
   planProgressLabel,
   type ConversationPlans,
@@ -118,7 +118,7 @@ function PanelHeader({
   return (
     <div className="relative flex h-16 flex-shrink-0 items-center gap-3 px-4 sm:px-5">
       {/* The agent the plan belongs to, thinking while a step is being worked on. */}
-      <Orb size={38} state={working ? "thinking" : "idle"} className="flex-shrink-0" />
+      <Companion compact size={38} state={working ? "thinking" : "idle"} />
       <div className="min-w-0 flex-1">
         <DialogPrimitive.Title className="text-base font-semibold leading-tight tracking-tight text-foreground">
           Plan
@@ -228,7 +228,7 @@ function PlanSection({
 function EmptyState({ agentName }: { agentName: string }) {
   return (
     <div className="flex h-full min-h-[14rem] flex-col items-center justify-center gap-4 px-6 text-center">
-      <Orb size={64} state="idle" />
+      <Companion size={84} state="idle" />
       <div className="max-w-sm space-y-1.5">
         <p className="text-sm font-semibold text-foreground">No plan yet</p>
         <p className="text-sm leading-6 text-muted-foreground">

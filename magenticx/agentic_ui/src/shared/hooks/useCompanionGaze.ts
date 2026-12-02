@@ -3,9 +3,9 @@ import { useEffect, useState, type RefObject } from "react";
 import type { CompanionGaze, CompanionState } from "@/shared/lib/types";
 
 /** States whose eyes are drawn open (pills), so they can blink and glance. */
-const OPEN_EYES: ReadonlySet<CompanionState> = new Set(["idle", "listening", "speaking", "thinking"]);
+const OPEN_EYES: ReadonlySet<CompanionState> = new Set(["idle", "listening", "speaking", "thinking", "muted", "sad"]);
 /** States that look at you (or at the pointer) rather than wander. */
-const ATTENTIVE: ReadonlySet<CompanionState> = new Set(["listening", "speaking"]);
+const ATTENTIVE: ReadonlySet<CompanionState> = new Set(["listening", "speaking", "muted"]);
 
 const CENTER: CompanionGaze = { x: 0, y: 0 };
 /** Where an idle companion glances: mostly ahead, now and then aside. */

@@ -7,7 +7,7 @@ import { ArrowLeft, ChevronRight, X } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
 import { EASE_ENTER, PANEL_TIMING } from "@/shared/lib/motion/panels";
 import { AgentMapIcon } from "@/shared/ui/agent-map-icon";
-import { Orb } from "@/shared/ui/orb";
+import { Companion } from "@/shared/ui/companion";
 import {
   AGENT_MAP_ROOT_ID,
   answerItemId,
@@ -544,7 +544,7 @@ function FlowLoading() {
 function EmptyState({ agentName }: { agentName: string }) {
   return (
     <div className="flex h-full min-h-[14rem] flex-col items-center justify-center gap-4 px-6 text-center">
-      <Orb size={64} state="idle" />
+      <Companion size={84} state="idle" />
       <div className="max-w-sm space-y-1.5">
         <p className="text-sm font-semibold text-foreground">No sub-agents yet</p>
         <p className="text-sm leading-6 text-muted-foreground">
