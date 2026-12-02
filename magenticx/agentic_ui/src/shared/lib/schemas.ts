@@ -613,6 +613,16 @@ export const AgentToolRowSchema = z.object({
   // means the agent's definition lists the server, so it loads anyway (Q6).
   // Null for built-ins — and from an older bridge that does not send it.
   serverInstalled: z.boolean().nullable().catch(null),
+  // Plan 46: a tool of an MCP server the user added in Plugins. `group` is then
+  // the server's display name and `serverId` its id (`r-…` for a remote one).
+  // While the server is not Trusted its hints are ignored: every tool comes as
+  // `destructive` with `approvalLocked`, for the reason in `approvalReason`
+  // ("Asks: server not trusted"). Absent (or null) on every other row, so these
+  // keys stay optional — an older bridge sends none of them.
+  serverId: z.string().nullish().catch(undefined),
+  serverKind: z.enum(["builtin", "catalogue", "remote"]).nullish().catch(undefined),
+  trusted: z.boolean().nullish().catch(undefined),
+  approvalReason: z.string().nullish().catch(undefined),
 });
 export const AgentToolsResponseSchema = z.object({
   agentSlug: z.string(),

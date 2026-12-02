@@ -15,6 +15,7 @@ import {
   groupTools,
   isToolLocked,
   isToolOn,
+  serverIdOf,
   toolSources,
   type ToolFilter,
   type ToolSource,
@@ -63,7 +64,7 @@ const FILTERS: { id: ToolFilter; label: string }[] = [
 ];
 
 const sourceBusyKey = (id: string) => `source:${id}`;
-const sourceIdOf = (row: AgentToolRow) => (row.kind === "builtin" ? BUILT_IN_SOURCE : row.group);
+const sourceIdOf = (row: AgentToolRow) => (row.kind === "builtin" ? BUILT_IN_SOURCE : serverIdOf(row));
 
 export function ToolList({
   tools,
@@ -231,12 +232,12 @@ export function ToolList({
               </p>
             ) : (
               sections.map((section) => (
-                <section key={section.id} aria-label={`${section.id} tools`}>
+                <section key={section.id} aria-label={`${section.label} tools`}>
                   {/* A heading only where it tells you something: built-in
                       families, or a search spanning sources. */}
                   {q || section.builtin ? (
                     <p className="mb-1.5 px-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                      {section.id}
+                      {section.label}
                     </p>
                   ) : null}
                   <ul className="divide-y divide-border/40 overflow-hidden rounded-2xl border border-border/60 bg-background/50">
@@ -354,7 +355,16 @@ function ToolItem({
           <span className="rounded-full bg-muted/60 px-2 py-0.5 text-[11px] text-muted-foreground">
             {TOOL_CATEGORY_LABELS[row.category]}
           </span>
-          {row.approval ? (
+          {row.approval && row.approvalLocked && row.approvalReason ? (
+            // Plan 46: an untrusted server's tool always asks; the reason is
+            // the label itself, so it reads on touch without a hover hint.
+            <span
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground"
+              title="Mark this server Trusted in Plugins to change this."
+            >
+              <Lock size={12} aria-hidden /> {row.approvalReason}
+            </span>
+          ) : row.approval ? (
             <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground" title="Set in the Approvals tab">
               <ShieldCheck size={12} aria-hidden /> Asks first
             </span>

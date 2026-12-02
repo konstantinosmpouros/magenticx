@@ -58,6 +58,32 @@ describe("the agent page's rows", () => {
     expect(rows.find((r) => r.key === "execute")).toMatchObject({ locked: true, gateable: true });
     expect(rows.find((r) => r.key === "ask_user")).toMatchObject({ gateable: false });
   });
+
+  it("locks an untrusted server's tool on, with the bridge's reason, under the server's name", () => {
+    const [untrusted, unnamed] = gateRowsFromTools([
+      row({
+        key: "r-7f3a/delete_page", kind: "mcp", group: "My Notion", category: "destructive",
+        approval: true, approvalLocked: true, serverId: "r-7f3a", serverKind: "remote", trusted: false,
+        approvalReason: "Asks: server not trusted",
+      }),
+      row({
+        key: "r-9c1d/list", kind: "mcp", group: "r-9c1d", category: "read",
+        serverId: "r-9c1d", serverKind: "remote", trusted: true, approvalReason: null,
+      }),
+    ]);
+    expect(untrusted).toMatchObject({
+      group: "My Notion", serverId: "r-7f3a", builtin: false, on: true,
+      locked: true, gateable: true, untrusted: true, reason: "Asks: server not trusted",
+    });
+    // No display name: the id without its `r-` marker; trusted, so nothing locked.
+    expect(unnamed).toMatchObject({ group: "9c1d", locked: false, gateable: true });
+    expect(unnamed.untrusted).toBeUndefined();
+    expect(unnamed.reason).toBeUndefined();
+    // Untrusted asks even in Autopilot, unlike `execute`.
+    expect(gateOutcome(untrusted, "autopilot")).toBe("asks");
+    expect(gateOutcome(untrusted, "ask_selected")).toBe("asks");
+    expect(gateOutcome(unnamed, "autopilot")).toBe("runs");
+  });
 });
 
 describe("the table", () => {
@@ -83,6 +109,30 @@ describe("the table", () => {
 
     fireEvent.click(within(screen.getByText("read_file").closest("li")!).getByRole("switch"));
     expect(onToggle).toHaveBeenCalledWith(expect.objectContaining({ name: "read_file" }), true);
+  });
+
+  it("shows an untrusted server's tool as locked, with the reason, grouped under its name", () => {
+    const untrusted = gate({
+      name: "delete_page", key: "r-7f3a/delete_page", builtin: false, group: "My Notion",
+      serverId: "r-7f3a", category: "destructive", on: true, locked: true, untrusted: true,
+      reason: "Asks: server not trusted",
+    });
+    // A second server of yours with the same name stays its own source.
+    const twin = gate({
+      name: "search", key: "r-0b2e/search", builtin: false, group: "My Notion", serverId: "r-0b2e",
+    });
+    render(<ApprovalsTable rows={[...rows, untrusted, twin]} mode="autopilot" onToggle={vi.fn()} />);
+
+    const sources = within(screen.getByRole("navigation", { name: "Sources" })).getAllByRole("button");
+    // Same name: ordered by id, so r-0b2e (the twin) comes first.
+    expect(sources.map((b) => b.textContent)).toEqual(["Built-in1/3", "My Notion0/1", "My Notion1/1", "tavily0/1"]);
+    fireEvent.click(sources[2]!);
+    const item = screen.getByText("delete_page").closest("li")!;
+    expect(within(item).getByText("Asks: server not trusted")).toBeTruthy();
+    expect(within(item).getByText("Locked")).toBeTruthy();
+    expect(within(item).queryByRole("switch")).toBeNull();
+    // Still asks in Autopilot.
+    expect(within(item).getByText("Now: asks")).toBeTruthy();
   });
 
   it("says Ask first has no effect in Always ask and Autopilot", () => {

@@ -6,8 +6,10 @@ import type { AgentToolRow } from "@/shared/lib/types";
  */
 
 export type ToolGroup = {
-  /** Display name: a builtin's family, or the MCP server id. */
+  /** A builtin's family, or the MCP server's id (see `serverIdOf`). */
   id: string;
+  /** What the heading shows: the family, or the server's name (see `serverLabelOf`). */
+  label: string;
   /** True for prebuilt tools, which are never enable-configurable. */
   builtin: boolean;
   tools: AgentToolRow[];
@@ -38,6 +40,22 @@ export const passesToolFilter = (row: AgentToolRow, filter: ToolFilter): boolean
   filter === "all" || (filter === "on") === isToolOn(row);
 
 /**
+ * The MCP server a row belongs to. A server you added in Plugins (plan 46)
+ * carries its id in `serverId`, and its `group` is the display name — two of
+ * your servers may share a name, so they are kept apart by id. A gateway
+ * server's `group` is already its id.
+ */
+export const serverIdOf = (row: AgentToolRow): string => row.serverId || row.group;
+
+/**
+ * The server's name as shown: `group` (the bridge sends your server's display
+ * name there). A server of yours with no display name comes with its id as the
+ * group; a remote one's `r-` prefix is an internal marker, so it is dropped.
+ */
+export const serverLabelOf = (row: AgentToolRow): string =>
+  row.serverId && row.group === row.serverId ? row.serverId.replace(/^r-/, "") : row.group;
+
+/**
  * Group rows by source, prebuilt families first then MCP servers.
  *
  * Counts are computed over the tools that survived filtering, so a header
@@ -50,13 +68,17 @@ export const groupTools = (
 ): ToolGroup[] => {
   const buckets = new Map<string, AgentToolRow[]>();
   const builtinGroups = new Set<string>();
+  const labels = new Map<string, string>();
 
   for (const row of rows) {
     if (!matchesToolQuery(row, query) || !passesToolFilter(row, filter)) continue;
-    if (row.kind === "builtin") builtinGroups.add(row.group);
-    const bucket = buckets.get(row.group);
+    const builtin = row.kind === "builtin";
+    const id = builtin ? row.group : serverIdOf(row);
+    if (builtin) builtinGroups.add(id);
+    if (!labels.has(id)) labels.set(id, builtin ? row.group : serverLabelOf(row));
+    const bucket = buckets.get(id);
     if (bucket) bucket.push(row);
-    else buckets.set(row.group, [row]);
+    else buckets.set(id, [row]);
   }
 
   const groups: ToolGroup[] = [];
@@ -64,6 +86,7 @@ export const groupTools = (
     tools.sort((a, b) => a.name.localeCompare(b.name));
     groups.push({
       id,
+      label: labels.get(id) ?? id,
       builtin: builtinGroups.has(id),
       tools,
       enabled: tools.filter((row) => isToolOn(row)).length,
@@ -75,14 +98,14 @@ export const groupTools = (
   // a reader orients on; gateway servers follow alphabetically.
   groups.sort((a, b) => {
     if (a.builtin !== b.builtin) return a.builtin ? -1 : 1;
-    return a.id.localeCompare(b.id);
+    return a.label.localeCompare(b.label) || a.id.localeCompare(b.id);
   });
   return groups;
 };
 
 /** One entry of the Tools tab's source rail: an MCP server, or every built-in. */
 export type ToolSource = {
-  /** `BUILT_IN_SOURCE` for the built-ins, else the MCP server id. */
+  /** `BUILT_IN_SOURCE` for the built-ins, else the MCP server id (see `serverIdOf`). */
   id: string;
   label: string;
   builtin: boolean;
@@ -101,9 +124,14 @@ export const BUILT_IN_SOURCE = "__builtin__";
 export const toolSources = (rows: AgentToolRow[]): ToolSource[] => {
   const servers = new Map<string, AgentToolRow[]>();
   const builtins: AgentToolRow[] = [];
+  const labels = new Map<string, string>();
   for (const row of rows) {
     if (row.kind === "builtin") builtins.push(row);
-    else servers.set(row.group, [...(servers.get(row.group) ?? []), row]);
+    else {
+      const id = serverIdOf(row);
+      servers.set(id, [...(servers.get(id) ?? []), row]);
+      if (!labels.has(id)) labels.set(id, serverLabelOf(row));
+    }
   }
   const entry = (id: string, label: string, builtin: boolean, list: AgentToolRow[]): ToolSource => ({
     id,
@@ -115,8 +143,8 @@ export const toolSources = (rows: AgentToolRow[]): ToolSource[] => {
   });
   return [
     ...[...servers.entries()]
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([id, list]) => entry(id, id, false, list)),
+      .map(([id, list]) => entry(id, labels.get(id) ?? id, false, list))
+      .sort((a, b) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id)),
     ...(builtins.length ? [entry(BUILT_IN_SOURCE, "Built-in", true, builtins)] : []),
   ];
 };

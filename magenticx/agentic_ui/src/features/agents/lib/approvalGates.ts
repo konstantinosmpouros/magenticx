@@ -1,5 +1,6 @@
 import type { AgentToolRow, ApprovalMode, BuiltinToolInfo, ToolCategory } from "@/shared/lib/types";
 import type { ApprovalRow } from "./agentApprovals";
+import { serverLabelOf } from "./agentTools";
 
 /**
  * The per-tool "Ask first" gates (plan 39 A4), for the agent page's Approvals
@@ -13,14 +14,27 @@ export type GateRow = {
   key: string;
   name: string;
   description: string;
-  /** A built-in's family, or the MCP server id. */
+  /** A built-in's family, or the MCP server's name. */
   group: string;
+  /**
+   * The server's id when it is not `group`: a server you added in Plugins,
+   * whose `group` is its display name. Keys its source, so two of your servers
+   * with one name stay apart.
+   */
+  serverId?: string;
   builtin: boolean;
   category: ToolCategory;
   /** "Ask first" is on. */
   on: boolean;
-  /** `execute`: asks in every mode but Autopilot, whatever is set. */
+  /**
+   * Held on whatever is set: `execute` (asks in every mode but Autopilot), or a
+   * tool of a server you have not marked Trusted (asks in every mode).
+   */
   locked: boolean;
+  /** Why it is locked, when the bridge says: "Asks: server not trusted". */
+  reason?: string;
+  /** A tool of a server you have not marked Trusted: it asks even in Autopilot. */
+  untrusted?: boolean;
   /** False for a UX tool: it never asks, so there is no switch. */
   gateable: boolean;
 };
@@ -37,7 +51,8 @@ const CHANGES: readonly ToolCategory[] = ["change", "destructive", "execute"];
 export function gateOutcome(row: GateRow, mode: ApprovalMode): GateOutcome {
   if (row.category === "ux" || !row.gateable) return "never";
   if (mode === "always_ask") return "asks";
-  if (mode === "autopilot") return "runs";
+  // Plan 46: an untrusted server's tools still ask in Autopilot.
+  if (mode === "autopilot") return row.untrusted ? "asks" : "runs";
   if (row.locked || row.category === "execute") return "asks";
   if (row.on) return "asks";
   if (mode === "ask_changes" && CHANGES.includes(row.category)) return "asks";
@@ -48,17 +63,28 @@ export function gateOutcome(row: GateRow, mode: ApprovalMode): GateOutcome {
 export function gateRowsFromTools(rows: AgentToolRow[]): GateRow[] {
   return rows
     .filter((row) => row.enabled && row.available)
-    .map((row) => ({
-      key: row.key,
-      name: row.name,
-      description: row.description,
-      group: row.group,
-      builtin: row.kind === "builtin",
-      category: row.category,
-      on: row.approval,
-      locked: row.approvalLocked && row.category !== "ux",
-      gateable: row.category !== "ux" && !(row.approvalLocked && row.category !== "execute"),
-    }));
+    .map((row): GateRow => {
+      // A locked gate is held either on — `execute`, or a tool of an untrusted
+      // server (plan 46: `destructive`, approval on) — or off: a UX helper,
+      // which never asks and so gets no switch.
+      const heldOn =
+        row.approvalLocked && row.category !== "ux" && (row.approval || row.category === "execute");
+      const mcp = row.kind !== "builtin";
+      return {
+        key: row.key,
+        name: row.name,
+        description: row.description,
+        group: mcp ? serverLabelOf(row) : row.group,
+        ...(mcp && row.serverId ? { serverId: row.serverId } : {}),
+        builtin: !mcp,
+        category: row.category,
+        on: row.approval,
+        locked: heldOn,
+        ...(heldOn && row.approvalReason ? { reason: row.approvalReason } : {}),
+        ...(row.trusted === false ? { untrusted: true } : {}),
+        gateable: row.category !== "ux" && !(row.approvalLocked && !heldOn),
+      };
+    });
 }
 
 /** The builder's rows, from its own model (default / baseline / value). */

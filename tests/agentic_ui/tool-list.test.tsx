@@ -83,6 +83,37 @@ describe("ToolList", () => {
     expect(screen.getByText("Search the web. Returns ten results.")).toBeTruthy();
   });
 
+  it("groups your own servers under their name and shows an untrusted tool's locked gate with the reason", () => {
+    const mine = [
+      ...rows,
+      tool({
+        key: "r-7f3a/delete_page", group: "My Notion", category: "destructive", enabled: false,
+        approval: true, approvalLocked: true, serverId: "r-7f3a", serverKind: "remote", trusted: false,
+        approvalReason: "Asks: server not trusted", serverInstalled: true,
+      }),
+      // No display name: the bridge sends the id as the group.
+      tool({ key: "r-9c1d/list", group: "r-9c1d", serverId: "r-9c1d", serverKind: "remote", trusted: true }),
+    ];
+    const onSetAll = vi.fn();
+    render(<ToolList tools={mine} onToggle={vi.fn()} onSetAll={onSetAll} />);
+
+    const nav = screen.getByRole("navigation", { name: "Sources" });
+    expect(within(nav).getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "9c1d1/1", "arxiv1/1", "My Notion0/1", "tavily1/2", "Built-in",
+    ]);
+    fireEvent.click(within(nav).getByText("My Notion"));
+    expect(screen.getByRole("heading", { name: "My Notion" })).toBeTruthy();
+    const item = screen.getByText("delete_page").closest("li")!;
+    expect(within(item).getByText("Asks: server not trusted")).toBeTruthy();
+    expect(within(item).queryByText("Asks first")).toBeNull();
+    // Whether the agent may use it is still yours to switch.
+    expect(within(item).getByRole("switch", { name: "Enable delete_page" })).toBeTruthy();
+
+    // The bulk switch is keyed by the server's id, not its name.
+    fireEvent.click(screen.getByRole("button", { name: "Turn all on" }));
+    expect(onSetAll.mock.calls[0]?.[0]).toBe("source:r-7f3a");
+  });
+
   it("toggles one tool through its switch", () => {
     const onToggle = vi.fn();
     render(<ToolList tools={rows} onToggle={onToggle} />);

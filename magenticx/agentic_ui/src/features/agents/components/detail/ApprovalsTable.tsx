@@ -23,6 +23,9 @@ const BUILT_IN = "__builtin__";
 
 const OUTCOME_LABELS: Record<GateOutcome, string> = { asks: "asks", runs: "runs", never: "never asks" };
 
+/** A server you added is keyed by its id (two may share a name); anything else by its group. */
+const sectionKeyOf = (row: GateRow) => (row.builtin ? row.group : (row.serverId ?? row.group));
+
 type ApprovalsTableProps = {
   rows: GateRow[];
   /** Your current approval mode: what "Now" is computed under. */
@@ -50,17 +53,23 @@ export function ApprovalsTable({
   const gatesCount = GATED_MODES.includes(mode);
 
   const sources = useMemo(() => {
-    const servers = new Map<string, GateRow[]>();
+    const servers = new Map<string, { label: string; rows: GateRow[] }>();
     const builtins: GateRow[] = [];
     for (const row of rows) {
-      if (row.builtin) builtins.push(row);
-      else servers.set(row.group, [...(servers.get(row.group) ?? []), row]);
+      if (row.builtin) {
+        builtins.push(row);
+        continue;
+      }
+      const id = sectionKeyOf(row);
+      const entry = servers.get(id);
+      if (entry) entry.rows.push(row);
+      else servers.set(id, { label: row.group, rows: [row] });
     }
     return [
       { id: BUILT_IN, label: "Built-in", rows: builtins },
       ...[...servers.entries()]
-        .sort(([a], [b]) => a.localeCompare(b))
-        .map(([id, list]) => ({ id, label: id, rows: list })),
+        .map(([id, entry]) => ({ id, ...entry }))
+        .sort((a, b) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id)),
     ].filter((entry) => entry.rows.length > 0);
   }, [rows]);
 
@@ -72,9 +81,10 @@ export function ApprovalsTable({
   );
   const sections = useMemo(() => {
     const byGroup = new Map<string, GateRow[]>();
-    for (const row of shown) byGroup.set(row.group, [...(byGroup.get(row.group) ?? []), row]);
-    return [...byGroup.entries()].map(([group, list]) => ({
-      group,
+    for (const row of shown) byGroup.set(sectionKeyOf(row), [...(byGroup.get(sectionKeyOf(row)) ?? []), row]);
+    return [...byGroup.entries()].map(([key, list]) => ({
+      key,
+      group: list[0]?.group ?? key,
       rows: [...list].sort((a, b) => a.name.localeCompare(b.name)),
     }));
   }, [shown]);
@@ -180,7 +190,7 @@ export function ApprovalsTable({
             <p className="px-1 text-sm text-muted-foreground">No tool matches “{query}”.</p>
           ) : (
             sections.map((section) => (
-              <section key={section.group} aria-label={section.group}>
+              <section key={section.key} aria-label={section.group}>
                 <p className="mb-1.5 px-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                   {section.group}
                 </p>
@@ -229,6 +239,11 @@ function GateItem({
               {row.description}
             </p>
           ) : null}
+          {/* Why the gate can't be switched (plan 46): written out, not only
+              in the Locked hint, so it reads on touch too. */}
+          {row.locked && row.reason ? (
+            <p className="mt-0.5 text-[11px] font-medium text-muted-foreground">{row.reason}</p>
+          ) : null}
         </div>
         <span className="hidden shrink-0 rounded-full bg-muted/60 px-2 py-0.5 text-[11px] text-muted-foreground md:inline">
           {TOOL_CATEGORY_LABELS[row.category]}
@@ -252,7 +267,11 @@ function GateItem({
         ) : row.locked ? (
           <span
             className="inline-flex w-[4.5rem] shrink-0 items-center justify-center gap-1 text-[11px] text-muted-foreground"
-            title="Running code asks first in every mode but Autopilot; it can't be turned off."
+            title={
+              row.untrusted
+                ? "This server isn't Trusted, so its tools ask first in every mode. Mark it Trusted in Plugins to change that."
+                : "Running code asks first in every mode but Autopilot; it can't be turned off."
+            }
           >
             <Lock className="h-3 w-3" aria-hidden /> Locked
           </span>

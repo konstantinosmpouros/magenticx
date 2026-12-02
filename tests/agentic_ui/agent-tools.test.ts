@@ -120,6 +120,27 @@ describe("sources", () => {
     expect(sources.at(-1)).toMatchObject({ label: "Built-in", total: 2, builtin: true });
   });
 
+  it("keys your own servers by id and labels them by name (an unnamed remote one by its id without `r-`)", () => {
+    const sources = toolSources([
+      tool({ key: "r-7f3a/a", group: "Notion", serverId: "r-7f3a", serverKind: "remote" }),
+      tool({ key: "r-0b2e/b", group: "Notion", serverId: "r-0b2e", serverKind: "remote" }),
+      tool({ key: "r-9c1d/c", group: "r-9c1d", serverId: "r-9c1d", serverKind: "remote" }),
+      tool({ key: "github/d", group: "GitHub", serverId: "github", serverKind: "catalogue" }),
+    ]);
+    expect(sources.map((s) => [s.id, s.label])).toEqual([
+      ["r-9c1d", "9c1d"],
+      ["github", "GitHub"],
+      ["r-0b2e", "Notion"],
+      ["r-7f3a", "Notion"],
+    ]);
+    expect(groupTools(sources.flatMap((s) => s.rows)).map((g) => g.label)).toEqual([
+      "9c1d",
+      "GitHub",
+      "Notion",
+      "Notion",
+    ]);
+  });
+
   it("has no Built-in entry when there are no built-ins", () => {
     expect(toolSources([tool({ key: "rag/a" })]).map((s) => s.id)).toEqual(["rag"]);
   });
