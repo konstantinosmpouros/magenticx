@@ -1,11 +1,11 @@
 import { Minus, Pencil, Plus, type LucideIcon } from "lucide-react";
 
-import type { CodeToken, McpConfigChange, McpJsonCheck, McpListView } from "@/shared/lib/types";
+import type { CodeToken, McpConfigChange, McpJsonCheck } from "@/shared/lib/types";
 
 /**
  * The `mcp.json` view's client-side pieces (plan 46 §4.5): just enough JSON
- * colouring for the read-only view, the as-you-type validity check of the
- * editor, and the List · JSON choice remembered per browser.
+ * colouring for the read-only view and the as-you-type validity check of
+ * the editor.
  *
  * Nothing here interprets the file: what a server entry means, which
  * spellings are accepted, which keys become variables — that is the bridge's
@@ -170,26 +170,6 @@ export function checkJson(text: string): McpJsonCheck {
   return { ok: true };
 }
 
-const VIEW_KEY = "mx:plugins:mcp-view";
-
-/** The MCP tab's last view in this browser; the list when nothing (or nothing readable) is stored. */
-export function readMcpListView(): McpListView {
-  try {
-    return window.localStorage.getItem(VIEW_KEY) === "json" ? "json" : "list";
-  } catch {
-    // Storage blocked (private mode, a sandboxed frame): the default view.
-    return "list";
-  }
-}
-
-/** Remember the MCP tab's view in this browser (a convenience: a failure is ignored). */
-export function writeMcpListView(view: McpListView): void {
-  try {
-    window.localStorage.setItem(VIEW_KEY, view);
-  } catch {
-    // Storage blocked: the choice lasts for this visit only.
-  }
-}
 
 /** How the review shows each kind of change: its word, its icon, its tint (text says it too). */
 export const MCP_CHANGE_ACTION: Record<

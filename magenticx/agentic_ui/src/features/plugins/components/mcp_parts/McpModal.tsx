@@ -22,6 +22,7 @@ export function McpModal({
   title,
   description,
   onBack,
+  wide = false,
   children,
 }: {
   open: boolean;
@@ -32,6 +33,8 @@ export function McpModal({
   description: string;
   /** A step back inside the modal (step 2 → step 1). */
   onBack?: () => void;
+  /** A wider dialog, for a file to read (mcp.json); the phone sheet is full width anyway. */
+  wide?: boolean;
   children: ReactNode;
 }) {
   const header = (Title: ElementType, Description: ElementType) => (
@@ -70,7 +73,12 @@ export function McpModal({
   }
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[min(44rem,90dvh)] max-w-[34rem] flex-col gap-0 overflow-hidden border-border/70 bg-card p-0">
+      <DialogContent
+        className={cn(
+          "flex max-h-[min(44rem,90dvh)] flex-col gap-0 overflow-hidden border-border/70 bg-card p-0",
+          wide ? "max-w-[44rem]" : "max-w-[34rem]",
+        )}
+      >
         {header(DialogTitle, DialogDescription)}
         {children}
       </DialogContent>

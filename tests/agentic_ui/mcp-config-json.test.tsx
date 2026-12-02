@@ -5,14 +5,14 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * Plugins → MCP servers → List · JSON (plan 46 §4.5): the user's servers as
+ * Plugins → MCP servers → the mcp.json dialog (plan 46 §4.5): the user's servers as
  * the universal `mcp.json`, read-only and coloured, with Copy, Download and
  * the Variables list ("Saved · ends in abcd" only when the bridge says so);
  * Edit JSON with a validity check as you type; Review changes from the
  * bridge's preview (per-server add / change / remove with notes, errors by
  * line, variables still needed in write-only fields); Apply, behind the
- * fresh sign-in when keys are involved. The choice of view is remembered per
- * browser. A key pasted in the file is never shown back.
+ * fresh sign-in when keys are involved. Closing the dialog drops the draft.
+ * A key pasted in the file is never shown back.
  */
 
 const { api, toast, download } = vi.hoisted(() => ({
@@ -79,7 +79,6 @@ const preview = (over: Partial<McpConfigPreview> = {}): McpConfigPreview => ({
   ...over,
 });
 
-const VIEW_KEY = "mx:plugins:mcp-view";
 let openSpy: ReturnType<typeof vi.spyOn>;
 
 function renderTab(list: McpServersResponse = mcpList({ secretsWindow: true })) {
@@ -95,7 +94,7 @@ function renderTab(list: McpServersResponse = mcpList({ secretsWindow: true })) 
 }
 
 async function openJson() {
-  fireEvent.click(await screen.findByRole("radio", { name: "JSON" }));
+  fireEvent.click(await screen.findByRole("button", { name: "mcp.json" }));
   return screen.findByLabelText("mcp.json", { selector: "pre" });
 }
 
@@ -109,7 +108,6 @@ beforeEach(() => {
   Object.values(api).forEach((fn) => fn.mockReset());
   toast.mockReset();
   download.mockReset();
-  window.localStorage.removeItem(VIEW_KEY);
   api.getMcpConfig.mockResolvedValue(config());
   api.secretsStepUpUrl.mockImplementation((popup: boolean) => (popup ? "/step-up?popup=1" : "/step-up"));
   openSpy = vi
@@ -122,18 +120,15 @@ afterEach(() => {
 });
 
 describe("the JSON view", () => {
-  it("switches List · JSON and remembers the choice in this browser", async () => {
-    const first = renderTab();
-    expect(await screen.findByRole("radio", { name: "List" })).toHaveAttribute("aria-checked", "true");
+  it("opens the servers as mcp.json in a dialog from the tab's mcp.json button", async () => {
+    renderTab();
+    expect(screen.queryByRole("dialog")).toBeNull();
     const code = await openJson();
+    expect(within(screen.getByRole("dialog", { name: "mcp.json" })).getByLabelText("mcp.json", { selector: "pre" })).toBe(code);
     expect(code.textContent).toContain('"mcpServers"');
     expect(code.textContent).toContain("${MY_TOOLS_TOKEN}");
-    expect(window.localStorage.getItem(VIEW_KEY)).toBe("json");
-    first.unmount();
-
-    renderTab();
-    expect(await screen.findByRole("radio", { name: "JSON" })).toHaveAttribute("aria-checked", "true");
-    expect(await screen.findByLabelText("mcp.json", { selector: "pre" })).toBeTruthy();
+    // The list stays the tab's only view behind it.
+    expect(screen.getByRole("list", { name: "MCP servers", hidden: true })).toBeTruthy();
   });
 
   it("lists the variables: saved or not, the hint only when the bridge sends it", async () => {
@@ -175,7 +170,7 @@ describe("the JSON view", () => {
     let fail!: (error: Error) => void;
     api.getMcpConfig.mockReturnValue(new Promise((_, reject) => (fail = reject)));
     renderTab();
-    fireEvent.click(await screen.findByRole("radio", { name: "JSON" }));
+    fireEvent.click(await screen.findByRole("button", { name: "mcp.json" }));
     expect(await screen.findByLabelText("Loading mcp.json")).toBeTruthy();
     await act(async () => fail(new Error("boom")));
     expect(await screen.findByText("Couldn't load mcp.json.")).toBeTruthy();

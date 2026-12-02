@@ -1,44 +1,36 @@
 import { useCallback, useState, type ReactElement } from "react";
-import { Braces, List } from "lucide-react";
+import { Braces } from "lucide-react";
 
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
-import { Segmented } from "@/shared/ui/segmented";
 import { useIsMobile } from "@/shared/hooks/use-mobile";
 import { toast } from "@/shared/hooks/use-toast";
 import { useStepUpReturn } from "@/shared/hooks/useStepUp";
-import type { McpConnectRequest, McpListView, McpServer } from "@/shared/lib/types";
+import { cn } from "@/shared/lib/utils";
+import type { McpConnectRequest, McpServer } from "@/shared/lib/types";
 import { useMcpOAuthConnect } from "@/features/plugins/hooks/useMcpOAuthConnect";
 import { useMcpServers } from "@/features/plugins/hooks/useMcpServers";
 import { useRowMotion } from "@/features/plugins/hooks/useRowMotion";
-import { readMcpListView, writeMcpListView } from "@/features/plugins/lib/mcpJson";
+import { testErrorText, toolSummary } from "@/features/plugins/lib/mcpServers";
+import { TOOLBAR_PILL, TOUCH_HIT_SM } from "@/features/plugins/lib/styles";
 import { PluginsList } from "./plugins_parts/PluginsList";
 import { AddMcpServerDialog } from "./mcp_parts/AddMcpServerDialog";
 import { McpJsonPanel } from "./mcp_parts/McpJsonPanel";
-import { McpServerDetails } from "./mcp_parts/McpServerDetails";
+import { McpModal } from "./mcp_parts/McpModal";
 import { McpServerRow } from "./mcp_parts/McpServerRow";
-import {
-  McpJsonSkeleton,
-  McpServersEmpty,
-  McpServersError,
-  McpServersSkeleton,
-} from "./mcp_parts/McpServersStates";
+import { McpServersEmpty, McpServersError, McpServersSkeleton } from "./mcp_parts/McpServersStates";
 import { McpStepUpNotice } from "./mcp_parts/McpStepUpNotice";
-
-const VIEW_OPTIONS: { id: McpListView; label: string; icon: ReactElement }[] = [
-  { id: "list", label: "List", icon: <List className="h-3.5 w-3.5" aria-hidden /> },
-  { id: "json", label: "JSON", icon: <Braces className="h-3.5 w-3.5" aria-hidden /> },
-];
 
 /**
  * Plugins → MCP servers (plan 46): the user's own servers — catalogue picks
  * and any remote server of their own — one row each in the page's list card.
  *
  * A row opens in place to list its tools, carries its status, Connect when it
- * needs a sign-in, and its on/off switch; Details opens a sheet with the rest
- * (Trusted, the tool-change review, Test, Edit, Remove). "+ New MCP server"
- * (the page header, or the empty state) opens the add dialog. List · JSON
- * switches the card to the same servers as the universal `mcp.json`, and the
- * choice is remembered in this browser.
+ * needs a sign-in, its on/off switch and a ⋯ menu with the rest (Test
+ * connection, Edit, Trusted, Remove); a tool change waiting for review shows
+ * under its row. "+ New MCP server" (the page header, or the empty state)
+ * opens the add dialog. The `mcp.json` button opens the same servers as the
+ * universal `mcp.json` in a dialog, to copy, download or edit; closing it
+ * drops an unapplied draft (and any key pasted in it).
  *
  * A server's tools arrive off on every agent and ask first; each agent's
  * Tools tab switches them on.
@@ -58,12 +50,8 @@ export default function McpServersTab({
   const mcp = useMcpServers(userId);
   const { refresh } = mcp;
   const oauth = useMcpOAuthConnect({ userId, onSettled: () => void refresh() });
-  const [view, setViewState] = useState<McpListView>(readMcpListView);
+  const [jsonOpen, setJsonOpen] = useState(false);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
-  // The sheet's server is kept while it closes, so its exit animation still
-  // has content; `detailOpen` alone opens and closes it.
-  const [detailId, setDetailId] = useState<string | null>(null);
-  const [detailOpen, setDetailOpen] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
   const [removeId, setRemoveId] = useState<string | null>(null);
 
@@ -82,21 +70,25 @@ export default function McpServersTab({
     ),
   );
 
-  const setView = (next: McpListView) => {
-    setViewState(next);
-    writeMcpListView(next);
-  };
-
   const servers = mcp.data?.servers ?? [];
   const secretsWindow = mcp.data?.secretsWindow ?? false;
-  const detail = servers.find((server) => server.id === detailId) ?? null;
   const editServer = servers.find((server) => server.id === editId) ?? null;
   const removing = servers.find((server) => server.id === removeId) ?? null;
 
-  const openDetails = (serverId: string) => {
-    setDetailId(serverId);
-    setDetailOpen(true);
-  };
+  // Test connection from a row's menu: the answer is a toast, and the list is
+  // refetched for the server's new health and tools.
+  const testServer = (server: McpServer) =>
+    void mcp.test(server).then((result) => {
+      if (!result) return;
+      toast(
+        result.ok
+          ? {
+              title: `${server.name} answered`,
+              description: result.tools.length ? `Found ${toolSummary(result.tools)}.` : "It lists no tools.",
+            }
+          : { title: `${server.name} didn't pass`, description: testErrorText(result.errorCode), variant: "destructive" },
+      );
+    });
   const connect = (request: McpConnectRequest) => void oauth.connect({ ...request, secretsWindow });
   const connectServer = (server: McpServer) => connect({ server });
   const isConnecting = (server: McpServer) => oauth.pending?.serverId === server.id;
@@ -109,13 +101,7 @@ export default function McpServersTab({
   };
 
   let body: ReactElement | null;
-  if (view === "json") {
-    body = mcp.loading ? (
-      <McpJsonSkeleton />
-    ) : (
-      <McpJsonPanel userId={userId} secretsWindow={secretsWindow} />
-    );
-  } else if (mcp.loading) {
+  if (mcp.loading) {
     body = <McpServersSkeleton />;
   } else if (!mcp.data) {
     body = mcp.error ? <McpServersError onRetry={mcp.retry} /> : null;
@@ -133,8 +119,12 @@ export default function McpServersTab({
             compact={compact}
             expanded={Boolean(expanded[server.id])}
             onToggle={() => setExpanded((prev) => ({ ...prev, [server.id]: !prev[server.id] }))}
-            onDetails={() => openDetails(server.id)}
             onSetEnabled={(target, enabled) => void mcp.setEnabled(target, enabled)}
+            onSetTrusted={(target, trusted) => void mcp.setTrusted(target, trusted)}
+            onAcceptChange={(target) => void mcp.acceptToolChange(target)}
+            onTest={testServer}
+            onEdit={(target) => setEditId(target.id)}
+            onRemove={(target) => setRemoveId(target.id)}
             onConnect={connectServer}
             motionProps={rowMotion(index)}
           />
@@ -147,19 +137,17 @@ export default function McpServersTab({
     <div className="space-y-3">
       <div className="flex items-center gap-3">
         <p className="min-w-0 flex-1 text-[13px] text-muted-foreground">
-          {view === "json"
-            ? "Your servers as mcp.json, the file every MCP client reads."
-            : "Your servers. Their tools start off on every agent."}
+          Your servers. Their tools start off on every agent.
         </p>
-        <div className="w-40 shrink-0">
-          <Segmented
-            value={view}
-            options={VIEW_OPTIONS}
-            onChange={setView}
-            ariaLabel="Show MCP servers as"
-            size="sm"
-          />
-        </div>
+        <button
+          type="button"
+          onClick={() => setJsonOpen(true)}
+          aria-haspopup="dialog"
+          className={cn(TOOLBAR_PILL, TOUCH_HIT_SM, "shrink-0 gap-2 pl-2.5 [&_svg]:text-primary")}
+        >
+          <Braces aria-hidden />
+          <span className="font-mono">mcp.json</span>
+        </button>
       </div>
 
       {oauth.pending && !oauth.stepUpPending ? (
@@ -171,21 +159,23 @@ export default function McpServersTab({
 
       {body}
 
-      <McpServerDetails
-        server={detail}
-        open={detailOpen}
+      <McpModal
+        open={jsonOpen}
+        onOpenChange={setJsonOpen}
         compact={compact}
-        busy={detail ? mcp.isBusy(detail.id) : false}
-        connecting={detail ? isConnecting(detail) : false}
-        onOpenChange={setDetailOpen}
-        onSetEnabled={(target, enabled) => void mcp.setEnabled(target, enabled)}
-        onSetTrusted={(target, trusted) => void mcp.setTrusted(target, trusted)}
-        onAcceptChange={(target) => void mcp.acceptToolChange(target)}
-        onTest={mcp.test}
-        onEdit={(target) => setEditId(target.id)}
-        onRemove={(target) => setRemoveId(target.id)}
-        onConnect={connectServer}
-      />
+        wide
+        title="mcp.json"
+        description="Your servers in the file every MCP client reads: Claude Code, Cursor, VS Code…"
+      >
+        <div
+          className={cn(
+            "min-h-0 flex-1 overflow-y-auto",
+            compact ? "px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2" : "px-5 pb-5 pt-1",
+          )}
+        >
+          <McpJsonPanel userId={userId} secretsWindow={secretsWindow} />
+        </div>
+      </McpModal>
 
       <AddMcpServerDialog
         open={dialogOpen}
@@ -214,7 +204,7 @@ export default function McpServersTab({
           </>
         }
         onConfirm={async () => {
-          if (removing && (await mcp.remove(removing))) setDetailOpen(false);
+          if (removing) await mcp.remove(removing);
         }}
       />
     </div>

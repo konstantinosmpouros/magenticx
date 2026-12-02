@@ -8,7 +8,7 @@ Each user keeps their own list of remote MCP servers on the Plugins page (Plugin
 
 ```mermaid
 flowchart LR
-    UI["agentic_ui<br/>Plugins → MCP servers<br/>List · JSON, Tools tab"] -->|"session + CSRF<br/>fresh sign-in for secrets"| BR["dialogue_bridge<br/>registry, catalogue, mcp.json,<br/>OAuth client, secrets store, sweep"]
+    UI["agentic_ui<br/>Plugins → MCP servers<br/>rows + mcp.json, Tools tab"] -->|"session + CSRF<br/>fresh sign-in for secrets"| BR["dialogue_bridge<br/>registry, catalogue, mcp.json,<br/>OAuth client, secrets store, sweep"]
     BR --> PG[("chat_db<br/>user_mcp_servers, mcp_catalogue_entries,<br/>user_secrets, user_secret_usage")]
     BR -->|"GenerateDataEncryptionKey / Decrypt<br/>only from DenisEgress"| KMS["OCI KMS HSM<br/>DenisUserSecretsKey"]
     BR -->|"per leg: mcp_access in the<br/>/stream or /resume body (mTLS)"| AG["agents<br/>one MCP session per server"]
@@ -136,7 +136,7 @@ flowchart TD
 
 ## Phase 3 — The mcp.json View
 
-The MCP tab's **List · JSON** switch shows the user's servers as one file in the format every MCP client uses (Claude Code, Cursor, Claude Desktop, VS Code, Windsurf, Cline). It is a **view of the registry**, not a stored file: `GET …/config` renders it, `POST …/config/preview` reviews an edited copy and stores nothing, `PUT …/config` applies it in one transaction through the same rules as the form.
+The MCP tab's **mcp.json** button opens a dialog with the user's servers as one file in the format every MCP client uses (Claude Code, Cursor, Claude Desktop, VS Code, Windsurf, Cline). It is a **view of the registry**, not a stored file: `GET …/config` renders it, `POST …/config/preview` reviews an edited copy and stores nothing, `PUT …/config` applies it in one transaction through the same rules as the form.
 
 ```json
 {
@@ -223,7 +223,7 @@ sequenceDiagram
 | Stored | Tokens in `user_secrets` with their `issuer` and the access token's `expires_at` (no hint). The row's `oauth` JSONB keeps only non-secrets: issuer, token / revocation endpoints, registration method, client auth method, resource, `connected_at` (and the client id unless DCR issued it) |
 | Refresh | At run start and in the test when the access token has less than `MCP_OAUTH_REFRESH_LEEWAY_SECONDS` (300) left, and in the sweep at twice that. A refusal (`400`/`401`) marks the server "Reconnect needed" (health `auth_required`); a network failure changes nothing |
 | Revoke | RFC 7009, refresh token then access token, best effort, when a server is removed, its URL changes, or the account is deleted (`revoke_all_for_user`, before the secrets purge) |
-| UI states | `oauth.state` on the server: `connect_needed`, `connected`, `reconnect_needed`; a Connect pill on the row and in Details |
+| UI states | `oauth.state` on the server: `connect_needed`, `connected`, `reconnect_needed`; a Connect pill on the row |
 
 ---
 
@@ -305,7 +305,7 @@ flowchart TD
 | Agent specs | A declared `r-…` tool key is an error at save (a definition can be shared or imported, and must not point at someone's private server). Only built-in server ids are checked against the catalogue; another catalogue server's tools are checked when the agent runs |
 | Tool selection | As before: `(declared ∪ enabled) − disabled` over the live tools |
 
-**Approvals and trust.** A user-added server is **untrusted** until the user switches **Trusted** on in its Details. While untrusted, its tools' own hints are ignored — every tool is categorised destructive — and they **ask even in Autopilot** (`ApprovalPolicy.untrusted`, reason `untrusted_server`). On the agent's Tools tab (`user_server_tool_rows` in `engine/agents/tools.py`, built by the bridge from the snapshots of enabled servers) the rows read: off on every agent until switched on (`declared: false`, never declarable), Ask first on, and for an untrusted server `approvalLocked: true` with `approvalReason` "Asks: server not trusted"; new row fields `serverId`, `serverKind`, `trusted`, `approvalReason`. A server with health `changed`, `blocked` or `auth_required` shows its rows unavailable with a reason ("This server's tools changed: review them in Plugins.", …). Trusted, a server's hints count as for catalogue servers.
+**Approvals and trust.** A user-added server is **untrusted** until the user switches **Trusted** on in its row's ⋯ menu. While untrusted, its tools' own hints are ignored — every tool is categorised destructive — and they **ask even in Autopilot** (`ApprovalPolicy.untrusted`, reason `untrusted_server`). On the agent's Tools tab (`user_server_tool_rows` in `engine/agents/tools.py`, built by the bridge from the snapshots of enabled servers) the rows read: off on every agent until switched on (`declared: false`, never declarable), Ask first on, and for an untrusted server `approvalLocked: true` with `approvalReason` "Asks: server not trusted"; new row fields `serverId`, `serverKind`, `trusted`, `approvalReason`. A server with health `changed`, `blocked` or `auth_required` shows its rows unavailable with a reason ("This server's tools changed: review them in Plugins.", …). Trusted, a server's hints count as for catalogue servers.
 
 ---
 
@@ -315,7 +315,7 @@ A server can change a tool's description or schema after the user approved it (O
 
 | Where | On a different hash |
 | --- | --- |
-| Bridge (test, sweep) — `record_probe` | The new list is held as **pending** in `tools_snapshot.pending` (with the added / removed / changed names), health becomes `changed` (`mcp_tools_changed`), and the server leaves every run until the user reviews it. Details shows the "Tools changed" banner: **Accept** (`PATCH {accept_tool_change: true}` approves the pending list, health `ok`) or keep it disabled. A new URL or a first connect takes the list as approved (`fresh`) |
+| Bridge (test, sweep) — `record_probe` | The new list is held as **pending** in `tools_snapshot.pending` (with the added / removed / changed names), health becomes `changed` (`mcp_tools_changed`), and the server leaves every run until the user reviews it. The "Tools changed" banner shows under the server's row: **Accept** (`PATCH {accept_tool_change: true}` approves the pending list, health `ok`) or keep it disabled. A new URL or a first connect takes the list as approved (`fresh`) |
 | `agents` (run start) | That server's tools are dropped **for this run** only (`mcp_tools_changed`, server id only); the review happens in the bridge |
 
 A failed test changes health and the error code only, never the snapshot (health `unreachable`, or `blocked` / `auth_required` by code); a server with a pending change keeps `changed`.
@@ -394,7 +394,7 @@ Async sub-agent tasks (plan 41) and workflow runs (plan 38) outlive the request 
 | Agents: approvals | [magenticx/agents/harness/tools/approval_policy.py](../../magenticx/agents/harness/tools/approval_policy.py) | `ApprovalPolicy.untrusted`, `untrusted_server` |
 | Agents: egress client | [magenticx/agents/core/security/mcp_egress.py](../../magenticx/agents/core/security/mcp_egress.py) | `mcp_http_client`, `check_mcp_url` |
 | Egress proxy | [magenticx/mcp_gateway/Dockerfile](../../magenticx/mcp_gateway/Dockerfile), [smokescreen.yaml](../../magenticx/mcp_gateway/smokescreen.yaml) | pinned commit, deny ranges, timeouts |
-| UI: MCP tab | [magenticx/agentic_ui/src/features/plugins/components/McpServersTab.tsx](../../magenticx/agentic_ui/src/features/plugins/components/McpServersTab.tsx), [mcp_parts/](../../magenticx/agentic_ui/src/features/plugins/components/mcp_parts/) | `AddMcpServerDialog`, `McpServerForm`, `McpTestResult`, `McpSecretField`, `McpHealthChip`, `McpConnectButton`, `McpToolChangeBanner`, `McpServerDetails`, `McpJsonView`, `McpJsonEditor`, `McpJsonReview` |
+| UI: MCP tab | [magenticx/agentic_ui/src/features/plugins/components/McpServersTab.tsx](../../magenticx/agentic_ui/src/features/plugins/components/McpServersTab.tsx), [mcp_parts/](../../magenticx/agentic_ui/src/features/plugins/components/mcp_parts/) | `AddMcpServerDialog`, `McpServerForm`, `McpTestResult`, `McpSecretField`, `McpHealthChip`, `McpConnectButton`, `McpToolChangeBanner`, `McpServerRow` (the ⋯ menu), `McpJsonView`, `McpJsonEditor`, `McpJsonReview` |
 | UI: hooks | [magenticx/agentic_ui/src/features/plugins/hooks/](../../magenticx/agentic_ui/src/features/plugins/hooks/) | `useMcpServers`, `useMcpServerForm`, `useMcpOAuthConnect`, `useMcpConfigJson`, `useMcpCatalogueAdd` |
 | UI: popup end pages | [magenticx/agentic_ui/public/mcp-oauth-done.js](../../magenticx/agentic_ui/public/mcp-oauth-done.js) | `magenticx:mcp-oauth` message, opener + BroadcastChannel |
 | UI: API client | [magenticx/agentic_ui/src/shared/lib/api/plugins.ts](../../magenticx/agentic_ui/src/shared/lib/api/plugins.ts) | the MCP calls, `startMcpOAuth` |

@@ -153,9 +153,6 @@ export type McpConfigPreview = {
   needsStepUp: boolean;
 };
 
-/** The MCP tab's two views of the same servers, remembered per browser. */
-export type McpListView = "list" | "json";
-
 /** What a saved key field does on Save: keep the saved value, replace it, or clear it. */
 export type McpSecretAction = "keep" | "replace" | "clear";
 

@@ -11,7 +11,7 @@ export const TOUCH_HIT = "relative after:absolute after:-inset-1 after:content-[
 /** The same for a 32px control: 6px of slop each way makes 44px. */
 export const TOUCH_HIT_SM = "relative after:absolute after:-inset-1.5 after:content-['']";
 
-/** A small outlined toolbar pill (Copy, Download, Edit JSON) as a plain button's classes. */
+/** A small outlined pill (the MCP tab's mcp.json button) as a plain button's classes. */
 export const TOOLBAR_PILL =
   "inline-flex h-8 items-center gap-1.5 rounded-full border border-border/70 bg-background px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-3.5";
 

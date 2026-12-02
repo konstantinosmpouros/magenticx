@@ -343,9 +343,8 @@ describe("editing a server", () => {
   it("describes the saved key, never shows it, and can replace or clear it", async () => {
     api.updateMcpServer.mockResolvedValue(myTools({ secret: null, authType: "none" }));
     renderTab(mcpList({ secretsWindow: true }), <Harness startOpen={false} />);
-    fireEvent.click(await screen.findByRole("button", { name: "My tools details" }));
-    const sheet = await screen.findByRole("dialog", { name: "My tools" });
-    fireEvent.click(within(sheet).getByRole("button", { name: "Edit" }));
+    fireEvent.keyDown(await screen.findByRole("button", { name: "More for My tools" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Edit" }));
     const dialog = await screen.findByRole("dialog", { name: "Edit My tools" });
     expect(within(dialog).getByText("Saved")).toBeTruthy();
     // Described, not shown: no field holds the saved value.
@@ -365,8 +364,8 @@ describe("editing a server", () => {
   it("signs in first when a key change needs it and the window is closed", async () => {
     api.updateMcpServer.mockResolvedValue(myTools());
     renderTab(mcpList({ secretsWindow: false }), <Harness startOpen={false} />);
-    fireEvent.click(await screen.findByRole("button", { name: "My tools details" }));
-    fireEvent.click(within(await screen.findByRole("dialog", { name: "My tools" })).getByRole("button", { name: "Edit" }));
+    fireEvent.keyDown(await screen.findByRole("button", { name: "More for My tools" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Edit" }));
     const dialog = await screen.findByRole("dialog", { name: "Edit My tools" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Replace" }));
     fireEvent.change(within(dialog).getByLabelText("Authorization token"), { target: { value: "new_tok" } });
