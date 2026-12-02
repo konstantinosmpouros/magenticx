@@ -833,7 +833,6 @@ class McpSettings(BaseSettings):
     oauth_http_timeout_seconds: float = Field(10.0, gt=0, le=60, validation_alias="MCP_OAUTH_HTTP_TIMEOUT_SECONDS")
     max_servers_per_user: int = Field(20, ge=1, le=100, validation_alias="MCP_MAX_SERVERS_PER_USER")
     max_tools_per_server: int = Field(100, ge=1, le=1000, validation_alias="MCP_MAX_TOOLS_PER_SERVER")
-    max_tools_per_user: int = Field(300, ge=1, le=3000, validation_alias="MCP_MAX_TOOLS_PER_USER")
     oauth_redirect_uri: str = Field("", validation_alias="MCP_OAUTH_REDIRECT_URI")
     oauth_client_name: str = Field("mAgenticX", min_length=1, max_length=80, validation_alias="MCP_OAUTH_CLIENT_NAME")
     oauth_clients: dict[str, dict[str, str]] = Field(

@@ -285,7 +285,6 @@ Per-user MCP servers (plan 46 Part D): the registry, test connection, OAuth and 
 | `MCP_OAUTH_HTTP_TIMEOUT_SECONDS` | `10.0` | One OAuth HTTP call: discovery, token, refresh, revoke (0 < x ≤ 60). |
 | `MCP_MAX_SERVERS_PER_USER` | `20` | Servers one user may have, built-in included (1–100). |
 | `MCP_MAX_TOOLS_PER_SERVER` | `100` | A test that lists more fails with `too_many_tools` (1–1000). |
-| `MCP_MAX_TOOLS_PER_USER` | `300` | Tools across one user's servers (1–3000). Declared but not read by any bridge code yet; the enforced ceiling is the agents' per-run cap of 300 (`MAX_TOOLS_PER_RUN`, a code constant). |
 | `MCP_OAUTH_REDIRECT_URI` | `""` | The OAuth callback. Empty: derived from `ENTRA_REDIRECT_URI` (same origin and API prefix, `…/api/v1/plugins/oauth/callback`), so neither compose sets it. |
 | `MCP_OAUTH_CLIENT_NAME` | `mAgenticX` | `client_name` of our client metadata document and DCR registrations (1–80 characters). |
 | `MCP_OAUTH_CLIENTS` / `MCP_OAUTH_CLIENTS_FILE` | `{}` | Pre-registered OAuth clients per catalogue entry, a JSON object `{"<catalogue_id>": {"client_id": "…", "client_secret": "…"}}` — for providers with neither CIMD nor DCR (Slack, Google; GitHub OAuth). File-backed like other secrets; not a JSON object → startup error. Empty today. |
