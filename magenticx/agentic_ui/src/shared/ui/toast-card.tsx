@@ -67,7 +67,12 @@ export function ToastCard({ id, variant, title, description, duration, action }:
   const showCountdown = !isLoading && Number.isFinite(duration);
 
   return (
-    <div className="relative flex w-full items-start gap-3 overflow-hidden rounded-xl border border-border bg-background p-4 pr-10 text-foreground shadow-lg">
+    // Sonner sizes only its own styled toasts; a custom one shrinks to its
+    // text and hangs from the left of the stack. Every card takes the stack's
+    // standard width (--width, set on the toaster) so it sits flush in the
+    // corner however short its text; max-w-full keeps it inside the narrower
+    // slot Sonner gives a phone.
+    <div className="relative flex w-[var(--width)] max-w-full items-start gap-3 overflow-hidden rounded-xl border border-border bg-background p-4 pr-10 text-foreground shadow-lg">
       <span className={cn("mt-0.5 grid size-9 shrink-0 place-items-center rounded-lg", chip)}>
         <Icon className={cn("size-[18px]", isLoading && "animate-spin")} aria-hidden />
       </span>
