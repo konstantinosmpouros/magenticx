@@ -1,17 +1,19 @@
 """The source extractors (plan 42): real tool results in, ids and marked content out.
 
-Pinned against results recorded from the real tools on 2026-11-12
-(``fixtures/sources/``) — exactly the ``ToolMessage.content`` string
-langchain-mcp-adapters hands the agent:
+Pinned against results recorded from the real tools on 2026-11-12 and
+2026-12-02 (``fixtures/sources/``) — exactly the ``ToolMessage.content``
+string langchain-mcp-adapters hands the agent:
 
+* only a web search tool (``web_search=True``: its MCP server is flagged)
+  cites; any other tool's result, whatever links it holds, is untouched;
 * every page of a Tavily result becomes a ``Source`` whose id is the first 6
   hex of ``sha256(normalised URL)``, and the model sees ``[src:ID]`` beside it
-  (before ``Title:``);
+  (before ``Title:`` in the text answer, a ``"cite"`` key in the JSON one);
 * the URL normalisation of the contract (§3.8), and the 8-character id when
   two pages clash on 6 inside one result;
 * untrusted input is contained: a non-http(s) URL is dropped, titles and
   snippets lose control characters and are capped;
-* an unknown tool or unreadable content passes through untouched.
+* unreadable content passes through untouched.
 """
 from __future__ import annotations
 
@@ -34,6 +36,11 @@ def _sha6(normalised: str) -> str:
     return hashlib.sha256(normalised.encode()).hexdigest()[:6]
 
 
+def _web_search(sources, tool: str, content):
+    """Read ``content`` as a web search tool's result (Tavily's server is flagged)."""
+    return sources.extract_sources(tool, content, web_search=True)
+
+
 @pytest.fixture
 def sources(agents_service):
     return importlib.import_module("harness.sources")
@@ -48,7 +55,7 @@ def extractors(agents_service):
 def test_a_tavily_search_result_names_every_page_and_marks_its_title(sources):
     content = _fixture("tavily-search")
 
-    found, rewritten = sources.extract_sources("tavily-search", content)
+    found, rewritten = _web_search(sources, "tavily-search", content)
 
     assert [s.url for s in found] == [
         "https://en.wikipedia.org/wiki/Greek_government-debt_crisis",
@@ -71,7 +78,7 @@ def test_a_tavily_search_result_names_every_page_and_marks_its_title(sources):
 
 
 def test_a_tavily_extract_result_without_a_summary_has_an_empty_snippet(sources):
-    found, rewritten = sources.extract_sources("tavily-extract", _fixture("tavily-extract"))
+    found, rewritten = _web_search(sources, "tavily-extract", _fixture("tavily-extract"))
 
     [page] = found
     assert page.url == "https://en.wikipedia.org/wiki/Greek_government-debt_crisis" and page.tool == "tavily-extract"
@@ -79,9 +86,28 @@ def test_a_tavily_extract_result_without_a_summary_has_an_empty_snippet(sources)
     assert rewritten.startswith(f"Detailed Results:\n\n[src:{page.id}] Title: Greek government-debt crisis")
 
 
+def test_a_tavily_json_result_marks_every_page_and_never_its_request_id(sources):
+    # The Tavily MCP server answers JSON now (recorded shape, 2026-12-02): left
+    # uncited, the model cited the result's `request_id` as `[src:<uuid>]`.
+    content = _fixture("tavily-extract-json")
+
+    found, rewritten = _web_search(sources, "tavily-extract", content)
+
+    assert [s.url for s in found] == [
+        "https://github.com/octocat/hello-world/issues?q=is%3Aissue",
+        "https://docs.github.com/en/issues/tracking-your-work-with-issues/about-issues",
+    ]
+    assert found[0].title == "Issues · octocat/hello-world"
+    assert found[1].snippet.startswith("Use GitHub Issues")
+    pages = json.loads(rewritten)["results"]
+    assert [page["cite"] for page in pages] == [f"[src:{s.id}]" for s in found]
+    assert json.loads(rewritten)["request_id"] == "900f595c-4da0-4d29-b47c-b41766423797"
+    assert all(len(s.id) in (6, 8) for s in found)
+
+
 def test_tavily_crawl_reads_the_same_blocks(sources):
     block = "Title: Docs\nURL: https://docs.example.com/a/\nContent: undefined\nRaw Content: # Docs\n"
-    [page], rewritten = sources.extract_sources("tavily-crawl", block)
+    [page], rewritten = _web_search(sources, "tavily-crawl", block)
     assert page.id == _sha6("https://docs.example.com/a") and rewritten.startswith(f"[src:{page.id}] Title: Docs")
 
 
@@ -90,25 +116,26 @@ def test_a_title_line_inside_a_page_is_not_taken_for_a_block(sources):
         "Title: Real\nURL: https://a.example/x\nContent: text\nRaw Content: notes\n"
         "Title: not a result, just page text\nmore page text\n"
     )
-    found, rewritten = sources.extract_sources("tavily-extract", content)
+    found, rewritten = _web_search(sources, "tavily-extract", content)
     assert [s.url for s in found] == ["https://a.example/x"]
     assert rewritten.count("[src:") == 1
 
 
 def test_crlf_line_endings_are_kept(sources):
     content = "Title: A\r\nURL: https://a.example/\r\nContent: one\r\n"
-    [page], rewritten = sources.extract_sources("tavily-search", content)
+    [page], rewritten = _web_search(sources, "tavily-search", content)
     assert rewritten == f"[src:{page.id}] {content}" and page.snippet == "one"
 
 
 # ---------------------------------------------------------- pass-through cases
-@pytest.mark.parametrize("tool, content", [
-    ("read_file", "Title: X\nURL: https://a.example/\n"),       # no extractor
-    ("tavily-search", "No results found."),                      # nothing to cite
-    ("tavily-search", None),                                     # not content
+@pytest.mark.parametrize("tool, content, web_search", [
+    ("read_file", "Title: X\nURL: https://a.example/\n", False),  # not a web search tool
+    ("tavily-search", "No results found.", True),                 # nothing to cite
+    ("tavily-search", None, True),                                # not content
+    (None, "Title: X\nURL: https://a.example/\n", True),          # no tool name
 ])
-def test_no_sources_means_the_content_is_untouched(sources, tool, content):
-    assert sources.extract_sources(tool, content) == ([], content)
+def test_no_sources_means_the_content_is_untouched(sources, tool, content, web_search):
+    assert sources.extract_sources(tool, content, web_search=web_search) == ([], content)
 
 
 def test_a_bad_url_is_dropped_and_its_title_left_unmarked(sources):
@@ -118,7 +145,7 @@ def test_a_bad_url_is_dropped_and_its_title_left_unmarked(sources):
         "Title: Data\nURL: data:text/html,<script>x</script>\nContent: c\n\n"
         "Title: Creds\nURL: https://bank.example@evil.example/\nContent: d\n"
     )
-    found, rewritten = sources.extract_sources("tavily-search", content)
+    found, rewritten = _web_search(sources, "tavily-search", content)
     assert [s.title for s in found] == ["Fine"]
     assert "] Title: Script" not in rewritten and "] Title: Data" not in rewritten
     assert "] Title: Creds" not in rewritten
@@ -130,7 +157,7 @@ def test_content_blocks_are_read_text_by_text(sources):
         {"type": "image", "url": "https://img.example/x.png"},
         {"type": "text", "text": "Title: A again\nURL: https://www.a.example\nContent: same page\n"},
     ]
-    found, rewritten = sources.extract_sources("tavily-search", blocks)
+    found, rewritten = _web_search(sources, "tavily-search", blocks)
     assert len(found) == 1  # the same page in two blocks is one source
     assert rewritten[1] == blocks[1]
     assert rewritten[0]["text"].startswith(f"[src:{found[0].id}] Title: A")
@@ -152,8 +179,8 @@ def test_urls_normalise_as_the_contract_says(sources, url, normalised):
 
 
 def test_the_same_page_gets_the_same_id_whatever_its_tracking(sources):
-    a, _ = sources.extract_sources("tavily-search", "Title: A\nURL: https://www.example.com/a/?utm_campaign=z\n")
-    b, _ = sources.extract_sources("tavily-search", "Title: A\nURL: https://example.com/a#top\n")
+    a, _ = _web_search(sources, "tavily-search", "Title: A\nURL: https://www.example.com/a/?utm_campaign=z\n")
+    b, _ = _web_search(sources, "tavily-search", "Title: A\nURL: https://example.com/a#top\n")
     assert a[0].id == b[0].id
     # The link the user opens keeps the page but loses the tracking.
     assert a[0].url == "https://www.example.com/a/"
@@ -188,7 +215,7 @@ def test_a_clash_on_six_characters_extends_both_ids_to_eight(sources):
 
 def test_a_result_contributes_at_most_fifty_sources(sources, extractors):
     content = "".join(f"Title: P{i}\nURL: https://e.example/{i}\nContent: x\n\n" for i in range(60))
-    found, rewritten = sources.extract_sources("tavily-crawl", content)
+    found, rewritten = _web_search(sources, "tavily-crawl", content)
     assert len(found) == extractors.MAX_SOURCES_PER_RESULT == 50
     assert rewritten.count("[src:") == 50
 
@@ -219,24 +246,39 @@ def test_an_id_outside_the_contract_is_refused(sources, bad_id):
         sources.Source(id=bad_id, url="https://a.example/")
 
 
-def test_only_the_registered_tools_have_extractors(sources):
-    assert set(sources.EXTRACTORS) == {"tavily-search", "tavily-extract", "tavily-crawl"}
-    assert sources.has_extractor("tavily-search") and not sources.has_extractor("tavily-map")
-    assert not sources.has_extractor(None)
-    # Any MCP tool may cite: it is read generically.
-    assert sources.has_extractor("brave_web_search", mcp=True)
+# ------------------------------------------------------ which tools cite at all
+def test_only_a_web_search_tool_may_cite(sources):
+    # The flag decides, not the name: a flagged tool of any server may cite...
+    assert sources.has_extractor("tavily-search", web_search=True)
+    assert sources.has_extractor("brave__web_search", web_search=True)
+    # ...and an unflagged one never does, Tavily's name included.
+    assert not sources.has_extractor("tavily-search")
+    assert not sources.has_extractor("github__search_repositories")
+    assert not sources.has_extractor(None, web_search=True)
+    # The generic reader reads every web search server today; the registry is
+    # the hook for one whose answer it misses.
+    assert dict(sources.EXTRACTORS) == {}
 
 
-# --------------------------------------------------------------------- generic
-def test_a_new_mcp_server_s_json_results_are_cited_without_code(sources):
+def test_a_registered_extractor_applies_to_a_web_search_tool_only(sources, extractors, monkeypatch):
+    def own(content):
+        return [sources.Source(id="abc123", url="https://own.example/", tool="odd_search")], "marked"
+
+    monkeypatch.setattr(extractors, "EXTRACTORS", {"odd_search": own})
+    assert _web_search(sources, "odd_search", "anything")[1] == "marked"
+    assert sources.extract_sources("odd_search", "anything") == ([], "anything")
+
+
+# ------------------------------------------------- every shape a search server answers
+def test_a_flagged_server_s_json_results_are_cited_without_code(sources):
     content = json.dumps({"web": {"results": [
         {"link": "https://ecb.europa.eu/pub/a", "name": "ECB report", "summary": "Imbalances grew."},
         {"note": "no link here"},
         {"url": "javascript:alert(1)", "title": "bad"},
     ]}})
-    found, rewritten = sources.extract_sources("brave_web_search", content, mcp=True)
+    found, rewritten = _web_search(sources, "brave__web_search", content)
     assert [(s.url, s.title, s.snippet, s.tool) for s in found] == [
-        ("https://ecb.europa.eu/pub/a", "ECB report", "Imbalances grew.", "brave_web_search"),
+        ("https://ecb.europa.eu/pub/a", "ECB report", "Imbalances grew.", "brave__web_search"),
     ]
     first = json.loads(rewritten)["web"]["results"][0]
     assert list(first)[0] == "cite" and first["cite"] == f"[src:{found[0].id}]"
@@ -244,16 +286,29 @@ def test_a_new_mcp_server_s_json_results_are_cited_without_code(sources):
 
 def test_title_url_blocks_and_markdown_links_are_read_too(sources):
     blocks = "Title: Page A\nURL: https://a.example/x\nContent: about A\n"
-    found, rewritten = sources.extract_sources("some_search", blocks, mcp=True)
+    found, rewritten = _web_search(sources, "some_search", blocks)
     assert [s.url for s in found] == ["https://a.example/x"] and rewritten.startswith(f"[src:{found[0].id}] Title:")
 
     links = "See [The IMF note](https://www.imf.org/en/x) and [b](ftp://no)."
-    found, rewritten = sources.extract_sources("other_search", links, mcp=True)
+    found, rewritten = _web_search(sources, "tavily-crawl", links)
     assert [(s.title, s.url) for s in found] == [("The IMF note", "https://www.imf.org/en/x")]
     assert f"(https://www.imf.org/en/x) [src:{found[0].id}]" in rewritten
 
 
-def test_a_non_mcp_tool_or_a_result_without_pages_is_left_alone(sources):
-    content = "[x](https://a.example/)"
-    assert sources.extract_sources("read_file", content) == ([], content)
-    assert sources.extract_sources("an_mcp_tool", "just text", mcp=True) == ([], "just text")
+def test_a_web_search_result_without_pages_is_left_alone(sources):
+    assert _web_search(sources, "tavily-search", "just text") == ([], "just text")
+
+
+# ------------------------------------------------------- nothing else ever cites
+@pytest.mark.parametrize("tool", ["github__search_repositories", "notion-search", "list_issues", "read_file",
+                                  "tavily-search"])
+def test_a_tool_that_is_not_a_web_search_tool_is_never_cited(sources, tool):
+    # The user's own data (repos, pages, tickets) holds links too: still no sources.
+    content = json.dumps({"items": [
+        {"html_url": "https://github.com/octocat/hello-world", "url": "https://api.github.com/repos/x", "title": "x"},
+    ]})
+    assert sources.extract_sources(tool, content) == ([], content)
+    blocks = "Title: Page A\nURL: https://a.example/x\nContent: about A\n"
+    assert sources.extract_sources(tool, blocks) == ([], blocks)
+    links = "[x](https://a.example/)"
+    assert sources.extract_sources(tool, links) == ([], links)

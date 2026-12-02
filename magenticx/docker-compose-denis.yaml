@@ -108,11 +108,8 @@ services:
       # the mcp_gateway egress proxy below (public internet only) and nothing
       # else. Off switch: `- MCP_GATEWAY_URL=` and release (no MCP connection at
       # all). With the proxy down, runs carry on with the agents' own tools.
-      # Tavily is its official remote server with the platform key (Swarm
-      # secret, sent as a bearer header, never in the URL).
+      # The servers are the user's own remote ones; the platform holds no MCP key.
       - MCP_GATEWAY_URL=http://mcp_gateway:4750
-      - TAVILY_MCP_URL=https://mcp.tavily.com/mcp/
-      - TAVILY_API_KEY_FILE=/run/secrets/tavily_api_key
       # Sandboxed `execute` (plan 11): the ../../sandbox sibling project, plain
       # Compose on the `sandbox` overlay, mTLS with the same internal CA. Every
       # call still needs the user's approval. Kill switch: set this to false and
@@ -172,7 +169,6 @@ services:
       - langfuse_public_key
       - langfuse_secret_key
       - agents_oci_key
-      - tavily_api_key
     depends_on:
       - rag_service
       - chat_postgres
@@ -613,11 +609,6 @@ secrets:
   langfuse_secret_key:
     external: true
     name: langfuse_secret_key
-  # The platform's Tavily API key (agents only; plan 46). Create it in
-  # Portainer BEFORE the release that adds it, or the stack deploy fails.
-  tavily_api_key:
-    external: true
-    name: magenticx_tavily_api_key
 
 
 

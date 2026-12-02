@@ -4,7 +4,7 @@ The `agents` service is the inference and orchestration layer for the project. I
 
 - discovers all registered agent templates at startup
 - streams agent execution as AG-UI compatible Server-Sent Events (SSE)
-- opens one MCP session per server the run may use (its MCP access bundle: the built-in Tavily server, and the user's own servers), every one through the `mcp_gateway` egress proxy (`MCP_GATEWAY_URL`; empty in the code = MCP off, set by both composes)
+- opens one MCP session per server the run may use (its MCP access bundle from the bridge — the servers the user added to their registry, catalogue picks or custom ones; there are no built-in servers), every one through the `mcp_gateway` egress proxy (`MCP_GATEWAY_URL`; empty in the code = MCP off, set by both composes)
 - delegates retrieval and SQL execution to the RAG service
 - provides utility endpoints for speech-to-text and conversation title generation
 
@@ -30,7 +30,7 @@ flowchart LR
     BFF --> AGENTS[agents service]
     AGENTS --> OPENAI[OpenAI models]
     AGENTS -.->|optional, per run| GW[mcp_gateway egress proxy]
-    GW --> MCP[remote MCP servers: Tavily, the user's own]
+    GW --> MCP[remote MCP servers: the user's own]
     AGENTS --> RAG[RAG Service]
     RAG --> VECTOR[Vector DB / Chroma]
 ```
@@ -48,11 +48,10 @@ flowchart LR
 - Only classes that inherit from `LangGraphAgent` or `DeepAgent` and declare a non-empty `name` are registered.
 - `DISABLED_AGENT_SLUGS` removes matching agents from the registry at startup.
 
-### Tool catalog exposure
+### No MCP catalogue
 
-- `GET /tools` returns the built-in MCP servers' tools (Tavily) as a UI-friendly catalog; a user's own servers are never in it.
-- Manifests are cached in-process when `MCP_MANIFEST_CACHE_ENABLED=true`; a failed fetch is remembered for 30 s so later fetches fail fast.
-- MCP off → `GET /tools` returns `[]` with 200 and opens nothing; MCP on with the built-in servers down → 502.
+- This service keeps no MCP catalogue and serves none: every MCP server is one a user added to their own registry in the bridge, so its tools exist only inside the run whose access bundle names it.
+- Before a run, MCP tools are known only as the references an agent or workflow declares: the Agents tab lists an agent's declared MCP tools, spec validation refuses only a user's own `r-…` server, and a workflow's MCP step is resolved when it runs.
 
 ### Adjacent utility APIs
 
@@ -164,8 +163,8 @@ sequenceDiagram
   "config": {
     "tools": [
       {
-        "server_id": "tavily",
-        "tool_name": "tavily-search"
+        "server_id": "github",
+        "tool_name": "search_issues"
       }
     ],
     "context": {
@@ -198,7 +197,6 @@ System messages supplied by clients are stripped during normalization because ea
 | Endpoint | Method | Purpose |
 | --- | --- | --- |
 | `/agents` | `GET` | Returns registered agent manifests |
-| `/tools` | `GET` | Returns cached or live MCP tool manifests |
 | `/agents/{agent_slug}/stream` | `POST` | Streams AG-UI SSE for a selected agent |
 | `/dictate/transcribe` | `POST` | Transcribes uploaded audio with OpenAI STT |
 | `/titles/generate` | `POST` | Generates multiple short conversation title candidates |
@@ -388,32 +386,26 @@ Implementation notes:
 
 ```mermaid
 flowchart LR
-    A[GET /tools or a run] --> Z{MCP_GATEWAY_URL set?}
-    Z -->|no| X[no MCP tools: empty catalog, run uses own tools]
-    Z -->|yes| B[open_mcp_sessions: the run's bundle, or the built-in servers]
+    A[a run] --> Z{MCP_GATEWAY_URL set?}
+    Z -->|no| X[no MCP tools: run uses own tools]
+    Z -->|yes| B[open_mcp_sessions: the run's bundle, none without one]
     B --> C[one session per server, through mcp_gateway, its own headers]
     C --> D[list tools: caps, hygiene, tools_hash check]
     D --> E[model-facing names + server/tool keys in tool.metadata]
-    E --> F[catalogue cache: built-in tools only]
     E --> G[attach allowed tools to the agent instance]
 ```
 
 ### 9.2 Important implementation details
 
 - Tool identity is `server_id/tool_name`, stamped on each run's tool in `tool.metadata` (`utils.mcp_sessions`).
-- Built-in servers (`utils.mcp_builtins`): Tavily's remote server (`TAVILY_MCP_URL`, the platform key as a bearer header). Its served names (`tavily_search`) are mapped to the stable ones (`tavily-search`) so prefs, agent definitions and the citation extractors keep working.
+- There are no built-in servers and no platform MCP keys: every server, URL and header comes from the run's bundle (a user who wants Tavily adds it with their own key).
 - A user's remote server's tools are named `<prefix>__<tool>` (64 characters at most); a catalogue tool keeps its name unless it collides.
 - Tool names must match `^[A-Za-z0-9_-]{1,64}$`; descriptions are cleaned and capped at 1,024 characters; schemas over 32 KB or depth 8 are dropped; at most 100 tools per server and 300 per run (`utils.mcp_hygiene`).
 - An untrusted server's hints are ignored (its tools are destructive and ask even in Autopilot); a live tool list whose hash differs from the approved one drops that server for the run (`mcp_tools_changed`).
-- `GET /tools` returns `ToolManifest` objects with:
-  - `server_id`
-  - `tool_name`
-  - `description`
-  - `parameter_count`
-- Runs open their own sessions; the catalogue cache (built-in tools only) is for the Agents page, spec validation and the workflow catalogue.
+- Runs open their own sessions; nothing about a user's MCP tools is kept process-wide.
 - Connecting, the MCP handshake and the tool listing share one deadline per server, `MCP_CONNECT_TIMEOUT_SECONDS`. A server that misses it or refuses logs `mcp_session_unavailable` and the run continues without its tools.
-- Background tasks and workflow runs fetch their owner's bundle from the bridge (`POST /v1/internal/credentials`, mTLS + the internal header); a refusal means built-in servers only.
-- With MCP off, the Agents tab lists an agent's declared MCP tools as unavailable ("MCP is not enabled on this deployment") and offers no MCP tools to add.
+- Background tasks and workflow runs fetch their owner's bundle from the bridge (`POST /v1/internal/credentials`, mTLS + the internal header); a refusal means no MCP tools.
+- With MCP off, the Agents tab lists an agent's declared MCP tools as unavailable ("MCP is not enabled on this deployment").
 
 ## 10. Observability and Request Context
 
@@ -468,12 +460,9 @@ Configuration is loaded from environment variables in `core/settings.py` (pydant
 | `OPENAI_API_KEY` | none | Required for title generation, dictation, and most workflows |
 | `ANTHROPIC_API_KEY` | none | Optional alternate model provider support |
 | `RAG_BASE_URL` | `http://rag_service:8001` | Base URL for retrieval and SQL endpoints |
-| `MCP_GATEWAY_URL` | empty (MCP off) | The `mcp_gateway` egress proxy every MCP session goes through, `http://mcp_gateway:4750`. Empty = MCP off: no MCP connection at all, runs use the agent's own tools, `/tools` returns `[]` |
+| `MCP_GATEWAY_URL` | empty (MCP off) | The `mcp_gateway` egress proxy every MCP session goes through, `http://mcp_gateway:4750`. Empty = MCP off: no MCP connection at all, runs use the agent's own tools |
 | `MCP_CONNECT_TIMEOUT_SECONDS` | `10` | Deadline (0 < x ≤ 120) per server for connect + handshake + tool listing; past it the run continues without that server's tools |
 | `MCP_READ_TIMEOUT_SECONDS` | `300` | How long one MCP response (a tool call, an SSE event) may take |
-| `TAVILY_MCP_URL` | empty | Tavily's remote MCP server, `https://mcp.tavily.com/mcp/` in both composes |
-| `TAVILY_API_KEY` / `TAVILY_API_KEY_FILE` | empty | The platform's Tavily key (Swarm secret `magenticx_tavily_api_key` on Dennis); sent as a bearer header. Without it, no Tavily tools |
-| `MCP_MANIFEST_CACHE_ENABLED` | `true` | Enables in-process caching for `/tools` |
 | `DISABLED_AGENT_SLUGS` | empty | Comma-separated slugs to exclude from registry |
 
 ### 11.2 Utility model settings
@@ -527,10 +516,9 @@ magenticx/agents/
 │           └── normalizer.py       Runtime chunk to SSE normalization
 ├── utils/
 │   ├── agents.py                   Registry discovery
-│   ├── mcp_tools.py                MCP tool keys + the built-in servers' catalogue cache
+│   ├── mcp_tools.py                MCP tool keys (build_tool_cache_key, get_tool_cache_key)
 │   ├── mcp_sessions.py             open_mcp_sessions: one session per server, naming, rug-pull check
 │   ├── mcp_hygiene.py              tool-list rules: names, descriptions, schemas, caps, tools_hash
-│   ├── mcp_builtins.py             the built-in servers (Tavily) and their stable tool names
 │   ├── mcp_access.py               the run's MCP access bundle: from the request or the bridge
 │   ├── prompts.py                  Chat payload normalization
 │   └── title.py                    Title generation chain
@@ -569,8 +557,8 @@ Recommended companion services during development:
 Without them:
 
 - retrieval-heavy agents will fail when they try to call the RAG API
-- with `MCP_GATEWAY_URL` unset, MCP is simply off: `/tools` returns `[]` and runs use the agent's own tools
-- with `MCP_GATEWAY_URL` set but the proxy down, `/tools` returns 502 and each run waits up to `MCP_CONNECT_TIMEOUT_SECONDS`, then continues without MCP tools
+- with `MCP_GATEWAY_URL` unset, MCP is simply off: runs use the agent's own tools
+- with `MCP_GATEWAY_URL` set but the proxy down, each run waits up to `MCP_CONNECT_TIMEOUT_SECONDS`, then continues without MCP tools
 
 ## 14. Docker and Compose
 
@@ -595,7 +583,6 @@ From `magenticx/docker-compose.yaml`:
   - `OPENAI_API_KEY`
   - `RAG_BASE_URL=http://rag_service:8001`
   - `MCP_GATEWAY_URL=http://mcp_gateway:4750` — the egress proxy, a service in the same compose
-  - `TAVILY_MCP_URL=https://mcp.tavily.com/mcp/` and `TAVILY_API_KEY` from `magenticx/.env`
   - `SANDBOX_RUNNER_URL=${SANDBOX_RUNNER_URL:-}` — empty (no `execute`) by default; set `http://sandbox_runner:8090` when the runner runs
   - `DISABLED_AGENT_SLUGS`
 
@@ -609,7 +596,7 @@ These are implementation facts worth knowing before extending the service:
 
 - There is a lightweight unauthenticated `/health` endpoint (returns `{"status": "ok"}`); it is excluded from the request access log and exists only for the container healthcheck.
 - Agent registry discovery happens at import time, not lazily per request.
-- `/tools` caches manifests, but live tool instances are still loaded for each stream request.
+- MCP tools are loaded for each run from its own sessions; nothing caches them.
 - MCP is optional: a missing proxy or an unreachable server costs a run that server's tools, never the run.
 - LangGraph and deep-agent checkpoints are in memory only.
 - The service itself does not persist conversations or user sessions.
@@ -641,7 +628,7 @@ These are implementation facts worth knowing before extending the service:
 
 ### To expose a new MCP tool to the UI
 
-1. A platform-run server: add it to `utils/mcp_builtins.py` (URL and key from settings; map its served names to stable ones if needed). Anything else is a server a user adds in Plugins, which reaches a run through its MCP access bundle.
+1. There are no platform-run servers: a server is one a user adds in Plugins (a catalogue pick or a custom server), which reaches a run through its MCP access bundle.
 2. Confirm its tools pass the rules in `utils/mcp_hygiene.py` (names, descriptions, schema size).
 
 ## 17. Quick File References

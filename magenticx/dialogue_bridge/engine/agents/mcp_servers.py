@@ -5,11 +5,13 @@ exist (``user_mcp_servers``), their settings, health and approved tool list,
 and — in ``user_secrets`` — their credentials. The agents service only ever
 sees one run's bundle (``engine.agents.mcp_access``).
 
+* **There are no built-in servers.** Every server is a remote one the user
+  added: a catalogue (vendor) pick or a custom URL. The platform runs none
+  and holds no MCP key of its own.
 * **The list** joins the user's rows with the catalogue
-  (``mcp_catalogue_entries``). A built-in server's tools come from the agents
-  service (``GET /mcp/servers``, which alone holds its key); every other
-  server's tools come from its stored snapshot. A secret's hint, dates and use
-  count are added only inside the fresh-sign-in window.
+  (``mcp_catalogue_entries``). Each server's tools come from its stored
+  snapshot. A secret's hint, dates and use count are added only inside the
+  fresh-sign-in window.
 * **Adding** a custom server takes the Claude API's MCP connector fields:
   ``name``, ``url``, an optional ``authorization_token`` and, under Advanced,
   one custom header. The URL passes the URL rules, the server is tested
@@ -20,13 +22,15 @@ sees one run's bundle (``engine.agents.mcp_access``).
   (``403 step_up_required`` otherwise): adding, replacing or clearing a key,
   and removing a server that holds one. Switching a server on or off, Trusted
   and accepting a tool change never need it.
+* **Web search** ("Searches the web") is the user's choice for a remote
+  server only: only web search servers' tool results get source citations.
+  A catalogue server shows its entry's flag, read-only.
 * **Removing** revokes OAuth tokens at the provider (best effort), deletes the
-  server's secrets and its per-agent tool choices (kept only for the built-in
-  server, so they return when it is added back).
-* **An agent's tool rows and a run's tool config** keep plan 39's rule for the
-  built-in server: an undeclared tool of a server the user has not added (or
-  switched off) is hidden, and its keys leave ``tool_config.enabled``; an
-  agent-declared server always loads (Q6).
+  server's secrets and its per-agent tool choices.
+* **An agent's tool rows and a run's tool config** keep plan 39's rule: an
+  undeclared tool of a server the user has not added (or switched off) is
+  hidden, and its keys leave ``tool_config.enabled``; a tool the agent
+  declares stays listed (Q6), marked with whether its server is added.
 """
 from __future__ import annotations
 
@@ -34,29 +38,23 @@ from typing import Any
 
 import httpx
 from fastapi import HTTPException, status
-from pydantic import ValidationError
 from sqlalchemy import delete, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.auth.session import AuthContext
 from core.database import McpCatalogueEntryTable, UserAgentToolPrefTable, UserMcpServerTable
-from core.error_handling import upstream_error_handler
-from core.logging import get_context, get_logger, hash_identifier
-from core.security.internal_trust import internal_service_headers
+from core.logging import get_logger, hash_identifier
 from core.security.mcp_egress import McpEgressUnavailable
-from core.security.tls import get_httpx_client_cert, get_httpx_verify
 from core.settings import settings
 from engine.account import user_secrets
 from engine.account.step_up import STEP_UP_REQUIRED, has_secrets_window
 from engine.agents import mcp_oauth
 from engine.agents import mcp_registry as registry
-from engine.agents.mcp_access import CredentialsMissing, server_headers
+from engine.agents.mcp_access import CredentialsMissing, server_headers, web_search_of
 from engine.agents.mcp_probe import ProbeResult, probe_server
 from engine.agents.mcp_url_guard import McpUrlError, check_url
-from engine.agents.service_urls import AGENTS_SERVICE_URL
 from schema.agents.mcp_servers import (
     McpAddBody,
-    McpCatalog,
     McpCatalogueEntryOut,
     McpOAuthOut,
     McpPatchBody,
@@ -70,15 +68,13 @@ from schema.agents.mcp_servers import (
 
 logger = get_logger(__name__)
 
-_OPERATION = "mcp_servers_fetch"
-
 
 # ---------------------------------------------------------------------------
-# Plan 39's filters (the built-in server's undeclared tools)
+# Plan 39's filters (undeclared tools of servers the user has not added)
 # ---------------------------------------------------------------------------
 def server_of(tool_key: str) -> str | None:
     """The MCP server a tool key belongs to: the part before ``/``, or None for a
-    builtin (a bare name)."""
+    native built-in tool (a bare name)."""
     server, sep, _ = tool_key.partition("/")
     return server if sep and server else None
 
@@ -91,7 +87,7 @@ async def installed_server_ids(db: AsyncSession, user_id: str) -> set[str]:
 def filter_tool_rows(rows: list[dict[str, Any]], installed: set[str]) -> list[dict[str, Any]]:
     """An agent's tool rows as this user sees them, each with ``serverInstalled``.
 
-    A builtin row (no server) is kept with ``None``. An MCP row of an enabled
+    A native built-in row (no server) is kept with ``None``. An MCP row of an enabled
     server is kept with ``True``. An MCP row of a server the user has not
     added (or switched off) is dropped unless the agent declares it (Q6), in
     which case it is kept with ``False``.
@@ -119,68 +115,6 @@ def filter_tool_config(tool_config: dict[str, Any], installed: set[str]) -> dict
         if (server := server_of(str(key))) is None or server in installed
     ]
     return {**tool_config, "enabled": enabled}
-
-
-# ---------------------------------------------------------------------------
-# The built-in servers' live tools (agents service)
-# ---------------------------------------------------------------------------
-async def fetch_catalog() -> McpCatalog:
-    """The built-in servers with their live tools, from the agents service, validated.
-
-    Unreachable is a 503, an upstream HTTP error or a malformed body a 502.
-    """
-    upstream_headers = internal_service_headers(get_context().get("request_id"))
-    url = f"{AGENTS_SERVICE_URL.rstrip('/')}/mcp/servers"
-    try:
-        async with httpx.AsyncClient(
-            timeout=settings.http.agents_timeout, verify=get_httpx_verify(), cert=get_httpx_client_cert()
-        ) as client:
-            resp = await upstream_error_handler.run_with_retries(
-                logger, lambda: client.get(url, headers=upstream_headers),
-                upstream_service="agents", operation=_OPERATION,
-            )
-            resp.raise_for_status()
-    except httpx.HTTPStatusError as exc:
-        upstream_error_handler.raise_http_error(
-            logger, exc, event="mcp_servers_fetch_failed",
-            message="Agents service returned an HTTP error while listing MCP servers",
-            public_detail="MCP servers could not be loaded. Please try again.",
-            upstream_service="agents", operation=_OPERATION,
-        )
-    except httpx.RequestError as exc:
-        upstream_error_handler.raise_request_error(
-            logger, exc, event="mcp_servers_unreachable",
-            message="Failed to reach agents service while listing MCP servers",
-            public_detail="MCP servers are temporarily unavailable. Please try again shortly.",
-            upstream_service="agents", operation=_OPERATION,
-        )
-    try:
-        return McpCatalog.model_validate(resp.json())
-    except (ValueError, ValidationError) as exc:
-        upstream_error_handler.raise_invalid_response(
-            logger, exc, event="mcp_servers_invalid_payload",
-            message="Agents service returned an unexpected payload for MCP servers",
-            public_detail="MCP servers returned an unexpected response.",
-            upstream_service="agents", operation=_OPERATION,
-        )
-
-
-async def builtin_tools() -> dict[str, list[McpToolOut]]:
-    """``server_id → tools`` of the built-in servers; empty when the agents service cannot say."""
-    try:
-        catalog = await fetch_catalog()
-    except HTTPException as exc:
-        if exc.status_code not in (status.HTTP_502_BAD_GATEWAY, status.HTTP_503_SERVICE_UNAVAILABLE):
-            raise
-        return {}
-    return {
-        server.id: [
-            McpToolOut(name=tool.name, description=tool.description,
-                       read_only=tool.category == "read", destructive=tool.category == "destructive")
-            for tool in server.tools
-        ]
-        for server in catalog.servers
-    }
 
 
 # ---------------------------------------------------------------------------
@@ -223,32 +157,28 @@ def server_view(
     metas: dict[str, user_secrets.UserSecretMeta],
     *,
     window: bool,
-    builtin: dict[str, list[McpToolOut]],
 ) -> McpServerOut:
     """One server as the Plugins page shows it (contract §4 ``McpServer``)."""
-    builtin_server = registry.is_builtin(row, entry)
-    if builtin_server:
-        tools = builtin.get(row.server_id, [])
-    else:
-        tools = [
-            McpToolOut(name=t["name"], description=t.get("description") or "",
-                       read_only=bool(t.get("read_only")), destructive=bool(t.get("destructive", True)))
-            for t in registry.approved_tools(row)
-        ]
+    tools = [
+        McpToolOut(name=t["name"], description=t.get("description") or "",
+                   read_only=bool(t.get("read_only")), destructive=bool(t.get("destructive", True)))
+        for t in registry.approved_tools(row)
+    ]
     pending = registry.pending_change(row)
     name = row.display_name or (entry.display_name if entry is not None else row.server_id)
     return McpServerOut(
         id=row.server_id,
-        kind="builtin" if builtin_server else row.kind,
+        kind=row.kind,
         catalogue_id=row.catalogue_id,
         name=name,
-        url=None if builtin_server else registry.server_url(row, entry),
-        transport=None if builtin_server else registry.snapshot_of(row)["transport"],
+        url=registry.server_url(row, entry),
+        transport=registry.snapshot_of(row)["transport"],
         auth_type=row.auth_type,
         auth_header=row.auth_header,
         enabled=bool(row.enabled),
-        trusted=True if builtin_server else bool(row.trusted),
-        health="ok" if builtin_server else row.health,
+        trusted=bool(row.trusted),
+        web_search=web_search_of(row, entry),
+        health=row.health,
         last_checked_at=registry.iso(row.last_checked_at),
         last_error_code=row.last_error_code,
         tools=tools,
@@ -266,8 +196,7 @@ async def _metas(db: AsyncSession, user_id: str, server_id: str | None = None) -
 async def _view_one(db: AsyncSession, user_id: str, row: UserMcpServerTable, *, window: bool) -> McpServerOut:
     entries = await registry.catalogue(db)
     entry = entries.get(row.catalogue_id or "")
-    builtin = await builtin_tools() if registry.is_builtin(row, entry) else {}
-    return server_view(row, entry, await _metas(db, user_id, row.server_id), window=window, builtin=builtin)
+    return server_view(row, entry, await _metas(db, user_id, row.server_id), window=window)
 
 
 async def list_mcp_servers(db: AsyncSession, user_id: str, session_id: str) -> McpServersResponse:
@@ -276,17 +205,15 @@ async def list_mcp_servers(db: AsyncSession, user_id: str, session_id: str) -> M
     entries = await registry.catalogue(db)
     rows = await registry.user_rows(db, user_id)
     metas = await _metas(db, user_id)
-    needs_builtin = any(registry.is_builtin(r, entries.get(r.catalogue_id or "")) for r in rows)
-    builtin = await builtin_tools() if needs_builtin else {}
     added = {row.catalogue_id for row in rows if row.catalogue_id}
     return McpServersResponse(
-        servers=[server_view(r, entries.get(r.catalogue_id or ""), metas, window=window, builtin=builtin)
-                 for r in rows],
+        servers=[server_view(r, entries.get(r.catalogue_id or ""), metas, window=window) for r in rows],
         catalogue=[
             McpCatalogueEntryOut(
                 id=entry.id, kind=entry.kind, name=entry.display_name, description=entry.description or "",
                 logo=entry.logo, url=entry.url, auth_type=entry.auth_type,
-                tools_hint=[str(t) for t in (entry.tools_hint or [])][:20], added=entry.id in added,
+                tools_hint=[str(t) for t in (entry.tools_hint or [])][:20],
+                web_search=bool(entry.web_search), added=entry.id in added,
             )
             for entry in entries.values()
         ],
@@ -368,17 +295,16 @@ async def holds_secret(db: AsyncSession, user_id: str, server_id: str) -> bool:
     return bool(await user_secrets.list_meta(db, user_id=user_id, purpose_prefix=registry.secret_prefix(server_id)))
 
 
-async def delete_server(db: AsyncSession, user_id: str, row: UserMcpServerTable, *, builtin: bool) -> None:
+async def delete_server(db: AsyncSession, user_id: str, row: UserMcpServerTable) -> None:
     """Revoke, purge secrets and per-agent choices, delete the row (the caller commits)."""
     if row.auth_type == registry.AUTH_OAUTH:
         await mcp_oauth.revoke(db, user_id, row)
     await user_secrets.remove_prefix(db, user_id=user_id, purpose_prefix=registry.secret_prefix(row.server_id))
-    if not builtin:
-        prefix = f"{row.server_id}/"
-        await db.execute(delete(UserAgentToolPrefTable).where(
-            UserAgentToolPrefTable.user_id == user_id,
-            func.substr(UserAgentToolPrefTable.tool_key, 1, len(prefix)) == prefix,
-        ))
+    prefix = f"{row.server_id}/"
+    await db.execute(delete(UserAgentToolPrefTable).where(
+        UserAgentToolPrefTable.user_id == user_id,
+        func.substr(UserAgentToolPrefTable.tool_key, 1, len(prefix)) == prefix,
+    ))
     await db.delete(row)
 
 
@@ -399,8 +325,8 @@ async def _add_catalogue(db: AsyncSession, user_id: str, catalogue_id: str) -> U
     row = UserMcpServerTable(
         user_id=user_id, server_id=entry.id, kind=registry.KIND_CATALOGUE, catalogue_id=entry.id,
         display_name=entry.display_name, url=None, auth_type=entry.auth_type, auth_header=None,
-        enabled=True, trusted=False, health="ok" if entry.kind == registry.ENTRY_BUILTIN else "unknown",
-        installed_at=now, created_at=now, updated_at=now,
+        enabled=True, trusted=False, web_search=False,   # the entry's flag is authoritative
+        health="unknown", installed_at=now, created_at=now, updated_at=now,
     )
     db.add(row)
     return row
@@ -435,7 +361,8 @@ async def add_server(db: AsyncSession, user_id: str, ctx: AuthContext, body: Mcp
         auth_type=(registry.AUTH_TOKEN if token else registry.AUTH_HEADER if header
                    else registry.AUTH_OAUTH if oauth_needed else registry.AUTH_NONE),
         auth_header=header[0] if header else None,
-        enabled=True, trusted=False, health="unknown", installed_at=now, created_at=now, updated_at=now,
+        enabled=True, trusted=False, web_search=body.web_search,
+        health="unknown", installed_at=now, created_at=now, updated_at=now,
     )
     if result is not None:
         registry.record_probe(row, result, fresh=True)
@@ -477,14 +404,14 @@ async def update_server(
     if ({"name", "url"} & fields) and not remote:
         raise registry.error(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_request",
                              "A catalogue server's name and URL are fixed.")
+    if "web_search" in fields and not remote:
+        raise registry.error(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_request",
+                             "A catalogue server's web search setting is fixed.")
     if "custom_header" in fields and not remote:
         raise registry.error(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_request",
                              "A catalogue server takes an authorization token only.")
     entries = await registry.catalogue(db)
     entry = entries.get(row.catalogue_id or "")
-    if registry.is_builtin(row, entry) and (secret_change or "trusted" in fields or body.accept_tool_change):
-        raise registry.error(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_request",
-                             "A built-in server can only be switched on or off.")
 
     url_changed = False
     if body.name is not None and body.name.strip() != (row.display_name or ""):
@@ -528,6 +455,10 @@ async def update_server(
         row.trusted = body.trusted
         logger.info("mcp_user_server_trusted", "Changed whether an MCP server is trusted",
                     trusted=body.trusted, server_ref=hash_identifier(f"{user_id}:{row.server_id}"))
+    if body.web_search is not None and body.web_search != row.web_search:
+        row.web_search = body.web_search
+        logger.info("mcp_user_server_web_search", "Changed whether an MCP server is a web search server",
+                    web_search=body.web_search, server_ref=hash_identifier(f"{user_id}:{row.server_id}"))
     if body.accept_tool_change:
         registry.accept_pending(row)
     row.updated_at = registry.utcnow()
@@ -544,7 +475,7 @@ async def update_server(
         row.oauth, row.tools_snapshot, row.tools_hash, row.health = None, None, None, "auth_required"
 
     # A new URL (or new credentials) is tested again here, server-side.
-    if (url_changed or secret_change) and not registry.is_builtin(row, entry) and row.auth_type != registry.AUTH_OAUTH:
+    if (url_changed or secret_change) and row.auth_type != registry.AUTH_OAUTH:
         url = registry.server_url(row, entry)
         if url:
             await db.flush()
@@ -596,10 +527,8 @@ async def remove_server(db: AsyncSession, user_id: str, ctx: AuthContext | None,
         return
     if ctx is not None and await holds_secret(db, user_id, server_id):
         await require_window(ctx)
-    entries = await registry.catalogue(db)
-    builtin = registry.is_builtin(row, entries.get(row.catalogue_id or ""))
     try:
-        await delete_server(db, user_id, row, builtin=builtin)
+        await delete_server(db, user_id, row)
     except user_secrets.UserSecretsError as exc:
         await db.rollback()
         raise secrets_error(exc) from exc
@@ -647,9 +576,9 @@ async def test_saved_server(db: AsyncSession, user_id: str, server_id: str) -> M
     entries = await registry.catalogue(db)
     entry = entries.get(row.catalogue_id or "")
     url = registry.server_url(row, entry)
-    if registry.is_builtin(row, entry) or not url:
+    if not url:
         raise registry.error(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_request",
-                             "A built-in server is checked by the app itself.")
+                             "This server has no address to test.")
     if not settings.mcp.enabled:
         raise mcp_unavailable()
     try:
@@ -688,7 +617,7 @@ async def start_server_oauth(
     entries = await registry.catalogue(db)
     entry = entries.get(row.catalogue_id or "")
     url = registry.server_url(row, entry)
-    if registry.is_builtin(row, entry) or not url:
+    if not url:
         raise registry.error(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_request",
                              "This server does not sign in with OAuth.")
     if not settings.mcp.enabled:
@@ -720,9 +649,7 @@ async def start_server_oauth(
 __all__ = [
     "add_server",
     "start_server_oauth",
-    "builtin_tools",
     "delete_server",
-    "fetch_catalog",
     "filter_tool_config",
     "filter_tool_rows",
     "install_catalogue_server",

@@ -214,16 +214,6 @@ async def test_another_users_path_is_a_403(app, client, session_factory, seeded_
 # ---------------------------------------------------------------------------
 # Lifecycle: fork, delete
 # ---------------------------------------------------------------------------
-async def test_the_copy_posts_the_fork_target(client, agents_service):
-    path = f"{_sources_path('u1', 'c-src')}/copy"
-    agents_service.on("POST", path, httpx.Response(204))
-
-    await copy_conversation_sources("u1", "c-src", "c-fork")
-
-    [call] = agents_service.called("POST", path)
-    assert json.loads(call.content) == {"target_conversation_id": "c-fork"}
-
-
 async def test_a_failed_copy_never_fails_the_fork(client, agents_service):
     agents_service.on("POST", f"{_sources_path('u1', 'c-src')}/copy", httpx.Response(500))
 

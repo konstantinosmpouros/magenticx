@@ -6,10 +6,12 @@ Two kinds of tool, one row shape:
   Never enable/disable-able: the framework ones are constructed inside
   ``create_deep_agent`` where we cannot reach them, and the native ones are
   governed by the Personalization prefs. Their approval *is* configurable.
-* **mcp** — declared in ``agent.yaml`` or available from the gateway. Both axes
-  configurable. With MCP off on the deployment (``settings.mcp.enabled``) there
-  is no gateway to offer tools, and the declared ones are listed unavailable —
-  the same ``available``/``unavailableReason`` a builtin without its sandbox gets.
+* **mcp** — the MCP tools the agent declares in ``agent.yaml``. Both axes
+  configurable. The other MCP tools a user can switch on come from their own
+  servers, which only the bridge knows (each user's registry), so they are not
+  listed here. With MCP off on the deployment (``settings.mcp.enabled``) the
+  declared ones are listed unavailable — the same
+  ``available``/``unavailableReason`` a builtin without its sandbox gets.
 
 This service reports the **baseline**: what exists, what the agent declares, and
 what it gates before any user choice. The user's own choices live in ``chat_db``
@@ -28,7 +30,7 @@ from harness.tools.builtins import BUILTIN_TOOLS, resolve_availability
 from harness.tools.registry import NATIVE_TOOLS, native_hitl_defaults
 from schema import AgentModelResponse, AgentToolRow
 from utils.agents import resolve_agent_definition
-from utils.mcp_tools import build_tool_cache_key, get_cached_tool_manifests_map
+from utils.mcp_tools import build_tool_cache_key
 
 
 async def _resolve_for_user(agent_slug: str, user_id: str):
@@ -103,43 +105,36 @@ def _builtin_rows(gates: Set[str], *, use_memory: bool, search_past_convs: bool)
     return rows
 
 
-def _mcp_category(manifest) -> str:
-    """An MCP tool's category from its manifest's hints; unknown → destructive."""
-    return category_from_hints(
-        getattr(manifest, "read_only_hint", None), getattr(manifest, "destructive_hint", None)
-    ).value
-
-
 #: Why a declared MCP tool is unavailable when the deployment runs without MCP.
 MCP_DISABLED_REASON = "MCP is not enabled on this deployment"
+#: A declared MCP tool's category before any run: its server's hints are read
+#: only when a run opens the session, and no hints counts as destructive.
+_DECLARED_MCP_CATEGORY = category_from_hints(None, None).value
 
 
 def _mcp_rows(definition, gates: Set[str]) -> List[AgentToolRow]:
-    """Declared MCP tools first, then everything else the gateway exposes.
+    """The MCP tools the agent declares, sorted by server then name.
 
-    A cold manifest cache simply yields no available rows; the declared ones
-    still list. With MCP off there is no gateway catalog at all, and declared
-    tools stay listed — the agent keeps them, for a deployment that has MCP —
-    but unavailable, so nobody mistakes them for tools this run will get.
+    Nothing describes them before a run (there is no MCP catalogue here), so a
+    row carries its key and name only. With MCP off the declared tools stay
+    listed — the agent keeps them, for a deployment that has MCP — but
+    unavailable, so nobody mistakes them for tools this run will get.
     """
     mcp_enabled = settings.mcp.enabled
     rows: Dict[str, AgentToolRow] = {}
-    manifests = get_cached_tool_manifests_map() if mcp_enabled else {}
-
     spec = getattr(definition, "spec", None)
     for ref in getattr(spec, "tools", None) or []:
         if getattr(ref, "native", None):
             continue
         key = build_tool_cache_key(ref.server_id or "", ref.tool_name or "")
-        manifest = manifests.get(key)
         name = ref.tool_name or key
         rows[key] = AgentToolRow(
             key=key,
             name=name,
-            description=(getattr(manifest, "description", "") or "") if manifest else "",
+            description="",
             kind="mcp",
             group=ref.server_id or "mcp",
-            category=_mcp_category(manifest),
+            category=_DECLARED_MCP_CATEGORY,
             declared=True,
             available=mcp_enabled,
             unavailableReason=None if mcp_enabled else MCP_DISABLED_REASON,
@@ -147,27 +142,7 @@ def _mcp_rows(definition, gates: Set[str]) -> List[AgentToolRow]:
             approval=name in gates,
             approvalLocked=False,
         )
-
-    for key, manifest in manifests.items():
-        if key in rows:
-            continue
-        name = getattr(manifest, "tool_name", "") or key
-        rows[key] = AgentToolRow(
-            key=key,
-            name=name,
-            description=getattr(manifest, "description", "") or "",
-            kind="mcp",
-            group=getattr(manifest, "server_id", "") or "mcp",
-            category=_mcp_category(manifest),
-            declared=False,
-            available=True,
-            unavailableReason=None,
-            enabled=False,
-            approval=name in gates,
-            approvalLocked=False,
-        )
-
-    return sorted(rows.values(), key=lambda r: (not r.declared, r.group.lower(), r.name.lower()))
+    return sorted(rows.values(), key=lambda r: (r.group.lower(), r.name.lower()))
 
 
 async def list_agent_tools(

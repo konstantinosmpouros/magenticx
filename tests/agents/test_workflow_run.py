@@ -443,11 +443,7 @@ async def test_routes_are_internal_only(client):
 
 
 @pytest.mark.asyncio
-async def test_catalog_and_validate_routes(client, internal_headers, wf, monkeypatch):
-    async def no_catalogue():
-        return None
-
-    monkeypatch.setattr(wf.utils, "_known_mcp_tool_names", no_catalogue)
+async def test_catalog_and_validate_routes(client, internal_headers, wf):
     response = await client.get("/workflows/catalog", headers=internal_headers)
     assert response.status_code == 200
     assert {k["kind"] for k in response.json()["kinds"]} >= {"fetch", "loop", "approval"}
@@ -464,35 +460,15 @@ async def test_catalog_and_validate_routes(client, internal_headers, wf, monkeyp
 
 
 @pytest.mark.asyncio
-async def test_tools_route_lists_native_and_gateway_tools_with_their_schemas(client, internal_headers, monkeypatch):
-    catalog = importlib.import_module("harness.workflows.catalog")
-    gateway = [SimpleNamespace(
-        name="tavily-search",
-        description=" Search the web. ",
-        inputSchema={"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]},
-    )]
-
-    async def definitions():
-        return gateway
-
-    monkeypatch.setattr(catalog, "mcp_tool_definitions", definitions)
+async def test_tools_route_lists_the_native_tools_with_their_schemas(client, internal_headers):
     assert (await client.get("/workflows/tools")).status_code == 403
     body = (await client.get("/workflows/tools", headers=internal_headers)).json()
-    assert body["mcpAvailable"] is True
-    native, mcp = body["tools"]
+    # MCP tools come from the owner's own servers and are resolved when a step
+    # runs; none is ever listed here, so a stored MCP step is kept, not "gone".
+    assert body["mcpAvailable"] is False
+    [native] = body["tools"]
     assert native["source"] == "native" and native["name"] == "search_past_conversations"
     assert native["inputSchema"]["required"] == ["query"] and "limit" in native["inputSchema"]["properties"]
-    assert mcp == {
-        "source": "mcp", "name": "tavily-search", "server": "tavily", "description": "Search the web.",
-        "inputSchema": gateway[0].inputSchema,
-    }
-
-    async def gateway_down():
-        return None
-
-    monkeypatch.setattr(catalog, "mcp_tool_definitions", gateway_down)
-    body = (await client.get("/workflows/tools", headers=internal_headers)).json()
-    assert body["mcpAvailable"] is False and [t["source"] for t in body["tools"]] == ["native"]
 
 
 def test_the_tool_step_schema_asks_for_the_tool_widgets(wf):

@@ -376,7 +376,7 @@ describe("approvals, saved after the agent", () => {
     { name: "ask_user", description: "", category: "ux", group: "Interaction", hitlDefault: false, locked: false, gateable: false, mainOnly: true },
   ];
   const rowsFor = (draft: AgentDraft, liveRows: AgentToolRow[] | null = null) =>
-    approvalRows({ draft, builtins, catalog: [], liveRows });
+    approvalRows({ draft, builtins, liveRows });
 
   it("starts from the platform default, and an imported hitl over it", () => {
     const rows = rowsFor({ ...emptyDraft(), tools: ["web/search"], hitl: { search: true } });

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { getAgentModels, getBuiltinTools, getTools } from "@/shared/lib/api";
-import type { AgentModelOption, BuiltinToolInfo, ToolMetadata } from "@/shared/lib/types";
+import { getAgentModels, getBuiltinTools } from "@/shared/lib/api";
+import type { AgentModelOption, BuiltinToolInfo } from "@/shared/lib/types";
 
 export type AgentCatalogs = {
   /** The models an agent may run on, as the server lists them; empty until (or unless) it answers. */
@@ -10,9 +10,7 @@ export type AgentCatalogs = {
   defaultModel: string;
   /** Every built-in tool with its approval rules; empty when the bridge predates the route. */
   builtins: BuiltinToolInfo[];
-  /** The MCP gateway's tools; empty when it is down or has no servers. */
-  tools: ToolMetadata[];
-  /** False until all three answered (or failed). */
+  /** False until the models and built-ins answered (or failed). */
   loaded: boolean;
   /** False until the models answered (or failed) — what a new agent waits for. */
   modelsLoaded: boolean;
@@ -28,16 +26,15 @@ type CatalogState = Omit<AgentCatalogs, "retryModels">;
  * What the builder offers to pick from, read from the server rather than kept
  * in the UI (plan 37 §0, decision 3). The models come only from the server: if
  * they can't be read the Model field says so and offers to try again, rather
- * than guessing a list that may have drifted from the allowlist. The tool
- * lists fail quietly: the builder explains an empty list where it shows one,
- * and the server re-checks every save anyway.
+ * than guessing a list that may have drifted from the allowlist. The
+ * built-in list fails quietly: the builder explains an empty list where it
+ * shows one, and the server re-checks every save anyway.
  */
 export function useAgentCatalogs(): AgentCatalogs {
   const [state, setState] = useState<CatalogState>({
     models: [],
     defaultModel: "",
     builtins: [],
-    tools: [],
     loaded: false,
     modelsLoaded: false,
     modelsFailed: false,
@@ -67,14 +64,13 @@ export function useAgentCatalogs(): AgentCatalogs {
     let cancelled = false;
     const isCancelled = () => cancelled;
     // The models come in on their own: a new agent waits for its default
-    // model, not for the MCP gateway's (slower) tool list.
+    // model, not for the built-in tool list.
     const models = loadModels(isCancelled);
-    void Promise.allSettled([models, getBuiltinTools(), getTools()]).then(([, builtins, tools]) => {
+    void Promise.allSettled([models, getBuiltinTools()]).then(([, builtins]) => {
       if (cancelled) return;
       setState((prev) => ({
         ...prev,
         builtins: builtins.status === "fulfilled" ? builtins.value : [],
-        tools: tools.status === "fulfilled" ? tools.value : [],
         loaded: true,
       }));
     });

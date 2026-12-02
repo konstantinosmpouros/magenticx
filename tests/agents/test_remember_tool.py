@@ -176,5 +176,5 @@ async def test_double_escaped_line_breaks_are_restored(bind):
     # A model sometimes sends `\n` (literal backslash + n) instead of a line
     # break; stored as-is the memory would be one unreadable line.
     tool, store = bind()
-    await tool.ainvoke({"name": "goals", "summary": "s", "content": "# Goals\n\n- ship CD"})
+    await tool.ainvoke({"name": "goals", "summary": "s", "content": "# Goals\\n\\n- ship CD"})
     assert store.upserts[0]["content"] == "# Goals\n\n- ship CD"

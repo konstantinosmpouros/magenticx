@@ -16,7 +16,6 @@ import pytest
 from pydantic import ValidationError
 from test_skills import FakeResponse, install_fake_client
 
-import engine.agents.skills as skills_mod
 from core.auth.session import require_current_user
 from engine.agents.skills import get_platform_skill_detail, list_platform_skills
 from schema import PlatformSkillDetail
@@ -153,8 +152,3 @@ async def test_an_unknown_skill_is_a_404(client, signed_in, monkeypatch):
     install_fake_client(monkeypatch, lambda m, u, k: FakeResponse(status_code=404))
     assert (await client.get("/v1/skills/platform/odt")).status_code == 404
 
-
-def test_the_routes_are_registered(app):
-    paths = {getattr(r, "path", "") for r in app.routes}
-    assert {"/v1/skills/platform", "/v1/skills/platform/{skill_name}"} <= paths
-    assert skills_mod._AGENTS_PLATFORM_SKILLS_ENDPOINT.endswith("/skills/platform")

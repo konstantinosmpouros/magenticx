@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone, timedelta
 
+import pytest
 from pydantic import BaseModel
 
 from schema import UTCDateTime
@@ -12,19 +13,17 @@ class _M(BaseModel):
     maybe: UTCDateTime | None = None
 
 
-def test_naive_datetime_serializes_as_utc_z():
-    m = _M(ts=datetime(2026, 6, 27, 1, 33, 2))
-    assert m.model_dump(mode="json")["ts"] == "2026-06-27T01:33:02Z"
-
-
-def test_naive_datetime_keeps_microseconds():
-    m = _M(ts=datetime(2026, 6, 27, 1, 33, 2, 123456))
-    assert m.model_dump(mode="json")["ts"] == "2026-06-27T01:33:02.123456Z"
-
-
-def test_offset_aware_datetime_normalized_to_utc_z():
-    aware = datetime(2026, 6, 27, 4, 33, 2, tzinfo=timezone(timedelta(hours=3)))
-    assert _M(ts=aware).model_dump(mode="json")["ts"] == "2026-06-27T01:33:02Z"
+@pytest.mark.parametrize(
+    ("ts", "expected"),
+    [
+        (datetime(2026, 6, 27, 1, 33, 2), "2026-06-27T01:33:02Z"),
+        (datetime(2026, 6, 27, 1, 33, 2, 123456), "2026-06-27T01:33:02.123456Z"),
+        (datetime(2026, 6, 27, 4, 33, 2, tzinfo=timezone(timedelta(hours=3))), "2026-06-27T01:33:02Z"),
+    ],
+    ids=["naive-serializes-as-utc-z", "naive-keeps-microseconds", "offset-aware-normalized-to-utc-z"],
+)
+def test_datetime_serializes_as_utc_z(ts, expected):
+    assert _M(ts=ts).model_dump(mode="json")["ts"] == expected
 
 
 def test_none_stays_none():

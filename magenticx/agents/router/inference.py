@@ -44,7 +44,7 @@ async def _run_definition(
 
     Without ``draft``, the platform agent or the owner's saved agent, as always.
     With it (plan 40, "Try it"), the draft the bridge sent — validated exactly
-    like a save (reserved slugs, the owner's skills, the MCP catalog) and built
+    like a save (reserved slugs, the owner's skills, whether MCP is on) and built
     uncached, so it is never served to a normal run. An invalid draft is the
     write routes' structured 422. A trial needs an owner (drafts are always
     user-authored) and must be for the slug in the URL.

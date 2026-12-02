@@ -35,7 +35,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from harness.workflows.errors import TemplateError
-from harness.workflows.nodes import NODE_KINDS, ValidationContext, WorkflowNode
+from harness.workflows.nodes import NODE_KINDS, WorkflowNode
 from harness.workflows.nodes.end import EndNode
 from harness.workflows.nodes.join import JoinNode
 from harness.workflows.nodes.loop import LoopNode
@@ -90,14 +90,12 @@ def _shape_issues(raw: Any, exc: ValidationError) -> list[ValidationIssue]:
     return issues
 
 
-def validate_spec(
-    raw: Any, *, known_mcp_tools: frozenset[str] | None = None
-) -> tuple[WorkflowSpec | None, list[ValidationIssue]]:
+def validate_spec(raw: Any) -> tuple[WorkflowSpec | None, list[ValidationIssue]]:
     """``(spec, [])`` for a valid workflow, else ``(None, issues)``.
 
-    ``known_mcp_tools`` is the MCP catalogue's tool names; ``None`` means
-    it could not be read, and MCP tool references are then not checked here
-    (they still fail at run time if missing).
+    A ``tool`` step's MCP tool is not checked here: there is no MCP catalogue
+    (every server is one its owner added in the bridge), so it is resolved when
+    the step runs, against the owner's servers, and fails the step if missing.
     """
     if not isinstance(raw, dict):
         return None, [ValidationIssue(None, "$", "The workflow must be a JSON object.")]
@@ -113,9 +111,7 @@ def validate_spec(
         return None, _shape_issues(raw, exc)
 
     issues = _name_issues(spec)
-    instances, node_issues = _build_nodes(
-        spec, ValidationContext(known_mcp_tools=known_mcp_tools), check_availability=True
-    )
+    instances, node_issues = _build_nodes(spec, check_availability=True)
     issues += node_issues
     issues += _graph_issues(spec, instances)
     issues += _reference_issues(spec, instances)
@@ -124,7 +120,7 @@ def validate_spec(
 
 def build_node_instances(spec: WorkflowSpec) -> dict[str, WorkflowNode]:
     """Instantiate every node of an already-valid spec (the compiler's entry)."""
-    instances, issues = _build_nodes(spec, ValidationContext())
+    instances, issues = _build_nodes(spec)
     if issues:
         raise ValueError("; ".join(issue.message for issue in issues))
     return instances
@@ -161,7 +157,7 @@ def _name_issues(spec: WorkflowSpec) -> list[ValidationIssue]:
 
 
 def _build_nodes(
-    spec: WorkflowSpec, vctx: ValidationContext, *, check_availability: bool = False
+    spec: WorkflowSpec, *, check_availability: bool = False
 ) -> tuple[dict[str, WorkflowNode], list[ValidationIssue]]:
     """Instantiate every node, collecting config and kind-specific issues.
 
@@ -189,7 +185,7 @@ def _build_nodes(
                 path = _loc_path(f"nodes[{index}].config", err.get("loc", ()))
                 issues.append(ValidationIssue(node.id, path, err.get("msg", "Invalid value.")))
             continue
-        for path, message in instance.validate_semantics(vctx):
+        for path, message in instance.validate_semantics():
             issues.append(ValidationIssue(node.id, f"nodes[{index}].config.{path}", message))
         instances.setdefault(node.id, instance)
     return instances, issues

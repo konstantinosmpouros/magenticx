@@ -14,7 +14,6 @@ from sqlalchemy import select
 
 from core.database import (
     ConversationTaskTable,
-    McpCatalogueEntryTable,
     UserMcpServerTable,
     UserTable,
     WorkflowRunTable,
@@ -29,12 +28,11 @@ URL = "/v1/internal/credentials"
 
 @pytest.fixture
 async def registry(monkeypatch, session_factory, seeded_user):
-    """MCP on; the user has one token server, the built-in entry exists."""
+    """MCP on; the user has one token server."""
     monkeypatch.setattr(settings.mcp, "gateway_url", "http://mcp_gateway:4750")
     monkeypatch.setattr(settings.mcp, "credentials_task_wait_seconds", 0.0)
     monkeypatch.setattr(user_secrets, "SessionLocal", session_factory)
     async with session_factory() as db:
-        db.add(McpCatalogueEntryTable(id="tavily", kind="builtin", display_name="Tavily", auth_type="none"))
         db.add(UserMcpServerTable(user_id=seeded_user.id, server_id="r-good", kind="remote", display_name="good",
                                   url="https://good.example.com/mcp", auth_type="token", enabled=True,
                                   health="ok", tools_hash="cd" * 32, tools_snapshot={"tools": []}))
@@ -65,8 +63,8 @@ async def test_a_live_task_of_that_user_gets_its_bundle(client, registry, conver
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
     servers = response.json()["mcp_access"]["servers"]
-    assert [s["id"] for s in servers] == ["tavily", "r-good"]
-    assert servers[1]["headers"] == {"Authorization": f"Bearer {MARKED}"}
+    assert [s["id"] for s in servers] == ["r-good"]
+    assert servers[0]["headers"] == {"Authorization": f"Bearer {MARKED}"}
     async with session_factory() as db:
         row = (await db.execute(select(ConversationTaskTable).where(ConversationTaskTable.task_id == "task-1"))).scalar_one()
     assert MARKED not in str(vars(row))

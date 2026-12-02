@@ -144,6 +144,7 @@ _MCP_SERVERS = (
     UserMcpServerTable.server_id, UserMcpServerTable.kind, UserMcpServerTable.catalogue_id,
     UserMcpServerTable.display_name, UserMcpServerTable.url, UserMcpServerTable.auth_type,
     UserMcpServerTable.auth_header, UserMcpServerTable.enabled, UserMcpServerTable.trusted,
+    UserMcpServerTable.web_search,
     UserMcpServerTable.installed_at, UserMcpServerTable.tools_snapshot,
 )
 _CONVERSATIONS = (
@@ -755,7 +756,7 @@ moment it was created. All times are UTC.
 | `account/avatar.webp` | Your profile photo, if you set one |
 | `account/preferences.json` | Your settings |
 | `account/tool_preferences.ndjson` | Per-agent tool switches and approvals |
-| `account/mcp_servers.ndjson` | The MCP servers you added on the Plugins page: name, kind, URL, how each signs in, whether it is on and trusted, and its tool names. Never a key |
+| `account/mcp_servers.ndjson` | The MCP servers you added on the Plugins page: name, kind, URL, how each signs in, whether it is on, trusted and marked as web search, and its tool names. Never a key |
 | `account/secrets.ndjson` | The keys and tokens you stored: what each is for, its last four characters (keys only), when it was saved and last used, and how often it was used each day. Never the key itself |
 | `conversations/conversations.ndjson` | One conversation per line |
 | `conversations/messages.ndjson` | One message per line, with its `conversation_id` |

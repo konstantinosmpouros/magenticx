@@ -423,7 +423,7 @@ async def test_stop_drains_the_claimed_fires_instead_of_dropping_them(session_fa
 
 
 async def test_a_drain_cut_short_leaves_the_rest_claimed_for_the_sweeper(session_factory, seeded_user, monkeypatch):
-    monkeypatch.setattr(settings.scheduler, "drain_timeout_seconds", 1)
+    monkeypatch.setattr(settings.scheduler, "drain_timeout_seconds", 0.1)
     due = _now() - timedelta(minutes=1)
     for i in range(3):
         await _task(session_factory, seeded_user.id, next_run_at=due + timedelta(seconds=i))

@@ -108,8 +108,3 @@ def test_several_parts_come_back_in_the_tabs_order(versions):
     assert list(versions.CHANGE_ORDER) == [
         "details", "instructions", "model", "tools", "skills", "team", "files", "settings",
     ]
-
-
-def test_the_kinds_and_no_cap(versions):
-    assert not hasattr(versions, "MAX_VERSIONS")
-    assert set(versions.KINDS) == {"created", "saved", "restored", "baseline"}

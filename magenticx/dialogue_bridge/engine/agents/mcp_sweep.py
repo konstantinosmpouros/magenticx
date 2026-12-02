@@ -76,7 +76,7 @@ async def recheck_tools() -> int:
         for row in rows:
             entry = entries.get(row.catalogue_id or "")
             url = registry.server_url(row, entry)
-            if registry.is_builtin(row, entry) or not url:
+            if not url:
                 continue
             try:
                 headers = await server_headers(db, row.user_id, row, reason="test")

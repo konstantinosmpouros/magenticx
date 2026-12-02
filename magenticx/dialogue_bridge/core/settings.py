@@ -477,6 +477,11 @@ class UpstreamSettings(BaseSettings):
     model_config = _BASE_MODEL_CONFIG
 
     agents_service_url: str = Field("https://agents:8003", validation_alias="AGENTS_SERVICE_URL")
+    # Pause before the one retry of an upstream call that failed in transport
+    # (`UpstreamErrorHandler.run_with_retries`): long enough to ride out a
+    # connection reset during an agents-service restart, short enough not to
+    # stall the request.
+    retry_delay_seconds: float = Field(0.2, ge=0.0, le=5.0, validation_alias="UPSTREAM_RETRY_DELAY_SECONDS")
 
 
 class InferenceSettings(BaseSettings):

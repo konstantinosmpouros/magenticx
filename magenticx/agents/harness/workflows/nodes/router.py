@@ -53,7 +53,7 @@ class RouterNode(WorkflowNode):
     def rule_paths(self) -> list[str]:
         return [rule.path for case in self.config.cases for rule in case.rules]
 
-    def validate_semantics(self, ctx) -> list[tuple[str, str]]:
+    def validate_semantics(self) -> list[tuple[str, str]]:
         issues: list[tuple[str, str]] = []
         seen: set[str] = set()
         for index, case in enumerate(self.config.cases):

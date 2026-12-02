@@ -67,12 +67,9 @@ services:
       # dev (the bridge serves plaintext here); prod uses https (see denis compose).
       - DIALOGUE_BRIDGE_URL=http://dialogue_bridge:8002
       # MCP (plan 46): every MCP session goes out through the mcp_gateway egress
-      # proxy below, and nothing else (an empty value would turn MCP off).
-      # Tavily is its official remote server with the platform key from .env
-      # (no key = no Tavily tools).
+      # proxy below, and nothing else (an empty value would turn MCP off). The
+      # servers are the user's own remote ones; the platform holds no MCP key.
       - MCP_GATEWAY_URL=http://mcp_gateway:4750
-      - TAVILY_MCP_URL=https://mcp.tavily.com/mcp/
-      - TAVILY_API_KEY=${TAVILY_API_KEY:-}
       # The ../../sandbox sibling, started on its own. Unset (the default),
       # mAgenticX boots without it: no `execute`. Set it in .env when it runs:
       #   SANDBOX_RUNNER_URL=http://sandbox_runner:8090

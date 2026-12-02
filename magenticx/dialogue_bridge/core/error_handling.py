@@ -6,6 +6,8 @@ from fastapi import HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from starlette.responses import JSONResponse
 
+from core.settings import settings
+
 
 T = TypeVar("T")
 
@@ -88,10 +90,16 @@ class UpstreamErrorHandler:
         upstream_service: str,
         operation: str,
         attempts: int = 2,
-        retry_delay_seconds: float = 0.2,
     ) -> T:
+        """Run an upstream call, retrying it after a transport error.
+
+        Only ``httpx.RequestError`` (the call never got an answer) is retried;
+        an HTTP error status is the upstream's answer and is raised at once.
+        The pause between attempts is ``UPSTREAM_RETRY_DELAY_SECONDS``.
+        """
         if attempts < 1:
             raise ValueError("attempts must be greater than zero.")
+        retry_delay_seconds = settings.upstream.retry_delay_seconds
 
         for attempt in range(1, attempts + 1):
             try:

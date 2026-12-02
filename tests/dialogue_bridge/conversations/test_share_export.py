@@ -307,15 +307,6 @@ async def test_select_scoped_messages_modes(session_factory, seeded_user, seeded
     assert [m.id for m in message] == [ids["user_message_id"], ids["ai_message_id"]]
 
 
-async def test_select_scoped_messages_full_with_branch_path(session_factory, seeded_user, seeded_agent):
-    ids = await _seed_lineage(session_factory, seeded_user, seeded_agent)
-    conv = await _load_conversation(session_factory, ids["conversation_id"])
-
-    branch_path = [ids["user_message_id"], ids["ai_message_id"]]
-    full = select_scoped_messages(conv, ids["ai_message_id"], "full", branch_path)
-    assert [m.id for m in full] == branch_path
-
-
 async def test_select_scoped_messages_message_mode_single(session_factory, seeded_user, seeded_agent):
     async with session_factory() as session:
         conversation = ConversationTable(

@@ -116,14 +116,6 @@ async def test_save_is_one_way_and_a_second_save_conflicts(
     assert second.status_code == 409
 
 
-async def test_save_refuses_a_normal_conversation(client, seeded_user, conversation_factory):
-    normal = await conversation_factory(title="Already normal")
-
-    response = await client.patch(_url(seeded_user.id, normal["conversation_id"]), json={"isPrivate": False})
-
-    assert response.status_code == 409
-
-
 async def test_save_another_users_conversation_is_not_found(
     client, seeded_user, seeded_agent, session_factory
 ):

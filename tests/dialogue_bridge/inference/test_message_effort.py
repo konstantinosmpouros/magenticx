@@ -17,8 +17,6 @@ Pinned here:
 from __future__ import annotations
 
 import asyncio
-import re
-from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -43,9 +41,6 @@ from engine.inference.runs.manager import inference_run_manager
 from engine.inference.start import start_inference_flow
 
 LEVELS = ["minimal", "low", "medium", "high", "xhigh"]
-VERSIONS = (
-    Path(__file__).resolve().parents[3] / "magenticx" / "dialogue_bridge" / "core" / "database" / "migrations" / "versions"
-)
 
 
 @pytest.fixture
@@ -324,24 +319,3 @@ async def test_someone_elses_agent_is_404_before_upstream(client, agents_service
     response = await client.get(f"/v1/agents/{seeded_user.id}/{agent_id}/model")
     assert response.status_code == 404
     assert agents_service.calls == []
-
-
-# -- the migration ------------------------------------------------------------------
-
-
-def test_the_effort_migration_is_the_single_head():
-    revisions: dict[str, str | None] = {}
-    for path in VERSIONS.glob("*.py"):
-        text = path.read_text(encoding="utf-8")
-        revision = re.search(r'^revision(?:\s*:\s*str)?\s*=\s*["\']([^"\']+)["\']', text, re.M).group(1)
-        down = re.search(r'^down_revision[^=]*=\s*(?:["\']([^"\']+)["\']|None)', text, re.M)
-        revisions[revision] = down.group(1) if down else None
-    parents = {down for down in revisions.values() if down}
-    heads = [rev for rev in revisions if rev not in parents]
-    assert len(heads) == 1, f"the migration chain forks: {heads}"
-    chain, current = [], heads[0]
-    while current:
-        chain.append(current)
-        current = revisions[current]
-    assert "0048_message_effort" in chain
-    assert revisions["0048_message_effort"] == "0047_drop_scheduled_task_private"

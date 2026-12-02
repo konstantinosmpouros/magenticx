@@ -55,7 +55,6 @@ def mcp_net(monkeypatch):
 
 
 VENDORS = (
-    ("tavily", "builtin", "Tavily", None, "none", None),
     ("github", "vendor_remote", "GitHub", "https://api.githubcopilot.com/mcp/", "token",
      {"registration": ["preregistered"], "scopes": []}),
     ("notion", "vendor_remote", "Notion", "https://mcp.notion.com/mcp", "oauth",
@@ -65,11 +64,13 @@ VENDORS = (
 
 @pytest.fixture
 async def catalogue(session_factory):
-    """The catalogue rows the migrations seed (a subset: built-in, token vendor, OAuth vendor)."""
+    """The catalogue rows the migrations seed (a subset: a token vendor and an OAuth vendor)."""
     async with session_factory() as db:
         for entry_id, kind, name, url, auth_type, oauth in VENDORS:
+            # No seeded vendor entry is a web search server (a test adds one where it needs it).
             db.add(McpCatalogueEntryTable(id=entry_id, kind=kind, display_name=name, description=f"{name}.",
-                                          url=url, auth_type=auth_type, oauth=oauth, tools_hint=["x"]))
+                                          url=url, auth_type=auth_type, oauth=oauth, tools_hint=["x"],
+                                          web_search=False))
         await db.commit()
 
 

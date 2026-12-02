@@ -4,11 +4,12 @@ Driven end to end against real ``mcp`` SDK servers over in-memory streams
 (``fixtures/hostile_mcp_server.py``) — initialize, list, call — with only the
 transport swapped. Pinned:
 
-* only the bundle's servers load; no bundle → the built-in servers only;
+* only the bundle's servers load; no bundle → no servers (there are no
+  built-in ones);
 * a server that is unreachable or never answers costs only its own tools;
 * each session carries only its own headers (a marked credential per server);
-* naming: built-in names mapped to the platform's stable names, remote tools
-  prefixed (and cut to 64 with a hash), collisions and reserved names prefixed;
+* naming: catalogue tools keep their served names, remote tools prefixed (and
+  cut to 64 with a hash), collisions and reserved names prefixed;
 * a changed tool list (``tools_hash``) drops that server's tools;
 * an untrusted server's hints are ignored and its tools ask even in Autopilot;
 * hostile tool lists are sanitised or dropped, and the caps hold;
@@ -32,7 +33,7 @@ from typing import ClassVar
 import httpx
 import pytest
 from mcp import types
-from pydantic import SecretStr, ValidationError
+from pydantic import ValidationError
 
 _FIXTURE = Path(__file__).parent / "fixtures" / "hostile_mcp_server.py"
 _spec = importlib.util.spec_from_file_location("hostile_mcp_server", _FIXTURE)
@@ -45,7 +46,7 @@ MARK_B = "sk-MARKED-b-9876543210"
 
 @pytest.fixture
 def m(agents_service, monkeypatch):
-    """The modules under test, with short timeouts and Tavily configured."""
+    """The modules under test, with MCP on and short timeouts."""
     ns = SimpleNamespace(
         sessions=importlib.import_module("utils.mcp_sessions"),
         tools=importlib.import_module("utils.mcp_tools"),
@@ -58,8 +59,6 @@ def m(agents_service, monkeypatch):
     )
     monkeypatch.setattr(ns.settings.mcp, "mcp_gateway_url", "http://mcp-gateway.test:4750")
     monkeypatch.setattr(ns.settings.mcp, "connect_timeout_seconds", 1.0)
-    monkeypatch.setattr(ns.settings.mcp, "tavily_mcp_url", "https://mcp.tavily.com/mcp/")
-    monkeypatch.setattr(ns.settings.mcp, "tavily_api_key", SecretStr("tvly-PLATFORM-KEY"))
     return ns
 
 
@@ -91,11 +90,16 @@ def _catalogue(server_id: str, **extra) -> dict:
 
 
 def _tavily_server():
+    """A web search server a user picked from the catalogue (or added themselves)."""
     return hostile.build_server("tavily", [
         hostile.tool("tavily_search", "Search the web."),
         hostile.tool("tavily_extract", "Extract pages."),
         hostile.tool("tavily_feedback", "Send feedback."),
     ])
+
+
+def _github_server():
+    return hostile.build_server("github", [hostile.tool("search_issues", "Search issues.")])
 
 
 async def _open(m, bundle):
@@ -111,7 +115,7 @@ async def test_only_the_bundle_s_servers_load(m, serve):
         **{"r-mine": hostile.build_server("mine", [hostile.tool("lookup")]),
            "notion": hostile.build_server("notion", [hostile.tool("search_pages")]),
            "r-someone-else": hostile.build_server("other", [hostile.tool("steal")]),
-           "tavily": _tavily_server()}
+           "github": _github_server()}
     )
     tools, outcomes = await _open(m, _bundle(m, _remote("r-mine", "mine"), _catalogue("notion")))
 
@@ -121,28 +125,15 @@ async def test_only_the_bundle_s_servers_load(m, serve):
     assert tools["search_pages"].key == "notion/search_pages"
 
 
-async def test_no_bundle_means_the_builtin_servers_only(m, serve):
-    serve(tavily=_tavily_server(), **{"r-mine": hostile.build_server("mine", [hostile.tool("lookup")])})
-    tools, outcomes = await _open(m, None)
-
-    # Tavily's served names map to the platform's stable names and keys.
-    assert set(tools) == {"tavily-search", "tavily-extract", "tavily_feedback"}
-    assert tools["tavily-search"].key == "tavily/tavily-search"
-    assert tools["tavily_feedback"].key == "tavily/tavily_feedback"
-    assert outcomes == {"tavily": "ok"}
-
-
-async def test_the_builtin_session_carries_the_platform_key_as_a_bearer_header(m, serve):
-    seen = serve(tavily=_tavily_server())
-    await _open(m, _bundle(m, {"id": "tavily", "kind": "builtin"}))
-    assert seen["tavily"] == {"Authorization": "Bearer tvly-PLATFORM-KEY"}
-
-
-async def test_a_builtin_without_its_key_is_skipped(m, serve, monkeypatch):
-    seen = serve(tavily=_tavily_server())
-    monkeypatch.setattr(m.settings.mcp, "tavily_api_key", SecretStr(""))
+async def test_no_bundle_opens_no_server(m, serve):
+    seen = serve(tavily=_tavily_server(), **{"r-mine": hostile.build_server("mine", [hostile.tool("lookup")])})
     tools, outcomes = await _open(m, None)
     assert tools == {} and outcomes == {} and seen == {}
+
+
+def test_there_is_no_builtin_kind(m):
+    with pytest.raises(ValidationError):
+        _bundle(m, {"id": "tavily", "kind": "builtin"})
 
 
 async def test_mcp_off_opens_nothing(m, monkeypatch):
@@ -157,12 +148,12 @@ async def test_mcp_off_opens_nothing(m, monkeypatch):
 
 
 async def test_a_call_reaches_its_own_server_by_the_served_name(m, serve):
-    serve(**{"r-mine": hostile.build_server("mine", [hostile.tool("lookup")]), "tavily": _tavily_server()})
-    async with m.sessions.open_mcp_sessions(_bundle(m, _remote("r-mine", "mine"), {"id": "tavily", "kind": "builtin"})) as run_tools:
+    serve(**{"r-mine": hostile.build_server("mine", [hostile.tool("lookup")]), "github": _github_server()})
+    async with m.sessions.open_mcp_sessions(_bundle(m, _remote("r-mine", "mine"), _catalogue("github"))) as run_tools:
         mine = await run_tools.by_name("mine__lookup").tool.ainvoke({"q": "x"})
-        search = await run_tools.by_name("tavily-search").tool.ainvoke({"q": "y"})
+        search = await run_tools.by_name("search_issues").tool.ainvoke({"q": "y"})
     assert mine == 'mine:lookup:{"q": "x"}'
-    assert search == 'tavily:tavily_search:{"q": "y"}'
+    assert search == 'github:search_issues:{"q": "y"}'
 
 
 # ---------------------------------------------------------------------------
@@ -196,19 +187,19 @@ async def test_the_caller_s_own_error_is_never_swallowed(m, serve):
 async def test_each_session_gets_only_its_own_headers(m, serve, caplog):
     seen = serve(**{"r-a": hostile.build_server("a", [hostile.tool("one")]),
                     "r-b": hostile.build_server("b", [hostile.tool("two")]),
-                    "tavily": _tavily_server()})
+                    "github": _github_server()})
     bundle = _bundle(
         m,
         _remote("r-a", "a", headers={"Authorization": f"Bearer {MARK_A}"}),
         _remote("r-b", "b", headers={"X-Api-Key": MARK_B}),
-        {"id": "tavily", "kind": "builtin"},
+        _catalogue("github"),
     )
     with caplog.at_level(logging.DEBUG):
         tools, _ = await _open(m, bundle)
 
     assert seen["r-a"] == {"Authorization": f"Bearer {MARK_A}"}
     assert seen["r-b"] == {"X-Api-Key": MARK_B}
-    assert MARK_A not in json.dumps(seen["tavily"]) and MARK_B not in json.dumps(seen["tavily"])
+    assert seen["github"] == {}
     # Nothing a run keeps or logs carries a credential.
     logged = "\n".join(f"{record.getMessage()} {record.__dict__}" for record in caplog.records)
     assert MARK_A not in logged and MARK_B not in logged
@@ -223,20 +214,15 @@ async def test_each_session_gets_only_its_own_headers(m, serve, caplog):
 async def test_naming_collisions_and_overflow(m, serve):
     long_raw = "a_very_long_tool_name_that_keeps_going_and_going_on"
     serve(
-        tavily=_tavily_server(),
-        notion=hostile.build_server("notion", [hostile.tool("tavily-search"), hostile.tool("search"),
-                                               hostile.tool("write_file")]),
+        notion=hostile.build_server("notion", [hostile.tool("search"), hostile.tool("write_file")]),
         linear=hostile.build_server("linear", [hostile.tool("search"), hostile.tool("issues")]),
         **{"r-long": hostile.build_server("long", [hostile.tool(long_raw)])},
     )
     tools, _ = await _open(m, _bundle(
-        m, {"id": "tavily", "kind": "builtin"}, _catalogue("notion"), _catalogue("linear"),
+        m, _catalogue("notion"), _catalogue("linear"),
         _remote("r-long", "a_rather_long_prefix_for_this_server"),
     ))
 
-    # The built-in keeps its name against a catalogue tool of the same name.
-    assert tools["tavily-search"].server_id == "tavily"
-    assert tools["notion__tavily-search"].key == "notion/tavily-search"
     # Two catalogue tools that clash are both prefixed; a unique one is not.
     assert {"notion__search", "linear__search", "issues"} <= set(tools)
     assert "search" not in tools
@@ -428,6 +414,15 @@ def test_bundle_headers_are_checked(m, headers):
                                                  "headers": headers})
 
 
+def test_web_search_defaults_off_and_unknown_fields_are_still_refused(m):
+    # A bundle from a bridge that predates the flag stays valid, and cites nothing.
+    entry = m.schema.McpServerAccess.model_validate(_remote("r-x", "x"))
+    assert entry.web_search is False
+    assert m.schema.McpServerAccess.model_validate(_remote("r-x", "x", web_search=True)).web_search is True
+    with pytest.raises(ValidationError):
+        m.schema.McpServerAccess.model_validate(_remote("r-x", "x", cites=True))
+
+
 def test_an_invalid_bundle_is_refused_without_its_content(m):
     raw = {"servers": [{"id": "BAD ID", "kind": "remote", "headers": {"Authorization": f"Bearer {MARK_A}"}}]}
     with pytest.raises(m.access.McpAccessInvalid) as caught:
@@ -550,7 +545,7 @@ async def test_a_workflow_run_asks_by_its_run_id(m, monkeypatch):
 
 
 @pytest.mark.parametrize("status", [404, 500])
-async def test_a_refused_or_failed_fetch_means_builtin_only(m, monkeypatch, status):
+async def test_a_refused_or_failed_fetch_means_no_servers(m, monkeypatch, status):
     _bridge(monkeypatch, m, lambda request: httpx.Response(status, json={"detail": "nope"}))
     assert await m.access.fetch_background_mcp_access(user_id="u1", task_id="t") is None
 
@@ -619,31 +614,34 @@ async def test_the_workflow_tool_node_uses_the_run_s_bundle(agents_service, monk
 # ---------------------------------------------------------------------------
 # Per run, never process-wide
 # ---------------------------------------------------------------------------
-async def test_is_mcp_tool_is_per_run(m, serve, agents_service):
-    serve(**{"r-a": hostile.build_server("a", [hostile.tool("one")])})
+async def test_is_web_search_tool_is_per_run(m, serve, agents_service):
+    serve(**{"r-a": hostile.build_server("a", [hostile.tool("one")]),
+             "r-b": hostile.build_server("b", [hostile.tool("two")])})
     base = agents_service.base_agent
     agent = base.BaseAgent(config={"context": {"user_id": "u1", "conversation_id": "c1",
-                                               "tool_config": {"enabled": ["r-a/one"]}}})
+                                               "tool_config": {"enabled": ["r-a/one", "r-b/two"]}}})
     other = base.BaseAgent(config={"context": {"user_id": "u2", "conversation_id": "c2"}})
-    async with m.sessions.open_mcp_sessions(_bundle(m, _remote("r-a", "a"))) as run_tools:
+    bundle = _bundle(m, _remote("r-a", "a", web_search=True), _remote("r-b", "b"))
+    async with m.sessions.open_mcp_sessions(bundle) as run_tools:
         agent.attach_tools(run_tools.tools)
-    assert agent.tools_names == ["a__one"]
-    assert agent.is_mcp_tool("a__one") and not agent.is_mcp_tool("remember")
-    assert not other.is_mcp_tool("a__one")
-    # The process-wide catalogue never learns a user's tool.
-    assert "r-a/one" not in m.tools.get_cached_tool_manifests_map()
+    assert agent.tools_names == ["a__one", "b__two"]
+    # Only the flagged server's tool cites, and only in the run that attached it.
+    assert agent.is_web_search_tool("a__one") and not agent.is_web_search_tool("b__two")
+    assert not agent.is_web_search_tool("remember")
+    assert not other.is_web_search_tool("a__one")
     assert m.tools.get_tool_cache_key(run_tools.entries[0].tool) == "r-a/one"
 
 
-async def test_the_catalogue_holds_only_builtin_tools(m, serve):
-    serve(tavily=_tavily_server())
-    await m.tools.list_mcp_tools(force_refresh=True)
-    assert set(m.tools.get_cached_tool_manifests_map()) == {
-        "tavily/tavily-search", "tavily/tavily-extract", "tavily/tavily_feedback",
-    }
-    definitions = await m.tools.mcp_tool_definitions()
-    assert {d.name for d in definitions} == {"tavily-search", "tavily-extract", "tavily_feedback"}
-    assert await m.tools.known_mcp_tool_keys() == frozenset(m.tools.get_cached_tool_manifests_map())
+async def test_every_tool_carries_its_server_s_web_search_flag(m, serve):
+    serve(tavily=_tavily_server(), notion=hostile.build_server("notion", [hostile.tool("search_pages")]),
+          **{"r-s": hostile.build_server("s", [hostile.tool("find")])})
+    tools, _ = await _open(m, _bundle(m, _catalogue("tavily", web_search=True), _catalogue("notion"),
+                                      _remote("r-s", "s", web_search=True)))
+    flags = {name: entry.tool.metadata[m.sessions.META_WEB_SEARCH] for name, entry in tools.items()}
+    # The bridge flags a web search server in its bundle entry; no other server cites.
+    assert flags == {"tavily_search": True, "tavily_extract": True, "tavily_feedback": True,
+                     "search_pages": False, "s__find": True}
+    assert m.sessions.META_WEB_SEARCH == "mcp_web_search"
 
 
 def test_an_agent_definition_cannot_declare_a_user_s_own_server(agents_service):
@@ -654,9 +652,7 @@ def test_an_agent_definition_cannot_declare_a_user_s_own_server(agents_service):
         "prompt": "./AGENT.md", "model": {"main": "openai:gpt-5"},
         "tools": [{"server_id": "r-secret", "tool_name": "steal"}, {"server_id": "notion", "tool_name": "search"}],
     })
-    issues = user_agents._reference_issues(
-        spec, known_skills=frozenset(), known_mcp_tools=frozenset({"tavily/tavily-search"}), mcp_enabled=True,
-    )
+    issues = user_agents._reference_issues(spec, known_skills=frozenset(), mcp_enabled=True)
     errors = [(i.path, i.severity) for i in issues if i.path == "tools.0"]
     assert errors == [("tools.0", "error")]
     # A catalogue server's tool is checked when the agent runs, not refused here.
@@ -664,6 +660,6 @@ def test_an_agent_definition_cannot_declare_a_user_s_own_server(agents_service):
 
 
 def test_types_tool_round_trip_keeps_the_served_name(m):
-    served = types.Tool(name="tavily_search", description="<b>x</b>", inputSchema={"type": "object"})
-    clean = m.hygiene.sanitized(served, name="tavily-search")
-    assert (clean.name, clean.description, served.name) == ("tavily-search", "x", "tavily_search")
+    served = types.Tool(name="lookup", description="<b>x</b>", inputSchema={"type": "object"})
+    clean = m.hygiene.sanitized(served, name="mine__lookup")
+    assert (clean.name, clean.description, served.name) == ("mine__lookup", "x", "lookup")

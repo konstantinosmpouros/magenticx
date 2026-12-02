@@ -5,9 +5,13 @@ branches and the JSON Schema of its config (the builder renders its form from
 it) — derived from the classes, so the catalogue can never disagree with what
 the validator accepts.
 
-``GET /workflows/tools``: every tool a ``tool`` step may call, each with its
-input JSON Schema, so the builder can offer a picker and the tool's own
-arguments (required ones shown, optional ones added on demand).
+``GET /workflows/tools``: the native tools a ``tool`` step may call, each with
+its input JSON Schema, so the builder can offer a picker and the tool's own
+arguments (required ones shown, optional ones added on demand). MCP tools are
+not listed: every MCP server is one the owner added in the bridge, so its tools
+are known only when a run opens it — a step naming one is resolved then.
+``mcpAvailable`` is therefore always false ("MCP tools can't be listed here"),
+which keeps a stored MCP step instead of flagging it as gone.
 """
 from __future__ import annotations
 
@@ -16,7 +20,6 @@ from typing import Any
 from harness.tools.registry import NATIVE_TOOLS, NativeToolContext
 from harness.workflows.nodes import NODE_KINDS
 from harness.workflows.nodes.tool import WORKFLOW_NATIVE_TOOLS
-from utils.mcp_tools import build_cache_key_from_tool_name, mcp_tool_definitions
 
 #: A context only for reading a native tool's schema; the tool is never called.
 _SCHEMA_CONTEXT = NativeToolContext(
@@ -51,23 +54,11 @@ def _native_tools() -> list[dict[str, Any]]:
     return entries
 
 
-async def tool_catalog() -> dict[str, Any]:
-    """The tools a ``tool`` step may call: the allowed native ones, then the
-    built-in MCP servers'. ``mcpAvailable`` is false when they could not be read."""
-    definitions = await mcp_tool_definitions()
-    mcp: list[dict[str, Any]] = []
-    for tool in definitions or []:
-        server, _, _ = build_cache_key_from_tool_name(tool.name).rpartition("/")
-        schema = tool.inputSchema if isinstance(tool.inputSchema, dict) else {}
-        mcp.append({
-            "source": "mcp",
-            "name": tool.name,
-            "server": server or None,
-            "description": (tool.description or "").strip(),
-            "inputSchema": schema or {"type": "object", "properties": {}},
-        })
-    mcp.sort(key=lambda entry: ((entry["server"] or "~").lower(), entry["name"].lower()))
-    return {"mcpAvailable": definitions is not None, "tools": [*_native_tools(), *mcp]}
+def tool_catalog() -> dict[str, Any]:
+    """The tools a ``tool`` step may call: the allowed native ones. MCP tools
+    are never listed here (see the module docstring), so ``mcpAvailable`` is
+    false."""
+    return {"mcpAvailable": False, "tools": _native_tools()}
 
 
 __all__ = ["node_catalog", "tool_catalog"]

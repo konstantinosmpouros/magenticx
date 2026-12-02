@@ -24,7 +24,6 @@ import pytest
 from types import SimpleNamespace
 
 
-
 def _stops(interrupt_on: dict) -> dict:
     """Which tools the built ``interrupt_on`` stops for, run without an approval mode
     (plan 39): every entry is a per-call rule now, so ask each one."""
@@ -105,15 +104,8 @@ def test_a_key_matching_nothing_gates_nothing(resolve):
 
 
 # ---------------------------------------------------------------------------
-# Direction
+# Junk never becomes a gate
 # ---------------------------------------------------------------------------
-def test_gates_are_only_ever_true(resolve):
-    assert all(
-        v is True
-        for v in resolve({"arxiv/download_paper": True, "write_file": True}).values()
-    )
-
-
 @pytest.mark.parametrize(
     "carried", [None, [], "download_paper", 42, {"a": 1}, {"": True}, {7: True}]
 )

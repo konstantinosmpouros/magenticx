@@ -1,6 +1,6 @@
 """The one httpx client every MCP connection of this service uses (plan 46 §3).
 
-Every MCP session — the built-in Tavily server and each server a user added —
+Every MCP session — each one to a server a user added to their registry —
 goes out through ``mcp_gateway``, the stack's egress proxy (Smokescreen). The
 proxy refuses any non-public destination at connect time; this module is the
 client half of the same policy, and the half that owns what the proxy cannot

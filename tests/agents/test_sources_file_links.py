@@ -21,6 +21,11 @@ FIXTURES = Path(__file__).parent / "fixtures" / "sources"
 SEARCH = (FIXTURES / "tavily-search.txt").read_text(encoding="utf-8")
 
 
+def _middleware(mw, **kwargs):
+    """A ``SourcesMiddleware`` for a run whose one web search tool is Tavily's search."""
+    return mw.SourcesMiddleware(is_web_search_tool=lambda name: name == "tavily-search", **kwargs)
+
+
 @pytest.fixture
 def links(agents_service):
     return importlib.import_module("harness.sources.file_links")
@@ -123,7 +128,7 @@ def _write(middleware, name: str, args: dict[str, Any]) -> dict[str, Any]:
 
 
 def test_a_file_cites_the_pages_the_agent_found(mw):
-    middleware = mw.SourcesMiddleware(user_id="u1", conversation_id="c1", store=_Store())
+    middleware = _middleware(mw, user_id="u1", conversation_id="c1", store=_Store())
     first = _search(middleware)[0]
     got = _write(middleware, "write_file", {"file_path": "/brief.md", "content": f"A fact [src:{first['id']}]."})
     assert "[src:" not in got["content"]
@@ -132,7 +137,7 @@ def test_a_file_cites_the_pages_the_agent_found(mw):
 
 
 def test_an_edit_s_new_text_is_linked_too(mw):
-    middleware = mw.SourcesMiddleware(store=_Store())
+    middleware = _middleware(mw, store=_Store())
     first = _search(middleware)[0]
     got = _write(middleware, "edit_file", {"file_path": "/a.md", "old_string": "x [src:aaaaaa]",
                                            "new_string": f"y [src:{first['id']}]"})
@@ -143,7 +148,7 @@ def test_an_edit_s_new_text_is_linked_too(mw):
 def test_a_source_another_agent_found_resolves_from_the_store(mw, Source):
     stored = _source(Source, "abc123", "https://found.example/by-researcher")
     store = _Store(stored=[stored])
-    middleware = mw.SourcesMiddleware(user_id="u1", conversation_id="c1", store=store)
+    middleware = _middleware(mw, user_id="u1", conversation_id="c1", store=store)
     got = _write(middleware, "write_file", {"file_path": "/b.md", "content": "Fact [src:abc123]."})
     assert got["content"] == "Fact ([found.example](https://found.example/by-researcher))."
     assert store.listed == 1
@@ -151,7 +156,7 @@ def test_a_source_another_agent_found_resolves_from_the_store(mw, Source):
 
 def test_the_store_is_not_asked_when_every_id_is_known(mw):
     store = _Store()
-    middleware = mw.SourcesMiddleware(user_id="u1", conversation_id="c1", store=store)
+    middleware = _middleware(mw, user_id="u1", conversation_id="c1", store=store)
     first = _search(middleware)[0]
     _write(middleware, "write_file", {"file_path": "/c.md", "content": f"F [src:{first['id']}]."})
     assert store.listed == 0
@@ -159,13 +164,13 @@ def test_the_store_is_not_asked_when_every_id_is_known(mw):
 
 def test_a_store_failure_still_writes_the_file_without_the_markers(mw):
     store = _Store(fail=psycopg.OperationalError("down"))
-    middleware = mw.SourcesMiddleware(user_id="u1", conversation_id="c1", store=store)
+    middleware = _middleware(mw, user_id="u1", conversation_id="c1", store=store)
     got = _write(middleware, "write_file", {"file_path": "/d.md", "content": "Fact [src:abc123]."})
     assert got["content"] == "Fact."
 
 
 def test_other_tools_and_marker_free_files_pass_through_untouched(mw):
-    middleware = mw.SourcesMiddleware(store=_Store())
+    middleware = _middleware(mw, store=_Store())
     request = _request("write_file", {"file_path": "/e.md", "content": "no markers"})
     passed: list[Any] = []
 
@@ -190,7 +195,7 @@ def test_the_model_s_own_call_is_linked_before_any_approval_sees_it(mw, Source):
     """HITL pauses in ``after_model``, before any tool runs: the rewrite must
     already be on the model's message, so the approval card shows links."""
     stored = _source(Source, "abc123", "https://found.example/page")
-    middleware = mw.SourcesMiddleware(user_id="u1", conversation_id="c1", store=_Store(stored=[stored]))
+    middleware = _middleware(mw, user_id="u1", conversation_id="c1", store=_Store(stored=[stored]))
 
     async def model(request):
         return ModelResponse(result=[_model_turn("Fact [src:abc123].")])
@@ -205,7 +210,7 @@ def test_the_model_s_own_call_is_linked_before_any_approval_sees_it(mw, Source):
 
 def test_a_model_turn_without_file_markers_is_returned_as_is(mw):
     store = _Store()
-    middleware = mw.SourcesMiddleware(user_id="u1", conversation_id="c1", store=store)
+    middleware = _middleware(mw, user_id="u1", conversation_id="c1", store=store)
     response = ModelResponse(result=[_model_turn("No markers here.")])
 
     async def model(request):
@@ -216,7 +221,7 @@ def test_a_model_turn_without_file_markers_is_returned_as_is(mw):
 
 
 def test_the_sync_model_path_links_what_the_agent_was_shown(mw):
-    middleware = mw.SourcesMiddleware(store=_Store())
+    middleware = _middleware(mw, store=_Store())
     first = _search(middleware)[0]
     message = middleware.wrap_model_call(None, lambda request: _model_turn(f"F [src:{first['id']}]."))
     assert "[src:" not in message.tool_calls[0]["args"]["content"]
@@ -224,7 +229,7 @@ def test_the_sync_model_path_links_what_the_agent_was_shown(mw):
 
 
 def test_the_sync_path_links_what_the_agent_was_shown(mw):
-    middleware = mw.SourcesMiddleware(store=_Store())
+    middleware = _middleware(mw, store=_Store())
     first = middleware.wrap_tool_call(
         _request("tavily-search", {"query": "q"}, "s1"),
         lambda r: ToolMessage(content=SEARCH, tool_call_id="s1"),

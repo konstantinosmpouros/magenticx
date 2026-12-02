@@ -19,7 +19,6 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/shared/lib/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/shared/lib/api")>()),
   getAgentTools: vi.fn(async () => ({ agentSlug: "x", tools: [] })),
-  getTools: vi.fn(async () => []),
   getAgentModels: vi.fn(async () => []),
   // A custom agent's page loads its version list (the Overview's Version row).
   listMyAgentVersions: vi.fn(async () => []),

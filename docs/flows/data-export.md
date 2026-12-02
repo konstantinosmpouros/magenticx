@@ -107,7 +107,7 @@ account/avatar.webp                  the profile photo, if set
 account/preferences.json             settings
 account/tool_preferences.ndjson
 account/mcp_servers.ndjson           the MCP servers added on the Plugins page (plan 46): server_id, kind, catalogue_id,
-                                     display_name, url, auth_type, auth_header (the name only), enabled, trusted,
+                                     display_name, url, auth_type, auth_header (the name only), enabled, trusted, web_search,
                                      installed_at, tools (the approved tool names) — never a key or OAuth setting
 account/secrets.ndjson               the stored keys and tokens (plan 46): id, purpose, hint (last 4, keys only),
                                      issuer, expires_at, created_at, updated_at, last_used_at, daily_uses [{day, uses}]

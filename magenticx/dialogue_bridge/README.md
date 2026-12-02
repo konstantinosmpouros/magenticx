@@ -299,7 +299,6 @@ flowchart TD
 
 ### 8.3 Tool catalog behavior
 
-- `GET /v1/catalog/tools` simply proxies the `agents` service `/tools` endpoint.
 - `GET /v1/catalog/models` (the user-agent model allowlist, in order) and `GET /v1/catalog/builtin-tools` (built-in tools with `group`, `hitlDefault`, `locked`, `gateable`, `mainOnly`) proxy `/models` and `/builtin-tools` the same way, for the agent builder. An upstream 404 is returned as a 404, so the bridge can be deployed before an agents service that serves them.
 - No separate tool cache exists in the bridge.
 
@@ -619,7 +618,6 @@ Either `content` or at least one attachment must be present for non-placeholder 
 | Endpoint | Method |
 | --- | --- |
 | `/v1/catalog/agents` | `GET` |
-| `/v1/catalog/tools` | `GET` |
 | `/v1/catalog/models` | `GET` |
 | `/v1/catalog/builtin-tools` | `GET` |
 

@@ -1,7 +1,7 @@
 import { useTheme } from "next-themes";
-import { AppWindow, Archive, ExternalLink, MoonStar, Sparkles } from "lucide-react";
+import { Archive, ExternalLink, MoonStar, Sparkles } from "lucide-react";
 
-import type { ConversationSummary, HelpCard, ToolWithStatus } from "@/shared/lib/types";
+import type { ConversationSummary, HelpCard } from "@/shared/lib/types";
 import { themeFor } from "@/styles/theme/themes";
 import { InfoCard, SoftPanel } from "@/shared/ui/surfaces";
 
@@ -26,16 +26,12 @@ const HELP_CARDS: HelpCard[] = [
 
 type HelpTabProps = {
   archivedConversations: ConversationSummary[];
-  availableTools: ToolWithStatus[];
 };
 
-export default function HelpTab({ archivedConversations, availableTools }: HelpTabProps) {
+export default function HelpTab({ archivedConversations }: HelpTabProps) {
   // resolvedTheme, not theme: theme can still be a legacy "light" / "dark".
   const { resolvedTheme } = useTheme();
   const currentTheme = themeFor(resolvedTheme);
-  // Tools are no longer globally enabled/disabled — this is the size of the
-  // available MCP catalog (per-agent enablement lives on each agent's page under Agents).
-  const toolCount = availableTools.length;
 
   const handleHelpCardClick = (card: HelpCard) => {
     if (!card.href) return;
@@ -86,19 +82,6 @@ export default function HelpTab({ archivedConversations, availableTools }: HelpT
           description="A compact status summary for the most visible settings surfaces."
         >
           <SoftPanel className="divide-y divide-border/35 overflow-hidden">
-            <div className="flex items-center gap-3 px-5 py-4">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                <AppWindow size={16} />
-              </div>
-              <div>
-                <p className="text-sm font-semibold text-foreground">
-                  {toolCount} tool{toolCount === 1 ? "" : "s"}
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  MCP tools currently available in chat.
-                </p>
-              </div>
-            </div>
             <div className="flex items-center gap-3 px-5 py-4">
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
                 <Archive size={16} />

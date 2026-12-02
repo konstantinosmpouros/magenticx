@@ -4,6 +4,7 @@ import { ChevronRight, Loader2, Plug } from "lucide-react";
 import { Button } from "@/shared/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/shared/ui/collapsible";
 import { Input } from "@/shared/ui/input";
+import { ToggleSwitch } from "@/shared/ui/surfaces";
 import { cn } from "@/shared/lib/utils";
 import type { McpServer } from "@/shared/lib/types";
 import type { useMcpServerForm } from "@/features/plugins/hooks/useMcpServerForm";
@@ -20,7 +21,11 @@ import { McpTestResult } from "./McpTestResult";
  * No auth-type picker: when the test says the server signs users in with
  * OAuth, Save becomes Connect on its own.
  *
- * A catalogue server's URL is the vendor's, so editing one shows only its key.
+ * "Searches the web" marks a custom server as a web search server: only such
+ * servers' results get source citations in answers.
+ *
+ * A catalogue server's URL is the vendor's, so editing one shows only its key
+ * (its web search flag is the catalogue's, shown on its row).
  * The form's state and its rules live in `useMcpServerForm`; this renders it.
  */
 export function McpServerForm({
@@ -38,6 +43,8 @@ export function McpServerForm({
   const urlId = useId();
   const urlHintId = useId();
   const headerNameId = useId();
+  const webSearchId = useId();
+  const webSearchHintId = useId();
   const keyOnly = server !== null && server.kind !== "remote";
   const tokenSaved =
     server?.authType === "token" && server.secret?.state === "saved" ? secretLine(server.secret) : null;
@@ -114,6 +121,27 @@ export function McpServerForm({
           value={form.fields.token}
           onChange={form.setToken}
         />
+
+        {keyOnly ? null : (
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0 space-y-1">
+              <label htmlFor={webSearchId} className="block text-[13px] font-medium text-foreground">
+                Searches the web
+              </label>
+              <p id={webSearchHintId} className="text-xs text-muted-foreground">
+                Its results get source citations in answers.
+              </p>
+            </div>
+            <ToggleSwitch
+              id={webSearchId}
+              checked={form.webSearch}
+              disabled={form.saving}
+              onToggle={() => form.setWebSearch(!form.webSearch)}
+              label="Searches the web"
+              describedBy={webSearchHintId}
+            />
+          </div>
+        )}
 
         {keyOnly ? null : (
           <Collapsible open={form.advancedOpen} onOpenChange={form.setAdvancedOpen}>

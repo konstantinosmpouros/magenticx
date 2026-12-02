@@ -75,7 +75,6 @@ from harness.workflows.nodes.base import (
     NodeConfig,
     NodeContext,
     NodeResult,
-    ValidationContext,
     WorkflowNode,
 )
 from harness.workflows.state import MAX_CONVERSATION_MESSAGES
@@ -241,7 +240,7 @@ class LlmNode(WorkflowNode):
             model["default"] = default
         return schema
 
-    def validate_semantics(self, ctx: ValidationContext) -> list[tuple[str, str]]:
+    def validate_semantics(self) -> list[tuple[str, str]]:
         issues = context_issues(self.config.context, self.spec, self.id)
         model = self.config.model
         if model not in settings.registry.allowed_agent_models:

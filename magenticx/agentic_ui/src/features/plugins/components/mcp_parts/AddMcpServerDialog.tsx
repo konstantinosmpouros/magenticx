@@ -19,8 +19,8 @@ type Step = { kind: "pick" } | { kind: "custom" } | { kind: "key"; entry: McpCat
  * "+ New MCP server" and Edit (plan 46 §4.4.1), replacing the old "Coming
  * soon" dialog. A Dialog on a wide screen, a bottom Sheet on a phone.
  *
- * Add, step 1: the catalogue (searchable) or a custom server. A built-in or
- * keyless vendor server is added at once; an OAuth vendor shows only Connect;
+ * Add, step 1: the catalogue (searchable) or a custom server. A keyless
+ * vendor server is added at once; an OAuth vendor shows only Connect;
  * one that takes a key asks for it. Step 2 for a custom server is the Claude
  * API's fields (McpServerForm). Edit opens straight on the form, the server's
  * saved key described, never shown.

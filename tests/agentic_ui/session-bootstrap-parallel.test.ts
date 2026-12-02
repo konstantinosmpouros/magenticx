@@ -16,7 +16,6 @@ import { useAuthRehydrateEffect } from "@/features/auth/hooks/useSessionEffects"
 const api = vi.hoisted(() => ({
   restoreSessionWhenReachable: vi.fn(),
   getAgents: vi.fn(),
-  getTools: vi.fn(),
   getUserPreferences: vi.fn(),
   getSidebarConversations: vi.fn(),
 }));
@@ -47,7 +46,7 @@ const deferred = <T>() => {
 };
 
 const snapshotFor = (selectedAgent: string) => ({
-  version: 5,
+  version: 6,
   selectedAgent,
   isPrivateMode: false,
   activeProfileTab: "general",
@@ -55,7 +54,6 @@ const snapshotFor = (selectedAgent: string) => ({
   lastConversationId: null,
   agents: [],
   conversations: [],
-  availableTools: [],
   myRegistrySkills: [],
   userPreferences: { suggestionsEnabled: true },
 });
@@ -76,7 +74,6 @@ const mount = () => {
     setSessionReady: vi.fn(),
     setPendingDeletion: vi.fn(),
     setAgents: vi.fn(),
-    setAvailableTools: vi.fn(),
     setMyRegistrySkills: vi.fn(),
     setUserPreferences: vi.fn(),
     setConversations: vi.fn(),
@@ -99,7 +96,6 @@ describe("session bootstrap", () => {
     auth.loadSession.mockReturnValue({ userId: "u1" });
     ui.loadUISnapshot.mockResolvedValue(snapshotFor("agent-u1"));
     api.getAgents.mockResolvedValue([]);
-    api.getTools.mockResolvedValue([]);
     api.getUserPreferences.mockResolvedValue({});
     api.getSidebarConversations.mockResolvedValue([]);
   });

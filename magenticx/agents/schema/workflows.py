@@ -123,8 +123,9 @@ class WorkflowTool(BaseModel):
 
 
 class WorkflowTools(BaseModel):
-    """``GET /workflows/tools``: the Tool step's picker. ``mcpAvailable`` is
-    false when the MCP gateway could not be read (native tools still listed)."""
+    """``GET /workflows/tools``: the Tool step's picker — the native tools.
+    ``mcpAvailable`` is always false: MCP tools come from the owner's own
+    servers and are resolved when the step runs, never listed here."""
 
     mcpAvailable: bool
     tools: list[WorkflowTool]

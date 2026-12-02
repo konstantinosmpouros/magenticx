@@ -573,24 +573,6 @@ export const MemoryDetailSchema = z.record(z.string(), z.unknown()).transform((r
 export type MemoryDetail = z.infer<typeof MemoryDetailSchema>;
 
 // ---------------------------------------------------------------------------
-// Tools catalog (snake_case wire → camelCase app)
-// ---------------------------------------------------------------------------
-const toToolMetadata = (raw: Record<string, unknown>) => ({
-  serverId: typeof raw.server_id === "string" ? raw.server_id : "",
-  toolName: typeof raw.tool_name === "string" ? raw.tool_name : "unknown-tool",
-  description: typeof raw.description === "string" ? raw.description : "",
-  parameterCount: Number.isFinite(raw.parameter_count)
-    ? Math.max(0, Number(raw.parameter_count))
-    : 0,
-});
-export const ToolMetadataSchema = z.record(z.string(), z.unknown()).transform(toToolMetadata);
-export const ToolMetadataListSchema = z
-  .array(z.unknown())
-  .catch([])
-  .transform((rows) => rows.map((row) => toToolMetadata(row as Record<string, unknown>)));
-export type ToolMetadata = z.infer<typeof ToolMetadataSchema>;
-
-// ---------------------------------------------------------------------------
 // Per-agent tools (an agent's page) — GET/POST /v1/agents/{user}/{slug}/tools
 // ---------------------------------------------------------------------------
 export const AgentToolRowSchema = z.object({
@@ -620,7 +602,7 @@ export const AgentToolRowSchema = z.object({
   // ("Asks: server not trusted"). Absent (or null) on every other row, so these
   // keys stay optional — an older bridge sends none of them.
   serverId: z.string().nullish().catch(undefined),
-  serverKind: z.enum(["builtin", "catalogue", "remote"]).nullish().catch(undefined),
+  serverKind: z.enum(["catalogue", "remote"]).nullish().catch(undefined),
   trusted: z.boolean().nullish().catch(undefined),
   approvalReason: z.string().nullish().catch(undefined),
 });
@@ -673,7 +655,7 @@ export type McpToolWire = z.output<typeof McpToolWireSchema>;
 
 export const McpServerWireSchema = z.object({
   id: z.string().min(1),
-  kind: z.enum(["builtin", "catalogue", "remote"]).catch("remote"),
+  kind: z.enum(["catalogue", "remote"]).catch("remote"),
   catalogue_id: nullableString,
   name: z.string().catch(""),
   url: nullableString,
@@ -682,6 +664,9 @@ export const McpServerWireSchema = z.object({
   auth_header: nullableString,
   enabled: z.boolean().catch(false),
   trusted: z.boolean().catch(false),
+  // A web search server (its results get source citations). Missing or
+  // malformed reads as false: never claim citations the bridge did not.
+  web_search: z.boolean().catch(false),
   // Unknown health is "not runnable" on the bridge; the page shows it as unchecked.
   health: z
     .enum(["unknown", "ok", "auth_required", "unreachable", "blocked", "changed"])
@@ -714,13 +699,14 @@ export type McpServerWire = z.output<typeof McpServerWireSchema>;
 
 export const McpCatalogueEntryWireSchema = z.object({
   id: z.string().min(1),
-  kind: z.enum(["builtin", "vendor_remote"]).catch("vendor_remote"),
+  kind: z.literal("vendor_remote").catch("vendor_remote"),
   name: z.string().catch(""),
   description: z.string().catch(""),
   logo: nullableString,
   url: nullableString,
   auth_type: z.enum(["none", "token", "oauth"]).catch("none"),
   tools_hint: stringList,
+  web_search: z.boolean().catch(false),
   added: z.boolean().catch(false),
 });
 export type McpCatalogueEntryWire = z.output<typeof McpCatalogueEntryWireSchema>;

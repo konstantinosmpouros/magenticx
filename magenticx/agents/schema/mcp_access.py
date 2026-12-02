@@ -16,14 +16,14 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
 
-#: A server id: a catalogue id (``tavily``, ``notion``) or ``r-<slug>``.
+#: A server id: a catalogue id (``github``, ``notion``) or ``r-<slug>``.
 SERVER_ID_PATTERN = r"^[a-z0-9][a-z0-9_-]{0,63}$"
 #: The id prefix of a server a user added themselves (never declarable in an agent).
 USER_SERVER_PREFIX = "r-"
 #: The model-facing prefix of a user's remote server's tools.
 PREFIX_PATTERN = r"^[A-Za-z0-9_-]{1,40}$"
-#: Most servers one run may carry (20 per user, plus the built-in one).
-MAX_SERVERS = 21
+#: Most servers one run may carry (the bridge's per-user registry cap).
+MAX_SERVERS = 20
 #: Most headers one server may carry, and the longest value.
 MAX_HEADERS = 8
 MAX_HEADER_VALUE_CHARS = 8192
@@ -38,27 +38,31 @@ _RESERVED_HEADERS = frozenset({
 
 
 class McpServerAccess(BaseModel):
-    """One server a run may open.
-
-    ``builtin`` servers (Tavily) carry only their id: the agents fill the URL
-    and key from their own settings. ``catalogue`` and ``remote`` servers carry
-    their URL and their own headers (credentials included) — only that server's
-    session ever sees them. ``trusted=False`` means the server's own tool hints
+    """One server a run may open: a server the run's owner added to their own
+    registry in the bridge — a ``catalogue`` vendor pick or a ``remote`` custom
+    server. There are no built-in servers: every entry carries its URL and its
+    own headers (credentials included), and only that server's session ever
+    sees them. ``trusted=False`` means the server's own tool hints
     are ignored (every tool asks, even in Autopilot). ``tools_hash`` is the
     snapshot the user approved; a live list that differs drops the server's
-    tools for the run.
+    tools for the run. ``web_search=True`` marks a server that searches or
+    fetches the web: its tools' results are read for citable sources
+    (``[src:ID]``, plan 42); no other server's results ever are.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     id: str = Field(pattern=SERVER_ID_PATTERN)
-    kind: Literal["builtin", "catalogue", "remote"]
+    kind: Literal["catalogue", "remote"]
     url: str | None = Field(default=None, max_length=2048)
     transport: Literal["streamable_http", "sse"] = "streamable_http"
     prefix: str | None = Field(default=None, pattern=PREFIX_PATTERN)
     headers: dict[str, SecretStr] = Field(default_factory=dict)
     trusted: bool = False
     tools_hash: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    #: The server searches / fetches the web: its tools' results are cited.
+    #: Default False keeps a bundle from a bridge that predates the flag valid.
+    web_search: bool = False
 
     @field_validator("headers")
     @classmethod

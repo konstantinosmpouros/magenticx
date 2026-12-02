@@ -5,16 +5,18 @@ Pinned here:
 * the bundle rides the agents request body as a **top-level** ``mcp_access``
   (beside ``messages`` and ``config``), on the ``/stream`` leg and on every
   ``/resume`` leg — never inside ``config``, ``configurable`` or ``context``;
-* it lists the built-in Tavily by id only, and the user's runnable servers
-  with their URL, prefix, trust, approved ``tools_hash`` and headers; a
+* it lists only the user's runnable servers (there is no built-in one), with
+  their URL, prefix, trust, web search flag, approved ``tools_hash`` and
+  headers (a catalogue server's flag is its entry's, a remote one's the
+  user's); a
   disabled, changed, blocked or untested server is left out, and so is one
   whose secret cannot be opened — never the run;
 * a marked secret appears nowhere but that body: not in the run config, not
   in Redis (event log, drafts, policy), not in the database rows of the run;
 * the run's ``tool_config.approvals`` carries "Ask first" for the user's
   server tools by default;
-* MCP off on the bridge → no ``mcp_access`` at all (the agents load their
-  built-in servers only).
+* MCP off on the bridge → no ``mcp_access`` at all (the run opens no MCP
+  server).
 """
 from __future__ import annotations
 
@@ -48,12 +50,9 @@ SNAPSHOT = {"transport": "streamable_http", "tools": [
 
 @pytest.fixture
 async def mcp_on(monkeypatch, session_factory):
-    """MCP on (an egress proxy configured), the secrets store and the built-in catalogue entry."""
+    """MCP on (an egress proxy configured) and the secrets store."""
     monkeypatch.setattr(settings.mcp, "gateway_url", "http://mcp_gateway:4750")
     monkeypatch.setattr(user_secrets, "SessionLocal", session_factory)
-    async with session_factory() as db:
-        db.add(McpCatalogueEntryTable(id="tavily", kind="builtin", display_name="Tavily", auth_type="none"))
-        await db.commit()
 
 
 async def _server(session_factory, user_id: str, server_id: str, **overrides: Any) -> None:
@@ -86,14 +85,37 @@ async def test_the_bundle_lists_only_runnable_servers(mcp_on, session_factory, s
     async with session_factory() as db:
         bundle = await mcp_access.build_bundle(db, uid)
     wire = bundle.wire()
-    assert [s["id"] for s in wire["servers"]] == ["tavily", "r-good", "r-header"]
-    assert wire["servers"][0] == {"id": "tavily", "kind": "builtin"}
-    good = wire["servers"][1]
+    assert [s["id"] for s in wire["servers"]] == ["r-good", "r-header"]
+    good = wire["servers"][0]
     assert good == {"id": "r-good", "kind": "remote", "url": "https://good.example.com/mcp",
                     "transport": "streamable_http", "prefix": "good",
-                    "headers": {"Authorization": f"Bearer {MARKED}"}, "trusted": True, "tools_hash": "ab" * 32}
-    assert wire["servers"][2]["headers"] == {"X-Api-Key": "hv-123456789012"}
+                    "headers": {"Authorization": f"Bearer {MARKED}"}, "trusted": True, "tools_hash": "ab" * 32,
+                    "web_search": False}
+    assert wire["servers"][1]["headers"] == {"X-Api-Key": "hv-123456789012"}
     assert MARKED not in repr(bundle)
+
+
+async def test_the_bundle_carries_each_servers_web_search_flag(mcp_on, session_factory, seeded_user):
+    """Catalogue: the entry's flag (the row's own column is ignored). Remote: the user's choice."""
+    uid = seeded_user.id
+    async with session_factory() as db:
+        db.add(McpCatalogueEntryTable(id="notion", kind="vendor_remote", display_name="Notion",
+                                      url="https://mcp.notion.com/mcp", auth_type="none", web_search=False))
+        db.add(McpCatalogueEntryTable(id="searchco", kind="vendor_remote", display_name="SearchCo",
+                                      url="https://mcp.searchco.example/mcp", auth_type="none", web_search=True))
+        await db.commit()
+    # The notion row claims the flag on its own column: the entry wins.
+    await _server(session_factory, uid, "notion", kind="catalogue", catalogue_id="notion", url=None,
+                  web_search=True)
+    await _server(session_factory, uid, "searchco", kind="catalogue", catalogue_id="searchco", url=None)
+    await _server(session_factory, uid, "r-web", web_search=True)
+    await _server(session_factory, uid, "r-plain")
+    async with session_factory() as db:
+        bundle = await mcp_access.build_bundle(db, uid)
+    wire = {s["id"]: s for s in bundle.wire()["servers"]}
+    assert {sid: s["web_search"] for sid, s in wire.items()} == {
+        "notion": False, "searchco": True, "r-web": True, "r-plain": False}
+    assert wire["searchco"]["url"] == "https://mcp.searchco.example/mcp"
 
 
 async def test_a_secret_that_cannot_be_opened_drops_its_server_not_the_run(
@@ -109,17 +131,13 @@ async def test_a_secret_that_cannot_be_opened_drops_its_server_not_the_run(
     monkeypatch.setattr(mcp_access.user_secrets, "read_for_call", kms_down)
     async with session_factory() as db:
         bundle = await mcp_access.build_bundle(db, uid)
-    assert [s.id for s in bundle.servers] == ["tavily"]
+    assert bundle.servers == []
 
 
-async def test_switching_tavily_off_takes_it_out(mcp_on, session_factory, seeded_user):
-    async with session_factory() as db:
-        db.add(UserMcpServerTable(user_id=seeded_user.id, server_id="tavily", kind="catalogue",
-                                  catalogue_id="tavily", enabled=False))
-        await db.commit()
+async def test_a_user_with_no_servers_gets_an_empty_bundle(mcp_on, session_factory, seeded_user):
     async with session_factory() as db:
         bundle = await mcp_access.build_bundle(db, seeded_user.id)
-    assert bundle.servers == []
+    assert bundle.wire() == {"servers": []}
 
 
 async def test_no_bundle_when_mcp_is_off(session_factory, seeded_user, monkeypatch):
@@ -191,8 +209,8 @@ async def test_the_bundle_rides_the_body_top_level_and_nowhere_else(
         await asyncio.wait_for(task, timeout=5)
 
     [body] = stream_upstream
-    assert [s["id"] for s in body["mcp_access"]["servers"]] == ["tavily", "r-good"]
-    assert body["mcp_access"]["servers"][1]["headers"] == {"Authorization": f"Bearer {MARKED}"}
+    assert [s["id"] for s in body["mcp_access"]["servers"]] == ["r-good"]
+    assert body["mcp_access"]["servers"][0]["headers"] == {"Authorization": f"Bearer {MARKED}"}
     config_text = json.dumps(body["config"])
     assert "mcp_access" not in config_text and MARKED not in config_text
     # Ask first, by default, for the user's server's tools.
@@ -216,5 +234,5 @@ async def test_every_resume_leg_gets_a_fresh_bundle(mcp_on, stream_upstream, ses
     )
     assert result == "completed"
     [body] = stream_upstream
-    assert body["mcp_access"]["servers"][1]["headers"] == {"Authorization": f"Bearer {MARKED}"}
+    assert body["mcp_access"]["servers"][0]["headers"] == {"Authorization": f"Bearer {MARKED}"}
     assert "mcp_access" not in config and "mcp_access" not in config["context"]

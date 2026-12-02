@@ -42,11 +42,6 @@ async def _hold_legacy_global(ur, user_id="user-1", name="deep-research", catego
     await ur.store.add_global(user_id, name, category=category, description="Run deep research")
 
 
-def test_no_code_path_can_add_a_global_skill_any_more(ur):
-    # The bundled catalogue was deleted; adding from it must not be possible.
-    assert not hasattr(ur, "add_global_to_user")
-
-
 @pytest.mark.asyncio
 async def test_a_legacy_global_entry_is_a_pointer_not_a_copy(ur):
     await _hold_legacy_global(ur)

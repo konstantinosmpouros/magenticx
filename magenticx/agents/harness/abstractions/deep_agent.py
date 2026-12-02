@@ -552,7 +552,8 @@ class DeepAgent(BaseAgent, ABC):
     def _ensure_sources_middleware(self, stack: Sequence[Any] | None) -> list[Any]:
         """Return ``stack`` with ``SourcesMiddleware`` guaranteed (never duplicated),
         bound to this run's user and conversation so a task's sources are kept
-        where the orchestrator's citations resolve (plan 42).
+        where the orchestrator's citations resolve (plan 42), and to this run's
+        web search tools (``is_web_search_tool``): no other tool is cited.
 
         Placed directly before ``ToolErrorMiddleware`` (first means outermost):
         a tool that raised reaches it as an error result and is left alone, and
@@ -565,7 +566,7 @@ class DeepAgent(BaseAgent, ABC):
         index = next((i for i, m in enumerate(items) if isinstance(m, ToolErrorMiddleware)), 0)
         items.insert(index, SourcesMiddleware(
             user_id=ctx.get("user_id") or None, conversation_id=ctx.get("conversation_id") or None,
-            is_mcp_tool=self.is_mcp_tool,
+            is_web_search_tool=self.is_web_search_tool,
         ))
         return items
 
@@ -664,10 +665,10 @@ class DeepAgent(BaseAgent, ABC):
             has_default_skills=self._has_default_skills,
             has_platform_skills=self.platform_skills_dir is not None,
             search_past_convs=bool(ctx.get("search_past_convs")),
-            # The same registry SourcesMiddleware reads: the citing rule is
-            # stated only when a tool will really hand out source ids.
+            # The same check SourcesMiddleware makes: the citing rule is stated
+            # only when a web search tool will really hand out source ids.
             has_source_tools=any(
-                has_extractor(name, mcp=self.is_mcp_tool(name))
+                has_extractor(name, web_search=self.is_web_search_tool(name))
                 for name in (getattr(tool, "name", None) for tool in run_tools or ())
             ),
             sandbox_enabled=settings.filesystem.sandbox_execution_active,

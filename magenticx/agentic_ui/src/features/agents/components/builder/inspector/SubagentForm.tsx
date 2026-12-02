@@ -50,7 +50,6 @@ export function SubagentForm({ uid }: { uid: string }) {
   const parentName = above.names[above.names.length - 1] || draft.name.trim() || "the agent";
   const inherits = node.tools.length === 0;
   const canAdd = canAddChild(at.depth);
-  const catalogByKey = new Map(catalogs.tools.map((t) => [`${t.serverId}/${t.toolName}`, t]));
   const promptFile = nestedSubagentPromptPath([...above.names, node.name]);
 
   return (
@@ -191,7 +190,6 @@ export function SubagentForm({ uid }: { uid: string }) {
             <ul className="max-h-64 overflow-y-auto p-1.5">
               {above.tools.map((key) => {
                 const on = inherits || node.tools.includes(key);
-                const tool = catalogByKey.get(key);
                 return (
                   <li key={key}>
                     <label
@@ -215,7 +213,7 @@ export function SubagentForm({ uid }: { uid: string }) {
                       />
                       <Wrench className="h-3 w-3 flex-shrink-0 text-muted-foreground" aria-hidden />
                       <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">
-                        {tool?.toolName ?? key.slice(key.indexOf("/") + 1)}
+                        {key.slice(key.indexOf("/") + 1)}
                         <span className="ml-1.5 text-[11px] text-muted-foreground">
                           {key.slice(0, key.indexOf("/"))}
                         </span>

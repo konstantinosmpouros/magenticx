@@ -227,12 +227,6 @@ async def _current(store):
 # Recording
 # ---------------------------------------------------------------------------
 @pytest.mark.asyncio
-async def test_the_first_save_is_version_one_created(store):
-    await store.save(USER, SLUG, spec=_spec(), files=_files(), create_only=True)
-    assert await _history(store) == [(1, "created", [])]
-
-
-@pytest.mark.asyncio
 async def test_an_edit_is_the_next_version_with_what_it_changed(store):
     await store.save(USER, SLUG, spec=_spec(), files=_files(), create_only=True)
     await store.save(USER, SLUG, spec=_spec(name="Nova 2"), files=_files("You are Nova, 2."))

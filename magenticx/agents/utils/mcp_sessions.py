@@ -1,28 +1,29 @@
 """One run's MCP sessions: one per server in its access bundle (plan 46 C1 + D3).
 
-``open_mcp_sessions(bundle)`` replaces the single shared gateway session. For
-every server the run may use it opens its own MCP session — streamable HTTP
-via the pinned ``mcp`` SDK, SSE when the server says so — through the
-``mcp_gateway`` egress proxy (``core.security.mcp_egress``), with only that
-server's headers. The sessions open in parallel, each with its own deadline;
+``open_mcp_sessions(bundle)`` opens one MCP session for every server the
+run's access bundle names, and nothing else: there are no built-in or
+pre-installed servers, so the bundle (built by the bridge from the run owner's
+registry) is the only source of servers, and no bundle opens none. Each is its
+own MCP session — streamable HTTP via the pinned ``mcp`` SDK, SSE when the
+server says so — through the ``mcp_gateway`` egress proxy
+(``core.security.mcp_egress``), with only that server's headers. The sessions open in parallel, each with its own deadline;
 one that fails, times out, serves a bad tool list or changed since the user
 approved it costs only its own tools, never the run.
 
 What a run gets back is a :class:`McpRunTools`: the LangChain tools (converted
 by the pinned ``langchain-mcp-adapters``), renamed for the model and tagged
-with their ``server/tool`` key, server id, kind and trust in ``tool.metadata``.
-That metadata is how the rest of the harness reads an MCP tool per run: the
-tool-choice filter and the approval gates take the key from it
-(``utils.mcp_tools.get_tool_cache_key``), the approval modes the trust, and
-``SourcesMiddleware`` asks the agent which of its tools are MCP tools. Nothing
-of it is process-wide: one user's tools are never visible to another's run.
+with their ``server/tool`` key, server id, kind, trust and web-search flag in
+``tool.metadata``. That metadata is how the rest of the harness reads an MCP
+tool per run: the tool-choice filter and the approval gates take the key from
+it (``utils.mcp_tools.get_tool_cache_key``), the approval modes the trust, and
+``SourcesMiddleware`` cites only the tools whose server is a web search server
+(asked of the agent, ``BaseAgent.is_web_search_tool``). Nothing of it is
+process-wide: one user's tools are never visible to another's run.
 
-**Naming** (contract §2). Built-in and catalogue tools keep their names (a
-built-in's mapped to the platform's stable spelling, ``utils.mcp_builtins``);
-a user's remote server's tools are ``<prefix>__<tool>`` (cut to 64 characters
-with a hash suffix). A built-in or catalogue name that collides with a
-framework tool or with another server's tool is prefixed too; a built-in
-server's name wins over a catalogue one, so ``tavily-search`` stays put.
+**Naming** (contract §2). Catalogue tools keep their served names; a user's
+remote server's tools are ``<prefix>__<tool>`` (cut to 64 characters with a
+hash suffix). A catalogue name that collides with a framework tool or with
+another server's tool is prefixed too.
 
 **Rug pull.** A bundle entry with a ``tools_hash`` is the list the user
 approved; a live list with another hash drops that server's tools for the run
@@ -57,7 +58,6 @@ from core.security.mcp_egress import (
 from core.settings import settings
 from harness.tools.builtins import BUILTIN_BY_NAME
 from schema.mcp_access import McpAccessBundle, McpServerAccess
-from utils.mcp_builtins import BUILTIN_SERVERS
 from utils.mcp_hygiene import (
     MAX_TOOLS_PER_RUN,
     MAX_TOOLS_PER_SERVER,
@@ -77,6 +77,8 @@ META_KEY = "mcp_key"
 META_SERVER = "mcp_server_id"
 META_KIND = "mcp_server_kind"
 META_TRUSTED = "mcp_trusted"
+#: Whether the tool's server searches / fetches the web (its results are cited).
+META_WEB_SEARCH = "mcp_web_search"
 #: Pages of ``tools/list`` read at most (a server cannot keep a run listing).
 _MAX_LIST_PAGES = 10
 #: How long closing one session (its DELETE, the transport's teardown) may take.
@@ -95,8 +97,8 @@ class _Server:
     headers: dict[str, str] = field(repr=False)
     trusted: bool
     tools_hash: str | None
-    #: served name -> stable name (built-in servers only).
-    stable_names: dict[str, str] = field(default_factory=dict)
+    #: A web search server: its tools' results are read for citable sources.
+    web_search: bool = False
 
 
 @dataclass(frozen=True)
@@ -136,50 +138,21 @@ class McpRunTools:
     def by_name(self, name: str) -> McpBoundTool | None:
         return next((entry for entry in self.entries if entry.name == name), None)
 
-    def is_mcp_tool(self, name: object) -> bool:
-        return isinstance(name, str) and self.by_name(name) is not None
-
 
 # ---------------------------------------------------------------------------
 # Which servers: the bundle resolved
 # ---------------------------------------------------------------------------
-def _builtin_entry(server_id: str) -> _Server | None:
-    """A built-in server ready to open, or None when unknown or not configured."""
-    builtin = BUILTIN_SERVERS.get(server_id)
-    if builtin is None or not builtin.configured():
-        return None
-    return _Server(
-        id=builtin.id, kind="builtin", url=builtin.url(), transport="streamable_http",
-        prefix=builtin.id, headers=builtin.headers(), trusted=True, tools_hash=None,
-        stable_names=dict(builtin.tool_names),
-    )
-
-
 def resolve_servers(bundle: McpAccessBundle | None) -> list[_Server]:
-    """The sessions a run opens, in bundle order (built-in servers first).
+    """The sessions a run opens, in bundle order.
 
-    No bundle (an old bridge, MCP off at the bridge, a caller that has none)
-    means the built-in servers only. An entry without a URL, or with a URL the
-    egress rules refuse (not https, not port 443, userinfo), is skipped and
-    logged by server id.
+    No bundle (MCP off at the bridge, the bridge refused or was unreachable, a
+    caller that has none) means no servers: there is no built-in one to fall
+    back to. An entry without a URL, or with a URL the egress rules refuse
+    (not https, not port 443, userinfo), is skipped and logged by server id.
     """
     if bundle is None:
-        return [entry for sid in BUILTIN_SERVERS if (entry := _builtin_entry(sid)) is not None]
-    resolved: list[_Server] = []
-    for server in bundle.servers:
-        if server.kind == "builtin":
-            entry = _builtin_entry(server.id)
-            if entry is None:
-                logger.info("mcp_server_skipped", "Built-in MCP server not configured here",
-                            server_id=server.id, server_kind="builtin", reason="not_configured")
-            else:
-                resolved.append(entry)
-            continue
-        entry = _user_entry(server)
-        if entry is not None:
-            resolved.append(entry)
-    resolved.sort(key=lambda entry: entry.kind != "builtin")
-    return resolved
+        return []
+    return [entry for server in bundle.servers if (entry := _user_entry(server)) is not None]
 
 
 def _user_entry(server: McpServerAccess) -> _Server | None:
@@ -193,7 +166,7 @@ def _user_entry(server: McpServerAccess) -> _Server | None:
     return _Server(
         id=server.id, kind=server.kind, url=str(server.url), transport=server.transport,
         prefix=server.prefix or server.id, headers=server.header_values(),
-        trusted=server.trusted, tools_hash=server.tools_hash,
+        trusted=server.trusted, tools_hash=server.tools_hash, web_search=server.web_search,
     )
 
 
@@ -313,8 +286,6 @@ class _Candidate:
     server: _Server
     session: mcp.ClientSession
     served: types.Tool
-    #: The name the platform uses for it (a built-in's stable name, else served).
-    base_name: str
 
 
 def _accept_server_tools(
@@ -345,28 +316,26 @@ def _accept_server_tools(
 def _model_names(candidates: Sequence[_Candidate]) -> list[str | None]:
     """The model-facing name of each candidate (None = dropped as a duplicate).
 
-    Remote tools are always prefixed. A built-in or catalogue tool keeps its
-    name unless it is reserved, or another server's tool wants the same name —
-    a built-in server's tool keeps it against a catalogue one; two catalogue
-    tools that clash are both prefixed. A name still taken after prefixing is
-    dropped (logged), never silently shadowing another tool.
+    Remote tools are always prefixed. A catalogue tool keeps its served name
+    unless it is reserved, or another server's tool wants the same name — two
+    catalogue tools that clash are both prefixed. A name still taken after
+    prefixing is dropped (logged), never silently shadowing another tool.
     """
     wanted: dict[str, list[int]] = {}
     for index, candidate in enumerate(candidates):
         if candidate.server.kind != "remote":
-            wanted.setdefault(candidate.base_name.lower(), []).append(index)
+            wanted.setdefault(candidate.served.name.lower(), []).append(index)
     names: list[str | None] = []
     taken: set[str] = set()
     for index, candidate in enumerate(candidates):
         server = candidate.server
-        name = candidate.base_name
+        name = candidate.served.name
         if server.kind == "remote":
-            name = prefixed_name(server.prefix, candidate.base_name)
+            name = prefixed_name(server.prefix, name)
         else:
-            rivals = [candidates[i] for i in wanted[name.lower()] if i != index]
-            builtin_wins = server.kind == "builtin" and all(r.server.kind != "builtin" for r in rivals)
-            if name.lower() in RESERVED_TOOL_NAMES or (rivals and not builtin_wins):
-                name = prefixed_name(server.prefix, candidate.base_name)
+            has_rival = any(i != index for i in wanted[name.lower()])
+            if name.lower() in RESERVED_TOOL_NAMES or has_rival:
+                name = prefixed_name(server.prefix, name)
         if name.lower() in taken or name.lower() in RESERVED_TOOL_NAMES:
             logger.warning("mcp_tool_name_collision", "MCP tool dropped: its name is already taken",
                            server_id=server.id, server_kind=server.kind)
@@ -386,16 +355,16 @@ def _bind(candidate: _Candidate, name: str) -> McpBoundTool:
     server put in ``annotations`` / ``_meta`` is left out of the metadata.
     """
     server = candidate.server
-    key_name = candidate.base_name
     definition = sanitized(candidate.served, name=name)
     clean_served = candidate.served.model_copy(update={"description": definition.description})
     tool = convert_mcp_tool_to_langchain_tool(candidate.session, clean_served, server_name=server.id)
     tool.name = name
     metadata: dict[str, Any] = {
-        META_KEY: f"{server.id}/{key_name}",
+        META_KEY: f"{server.id}/{candidate.served.name}",
         META_SERVER: server.id,
         META_KIND: server.kind,
         META_TRUSTED: server.trusted,
+        META_WEB_SEARCH: server.web_search,
     }
     annotations = candidate.served.annotations
     if server.trusted and annotations is not None:
@@ -423,9 +392,7 @@ def build_run_tools(opened: Sequence[tuple[_Server, mcp.ClientSession, list[type
             logger.warning("mcp_run_too_many_tools", "MCP tools over the per-run cap; this server's are dropped",
                            server_id=server.id, server_kind=server.kind, limit=MAX_TOOLS_PER_RUN)
             continue
-        for tool in accepted:
-            base = server.stable_names.get(tool.name, tool.name)
-            candidates.append(_Candidate(server=server, session=session, served=tool, base_name=base))
+        candidates.extend(_Candidate(server=server, session=session, served=tool) for tool in accepted)
     entries = [
         _bind(candidate, name)
         for candidate, name in zip(candidates, _model_names(candidates))
@@ -443,7 +410,7 @@ async def open_mcp_sessions(bundle: McpAccessBundle | None) -> AsyncIterator[Mcp
 
     MCP off (no ``MCP_GATEWAY_URL``) yields no tools without touching the
     network — there is no direct route to fall back to. Otherwise every server
-    of the bundle (built-in only without one) opens in parallel within
+    of the bundle (none without one) opens in parallel within
     ``MCP_CONNECT_TIMEOUT_SECONDS``; a failed one is logged as
     ``mcp_session_unavailable`` and costs only its tools. Anything the caller's
     own work raises inside the block propagates unchanged.
@@ -502,6 +469,7 @@ __all__ = [
     "META_KIND",
     "META_SERVER",
     "META_TRUSTED",
+    "META_WEB_SEARCH",
     "RESERVED_TOOL_NAMES",
     "McpBoundTool",
     "McpEgressUnavailable",

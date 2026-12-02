@@ -3,8 +3,9 @@
 * ``model`` — :class:`Source`, the one schema every layer carries; where
   untrusted search results are made safe (http(s) only, capped, no controls).
 * ``ids`` — the short, deterministic id of a page (hash of its normalised URL).
-* ``extractors`` — the registry: tool name → how to read its result and mark
-  each page with ``[src:ID]`` for the model.
+* ``extractors`` — which results cite (a web search tool's only: its MCP
+  server is flagged ``web_search``) and how to read one and mark each page
+  with ``[src:ID]`` for the model.
 * ``store`` — the conversation's sources in ``agent_runtime``, the registry a
   citation resolves against across runs, sub-agents and background tasks.
 

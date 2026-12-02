@@ -8,7 +8,6 @@ import type {
   ConversationShareListItem,
   ConversationSummary,
   PendingDeletion,
-  ToolMetadata,
   UserPreferences,
   UserProfile,
   UserSkill,
@@ -56,7 +55,6 @@ export type WorkspaceState = {
 
   // Catalogs + preferences
   agents: Agent[];
-  availableTools: ToolMetadata[];
   myRegistrySkills: UserSkill[];
   userPreferences: UserPreferences | null;
   isSavingPreferences: boolean;
@@ -106,7 +104,6 @@ export type WorkspaceState = {
   setAccountDeletionReauth: (v: SetStateArg<"done" | "failed" | null>) => void;
   setUserProfile: (v: SetStateArg<UserProfile | null>) => void;
   setAgents: (v: SetStateArg<Agent[]>) => void;
-  setAvailableTools: (v: SetStateArg<ToolMetadata[]>) => void;
   setMyRegistrySkills: (v: SetStateArg<UserSkill[]>) => void;
   setUserPreferences: (v: SetStateArg<UserPreferences | null>) => void;
   setIsSavingPreferences: (v: SetStateArg<boolean>) => void;
@@ -149,7 +146,6 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
   accountDeletionReauth: null,
 
   agents: [],
-  availableTools: [],
   myRegistrySkills: [],
   userPreferences: null,
   isSavingPreferences: false,
@@ -198,8 +194,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
       pendingDeletion: null,
       accountDeletionReauth: null,
       agents: [],
-      availableTools: [],
-      myRegistrySkills: [],
+          myRegistrySkills: [],
       userPreferences: null,
       isSavingPreferences: false,
       selectedAgent: "",
@@ -233,7 +228,6 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
     set((s) => ({ accountDeletionReauth: resolve(v, s.accountDeletionReauth) })),
   setUserProfile: (v) => set((s) => ({ userProfile: resolve(v, s.userProfile) })),
   setAgents: (v) => set((s) => ({ agents: resolve(v, s.agents) })),
-  setAvailableTools: (v) => set((s) => ({ availableTools: resolve(v, s.availableTools) })),
   setMyRegistrySkills: (v) => set((s) => ({ myRegistrySkills: resolve(v, s.myRegistrySkills) })),
   setUserPreferences: (v) => set((s) => ({ userPreferences: resolve(v, s.userPreferences) })),
   setIsSavingPreferences: (v) =>

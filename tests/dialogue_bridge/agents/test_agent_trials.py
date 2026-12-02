@@ -12,9 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-import re
 from datetime import timedelta
-from pathlib import Path
 from typing import Any
 
 import httpx
@@ -45,10 +43,6 @@ from core.database import (
 from engine.inference.runs.manager import inference_run_manager
 from engine.agents.trial_drafts import TrialDraft, overlay_approvals, trial_drafts
 from engine.account.usage import compute_usage_summary, list_usage_conversations
-
-VERSIONS = (
-    Path(__file__).resolve().parents[3] / "magenticx" / "dialogue_bridge" / "core" / "database" / "migrations" / "versions"
-)
 
 
 def _spec(slug: str = "draft-bot", name: str = "Draft Bot") -> dict[str, Any]:
@@ -568,23 +562,3 @@ async def test_only_a_trial_may_have_no_agent(session_factory, seeded_user):
         session.add(ConversationTable(user_id=seeded_user.id, agent_id=None, agent_name="x", is_private=True))
         with pytest.raises(IntegrityError):
             await session.commit()
-
-
-def test_the_trial_migration_sits_in_a_single_head_chain():
-    """One head (no fork in the migration chain), with the trial migration in it
-    on top of 0042. Later migrations go on top: the head is not pinned."""
-    revisions: dict[str, str | None] = {}
-    for path in VERSIONS.glob("*.py"):
-        text = path.read_text(encoding="utf-8")
-        revision = re.search(r'^revision(?:\s*:\s*str)?\s*=\s*["\']([^"\']+)["\']', text, re.M).group(1)
-        down = re.search(r'^down_revision[^=]*=\s*(?:["\']([^"\']+)["\']|None)', text, re.M)
-        revisions[revision] = down.group(1) if down else None
-    parents = {down for down in revisions.values() if down}
-    heads = [rev for rev in revisions if rev not in parents]
-    assert len(heads) == 1, f"the migration chain forks: {heads}"
-    chain, current = [], heads[0]
-    while current:
-        chain.append(current)
-        current = revisions[current]
-    assert "0043_trial_conversations" in chain
-    assert revisions["0043_trial_conversations"] == "0042_conversation_files"

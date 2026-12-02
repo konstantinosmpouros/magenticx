@@ -4,7 +4,6 @@ import type {
   ConversationDetail,
   ConversationSummary,
   PendingDeletion,
-  ToolMetadata,
   UserPreferences,
   UserProfile,
   UserSkill,
@@ -18,7 +17,6 @@ import {
 import {
   getAgents,
   getSidebarConversations,
-  getTools,
   getUserPreferences,
   restoreSessionWhenReachable,
 } from "@/shared/lib/api";
@@ -58,7 +56,7 @@ const readUISnapshot = (userId: string): Promise<UISnapshotSerializable | null> 
  * the IndexedDB snapshot is read while `restoreSession` is in flight (under
  * the stored user id, and thrown away if the restored session is someone
  * else's); `sessionReady` goes up straight after the restore, so the route's
- * conversation detail loads in parallel with the five catalogs; and
+ * conversation detail loads in parallel with the catalogs; and
  * `authResolved` goes up once those are in. An account awaiting deletion
  * never gets `sessionReady`: its session is frozen and nothing may load.
  */
@@ -71,7 +69,6 @@ export function useAuthRehydrateEffect(params: {
   setSessionReady?: (v: boolean) => void;
   setPendingDeletion?: (v: PendingDeletion | null) => void;
   setAgents: (v: any) => void;
-  setAvailableTools?: (v: ToolMetadata[]) => void;
   setMyRegistrySkills?: (v: UserSkill[]) => void;
   setUserPreferences?: (v: UserPreferences | null) => void;
   setConversations: (v: any) => void;
@@ -98,7 +95,6 @@ export function useAuthRehydrateEffect(params: {
     setSessionReady,
     setPendingDeletion,
     setAgents,
-    setAvailableTools,
     setMyRegistrySkills,
     setUserPreferences,
     setConversations,
@@ -145,7 +141,6 @@ export function useAuthRehydrateEffect(params: {
           setUserId(null);
           setUserProfile(null);
           setAgents([]);
-          setAvailableTools?.([]);
           setUserPreferences?.(null);
           setConversations([]);
           setConversationsLoading?.(false);
@@ -187,7 +182,6 @@ export function useAuthRehydrateEffect(params: {
         setConversationsLoading?.(true);
 
         let hasSnapshotAgents = false;
-        const needsTools = Boolean(setAvailableTools);
         let needsPreferences = Boolean(setUserPreferences);
         let needsConversations = true;
 
@@ -213,15 +207,10 @@ export function useAuthRehydrateEffect(params: {
 
             setAgents(snapshot.agents ?? []);
             hasSnapshotAgents = Boolean(snapshot.agents && snapshot.agents.length > 0);
-            if (setAvailableTools) setAvailableTools(snapshot.availableTools ?? []);
             if (setMyRegistrySkills) setMyRegistrySkills(snapshot.myRegistrySkills ?? []);
             if (setUserPreferences) setUserPreferences(snapshot.userPreferences ?? null);
             setConversations(snapshot.conversations ?? []);
 
-            // Tools are always refetched, like agents: the snapshot only paints
-            // the first frame. Skipping the fetch when the snapshot had tools
-            // kept a catalog that no longer exists (MCP turned off, a server
-            // removed) on screen across reloads until the next sign-in.
             needsPreferences = Boolean(setUserPreferences) && !snapshot.userPreferences;
             needsConversations = true;
           }
@@ -247,17 +236,6 @@ export function useAuthRehydrateEffect(params: {
               }
             }),
         );
-
-        if (needsTools) {
-          requests.push(
-            getTools()
-              .then((tools) => setAvailableTools?.(tools))
-              .catch((error) => {
-                console.error("Failed to fetch tools on rehydrate", error);
-                setAvailableTools?.([]);
-              }),
-          );
-        }
 
         // The user's pool is fetched authoritatively inside useSkills when the
         // userId resolves; the snapshot paint above (setMyRegistrySkills) is
@@ -304,7 +282,6 @@ export function useAuthRehydrateEffect(params: {
         setUserId(null);
         setUserProfile(null);
         setAgents([]);
-        setAvailableTools?.([]);
         setUserPreferences?.(null);
         setConversations([]);
         setConversationsLoading?.(false);
@@ -330,7 +307,6 @@ export function useUISnapshotPersistence(params: {
   sidebarOpen: boolean;
   activeProfileTab: string;
   currentConversationId: string | null;
-  availableTools: ToolMetadata[];
   myRegistrySkills?: UserSkill[];
   agents: Agent[];
   conversations: ConversationSummary[];
@@ -343,7 +319,6 @@ export function useUISnapshotPersistence(params: {
     sidebarOpen,
     activeProfileTab,
     currentConversationId,
-    availableTools,
     myRegistrySkills,
     agents,
     conversations,
@@ -356,14 +331,13 @@ export function useUISnapshotPersistence(params: {
   const uiSnapshot = useMemo<UISnapshotSerializable | null>(() => {
     if (!userId) return null;
     return {
-      version: 5,
+      version: 6,
       selectedAgent,
       isPrivateMode,
       sidebarOpen,
       activeProfileTab,
       lastConversationId: currentConversationId,
-      availableTools,
-      myRegistrySkills: myRegistrySkills ?? [],
+        myRegistrySkills: myRegistrySkills ?? [],
       agents,
       conversations,
       userPreferences,
@@ -375,7 +349,6 @@ export function useUISnapshotPersistence(params: {
     sidebarOpen,
     activeProfileTab,
     currentConversationId,
-    availableTools,
     myRegistrySkills,
     agents,
     conversations,

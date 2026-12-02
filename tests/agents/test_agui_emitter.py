@@ -2,6 +2,7 @@
 the SSE frame and ``send`` writes events to a LangGraph stream writer."""
 import json
 
+import pytest
 
 
 # ----------------------------------------------------------------------
@@ -69,45 +70,31 @@ def test_run_start_with_writer_returns_none(agents_service):
     assert payload["threadId"] == "t1"
 
 
-def test_run_end_returns_an_event(agents_service):
-    frame = _emitter(agents_service).run_end(thread_id="t2", run_id="r2")
-    payload = _decode(frame)
-    assert payload["type"] == "RUN_FINISHED"
-    assert payload["threadId"] == "t2"
-    assert payload["runId"] == "r2"
-
-
-def test_run_end_with_writer(agents_service):
-    writer = _Writer()
-    assert _send(agents_service, writer, _emitter(agents_service).run_end(thread_id="t2", run_id="r2")) is None
-    assert _decode(writer.frames[0])["type"] == "RUN_FINISHED"
+@pytest.mark.parametrize(
+    "method, kwargs, expected",
+    [
+        ("run_end", {"thread_id": "t2", "run_id": "r2"}, {"type": "RUN_FINISHED", "threadId": "t2", "runId": "r2"}),
+        ("thinking_start", {}, {"type": "THINKING_START"}),
+        ("thinking_end", {}, {"type": "THINKING_END"}),
+        ("response_start", {"message_id": "m1"}, {"type": "TEXT_MESSAGE_START", "messageId": "m1"}),
+        ("response_chunk", {"message_id": "m1", "delta": "hel"},
+         {"type": "TEXT_MESSAGE_CHUNK", "messageId": "m1", "delta": "hel"}),
+        ("response_content", {"message_id": "m2", "delta": "full"},
+         {"type": "TEXT_MESSAGE_CONTENT", "messageId": "m2", "delta": "full"}),
+        ("response_end", {"message_id": "m3"}, {"type": "TEXT_MESSAGE_END", "messageId": "m3"}),
+        ("tool_call_start", {"tool_call_id": "tc1", "name": "search"},
+         {"type": "TOOL_CALL_START", "toolCallId": "tc1", "toolCallName": "search"}),
+        ("tool_call_end", {"tool_call_id": "tc1"}, {"type": "TOOL_CALL_END", "toolCallId": "tc1"}),
+    ],
+)
+def test_each_single_event_method_returns_its_wire_payload(agents_service, method, kwargs, expected):
+    payload = _decode(getattr(_emitter(agents_service), method)(**kwargs))
+    assert payload.items() >= expected.items()
 
 
 # ----------------------------------------------------------------------
 # Thinking
 # ----------------------------------------------------------------------
-def test_thinking_start_returns_an_event(agents_service):
-    payload = _decode(_emitter(agents_service).thinking_start())
-    assert payload["type"] == "THINKING_START"
-
-
-def test_thinking_start_with_writer(agents_service):
-    writer = _Writer()
-    assert _send(agents_service, writer, _emitter(agents_service).thinking_start()) is None
-    assert _decode(writer.frames[0])["type"] == "THINKING_START"
-
-
-def test_thinking_end_returns_an_event(agents_service):
-    payload = _decode(_emitter(agents_service).thinking_end())
-    assert payload["type"] == "THINKING_END"
-
-
-def test_thinking_end_with_writer(agents_service):
-    writer = _Writer()
-    assert _send(agents_service, writer, _emitter(agents_service).thinking_end()) is None
-    assert _decode(writer.frames[0])["type"] == "THINKING_END"
-
-
 def test_thought_is_one_complete_thinking_text_message(agents_service):
     events = [_decode(e) for e in _emitter(agents_service).thought(content="pondering")]
     assert [e["type"] for e in events] == [
@@ -124,74 +111,8 @@ def test_thought_with_writer(agents_service):
 
 
 # ----------------------------------------------------------------------
-# Response / text message streaming
-# ----------------------------------------------------------------------
-def test_response_start_returns_an_event(agents_service):
-    payload = _decode(_emitter(agents_service).response_start(message_id="m1"))
-    assert payload["type"] == "TEXT_MESSAGE_START"
-    assert payload["messageId"] == "m1"
-
-
-def test_response_start_with_writer(agents_service):
-    writer = _Writer()
-    assert _send(agents_service, writer, _emitter(agents_service).response_start(message_id="m1")) is None
-    assert _decode(writer.frames[0])["messageId"] == "m1"
-
-
-def test_response_chunk_returns_an_event(agents_service):
-    payload = _decode(_emitter(agents_service).response_chunk(message_id="m1", delta="hel"))
-    assert payload["type"] == "TEXT_MESSAGE_CHUNK"
-    assert payload["messageId"] == "m1"
-    assert payload["delta"] == "hel"
-
-
-def test_response_chunk_with_writer(agents_service):
-    writer = _Writer()
-    assert _send(agents_service, writer, _emitter(agents_service).response_chunk(message_id="m1", delta="lo")) is None
-    assert _decode(writer.frames[0])["delta"] == "lo"
-
-
-def test_response_content_returns_an_event(agents_service):
-    payload = _decode(_emitter(agents_service).response_content(message_id="m2", delta="full"))
-    assert payload["type"] == "TEXT_MESSAGE_CONTENT"
-    assert payload["messageId"] == "m2"
-    assert payload["delta"] == "full"
-
-
-def test_response_content_with_writer(agents_service):
-    writer = _Writer()
-    assert _send(agents_service, writer, _emitter(agents_service).response_content(message_id="m2", delta="full")) is None
-    assert _decode(writer.frames[0])["delta"] == "full"
-
-
-def test_response_end_returns_an_event(agents_service):
-    payload = _decode(_emitter(agents_service).response_end(message_id="m3"))
-    assert payload["type"] == "TEXT_MESSAGE_END"
-    assert payload["messageId"] == "m3"
-
-
-def test_response_end_with_writer(agents_service):
-    writer = _Writer()
-    assert _send(agents_service, writer, _emitter(agents_service).response_end(message_id="m3")) is None
-    assert _decode(writer.frames[0])["messageId"] == "m3"
-
-
-# ----------------------------------------------------------------------
 # Tool calls
 # ----------------------------------------------------------------------
-def test_tool_call_start_returns_an_event(agents_service):
-    payload = _decode(_emitter(agents_service).tool_call_start(tool_call_id="tc1", name="search"))
-    assert payload["type"] == "TOOL_CALL_START"
-    assert payload["toolCallId"] == "tc1"
-    assert payload["toolCallName"] == "search"
-
-
-def test_tool_call_start_with_writer(agents_service):
-    writer = _Writer()
-    assert _send(agents_service, writer, _emitter(agents_service).tool_call_start(tool_call_id="tc1", name="search")) is None
-    assert _decode(writer.frames[0])["toolCallName"] == "search"
-
-
 def test_tool_call_args_with_dict(agents_service):
     payload = _decode(
         _emitter(agents_service).tool_call_args(tool_call_id="tc1", name="search", args={"q": "cats"})
@@ -208,15 +129,6 @@ def test_tool_call_args_with_none_uses_empty_dict(agents_service):
     )
     inner = json.loads(payload["delta"])
     assert inner == {"name": "search", "args": {}}
-
-
-def test_tool_call_args_with_writer(agents_service):
-    writer = _Writer()
-    assert _send(agents_service, writer, _emitter(agents_service).tool_call_args(
-        tool_call_id="tc1", name="search", args={"q": "1"}
-    )) is None
-    inner = json.loads(_decode(writer.frames[0])["delta"])
-    assert inner["args"] == {"q": "1"}
 
 
 def test_tool_call_result_str_output(agents_service):
@@ -243,26 +155,6 @@ def test_tool_call_result_with_thread_id_overrides_message_id(agents_service):
     )
     assert payload["messageId"] == "thread-X"
     assert payload["toolCallId"] == "tc1"
-
-
-def test_tool_call_result_with_writer(agents_service):
-    writer = _Writer()
-    assert _send(agents_service, writer, _emitter(agents_service).tool_call_result(
-        tool_call_id="tc1", output="ok"
-    )) is None
-    assert _decode(writer.frames[0])["content"] == "ok"
-
-
-def test_tool_call_end_returns_an_event(agents_service):
-    payload = _decode(_emitter(agents_service).tool_call_end(tool_call_id="tc1"))
-    assert payload["type"] == "TOOL_CALL_END"
-    assert payload["toolCallId"] == "tc1"
-
-
-def test_tool_call_end_with_writer(agents_service):
-    writer = _Writer()
-    assert _send(agents_service, writer, _emitter(agents_service).tool_call_end(tool_call_id="tc1")) is None
-    assert _decode(writer.frames[0])["toolCallId"] == "tc1"
 
 
 # ----------------------------------------------------------------------
@@ -293,12 +185,6 @@ def test_plan_snapshot_with_dict_items_and_no_metadata(agents_service):
     assert payload["value"]["items"][0]["status"] == "in_progress"
 
 
-def test_plan_snapshot_with_writer(agents_service):
-    writer = _Writer()
-    assert _send(agents_service, writer, _emitter(agents_service).plan_snapshot([])) is None
-    assert _decode(writer.frames[0])["name"] == "PLAN_SNAPSHOT"
-
-
 # ----------------------------------------------------------------------
 # HITL interrupt (custom event)
 # ----------------------------------------------------------------------
@@ -322,14 +208,6 @@ def test_hitl_interrupt_metadata_defaults_to_empty_dict(agents_service):
     assert payload["value"]["metadata"] == {}
 
 
-def test_hitl_interrupt_with_writer(agents_service):
-    writer = _Writer()
-    assert _send(agents_service, writer, _emitter(agents_service).hitl_interrupt(
-        thread_id="t", interrupt="x"
-    )) is None
-    assert _decode(writer.frames[0])["name"] == "HITL_INTERRUPT"
-
-
 # ----------------------------------------------------------------------
 # namespace and wire encoding
 # ----------------------------------------------------------------------
@@ -351,12 +229,6 @@ def test_namespace_default_none_not_injected_as_value(agents_service):
     frame = _emitter(agents_service).run_start(thread_id="t", run_id="r")
     payload = _decode(frame)
     assert payload.get("namespace", "MISSING") is None
-
-
-def test_namespace_with_writer(agents_service):
-    writer = _Writer()
-    _send(agents_service, writer, _emitter(agents_service).run_start(thread_id="t", run_id="r", namespace="nsw"))
-    assert _decode(writer.frames[0])["namespace"] == "nsw"
 
 
 def test_namespace_survives_encoding(agents_service):

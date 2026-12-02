@@ -179,7 +179,6 @@ Main endpoint groups:
   - `/auth/logout`
 - Catalog
   - `/catalog/agents`
-  - `/catalog/tools`
 - Preferences
   - `/preferences/{userId}`
 - Conversations

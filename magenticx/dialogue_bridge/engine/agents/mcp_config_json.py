@@ -22,7 +22,6 @@ What the review accepts (and writes back in the universal form):
   shows the variable from then on. The value is never echoed in the review,
   an error or a log.
 * A server whose URL is a catalogue entry's becomes that catalogue server.
-* The built-in Tavily server is not in the file (it is part of the app).
 
 What it refuses, each with its line: a local server (``command`` / ``args`` /
 ``env``, ``type: "stdio"``) — "Local servers can't run in the cloud: use the
@@ -122,10 +121,7 @@ async def render(db: AsyncSession, user_id: str, session_id: str) -> McpConfigVi
     servers: dict[str, Any] = {}
     variables: list[McpConfigVariable] = []
     for row in await registry.user_rows(db, user_id):
-        entry = entries.get(row.catalogue_id or "")
-        if registry.is_builtin(row, entry):
-            continue
-        servers[_render_key(row)] = _render_entry(row, entry)
+        servers[_render_key(row)] = _render_entry(row, entries.get(row.catalogue_id or ""))
         for _slot, variable in _expected_variables(row):
             meta = metas.get(registry.var_purpose(row.server_id, variable))
             variables.append(McpConfigVariable(
@@ -222,15 +218,12 @@ def _parse_headers(plan: Plan, parsed: ParsedJson, path: tuple, raw: Any, desire
 
 async def _parse_server(
     plan: Plan, parsed: ParsedJson, path: tuple, key: Any, raw: Any,
-    vendors_by_url: dict[str, McpCatalogueEntryTable], builtin_ids: set[str],
+    vendors_by_url: dict[str, McpCatalogueEntryTable],
 ) -> Desired | None:
     if not isinstance(key, str) or not key.strip() or len(key.strip()) > _NAME_MAX or any(ord(c) < 0x20 for c in key):
         _error(plan, parsed, path, f"A server name must be 1–{_NAME_MAX} characters.")
         return None
     name = key.strip()
-    if name.lower() in builtin_ids:
-        _error(plan, parsed, path, f'"{name}" is built into the app: switch it on or off in the list instead.')
-        return None
     if not isinstance(raw, dict):
         _error(plan, parsed, path, f'"{name}" must be an object with a "url".')
         return None
@@ -272,7 +265,7 @@ async def _parse_server(
     return desired
 
 
-def _match(plan: Plan, parsed: ParsedJson, rows: list[UserMcpServerTable], builtin_ids: set[str]) -> None:
+def _match(plan: Plan, parsed: ParsedJson, rows: list[UserMcpServerTable]) -> None:
     """Pair each wanted server with the row it is (by catalogue id, id, name, then URL for a rename)."""
     by_id = {row.server_id: row for row in rows}
     remote = [row for row in rows if row.kind == registry.KIND_REMOTE]
@@ -306,7 +299,7 @@ def _match(plan: Plan, parsed: ParsedJson, rows: list[UserMcpServerTable], built
             plan.errors.append(McpConfigError(
                 line=desired.line, message=f'"{desired.key}": another server already has this name.'))
         seen[desired.server_id] = desired
-    plan.removals = [row for row in rows if row.server_id not in taken and row.server_id not in builtin_ids]
+    plan.removals = [row for row in rows if row.server_id not in taken]
 
 
 def _slot_notes(
@@ -410,23 +403,20 @@ async def plan_config(db: AsyncSession, user_id: str, text: str, provided: set[s
 
     entries = await registry.catalogue(db)
     rows = await registry.user_rows(db, user_id)
-    builtin_ids = {row.server_id for row in rows if registry.is_builtin(row, entries.get(row.catalogue_id or ""))}
-    builtin_ids |= {entry.id for entry in entries.values() if entry.kind == registry.ENTRY_BUILTIN}
     vendors_by_url = {
         (entry.url or "").rstrip("/"): entry for entry in entries.values()
         if entry.kind == registry.ENTRY_VENDOR and entry.url
     }
-    builtin_rows = sum(1 for row in rows if row.server_id in builtin_ids)
-    if len(servers) + builtin_rows > settings.mcp.max_servers_per_user:
+    if len(servers) > settings.mcp.max_servers_per_user:
         _error(plan, parsed, (root_key,), f"You can have up to {settings.mcp.max_servers_per_user} MCP servers.")
         return plan
     for key, raw in servers.items():
-        desired = await _parse_server(plan, parsed, (root_key, key), key, raw, vendors_by_url, builtin_ids)
+        desired = await _parse_server(plan, parsed, (root_key, key), key, raw, vendors_by_url)
         if desired is not None:
             plan.desired.append(desired)
     if plan.errors:
         return plan
-    _match(plan, parsed, rows, builtin_ids)
+    _match(plan, parsed, rows)
     if plan.errors:
         return plan
     metas = {m.purpose: m for m in await user_secrets.list_meta(db, user_id=user_id, purpose_prefix=f"{registry.SCOPE}:")}
@@ -526,7 +516,7 @@ async def apply(
     added = changed = 0
     try:
         for row in plan.removals:
-            await mcp_servers.delete_server(db, user_id, row, builtin=False)
+            await mcp_servers.delete_server(db, user_id, row)
         for desired in plan.desired:
             now = registry.utcnow()
             row = desired.existing
@@ -538,7 +528,8 @@ async def apply(
                     kind=registry.KIND_CATALOGUE if entry else registry.KIND_REMOTE,
                     catalogue_id=entry.id if entry else None,
                     display_name=entry.display_name if entry else desired.key,
-                    url=None if entry else desired.url, enabled=True, trusted=False, health="unknown",
+                    url=None if entry else desired.url, enabled=True, trusted=False,
+                    web_search=False, health="unknown",
                     auth_type=registry.AUTH_NONE, installed_at=now, created_at=now, updated_at=now,
                 )
                 db.add(row)

@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   Check,
@@ -36,7 +36,6 @@ import {
   liveCoTTitle,
   withoutThoughtTitle,
 } from "@/features/chat/lib/cotTitle";
-import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
 import { ToolCallArgsView, ToolCallResultView } from "./ToolCallViews";
 import { ShimmeringText } from "@/shared/ui/shadcn-io/shimmering-text";
 import { MarkdownRenderer } from "@/shared/ui/markdownRenderer";
@@ -121,11 +120,6 @@ const TimelineToolItem = memo(
     const hitl = useHitl();
     const args = useMemo(() => parseToolArgs(tool.argsText), [tool.argsText]);
     const duration = toolDurationLabel(tool);
-    // MCP tools arrive under bare names (`tavily-search`); the catalog says
-    // which server each belongs to, which is what makes them "Server · Tool".
-    const serverId = useWorkspaceStore(
-      (s) => s.availableTools.find((t) => t.toolName === tool.name)?.serverId || undefined,
-    );
     // A reply names its document where the conversation knows the thread.
     const replyThreadId = tool.name === "reply_to_comment" ? asToolArgs(args)?.thread_id : null;
     const replyThread = useCommentThreadRef(typeof replyThreadId === "string" ? replyThreadId : null);
@@ -135,10 +129,10 @@ const TimelineToolItem = memo(
       ? replyToCommentTitle(replyThread.path)
       : tool.name === REVIEW_SUGGESTIONS_TOOL
         ? reviewSuggestionsTitle(args, tool)
-        : toolTitle(tool.name, args, serverId);
+        : toolTitle(tool.name, args);
     const titleHint = toolTitleHint(tool.name, args);
     const meta =
-      tool.state === "output-error" ? undefined : toolMeta(tool.name, args, tool.result, serverId);
+      tool.state === "output-error" ? undefined : toolMeta(tool.name, args, tool.result);
 
     const approval = tool.approval;
     const decisionSent = approval && hitl ? hitl.isDecisionInFlight(runId, approval.id) : false;
@@ -152,8 +146,8 @@ const TimelineToolItem = memo(
     // A gated call shows what was put to the user — the same summary the
     // approval bar showed — so the record reads as the decision was made.
     const approvalSummary = useMemo(
-      () => (approval ? presentApproval({ toolName: tool.name, args }, serverId) : null),
-      [approval, tool.name, args, serverId],
+      () => (approval ? presentApproval({ toolName: tool.name, args }) : null),
+      [approval, tool.name, args],
     );
 
     // A file read is told by its title ("Read report.pdf"); its content is the
@@ -226,7 +220,7 @@ const TimelineToolItem = memo(
             {approvalSummary ? (
               <HitlActionSummary summary={approvalSummary} className="text-foreground" />
             ) : (
-              <ToolCallArgsView tool={tool} args={args} serverId={serverId} />
+              <ToolCallArgsView tool={tool} args={args} />
             )}
             {face === "pending" ? (
               <div className="rounded-md border border-warning/25 bg-warning/[0.06] px-3 py-2 text-warning text-xs">
@@ -239,7 +233,7 @@ const TimelineToolItem = memo(
                 ran.
               </div>
             ) : null}
-            <ToolCallResultView tool={tool} args={args} serverId={serverId} />
+            <ToolCallResultView tool={tool} args={args} />
           </CollapsibleContent>
         </ChainOfThoughtStep>
       </Collapsible>
@@ -538,14 +532,9 @@ export const CoTBlock = memo(
     // reads. Once done it keeps its last step's title — a thought's headline,
     // or what a tool did — with the time it took after it; "Thought for Xs"
     // only when no step names it.
-    const availableTools = useWorkspaceStore((s) => s.availableTools);
-    const serverIdOf = useCallback(
-      (name: string) => availableTools.find((t) => t.toolName === name)?.serverId || undefined,
-      [availableTools],
-    );
     const finalTitle = useMemo(
-      () => (isLiveActive ? null : finalCoTTitle(block.items, serverIdOf)),
-      [isLiveActive, block.items, serverIdOf],
+      () => (isLiveActive ? null : finalCoTTitle(block.items)),
+      [isLiveActive, block.items],
     );
     // The duration fades in only when this block finishes in front of the
     // user; a block that was already done when it mounted shows it at once.
@@ -558,9 +547,9 @@ export const CoTBlock = memo(
     const liveTitle = useMemo(
       () =>
         isLiveActive
-          ? liveCoTTitle(block.items, serverIdOf)
+          ? liveCoTTitle(block.items)
           : null,
-      [isLiveActive, block.items, serverIdOf],
+      [isLiveActive, block.items],
     );
     const awaitingApproval = block.items.some(
       (item) =>

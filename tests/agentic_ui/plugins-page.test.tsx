@@ -362,7 +362,7 @@ describe("MCP servers", () => {
   it("lists your servers with a status chip, the host and a tool count", async () => {
     withMcp(<McpServersTab userId="u1" addOpen={false} onAddOpenChange={vi.fn()} />);
     const tavilyRow = await rowOf("Tavily");
-    expect(within(tavilyRow).getByText("Built in · 2 tools")).toBeTruthy();
+    expect(within(tavilyRow).getByText("mcp.tavily.com · 2 tools")).toBeTruthy();
     expect(within(tavilyRow).getByText("Ready")).toBeTruthy();
     const mine = await rowOf("My tools");
     expect(within(mine).getByText("tools.example.com · 2 tools")).toBeTruthy();
@@ -532,6 +532,15 @@ describe("MCP servers", () => {
     ]);
     expect(parsed.catalogue).toHaveLength(1);
     expect(parsed.secrets_window).toBe(false);
+  });
+
+  it("knows no built-in servers: an old bridge's builtin kind reads as a user's own", () => {
+    const parsed = McpServersResponseWireSchema.parse({
+      servers: [{ id: "tavily", kind: "builtin" }],
+      catalogue: [{ id: "tavily", kind: "builtin" }],
+    });
+    expect(parsed.servers[0].kind).toBe("remote");
+    expect(parsed.catalogue[0].kind).toBe("vendor_remote");
   });
 });
 

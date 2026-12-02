@@ -5,8 +5,9 @@ marker into an inline citation — but only for an id a tool really returned.
 This middleware is where those ids come from. Around every tool call it:
 
 1. runs the tool;
-2. asks the extractor registry (:mod:`harness.sources.extractors`) for the
-   result's sources — a tool without an extractor passes through untouched;
+2. asks the extractors (:mod:`harness.sources.extractors`) for the result's
+   sources — only a web search tool's (one whose MCP server is flagged
+   ``web_search``, asked of the run); any other tool passes through untouched;
 3. rewrites the ``ToolMessage`` the model sees, so each page carries its
    ``[src:ID]`` marker;
 4. stamps the sources on the message (``response_metadata["mx_sources"]``),
@@ -75,7 +76,9 @@ class SourcesMiddleware(AgentMiddleware):
     ``user_id`` and ``conversation_id`` are the run's; without both, nothing is
     stored (a run outside a conversation still gets ids and the stamp).
     ``store`` defaults to the ``agent_runtime`` store, resolved at write time
-    so building an agent never needs the pool.
+    so building an agent never needs the pool. ``is_web_search_tool`` names the
+    run's web search tools — the only ones read for sources; without it no
+    tool is cited.
     """
 
     def __init__(
@@ -84,16 +87,16 @@ class SourcesMiddleware(AgentMiddleware):
         user_id: str | None = None,
         conversation_id: str | None = None,
         store: Any | None = None,
-        is_mcp_tool: Callable[[str], bool] | None = None,
+        is_web_search_tool: Callable[[str], bool] | None = None,
     ) -> None:
         super().__init__()
         self.user_id = user_id
         self.conversation_id = conversation_id
         self._store = store
-        # Which of the run's tools came from an MCP session: they are read
-        # generically for sources. Injected by the agent (``is_mcp_tool``, per
-        # run: a user's own servers are never known process-wide).
-        self._is_mcp_tool = is_mcp_tool or (lambda _name: False)
+        # Which of the run's tools come from a web search server. Injected by
+        # the agent (``BaseAgent.is_web_search_tool``, per run: a user's own
+        # servers are never known process-wide). Fail closed: none.
+        self._is_web_search_tool = is_web_search_tool or (lambda _name: False)
         # Every source this agent was shown, by id: what a marker in a file it
         # writes resolves against first.
         self._seen: dict[str, Source] = {}
@@ -230,8 +233,8 @@ class SourcesMiddleware(AgentMiddleware):
         if not isinstance(result, ToolMessage) or result.status == "error":
             return []
         name = (getattr(request, "tool_call", None) or {}).get("name") or result.name
-        # Any MCP tool is read too (a new search server cites with no code here).
-        sources, content = extract_sources(name, result.content, mcp=self._is_mcp_tool(str(name)))
+        # Only the web search tools cite; any other tool comes back untouched.
+        sources, content = extract_sources(name, result.content, web_search=self._is_web_search_tool(str(name)))
         if not sources:
             return []
         try:

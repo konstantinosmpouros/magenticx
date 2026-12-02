@@ -1,6 +1,6 @@
 """The agent catalog: the platform-agent cache, the sync with the agents
-service, the ownership-checked lookups, and the catalog lists (tools,
-models, builtin tools) the agents service serves.
+service, the ownership-checked lookups, and the catalog lists (models,
+builtin tools) the agents service serves.
 """
 
 from typing import Any, Dict, Iterable, List, Sequence
@@ -23,7 +23,6 @@ logger = get_logger(__name__)
 
 
 _AGENTS_DISCOVERY_ENDPOINT = f"{AGENTS_SERVICE_URL.rstrip('/')}/agents"
-_AGENTS_TOOLS_ENDPOINT = f"{AGENTS_SERVICE_URL.rstrip('/')}/tools"
 _AGENTS_MODELS_ENDPOINT = f"{AGENTS_SERVICE_URL.rstrip('/')}/models"
 _AGENTS_BUILTIN_TOOLS_ENDPOINT = f"{AGENTS_SERVICE_URL.rstrip('/')}/builtin-tools"
 _AGENT_CACHE: Dict[str, AgentTable] = {}
@@ -293,7 +292,7 @@ async def _fetch_catalog_list(
 ) -> list[dict[str, Any]]:
     """GET one list-shaped catalog from the agents service, uncached.
 
-    ``noun`` names the catalog in the public error text ("Tool catalog").
+    ``noun`` names the catalog in the public error text ("Model list").
     ``not_found_detail`` turns an upstream 404 into a clean 404 rather than a
     502, for catalogs a newer agents service adds: the bridge may be deployed
     first, and the UI falls back to its own list until the route exists.
@@ -364,13 +363,6 @@ async def _fetch_catalog_list(
         )
 
     return payload
-
-
-async def fetch_tools_from_agents_service() -> List[Dict[str, Any]]:
-    """Proxy the agents service `/tools` endpoint (MCP tool manifests) without caching."""
-    return await _fetch_catalog_list(
-        _AGENTS_TOOLS_ENDPOINT, operation="tools_fetch", noun="Tool catalog"
-    )
 
 
 async def fetch_models_from_agents_service() -> list[dict[str, Any]]:

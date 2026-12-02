@@ -54,7 +54,7 @@ export {
   resetAgentTrial,
 } from "./agents";
 
-export { getTools, getAgentModels, getBuiltinTools, getSuggestions } from "./catalog";
+export { getAgentModels, getBuiltinTools, getSuggestions } from "./catalog";
 
 export {
   searchCatalogue,

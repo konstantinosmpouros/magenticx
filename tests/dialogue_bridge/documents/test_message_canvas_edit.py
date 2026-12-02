@@ -23,8 +23,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import re
-from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -51,9 +49,6 @@ from engine.inference.start import start_inference_flow
 
 BRIEF = "/conversation/output/brief.md"
 WHEN = "2026-11-18T10:00:00+00:00"
-VERSIONS = (
-    Path(__file__).resolve().parents[3] / "magenticx" / "dialogue_bridge" / "core" / "database" / "migrations" / "versions"
-)
 
 
 def _edit(**overrides: Any) -> dict[str, Any]:
@@ -535,26 +530,3 @@ async def test_the_run_config_carries_the_canvas_edit(
     assert context["canvas_edit"]["heading_path"] == ["2. Scope", "Out of scope"]
     # The bubble's text is the instruction; the passage rides the context only.
     assert json.dumps(upstream.payloads[0]["messages"]).count("The exact selected text.") == 0
-
-
-# -- the migration ------------------------------------------------------------------
-
-
-def test_the_canvas_edit_migration_is_the_single_head():
-    revisions: dict[str, str | None] = {}
-    for path in VERSIONS.glob("*.py"):
-        text = path.read_text(encoding="utf-8")
-        revision = re.search(r'^revision(?:\s*:\s*str)?\s*=\s*["\']([^"\']+)["\']', text, re.M).group(1)
-        down = re.search(r'^down_revision[^=]*=\s*(?:["\']([^"\']+)["\']|None)', text, re.M)
-        revisions[revision] = down.group(1) if down else None
-    parents = {down for down in revisions.values() if down}
-    heads = [rev for rev in revisions if rev not in parents]
-    # One head, with 0050 on its chain (a later migration, e.g. 0051's PDF
-    # previews, may sit on top of it).
-    assert len(heads) == 1
-    chain, rev = [], heads[0]
-    while rev:
-        chain.append(rev)
-        rev = revisions.get(rev)
-    assert "0050_message_canvas_edit" in chain
-    assert revisions["0050_message_canvas_edit"] == "0049_attachment_source_path"

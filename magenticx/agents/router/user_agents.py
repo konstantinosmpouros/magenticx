@@ -46,7 +46,6 @@ from schema import (
     UserAgentDetail,
     UserAgentSummary,
 )
-from utils import known_mcp_tool_keys
 from utils.agents import AGENT_REGISTRY
 
 logger = get_logger(__name__)
@@ -78,8 +77,8 @@ async def validate_agent_payload(
     user_id: str, spec: dict, files: list, existing_slug: str | None = None
 ):
     """``validate_definition`` with this service's live context: reserved slugs,
-    the user's skill pool and the MCP catalog. Every write runs it, and so does
-    a trial run (``router.inference``), so a draft is held to the same rules."""
+    the user's skill pool and whether MCP is on. Every write runs it, and so
+    does a trial run (``router.inference``), so a draft is held to the same rules."""
     return validate_definition(
         user_id,
         spec,
@@ -87,7 +86,6 @@ async def validate_agent_payload(
         reserved_slugs=_reserved_slugs(),
         known_skills=await _known_skills(user_id),
         existing_slug=existing_slug,
-        known_mcp_tools=await known_mcp_tool_keys(),
         mcp_enabled=settings.mcp.enabled,
     )
 

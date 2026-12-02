@@ -23,8 +23,8 @@ _HEADER = "## Cite What You Found"
 _BODY = """\
 Search results come with ids like `[src:3fa2c1]`. When a sentence states \
 something you took from a result, end it with that marker, before the full \
-stop; several sources are `[src:3fa2c1,9b02e4]`. Cite only ids you were given, \
-and only for what that source says. Keep the markers when you hand a result \
+stop; several sources are `[src:3fa2c1,9b02e4]`. Cite only these markers, \
+never another id from a result, and only for what that source says. Keep the markers when you hand a result \
 back to another agent. Don't add a list of sources at the end: the chat builds it.
 
 Inside a file you write, link the page instead \

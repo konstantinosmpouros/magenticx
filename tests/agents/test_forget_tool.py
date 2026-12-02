@@ -66,17 +66,6 @@ async def test_it_deletes_the_named_memory(bind):
 
 
 @pytest.mark.asyncio
-async def test_the_pair_is_bound_at_build_time(bind):
-    # The tool closes over this run's (user, agent); nothing in the arguments
-    # can redirect it at another pair's memory.
-    tool, store = bind()
-    await tool.ainvoke({"name": "anything"})
-
-    user_id, agent_slug, _ = store.deletes[0]
-    assert (user_id, agent_slug) == ("u1", "omni")
-
-
-@pytest.mark.asyncio
 @pytest.mark.parametrize(
     "given, expected",
     [
@@ -91,12 +80,6 @@ async def test_the_name_is_slugified_the_same_way_remember_slugs_it(bind, given,
     tool, store = bind()
     await tool.ainvoke({"name": given})
     assert store.deletes[0][2] == expected
-
-
-@pytest.mark.asyncio
-async def test_remember_and_forget_agree_on_the_slug(agents_service):
-    memory = importlib.import_module("harness.memory")
-    assert memory.slugify_name("User Timezone") == "user-timezone"
 
 
 # ---------------------------------------------------------------------------

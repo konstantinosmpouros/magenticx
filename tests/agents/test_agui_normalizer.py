@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from types import SimpleNamespace
 
 import pytest
 from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, ToolMessage
@@ -470,29 +471,18 @@ def test_hitl_interrupt_bare_object_not_list(agents_service):
 # ----------------------------------------------------------------------------
 # pure helpers — _extract_text_delta
 # ----------------------------------------------------------------------------
-def test_extract_text_delta_str(agents_service):
-    assert agents_service.normalizer.message_text(AIMessageChunk(content="abc")) == "abc"
-
-
-def test_extract_text_delta_list(agents_service):
-    msg = AIMessageChunk(content=[{"type": "text", "text": "a"}, {"text": "b"}, {"foo": "bar"}])
-    assert agents_service.normalizer.message_text(msg) == "ab"
-
-
-def test_extract_text_delta_other_type(agents_service):
-
-    class _M:
-        content = 12345
-
-    assert agents_service.normalizer.message_text(_M()) == ""
-
-
-def test_extract_text_delta_missing_content(agents_service):
-
-    class _M:
-        pass
-
-    assert agents_service.normalizer.message_text(_M()) == ""
+@pytest.mark.parametrize(
+    "message, expected",
+    [
+        (AIMessageChunk(content="abc"), "abc"),
+        (AIMessageChunk(content=[{"type": "text", "text": "a"}, {"text": "b"}, {"foo": "bar"}]), "ab"),
+        (SimpleNamespace(content=12345), ""),
+        (SimpleNamespace(), ""),
+    ],
+    ids=["str", "blocks", "other-type", "no-content"],
+)
+def test_message_text(agents_service, message, expected):
+    assert agents_service.normalizer.message_text(message) == expected
 
 
 # ----------------------------------------------------------------------------
@@ -528,25 +518,21 @@ def test_iter_tool_calls_filters_missing_id_or_name(agents_service):
 # ----------------------------------------------------------------------------
 # pure helpers — _messages_of
 # ----------------------------------------------------------------------------
-def test_unwrap_messages_list_none(agents_service):
-    assert agents_service.normalizer._messages_of(None) == []
+_HUMAN = HumanMessage(content="x")
 
 
-def test_unwrap_messages_list_overwrite_value(agents_service):
-
-    class _Overwrite:
-        value = ["m1", "m2"]
-
-    assert agents_service.normalizer._messages_of(_Overwrite()) == ["m1", "m2"]
-
-
-def test_unwrap_messages_list_plain_list(agents_service):
-    assert agents_service.normalizer._messages_of(["a", "b"]) == ["a", "b"]
-
-
-def test_unwrap_messages_list_single_message(agents_service):
-    m = HumanMessage(content="x")
-    assert agents_service.normalizer._messages_of(m) == [m]
+@pytest.mark.parametrize(
+    "value, expected",
+    [
+        (None, []),
+        (SimpleNamespace(value=["m1", "m2"]), ["m1", "m2"]),  # an Overwrite wrapper
+        (["a", "b"], ["a", "b"]),
+        (_HUMAN, [_HUMAN]),
+    ],
+    ids=["none", "overwrite", "list", "single-message"],
+)
+def test_messages_of(agents_service, value, expected):
+    assert agents_service.normalizer._messages_of(value) == expected
 
 
 # ----------------------------------------------------------------------------
@@ -592,37 +578,20 @@ def test_empty_thread_id_does_not_persist(agents_service):
 # ----------------------------------------------------------------------------
 # pure helpers — _msg_kind
 # ----------------------------------------------------------------------------
-def test_msg_kind_tool_via_tool_call_id(agents_service):
-    assert agents_service.normalizer.message_kind(ToolMessage(content="x", tool_call_id="t")) == "tool"
-
-
-def test_msg_kind_ai(agents_service):
-    assert agents_service.normalizer.message_kind(AIMessage(content="x")) == "ai"
-    assert agents_service.normalizer.message_kind(AIMessageChunk(content="x")) == "ai"
-
-
-def test_msg_kind_other(agents_service):
-    assert agents_service.normalizer.message_kind(HumanMessage(content="x")) == "other"
-
-
-def test_msg_kind_role_assistant(agents_service):
-
-    class _M:
-        role = "assistant"
-        tool_call_id = None
-        type = None
-
-    assert agents_service.normalizer.message_kind(_M()) == "ai"
-
-
-def test_msg_kind_role_tool(agents_service):
-
-    class _M:
-        role = "tool"
-        tool_call_id = None
-        type = "tool"
-
-    assert agents_service.normalizer.message_kind(_M()) == "tool"
+@pytest.mark.parametrize(
+    "message, expected",
+    [
+        (ToolMessage(content="x", tool_call_id="t"), "tool"),
+        (AIMessage(content="x"), "ai"),
+        (AIMessageChunk(content="x"), "ai"),
+        (HumanMessage(content="x"), "other"),
+        (SimpleNamespace(role="assistant", tool_call_id=None, type=None), "ai"),
+        (SimpleNamespace(role="tool", tool_call_id=None, type="tool"), "tool"),
+    ],
+    ids=["tool-message", "ai-message", "ai-chunk", "human", "role-assistant", "role-tool"],
+)
+def test_message_kind(agents_service, message, expected):
+    assert agents_service.normalizer.message_kind(message) == expected
 
 
 # ----------------------------------------------------------------------------

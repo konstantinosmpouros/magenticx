@@ -1,23 +1,37 @@
-"""The extractor registry: which tools return citable sources, and how to read them.
+"""Which tool results hold citable sources, and how to read them (plan 42 §3.8).
 
-One entry per tool name: ``tool name → extractor(content) → (sources, rewritten
-content)``. An extractor reads a tool's result exactly as the model would get
-it, picks out each web page (URL, title, snippet), gives it an id, and rewrites
-the result so the model sees that id next to the page (plan 42 §3.8):
+**Only web search tools cite.** A tool is a web search tool when its MCP
+server is flagged ``web_search`` in the run's access bundle
+(``McpServerAccess.web_search``, set by the bridge): a catalogue entry by the
+migration that seeds it, a user's custom server by its "Searches the web"
+switch.
+The caller says which (``web_search=``, from ``BaseAgent.is_web_search_tool``,
+per run). No other tool's result is ever cited, whatever links it holds: a
+GitHub, Notion or Linear answer, or a file the agent read, is the user's own
+data, not a web page the agent looked up.
 
-* **Tavily** (``tavily-search``, ``tavily-extract``, ``tavily-crawl``) answers
-  text blocks — ``Title: …`` / ``URL: …`` / ``Content: …`` (and
-  ``Raw Content: …`` for extract and crawl). Each block's ``Title:`` line
-  becomes ``[src:ID] Title: …``.
-Any other MCP tool is read by :func:`extract_generic` (JSON objects with a link,
-``Title:``/``URL:`` blocks, markdown links), so a newly installed search server
-cites without code. A tool whose result those miss gets its own extractor:
-one function here and one line in :data:`EXTRACTORS`,
-plus a test against a recorded real result of the tool
-(``tests/agents/fixtures/sources/``).
+A web search tool's result is read the way the model would get it: each web
+page (URL, title, snippet) gets an id, and the result is rewritten so the model
+sees ``[src:ID]`` next to the page. :func:`extract_generic` reads every shape
+the servers answer, in order:
 
-Everything here is pure and total in the caller's eyes: a tool without an
-extractor, or a result the extractor cannot read (an upstream format change),
+* JSON objects carrying a link (``url`` / ``link`` / ``href`` / …) — each gets
+  ``"cite": "[src:ID]"`` as its first key. Tavily's MCP server answers this
+  way (``{"results": [{"url", "title", "content" | "raw_content"}],
+  "request_id": …}``); its ``request_id`` is never a source.
+* ``Title: …`` / ``URL: …`` / ``Content: …`` text blocks (Tavily's older
+  answer, :func:`extract_tavily`) — each ``Title:`` line becomes
+  ``[src:ID] Title: …``.
+* markdown links — the marker goes right after the link.
+
+:data:`EXTRACTORS` is the hook for a web search server whose answer those
+miss: ``tool name → extractor(content) → (sources, rewritten content)``, one
+function here plus a test against a recorded real result of the tool
+(``tests/agents/fixtures/sources/``). It is empty today (the generic reader
+reads Tavily), and an entry still applies only to a web search tool.
+
+Everything here is pure and total in the caller's eyes: a tool that is not a
+web search tool, or a result no reader understands (an upstream format change),
 comes back with no sources and its content unchanged, so the answer still works
 — uncited. Only the counts are logged, never a URL or snippet.
 """
@@ -173,7 +187,7 @@ def extract_tavily(content: str, *, tool: str) -> tuple[list[Source], str]:
 #: servers answer. The first one present wins.
 _URL_KEYS = ("url", "link", "href", "source_url", "sourceUrl", "page_url", "pdf_url")
 _TITLE_KEYS = ("title", "name", "headline", "page_title")
-_SNIPPET_KEYS = ("snippet", "description", "summary", "abstract", "content", "text", "excerpt")
+_SNIPPET_KEYS = ("snippet", "description", "summary", "abstract", "content", "text", "excerpt", "raw_content")
 #: How deep the generic reader walks a JSON result looking for pages.
 _MAX_JSON_DEPTH = 6
 #: A markdown link to a web page: ``[title](https://…)``.
@@ -258,11 +272,12 @@ def _extract_markdown_links(content: str, *, tool: str) -> tuple[list[Source], s
 
 
 def extract_generic(content: str, *, tool: str) -> tuple[list[Source], str]:
-    """Sources of a result from a search tool with no extractor of its own.
+    """Sources of a web search tool's answer, whichever shape it comes in.
 
-    For any MCP tool (a newly installed search server needs no code here), in
-    order: JSON objects carrying a link (``url`` / ``link`` / …), then
-    Tavily-style ``Title:`` / ``URL:`` blocks, then markdown links. The first
+    The reader for every web search tool without an :data:`EXTRACTORS` entry
+    (Tavily included), so a newly flagged search server cites with no code
+    here. In order: JSON objects carrying a link (``url`` / ``link`` / …),
+    then ``Title:`` / ``URL:`` text blocks, then markdown links. The first
     reading that finds a page wins; none → no sources, content unchanged.
     """
     stripped = content.lstrip()
@@ -277,18 +292,25 @@ def extract_generic(content: str, *, tool: str) -> tuple[list[Source], str]:
     return _extract_markdown_links(content, tool=tool)
 
 
-#: tool name → extractor. The one place a source tool is declared.
-EXTRACTORS: Mapping[str, Extractor] = MappingProxyType({
-    "tavily-search": partial(extract_tavily, tool="tavily-search"),
-    "tavily-extract": partial(extract_tavily, tool="tavily-extract"),
-    "tavily-crawl": partial(extract_tavily, tool="tavily-crawl"),
-})
+#: web search tool name → its own extractor, for a server whose answer
+#: :func:`extract_generic` cannot read. Empty today: the generic reader reads
+#: Tavily. An entry never makes a tool cite — only the ``web_search`` flag does.
+EXTRACTORS: Mapping[str, Extractor] = MappingProxyType({})
 
 
-def has_extractor(tool_name: Any, *, mcp: bool = False) -> bool:
-    """Whether ``tool_name`` may return citable sources: a tool with its own
-    extractor, or any MCP tool (read by :func:`extract_generic`)."""
-    return isinstance(tool_name, str) and (mcp or tool_name in EXTRACTORS)
+def has_extractor(tool_name: Any, *, web_search: bool = False) -> bool:
+    """Whether ``tool_name`` may return citable sources: a web search tool
+    (``web_search``, the run's answer for it), read by its own
+    :data:`EXTRACTORS` entry or by :func:`extract_generic`. Any other tool
+    never cites."""
+    return isinstance(tool_name, str) and web_search
+
+
+def _extractor_for(tool_name: Any, *, web_search: bool) -> Extractor | None:
+    """The extractor that reads ``tool_name``'s result, or None when it never cites."""
+    if not has_extractor(tool_name, web_search=web_search):
+        return None
+    return EXTRACTORS.get(tool_name) or partial(extract_generic, tool=tool_name[:100])
 
 
 def _extract_text(extractor: Extractor, tool_name: str, text: str) -> tuple[list[Source], str]:
@@ -302,18 +324,17 @@ def _extract_text(extractor: Extractor, tool_name: str, text: str) -> tuple[list
         return [], text
 
 
-def extract_sources(tool_name: Any, content: Any, *, mcp: bool = False) -> tuple[list[Source], Any]:
+def extract_sources(tool_name: Any, content: Any, *, web_search: bool = False) -> tuple[list[Source], Any]:
     """The sources in one tool result and the content the model should see.
 
     ``content`` is a ``ToolMessage.content``: a string, or a list of content
     blocks, whose text blocks are read one by one (anything else in the list
-    passes through). A tool with its own extractor uses it; any other MCP tool
-    (``mcp``) is read generically. Anything else, or content of another shape,
-    comes back unchanged with no sources.
+    passes through). Only a web search tool (``web_search``) is read — by its
+    own :data:`EXTRACTORS` entry if it has one, else :func:`extract_generic`;
+    any other tool, or content of another shape, comes back unchanged with no
+    sources.
     """
-    extractor = EXTRACTORS.get(tool_name) if isinstance(tool_name, str) else None
-    if extractor is None and mcp and isinstance(tool_name, str):
-        extractor = partial(extract_generic, tool=tool_name[:100])
+    extractor = _extractor_for(tool_name, web_search=web_search)
     if extractor is None:
         return [], content
     if isinstance(content, str):

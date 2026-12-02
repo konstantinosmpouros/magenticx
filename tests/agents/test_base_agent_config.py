@@ -79,10 +79,11 @@ def test_a_context_missing_an_id_is_refused(agent_cls, missing):
         agent_cls(config={"context": context})
 
 
+@pytest.mark.parametrize("field", ["user_id", "conversation_id"])
 @pytest.mark.parametrize("bad", ["", "   "])
-def test_a_blank_id_is_refused(agent_cls, bad):
+def test_a_blank_id_is_refused(agent_cls, field, bad):
     with pytest.raises(ValueError):
-        agent_cls(config={"context": {**VALID_CONTEXT, "user_id": bad}})
+        agent_cls(config={"context": {**VALID_CONTEXT, field: bad}})
 
 
 def test_a_non_mapping_run_config_is_refused(agent_cls):

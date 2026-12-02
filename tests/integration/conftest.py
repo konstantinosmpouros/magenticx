@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from tests.dialogue_bridge.conftest import (  # noqa: F401
     ConversationReportTable,
+    _in_process_redis,
+    _schema_template,
     app,
     client,
     conversation_factory,

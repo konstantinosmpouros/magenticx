@@ -30,7 +30,6 @@ export type DraftAction =
   | { type: "set"; field: RootField; value: AgentDraft[RootField] }
   /** The agent's name; on create the slug follows it unless the slug was set apart from it. */
   | { type: "set-name"; value: string; followSlug: boolean }
-  | { type: "add-tool"; key: string }
   | { type: "remove-tool"; key: string }
   | { type: "add-skill"; name: string }
   | { type: "remove-skill"; name: string }
@@ -156,10 +155,6 @@ export function draftReducer(draft: AgentDraft, action: DraftAction): AgentDraft
         name: action.value,
         slug: action.followSlug ? slugify(action.value) : draft.slug,
       };
-    case "add-tool":
-      return draft.tools.includes(action.key)
-        ? draft
-        : { ...draft, tools: [...draft.tools, action.key] };
     case "remove-tool": {
       // Its definition default and the choice made for it go with it: the
       // server refuses a gate on a tool the agent doesn't have.

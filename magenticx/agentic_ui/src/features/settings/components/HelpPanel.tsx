@@ -2,7 +2,7 @@ import { LifeBuoy } from "lucide-react";
 
 import { ScrollArea } from "@/shared/ui/scroll-area";
 import { PremiumModalShell } from "@/shared/ui/premium-modal-shell";
-import type { ConversationSummary, ToolMetadata } from "@/shared/lib/types";
+import type { ConversationSummary } from "@/shared/lib/types";
 import HelpTab from "./profile_parts/HelpTab";
 
 /**
@@ -14,14 +14,12 @@ type HelpPanelProps = {
   open: boolean;
   onClose: () => void;
   archivedConversations: ConversationSummary[];
-  availableTools: (ToolMetadata & { enabled?: boolean })[];
 };
 
 export default function HelpPanel({
   open,
   onClose,
   archivedConversations,
-  availableTools,
 }: HelpPanelProps) {
   return (
     <PremiumModalShell open={open} onClose={onClose} closeLabel="Close help" className="max-w-3xl">
@@ -41,10 +39,7 @@ export default function HelpPanel({
         </div>
         <ScrollArea className="min-h-0 flex-1">
           <div className="px-6 py-6 md:px-7">
-            <HelpTab
-              archivedConversations={archivedConversations}
-              availableTools={availableTools}
-            />
+            <HelpTab archivedConversations={archivedConversations} />
           </div>
         </ScrollArea>
       </div>

@@ -13,7 +13,8 @@
 Either way the bundle lives in memory for the run only: never in the run
 config, Redis, a task row, a log line or a trace. A bundle that is invalid is
 refused without echoing its content (a Pydantic error would quote the input,
-credentials included). No bundle means the built-in servers only.
+credentials included). No bundle means no MCP servers: the bundle is the
+only source of them.
 """
 from __future__ import annotations
 
@@ -75,7 +76,7 @@ async def fetch_background_mcp_access(
     """The owner's bundle for a live background task or workflow run, from the bridge.
 
     ``None`` when MCP is off here (no call is made), and when the bridge has
-    none or refuses (the run then gets the built-in servers only, logged as
+    none or refuses (the run then has no MCP tools, logged as
     ``mcp_credentials_unavailable``). Exactly one of ``task_id`` /
     ``workflow_run_id`` names the run.
     """
@@ -102,7 +103,7 @@ async def fetch_background_mcp_access(
         parsed = CredentialsResponse.model_validate(response.json())
     except (httpx.HTTPError, ValueError) as exc:
         # ValueError covers bad JSON and a ValidationError (whose text is not logged).
-        logger.warning("mcp_credentials_unavailable", "Could not fetch the run's MCP access; built-in servers only",
+        logger.warning("mcp_credentials_unavailable", "Could not fetch the run's MCP access; running without MCP tools",
                        reason="fetch_failed", exception_type=type(exc).__name__,
                        task_id=task_id, workflow_run_id=workflow_run_id)
         return None

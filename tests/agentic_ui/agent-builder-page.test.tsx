@@ -22,7 +22,6 @@ const api = vi.hoisted(() => ({
     { name: "execute", description: "Run code.", group: "Execution", hitlDefault: true, locked: true, gateable: true, mainOnly: false },
     { name: "ask_user", description: "Ask you.", group: "Interaction", hitlDefault: false, locked: false, gateable: false, mainOnly: true },
   ]),
-  getTools: vi.fn(async () => []),
   getAgentTools: vi.fn(async () => ({ agentSlug: "x", tools: [] })),
   validateMyAgent: vi.fn(async () => ({ valid: true, errors: [], issues: [] })),
   renderMyAgentYaml: vi.fn(async () => "name: X\n"),

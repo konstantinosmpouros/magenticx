@@ -9,8 +9,8 @@ composes are what make that true, so they are pinned here for both stacks:
 * ``mcp_egress_net`` is the proxy's alone, and ``mcp_net`` has no route out;
 * ``agents`` and ``dialogue_bridge`` reach it on ``mcp_net`` with
   ``MCP_GATEWAY_URL`` pointing at it;
-* the retired Docker MCP Gateway's overlay is gone, and the Tavily key is a
-  Swarm secret on the agents only.
+* the retired Docker MCP Gateway's overlay is gone, and the platform holds no
+  MCP server key (no Tavily key or URL: every server is the user's own).
 
 The bridge's test environment has no YAML parser, so the composes are read as
 text, the way ``test_kms_compose.py`` reads them.
@@ -120,12 +120,7 @@ def test_the_local_mcp_net_is_not_the_old_shared_one():
     assert "name:" not in _entries(_section("local", "networks"))["mcp_net"]
 
 
-def test_the_tavily_key_is_a_swarm_secret_of_the_agents_only():
-    secret = _entries(_section("denis", "secrets"))["tavily_api_key"]
-    assert "external: true" in secret and "name: magenticx_tavily_api_key" in secret
-    holders = {name for name, block in _services("denis").items() if "tavily_api_key" in _items(block, "secrets")}
-    assert holders == {"agents"}
-    env = _env_of(_services("denis")["agents"])
-    assert env["TAVILY_API_KEY_FILE"] == "/run/secrets/tavily_api_key"
-    assert env["TAVILY_MCP_URL"] == "https://mcp.tavily.com/mcp/"
-    assert "TAVILY_API_KEY" not in env
+@pytest.mark.parametrize("which", sorted(COMPOSES))
+def test_the_platform_holds_no_mcp_server_key(which):
+    assert "tavily" not in _text(which).lower()
+    assert "tavily_api_key" not in _entries(_section(which, "secrets"))

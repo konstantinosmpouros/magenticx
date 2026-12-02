@@ -1297,20 +1297,22 @@ class McpCatalogueEntryTable(Base):
     """One MCP server the platform offers to add (plan 46 Part D, the catalogue).
 
     Seeded by migrations and changed only by a reviewed release, never by
-    users. ``kind`` is ``builtin`` (platform-run and platform-paid: Tavily, its
-    URL and key live in the agents service's settings) or ``vendor_remote``
-    (a vendor's official remote server: its real public ``url``, the user's
-    own credentials). ``auth_type`` is what the entry expects (``none`` /
-    ``token`` / ``oauth``); ``oauth`` holds the provider-specific OAuth
+    users. ``kind`` is always ``vendor_remote`` (a vendor's official remote
+    server: its real public ``url``, the user's own credentials); there are no
+    built-in, platform-run servers. ``auth_type`` is what the entry expects
+    (``none`` / ``token`` / ``oauth``); ``oauth`` holds the provider-specific OAuth
     settings (``scopes``, ``registration`` hints such as a pre-registered
     client id) — never a secret. ``tools_hint`` names a few tools for the
     catalogue card before anything is connected. ``logo`` is a same-origin
-    static path.
+    static path. ``web_search`` marks a server that searches or fetches the
+    web: only such servers' tool results get source citations (``[src:ID]``)
+    in answers. Seeded true for ``tavily`` (migration 0060); a user's server
+    added from an entry takes the entry's flag, never its own.
     """
 
     __tablename__ = "mcp_catalogue_entries"
     __table_args__ = (
-        CheckConstraint("kind IN ('builtin', 'vendor_remote')", name="ck_mcp_catalogue_entries_kind"),
+        CheckConstraint("kind IN ('vendor_remote')", name="ck_mcp_catalogue_entries_kind"),
         CheckConstraint("auth_type IN ('none', 'token', 'oauth')", name="ck_mcp_catalogue_entries_auth_type"),
     )
 
@@ -1324,6 +1326,7 @@ class McpCatalogueEntryTable(Base):
     oauth = Column(_nullable_jsonb(), nullable=True)
     tools_hint = Column(_nullable_jsonb(), nullable=True)
     enabled = Column(Boolean, nullable=False, server_default=text("true"))
+    web_search = Column(Boolean, nullable=False, server_default=text("false"))
     created_at = Column(DateTime, server_default=func.now(), nullable=False)
 
 
@@ -1331,11 +1334,11 @@ class UserMcpServerTable(Base):
     """One MCP server of one user: a catalogue pick or their own remote URL (plan 46 Part D).
 
     The registry. Grew out of plan 39's "installed catalogue ids" table: the
-    primary key is still ``(user_id, server_id)``, so every existing
-    ``user_agent_tool_prefs`` key (``tavily/…``) keeps working.
+    primary key is still ``(user_id, server_id)``, so a server's
+    ``user_agent_tool_prefs`` keys (``<server_id>/<tool>``) stay stable.
 
     * ``kind`` — ``catalogue`` (``server_id`` = the catalogue id, e.g.
-      ``tavily``, ``notion``) or ``remote`` (``server_id`` = ``r-<slug>``, fixed
+      ``github``, ``notion``) or ``remote`` (``server_id`` = ``r-<slug>``, fixed
       at creation; a rename changes ``display_name`` only, so tool keys,
       secret purposes and per-agent choices never move).
     * ``url`` — remote servers only (a catalogue server's URL is its entry's):
@@ -1354,6 +1357,9 @@ class UserMcpServerTable(Base):
     * ``oauth`` — the connection's non-secret OAuth settings (issuer, token
       and revocation endpoints, how the client was registered, the
       ``resource``); its tokens and any client secret are in ``user_secrets``.
+    * ``web_search`` — the user marked their ``remote`` server as a web search
+      server: its tool results get source citations in answers. Ignored for
+      ``catalogue`` rows, whose entry's ``web_search`` is authoritative.
 
     At most ``MCP_MAX_SERVERS_PER_USER`` (20) rows per user.
     """
@@ -1379,6 +1385,7 @@ class UserMcpServerTable(Base):
     auth_header = Column(String(64), nullable=True)
     enabled = Column(Boolean, nullable=False, server_default=text("true"))
     trusted = Column(Boolean, nullable=False, server_default=text("false"))
+    web_search = Column(Boolean, nullable=False, server_default=text("false"))
     health = Column(String(16), nullable=False, server_default="unknown")
     last_checked_at = Column(DateTime, nullable=True)
     last_error_code = Column(String(32), nullable=True)

@@ -12,7 +12,6 @@ from harness.workflows.nodes.base import (
     NodeContext,
     NodeResult,
     RunInfo,
-    ValidationContext,
     WorkflowNode,
 )
 from harness.workflows.nodes.code_step import CodeNode
@@ -62,7 +61,6 @@ __all__ = [
     "NodeContext",
     "NodeResult",
     "RunInfo",
-    "ValidationContext",
     "WorkflowNode",
     "node_class",
 ]

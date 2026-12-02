@@ -48,9 +48,8 @@ const clip = (text: string, max = 60): string =>
 // ---------------------------------------------------------------------------
 
 /**
- * Whether a step is an MCP tool. MCP tools arrive under bare names
- * (`tavily-search`); the tool catalog supplies their `serverId`. A
- * `server/tool` name also counts, for a catalog that is not loaded yet.
+ * Whether a step is an MCP tool: a `server/tool` name, or a caller that
+ * knows the tool's `serverId`.
  */
 export const isMcpTool = (name: string, serverId?: string): boolean =>
   Boolean(serverId) || name.includes("/");

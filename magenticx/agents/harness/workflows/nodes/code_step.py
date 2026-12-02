@@ -58,7 +58,6 @@ from harness.workflows.nodes.base import (
     NodeConfig,
     NodeContext,
     NodeResult,
-    ValidationContext,
     WorkflowNode,
 )
 
@@ -202,7 +201,7 @@ class CodeNode(WorkflowNode):
     #: ``context`` is a setting, never templated.
     literal_fields = frozenset({"code", "context"})
 
-    def validate_semantics(self, ctx: ValidationContext) -> list[tuple[str, str]]:
+    def validate_semantics(self) -> list[tuple[str, str]]:
         issues = context_issues(self.config.context, self.spec, self.id)
         if self.config.context.mode != "none" and STEPS_KEY in self.config.inputs:
             issues.append((f"inputs.{STEPS_KEY}", "'steps' is reserved for the data from earlier steps."))

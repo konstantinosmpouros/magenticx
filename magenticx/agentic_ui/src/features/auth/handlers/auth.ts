@@ -1,5 +1,4 @@
 import type {
-  ToolMetadata,
   UserPreferences,
   UserProfile,
   UserSkill,
@@ -9,7 +8,6 @@ import {
   getAgents,
   getSidebarConversations,
   getMySkills,
-  getTools,
   getUserPreferences,
   logoutAccount,
   logoutAllAccounts,
@@ -27,7 +25,6 @@ export type AuthCtx = {
   setUserId: (v: string | null) => void;
   setUserProfile: (v: UserProfile | null) => void;
   setAgents: (v: any) => void;
-  setAvailableTools: (v: ToolMetadata[]) => void;
   setMyRegistrySkills?: (v: UserSkill[]) => void;
   setUserPreferences: (v: UserPreferences | null) => void;
   setConversations: (v: any) => void;
@@ -64,7 +61,6 @@ export function createAuthHandlers(ctx: AuthCtx) {
     setUserProfile,
     setAgents,
     setConversations,
-    setAvailableTools,
     setMyRegistrySkills,
     setUserPreferences,
     setConversationsLoading,
@@ -97,7 +93,6 @@ export function createAuthHandlers(ctx: AuthCtx) {
       setConversationsLoading(true);
       // Fetch all bootstrap data in parallel; each result can fail independently without blocking login.
       const agentsPromise = getAgents();
-      const toolsPromise = getTools();
       const mySkillsPromise = setMyRegistrySkills ? getMySkills(user.id) : null;
       const preferencesPromise = getUserPreferences(user.id);
       const conversationsPromise = getSidebarConversations(user.id, CONV_INITIAL_PAGE_SIZE);
@@ -109,14 +104,6 @@ export function createAuthHandlers(ctx: AuthCtx) {
         console.error("Failed to fetch agents after login:", e);
         // Keep the app responsive even if one bootstrap endpoint is temporarily unavailable.
         setAgents([]);
-      }
-
-      try {
-        const toolsList = await toolsPromise;
-        setAvailableTools(toolsList);
-      } catch (e) {
-        console.error("Failed to fetch tools after login:", e);
-        setAvailableTools([]);
       }
 
       if (mySkillsPromise && setMyRegistrySkills) {
@@ -176,7 +163,6 @@ export function createAuthHandlers(ctx: AuthCtx) {
       setIsLoggedIn(false);
       setUserId(null);
       setAgents([]);
-      setAvailableTools([]);
       setMyRegistrySkills?.([]);
       setConversations([]);
       setConversationsLoading(false);

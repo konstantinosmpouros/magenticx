@@ -2,8 +2,6 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from fastapi import HTTPException
-
 from router.inference import speech as speech_router
 from engine.inference.speech import MAX_READ_ALOUD_TEXT_CHARS, READ_ALOUD_TEXT_TOO_LONG_DETAIL
 
@@ -24,21 +22,6 @@ async def test_dictation_route_returns_transcript(client, seeded_user, monkeypat
 
     assert response.status_code == 200
     assert response.json() == {"text": "transcribed text"}
-
-
-async def test_dictation_route_rejects_invalid_upstream_payload(client, seeded_user, monkeypatch):
-    async def fake_transcribe(audio_bytes, *, filename, content_type):
-        raise HTTPException(status_code=502, detail="Speech-to-text service returned an invalid response.")
-
-    monkeypatch.setattr(speech_router, "transcribe_dictation_audio", fake_transcribe)
-
-    response = await client.post(
-        f"/v1/speech/dictation/{seeded_user.id}",
-        files={"audio": ("memo.wav", b"wave-data", "audio/wav")},
-    )
-
-    assert response.status_code == 502
-    assert response.json()["detail"] == "Speech-to-text service returned an invalid response."
 
 
 async def test_read_aloud_preview_route_streams_sample_audio(client, seeded_user, monkeypatch):

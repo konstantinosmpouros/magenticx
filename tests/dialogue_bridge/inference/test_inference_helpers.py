@@ -77,29 +77,21 @@ def test_build_path_to_message_single_root():
     assert [m.id for m in build_path_to_message([m1], "m1")] == ["m1"]
 
 
-def test_build_path_to_message_unknown_target_raises_400():
+@pytest.mark.parametrize(
+    ("messages", "target", "expected_detail"),
+    [
+        ([make_msg("m1")], "missing", "does not belong"),
+        # m2 references a parent that is not in the list.
+        ([make_msg("m2", parent="ghost")], "m2", "incomplete"),
+        ([make_msg("m1", parent="m2"), make_msg("m2", parent="m1")], "m1", "cyclic"),
+    ],
+    ids=["unknown-target", "incomplete-branch", "cyclic-branch"],
+)
+def test_build_path_to_message_invalid_lineage_raises_400(messages, target, expected_detail):
     with pytest.raises(HTTPException) as exc:
-        build_path_to_message([make_msg("m1")], "missing")
+        build_path_to_message(messages, target)
     assert exc.value.status_code == 400
-    assert "does not belong" in exc.value.detail
-
-
-def test_build_path_to_message_incomplete_branch_raises_400():
-    # m2 references a parent that is not in the list.
-    m2 = make_msg("m2", parent="ghost")
-    with pytest.raises(HTTPException) as exc:
-        build_path_to_message([m2], "m2")
-    assert exc.value.status_code == 400
-    assert "incomplete" in exc.value.detail
-
-
-def test_build_path_to_message_cyclic_branch_raises_400():
-    m1 = make_msg("m1", parent="m2")
-    m2 = make_msg("m2", parent="m1")
-    with pytest.raises(HTTPException) as exc:
-        build_path_to_message([m1, m2], "m1")
-    assert exc.value.status_code == 400
-    assert "cyclic" in exc.value.detail
+    assert expected_detail in exc.value.detail
 
 
 # ---------------------------------------------------------------------------
@@ -124,31 +116,21 @@ def test_validate_and_order_strips_whitespace_in_ids():
     assert [m.id for m in ordered] == ["m1"]
 
 
-def test_validate_and_order_blank_id_raises_400():
+@pytest.mark.parametrize(
+    ("ids", "expected_detail"),
+    [
+        (["   "], "invalid ids"),
+        ([123], "invalid ids"),
+        (["m1", "m1"], "duplicates"),
+        (["m1", "ghost"], "outside this conversation"),
+    ],
+    ids=["blank-id", "non-string-id", "duplicate-ids", "unknown-id"],
+)
+def test_validate_and_order_invalid_ids_raises_400(ids, expected_detail):
     with pytest.raises(HTTPException) as exc:
-        validate_and_order_message_path([make_msg("m1")], ["   "])
+        validate_and_order_message_path([make_msg("m1")], ids)
     assert exc.value.status_code == 400
-    assert "invalid ids" in exc.value.detail
-
-
-def test_validate_and_order_non_string_id_raises_400():
-    with pytest.raises(HTTPException) as exc:
-        validate_and_order_message_path([make_msg("m1")], [123])  # type: ignore[list-item]
-    assert exc.value.status_code == 400
-
-
-def test_validate_and_order_duplicate_ids_raises_400():
-    with pytest.raises(HTTPException) as exc:
-        validate_and_order_message_path([make_msg("m1")], ["m1", "m1"])
-    assert exc.value.status_code == 400
-    assert "duplicates" in exc.value.detail
-
-
-def test_validate_and_order_unknown_id_raises_400():
-    with pytest.raises(HTTPException) as exc:
-        validate_and_order_message_path([make_msg("m1")], ["m1", "ghost"])
-    assert exc.value.status_code == 400
-    assert "outside this conversation" in exc.value.detail
+    assert expected_detail in exc.value.detail
 
 
 # ---------------------------------------------------------------------------
@@ -246,11 +228,6 @@ def test_serialise_plain_text_user_message():
         "role": "user",
         "content": "hello world",
     }
-
-
-def test_serialise_ai_role_mapping():
-    msg = make_msg("m1", sender="ai", content="ack")
-    assert serialise_message_with_images_for_agent(msg)["role"] == "ai"
 
 
 def test_serialise_empty_message_yields_empty_text():

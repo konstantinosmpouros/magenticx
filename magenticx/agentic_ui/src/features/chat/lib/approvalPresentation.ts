@@ -216,8 +216,8 @@ const PRESENTERS: Record<string, (a: ToolArgs) => Omit<ApprovalSummary, "note">>
 };
 
 /**
- * One gated tool call as a person reads it. `serverId` comes from the tool
- * catalog and marks an MCP tool, titled "Server · Tool".
+ * One gated tool call as a person reads it. An MCP tool (a `server/tool`
+ * name, or a known `serverId`) is titled "Server · Tool".
  */
 export const presentApproval = (
   action: HitlActionRequest,
@@ -249,16 +249,11 @@ export const presentApproval = (
  * approval (a free-form question an agent raised) becomes one summary carrying
  * its text, so nothing is ever shown as a raw dump.
  */
-export const presentInterrupt = (
-  content: unknown,
-  serverIdFor: (toolName: string) => string | undefined = () => undefined,
-): ApprovalSummary[] => {
+export const presentInterrupt = (content: unknown): ApprovalSummary[] => {
   if (isAskUserInterrupt(content)) return [presentAskUser(content)];
   const requests = hitlActionRequests(content);
   if (requests.length) {
-    return requests.map((request) =>
-      presentApproval(request, request.toolName ? serverIdFor(request.toolName) : undefined),
-    );
+    return requests.map((request) => presentApproval(request));
   }
   const fallback = GENERIC_APPROVAL_TITLE;
   if (typeof content === "string") {

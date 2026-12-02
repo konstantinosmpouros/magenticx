@@ -45,7 +45,6 @@ from harness.workflows.nodes.base import (
     NodeConfig,
     NodeContext,
     NodeResult,
-    ValidationContext,
     WorkflowNode,
 )
 
@@ -165,7 +164,7 @@ class ScheduleTriggerNode(WorkflowNode):
     templated = False
     Config = ScheduleTriggerConfig
 
-    def validate_semantics(self, ctx: ValidationContext) -> list[tuple[str, str]]:
+    def validate_semantics(self) -> list[tuple[str, str]]:
         """A scheduled run sends no inputs, so every required one needs a default.
 
         Only demanded while the schedule is enabled: a disabled schedule never

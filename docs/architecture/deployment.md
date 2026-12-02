@@ -197,14 +197,13 @@ The release that ships plan 46 adds the `mcp_gateway` service (a new image), the
 
 | # | Where | What |
 | --- | --- | --- |
-| 1 | Portainer → **Secrets** → **Add secret** | Name `magenticx_tavily_api_key`, value = the platform's Tavily API key. The compose mounts it in `agents` only as `tavily_api_key` (`TAVILY_API_KEY_FILE`); a missing external secret fails the whole stack deploy. |
-| 2 | OCI → the bridge's KMS policy (`DenisBridgeKeysPolicy` or a policy of its own) | Two statements letting the group `DenisTokenSigners` use `DenisUserSecretsKey` only, one with `KEY_ENCRYPT` and one with `KEY_DECRYPT`, each only from `DenisEgress` — exact text in [secrets.md § The KMS key, its version label, and the policy](secrets.md#the-kms-key-its-version-label-and-the-policy). Without them the bridge still boots, but every secret write or open answers 503 `secrets_unavailable`. |
+| 1 | OCI → the bridge's KMS policy (`DenisBridgeKeysPolicy` or a policy of its own) | Two statements letting the group `DenisTokenSigners` use `DenisUserSecretsKey` only, one with `KEY_ENCRYPT` and one with `KEY_DECRYPT`, each only from `DenisEgress` — exact text in [secrets.md § The KMS key, its version label, and the policy](secrets.md#the-kms-key-its-version-label-and-the-policy). Without them the bridge still boots, but every secret write or open answers 503 `secrets_unavailable`. |
 
 `USER_SECRETS_KMS_KEY_ID` and `USER_SECRETS_KMS_KEY_VERSION` (the key's current version OCID) are already in `docker-compose-denis.yaml`; they are identifiers, not secrets. A later key rotation is a compose change too — the runbook is in [secrets.md § Rotating `DenisUserSecretsKey`](secrets.md#rotating-denisusersecretskey).
 
 **First release:** the new package `magenticx_mcp_gateway` is created by the push. If it comes out public, the `Verify every image is private` step fails the release — set it **Private** (package settings → Danger Zone → Change visibility) and re-run.
 
-**After it is live** (agents run Tavily through `mcp.tavily.com`, CD green) — retire the old sibling on Dennis:
+**After it is live** (CD green, a user's server tests and runs through `mcp_gateway`) — retire the old sibling on Dennis:
 
 | # | What |
 | --- | --- |
@@ -213,8 +212,9 @@ The release that ships plan 46 adds the `mcp_gateway` service (a new image), the
 | 3 | `docker network rm mcp_gateway` — the old external overlay; nothing in the stack references it any more |
 | 4 | GitHub: disable the sibling repository's `production` environment and archive the repository |
 | 5 | The workspace `CLAUDE.md` row for `mcp_gateway/` — the owner's edit |
+| 6 | Portainer → **Secrets**: delete `magenticx_tavily_api_key` if it was ever created — no compose references it (there are no built-in MCP servers; Tavily is a custom server a user adds with their own key) |
 
-**Locally**, once: `docker compose -p mcp_gateway down` (the old sibling), `docker network rm mcp_net` (the old fixed-name network the sibling joined; the stack's own `mcp_net` is project-scoped now), and add `TAVILY_API_KEY=` with the platform key to `magenticx/.env`.
+**Locally**, once: `docker compose -p mcp_gateway down` (the old sibling), `docker network rm mcp_net` (the old fixed-name network the sibling joined; the stack's own `mcp_net` is project-scoped now), and drop any `TAVILY_API_KEY=` line from `magenticx/.env` (nothing reads it).
 
 ---
 
@@ -234,7 +234,7 @@ The release that ships plan 46 adds the `mcp_gateway` service (a new image), the
 - **A release needs KMS at boot** — since plan 48 `dialogue_bridge`, `agents` and `rag_service` unwrap their keys from OCI KMS when they start, only from `DenisPublicIP`. A KMS outage or a new egress IP during a release makes the new tasks exit after about 60 s of retries; `failure_action: rollback` keeps the old tasks serving.
 - **The siblings deploy themselves, from their own repositories.** Monitoring is the Swarm stack `monitoring`, released through its own Portainer webhook. The sandbox runner is a plain Docker Compose project (dind needs `privileged`, which Swarm ignores); its pipeline reaches Dennis over Tailscale with a forced-command SSH key that can only run that project's deploy script. Nothing in this repository deploys it. `mcp_gateway` is **not** a sibling any more: it is a service of this stack, released by this pipeline.
 - **MCP and `execute` are set in the compose file, not in Portainer** — the code defaults leave both off, and `docker-compose-denis.yaml` turns both on: `MCP_GATEWAY_URL=http://mcp_gateway:4750` on `agents` and `dialogue_bridge` (the egress proxy of this stack), and `SANDBOX_EXECUTION_ENABLED=true` + `SANDBOX_RUNNER_URL=https://sandbox_runner:8090` for [sandbox](https://github.com/konstantinosmpouros/sandbox) (see [sandboxed-execution.md](../flows/sandboxed-execution.md)). To run production without MCP, set both lines to `- MCP_GATEWAY_URL=` and release: no MCP connection at all, an empty tool catalog, declared MCP tools listed unavailable, Plugins tests and OAuth answer 503. On but `mcp_gateway` (or one server) down: chats still run — each server's session waits up to `MCP_CONNECT_TIMEOUT_SECONDS` (default 10) and the run continues without those tools (`mcp_session_unavailable` in the agents logs). The external `sandbox` overlay stays required: it was created once by hand and is shared with the sibling's compose. To run production without `execute`, set `SANDBOX_EXECUTION_ENABLED=false` and release.
-- **A new external Swarm secret must exist before the release that mounts it** — as with `magenticx_tavily_api_key` (plan 46): Portainer refuses the stack deploy otherwise, and the old tasks keep running.
+- **A new external Swarm secret must exist before the release that mounts it** — Portainer refuses the stack deploy otherwise, and the old tasks keep running.
 - **Package name collisions** — GHCR packages live in the account namespace. The images are prefixed `magenticx_` so they cannot clash with OrthodoxAI's same-named services. A pre-existing package of the same name linked to a different repository makes the push fail with `denied` (never an overwrite).
 
 ---
@@ -252,4 +252,4 @@ The release that ships plan 46 adds the `mcp_gateway` service (a new image), the
 | Deployment credentials | [docs/architecture/secrets.md](secrets.md) | § Deployment credentials |
 | KMS wiring per service | [magenticx/docker-compose-denis.yaml](../../magenticx/docker-compose-denis.yaml) | `KMS_BACKEND`, `OCI_*`, `*_KMS_KEY_ID`, `*_WRAPPED`, `agents_oci_key` / `rag_oci_key`, `USER_SECRETS_KMS_KEY_ID` / `_VERSION` |
 | The MCP egress proxy image | [magenticx/mcp_gateway/Dockerfile](../../magenticx/mcp_gateway/Dockerfile) | `SMOKESCREEN_VERSION` / `SMOKESCREEN_COMMIT` (bump together), distroless base digest |
-| MCP networks and secret on Dennis | [magenticx/docker-compose-denis.yaml](../../magenticx/docker-compose-denis.yaml) | `mcp_gateway` service, `mcp_net` (internal), `mcp_egress_net`, secret `tavily_api_key` → `magenticx_tavily_api_key` |
+| MCP networks on Dennis | [magenticx/docker-compose-denis.yaml](../../magenticx/docker-compose-denis.yaml) | `mcp_gateway` service, `mcp_net` (internal), `mcp_egress_net` |

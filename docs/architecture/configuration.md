@@ -121,6 +121,7 @@ Who signs session JWTs and which public keys verify them. Production signs with 
 | Env var | Default | What it does |
 | --- | --- | --- |
 | `AGENTS_SERVICE_URL` | `https://agents:8003` | Base URL of the agents service. |
+| `UPSTREAM_RETRY_DELAY_SECONDS` | `0.2` | Pause before the single retry of an agents-service call that failed in transport (0–5 s). |
 | `INFERENCE_TOOL_RESULT_MAX_CHARS` | `16000` | Cap on stored `TOOL_CALL_RESULT` content in the event log; oversized results are truncated and flagged. |
 | `INFERENCE_QUEUE_MAX_MESSAGES` | `5` | Composer queue: the most messages a conversation holds while an answer runs (1–20). One more queued send is a 409 and its text stays in the composer. |
 | `INFERENCE_STEER_DOORBELL_TTL_SECONDS` | `86400` | Steering: the longest the Redis doorbell `run:{id}:steer` outlives a run that never cleared it (60 s – 7 days). Only a cap — a claim, the run-end send or a cancel clears it. |
@@ -280,7 +281,7 @@ Per-user MCP servers (plan 46 Part D): the registry, test connection, OAuth and 
 
 | Env var | Default | What it does |
 | --- | --- | --- |
-| `MCP_GATEWAY_URL` | `""` (MCP off) | The `mcp_gateway` egress proxy, `http://mcp_gateway:4750` in both composes. Every connection to a user's server or an OAuth endpoint goes through it, with no direct fallback. Empty: no remote MCP call, routes that need one answer 503 `mcp_unavailable`, servers are saved untested, and runs carry no `mcp_access` (the agents load built-in servers only). |
+| `MCP_GATEWAY_URL` | `""` (MCP off) | The `mcp_gateway` egress proxy, `http://mcp_gateway:4750` in both composes. Every connection to a user's server or an OAuth endpoint goes through it, with no direct fallback. Empty: no remote MCP call, routes that need one answer 503 `mcp_unavailable`, servers are saved untested, and runs carry no `mcp_access` (the run opens no MCP server). |
 | `MCP_PROBE_TIMEOUT_SECONDS` | `10.0` | The whole connection test, both transports (0 < x ≤ 60). |
 | `MCP_OAUTH_HTTP_TIMEOUT_SECONDS` | `10.0` | One OAuth HTTP call: discovery, token, refresh, revoke (0 < x ≤ 60). |
 | `MCP_MAX_SERVERS_PER_USER` | `20` | Servers one user may have, built-in included (1–100). |
@@ -429,14 +430,11 @@ LangGraph + DeepAgents runtime. Configuration splits into runtime infra, the dur
 | `MCP_GATEWAY_URL` | `""` (MCP off) | The `mcp_gateway` egress proxy (Smokescreen), `http://mcp_gateway:4750`; every MCP session leaves through it as a `CONNECT` tunnel, with no direct fallback. **Empty = MCP off**: no MCP connection at all, runs use the agent's own tools only, `GET /tools` returns `[]`, and declared MCP tools list as unavailable. Both composes hardcode it (it is no longer an `.env` setting). See [mcp-servers](../flows/mcp-servers.md). |
 | `MCP_CONNECT_TIMEOUT_SECONDS` | `10` | Deadline (0 < x ≤ 120) per server session for connect, MCP handshake and tool listing, for both run sessions and catalog fetches. A server that misses it costs only its own tools (`mcp_session_unavailable`); a failed catalog fetch is not retried for 30 s. |
 | `MCP_READ_TIMEOUT_SECONDS` | `300` | How long one MCP response (a tool call, an SSE event) may take to arrive (0 < x ≤ 1800). |
-| `TAVILY_MCP_URL` | `""` | The built-in Tavily server: its official remote server, `https://mcp.tavily.com/mcp/` in both composes. |
-| `TAVILY_API_KEY` / `TAVILY_API_KEY_FILE` | (secret) | The platform's Tavily key, sent as `Authorization: Bearer` (never in the URL). Dennis: `TAVILY_API_KEY_FILE=/run/secrets/tavily_api_key` (Swarm secret `magenticx_tavily_api_key`, agents only); locally `TAVILY_API_KEY` from `magenticx/.env` (`.env.example` § MCP). Tavily opens only with the proxy, the URL and the key all set; otherwise the run simply has no Tavily tools. |
 | `BRIDGE_CREDENTIALS_PATH` | `/v1/internal/credentials` | The bridge route (on `DIALOGUE_BRIDGE_URL`) async tasks and the workflow Tool node call for their owner's MCP access bundle. |
 | `LANGFUSE_BASE_URL` | `""` (tracing off) | Langfuse's internal URL, `http://langfuse-web:3000` on the `langfuse` network — never the public host. Tracing is on only with this **and** both keys set. Both composes set it (local: `${LANGFUSE_BASE_URL:-http://langfuse-web:3000}`, so `LANGFUSE_BASE_URL=` in `.env` turns it off). See [observability.md § Agent traces](../development/observability.md#agent-traces--langfuse-a-sibling-project-opt-in). |
 | `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` | (secret, optional) | Keys of the Langfuse project `magenticx`, via `*_FILE`. An unreadable key file turns tracing off instead of stopping the service. |
 | `LANGFUSE_SAMPLE_RATE` | `1.0` | Share of runs traced (0–1). |
 | `LANGFUSE_TIMEOUT_SECONDS` | `5` | Per export request (1–30); exports run in a background thread either way. |
-| `MCP_MANIFEST_CACHE_ENABLED` | `true` | Cache the built-in servers' tool manifest for the catalog / Agents tab instead of refetching it per listing. Runs never use it — each run opens its own sessions — and a user's own servers never enter it. |
 
 ### Internal TLS client
 
@@ -661,7 +659,7 @@ The sandbox runner and the monitoring stack are separate repositories and are co
 
 ### `.env.example` — MCP section
 
-Locally the only MCP value in `magenticx/.env` is `TAVILY_API_KEY` (the platform's Tavily key; empty = no Tavily tools, the rest of MCP still works). `MCP_GATEWAY_URL` left the "Sibling services" section: the local compose sets `http://mcp_gateway:4750` itself, and `USER_SECRETS_KMS_KEY_ID=dev` / `USER_SECRETS_KMS_KEY_VERSION=1` on the bridge use the same `KMS_DEV_KEY` as every other local KMS key.
+`magenticx/.env` holds no MCP value: there are no built-in MCP servers, so the platform has no MCP key (every server is one a user added, its key in `user_secrets`; a user who wants Tavily adds it as a custom server with their own key). `MCP_GATEWAY_URL` left the "Sibling services" section: the local compose sets `http://mcp_gateway:4750` itself, and `USER_SECRETS_KMS_KEY_ID=dev` / `USER_SECRETS_KMS_KEY_VERSION=1` on the bridge use the same `KMS_DEV_KEY` as every other local KMS key.
 
 ---
 

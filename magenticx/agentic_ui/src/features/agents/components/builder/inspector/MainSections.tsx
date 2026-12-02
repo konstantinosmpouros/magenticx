@@ -223,32 +223,7 @@ export function ToolsSection() {
   const issues = issuesFor(ROOT_UID, "tools");
   const reduceMotion = useReducedMotion();
   const [builtinsOpen, setBuiltinsOpen] = useState(false);
-  const catalogByKey = useMemo(
-    () => new Map(catalogs.tools.map((tool) => [`${tool.serverId}/${tool.toolName}`, tool])),
-    [catalogs.tools],
-  );
-  const groups = useMemo(() => {
-    const byServer = new Map<string, typeof catalogs.tools>();
-    for (const tool of catalogs.tools) {
-      const list = byServer.get(tool.serverId) ?? [];
-      list.push(tool);
-      byServer.set(tool.serverId, list);
-    }
-    return [...byServer.entries()]
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([server, tools]) => ({
-        heading: server || "MCP",
-        items: tools
-          .sort((a, b) => a.toolName.localeCompare(b.toolName))
-          .map((tool) => ({
-            key: `${tool.serverId}/${tool.toolName}`,
-            title: tool.toolName,
-            subtitle: tool.description,
-          })),
-      }));
-  }, [catalogs]);
-  const selected = useMemo(() => new Set(draft.tools), [draft.tools]);
-  // The agent's tools grouped by server, as the picker shows them.
+  // The agent's declared MCP tools grouped by server (`server/tool` keys).
   const chosenGroups = useMemo(() => {
     const byServer = new Map<string, string[]>();
     for (const key of draft.tools) {
@@ -262,37 +237,20 @@ export function ToolsSection() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-3">
+        {/* No picker here: MCP tools come from the servers a user adds to
+            their own registry and are switched on per agent in its Tools tab.
+            Tools an imported definition already declares stay listed, so they
+            can still be seen and removed. */}
         <SectionHeading
           title="MCP tools"
-          description="Tools from your connected servers. Its sub-agents get all of them, unless one is given fewer."
-          aside={
-            <CatalogPicker
-              label="Add tools"
-              title="Add tools"
-              placeholder="Search tools…"
-              empty="No tool matches."
-              groups={groups}
-              selected={selected}
-              disabled={!catalogs.tools.length}
-              icon={<Wrench className="h-3.5 w-3.5" aria-hidden />}
-              onToggle={(key) =>
-                dispatch({ type: selected.has(key) ? "remove-tool" : "add-tool", key })
-              }
-            />
-          }
+          description="Switch on tools from your connected servers in the agent's Tools tab once it is saved."
         />
         <div id={fieldId(ROOT_UID, "tools")} tabIndex={-1} className="focus-visible:outline-none">
           <FieldIssues issues={issues} />
         </div>
-        {!catalogs.tools.length && catalogs.loaded ? (
+        {!draft.tools.length ? (
           <EmptyNote>
-            No MCP tools are available right now: the gateway is unreachable, or no servers are
-            connected. An agent saved now simply has none; you can add them later.
-          </EmptyNote>
-        ) : !draft.tools.length ? (
-          <EmptyNote>
-            None yet. Without them it can still think, write, plan and use its built-in tools —
-            add tools to let it reach outside the conversation.
+            None declared. It can still think, write, plan and use its built-in tools.
           </EmptyNote>
         ) : (
           <div className="flex flex-col gap-3">
@@ -303,7 +261,6 @@ export function ToolsSection() {
                 </p>
                 <ul className="flex flex-col gap-1.5">
                   {keys.map((key) => {
-                    const tool = catalogByKey.get(key);
                     const below = usedBelow(key);
                     return (
                       <li
@@ -315,18 +272,8 @@ export function ToolsSection() {
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-[13px] font-medium text-foreground">
-                            {tool?.toolName ?? key.slice(key.indexOf("/") + 1)}
+                            {key.slice(key.indexOf("/") + 1)}
                           </span>
-                          {tool?.description ? (
-                            <span className="block truncate text-xs text-muted-foreground">
-                              {tool.description}
-                            </span>
-                          ) : catalogs.loaded && !tool ? (
-                            // Kept, not dropped: the gateway may simply be down.
-                            <span className="block truncate text-xs text-[hsl(var(--warning))]">
-                              Not offered by the gateway right now
-                            </span>
-                          ) : null}
                         </span>
                         <button
                           type="button"

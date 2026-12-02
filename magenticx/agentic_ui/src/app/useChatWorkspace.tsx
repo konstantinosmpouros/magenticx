@@ -161,7 +161,6 @@ export function useChatWorkspace({
   const selectedAgent = useWorkspaceStore((s) => s.selectedAgent);
   const isPrivateMode = useWorkspaceStore((s) => s.isPrivateMode);
   const agents = useWorkspaceStore((s) => s.agents);
-  const availableTools = useWorkspaceStore((s) => s.availableTools);
   const myRegistrySkills = useWorkspaceStore((s) => s.myRegistrySkills);
   const userPreferences = useWorkspaceStore((s) => s.userPreferences);
   const isSavingPreferences = useWorkspaceStore((s) => s.isSavingPreferences);
@@ -194,7 +193,6 @@ export function useChatWorkspace({
     setSelectedAgent,
     setIsPrivateMode,
     setAgents,
-    setAvailableTools,
     setMyRegistrySkills,
     setUserPreferences,
     setIsSavingPreferences,
@@ -537,7 +535,6 @@ export function useChatWorkspace({
     sidebarOpen,
     activeProfileTab,
     currentConversationId: currentConversation?.id ?? null,
-    availableTools,
     myRegistrySkills,
     agents,
     conversations,
@@ -1037,7 +1034,6 @@ export function useChatWorkspace({
     setSessionReady,
     setPendingDeletion,
     setAgents,
-    setAvailableTools,
     setMyRegistrySkills,
     setUserPreferences,
     setConversations,
@@ -1355,7 +1351,6 @@ export function useChatWorkspace({
       setUserProfile,
       setAgents,
       setConversationsLoading,
-      setAvailableTools,
       setMyRegistrySkills,
       setUserPreferences,
       setConversations,
@@ -1632,7 +1627,6 @@ export function useChatWorkspace({
     isLoggedIn,
     userId,
     // store data
-    availableTools,
     isSavingPreferences,
     conversations,
     conversationsLoading,

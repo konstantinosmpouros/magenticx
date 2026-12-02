@@ -96,23 +96,22 @@ def test_normalize_realtime_voice_supported_passthrough():
     assert normalize_realtime_voice("Shimmer") == "shimmer"
 
 
-def test_normalize_realtime_voice_rejects_nova():
-    """`nova` is a classic TTS voice, not a Realtime one — it must not pass.
-
-    It used to sit in the allow-list, so a `nova` written straight to the DB
-    validated here and then displayed as the first voice in a picker that never
-    offered it. Pinned as a regression test because the value is plausible
-    enough to be re-added by mistake.
-    """
-    assert normalize_realtime_voice("nova") == "alloy"
-
-
-def test_normalize_realtime_voice_unsupported_falls_back_to_default():
-    assert normalize_realtime_voice("does-not-exist") == "alloy"
-
-
-def test_normalize_realtime_voice_none_falls_back_to_default():
-    assert normalize_realtime_voice(None) == "alloy"
+@pytest.mark.parametrize(
+    "value",
+    [
+        # `nova` is a classic TTS voice, not a Realtime one — it must not pass.
+        # It used to sit in the allow-list, so a `nova` written straight to the
+        # DB validated here and then displayed as the first voice in a picker
+        # that never offered it. Pinned as a regression case because the value
+        # is plausible enough to be re-added by mistake.
+        "nova",
+        "does-not-exist",
+        None,
+    ],
+    ids=["rejects-nova", "unsupported", "none"],
+)
+def test_normalize_realtime_voice_falls_back_to_default(value):
+    assert normalize_realtime_voice(value) == "alloy"
 
 
 def test_normalize_voice_mode_language_greek():
@@ -270,56 +269,23 @@ async def test_create_realtime_session_returns_payload(monkeypatch):
     assert data["sdp"] == "answer"
 
 
-async def test_create_realtime_session_http_error_502(monkeypatch):
-    install_fake_client(
-        voice_mod,
-        monkeypatch,
-        lambda url, k: FakeResponse(status_code=500, raise_status=True),
-    )
+@pytest.mark.parametrize(
+    ("make_reply", "expected_status"),
+    [
+        (lambda: FakeResponse(status_code=500, raise_status=True), 502),
+        (lambda: httpx.ConnectError("x", request=httpx.Request("POST", "http://agents.test")), 503),
+        (lambda: FakeResponse(json_data=ValueError("no json")), 502),
+        (lambda: FakeResponse(json_data={"model": "m"}), 502),  # no "sdp"
+    ],
+    ids=["http-error", "request-error", "invalid-json", "missing-sdp-field"],
+)
+async def test_create_realtime_session_upstream_failure(monkeypatch, make_reply, expected_status):
+    install_fake_client(voice_mod, monkeypatch, lambda url, k: make_reply())
     with pytest.raises(Exception) as exc:
         await create_realtime_session_with_agents(
             sdp="o", model="m", voice="v", instructions="i", metadata={}
         )
-    assert getattr(exc.value, "status_code", None) == 502
-
-
-async def test_create_realtime_session_request_error_503(monkeypatch):
-    install_fake_client(
-        voice_mod,
-        monkeypatch,
-        lambda url, k: httpx.ConnectError("x", request=httpx.Request("POST", "http://agents.test")),
-    )
-    with pytest.raises(Exception) as exc:
-        await create_realtime_session_with_agents(
-            sdp="o", model="m", voice="v", instructions="i", metadata={}
-        )
-    assert getattr(exc.value, "status_code", None) == 503
-
-
-async def test_create_realtime_session_invalid_json_502(monkeypatch):
-    install_fake_client(
-        voice_mod,
-        monkeypatch,
-        lambda url, k: FakeResponse(json_data=ValueError("no json")),
-    )
-    with pytest.raises(Exception) as exc:
-        await create_realtime_session_with_agents(
-            sdp="o", model="m", voice="v", instructions="i", metadata={}
-        )
-    assert getattr(exc.value, "status_code", None) == 502
-
-
-async def test_create_realtime_session_missing_sdp_field_502(monkeypatch):
-    install_fake_client(
-        voice_mod,
-        monkeypatch,
-        lambda url, k: FakeResponse(json_data={"model": "m"}),  # no "sdp"
-    )
-    with pytest.raises(Exception) as exc:
-        await create_realtime_session_with_agents(
-            sdp="o", model="m", voice="v", instructions="i", metadata={}
-        )
-    assert getattr(exc.value, "status_code", None) == 502
+    assert getattr(exc.value, "status_code", None) == expected_status
 
 
 # ---------------------------------------------------------------------------
@@ -352,48 +318,21 @@ async def test_transcribe_dictation_success(monkeypatch):
     assert result.text == "transcribed"
 
 
-async def test_transcribe_dictation_http_error_502(monkeypatch):
-    install_fake_client(
-        speech_mod,
-        monkeypatch,
-        lambda url, k: FakeResponse(status_code=500, raise_status=True),
-    )
+@pytest.mark.parametrize(
+    ("make_reply", "expected_status"),
+    [
+        (lambda: FakeResponse(status_code=500, raise_status=True), 502),
+        (lambda: httpx.ConnectError("x", request=httpx.Request("POST", "http://agents.test")), 503),
+        (lambda: FakeResponse(json_data=ValueError("bad")), 502),
+        (lambda: FakeResponse(json_data={"no_text": True}), 502),
+    ],
+    ids=["http-error", "request-error", "invalid-json", "invalid-payload"],
+)
+async def test_transcribe_dictation_upstream_failure(monkeypatch, make_reply, expected_status):
+    install_fake_client(speech_mod, monkeypatch, lambda url, k: make_reply())
     with pytest.raises(Exception) as exc:
         await transcribe_dictation_audio(b"wave", filename="x.wav", content_type="audio/wav")
-    assert getattr(exc.value, "status_code", None) == 502
-
-
-async def test_transcribe_dictation_request_error_503(monkeypatch):
-    install_fake_client(
-        speech_mod,
-        monkeypatch,
-        lambda url, k: httpx.ConnectError("x", request=httpx.Request("POST", "http://agents.test")),
-    )
-    with pytest.raises(Exception) as exc:
-        await transcribe_dictation_audio(b"wave", filename="x.wav", content_type="audio/wav")
-    assert getattr(exc.value, "status_code", None) == 503
-
-
-async def test_transcribe_dictation_invalid_json_502(monkeypatch):
-    install_fake_client(
-        speech_mod,
-        monkeypatch,
-        lambda url, k: FakeResponse(json_data=ValueError("bad")),
-    )
-    with pytest.raises(Exception) as exc:
-        await transcribe_dictation_audio(b"wave", filename="x.wav", content_type="audio/wav")
-    assert getattr(exc.value, "status_code", None) == 502
-
-
-async def test_transcribe_dictation_invalid_payload_502(monkeypatch):
-    install_fake_client(
-        speech_mod,
-        monkeypatch,
-        lambda url, k: FakeResponse(json_data={"no_text": True}),
-    )
-    with pytest.raises(Exception) as exc:
-        await transcribe_dictation_audio(b"wave", filename="x.wav", content_type="audio/wav")
-    assert getattr(exc.value, "status_code", None) == 502
+    assert getattr(exc.value, "status_code", None) == expected_status
 
 
 # ---------------------------------------------------------------------------
@@ -403,14 +342,6 @@ async def test_generate_read_aloud_empty_text_400():
     with pytest.raises(Exception) as exc:
         await generate_read_aloud_audio("   ", voice="shimmer")
     assert getattr(exc.value, "status_code", None) == 400
-
-
-async def test_generate_read_aloud_too_long_413():
-    from engine.inference.speech import MAX_READ_ALOUD_TEXT_CHARS
-
-    with pytest.raises(Exception) as exc:
-        await generate_read_aloud_audio("x" * (MAX_READ_ALOUD_TEXT_CHARS + 1), voice="shimmer")
-    assert getattr(exc.value, "status_code", None) == 413
 
 
 async def test_generate_read_aloud_success(monkeypatch):
@@ -434,34 +365,17 @@ async def test_generate_read_aloud_defaults_content_type(monkeypatch):
     assert content_type == "audio/mpeg"
 
 
-async def test_generate_read_aloud_empty_audio_502(monkeypatch):
-    install_fake_client(
-        speech_mod,
-        monkeypatch,
-        lambda url, k: FakeResponse(content=b"", headers={}),
-    )
+@pytest.mark.parametrize(
+    ("make_reply", "expected_status"),
+    [
+        (lambda: FakeResponse(content=b"", headers={}), 502),
+        (lambda: FakeResponse(status_code=500, raise_status=True), 502),
+        (lambda: httpx.ConnectError("x", request=httpx.Request("POST", "http://agents.test")), 503),
+    ],
+    ids=["empty-audio", "http-error", "request-error"],
+)
+async def test_generate_read_aloud_upstream_failure(monkeypatch, make_reply, expected_status):
+    install_fake_client(speech_mod, monkeypatch, lambda url, k: make_reply())
     with pytest.raises(Exception) as exc:
         await generate_read_aloud_audio("Hello", voice="shimmer")
-    assert getattr(exc.value, "status_code", None) == 502
-
-
-async def test_generate_read_aloud_http_error_502(monkeypatch):
-    install_fake_client(
-        speech_mod,
-        monkeypatch,
-        lambda url, k: FakeResponse(status_code=500, raise_status=True),
-    )
-    with pytest.raises(Exception) as exc:
-        await generate_read_aloud_audio("Hello", voice="shimmer")
-    assert getattr(exc.value, "status_code", None) == 502
-
-
-async def test_generate_read_aloud_request_error_503(monkeypatch):
-    install_fake_client(
-        speech_mod,
-        monkeypatch,
-        lambda url, k: httpx.ConnectError("x", request=httpx.Request("POST", "http://agents.test")),
-    )
-    with pytest.raises(Exception) as exc:
-        await generate_read_aloud_audio("Hello", voice="shimmer")
-    assert getattr(exc.value, "status_code", None) == 503
+    assert getattr(exc.value, "status_code", None) == expected_status

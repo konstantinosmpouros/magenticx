@@ -112,45 +112,39 @@ def test_resolve_expires_beyond_max_raises_422():
 # share_status
 # ---------------------------------------------------------------------------
 
-def test_share_status_active():
-    now = datetime(2026, 1, 1)
-    share = make_share(expires_at=now + timedelta(days=1))
-    assert share_status(share, now=now) == "active"
-
-
-def test_share_status_active_when_no_expiry():
-    assert share_status(make_share(expires_at=None)) == "active"
-
-
-def test_share_status_revoked_via_flag():
-    assert share_status(make_share(is_active=False)) == "revoked"
-
-
-def test_share_status_revoked_via_timestamp():
-    assert share_status(make_share(revoked_at=_naive_utcnow())) == "revoked"
-
-
-def test_share_status_expired():
-    now = datetime(2026, 1, 2)
-    share = make_share(expires_at=now - timedelta(days=1))
-    assert share_status(share, now=now) == "expired"
+@pytest.mark.parametrize(
+    ("overrides", "now", "expected"),
+    [
+        ({"expires_at": datetime(2026, 1, 2)}, datetime(2026, 1, 1), "active"),
+        ({"expires_at": None}, None, "active"),
+        ({"is_active": False}, None, "revoked"),
+        ({"revoked_at": _naive_utcnow()}, None, "revoked"),
+        ({"expires_at": datetime(2026, 1, 1)}, datetime(2026, 1, 2), "expired"),
+    ],
+    ids=["active", "active-no-expiry", "revoked-via-flag", "revoked-via-timestamp", "expired"],
+)
+def test_share_status(overrides, now, expected):
+    # now=None is the function's default: the wall clock.
+    assert share_status(make_share(**overrides), now=now) == expected
 
 
 # ---------------------------------------------------------------------------
 # share_mode
 # ---------------------------------------------------------------------------
 
-@pytest.mark.parametrize("mode", ["full", "branch", "message"])
-def test_share_mode_valid_modes(mode):
-    assert share_mode(make_share(snapshot_json={"shareMode": mode})) == mode
-
-
-def test_share_mode_defaults_to_branch_on_unknown():
-    assert share_mode(make_share(snapshot_json={"shareMode": "weird"})) == "branch"
-
-
-def test_share_mode_defaults_to_branch_when_snapshot_not_dict():
-    assert share_mode(make_share(snapshot_json=None)) == "branch"
+@pytest.mark.parametrize(
+    ("snapshot_json", "expected"),
+    [
+        ({"shareMode": "full"}, "full"),
+        ({"shareMode": "branch"}, "branch"),
+        ({"shareMode": "message"}, "message"),
+        ({"shareMode": "weird"}, "branch"),
+        (None, "branch"),
+    ],
+    ids=["full", "branch", "message", "unknown-defaults-to-branch", "not-dict-defaults-to-branch"],
+)
+def test_share_mode(snapshot_json, expected):
+    assert share_mode(make_share(snapshot_json=snapshot_json)) == expected
 
 
 # ---------------------------------------------------------------------------
@@ -220,31 +214,23 @@ async def test_load_active_share_unknown_token_raises_404(session_factory):
     assert exc.value.status_code == 404
 
 
-async def test_load_active_share_revoked_raises_404(session_factory, seeded_user, conversation_factory):
+@pytest.mark.parametrize(
+    ("token", "make_overrides"),
+    [
+        ("revoked", lambda: {"is_active": False, "revoked_at": _naive_utcnow()}),
+        ("expired", lambda: {"expires_at": _naive_utcnow() - timedelta(days=1)}),
+    ],
+    ids=["revoked", "expired"],
+)
+async def test_load_active_share_inactive_raises_404(
+    session_factory, seeded_user, conversation_factory, token, make_overrides
+):
     created = await conversation_factory(title="C")
     async with session_factory() as session:
-        await _add_share(
-            session, seeded_user, created["conversation_id"], token="revoked", is_active=False, revoked_at=_naive_utcnow()
-        )
+        await _add_share(session, seeded_user, created["conversation_id"], token=token, **make_overrides())
     async with session_factory() as session:
         with pytest.raises(HTTPException) as exc:
-            await load_active_share("revoked", session)
-    assert exc.value.status_code == 404
-
-
-async def test_load_active_share_expired_raises_404(session_factory, seeded_user, conversation_factory):
-    created = await conversation_factory(title="C")
-    async with session_factory() as session:
-        await _add_share(
-            session,
-            seeded_user,
-            created["conversation_id"],
-            token="expired",
-            expires_at=_naive_utcnow() - timedelta(days=1),
-        )
-    async with session_factory() as session:
-        with pytest.raises(HTTPException) as exc:
-            await load_active_share("expired", session)
+            await load_active_share(token, session)
     assert exc.value.status_code == 404
 
 

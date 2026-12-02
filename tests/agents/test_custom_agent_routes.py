@@ -223,9 +223,9 @@ async def test_a_slug_cannot_change_on_update(client, internal_headers, builder)
 
 
 # ---------------------------------------------------------------------------
-# MCP tools against the built-in servers' catalogue
+# MCP tools: no catalogue to check against; a user's own server never declarable
 # ---------------------------------------------------------------------------
-MCP_SPEC = _spec(tools=[{"server_id": "tavily", "tool_name": "tavily-search"}, {"server_id": "tavily", "tool_name": "gone"}])
+MCP_SPEC = _spec(tools=[{"server_id": "github", "tool_name": "search_issues"}, {"server_id": "notion", "tool_name": "gone"}])
 
 
 async def test_mcp_off_is_a_warning_and_still_valid(client, internal_headers, builder):
@@ -234,29 +234,21 @@ async def test_mcp_off_is_a_warning_and_still_valid(client, internal_headers, bu
     assert _paths(body)["tools"]["severity"] == "warning"
 
 
-async def test_an_unknown_mcp_tool_is_an_error_on_its_row(client, agents_service, internal_headers, builder, monkeypatch):
+async def test_catalogue_mcp_tools_are_checked_when_the_agent_runs(client, agents_service, internal_headers, builder, monkeypatch):
+    # Every MCP server is one a user added in the bridge: there is nothing here
+    # to check a catalogue server's tool against, so it is not an issue at save.
     _mcp(agents_service, monkeypatch, on=True)
-
-    async def catalog():
-        return frozenset({"tavily/tavily-search"})
-
-    monkeypatch.setattr(builder, "known_mcp_tool_keys", catalog)
-    body = (await client.post(f"{BASE}/validate", json={"spec": MCP_SPEC, "files": _files()}, headers=internal_headers)).json()
-    issues = _paths(body)
-    assert not body["valid"]
-    assert "tools.1" in issues and "tools.0" not in issues
-
-
-async def test_an_mcp_outage_only_warns(client, agents_service, internal_headers, builder, monkeypatch):
-    _mcp(agents_service, monkeypatch, on=True)
-
-    async def down():
-        return None
-
-    monkeypatch.setattr(builder, "known_mcp_tool_keys", down)
     body = (await client.post(f"{BASE}/validate", json={"spec": MCP_SPEC, "files": _files()}, headers=internal_headers)).json()
     assert body["valid"]
-    assert _paths(body)["tools"]["severity"] == "warning"
+    assert not {"tools", "tools.0", "tools.1"} & set(_paths(body))
+
+
+async def test_a_user_s_own_server_cannot_be_declared(client, agents_service, internal_headers, builder, monkeypatch):
+    _mcp(agents_service, monkeypatch, on=True)
+    spec = _spec(tools=[{"server_id": "r-mine", "tool_name": "lookup"}])
+    body = (await client.post(f"{BASE}/validate", json={"spec": spec, "files": _files()}, headers=internal_headers)).json()
+    assert not body["valid"]
+    assert _paths(body)["tools.0"]["severity"] == "error"
 
 
 # ---------------------------------------------------------------------------

@@ -137,13 +137,6 @@ class NodeContext:
     writer: Any
 
 
-@dataclass
-class ValidationContext:
-    """Live facts a kind's own checks may need (``tool`` checks its ref)."""
-
-    known_mcp_tools: frozenset[str] | None = None
-
-
 class WorkflowNode(ABC):
     """One node of a compiled workflow; one class per kind."""
 
@@ -216,7 +209,7 @@ class WorkflowNode(ABC):
         """Declared writes: its own output (``set`` adds the variables it writes)."""
         return [f"nodes.{self.id}.output"]
 
-    def validate_semantics(self, ctx: ValidationContext) -> list[tuple[str, str]]:
+    def validate_semantics(self) -> list[tuple[str, str]]:
         """Kind-specific checks beyond the config schema: ``(config path, message)``."""
         return []
 
@@ -464,6 +457,5 @@ __all__ = [
     "NodeContext",
     "NodeResult",
     "RunInfo",
-    "ValidationContext",
     "WorkflowNode",
 ]

@@ -303,19 +303,18 @@ def test_router_case_names(wf):
     assert "used twice" in messages and "'default' is reserved" in messages
 
 
-def test_tool_refs_are_checked_against_the_catalogue(wf):
+def test_native_tool_refs_are_checked_and_mcp_ones_wait_for_the_run(wf):
     raw = _minimal()
-    raw["nodes"].insert(1, {"id": "t", "kind": "tool", "config": {"tool": {"source": "mcp", "name": "tavily-search"}}})
+    raw["nodes"].insert(1, {"id": "t", "kind": "tool", "config": {"tool": {"source": "mcp", "name": "search_issues"}}})
     raw["nodes"].insert(2, {"id": "n", "kind": "tool", "config": {"tool": {"source": "native", "name": "forget"}}})
     raw["edges"] = [
         {"id": "e1", "source": "start", "target": "t"},
         {"id": "e2", "source": "t", "target": "n"},
         {"id": "e3", "source": "n", "target": "done"},
     ]
-    _, issues = wf.validator.validate_spec(raw, known_mcp_tools=frozenset({"search_papers"}))
-    assert {i.node_id for i in issues} == {"t", "n"}
-    # Catalogue unreadable (None): MCP refs are not checked, native still is.
-    _, issues = wf.validator.validate_spec(raw, known_mcp_tools=None)
+    # There is no MCP catalogue: the MCP step is resolved against the owner's
+    # servers when it runs; the native one outside the allowlist is refused now.
+    _, issues = wf.validator.validate_spec(raw)
     assert {i.node_id for i in issues} == {"n"}
 
 

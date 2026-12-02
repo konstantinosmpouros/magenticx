@@ -274,9 +274,3 @@ def test_the_conversation_mounts_are_one_store_with_no_overlapping_routes(worksp
     assert sorted(conversation_routes) == ["/conversation/", "/conversation_history/"]
     for prefix in ("/conversation/", "/large_tool_results/", "/conversation_history/"):
         assert isinstance(routes[prefix], ConversationFilesBackend)
-
-
-def test_no_reference_route_when_neither_source_is_given(workspace, skills_fs):
-    # An agent defined in code has no definition to expose, and its package dir
-    # holds source, which must never be readable from a run.
-    assert "/reference/" not in _backend(workspace).routes

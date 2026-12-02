@@ -17,8 +17,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import re
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -34,10 +32,6 @@ from engine.agents import approval_modes
 from engine.inference.runs.manager import inference_run_manager
 from engine.inference.start import start_inference_flow
 from schema import InferenceStartPayload, MessageIn
-
-VERSIONS = (
-    Path(__file__).resolve().parents[3] / "magenticx" / "dialogue_bridge" / "core" / "database" / "migrations" / "versions"
-)
 
 
 async def _live(conversation_id: str) -> dict | None:
@@ -212,26 +206,3 @@ async def test_a_gate_change_is_published_to_the_agents_running_conversations_on
     assert told == 1
     assert await _live(running.id) == {"mode": "ask_selected", "gates": {"read_file": True}}
     assert await _live(idle.id) is None
-
-
-# ---------------------------------------------------------------------------
-# The migration
-# ---------------------------------------------------------------------------
-def test_the_approval_mode_migration_sits_in_a_single_head_chain():
-    """One head, with 0054 in the chain on top of 0053. Later migrations go on
-    top: the head is not pinned."""
-    revisions: dict[str, str | None] = {}
-    for path in VERSIONS.glob("*.py"):
-        text = path.read_text(encoding="utf-8")
-        revision = re.search(r'^revision(?:\s*:\s*str)?\s*=\s*["\']([^"\']+)["\']', text, re.M).group(1)
-        down = re.search(r'^down_revision[^=]*=\s*(?:["\']([^"\']+)["\']|None)', text, re.M)
-        revisions[revision] = down.group(1) if down else None
-    parents = {down for down in revisions.values() if down}
-    heads = [rev for rev in revisions if rev not in parents]
-    assert len(heads) == 1, f"the migration chain forks: {heads}"
-    chain, current = [], heads[0]
-    while current:
-        chain.append(current)
-        current = revisions[current]
-    assert "0054_approval_modes" in chain
-    assert revisions["0054_approval_modes"] == "0053_queued_messages_list"

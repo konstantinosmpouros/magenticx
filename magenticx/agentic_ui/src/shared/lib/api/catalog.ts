@@ -1,25 +1,15 @@
 /**
- * Catalog reads that are not agent-specific: the tool registry, the models and
- * built-in tools an agent may have (the builder's pickers), and the
+ * Catalog reads that are not agent-specific: the models and built-in tools an agent may have (the builder's pickers), and the
  * personalized new-chat starter suggestions.
  */
-import type { AgentModelOption, BuiltinToolInfo, ToolMetadata } from "../types";
+import type { AgentModelOption, BuiltinToolInfo } from "../types";
 import { requestJson } from "../http";
 import {
   AgentModelOptionListSchema,
   BuiltinToolInfoListSchema,
   SuggestionsSchema,
-  ToolMetadataListSchema,
 } from "../schemas";
 import { CATALOG_BASE_PATH } from "./paths";
-
-// Fetch available tools from backend
-export async function getTools(): Promise<ToolMetadata[]> {
-  return requestJson(`${CATALOG_BASE_PATH}/tools`, {
-    schema: ToolMetadataListSchema,
-    fallbackMessage: "Failed to fetch tools",
-  });
-}
 
 // The models a user agent may run on, in the server's order; one is the default.
 export async function getAgentModels(): Promise<AgentModelOption[]> {

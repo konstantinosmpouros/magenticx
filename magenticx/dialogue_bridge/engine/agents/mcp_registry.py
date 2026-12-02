@@ -4,7 +4,7 @@ Everything the registry's other modules (CRUD, the JSON view, OAuth, the run
 bundle, the background sweep) agree on lives here, so none of them has to
 import another sideways:
 
-* **Ids and names.** A catalogue server keeps its catalogue id (``tavily``,
+* **Ids and names.** A catalogue server keeps its catalogue id (``github``,
   ``notion``); a user's own server is ``r-<slug>``, fixed at creation. Its
   model-facing tool prefix is the slug with ``_`` for ``-``. Its secrets are
   named by the variables the JSON view shows: ``<SLUG>_TOKEN`` for the
@@ -39,7 +39,6 @@ logger = get_logger(__name__)
 
 KIND_CATALOGUE = "catalogue"
 KIND_REMOTE = "remote"
-ENTRY_BUILTIN = "builtin"
 ENTRY_VENDOR = "vendor_remote"
 REMOTE_PREFIX = "r-"
 
@@ -195,10 +194,6 @@ def server_url(row: UserMcpServerTable, entry: McpCatalogueEntryTable | None) ->
     return entry.url if entry is not None else None
 
 
-def is_builtin(row: UserMcpServerTable, entry: McpCatalogueEntryTable | None) -> bool:
-    return row.kind == KIND_CATALOGUE and entry is not None and entry.kind == ENTRY_BUILTIN
-
-
 # ---------------------------------------------------------------------------
 # The snapshot
 # ---------------------------------------------------------------------------
@@ -273,7 +268,7 @@ def accept_pending(row: UserMcpServerTable) -> bool:
 
 
 def runnable(row: UserMcpServerTable) -> bool:
-    """Whether a non-builtin server may join a run: enabled, checked, not refused, no pending change.
+    """Whether a server may join a run: enabled, checked, not refused, no pending change.
 
     Unknown health is not runnable (fail closed): the server was never
     tested, so there is no approved tool list to hold it to.
@@ -291,7 +286,6 @@ __all__ = [
     "AUTH_NONE",
     "AUTH_OAUTH",
     "AUTH_TOKEN",
-    "ENTRY_BUILTIN",
     "ENTRY_VENDOR",
     "KIND_CATALOGUE",
     "KIND_REMOTE",
@@ -309,7 +303,6 @@ __all__ = [
     "error",
     "get_row",
     "header_variable",
-    "is_builtin",
     "iso",
     "not_found",
     "oauth_purpose",

@@ -1,7 +1,8 @@
 """Catalog DTOs: what the bridge discovers about this service — agent manifests,
-MCP tool manifests, the MCP servers the Plugins page installs, and the in-process
-registry entry an agent slug resolves to."""
-from typing import Any, Callable, Dict, List, Literal, Optional, Type
+the models and prebuilt tools the builder offers, and the in-process registry
+entry an agent slug resolves to. MCP servers are not here: every one is a
+server a user added in the bridge, so this service has no catalogue of them."""
+from typing import Any, Callable, Dict, Optional, Type
 from dataclasses import dataclass
 from pydantic import BaseModel
 
@@ -43,57 +44,6 @@ class BuiltinToolInfo(BaseModel):
     gateable: bool = True
     #: Only the main agent has it; sub-agents never do.
     mainOnly: bool = False
-
-
-class ToolManifest(BaseModel):
-    """One MCP tool as advertised to the UI tool catalog (GET /tools)."""
-    server_id: str = ""
-    tool_name: str
-    description: str = ""
-    parameter_count: int = 0
-    #: The server's own hints (MCP ``ToolAnnotations``); the approval modes read
-    #: them (``harness.tools.approval_policy.mcp_category``). None = not said.
-    read_only_hint: bool | None = None
-    destructive_hint: bool | None = None
-
-
-class McpServerTool(BaseModel):
-    """One tool of an MCP server, as the Plugins page lists it (GET /mcp/servers)."""
-
-    #: The canonical ``server/tool`` key — the one gates and tool prefs use.
-    key: str
-    name: str
-    description: str = ""
-    #: What the tool does to the world, from its server's hints
-    #: (``harness.tools.approval_policy.category_from_hints``; none said → destructive).
-    category: Literal["read", "change", "destructive"]
-
-
-class McpServer(BaseModel):
-    """One built-in MCP server, with its tools (GET /mcp/servers).
-
-    A person installs a server as a whole (plan 39 B), so its tools are grouped
-    under it rather than listed flat as GET /tools does.
-    """
-
-    #: The server id the tool keys carry (``utils.mcp_builtins.BUILTIN_SERVERS``).
-    id: str
-    name: str
-    #: A sentence or two for a person; "" when the server has no entry.
-    description: str = ""
-    tools: List[McpServerTool]
-
-
-class McpServersResponse(BaseModel):
-    """The installable MCP servers (GET /mcp/servers).
-
-    ``available`` is false when the built-in servers could not be read — MCP
-    off on this deployment, or the servers down — and ``servers`` is then empty. That is a
-    state the Plugins page shows, not an error, so it comes back with 200.
-    """
-
-    available: bool
-    servers: List[McpServer]
 
 
 @dataclass(frozen=True)

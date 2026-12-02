@@ -130,12 +130,7 @@ class FakeVersionStore:
 @pytest.fixture
 def store(wf, monkeypatch):
     fake = FakeVersionStore(wf.spec.canonical_json)
-
-    async def no_catalogue():
-        return None
-
     monkeypatch.setattr(wf.utils, "workflow_store", lambda: fake)
-    monkeypatch.setattr(wf.utils, "_known_mcp_tool_names", no_catalogue)
     return fake
 
 

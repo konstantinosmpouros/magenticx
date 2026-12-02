@@ -1,4 +1,4 @@
-// IndexedDB-backed persistence for lightweight UI state (agents/tools/preferences lists).
+// IndexedDB-backed persistence for lightweight UI state (agents/skills/preferences lists).
 // Only metadata and IDs are stored; conversations are rehydrated from the backend on refresh.
 
 import { z } from "zod";
@@ -7,7 +7,6 @@ import { mapIcon } from "@/shared/lib/consts";
 import type {
   Agent,
   ConversationSummary,
-  ToolMetadata,
   UserPreferences,
   UserSkill,
 } from "@/shared/lib/types";
@@ -36,14 +35,16 @@ type ConversationSummarySnapshot = Omit<ConversationSummary, "agent"> & {
 // The literal below makes loadUISnapshot discard every v4 snapshot wholesale.
 // `myRegistrySkills` (the user's pool) stays a paint accelerator, overwritten by
 // the always-fetch path in useSkills.
+// v6 drops `availableTools`: the process-wide MCP tool catalogue it cached is
+// gone (MCP tools reach a run only through its bundle), so there is nothing to
+// paint. loadUISnapshot migrates a v5 snapshot by dropping that field.
 export type UISnapshotSerializable = {
-  version: 5;
+  version: 6;
   selectedAgent: string;
   isPrivateMode: boolean;
   activeProfileTab: string;
   sidebarOpen: boolean;
   lastConversationId: string | null;
-  availableTools?: ToolMetadata[];
   myRegistrySkills?: UserSkill[];
   agents?: Agent[];
   conversations?: ConversationSummary[];
@@ -84,13 +85,12 @@ const looseObject = z.object({}).passthrough();
 
 const snapshotSchema = z
   .object({
-    version: z.literal(5),
+    version: z.literal(6),
     selectedAgent: z.string(),
     isPrivateMode: z.boolean(),
     activeProfileTab: z.string(),
     sidebarOpen: z.boolean(),
     lastConversationId: z.string().nullable(),
-    availableTools: z.array(looseObject).optional(),
     myRegistrySkills: z.array(looseObject).optional(),
     agents: z.array(looseObject).optional(),
     conversations: z.array(looseObject).optional(),
@@ -180,26 +180,6 @@ const deserializeConversationSummaries = (
   }));
 };
 
-const serializeToolsForStorage = (tools?: ToolMetadata[]): ToolMetadata[] | undefined => {
-  if (!Array.isArray(tools) || tools.length === 0) return undefined;
-  return tools.map((tool) => ({
-    serverId: tool.serverId ?? "",
-    toolName: tool.toolName,
-    description: tool.description ?? "",
-    parameterCount: typeof tool.parameterCount === "number" ? tool.parameterCount : 0,
-  }));
-};
-
-const deserializeToolsFromStorage = (tools?: ToolMetadata[]): ToolMetadata[] => {
-  if (!Array.isArray(tools)) return [];
-  return tools.map((tool) => ({
-    serverId: tool.serverId ?? "",
-    toolName: tool.toolName,
-    description: tool.description ?? "",
-    parameterCount: typeof tool.parameterCount === "number" ? tool.parameterCount : 0,
-  }));
-};
-
 function openDB(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, DB_VERSION);
@@ -238,26 +218,43 @@ export async function saveUISnapshot(userId: string, data: UISnapshotSerializabl
   const { selectedImage: _ignoredImage, ...rest } = data;
   const payload: PersistedSnapshot = {
     ...rest,
-    availableTools: serializeToolsForStorage(data.availableTools),
     myRegistrySkills: data.myRegistrySkills ?? [],
     agents: serializeAgentsListForStorage(data.agents),
     conversations: serializeConversationSummaries(data.conversations),
     userPreferences: data.userPreferences ?? null,
-    version: 5,
+    version: 6,
   };
   await idbPut(STATE_STORE, userId, payload);
 }
 
+/**
+ * Bring an older snapshot up to the current schema where that is lossless.
+ * v5 differs from v6 only by `availableTools` (a cache of a catalogue that no
+ * longer exists), so it is dropped and the rest kept. Anything else passes
+ * through unchanged; the schema check below then discards it if stale.
+ */
+function migrateSnapshot(saved: unknown): unknown {
+  if (saved === null || typeof saved !== "object" || Array.isArray(saved)) return saved;
+  const record = saved as Record<string, unknown>;
+  if (record.version === 5) {
+    const { availableTools: _dropped, ...rest } = record;
+    return { ...rest, version: 6 };
+  }
+  return saved;
+}
+
 export async function loadUISnapshot(userId: string): Promise<UISnapshotSerializable | null> {
-  const saved: PersistedSnapshot | undefined = await idbGet(STATE_STORE, userId);
-  if (!saved) return null;
+  const stored: unknown = await idbGet(STATE_STORE, userId);
+  if (!stored) return null;
+  // Forbidden keys are checked on the raw bytes, before the migration copies them.
+  if (hasForbiddenKey(stored)) return null;
+  const saved = migrateSnapshot(stored) as PersistedSnapshot;
   // Discard the snapshot wholesale on any integrity failure — wrong/old schema
   // (enforced by the `version` literal), unexpected shape, or prototype-
   // pollution keys — instead of spreading untrusted bytes into app state. The
   // bootstrap fetch repopulates from the backend either way.
-  if (hasForbiddenKey(saved) || !snapshotSchema.safeParse(saved).success) return null;
+  if (!snapshotSchema.safeParse(saved).success) return null;
   const {
-    availableTools,
     myRegistrySkills,
     agents,
     conversations,
@@ -268,13 +265,11 @@ export async function loadUISnapshot(userId: string): Promise<UISnapshotSerializ
   return {
     ...(rest as Omit<
       UISnapshotSerializable,
-      | "availableTools"
       | "myRegistrySkills"
       | "agents"
       | "conversations"
       | "userPreferences"
     >),
-    availableTools: deserializeToolsFromStorage(availableTools),
     myRegistrySkills: Array.isArray(myRegistrySkills) ? myRegistrySkills : [],
     agents: deserializeAgentsListFromStorage(agents),
     conversations: deserializeConversationSummaries(conversations),

@@ -1,16 +1,14 @@
-"""The built-in MCP server and plan 39's filters on the plan 46 registry.
+"""Catalogue servers and plan 39's filters on the plan 46 registry.
 
 Pinned here:
 
-* **the list** shows the built-in Tavily server with its live tools from the
-  agents service (``GET /mcp/servers``, with the internal-service headers),
-  degrading to no tools when that service cannot say, and the catalogue with
-  each entry's ``added`` flag;
-* plan 39's **``PUT /mcp-servers/{id}``** shortcut still adds a secret-free
-  catalogue server (idempotent; an id the catalogue does not list is a 404);
+* **the list** shows a catalogue server from its entry and its stored
+  snapshot, with the catalogue's ``added`` flags, and never asks the agents
+  service (there are no built-in servers whose tools it would hold);
+* plan 39's **``PUT /mcp-servers/{id}``** shortcut still adds a catalogue
+  server (idempotent; an id the catalogue does not list is a 404);
 * a server id outside the pattern is refused before any lookup;
-* **removing** the built-in server keeps its per-agent choices (they come
-  back with it), and the built-in can only be switched on or off;
+* **removing** a catalogue server purges its per-agent choices;
 * **an agent's tool rows** hide an undeclared tool of a server not added and
   keep a declared one with ``serverInstalled: false`` (Q6);
 * **a run's** ``tool_config.enabled`` drops the keys of servers not added;
@@ -43,21 +41,12 @@ VERSIONS = (
     Path(__file__).resolve().parents[3] / "magenticx" / "dialogue_bridge" / "core" / "database" / "migrations" / "versions"
 )
 
-CATALOG = {
-    "available": True,
-    "servers": [
-        {"id": "tavily", "name": "Tavily", "description": "Web search.",
-         "tools": [{"key": "tavily/tavily-search", "name": "tavily-search", "description": "Search the web.",
-                    "category": "read"}]},
-    ],
-}
-
 TOOL_ROWS = [
     {"key": "write_file", "name": "write_file", "kind": "builtin", "group": "Filesystem",
      "declared": True, "enabled": True, "approval": True, "approvalLocked": False},
-    {"key": "tavily/tavily-search", "name": "tavily-search", "kind": "mcp", "group": "tavily",
+    {"key": "github/search_code", "name": "search_code", "kind": "mcp", "group": "github",
      "declared": True, "enabled": True, "approval": False, "approvalLocked": False},
-    {"key": "tavily/tavily-extract", "name": "tavily-extract", "kind": "mcp", "group": "tavily",
+    {"key": "github/create_issue", "name": "create_issue", "kind": "mcp", "group": "github",
      "declared": False, "enabled": False, "approval": False, "approvalLocked": False},
 ]
 
@@ -65,12 +54,6 @@ TOOL_ROWS = [
 def _route(user_id: str, server_id: str | None = None) -> str:
     base = f"/v1/plugins/{user_id}/mcp-servers"
     return base if server_id is None else f"{base}/{server_id}"
-
-
-@pytest.fixture
-def catalog(agents_service):
-    agents_service.on("GET", "/mcp/servers", httpx.Response(200, json=CATALOG))
-    return agents_service
 
 
 async def _install(session_factory, user_id: str, *server_ids: str) -> None:
@@ -87,60 +70,57 @@ async def _installed(session_factory, user_id: str) -> list[str]:
 
 
 # ---------------------------------------------------------------------------
-# The list and the built-in server
+# The list and catalogue servers
 # ---------------------------------------------------------------------------
-async def test_the_list_shows_the_builtin_with_its_live_tools_and_the_catalogue(
-    client, catalog, catalogue, mcp_session, session_factory, seeded_user
+async def test_the_list_shows_a_catalogue_server_from_its_entry_without_asking_the_agents_service(
+    client, agents_service, catalogue, mcp_session, session_factory, seeded_user
 ):
-    await _install(session_factory, seeded_user.id, "tavily")
+    async with session_factory() as s:
+        s.add(UserMcpServerTable(
+            user_id=seeded_user.id, server_id="github", kind="catalogue", catalogue_id="github",
+            display_name="GitHub", auth_type="token", health="ok", tools_hash="h",
+            tools_snapshot={"transport": "streamable_http", "pending": None, "tools": [
+                {"name": "search_code", "description": "Search code.", "read_only": True, "destructive": False}]},
+        ))
+        await s.commit()
 
     response = await client.get(_route(seeded_user.id))
 
     assert response.status_code == 200
     body = response.json()
-    [tavily] = body["servers"]
-    assert (tavily["id"], tavily["kind"], tavily["catalogue_id"], tavily["url"]) == ("tavily", "builtin", "tavily", None)
-    assert tavily["tools"] == [{"name": "tavily-search", "description": "Search the web.",
+    [github] = body["servers"]
+    assert (github["id"], github["kind"], github["catalogue_id"], github["url"]) == (
+        "github", "catalogue", "github", "https://api.githubcopilot.com/mcp/")
+    assert github["tools"] == [{"name": "search_code", "description": "Search code.",
                                 "read_only": True, "destructive": False}]
-    assert {entry["id"]: entry["added"] for entry in body["catalogue"]} == {
-        "tavily": True, "github": False, "notion": False}
-    [call] = catalog.called("GET", "/mcp/servers")
-    assert call.headers.get("X-Internal-Proxy-Secret")
+    assert {entry["id"]: (entry["kind"], entry["added"]) for entry in body["catalogue"]} == {
+        "github": ("vendor_remote", True), "notion": ("vendor_remote", False)}
+    assert agents_service.calls == []
 
 
-async def test_the_builtin_tools_degrade_to_none_when_the_agents_service_cannot_say(
-    client, agents_service, catalogue, mcp_session, session_factory, seeded_user
+async def test_put_adds_a_catalogue_server_idempotently(
+    client, catalogue, mcp_session, session_factory, seeded_user
 ):
-    def down(request):
-        raise httpx.ConnectError("refused", request=request)
-
-    agents_service.on("GET", "/mcp/servers", down)
-    await _install(session_factory, seeded_user.id, "tavily")
-    response = await client.get(_route(seeded_user.id))
-    assert response.status_code == 200
-    assert response.json()["servers"][0]["tools"] == []
-
-
-async def test_put_adds_a_secret_free_catalogue_server_idempotently(
-    client, catalog, catalogue, mcp_session, session_factory, seeded_user
-):
-    first = await client.put(_route(seeded_user.id, "tavily"))
-    again = await client.put(_route(seeded_user.id, "tavily"))
+    first = await client.put(_route(seeded_user.id, "notion"))
+    again = await client.put(_route(seeded_user.id, "notion"))
 
     assert first.status_code == 200 and again.status_code == 200
-    assert [s["id"] for s in again.json()["servers"]] == ["tavily"]
-    assert await _installed(session_factory, seeded_user.id) == ["tavily"]
+    assert [(s["id"], s["kind"]) for s in again.json()["servers"]] == [("notion", "catalogue")]
+    assert await _installed(session_factory, seeded_user.id) == ["notion"]
 
 
-async def test_a_server_the_catalogue_does_not_list_is_a_404(client, catalogue, mcp_session, session_factory, seeded_user):
-    response = await client.put(_route(seeded_user.id, "arxiv"))
+@pytest.mark.parametrize("server_id", ["tavily", "arxiv"])
+async def test_a_server_the_catalogue_does_not_list_is_a_404(
+    client, catalogue, mcp_session, session_factory, seeded_user, server_id
+):
+    response = await client.put(_route(seeded_user.id, server_id))
 
     assert response.status_code == 404
     assert response.json()["detail"]["code"] == "not_found"
     assert await _installed(session_factory, seeded_user.id) == []
 
 
-@pytest.mark.parametrize("bad", ["Tavily", "-leading-dash", "a" * 65, "has.dot"])
+@pytest.mark.parametrize("bad", ["GitHub", "-leading-dash", "a" * 65, "has.dot"])
 async def test_a_server_id_outside_the_pattern_is_refused_before_any_lookup(
     client, agents_service, mcp_session, seeded_user, bad
 ):
@@ -150,32 +130,26 @@ async def test_a_server_id_outside_the_pattern_is_refused_before_any_lookup(
     assert agents_service.calls == []
 
 
-async def test_removing_the_builtin_keeps_your_tool_choices_for_when_it_is_added_back(
-    client, catalog, catalogue, mcp_session, session_factory, seeded_user, seeded_agent
+async def test_removing_a_catalogue_server_purges_its_tool_choices(
+    client, catalogue, mcp_session, session_factory, seeded_user, seeded_agent
 ):
-    await _install(session_factory, seeded_user.id, "tavily")
+    await _install(session_factory, seeded_user.id, "notion")
     async with session_factory() as s:
-        s.add(UserAgentToolPrefTable(user_id=seeded_user.id, agent_slug=seeded_agent.slug,
-                                     tool_key="tavily/tavily-extract", state=STATE_ENABLED))
+        s.add_all([
+            UserAgentToolPrefTable(user_id=seeded_user.id, agent_slug=seeded_agent.slug,
+                                   tool_key="notion/search", state=STATE_ENABLED),
+            UserAgentToolPrefTable(user_id=seeded_user.id, agent_slug=seeded_agent.slug,
+                                   tool_key="github/search_code", state=STATE_ENABLED),
+        ])
         await s.commit()
 
-    assert (await client.delete(_route(seeded_user.id, "tavily"))).status_code == 204
-    assert (await client.delete(_route(seeded_user.id, "tavily"))).status_code == 204
+    assert (await client.delete(_route(seeded_user.id, "notion"))).status_code == 204
+    assert (await client.delete(_route(seeded_user.id, "notion"))).status_code == 204
 
     async with session_factory() as s:
-        kept = (await s.execute(select(UserAgentToolPrefTable.tool_key, UserAgentToolPrefTable.state))).all()
-    assert [tuple(row) for row in kept] == [("tavily/tavily-extract", STATE_ENABLED)]
+        kept = (await s.execute(select(UserAgentToolPrefTable.tool_key))).scalars().all()
+    assert kept == ["github/search_code"]
     assert await _installed(session_factory, seeded_user.id) == []
-
-
-async def test_the_builtin_can_only_be_switched_on_or_off(
-    client, catalog, catalogue, mcp_session, session_factory, seeded_user
-):
-    await _install(session_factory, seeded_user.id, "tavily")
-    off = await client.patch(_route(seeded_user.id, "tavily"), json={"enabled": False})
-    trust = await client.patch(_route(seeded_user.id, "tavily"), json={"trusted": True})
-    assert off.status_code == 200 and off.json()["enabled"] is False
-    assert trust.status_code == 422
 
 
 # ---------------------------------------------------------------------------
@@ -200,14 +174,14 @@ async def test_an_absent_servers_undeclared_tools_are_hidden_and_declared_ones_k
     response = await client.get(f"/v1/agents/{seeded_user.id}/{seeded_agent.id}/tools")
 
     assert response.status_code == 200
-    # Not added: the builtin stays, the declared Tavily tool stays (Q6) and
-    # says its server is not added; the undeclared one is gone.
-    assert _flags(response) == {"write_file": None, "tavily/tavily-search": False}
+    # Not added: the native tool stays, the declared GitHub tool stays (Q6)
+    # and says its server is not added; the undeclared one is gone.
+    assert _flags(response) == {"write_file": None, "github/search_code": False}
 
-    await _install(session_factory, seeded_user.id, "tavily")
+    await _install(session_factory, seeded_user.id, "github")
     response = await client.get(f"/v1/agents/{seeded_user.id}/{seeded_agent.id}/tools")
 
-    assert _flags(response) == {"write_file": None, "tavily/tavily-search": True, "tavily/tavily-extract": True}
+    assert _flags(response) == {"write_file": None, "github/search_code": True, "github/create_issue": True}
 
 
 async def test_switching_on_a_hidden_tool_is_a_404_like_an_unknown_one(
@@ -215,9 +189,9 @@ async def test_switching_on_a_hidden_tool_is_a_404_like_an_unknown_one(
 ):
     base = f"/v1/agents/{seeded_user.id}/{seeded_agent.id}/tools"
 
-    single = await client.post(f"{base}/enabled", json={"toolKey": "tavily/tavily-extract", "enabled": True})
-    batch = await client.put(f"{base}/enabled", json={"toolKeys": ["tavily/tavily-extract"], "enabled": True})
-    gate = await client.put(f"{base}/approvals", json={"approvals": {"tavily/tavily-extract": True}})
+    single = await client.post(f"{base}/enabled", json={"toolKey": "github/create_issue", "enabled": True})
+    batch = await client.put(f"{base}/enabled", json={"toolKeys": ["github/create_issue"], "enabled": True})
+    gate = await client.put(f"{base}/approvals", json={"approvals": {"github/create_issue": True}})
 
     assert [single.status_code, batch.status_code, gate.status_code] == [404, 404, 404]
     async with session_factory() as s:
@@ -227,18 +201,18 @@ async def test_switching_on_a_hidden_tool_is_a_404_like_an_unknown_one(
 async def test_once_added_the_tool_can_be_switched_on(
     client, tools_upstream, session_factory, seeded_user, seeded_agent
 ):
-    await _install(session_factory, seeded_user.id, "tavily")
+    await _install(session_factory, seeded_user.id, "github")
 
     response = await client.post(f"/v1/agents/{seeded_user.id}/{seeded_agent.id}/tools/enabled",
-                                 json={"toolKey": "tavily/tavily-extract", "enabled": True})
+                                 json={"toolKey": "github/create_issue", "enabled": True})
 
     assert response.status_code == 200
-    row = next(r for r in response.json()["tools"] if r["key"] == "tavily/tavily-extract")
+    row = next(r for r in response.json()["tools"] if r["key"] == "github/create_issue")
     assert row["enabled"] is True and row["serverInstalled"] is True
 
 
 def test_the_row_filter_reads_the_server_from_the_key():
-    rows = [{"key": "tavily/x", "kind": "mcp", "declared": False},
+    rows = [{"key": "github/x", "kind": "mcp", "declared": False},
             {"key": "plain", "kind": "mcp", "declared": False},
             {"key": "read_file", "kind": "builtin"}]
     # A key without a server cannot belong to an absent one: kept, no flag.
@@ -249,11 +223,11 @@ def test_the_row_filter_reads_the_server_from_the_key():
 
 
 def test_the_config_filter_drops_only_enabled_keys_of_absent_servers():
-    config = {"enabled": ["r-mine/search", "tavily/tavily-extract"],
+    config = {"enabled": ["r-mine/search", "github/create_issue"],
               "disabled": ["r-mine/write"], "approvals": {"r-mine/read": True}}
 
-    assert filter_tool_config(config, {"tavily"}) == {
-        "enabled": ["tavily/tavily-extract"],
+    assert filter_tool_config(config, {"github"}) == {
+        "enabled": ["github/create_issue"],
         "disabled": ["r-mine/write"],
         "approvals": {"r-mine/read": True},
     }
@@ -292,11 +266,11 @@ def run_upstream(monkeypatch, session_factory, seeded_agent):
 async def test_a_run_never_carries_an_absent_servers_tools(
     run_upstream, session_factory, seeded_user, seeded_agent
 ):
-    await _install(session_factory, seeded_user.id, "tavily")
+    await _install(session_factory, seeded_user.id, "github")
     async with session_factory() as s:
         s.add_all([
             UserAgentToolPrefTable(user_id=seeded_user.id, agent_slug=seeded_agent.slug,
-                                   tool_key="tavily/tavily-extract", state=STATE_ENABLED),
+                                   tool_key="github/create_issue", state=STATE_ENABLED),
             UserAgentToolPrefTable(user_id=seeded_user.id, agent_slug=seeded_agent.slug,
                                    tool_key="r-gone/search", state=STATE_ENABLED),
         ])
@@ -311,10 +285,10 @@ async def test_a_run_never_carries_an_absent_servers_tools(
         await asyncio.wait_for(task, timeout=5)
 
     tool_config = run_upstream.payloads[0]["config"]["context"]["tool_config"]
-    assert tool_config["enabled"] == ["tavily/tavily-extract"]
+    assert tool_config["enabled"] == ["github/create_issue"]
     async with session_factory() as s:
         keys = (await s.execute(select(UserAgentToolPrefTable.tool_key))).scalars().all()
-    assert sorted(keys) == ["r-gone/search", "tavily/tavily-extract"]
+    assert sorted(keys) == ["github/create_issue", "r-gone/search"]
 
 
 # ---------------------------------------------------------------------------

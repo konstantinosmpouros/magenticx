@@ -167,7 +167,7 @@ async def user_server_tool_rows(db: AsyncSession, user_id: str) -> list[dict[str
     rows: list[dict[str, Any]] = []
     for server in await mcp_registry.user_rows(db, user_id):
         entry = entries.get(server.catalogue_id or "")
-        if not server.enabled or mcp_registry.is_builtin(server, entry):
+        if not server.enabled:
             continue
         trusted = bool(server.trusted)
         reason = _UNAVAILABLE_REASONS.get(server.health)

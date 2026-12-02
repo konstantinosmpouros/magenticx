@@ -1,6 +1,6 @@
 # Retrieval and Tools
 
-The platform exposes two kinds of external capability to agents: **retrieval** (semantic search over a vector store and SQL queries over uploaded spreadsheets) and **tools** (arbitrary actions provided by MCP servers). Both are accessed through the same request path — the agent is loaded, MCP tools are attached, and the agent decides at runtime which tools to call. MCP is part of the core stack, but never required: each run opens one MCP session per server it may use — the built-in Tavily, and the servers the user added (plan 46) — every one through the `mcp_gateway` egress proxy; with `MCP_GATEWAY_URL` empty no MCP connection is made at all, and a server that can't be reached costs only its own tools. The per-user side (registry, OAuth, the run's MCP access bundle) is in [mcp-servers.md](../flows/mcp-servers.md). The RAG service is a separate FastAPI process that agents reach through a dedicated endpoint; it never talks to the dialogue bridge directly.
+The platform exposes two kinds of external capability to agents: **retrieval** (semantic search over a vector store and SQL queries over uploaded spreadsheets) and **tools** (arbitrary actions provided by MCP servers). Both are accessed through the same request path — the agent is loaded, MCP tools are attached, and the agent decides at runtime which tools to call. MCP is part of the core stack, but never required: each run opens one MCP session per server it may use — the remote servers the user added to their own registry (plan 46): catalogue vendor picks and custom servers; there are no built-in servers — every one through the `mcp_gateway` egress proxy; with `MCP_GATEWAY_URL` empty no MCP connection is made at all, and a server that can't be reached costs only its own tools. The per-user side (registry, OAuth, the run's MCP access bundle) is in [mcp-servers.md](../flows/mcp-servers.md). The RAG service is a separate FastAPI process that agents reach through a dedicated endpoint; it never talks to the dialogue bridge directly.
 
 ---
 
@@ -11,7 +11,7 @@ flowchart LR
     Bridge["dialogue_bridge<br/>(:8002)"]
     Agents["agents<br/>(:8003)"]
     GW["mcp_gateway<br/>egress proxy (:4750)"]
-    MCP["remote MCP servers<br/>Tavily, vendor, user's own"]
+    MCP["remote MCP servers<br/>the user's: catalogue vendor or custom"]
     RAG["rag_service<br/>(:8001)"]
     Chroma["ChromaDB<br/>(:8000)"]
     Duck["DuckDB<br/>(in-memory)"]
@@ -73,52 +73,29 @@ sequenceDiagram
 
 ---
 
-## Phase 1 — Tool Discovery and the Manifest Cache
+## Phase 1 — Tool Discovery and Tool Keys
 
-The agents service keeps an in-memory manifest cache (`_MCP_TOOL_MANIFEST_CACHE`) of the **built-in** servers' tools only (Tavily): the catalogue the Agents page, agent-spec validation and the workflow catalogue need before any run. It is filled through the same per-run code a chat uses (`open_mcp_sessions(None)`, a short-lived set of sessions) and never touched when MCP is off. A user's own servers never enter it — a process-wide cache would show one user's tool names to another; their tools are listed by the bridge from each server's stored snapshot (see [tool-harness.md](tool-harness.md)). The cache key is `"{server_id}/{tool_name}"`.
+There are no built-in or pre-installed MCP servers, and the agents service keeps no MCP catalogue. Every MCP server is a remote server (a URL) a user added to their own registry in the bridge — a catalogue vendor pick (GitHub, Notion, …) or a custom server — so its tools exist only inside a run whose access bundle names it. A process-wide list would show one user's tool names to another. Listing a user's MCP tools before a run is the bridge's job, from each server's stored snapshot (see [tool-harness.md](tool-harness.md) and [mcp-servers.md](../flows/mcp-servers.md)).
 
-**Tool names stay stable.** Citation extractors, `user_agent_tool_prefs` rows, agent definitions and workflow specs are keyed on the names the retired Docker MCP Gateway served. Tavily's remote server spells them with underscores, so `utils/mcp_builtins.py` maps each served name to the platform's:
+What the agents service shows or checks before a run, without opening any session:
 
-| Served by `mcp.tavily.com` | Platform name (and key) |
+| Where | MCP tools |
 | --- | --- |
-| `tavily_search` | `tavily-search` (`tavily/tavily-search`) |
-| `tavily_extract` | `tavily-extract` |
-| `tavily_crawl` | `tavily-crawl` |
-| `tavily_map` | `tavily-map` |
-| `tavily_research` | `tavily-research` |
-| anything else (e.g. `tavily_feedback`) | unchanged |
+| An agent's Tools tab (`GET /agents/{user_id}/{agent_slug}/tools`, `utils/agent_tools.py`) | only the MCP tools the agent **declares**: key and name, empty description, category `destructive` (no hints before a run). MCP off → listed `available=false` |
+| Agent-spec validation (`harness/abstractions/user_agents.py`) | not checked against any catalogue — resolved when the agent runs. A user's own server (`r-…`) named in a definition is an error; declared MCP tools with MCP off are a warning |
+| Workflow validation and catalogue (`harness/workflows/`) | `validate_spec(raw)` does not check an MCP tool step; it is resolved when it runs. `GET /workflows/tools` lists native tools only (`mcpAvailable` is always false) |
 
-The session still calls the server by the name it serves. A bare name falls back to `BUILTIN_TOOL_SERVER` for its key; a run's tools carry their key in `tool.metadata["mcp_key"]` (`get_tool_cache_key`). arXiv was removed in plan 46 (no official remote server).
-
-`list_mcp_tools()` is called from discovery only, never a run (a run opens its own sessions, Phase 2):
-
-- The `GET /tools` endpoint in the agents service (serves the UI tool catalog) and `GET /mcp/servers` (the Plugins page's built-in server)
-- The agent-tools endpoint (`router/agent_tools.py`), which warms the cache before listing an agent's tools — only when MCP is on
-- Spec validation and the workflow catalogue (`known_mcp_tool_keys`, `mcp_tool_definitions`)
-
-When `MCP_MANIFEST_CACHE_ENABLED=true` and the cache is already populated, a `GET /tools` request returns the cached list without opening a session (`mcp_tools_cache_hit`). A `force_refresh=True` call always fetches fresh data.
-
-With MCP off, `list_mcp_tools()` returns `[]` and `GET /tools` answers `[]` with 200 (`tools_mcp_disabled`) without calling anything. With MCP on, a fetch opens the built-in servers within `MCP_CONNECT_TIMEOUT_SECONDS`; when none answers, the failure is remembered for 30 s, during which fetches fail fast (`mcp_tools_fetch_skipped`), and `GET /tools` returns 502.
-
-`ToolManifest` fields exposed to the UI:
-
-| Field | Source |
-| --- | --- |
-| `server_id` | the built-in server's id (`tavily`) |
-| `tool_name` | the platform name (Tavily's mapped, see above) |
-| `description` | the served description after hygiene (control, zero-width, bidi characters and markup stripped, ≤ 1,024 characters) |
-| `parameter_count` | `len(inputSchema.properties)` |
-| `read_only_hint` / `destructive_hint` | the server's annotations (built-in servers are trusted) |
+**Tool keys.** Every MCP tool is known by `server_id/tool_name` (`build_tool_cache_key`) — the key tool prefs, `tool_config`, agent `tools:` and approval gates use, e.g. `github/search_issues`. A run's tools carry their key in `tool.metadata["mcp_key"]`, stamped by `utils/mcp_sessions.py` when the sessions open; `get_tool_cache_key(tool)` reads it, else the tool's own name (a prebuilt tool's key is its name). The session calls the server by the name it serves.
 
 ---
 
 ## Phase 2 — Per-Run MCP Sessions and Tool Attachment
 
-Every inference stream (and resume) request opens the run's MCP sessions with `open_mcp_sessions(bundle)` (`utils/mcp_sessions.py`). The bundle is the request's top-level `mcp_access` field — the servers this run may open, built by the bridge for every leg from the run owner's registry and secrets (see [mcp-servers.md](../flows/mcp-servers.md)); without one, only the built-in servers open. Each server gets **its own session** over its own httpx client carrying only its own headers, opened in parallel with its own deadline (`MCP_CONNECT_TIMEOUT_SECONDS`, connect + handshake + `tools/list`; `MCP_READ_TIMEOUT_SECONDS` for each response afterwards), over streamable HTTP or SSE as the bundle says. Every connection goes through the `mcp_gateway` egress proxy (`core/security/mcp_egress.py`: `proxy=MCP_GATEWAY_URL`, `trust_env=False`, no redirects, and a request hook that refuses anything but `https` on port 443 without userinfo, on every request). MCP off (`MCP_GATEWAY_URL` empty) yields no tools without touching the network — there is no direct route to fall back to. A server that fails, times out or serves a bad list costs only its own tools (`mcp_session_unavailable`).
+Every inference stream (and resume) request opens the run's MCP sessions with `open_mcp_sessions(bundle)` (`utils/mcp_sessions.py`). The bundle is the request's top-level `mcp_access` field — the servers this run may open, built by the bridge for every leg from the run owner's registry and secrets (see [mcp-servers.md](../flows/mcp-servers.md)). The bundle is the only source of servers: without one, no server opens. Each server gets **its own session** over its own httpx client carrying only its own headers, opened in parallel with its own deadline (`MCP_CONNECT_TIMEOUT_SECONDS`, connect + handshake + `tools/list`; `MCP_READ_TIMEOUT_SECONDS` for each response afterwards), over streamable HTTP or SSE as the bundle says. Every connection goes through the `mcp_gateway` egress proxy (`core/security/mcp_egress.py`: `proxy=MCP_GATEWAY_URL`, `trust_env=False`, no redirects, and a request hook that refuses anything but `https` on port 443 without userinfo, on every request). MCP off (`MCP_GATEWAY_URL` empty) yields no tools without touching the network — there is no direct route to fall back to. A server that fails, times out or serves a bad list costs only its own tools (`mcp_session_unavailable`).
 
 **Which** tools attach is decided by the agent itself, not by the request. The old model — where the client computed an `enabledTools` list and the bridge forwarded it as `config["tools"]` — is retired. `BaseAgent.__init__` no longer seeds its tool filter from the request config; `config_tools` / `config_tool_names` default empty. Instead:
 
-- A **deep agent declares its tools per agent** in its `agent.yaml` `tools:` list (native + MCP of a built-in or catalogue server). A `YamlDeepAgent` resolves that declared set from its spec at build time.
+- A **deep agent declares its tools per agent** in its `agent.yaml` `tools:` list (native + MCP of a catalogue server). A `YamlDeepAgent` resolves that declared set from its spec at build time.
 - A user **disables a declared MCP tool, or enables another tool of their servers, per (user, agent)** on the agent's page. The bridge stores those choices in `chat_db.user_agent_tool_prefs` and sends them on the run config as `tool_config`. The agent's **effective MCP set = (declared ∪ enabled) − disabled** (`BaseAgent._filter_live_tools`). See [tool-harness.md § Phase 4](tool-harness.md).
 
 ```mermaid
@@ -127,7 +104,7 @@ flowchart TD
     T --> B["open_mcp_sessions(bundle)"]
     B -->|"MCP off"| N["no tools"]
     B -->|"per server, in parallel, via mcp_gateway"| C["initialize + tools/list<br/>(a failed server → its tools dropped)"]
-    C --> HY["hygiene + tools_hash check<br/>naming: built-in/catalogue raw, remote prefix__tool"]
+    C --> HY["hygiene + tools_hash check<br/>naming: catalogue raw, remote prefix__tool"]
     HY --> E["McpRunTools: LangChain tools tagged in tool.metadata"]
     N --> F
     E --> F["agent.attach_tools(mcp_tools.tools)"]
@@ -145,9 +122,9 @@ flowchart TD
 | Input schemas | over 32 KB or nested deeper than 8 → the tool is dropped |
 | Counts | more than 100 tools on one server drops that server (`mcp_server_too_many_tools`); past 300 tools in the run a server's tools are dropped (`mcp_run_too_many_tools`) |
 | Rug pull | a bundle entry's `tools_hash` is the list the user approved; a live list with another hash (`tools_hash` over name, description, inputSchema as served — the same function as the bridge) drops that server's tools for the run (`mcp_tools_changed`) |
-| Naming | built-in and catalogue tools keep their names; a user's remote server's tools are `<prefix>__<tool>`, cut to 64 characters with an 8-hex sha256 suffix. A name reserved by a prebuilt tool or `task`, or wanted by two servers, is prefixed (a built-in server's tool keeps its name against a catalogue one); a name still taken is dropped (`mcp_tool_name_collision`) |
-| Metadata | `mcp_key` (`server_id/tool_name`), `mcp_server_id`, `mcp_server_kind`, `mcp_trusted`; `readOnlyHint` / `destructiveHint` only for a trusted server |
-| Which tools are MCP | `BaseAgent.is_mcp_tool` — per run, from the metadata; it feeds `SourcesMiddleware`'s generic source reader |
+| Naming | catalogue tools keep their served names; a user's remote server's tools are `<prefix>__<tool>`, cut to 64 characters with an 8-hex sha256 suffix. A catalogue name reserved by a prebuilt tool or `task`, or wanted by two catalogue servers, is prefixed (both rivals are); a name still taken is dropped (`mcp_tool_name_collision`) |
+| Metadata | `mcp_key` (`server_id/tool_name`), `mcp_server_id`, `mcp_server_kind`, `mcp_trusted`, `mcp_web_search`; `readOnlyHint` / `destructiveHint` only for a trusted server |
+| Which tools cite | Only web search tools: those of a server flagged `web_search` (a catalogue or custom server when the bridge sets `web_search` on its bundle entry). `BaseAgent.is_web_search_tool` answers per run, from the metadata, and feeds `SourcesMiddleware` and the citations prompt. No other tool's result is read for sources |
 
 `agent.attach_tools()` filters the run's MCP tools down to the agent's resolved tool set. Tools outside that set are silently dropped: a server may serve 50 tools but the agent sees only the ones its `agent.yaml` declares or its owner enabled, minus the ones its owner disabled. Because the client sends no tool list, an empty request config never widens or narrows what the agent can call.
 
@@ -376,11 +353,10 @@ This is the only point in the pipeline where blob storage is accessed for infere
 | SQL validation | [magenticx/rag_service/main.py](../../magenticx/rag_service/main.py) | `_validate_read_only_sql()` |
 | RAG service settings | [magenticx/rag_service/core/settings.py](../../magenticx/rag_service/core/settings.py) | `RagSettings`, `ApiKeysSettings`, `ProxySettings` |
 | RAG error handling | [magenticx/rag_service/core/error_handling.py](../../magenticx/rag_service/core/error_handling.py) | `RagOperationErrorHandler`, `register_exception_handlers` |
-| Built-in MCP catalogue cache & tool keys | [magenticx/agents/utils/mcp_tools.py](../../magenticx/agents/utils/mcp_tools.py) | `_MCP_TOOL_MANIFEST_CACHE`, `list_mcp_tools()`, `get_tool_cache_key()`, `known_mcp_tool_keys()` |
+| MCP tool keys | [magenticx/agents/utils/mcp_tools.py](../../magenticx/agents/utils/mcp_tools.py) | `build_tool_cache_key()`, `get_tool_cache_key()` |
 | MCP sessions per run | [magenticx/agents/utils/mcp_sessions.py](../../magenticx/agents/utils/mcp_sessions.py) | `open_mcp_sessions()`, `resolve_servers()`, `build_run_tools()` |
 | MCP egress client (proxy, 443, no redirects) | [magenticx/agents/core/security/mcp_egress.py](../../magenticx/agents/core/security/mcp_egress.py) | `mcp_http_client()`, `check_mcp_url()` |
 | MCP tool hygiene + `tools_hash` | [magenticx/agents/utils/mcp_hygiene.py](../../magenticx/agents/utils/mcp_hygiene.py) | `sanitized()`, `drop_reason()`, `prefixed_name()`, `tools_hash()` |
-| Built-in servers + Tavily name mapping | [magenticx/agents/utils/mcp_builtins.py](../../magenticx/agents/utils/mcp_builtins.py) | `TAVILY`, `BUILTIN_SERVERS`, `BUILTIN_TOOL_SERVER` |
 | The run's MCP access bundle | [magenticx/agents/utils/mcp_access.py](../../magenticx/agents/utils/mcp_access.py) · [schema/mcp_access.py](../../magenticx/agents/schema/mcp_access.py) | `take_mcp_access()`, `fetch_background_mcp_access()`, `McpAccessBundle` |
 | Agent base (tool filtering) | [magenticx/agents/harness/abstractions/base_agent.py](../../magenticx/agents/harness/abstractions/base_agent.py) | `attach_tools()`; `config_tools`/`config_tool_names` now default empty (no longer seeded from the request config) |
 | Per-(user, agent) tool choices | [magenticx/dialogue_bridge/engine/agents/tool_prefs.py](../../magenticx/dialogue_bridge/engine/agents/tool_prefs.py) | `read_config` (the run's `tool_config`), `set_enabled`, `set_approval` |
@@ -391,7 +367,7 @@ This is the only point in the pipeline where blob storage is accessed for infere
 | Special tool handling | [magenticx/agents/harness/agui/normalizer.py](../../magenticx/agents/harness/agui/normalizer.py) | `write_todos` branch, `task` branch, `__interrupt__` priority check |
 | HITL, plan, sub-agent event models | [magenticx/agents/harness/agui/events.py](../../magenticx/agents/harness/agui/events.py) | `HITLInterruptEvent`, `PlanSnapshot`, `TaskSubAgentEvent`, `SubAgentEvent` |
 | Agent stream endpoint | [magenticx/agents/main.py](../../magenticx/agents/main.py) | `POST /agents/{agent_slug}/stream` |
-| Agent catalog endpoints | [magenticx/agents/main.py](../../magenticx/agents/main.py) | `GET /agents`, `GET /tools` |
+| Agent catalog endpoints | [magenticx/agents/router/catalog.py](../../magenticx/agents/router/catalog.py) | `GET /agents`, `GET /models`, `GET /builtin-tools` |
 | Inference runs (bridge) | [magenticx/dialogue_bridge/router/inference/runs.py](../../magenticx/dialogue_bridge/router/inference/runs.py) | `startInferenceFlow()`, `stream_inference_run_events()`, `cancelInferenceRun()` |
 | Message history serialization | [magenticx/dialogue_bridge/engine/inference/history.py](../../magenticx/dialogue_bridge/engine/inference/history.py) | `prepare_inference_history()`, `serialise_message_with_images_for_agent()` |
 | Internal caller auth | [magenticx/agents/core/security/internal_trust.py](../../magenticx/agents/core/security/internal_trust.py) | `require_internal_caller()` |

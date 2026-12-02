@@ -19,7 +19,7 @@ from utils import (
     build_tool_cache_key,
     get_tool_cache_key,
 )
-from utils.mcp_sessions import META_SERVER
+from utils.mcp_sessions import META_WEB_SEARCH
 
 logger = get_logger(__name__)
 
@@ -116,9 +116,10 @@ class BaseAgent:
         # Resolved tools (populated per-stream after loading from MCP)
         self.tools: List[Any] = []
         self.tools_names: List[str] = []
-        # Which of this run's tools came from an MCP session (per run, never
-        # process-wide: the run's own servers, plan 46).
-        self._mcp_tool_names: set[str] = set()
+        # Which of this run's tools come from a web search server (their
+        # results are cited, plan 42). Per run, never process-wide: a user's
+        # own servers are flagged in their bundle, plan 46.
+        self._web_search_tool_names: set[str] = set()
 
         # Resolve context parameters from config
         self.context: Dict[str, Any] = self.config.get("context", {})
@@ -237,17 +238,18 @@ class BaseAgent:
         """Attach filtered live tools and invalidate any cached agent state."""
         self.tools.extend(list(tools))
         self.tools_names = [getattr(tool, "name", "") for tool in self.tools]
-        self._mcp_tool_names = {
+        self._web_search_tool_names = {
             tool.name for tool in self.tools
-            if isinstance(getattr(tool, "metadata", None), Mapping) and tool.metadata.get(META_SERVER)
+            if isinstance(getattr(tool, "metadata", None), Mapping) and tool.metadata.get(META_WEB_SEARCH) is True
         }
 
 
-    def is_mcp_tool(self, name: object) -> bool:
-        """Whether ``name`` is one of this run's MCP tools (an MCP session's,
-        as ``utils.mcp_sessions`` tagged it). ``SourcesMiddleware`` reads such
-        a tool's results for citable sources without code of its own."""
-        return isinstance(name, str) and name in self._mcp_tool_names
+    def is_web_search_tool(self, name: object) -> bool:
+        """Whether ``name`` is one of this run's web search tools: an MCP tool
+        whose server is flagged ``web_search`` (``utils.mcp_sessions`` tags it).
+        Only such a tool's results are read for citable sources
+        (``SourcesMiddleware``, the citations prompt)."""
+        return isinstance(name, str) and name in self._web_search_tool_names
 
 
 

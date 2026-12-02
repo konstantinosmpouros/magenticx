@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import os
+import shutil
 import sys
 import tempfile
 from datetime import datetime, timezone
@@ -15,7 +16,7 @@ from fastapi_pagination import add_pagination
 from httpx import ASGITransport, AsyncClient
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
-from sqlalchemy import event
+from sqlalchemy import create_engine, event
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 
@@ -72,6 +73,9 @@ os.environ.setdefault("SESSION_COOKIE_SECURE", "false")
 os.environ.setdefault("TRUSTED_PROXY_SECRET", "test-trusted-proxy-secret")
 os.environ.setdefault("INTERNAL_SERVICE_SECRET", "test-internal-service-secret")
 os.environ.setdefault("AGENTS_SERVICE_URL", "http://agents.test")
+# The upstream-retry pause (0.2 s in production) would otherwise be waited out
+# by every test of an unreachable agents service; the retry itself still runs.
+os.environ.setdefault("UPSTREAM_RETRY_DELAY_SECONDS", "0")
 # Rate limits run FOR REAL against the fakeredis pool seeded below — every
 # suite request shares one identity bucket, so the ceilings must be generous
 # or a full run would trip 429s mid-suite. 429 semantics themselves are
@@ -199,17 +203,41 @@ def utcnow() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
+@pytest.fixture(scope="session")
+def _schema_template(tmp_path_factory) -> Path:
+    """The bridge schema, built once per run into a template SQLite file.
+
+    ``create_all`` over every table, index and trigger was the single largest
+    cost of the suite when each test ran it afresh. Each test now copies this
+    file instead (see ``db_engine``), so it still starts from an empty database
+    of its own — the same schema, no rows shared with any other test.
+    """
+    path = tmp_path_factory.mktemp("bridge-schema") / "template.db"
+    engine = create_engine(f"sqlite:///{path.as_posix()}")
+    try:
+        Base.metadata.create_all(engine)
+    finally:
+        engine.dispose()
+    return path
+
+
 @pytest_asyncio.fixture
-async def db_engine(tmp_path):
+async def db_engine(tmp_path, _schema_template):
+    """A fresh, empty bridge database per test: a copy of the schema template."""
     db_path = tmp_path / "dialogue_bridge_test.db"
+    shutil.copyfile(_schema_template, db_path)
     engine = create_async_engine(f"sqlite+aiosqlite:///{db_path.as_posix()}", future=True)
 
     @event.listens_for(engine.sync_engine, "connect")
     def register_sqlite_functions(dbapi_connection, _connection_record):
         dbapi_connection.create_function("encode", 2, _sqlite_encode)
-
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
+        # A throwaway database needs no crash durability: skip the fsync and
+        # the on-disk rollback journal every commit would otherwise pay for
+        # (slow on Windows). Transactions and rollbacks behave the same.
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA synchronous=OFF")
+        cursor.execute("PRAGMA journal_mode=MEMORY")
+        cursor.close()
 
     try:
         yield engine

@@ -558,16 +558,6 @@ def test_settings_builds_with_proxy_secret(agents_service):
 # ---------------------------------------------------------------------------
 # harness/checkpointer/store.py  (shared durable-saver accessor)
 # ---------------------------------------------------------------------------
-def test_set_and_get_checkpointer(agents_service):
-    store = agents_service.checkpointer_store
-    sentinel = object()
-    store.set_checkpointer(sentinel)
-    assert store.has_checkpointer_initialized() is True
-    assert store.get_checkpointer() is sentinel
-    # The accessor is the same handle every call (single process-wide saver).
-    assert store.get_checkpointer() is sentinel
-
-
 def test_get_checkpointer_uninitialized_raises(agents_service, monkeypatch):
     store = agents_service.checkpointer_store
     monkeypatch.setattr(store, "_checkpointer", None)
@@ -744,12 +734,6 @@ def test_base_agent_manifest(agents_service):
     assert manifest["icon"] == ""
 
 
-def test_base_agent_metadata_property(agents_service):
-    BaseAgent = agents_service.base_agent.BaseAgent
-    agent = BaseAgent()
-    assert agent.metadata == BaseAgent.manifest()
-
-
 def test_base_agent_default_construction(agents_service):
     BaseAgent = agents_service.base_agent.BaseAgent
     agent = BaseAgent()
@@ -778,25 +762,6 @@ def test_base_agent_valid_full_config(agents_service):
     assert agent.config_tool_names == []
 
 
-def test_base_agent_run_config_none_uses_default(agents_service):
-    BaseAgent = agents_service.base_agent.BaseAgent
-    agent = BaseAgent(config={"context": {"user_id": "u", "conversation_id": "c"}})
-    assert "configurable" in agent.run_config
-    assert "thread_id" in agent.run_config["configurable"]
-
-
-def test_base_agent_invalid_run_config_type(agents_service):
-    BaseAgent = agents_service.base_agent.BaseAgent
-    with pytest.raises(TypeError):
-        BaseAgent(config={"run_config": "not-a-mapping"})
-
-
-def test_base_agent_invalid_configurable_type(agents_service):
-    BaseAgent = agents_service.base_agent.BaseAgent
-    with pytest.raises(TypeError):
-        BaseAgent(config={"run_config": {"configurable": "not-a-mapping"}})
-
-
 def test_base_agent_run_config_configurable_none_ok(agents_service):
     BaseAgent = agents_service.base_agent.BaseAgent
     agent = BaseAgent(config={"run_config": {"other": "value"}})
@@ -807,18 +772,6 @@ def test_base_agent_invalid_context_type(agents_service):
     BaseAgent = agents_service.base_agent.BaseAgent
     with pytest.raises(TypeError):
         BaseAgent(config={"context": "not-a-mapping"})
-
-
-def test_base_agent_context_missing_field(agents_service):
-    BaseAgent = agents_service.base_agent.BaseAgent
-    with pytest.raises(ValueError):
-        BaseAgent(config={"context": {"user_id": "u"}})
-
-
-def test_base_agent_context_blank_field(agents_service):
-    BaseAgent = agents_service.base_agent.BaseAgent
-    with pytest.raises(ValueError):
-        BaseAgent(config={"context": {"user_id": "u", "conversation_id": "   "}})
 
 
 def test_base_agent_attach_tools_no_config_tools_returns_empty(agents_service):

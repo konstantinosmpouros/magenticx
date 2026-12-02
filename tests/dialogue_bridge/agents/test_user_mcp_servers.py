@@ -19,7 +19,11 @@ Pinned here:
   approves it;
 * **tool rows** for user servers on an agent's Tools tab, and the run's
   default Ask first;
-* **migration 0058**: the chain, the catalogue table, the arXiv clean-up.
+* **migration 0058**: the chain, the catalogue table (vendor entries only),
+  the Tavily and arXiv clean-up;
+* **web search** (migration 0060): a remote server's ``web_search`` is set on
+  add and PATCH (strict bool), a catalogue server's comes from its entry and
+  cannot be set by the user.
 """
 from __future__ import annotations
 
@@ -32,7 +36,13 @@ import pytest
 from sqlalchemy import select
 
 from core.auth.session import require_csrf_protection
-from core.database import UserAgentToolPrefTable, UserMcpServerTable, UserSecretTable, UserTable
+from core.database import (
+    McpCatalogueEntryTable,
+    UserAgentToolPrefTable,
+    UserMcpServerTable,
+    UserSecretTable,
+    UserTable,
+)
 from engine.account import data_export, user_secrets
 from engine.agents import mcp_registry, mcp_sweep
 from engine.agents.mcp_access import default_ask_first, user_server_tool_keys
@@ -268,7 +278,7 @@ async def test_delete_purges_secrets_and_tool_choices(
         "name": "Open", "url": "https://tools.example.com/mcp", "authorization_token": TOKEN})
     async with session_factory() as db:
         db.add(UserAgentToolPrefTable(user_id=seeded_user.id, agent_slug="a", tool_key="r-open/search", state="enabled"))
-        db.add(UserAgentToolPrefTable(user_id=seeded_user.id, agent_slug="a", tool_key="tavily/tavily-search",
+        db.add(UserAgentToolPrefTable(user_id=seeded_user.id, agent_slug="a", tool_key="github/search_code",
                                       state="disabled"))
         await db.commit()
     gone = await client.delete(f"{_base(seeded_user.id)}/r-open")
@@ -277,7 +287,7 @@ async def test_delete_purges_secrets_and_tool_choices(
     assert await _purposes(session_factory, seeded_user.id) == []
     async with session_factory() as db:
         keys = (await db.execute(select(UserAgentToolPrefTable.tool_key))).scalars().all()
-    assert keys == ["tavily/tavily-search"]
+    assert keys == ["github/search_code"]
     assert (await client.delete(f"{_base(seeded_user.id)}/r-open")).status_code == 204   # idempotent
 
 
@@ -433,15 +443,18 @@ def test_the_registry_migrations_sit_in_a_single_head_chain():
         revisions[revision] = down.group(1) if down else None
     assert revisions["0058_user_mcp_registry"] == "0057_user_secrets"
     assert revisions["0059_mcp_vendor_catalogue"] == "0058_user_mcp_registry"
+    assert revisions["0060_mcp_web_search_flag"] == "0059_mcp_vendor_catalogue"
     heads = set(revisions) - set(revisions.values())
-    assert heads == {"0059_mcp_vendor_catalogue"}
+    assert heads == {"0060_mcp_web_search_flag"}
 
 
-def test_0058_drops_arxiv_and_seeds_tavily():
+def test_0058_drops_tavily_and_arxiv_and_seeds_no_builtin():
     text = (VERSIONS / "0058_user_mcp_registry.py").read_text(encoding="utf-8")
-    assert "DELETE FROM user_mcp_servers WHERE server_id = 'arxiv'" in text
-    assert "DELETE FROM user_agent_tool_prefs WHERE substr(tool_key, 1, 6) = 'arxiv/'" in text
-    assert '"id": "tavily"' in text and '"kind": "builtin"' in text
+    assert '_DROPPED_SERVERS = ("tavily", "arxiv")' in text
+    assert '"DELETE FROM user_mcp_servers WHERE server_id = :server_id"' in text
+    assert '"DELETE FROM user_agent_tool_prefs WHERE substr(tool_key, 1, :length) = :prefix"' in text
+    assert "kind IN ('vendor_remote')" in text
+    assert "INSERT INTO mcp_catalogue_entries" not in text and "'builtin'" not in text
 
 
 def test_0059_seeds_the_reviewed_vendor_urls():
@@ -449,6 +462,78 @@ def test_0059_seeds_the_reviewed_vendor_urls():
     for url in ("https://api.githubcopilot.com/mcp/", "https://mcp.notion.com/mcp", "https://mcp.linear.app/mcp",
                 "https://mcp.atlassian.com/v2/mcp", "https://mcp.sentry.dev/mcp", "https://mcp.stripe.com"):
         assert f'"url": "{url}"' in text
+
+
+def test_0060_adds_the_flag_and_marks_only_tavily():
+    text = (VERSIONS / "0060_mcp_web_search_flag.py").read_text(encoding="utf-8")
+    column = 'sa.Column("web_search", sa.Boolean(), nullable=False, server_default=sa.text("false"))'
+    for table in ("mcp_catalogue_entries", "user_mcp_servers"):
+        assert re.search(rf'"{table}",\s*{re.escape(column)}', text), table
+    updates = re.findall(r"UPDATE mcp_catalogue_entries SET web_search = true WHERE [^\"]+", text)
+    assert updates == ["UPDATE mcp_catalogue_entries SET web_search = true WHERE id = 'tavily'"]
+    assert 'op.drop_column("user_mcp_servers", "web_search")' in text
+    assert 'op.drop_column("mcp_catalogue_entries", "web_search")' in text
+
+
+# ---------------------------------------------------------------------------
+# Web search
+# ---------------------------------------------------------------------------
+async def test_a_remote_server_is_web_search_only_when_the_user_says_so(
+    client, mcp_session, catalogue, server, mcp_net, seeded_user, session_factory,
+):
+    FakeMcpServer("plain.example.com", tools=[tool("a")]).attach(mcp_net)
+    search = await client.post(_base(seeded_user.id), json={
+        "name": "Search", "url": "https://tools.example.com/mcp", "web_search": True})
+    plain = await client.post(_base(seeded_user.id), json={"name": "Plain", "url": "https://plain.example.com/mcp"})
+    assert (search.status_code, search.json()["web_search"]) == (201, True)
+    assert (plain.status_code, plain.json()["web_search"]) == (201, False)
+    stored = {row.server_id: row.web_search for row in await _rows(session_factory, seeded_user.id)}
+    assert stored == {"r-search": True, "r-plain": False}
+    # PATCH flips it both ways without the fresh-sign-in window.
+    on = await client.patch(f"{_base(seeded_user.id)}/r-plain", json={"web_search": True})
+    off = await client.patch(f"{_base(seeded_user.id)}/r-search", json={"web_search": False})
+    assert (on.status_code, on.json()["web_search"]) == (200, True)
+    assert (off.status_code, off.json()["web_search"]) == (200, False)
+    listing = (await client.get(_base(seeded_user.id))).json()
+    assert {s["id"]: s["web_search"] for s in listing["servers"]} == {"r-search": False, "r-plain": True}
+
+
+@pytest.mark.parametrize("value", ["true", "yes", 1, 0, None, {"on": True}])
+async def test_web_search_must_be_a_real_bool(client, mcp_session, catalogue, server, seeded_user, value):
+    added = await client.post(_base(seeded_user.id), json={
+        "name": "Search", "url": "https://tools.example.com/mcp", "web_search": value})
+    assert added.status_code == 422
+    await client.post(_base(seeded_user.id), json={"name": "Open", "url": "https://tools.example.com/mcp"})
+    if value is None:
+        # On PATCH, null means "unchanged" like every other field.
+        patched = await client.patch(f"{_base(seeded_user.id)}/r-open", json={"web_search": value})
+        assert (patched.status_code, patched.json()["web_search"]) == (200, False)
+        return
+    patched = await client.patch(f"{_base(seeded_user.id)}/r-open", json={"web_search": value})
+    assert patched.status_code == 422
+
+
+async def test_a_catalogue_servers_flag_is_its_entrys_and_fixed(
+    client, mcp_session, catalogue, mcp_net, seeded_user, session_factory,
+):
+    # A vendor web search entry, as a migration would seed it.
+    async with session_factory() as db:
+        db.add(McpCatalogueEntryTable(id="searchco", kind="vendor_remote", display_name="SearchCo",
+                                      url="https://mcp.searchco.example/mcp", auth_type="none", web_search=True))
+        await db.commit()
+    listing = (await client.get(_base(seeded_user.id))).json()
+    assert {e["id"]: e["web_search"] for e in listing["catalogue"]} == {
+        "searchco": True, "github": False, "notion": False}
+    # A catalogue add cannot claim the flag.
+    claimed = await client.post(_base(seeded_user.id), json={"catalogue_id": "notion", "web_search": True})
+    assert claimed.status_code == 422
+    searchco = await client.post(_base(seeded_user.id), json={"catalogue_id": "searchco"})
+    notion = await client.post(_base(seeded_user.id), json={"catalogue_id": "notion"})
+    assert searchco.json()["web_search"] is True and notion.json()["web_search"] is False
+    for server_id in ("notion", "searchco"):
+        refused = await client.patch(f"{_base(seeded_user.id)}/{server_id}", json={"web_search": True})
+        assert refused.status_code == 422 and refused.json()["detail"]["code"] == "invalid_request"
+    assert all(row.web_search is False for row in await _rows(session_factory, seeded_user.id))
 
 
 async def test_secret_purposes_follow_the_variable_names():
@@ -492,4 +577,5 @@ async def test_the_export_lists_servers_and_tool_names_without_secrets(
     assert (exported["server_id"], exported["kind"], exported["url"], exported["auth_type"]) == (
         "r-open", "remote", "https://tools.example.com/mcp", "token")
     assert exported["tools"] == ["search", "write_note"] and "tools_snapshot" not in exported
+    assert exported["web_search"] is False
     assert TOKEN not in str(exported)

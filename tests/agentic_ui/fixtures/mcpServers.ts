@@ -29,6 +29,7 @@ export const server = (over: Partial<McpServer> & { id: string }): McpServer => 
   authHeader: null,
   enabled: true,
   trusted: false,
+  webSearch: false,
   health: "ok",
   lastCheckedAt: null,
   lastErrorCode: null,
@@ -39,14 +40,16 @@ export const server = (over: Partial<McpServer> & { id: string }): McpServer => 
   ...over,
 });
 
+/** A web search server the user added as a custom server, with their own key. */
 export const tavily = (over: Partial<McpServer> = {}): McpServer =>
   server({
-    id: "tavily",
-    kind: "builtin",
-    catalogueId: "tavily",
+    id: "r-tavily",
     name: "Tavily",
-    url: null,
+    url: "https://mcp.tavily.com/mcp",
+    authType: "token",
+    secret: { state: "saved", hint: null, createdAt: null, lastUsedAt: null, usesToday: null },
     trusted: true,
+    webSearch: true,
     tools: [
       tool("search", { description: "Search the web. Returns ten results." }),
       tool("extract", { description: "Read a page." }),
@@ -87,6 +90,7 @@ export const catalogueEntry = (over: Partial<McpCatalogueEntry> & { id: string }
   url: `https://mcp.${over.id}.com/mcp`,
   authType: "oauth",
   toolsHint: [],
+  webSearch: false,
   added: false,
   ...over,
 });
@@ -94,7 +98,6 @@ export const catalogueEntry = (over: Partial<McpCatalogueEntry> & { id: string }
 export const mcpList = (over: Partial<McpServersResponse> = {}): McpServersResponse => ({
   servers: [tavily(), myTools(), notion()],
   catalogue: [
-    catalogueEntry({ id: "tavily", kind: "builtin", name: "Tavily", authType: "none", added: true }),
     catalogueEntry({ id: "notion", name: "Notion", added: true }),
     catalogueEntry({ id: "github", name: "GitHub", description: "Repos, issues and pull requests" }),
     catalogueEntry({ id: "linear", name: "Linear", authType: "token", description: "Issues and projects" }),

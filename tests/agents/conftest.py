@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import importlib
 import os
 import sys
@@ -8,6 +9,8 @@ from pathlib import Path
 from datetime import UTC, datetime, timezone
 from types import SimpleNamespace
 
+import fakeredis
+import fakeredis.aioredis
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
@@ -182,9 +185,6 @@ def _restore_settings(captured: list[tuple[object, dict, set]]) -> None:
 _DICT_CACHES = (
     ("utils.agents", "_USER_AGENT_CACHE"),
     ("harness.conversation_files.inputs", "_cache"),
-    ("utils.mcp_tools", "_MCP_TOOL_MANIFEST_CACHE"),
-    ("utils.mcp_tools", "_FETCH_FAILED_UNTIL"),
-    ("utils.mcp_tools", "_MCP_TOOL_DEFINITIONS"),
 )
 
 
@@ -291,6 +291,37 @@ def _memory_pool(agents_service):
         yield
     finally:
         pool_mod.set_memory_pool(None)
+
+
+#: The modules that open the service's shared Redis client — each binds
+#: ``create_redis_client`` by name, and the last two cache it in ``_REDIS``.
+_REDIS_CLIENT_MODULES = (
+    "harness.async_tasks.events",
+    "harness.middlewares.steering",
+    "harness.tools.approval_policy",
+)
+
+
+@pytest.fixture(autouse=True)
+def _offline_redis(agents_service, monkeypatch):
+    """Back every process-wide Redis client with a fresh, per-test fakeredis.
+
+    Every agent step reads Redis twice — the steering doorbell and the live
+    approval mode — through process-wide clients aimed at ``REDIS_URL``
+    (``redis://redis:6379``). Off the compose network that host does not
+    resolve, and each failed lookup costs ~3s before the middleware fails open,
+    so the end-to-end async-task tests spent 10-36s each in DNS and the suite
+    crawled for minutes. A fakeredis keeps the same fail-open outcome (no
+    doorbell, no live mode), never touches the network, and starts empty for
+    every test. Tests that drive Redis behaviour pass their own client.
+    """
+    fake = fakeredis.aioredis.FakeRedis(server=fakeredis.FakeServer(), decode_responses=True)
+    for name in _REDIS_CLIENT_MODULES:
+        module = importlib.import_module(name)
+        monkeypatch.setattr(module, "create_redis_client", lambda: fake)
+        if hasattr(module, "_REDIS"):
+            monkeypatch.setattr(module, "_REDIS", None)
+    return fake
 
 
 @pytest.fixture
@@ -746,7 +777,6 @@ class MemoryFileStore:
             del self.blobs[key]
 
     def _put(self, user_id, conversation_id, path, data, agent_slug, created=None):
-        import hashlib
         sha256 = hashlib.sha256(data).hexdigest()
         self.blobs[(user_id, sha256)] = bytes(data)
         self.rows[(conversation_id, path)] = (

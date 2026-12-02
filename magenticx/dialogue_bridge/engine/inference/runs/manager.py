@@ -109,8 +109,8 @@ async def _mcp_access_field(run_id: str, run_meta: dict[str, Any]) -> dict[str, 
 
     Built from the run owner's registry and secrets for this request only. With
     no bundle (MCP off here, or the registry unreadable) the key is left out and
-    the agents load their built-in servers only; a server whose secret cannot
-    be opened is left out of the bundle, never the run.
+    the run opens no MCP server; a server whose secret cannot be opened is
+    left out of the bundle, never the run.
     """
     user_id = run_meta.get("userId")
     if not user_id:
@@ -119,7 +119,7 @@ async def _mcp_access_field(run_id: str, run_meta: dict[str, Any]) -> dict[str, 
         async with SessionLocal() as db:
             bundle = await build_bundle(db, str(user_id), run_id=run_id)
     except SQLAlchemyError:
-        logger.warning("mcp_access_unavailable", "Could not build the run's MCP access; built-in servers only",
+        logger.warning("mcp_access_unavailable", "Could not build the run's MCP access; the run opens no MCP server",
                        run_id=run_id)
         return {}
     return {"mcp_access": bundle.wire()} if bundle is not None else {}

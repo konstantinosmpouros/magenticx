@@ -30,6 +30,10 @@ const NAME_MAX = 80;
  *
  * A test answer of `oauth_required` turns Save into Connect: the server signs
  * users in with OAuth, so the dialog adds it and starts the connection.
+ *
+ * "Searches the web" (`webSearch`) is a custom server's own setting: only a
+ * web search server's results get source citations in answers. A catalogue
+ * server's flag is its entry's, so it is never sent for one.
  */
 export function useMcpServerForm({
   userId,
@@ -60,6 +64,7 @@ export function useMcpServerForm({
     editing && server?.authType === "header" && server.secret?.state === "saved" ? "keep" : "replace",
   );
   const [advancedOpen, setAdvancedOpen] = useState(server?.authType === "header");
+  const [webSearch, setWebSearch] = useState(server?.webSearch ?? false);
   const [test, setTest] = useState<McpFormTest>({ status: "idle" });
   const [saving, setSaving] = useState(false);
   const stepUp = useStepUp();
@@ -188,6 +193,8 @@ export function useMcpServerForm({
         url: trimmedUrl,
         ...(tokenValue ? { authorizationToken: tokenValue } : {}),
         ...(header ? { customHeader: header } : {}),
+        // Off is the bridge's default: only a "yes" travels.
+        ...(webSearch ? { webSearch: true } : {}),
       };
       const carriesSecret = Boolean(tokenValue || header);
       if (connectMode && !carriesSecret) {
@@ -214,6 +221,7 @@ export function useMcpServerForm({
     const patch: McpUpdateServerBody = {};
     if (trimmedName !== server.name) patch.name = trimmedName;
     if (server.kind === "remote" && trimmedUrl !== (server.url ?? "")) patch.url = trimmedUrl;
+    if (server.kind === "remote" && webSearch !== server.webSearch) patch.webSearch = webSearch;
     if (tokenValue) patch.authorizationToken = tokenValue;
     else if (tokenAction === "clear") patch.authorizationToken = null;
     if (header) patch.customHeader = header;
@@ -247,6 +255,7 @@ export function useMcpServerForm({
     headerName,
     headerValue,
     headerAction,
+    webSearch,
     connectMode,
     secretsWindow,
     stepUp,
@@ -277,6 +286,8 @@ export function useMcpServerForm({
     },
     advancedOpen,
     setAdvancedOpen,
+    webSearch,
+    setWebSearch,
     errors: { name: nameError, header: headerError },
     urlHint,
     test,

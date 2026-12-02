@@ -8,18 +8,19 @@ credentials, so it is built in memory for one request body and nothing else:
 never in the run config (``configurable`` / ``context`` are checkpointed),
 Redis, the event log, a trial draft, a task row, a log line or a trace.
 
-Which servers (contract §2):
+Which servers (contract §2): only the remote servers the user added to their
+registry — a catalogue (vendor) pick or a custom server; the platform runs
+none of its own. Every enabled one that is runnable
+(``mcp_registry.runnable``: tested, not refused, no unreviewed tool change)
+joins, with its URL, transport, tool prefix, ``trusted``, ``web_search`` and
+the approved ``tools_hash``, and its headers: ``Authorization: Bearer`` for a
+token or an OAuth access token (refreshed first when it is about to expire),
+the custom header for a header key.
 
-* the built-in ``tavily`` by id only (the agents fill its URL and key from
-  their own settings) — unless the user switched it off; a user who never
-  added it still gets it, so an agent that declares Tavily tools keeps them
-  (plan 39 Q6), while ``tool_config`` keeps its undeclared tools out;
-* every enabled catalogue (vendor) or remote server that is runnable
-  (``mcp_registry.runnable``: tested, not refused, no unreviewed tool
-  change), with its URL, transport, tool prefix, ``trusted`` and the approved
-  ``tools_hash``, and its headers: ``Authorization: Bearer`` for a token or an
-  OAuth access token (refreshed first when it is about to expire), the custom
-  header for a header key.
+``web_search`` marks a server that searches the web: the agents read only
+such servers' tool results for citable sources (``[src:ID]``). A catalogue
+server's flag is its entry's (set by migrations); a remote server's is the
+user's choice on its row.
 
 A secret that cannot be opened (KMS down, rate-limited, missing) drops **that
 server** from the bundle, with a log line — never the run.
@@ -40,9 +41,6 @@ from engine.agents import mcp_registry as registry
 
 logger = get_logger(__name__)
 
-#: The only built-in server today.
-BUILTIN_TAVILY = "tavily"
-
 
 @dataclass
 class ServerAccess:
@@ -50,24 +48,24 @@ class ServerAccess:
 
     id: str
     kind: str
-    url: str | None = None
-    transport: str | None = None
-    prefix: str | None = None
+    url: str
+    transport: str
+    prefix: str
     headers: dict[str, str] = field(default_factory=dict, repr=False)
     trusted: bool = False
     tools_hash: str | None = None
+    web_search: bool = False
 
     def __repr__(self) -> str:
         return f"ServerAccess(id={self.id!r}, kind={self.kind!r}, headers=<{len(self.headers)} hidden>)"
 
     def wire(self) -> dict[str, Any]:
-        """The agents' ``McpServerAccess`` shape (a built-in carries its id and kind only)."""
-        if self.kind == "builtin":
-            return {"id": self.id, "kind": "builtin"}
+        """The agents' ``McpServerAccess`` shape."""
         return {
             "id": self.id, "kind": self.kind, "url": self.url,
-            "transport": self.transport or "streamable_http", "prefix": self.prefix,
+            "transport": self.transport, "prefix": self.prefix,
             "headers": dict(self.headers), "trusted": self.trusted, "tools_hash": self.tools_hash,
+            "web_search": self.web_search,
         }
 
 
@@ -119,31 +117,32 @@ async def server_headers(
     return headers
 
 
-def _wants_tavily(rows: list[UserMcpServerTable], entries: dict[str, McpCatalogueEntryTable]) -> bool:
-    """Tavily joins unless the user turned it off (a row that is disabled)."""
-    if BUILTIN_TAVILY not in entries:
-        return False
-    row = next((r for r in rows if r.server_id == BUILTIN_TAVILY), None)
-    return row is None or bool(row.enabled)
+def web_search_of(row: UserMcpServerTable, entry: McpCatalogueEntryTable | None) -> bool:
+    """Whether a server searches the web: a catalogue entry's own flag, else the user's choice on a remote row.
+
+    A catalogue row's own column is ignored, so a user can never mark a vendor
+    server (GitHub, Notion, …) as a source of citations.
+    """
+    if row.kind == registry.KIND_CATALOGUE:
+        return bool(entry is not None and entry.web_search)
+    return bool(row.web_search)
 
 
 async def build_bundle(db: AsyncSession, user_id: str, *, run_id: str | None = None) -> AccessBundle | None:
     """The run owner's MCP access bundle (see the module doc).
 
     ``None`` when MCP is off on this bridge (no egress proxy): the run then
-    carries no bundle and the agents load their built-in servers only, as
-    before. A refreshed OAuth token is saved, so the session is committed here.
+    carries no bundle and opens no MCP server. A refreshed OAuth token is
+    saved, so the session is committed here.
     """
     if not settings.mcp.enabled:
         return None
     bundle = AccessBundle()
     entries = await registry.catalogue(db)
     rows = await registry.user_rows(db, user_id)
-    if _wants_tavily(rows, entries):
-        bundle.servers.append(ServerAccess(id=BUILTIN_TAVILY, kind="builtin"))
     for row in rows:
         entry = entries.get(row.catalogue_id or "") if row.kind == registry.KIND_CATALOGUE else None
-        if registry.is_builtin(row, entry) or not registry.runnable(row):
+        if not registry.runnable(row):
             continue
         url = registry.server_url(row, entry)
         if not url:
@@ -169,6 +168,7 @@ async def build_bundle(db: AsyncSession, user_id: str, *, run_id: str | None = N
             headers=headers,
             trusted=bool(row.trusted),
             tools_hash=row.tools_hash,
+            web_search=web_search_of(row, entry),
         ))
     # A refresh at run start saved new tokens (or marked a server to reconnect).
     await db.commit()
@@ -176,13 +176,9 @@ async def build_bundle(db: AsyncSession, user_id: str, *, run_id: str | None = N
 
 
 async def user_server_tool_keys(db: AsyncSession, user_id: str) -> dict[str, list[str]]:
-    """``server_id → tool keys`` of the user's non-builtin servers' approved tools."""
-    entries = await registry.catalogue(db)
+    """``server_id → tool keys`` of the user's servers' approved tools."""
     out: dict[str, list[str]] = {}
     for row in await registry.user_rows(db, user_id):
-        entry = entries.get(row.catalogue_id or "") if row.kind == registry.KIND_CATALOGUE else None
-        if registry.is_builtin(row, entry):
-            continue
         out[row.server_id] = [f"{row.server_id}/{tool['name']}" for tool in registry.approved_tools(row)]
     return out
 
@@ -202,7 +198,6 @@ def default_ask_first(tool_config: dict[str, Any], user_tool_keys: dict[str, lis
 
 
 __all__ = [
-    "BUILTIN_TAVILY",
     "AccessBundle",
     "CredentialsMissing",
     "ServerAccess",
@@ -210,4 +205,5 @@ __all__ = [
     "default_ask_first",
     "server_headers",
     "user_server_tool_keys",
+    "web_search_of",
 ]

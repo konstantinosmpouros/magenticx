@@ -1,7 +1,7 @@
 """The JSON view: the universal ``mcp.json`` of a user's servers (plan 46 §4.5, §11 "JSON view").
 
-Pinned here: the render holds no value and only universal fields (built-in
-servers left out); render → apply unchanged changes nothing; Claude Code,
+Pinned here: the render holds no value and only universal fields; render →
+apply unchanged changes nothing; Claude Code,
 Cursor, VS Code and Windsurf snippets are accepted and written back in the
 universal form; an unsaved ``${VAR}`` is asked for (and, left empty, the
 server is added as Key needed); a ``command`` entry is refused with its line;
@@ -59,11 +59,10 @@ async def _apply(client, user_id, document, variables=None):
     return await client.put(f"{_base(user_id)}/config", json={"json": text, "variables": variables or {}})
 
 
-async def test_render_holds_no_value_only_universal_fields_and_no_builtin(
+async def test_render_holds_no_value_only_universal_fields(
     client, mcp_session, catalogue, servers, seeded_user, session_factory,
 ):
     await mcp_session.window()
-    await client.put(f"{_base(seeded_user.id)}/tavily")
     await client.post(_base(seeded_user.id), json={
         "name": "my-tools", "url": "https://tools.example.com/mcp",
         "custom_header": {"name": "X-Api-Key", "value": "k-123"}})
@@ -212,10 +211,7 @@ async def test_removal_purges_secrets_and_a_rename_keeps_the_server(
     assert list(json.loads(applied.json()["json"])["mcpServers"]) == ["Renamed"]
 
 
-async def test_the_server_cap_and_the_builtin_name(client, mcp_session, catalogue, servers, seeded_user, monkeypatch):
+async def test_the_server_cap(client, mcp_session, catalogue, servers, seeded_user, monkeypatch):
     monkeypatch.setattr("core.settings.settings.mcp.max_servers_per_user", 1)
     two = {"mcpServers": {"a": {"url": "https://open.example.com/mcp"}, "b": {"url": "https://tools.example.com/mcp"}}}
     assert "up to 1" in (await _preview(client, seeded_user.id, two))["errors"][0]["message"]
-    builtin = {"mcpServers": {"tavily": {"url": "https://open.example.com/mcp"}}}
-    monkeypatch.setattr("core.settings.settings.mcp.max_servers_per_user", 20)
-    assert "built into the app" in (await _preview(client, seeded_user.id, builtin))["errors"][0]["message"]

@@ -24,10 +24,6 @@ from schema.catalog import (
     AgentManifest,
     AgentModelOption,
     BuiltinToolInfo,
-    McpServer,
-    McpServersResponse,
-    McpServerTool,
-    ToolManifest,
 )
 from schema.commands import CommandListResponse, CommandOut
 from schema.conversation_files import (
@@ -155,9 +151,6 @@ __all__ = [
     "CredentialsResponse",
     "McpAccessBundle",
     "McpServerAccess",
-    "McpServer",
-    "McpServersResponse",
-    "McpServerTool",
     "CustomAgentImport",
     "CustomAgentImportResult",
     "AgentManifest",
@@ -220,7 +213,6 @@ __all__ = [
     "SkillManifestEntry",
     "SuggestionsRequest",
     "TitleRequest",
-    "ToolManifest",
     "TranscriptionResponse",
     "UndoCompactionRequest",
     "UndoCompactionResponse",

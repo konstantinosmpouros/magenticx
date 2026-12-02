@@ -22,6 +22,7 @@ import { McpHealthChip } from "./McpHealthChip";
 import { McpServerTile } from "./McpServerTile";
 import { McpToolChangeBanner } from "./McpToolChangeBanner";
 import { McpToolList } from "./McpToolList";
+import { McpWebSearchChip } from "./McpWebSearchChip";
 
 const MENU_ITEM = "min-h-9 gap-2.5 [@media(pointer:coarse)]:min-h-11";
 
@@ -93,9 +94,10 @@ export function McpServerRow({
         <span className="flex min-w-0 items-center gap-2">
           <span className="truncate text-sm font-semibold text-foreground">{server.name}</span>
           <McpHealthChip server={server} />
+          {server.webSearch ? <McpWebSearchChip iconOnlyOnPhone /> : null}
         </span>
         <span id={metaId} className="mt-1 block truncate text-xs tabular-nums text-muted-foreground">
-          {[server.kind === "builtin" ? "Built in" : host, toolSummary(server.tools)].filter(Boolean).join(" · ")}
+          {[host, toolSummary(server.tools)].filter(Boolean).join(" · ")}
         </span>
       </span>
     </>

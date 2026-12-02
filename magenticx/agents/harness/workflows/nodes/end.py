@@ -20,7 +20,6 @@ from harness.workflows.nodes.base import (
     NodeConfig,
     NodeContext,
     NodeResult,
-    ValidationContext,
     WorkflowNode,
 )
 from harness.workflows.spec import END_KIND, NAME_PATTERN
@@ -58,7 +57,7 @@ class EndNode(WorkflowNode):
     #: Variable names, not templates.
     literal_fields = frozenset({"keep"})
 
-    def validate_semantics(self, ctx: ValidationContext) -> list[tuple[str, str]]:
+    def validate_semantics(self) -> list[tuple[str, str]]:
         """``keep`` names each variable once, and only names some ``set`` step writes."""
         issues: list[tuple[str, str]] = []
         variables = set(self.spec.variables())

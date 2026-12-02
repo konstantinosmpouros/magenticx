@@ -268,7 +268,7 @@ async def task_mcp_tools(task: Mapping[str, Any]) -> AsyncIterator[McpRunTools]:
     fetched from the bridge (``POST /v1/internal/credentials`` with the task
     id; refused unless the task is live and the user's) and held in memory for
     the run — never on the task row, in its context or in Redis. No bundle (the
-    bridge refused, or is unreachable) means the built-in servers only.
+    bridge refused, or is unreachable) means no MCP tools.
     """
     bundle = await fetch_background_mcp_access(user_id=str(task["user_id"]), task_id=str(task["task_id"]))
     async with open_mcp_sessions(bundle) as tools:

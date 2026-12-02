@@ -9,11 +9,13 @@ from the manifest, and the unreachable/HTTP/invalid-payload error branches.
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from types import SimpleNamespace
 
 import httpx
 import pytest
 import pytest_asyncio
+from fastapi import HTTPException
 from sqlalchemy import select
 
 import engine.agents.catalog as agents_util
@@ -21,7 +23,6 @@ import engine.agents.tools as agent_tools_mod
 from core.database import AgentTable
 from engine.agents.service_urls import build_agent_resume_url, build_agent_stream_url
 from engine.agents.catalog import (
-    fetch_tools_from_agents_service,
     get_agent_by_id,
     get_cached_agents,
     prime_agent_cache,
@@ -48,11 +49,6 @@ def test_prime_and_get_cached_agents_keeps_only_active():
     assert [a.id for a in cached] == ["a1"]
 
 
-def test_get_cached_agents_empty_when_not_primed():
-    prime_agent_cache([])
-    assert get_cached_agents() == []
-
-
 def test_get_cached_agents_returns_copy_not_internal_dict():
     prime_agent_cache([SimpleNamespace(id="a1", slug="x", is_active=True)])
     first = get_cached_agents()
@@ -65,36 +61,31 @@ def test_get_cached_agents_returns_copy_not_internal_dict():
 # URL builders
 # ---------------------------------------------------------------------------
 
-def test_build_stream_url_uses_slug():
-    agent = SimpleNamespace(id="a1", slug="researcher")
-    url = build_agent_stream_url(agent)
-    assert url.endswith("/agents/researcher/stream")
-
-
-def test_build_resume_url_uses_slug():
-    agent = SimpleNamespace(id="a1", slug="researcher")
-    url = build_agent_resume_url(agent)
-    assert url.endswith("/agents/researcher/resume")
-
-
-def test_build_stream_url_none_agent_raises_404():
-    with _expect_http(404):
-        build_agent_stream_url(None)
-
-
-def test_build_resume_url_none_agent_raises_404():
-    with _expect_http(404):
-        build_agent_resume_url(None)
-
-
-def test_build_stream_url_missing_slug_raises_500():
-    with _expect_http(500):
-        build_agent_stream_url(SimpleNamespace(id="a1", slug=None))
-
-
-def test_build_resume_url_missing_slug_raises_500():
-    with _expect_http(500):
-        build_agent_resume_url(SimpleNamespace(id="a1", slug=""))
+@pytest.mark.parametrize(
+    ("builder", "agent", "expected_suffix", "expected_status"),
+    [
+        (build_agent_stream_url, SimpleNamespace(id="a1", slug="researcher"), "/agents/researcher/stream", None),
+        (build_agent_resume_url, SimpleNamespace(id="a1", slug="researcher"), "/agents/researcher/resume", None),
+        (build_agent_stream_url, None, None, 404),
+        (build_agent_resume_url, None, None, 404),
+        (build_agent_stream_url, SimpleNamespace(id="a1", slug=None), None, 500),
+        (build_agent_resume_url, SimpleNamespace(id="a1", slug=""), None, 500),
+    ],
+    ids=[
+        "stream-uses-slug",
+        "resume-uses-slug",
+        "stream-none-agent-404",
+        "resume-none-agent-404",
+        "stream-missing-slug-500",
+        "resume-missing-slug-500",
+    ],
+)
+def test_build_agent_url(builder, agent, expected_suffix, expected_status):
+    if expected_status is None:
+        assert builder(agent).endswith(expected_suffix)
+    else:
+        with _expect_http(expected_status):
+            builder(agent)
 
 
 # ---------------------------------------------------------------------------
@@ -139,6 +130,11 @@ def _patch_client(monkeypatch, *, response=None, request_error=None):
         return _FakeAsyncClient(response=response, request_error=request_error)
 
     monkeypatch.setattr(agents_util.httpx, "AsyncClient", factory)
+
+
+def _http_status_error(url: str) -> httpx.HTTPStatusError:
+    request = httpx.Request("GET", url)
+    return httpx.HTTPStatusError("boom", request=request, response=httpx.Response(500, request=request))
 
 
 # ---------------------------------------------------------------------------
@@ -225,37 +221,27 @@ async def test_sync_empty_manifest_deactivates_everything(session_factory, monke
 # sync_agents_with_service — error branches
 # ---------------------------------------------------------------------------
 
-async def test_sync_unreachable_raises_503(session_factory, monkeypatch):
-    _patch_client(
-        monkeypatch,
-        request_error=httpx.ConnectError("connection refused", request=httpx.Request("GET", "http://agents.test/agents")),
-    )
+@pytest.mark.parametrize(
+    ("client_kwargs", "expected_status"),
+    [
+        (
+            lambda: {
+                "request_error": httpx.ConnectError(
+                    "connection refused", request=httpx.Request("GET", "http://agents.test/agents")
+                )
+            },
+            503,
+        ),
+        (lambda: {"response": _FakeResponse(http_error=_http_status_error("http://agents.test/agents"))}, 502),
+        (lambda: {"response": _FakeResponse(json_exc=ValueError("not json"))}, None),
+        (lambda: {"response": _FakeResponse(json_data={"agents": []})}, None),
+    ],
+    ids=["unreachable-503", "http-status-error-502", "invalid-json", "non-list-payload"],
+)
+async def test_sync_error_raises(session_factory, monkeypatch, client_kwargs, expected_status):
+    _patch_client(monkeypatch, **client_kwargs())
     async with session_factory() as session:
-        with _expect_http(503):
-            await sync_agents_with_service(session)
-
-
-async def test_sync_http_status_error_raises_502(session_factory, monkeypatch):
-    request = httpx.Request("GET", "http://agents.test/agents")
-    response = httpx.Response(500, request=request)
-    http_error = httpx.HTTPStatusError("boom", request=request, response=response)
-    _patch_client(monkeypatch, response=_FakeResponse(http_error=http_error))
-    async with session_factory() as session:
-        with _expect_http(502):
-            await sync_agents_with_service(session)
-
-
-async def test_sync_invalid_json_raises(session_factory, monkeypatch):
-    _patch_client(monkeypatch, response=_FakeResponse(json_exc=ValueError("not json")))
-    async with session_factory() as session:
-        with _expect_http():
-            await sync_agents_with_service(session)
-
-
-async def test_sync_non_list_payload_raises(session_factory, monkeypatch):
-    _patch_client(monkeypatch, response=_FakeResponse(json_data={"agents": []}))
-    async with session_factory() as session:
-        with _expect_http():
+        with _expect_http(expected_status):
             await sync_agents_with_service(session)
 
 
@@ -276,52 +262,8 @@ async def test_get_agent_by_id_unknown_returns_none():
 
 
 # ---------------------------------------------------------------------------
-# fetch_tools_from_agents_service
-# ---------------------------------------------------------------------------
-
-async def test_fetch_tools_returns_manifest_list(monkeypatch):
-    tools = [{"server_id": "rag", "tool_name": "sql_query", "description": "", "parameter_count": 1}]
-    _patch_client(monkeypatch, response=_FakeResponse(json_data=tools))
-    assert await fetch_tools_from_agents_service() == tools
-
-
-async def test_fetch_tools_unreachable_raises_503(monkeypatch):
-    _patch_client(
-        monkeypatch,
-        request_error=httpx.ConnectError("down", request=httpx.Request("GET", "http://agents.test/tools")),
-    )
-    with _expect_http(503):
-        await fetch_tools_from_agents_service()
-
-
-async def test_fetch_tools_http_error_raises_502(monkeypatch):
-    request = httpx.Request("GET", "http://agents.test/tools")
-    http_error = httpx.HTTPStatusError("boom", request=request, response=httpx.Response(500, request=request))
-    _patch_client(monkeypatch, response=_FakeResponse(http_error=http_error))
-    with _expect_http(502):
-        await fetch_tools_from_agents_service()
-
-
-async def test_fetch_tools_invalid_json_raises(monkeypatch):
-    _patch_client(monkeypatch, response=_FakeResponse(json_exc=ValueError("nope")))
-    with _expect_http():
-        await fetch_tools_from_agents_service()
-
-
-async def test_fetch_tools_non_list_payload_raises(monkeypatch):
-    _patch_client(monkeypatch, response=_FakeResponse(json_data={"tools": []}))
-    with _expect_http():
-        await fetch_tools_from_agents_service()
-
-
-# ---------------------------------------------------------------------------
 # helpers
 # ---------------------------------------------------------------------------
-
-from contextlib import contextmanager
-
-from fastapi import HTTPException
-
 
 @contextmanager
 def _expect_http(expected_status: int | None = None):

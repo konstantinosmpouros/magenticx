@@ -4,9 +4,10 @@ Pinned:
 
 * the model sees ``[src:ID]`` beside each page, the result carries the
   ``mx_sources`` stamp, and the run's conversation keeps the sources;
-* a tool without an extractor, an error result and a run without a
-  conversation are handled without surprises — and a store that fails or
-  hangs never fails the tool call;
+* only the run's web search tools (``is_web_search_tool``, injected by the
+  agent) cite: any other tool, whatever links it returns, is untouched;
+* an error result and a run without a conversation are handled without
+  surprises — and a store that fails or hangs never fails the tool call;
 * every stack the run builds (main agent, sub-agents, task nodes) gets the
   middleware once, bound to the run, directly outside ``ToolErrorMiddleware``;
 * the normalizer emits ``SOURCES`` right after the tool's result and usage, in
@@ -30,6 +31,11 @@ from langchain_core.tools import tool
 
 FIXTURES = Path(__file__).parent / "fixtures" / "sources"
 SEARCH = (FIXTURES / "tavily-search.txt").read_text(encoding="utf-8")
+
+
+def _middleware(mw, **kwargs):
+    """A ``SourcesMiddleware`` for a run whose one web search tool is Tavily's search."""
+    return mw.SourcesMiddleware(is_web_search_tool=lambda name: name == "tavily-search", **kwargs)
 
 
 class _Store:
@@ -68,7 +74,7 @@ def _run(middleware, result: Any, name: str = "tavily-search") -> Any:
 # ------------------------------------------------------------------ the middleware
 def test_the_model_sees_the_ids_and_the_result_is_stamped_and_kept(mw):
     store = _Store()
-    middleware = mw.SourcesMiddleware(user_id="u1", conversation_id="c1", store=store)
+    middleware = _middleware(mw, user_id="u1", conversation_id="c1", store=store)
 
     result = _run(middleware, ToolMessage(content=SEARCH, tool_call_id="c1", name="tavily-search"))
 
@@ -82,18 +88,41 @@ def test_the_model_sees_the_ids_and_the_result_is_stamped_and_kept(mw):
     assert [s.id for s in kept] == [s["id"] for s in stamp]
 
 
-def test_a_tool_without_an_extractor_is_untouched(mw):
+@pytest.mark.parametrize("name, content", [
+    ("read_file", "Title: X\nURL: https://a.example/\n"),
+    ("github__list_issues", json.dumps([{"title": "Bug", "html_url": "https://github.com/o/r/issues/1"}])),
+])
+def test_a_tool_that_is_not_a_web_search_tool_is_untouched(mw, name, content):
     store = _Store()
-    message = ToolMessage(content="Title: X\nURL: https://a.example/\n", tool_call_id="c1", name="read_file")
-    result = _run(mw.SourcesMiddleware(user_id="u1", conversation_id="c1", store=store), message, name="read_file")
-    assert result.content == "Title: X\nURL: https://a.example/\n"
+    message = ToolMessage(content=content, tool_call_id="c1", name=name)
+    result = _run(_middleware(mw, user_id="u1", conversation_id="c1", store=store), message, name=name)
+    assert result.content == content
     assert mw.SOURCES_KEY not in (result.response_metadata or {})
     assert store.kept == []
 
 
+def test_only_the_run_s_web_search_tools_cite(mw):
+    # Without the run's answer no tool cites, Tavily's search included (fail closed)...
+    store = _Store()
+    bare = _run(mw.SourcesMiddleware(user_id="u1", conversation_id="c1", store=store),
+                ToolMessage(content=SEARCH, tool_call_id="c1", name="tavily-search"))
+    assert bare.content == SEARCH and mw.SOURCES_KEY not in (bare.response_metadata or {})
+    assert store.kept == []
+    # ...and any tool the run flags does, whatever its server.
+    asked: list[str] = []
+
+    def is_web_search_tool(name: str) -> bool:
+        asked.append(name)
+        return name == "brave__web_search"
+
+    middleware = mw.SourcesMiddleware(store=_Store(), is_web_search_tool=is_web_search_tool)
+    flagged = _run(middleware, ToolMessage(content=SEARCH, tool_call_id="c1"), name="brave__web_search")
+    assert len(flagged.response_metadata[mw.SOURCES_KEY]) == 3 and asked == ["brave__web_search"]
+
+
 def test_an_error_result_and_a_command_are_left_alone(mw):
     store = _Store()
-    middleware = mw.SourcesMiddleware(user_id="u1", conversation_id="c1", store=store)
+    middleware = _middleware(mw, user_id="u1", conversation_id="c1", store=store)
     error = _run(middleware, ToolMessage(content=SEARCH, tool_call_id="c1", status="error"))
     assert error.content == SEARCH and mw.SOURCES_KEY not in (error.response_metadata or {})
 
@@ -105,14 +134,14 @@ def test_an_error_result_and_a_command_are_left_alone(mw):
 
 def test_a_bad_url_is_dropped_from_the_stamp(mw):
     content = "Title: Ok\nURL: https://ok.example/\nContent: a\n\nTitle: Bad\nURL: javascript:alert(1)\nContent: b\n"
-    result = _run(mw.SourcesMiddleware(store=_Store()), ToolMessage(content=content, tool_call_id="c1"))
+    result = _run(_middleware(mw, store=_Store()), ToolMessage(content=content, tool_call_id="c1"))
     assert [s["title"] for s in result.response_metadata[mw.SOURCES_KEY]] == ["Ok"]
     assert "] Title: Bad" not in result.content
 
 
 def test_a_run_without_a_conversation_marks_but_keeps_nothing(mw):
     store = _Store()
-    result = _run(mw.SourcesMiddleware(user_id="u1", store=store), ToolMessage(content=SEARCH, tool_call_id="c1"))
+    result = _run(_middleware(mw, user_id="u1", store=store), ToolMessage(content=SEARCH, tool_call_id="c1"))
     assert result.response_metadata[mw.SOURCES_KEY] and store.kept == []
 
 
@@ -121,21 +150,21 @@ def test_a_run_without_a_conversation_marks_but_keeps_nothing(mw):
     _Store(fail=RuntimeError("Agent memory pool is not initialized.")),
 ], ids=["database-down", "no-pool"])
 def test_a_store_failure_never_fails_the_call(mw, store):
-    result = _run(mw.SourcesMiddleware(user_id="u1", conversation_id="c1", store=store),
+    result = _run(_middleware(mw, user_id="u1", conversation_id="c1", store=store),
                   ToolMessage(content=SEARCH, tool_call_id="c1"))
     assert "[src:" in result.content and result.response_metadata[mw.SOURCES_KEY]
 
 
 def test_a_hanging_store_is_given_up(mw, monkeypatch):
     monkeypatch.setattr(mw, "STORE_TIMEOUT_SECONDS", 0.05)
-    result = _run(mw.SourcesMiddleware(user_id="u1", conversation_id="c1", store=_Store(hang=True)),
+    result = _run(_middleware(mw, user_id="u1", conversation_id="c1", store=_Store(hang=True)),
                   ToolMessage(content=SEARCH, tool_call_id="c1"))
     assert result.response_metadata[mw.SOURCES_KEY]
 
 
 def test_the_sync_path_marks_and_stamps(mw):
     store = _Store()
-    result = mw.SourcesMiddleware(user_id="u1", conversation_id="c1", store=store).wrap_tool_call(
+    result = _middleware(mw, user_id="u1", conversation_id="c1", store=store).wrap_tool_call(
         _request(), lambda request: ToolMessage(content=SEARCH, tool_call_id="c1"),
     )
     assert "[src:" in result.content and len(result.response_metadata[mw.SOURCES_KEY]) == 3
@@ -149,7 +178,7 @@ def test_an_exception_from_the_tool_propagates_untouched(mw):
         raise errors.GraphInterrupt(())
 
     with pytest.raises(errors.GraphInterrupt):
-        asyncio.run(mw.SourcesMiddleware(store=_Store()).awrap_tool_call(_request(), pausing))
+        asyncio.run(_middleware(mw, store=_Store()).awrap_tool_call(_request(), pausing))
 
 
 # ---------------------------------------------------------------------- wiring
@@ -157,6 +186,20 @@ def test_an_exception_from_the_tool_propagates_untouched(mw):
 def _tavily_search(query: str) -> str:
     """Search the web."""
     return ""
+
+
+# As `utils.mcp_sessions` tags them: Tavily's server is a web search server.
+_tavily_search.metadata = {"mcp_server_id": "tavily", "mcp_web_search": True}
+
+
+@tool("github__search_issues")
+def _github_search(query: str) -> str:
+    """Search a repository's issues."""
+    return ""
+
+
+# An MCP tool too, and it returns links, but its server is no web search server.
+_github_search.metadata = {"mcp_server_id": "github", "mcp_web_search": False}
 
 
 @tool("read_file")
@@ -185,7 +228,7 @@ def _build(deep, monkeypatch, tools: list[Any]) -> dict[str, Any]:
     captured: dict[str, Any] = {}
     monkeypatch.setattr(deep, "create_deep_agent", lambda **kwargs: captured.update(kwargs))
     agent = _agent(deep)
-    agent.tools = list(tools)
+    agent._apply_live_tools(tools)  # the attach path: records the run's web search tools
     monkeypatch.setattr(agent, "_build_composite_backend", lambda: None)
     monkeypatch.setattr(agent, "_builtin_tools", lambda: [])  # they need the databases
     agent.build_deep_agent(model="openai:gpt-5", middleware=[], interrupt_on={}, subagents=[])
@@ -213,17 +256,33 @@ def test_the_run_middleware_is_idempotent_and_used_for_task_nodes(deep, mw):
 
 
 def test_the_citing_section_follows_the_agent_s_tools(deep, monkeypatch):
-    with_search = _build(deep, monkeypatch, [_tavily_search, _read_file])
+    with_search = _build(deep, monkeypatch, [_tavily_search, _github_search])
     assert "## Cite What You Found" in with_search["system_prompt"]
-    without = _build(deep, monkeypatch, [_read_file])
+    without = _build(deep, monkeypatch, [_github_search])
     assert "## Cite What You Found" not in without["system_prompt"]
+
+
+def test_the_run_s_middleware_asks_the_agent_which_tools_are_web_search(deep, mw):
+    agent = _agent(deep)
+    agent._apply_live_tools([_tavily_search, _github_search])
+    assert agent.is_web_search_tool("tavily-search") and not agent.is_web_search_tool("github__search_issues")
+    [sources] = [m for m in agent._run_middleware([]) if isinstance(m, mw.SourcesMiddleware)]
+    result = _run(sources, ToolMessage(content=SEARCH, tool_call_id="c1"), name="github__search_issues")
+    assert result.content == SEARCH and mw.SOURCES_KEY not in (result.response_metadata or {})
+    sources._store = _Store()
+    result = _run(sources, ToolMessage(content=SEARCH, tool_call_id="c1"), name="tavily-search")
+    assert len(result.response_metadata[mw.SOURCES_KEY]) == 3
 
 
 def test_a_task_node_s_prompt_context_reads_its_own_tools(deep):
     agent = _agent(deep)
-    agent.tools = [_tavily_search]
+    agent._apply_live_tools([_tavily_search])
     assert agent.prompt_context().has_source_tools is True
     assert agent.prompt_context(tools=[_read_file]).has_source_tools is False
+    # A tool named like Tavily's search but not from a flagged server never cites.
+    bare = _agent(deep)
+    bare.tools = [_tavily_search]
+    assert bare.prompt_context().has_source_tools is False
 
 
 # ------------------------------------------------------------------- prompt text
@@ -273,7 +332,7 @@ def _call(call_id: str) -> dict:
 
 def _stamped_result(mw, call_id: str) -> dict:
     message = ToolMessage(content=SEARCH, tool_call_id=call_id, name="tavily-search")
-    asyncio.run(mw.SourcesMiddleware(store=_Store()).awrap_tool_call(_request(call_id=call_id),
+    asyncio.run(_middleware(mw, store=_Store()).awrap_tool_call(_request(call_id=call_id),
                                                                        _return(message)))
     metrics = importlib.import_module("harness.middlewares.tool_metrics")
     message.response_metadata[metrics.TOOL_METRICS_KEY] = {

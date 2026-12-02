@@ -8,8 +8,8 @@
 // in the body of the one request that sends them.
 import type { MCP_TEST_ERROR_CODES } from "../schemas";
 
-/** Where a server came from: built in (platform-paid), a catalogue vendor, or the user's own URL. */
-export type McpServerKind = "builtin" | "catalogue" | "remote";
+/** Where a server came from: a catalogue vendor, or the user's own URL. Every server is one the user added. */
+export type McpServerKind = "catalogue" | "remote";
 
 /** How a server signs in, as the bridge derived it from what the user gave. */
 export type McpAuthType = "none" | "token" | "header" | "oauth";
@@ -58,6 +58,11 @@ export type McpServer = {
   authHeader: string | null;
   enabled: boolean;
   trusted: boolean;
+  /**
+   * A web search server: only such servers' results get source citations.
+   * A catalogue server's comes from its entry (read-only); a custom server's is the user's.
+   */
+  webSearch: boolean;
   health: McpHealth;
   lastCheckedAt: string | null;
   lastErrorCode: string | null;
@@ -67,10 +72,10 @@ export type McpServer = {
   pendingToolChange: McpToolChange | null;
 };
 
-/** A server the catalogue offers: built in, or a vendor's official remote server. */
+/** A server the catalogue offers: a vendor's official remote server. */
 export type McpCatalogueEntry = {
   id: string;
-  kind: "builtin" | "vendor_remote";
+  kind: "vendor_remote";
   name: string;
   description: string;
   /** A same-origin logo path, or null (the MCP mark stands in). */
@@ -78,6 +83,8 @@ export type McpCatalogueEntry = {
   url: string | null;
   authType: "none" | "token" | "oauth";
   toolsHint: string[];
+  /** A web search server: its results get source citations (set by the platform). */
+  webSearch: boolean;
   /** The user already has it. */
   added: boolean;
 };
@@ -103,6 +110,8 @@ export type McpAddServerBody =
       url: string;
       authorizationToken?: string;
       customHeader?: McpCustomHeader;
+      /** "Searches the web": its results get source citations. */
+      webSearch?: boolean;
     };
 
 /** Change a server. A secret field left out is kept; `null` clears it. */
@@ -113,6 +122,8 @@ export type McpUpdateServerBody = {
   customHeader?: McpCustomHeader | null;
   enabled?: boolean;
   trusted?: boolean;
+  /** A custom server only: a catalogue server's flag is its entry's. */
+  webSearch?: boolean;
   acceptToolChange?: true;
 };
 

@@ -15,7 +15,8 @@ Two things about it are worth knowing before you add a test:
 costs ~1s — `main` pulls in langchain/langgraph/deepagents, and `utils.agents`
 runs the full agent discovery at import time (`AGENT_REGISTRY =
 _build_registry()`). Paying that per test made this suite take ~7 minutes to run
-a few hundred millisecond-long assertions; it now runs in ~6s.
+a few hundred millisecond-long assertions; the whole suite (~2,000 tests) now
+runs in about 35s.
 
 **Because the modules are shared, isolation is explicit.** The old per-test
 reload silently reset any global a test scribbled on. `agents_service` now does
@@ -25,11 +26,17 @@ that on purpose, around every test:
   `settings.filesystem.global_root = tmp_path` (as `skills_fs` does) cannot
   leak into the next test;
 - the service's process-global caches are cleared — the module-level ones listed
-  in `_DICT_CACHES` / `_SINGLETON_CACHES` in `conftest.py`, plus every
-  `functools.lru_cache` in the service, which are found automatically.
+  in `_DICT_CACHES` in `conftest.py`, plus every `functools.lru_cache` in the
+  service, which are found automatically;
+- the shared Redis client (steering doorbell, live approval mode, task streams)
+  is a fresh fakeredis (`_offline_redis`), so no test reaches `REDIS_URL`. The
+  real `redis:6379` does not resolve off the compose network, and each failed
+  lookup cost ~3s per agent step: the end-to-end async-task tests took 10-36s
+  each before this guard.
 
-So: **if you add a new module-level cache to the service, add it to one of those
-two tuples.** `lru_cache`-based ones need nothing. Prefer `monkeypatch` for
+So: **if you add a new module-level cache to the service, add it to
+`_DICT_CACHES`; if you add a module that opens the shared Redis client, add it
+to `_REDIS_CLIENT_MODULES`.** `lru_cache`-based ones need nothing. Prefer `monkeypatch` for
 patching anyway — it is undone for you and needs no registration.
 
 The suite is order-independent; it is checked under shuffled orderings. If you

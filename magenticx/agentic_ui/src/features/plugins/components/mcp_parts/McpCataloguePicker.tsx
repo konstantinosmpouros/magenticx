@@ -12,12 +12,15 @@ import {
 import type { McpCatalogueEntry } from "@/shared/lib/types";
 import { catalogueActionLabel, catalogueOrder } from "@/features/plugins/lib/mcpServers";
 import { McpServerTile } from "./McpServerTile";
+import { McpWebSearchChip } from "./McpWebSearchChip";
 
 /**
  * Step 1 of "+ New MCP server" (plan 46 §4.4.1): the catalogue as a
  * searchable list (shadcn Command: type to filter, arrows and Enter to pick)
  * and, below it, a custom server of your own. Each entry says in one line
  * what it is and what picking it does next — Add, Connect (OAuth) or Add key.
+ * A web search entry (Tavily) carries the "Web search" chip: its results are
+ * the ones answers cite.
  */
 export function McpCataloguePicker({
   catalogue,
@@ -74,7 +77,10 @@ export function McpCataloguePicker({
                 >
                   <McpServerTile logo={entry.logo} />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium text-foreground">{entry.name}</span>
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="truncate text-sm font-medium text-foreground">{entry.name}</span>
+                      {entry.webSearch ? <McpWebSearchChip /> : null}
+                    </span>
                     {entry.description ? (
                       <span className="block truncate text-xs text-muted-foreground">{entry.description}</span>
                     ) : null}

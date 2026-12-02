@@ -68,6 +68,7 @@ const toServer = (server: McpServerWire): McpServer => ({
   authHeader: server.auth_header,
   enabled: server.enabled,
   trusted: server.trusted,
+  webSearch: server.web_search,
   health: server.health,
   lastCheckedAt: server.last_checked_at,
   lastErrorCode: server.last_error_code,
@@ -105,6 +106,7 @@ const toCatalogueEntry = (entry: McpCatalogueEntryWire): McpCatalogueEntry => ({
   url: entry.url,
   authType: entry.auth_type,
   toolsHint: entry.tools_hint,
+  webSearch: entry.web_search,
   added: entry.added,
 });
 
@@ -116,6 +118,7 @@ const addBody = (body: McpAddServerBody): Record<string, unknown> => {
     url: body.url,
     ...(body.authorizationToken ? { authorization_token: body.authorizationToken } : {}),
     ...(body.customHeader ? { custom_header: body.customHeader } : {}),
+    ...(body.webSearch !== undefined ? { web_search: body.webSearch } : {}),
   };
 };
 
@@ -145,7 +148,7 @@ export async function addMcpServer(userId: string, body: McpAddServerBody): Prom
   return toServer(wire);
 }
 
-/** Change a server: name, URL, key (null clears it), on/off, Trusted, or accept a tool change. */
+/** Change a server: name, URL, key (null clears it), on/off, Trusted, web search, or accept a tool change. */
 export async function updateMcpServer(
   userId: string,
   serverId: string,
@@ -163,6 +166,7 @@ export async function updateMcpServer(
       ...(body.customHeader !== undefined ? { custom_header: body.customHeader } : {}),
       ...(body.enabled !== undefined ? { enabled: body.enabled } : {}),
       ...(body.trusted !== undefined ? { trusted: body.trusted } : {}),
+      ...(body.webSearch !== undefined ? { web_search: body.webSearch } : {}),
       ...(body.acceptToolChange ? { accept_tool_change: true } : {}),
     },
     schema: McpServerWireSchema,

@@ -1,7 +1,7 @@
 """``tool`` — call one native tool or one MCP tool with templated args.
 
 The tool is referenced, never defined here: ``{"source": "mcp", "name":
-"tavily-search"}`` resolves against the MCP tools the run's owner may use,
+"search_issues"}`` resolves against the MCP tools the run's owner may use,
 opened the same way a chat run opens them (``open_mcp_sessions``, one session
 per server, through the ``mcp_gateway`` egress proxy), with the owner's MCP
 access bundle fetched from the bridge for this workflow run (``POST
@@ -10,8 +10,10 @@ access bundle fetched from the bridge for this workflow run (``POST
 
 Only tools the owner can use without a conversation are reachable:
 
-* MCP — the built-in servers' tools (the catalogue a spec is checked
-  against) and the owner's own servers' tools, by their model-facing name;
+* MCP — the tools of the servers in the owner's own registry, by their
+  model-facing name. There is no MCP catalogue to check a spec against, so the
+  name is resolved when the step runs, and a missing one fails the step
+  (``tool_unavailable``);
 * native — :data:`WORKFLOW_NATIVE_TOOLS`. Native tools are built per run for a
   user, and most need a conversation (files, charts, artifacts, ``ask_user``)
   or are approval-gated writes (``forget``, ``create_skill``); a workflow has
@@ -39,7 +41,6 @@ from harness.workflows.nodes.base import (
     NodeConfig,
     NodeContext,
     NodeResult,
-    ValidationContext,
     WorkflowNode,
 )
 from utils.mcp_access import fetch_background_mcp_access
@@ -102,14 +103,13 @@ class ToolNode(WorkflowNode):
     description = "Calls one MCP tool or allowed native tool with the given arguments."
     Config = ToolConfig
 
-    def validate_semantics(self, ctx: ValidationContext) -> list[tuple[str, str]]:
+    def validate_semantics(self) -> list[tuple[str, str]]:
         ref = self.config.tool
-        if ref.source == "native":
-            if ref.name not in WORKFLOW_NATIVE_TOOLS:
-                allowed = ", ".join(sorted(WORKFLOW_NATIVE_TOOLS))
-                return [("tool.name", f"Native tool '{ref.name}' cannot be used in a workflow (allowed: {allowed}).")]
-        elif ctx.known_mcp_tools is not None and ref.name not in ctx.known_mcp_tools:
-            return [("tool.name", f"MCP tool '{ref.name}' is not in the MCP catalogue.")]
+        # An MCP tool is resolved when the step runs (``_call_mcp``): only the
+        # owner's servers, opened for the run, know which tools exist.
+        if ref.source == "native" and ref.name not in WORKFLOW_NATIVE_TOOLS:
+            allowed = ", ".join(sorted(WORKFLOW_NATIVE_TOOLS))
+            return [("tool.name", f"Native tool '{ref.name}' cannot be used in a workflow (allowed: {allowed}).")]
         return []
 
     async def run(self, state: Mapping[str, Any], ctx: NodeContext) -> NodeResult:

@@ -1,4 +1,4 @@
-"""Agent + MCP tool catalog DTOs."""
+"""Agent catalog DTOs: agents, the builder's model choices and built-in tools."""
 from typing import Literal, Optional
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
 from schema.agents.icons import coerce_agent_icon
@@ -82,9 +82,3 @@ class BuiltinToolInfo(BaseModel):
     gateable: bool = True
     mainOnly: bool = Field(False, validation_alias=AliasChoices("mainOnly", "main_only"))
 
-
-class ToolManifest(BaseModel):
-    server_id: str = Field("", validation_alias="server_id")
-    tool_name: str = Field(..., validation_alias="tool_name")
-    description: str = ""
-    parameter_count: int = Field(0, ge=0, validation_alias="parameter_count")

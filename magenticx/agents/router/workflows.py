@@ -95,13 +95,13 @@ async def workflow_catalog() -> WorkflowCatalog:
 @router.get("/workflows/tools", response_model=WorkflowTools)
 async def workflow_tools() -> WorkflowTools:
     """The tools a Tool step may call, each with its input JSON Schema."""
-    return WorkflowTools.model_validate(await tool_catalog())
+    return WorkflowTools.model_validate(tool_catalog())
 
 
 @router.post("/workflows/validate", response_model=WorkflowValidation)
 async def validate_workflow_spec(payload: WorkflowWrite) -> WorkflowValidation:
     """Dry run: every problem with a spec, nothing written."""
-    _, issues = await validate_workflow(payload.spec)
+    _, issues = validate_workflow(payload.spec)
     return WorkflowValidation(ok=not issues, errors=_issues(issues))
 
 

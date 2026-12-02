@@ -248,8 +248,8 @@ export function BuilderWorkspace({
 
   const approvalRows = React.useMemo(
     () =>
-      buildApprovalRows({ draft, builtins: catalogs.builtins, catalog: catalogs.tools, liveRows }),
-    [draft, catalogs.builtins, catalogs.tools, liveRows],
+      buildApprovalRows({ draft, builtins: catalogs.builtins, liveRows }),
+    [draft, catalogs.builtins, liveRows],
   );
 
   // ---- autosave and leaving ------------------------------------------------

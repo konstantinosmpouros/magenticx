@@ -18,7 +18,6 @@ const api = vi.hoisted(() => ({
   getBuiltinTools: vi.fn(async () => [
     { name: "write_file", description: "Create a file.", group: "Filesystem", hitlDefault: true, locked: false, gateable: true, mainOnly: false },
   ]),
-  getTools: vi.fn(async () => []),
   getAgentTools: vi.fn(async () => ({ agentSlug: "x", tools: [] })),
   validateMyAgent: vi.fn(async () => ({ valid: true, errors: [], issues: [] })),
   renderMyAgentYaml: vi.fn(async () => "name: X\n"),

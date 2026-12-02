@@ -21,8 +21,10 @@ untrusted user data, but the capability surface must stay platform-governed:
   and ``yaml.safe_load`` on the way in.
 * **Models come from an allowlist** (``settings.registry.allowed_agent_models``),
   not free text, so a user cannot select something nonexistent or costly.
-* **Tools are checked**: native tools against the in-code registry, MCP tools
-  against the gateway's live catalog.
+* **Tools are checked**: native tools against the in-code registry; an MCP
+  tool may not name a user's own server (``r-…``), and is otherwise checked
+  when the agent runs, against its owner's servers (there is no MCP catalogue
+  here to check it against).
 * **Approval gates are checked**: ``hitl`` may only name tools the agent has, may
   not gate a tool that is itself a pause (``ask_user``), and may not clear a
   locked gate (``execute``). Which of the rest ask is the user's choice — the
@@ -73,7 +75,6 @@ from harness.memory import get_memory_pool
 from harness.tools.builtins import BUILTIN_BY_NAME
 from harness.tools.registry import is_known_native_tool
 from schema.mcp_access import USER_SERVER_PREFIX
-from utils.mcp_builtins import BUILTIN_SERVERS
 from schema import (
     AgentFile,
     AgentIssue,
@@ -328,7 +329,6 @@ def _reference_issues(
     spec: AgentSpec,
     *,
     known_skills: frozenset[str],
-    known_mcp_tools: Optional[frozenset[str]],
     mcp_enabled: bool,
 ) -> List[AgentIssue]:
     issues: List[AgentIssue] = []
@@ -354,12 +354,10 @@ def _reference_issues(
 
     # MCP tools. A user's own server (``r-…``, plan 46) can never be declared:
     # a definition can be shared or imported, and must not point at someone's
-    # private server — its tools are switched on per agent instead. The
-    # built-in servers' live catalogue is the authority for their tools; down
-    # or off is a warning, not an error — the run filters to the live tools
-    # anyway, and an outage must not stop someone editing a prompt. Another
-    # catalogue server's tools are checked when the agent runs (the bridge
-    # owns that catalogue).
+    # private server — its tools are switched on per agent instead. A catalogue
+    # server's tools are not checked here: there is no MCP catalogue in this
+    # service (every server is one a user added in the bridge), so they are
+    # checked when the agent runs, against the tools its owner's servers serve.
     mcp_refs = [(i, ref) for i, ref in enumerate(spec.tools) if not ref.is_native]
     for index, ref in mcp_refs:
         if (ref.server_id or "").startswith(USER_SERVER_PREFIX):
@@ -373,23 +371,6 @@ def _reference_issues(
         issues.append(_issue(
             "tools", "MCP tools are turned off on this deployment, so these won't load.", "warning"
         ))
-    elif mcp_refs and known_mcp_tools is None:
-        issues.append(_issue(
-            "tools",
-            "Couldn't reach the MCP servers to check these tools; they're checked again when "
-            "the agent runs.",
-            "warning",
-        ))
-    elif mcp_refs:
-        for index, ref in mcp_refs:
-            if ref.server_id not in BUILTIN_SERVERS:
-                continue
-            if f"{ref.server_id}/{ref.tool_name}" not in known_mcp_tools:
-                issues.append(_issue(
-                    f"tools.{index}",
-                    f"{ref.server_id}/{ref.tool_name} isn't offered by that MCP server; remove it "
-                    "or pick another tool.",
-                ))
 
     for index, skill_name in enumerate(spec.skills):
         if skill_name not in known_skills:
@@ -459,7 +440,6 @@ def validate_definition(
     reserved_slugs: frozenset[str],
     known_skills: frozenset[str],
     existing_slug: Optional[str] = None,
-    known_mcp_tools: Optional[frozenset[str]] = None,
     mcp_enabled: bool = False,
 ) -> Tuple[Optional[AgentSpec], List[AgentIssue]]:
     """Validate a create/update payload. Returns ``(spec, issues)``.
@@ -470,8 +450,8 @@ def validate_definition(
 
     ``existing_slug`` is the slug being updated — supplied so a rename is
     detected and rejected (renaming is a delete-and-create, not an edit).
-    ``known_mcp_tools`` is the built-in MCP catalogue as ``server/tool`` keys, or
-    ``None`` when it could not be read.
+    ``mcp_enabled`` is whether this deployment has MCP at all (declared MCP
+    tools are a warning without it).
     """
     raw = payload_spec if isinstance(payload_spec, dict) else {}
     if not isinstance(payload_spec, dict):
@@ -497,9 +477,7 @@ def validate_definition(
         issues.append(_issue("slug", f"{spec.slug!r} is reserved by a built-in agent; choose another name."))
 
     # --- referential ------------------------------------------------------
-    issues.extend(_reference_issues(
-        spec, known_skills=known_skills, known_mcp_tools=known_mcp_tools, mcp_enabled=mcp_enabled
-    ))
+    issues.extend(_reference_issues(spec, known_skills=known_skills, mcp_enabled=mcp_enabled))
 
     # --- files ------------------------------------------------------------
     seen, file_issues = _file_issues(files)
@@ -558,7 +536,7 @@ def validate_write(
     existing_slug: Optional[str] = None,
 ) -> Tuple[Optional[AgentSpec], List[str]]:
     """:func:`validate_definition` with the blocking messages only, for callers
-    that predate issues. MCP tools are not checked against the gateway here."""
+    that predate issues."""
     spec, issues = validate_definition(
         user_id,
         payload_spec,
@@ -566,7 +544,6 @@ def validate_write(
         reserved_slugs=reserved_slugs,
         known_skills=known_skills,
         existing_slug=existing_slug,
-        known_mcp_tools=None,
         mcp_enabled=True,
     )
     return spec, errors_of(issues)

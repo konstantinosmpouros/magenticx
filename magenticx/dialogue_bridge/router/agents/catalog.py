@@ -3,11 +3,10 @@ from core.logging import get_logger, set_context
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import get_db
-from schema import AgentPublic, BuiltinToolInfo, ModelChoice, ToolManifest
+from schema import AgentPublic, BuiltinToolInfo, ModelChoice
 from engine.agents.catalog import (
     fetch_builtin_tools_from_agents_service,
     fetch_models_from_agents_service,
-    fetch_tools_from_agents_service,
     get_cached_agents,
     get_usable_agent,
     list_user_agents,
@@ -49,14 +48,6 @@ async def get_available_agents(user: AuthUser = Depends(require_current_user), d
     if owned:
         logger.info("user_agents_listed", "Included user-authored agents", count=len(owned))
     return [AgentPublic.model_validate(a) for a in [*agents, *owned]]
-
-
-@router.get("/tools", response_model=list[ToolManifest], status_code=status.HTTP_200_OK)
-async def get_available_tools(_: AuthUser = Depends(require_current_user)):
-    """Return the tools exposed by the MCP server via the agents service."""
-    payload = await fetch_tools_from_agents_service()
-    logger.info("tools_fetched", "Fetched tools from agents service", count=len(payload))
-    return [ToolManifest.model_validate(item) for item in payload]
 
 
 @router.get("/models", response_model=list[ModelChoice], status_code=status.HTTP_200_OK)

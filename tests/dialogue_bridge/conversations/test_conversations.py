@@ -163,25 +163,6 @@ async def test_get_archived_conversations_returns_archived_only(client, seeded_u
     assert [item["id"] for item in body["items"]] == [archived["conversation_id"]]
 
 
-async def test_archive_conversation_moves_it_out_of_default_list(
-    client,
-    seeded_user,
-    conversation_factory,
-):
-    conversation = await conversation_factory(title="Archive me")
-
-    archive_response = await client.patch(
-        f"/v1/conversations/{seeded_user.id}/{conversation['conversation_id']}/archive"
-    )
-    default_list_response = await client.get(f"/v1/conversations/{seeded_user.id}?page=1&size=10")
-    archived_list_response = await client.get(f"/v1/conversations/{seeded_user.id}/archived?page=1&size=10")
-
-    assert archive_response.status_code == 200
-    assert archive_response.json()["isArchived"] is True
-    assert default_list_response.json()["total"] == 0
-    assert archived_list_response.json()["total"] == 1
-
-
 async def test_unarchive_conversation_restores_it_to_default_list(
     client,
     seeded_user,

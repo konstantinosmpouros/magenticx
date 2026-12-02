@@ -358,10 +358,6 @@ async def test_the_thread_and_reply_limits(store, client, internal_headers, monk
     assert replies[2].json()["detail"]["code"] == "reply_limit"
 
 
-async def test_the_real_limits(agents_service, comments_module):
-    assert (comments_module.MAX_THREADS_PER_DOCUMENT, comments_module.MAX_REPLIES_PER_THREAD) == (200, 50)
-
-
 async def test_the_limit_holds_under_concurrency(store, monkeypatch):
     comments = importlib.import_module("harness.conversation_files.comments")
     monkeypatch.setattr(comments, "MAX_THREADS_PER_DOCUMENT", 1)

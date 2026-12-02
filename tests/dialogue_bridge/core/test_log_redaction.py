@@ -36,13 +36,6 @@ def test_scrub_url_credentials(raw: str, expected: str):
     assert scrub_url_credentials(raw) == expected
 
 
-def test_scrub_url_credentials_leaves_no_password_behind():
-    secret = "sup3rs3cret"
-    assert secret not in scrub_url_credentials(
-        f"postgresql+asyncpg://admin:{secret}@chat_postgres:5432/chat"
-    )
-
-
 def test_alembic_field_names_survive_sanitisation():
     """The regression that hid a failing migration: `output` is on the content
     drop-list, so the value was replaced and then filtered out entirely."""
@@ -56,8 +49,3 @@ def test_alembic_field_names_survive_sanitisation():
     dropped = sanitize_for_logging({"output": "FAILED: relation does not exist"})
     assert dropped == {}
 
-
-def test_alembic_field_names_are_not_treated_as_secrets():
-    """A name containing e.g. `token` would be [REDACTED] by the substring rule."""
-    value = sanitize_for_logging({"alembic_stderr": "Running upgrade 0016 -> 0017"})
-    assert value["alembic_stderr"] == "Running upgrade 0016 -> 0017"

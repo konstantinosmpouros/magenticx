@@ -9,6 +9,7 @@ title pin ``random.randrange`` to a fixed index.
 from __future__ import annotations
 
 import httpx
+import pytest
 
 import engine.conversations.titles as titles_mod
 import engine.conversations.suggestions as suggestions_mod
@@ -138,39 +139,18 @@ async def test_generate_title_dedupes_and_truncates(monkeypatch):
     assert len(title) == titles_mod.settings.generation.title_max_len
 
 
-async def test_generate_title_insufficient_candidates_returns_none(monkeypatch):
-    install_fake_client(
-        titles_mod,
-        monkeypatch,
-        lambda url, k: FakeResponse(json_data={"titles": ["only-one"]}),
-    )
-    assert await generate_conversation_title(_text_message()) is None
-
-
-async def test_generate_title_http_error_returns_none(monkeypatch):
-    install_fake_client(
-        titles_mod,
-        monkeypatch,
-        lambda url, k: FakeResponse(status_code=500, raise_status=True),
-    )
-    assert await generate_conversation_title(_text_message()) is None
-
-
-async def test_generate_title_request_error_returns_none(monkeypatch):
-    install_fake_client(
-        titles_mod,
-        monkeypatch,
-        lambda url, k: httpx.ConnectError("down", request=httpx.Request("POST", "http://agents.test")),
-    )
-    assert await generate_conversation_title(_text_message()) is None
-
-
-async def test_generate_title_invalid_payload_returns_none(monkeypatch):
-    install_fake_client(
-        titles_mod,
-        monkeypatch,
-        lambda url, k: FakeResponse(json_data={"unexpected": "shape"}),
-    )
+@pytest.mark.parametrize(
+    "make_reply",
+    [
+        lambda: FakeResponse(json_data={"titles": ["only-one"]}),
+        lambda: FakeResponse(status_code=500, raise_status=True),
+        lambda: httpx.ConnectError("down", request=httpx.Request("POST", "http://agents.test")),
+        lambda: FakeResponse(json_data={"unexpected": "shape"}),
+    ],
+    ids=["insufficient-candidates", "http-error", "request-error", "invalid-payload"],
+)
+async def test_generate_title_failure_returns_none(monkeypatch, make_reply):
+    install_fake_client(titles_mod, monkeypatch, lambda url, k: make_reply())
     assert await generate_conversation_title(_text_message()) is None
 
 
@@ -290,48 +270,18 @@ async def test_generate_suggestions_dedupes_and_truncates_and_caps_at_10(monkeyp
     assert len(set(result)) == 10
 
 
-async def test_generate_suggestions_insufficient_returns_empty(monkeypatch):
-    install_fake_client(
-        suggestions_mod,
-        monkeypatch,
-        lambda url, k: FakeResponse(json_data={"suggestions": ["a", "b", "c"]}),
-    )
-    result = await generate_conversation_suggestions(
-        agent_name=None, agent_description=None, recent_conversations=[]
-    )
-    assert result == []
-
-
-async def test_generate_suggestions_http_error_returns_empty(monkeypatch):
-    install_fake_client(
-        suggestions_mod,
-        monkeypatch,
-        lambda url, k: FakeResponse(status_code=502, raise_status=True),
-    )
-    result = await generate_conversation_suggestions(
-        agent_name=None, agent_description=None, recent_conversations=[]
-    )
-    assert result == []
-
-
-async def test_generate_suggestions_request_error_returns_empty(monkeypatch):
-    install_fake_client(
-        suggestions_mod,
-        monkeypatch,
-        lambda url, k: httpx.ConnectTimeout("t", request=httpx.Request("POST", "http://agents.test")),
-    )
-    result = await generate_conversation_suggestions(
-        agent_name=None, agent_description=None, recent_conversations=[]
-    )
-    assert result == []
-
-
-async def test_generate_suggestions_invalid_payload_returns_empty(monkeypatch):
-    install_fake_client(
-        suggestions_mod,
-        monkeypatch,
-        lambda url, k: FakeResponse(json_data={"not_suggestions": []}),
-    )
+@pytest.mark.parametrize(
+    "make_reply",
+    [
+        lambda: FakeResponse(json_data={"suggestions": ["a", "b", "c"]}),
+        lambda: FakeResponse(status_code=502, raise_status=True),
+        lambda: httpx.ConnectTimeout("t", request=httpx.Request("POST", "http://agents.test")),
+        lambda: FakeResponse(json_data={"not_suggestions": []}),
+    ],
+    ids=["insufficient", "http-error", "request-error", "invalid-payload"],
+)
+async def test_generate_suggestions_failure_returns_empty(monkeypatch, make_reply):
+    install_fake_client(suggestions_mod, monkeypatch, lambda url, k: make_reply())
     result = await generate_conversation_suggestions(
         agent_name=None, agent_description=None, recent_conversations=[]
     )

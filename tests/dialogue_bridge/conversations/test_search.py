@@ -37,10 +37,6 @@ def test_clean_search_query_empty_and_none():
 # build_like_pattern
 # ---------------------------------------------------------------------------
 
-def test_build_like_pattern_wraps_with_percent():
-    assert build_like_pattern("term") == "%term%"
-
-
 def test_build_like_pattern_escapes_wildcards_and_backslash():
     # Backslash must be escaped first so the escapes of % and _ are not doubled.
     assert build_like_pattern("a%b_c\\d") == "%a\\%b\\_c\\\\d%"

@@ -108,7 +108,7 @@ def user_gates(
 ) -> dict[str, bool]:
     """Approval gates this user asked for, keyed the way ``interrupt_on`` is.
 
-    The Agents tab speaks in canonical cache keys (``tavily/tavily-search``),
+    The Agents tab speaks in canonical cache keys (``github/search_issues``),
     but ``interrupt_on`` is keyed by the tool's *own* name — and an MCP tool's
     model-facing name is not its key (``my_tools__search`` is ``r-my-tools/search``,
     ``utils.mcp_sessions``). Writing a cache key straight through

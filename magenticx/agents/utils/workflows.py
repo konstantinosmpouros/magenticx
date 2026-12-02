@@ -1,10 +1,9 @@
 """Endpoint helpers of the workflow routes (``router/workflows.py``).
 
 The router stays thin: it maps these results to HTTP. Here: the store over the
-shared ``agent_runtime`` pool, validation with this service's live context (the
-MCP gateway catalogue), CRUD with ownership, and opening a run — resolving the
-pinned version, compiling it (cached) over the durable checkpointer and running
-the up-front checks.
+shared ``agent_runtime`` pool, validation, CRUD with ownership, and opening a
+run — resolving the pinned version, compiling it (cached) over the durable
+checkpointer and running the up-front checks.
 
 Ownership is a filter, not a check after the fact: every query is scoped by
 ``owner_user_id``, so another user's workflow is simply "not found".
@@ -30,7 +29,6 @@ from harness.workflows.spec import normalize_spec
 from harness.workflows.store import WorkflowStore
 from harness.workflows.validator import ValidationIssue, validate_spec
 from schema.workflows import MAX_INPUT_BYTES, WorkflowRunRequest
-from utils.mcp_tools import get_cached_tool_manifests, known_mcp_tool_keys
 
 logger = get_logger(__name__)
 
@@ -44,18 +42,9 @@ def workflow_store() -> WorkflowStore:
     return WorkflowStore(get_memory_pool())
 
 
-async def _known_mcp_tool_names() -> frozenset[str] | None:
-    """The gateway's tool names, or ``None`` when the catalogue cannot be read
-    (then MCP refs are not checked at save time; a run still fails on a missing one)."""
-    keys = await known_mcp_tool_keys()
-    if keys is None:
-        return None
-    return frozenset(m.tool_name for m in get_cached_tool_manifests()) if keys else frozenset()
-
-
-async def validate_workflow(raw: Any) -> tuple[dict[str, Any] | None, list[ValidationIssue]]:
-    """Validate a raw spec with live context. Returns the normalized spec JSON."""
-    spec, issues = validate_spec(raw, known_mcp_tools=await _known_mcp_tool_names())
+def validate_workflow(raw: Any) -> tuple[dict[str, Any] | None, list[ValidationIssue]]:
+    """Validate a raw spec (``validate_spec``). Returns the normalized spec JSON."""
+    spec, issues = validate_spec(raw)
     return (spec.model_dump(mode="json") if spec is not None else None), issues
 
 
@@ -74,7 +63,7 @@ async def get_workflow(owner_user_id: str, workflow_id: str) -> dict[str, Any]:
 
 async def create_workflow(owner_user_id: str, raw: Any) -> tuple[dict[str, Any] | None, list[ValidationIssue]]:
     """Validate and store a new workflow (draft + version 1)."""
-    spec, issues = await validate_workflow(raw)
+    spec, issues = validate_workflow(raw)
     if spec is None:
         return None, issues
     workflow_id = await workflow_store().create(owner_user_id, spec)
@@ -86,7 +75,7 @@ async def update_workflow(
     owner_user_id: str, workflow_id: str, raw: Any
 ) -> tuple[dict[str, Any] | None, list[ValidationIssue]]:
     """Validate and save the draft; a new version only when the spec changed."""
-    spec, issues = await validate_workflow(raw)
+    spec, issues = validate_workflow(raw)
     if spec is None:
         return None, issues
     latest = await workflow_store().update(owner_user_id, workflow_id, spec)
@@ -130,7 +119,7 @@ async def restore_workflow_version(
     row = await workflow_store().get_version_detail(owner_user_id, workflow_id, version_no)
     if row is None:
         raise WorkflowNotFound(workflow_id)
-    spec, issues = await validate_workflow(row["spec"])
+    spec, issues = validate_workflow(row["spec"])
     if spec is None:
         logger.info(
             "workflow_restore_refused",
@@ -170,8 +159,7 @@ async def open_workflow_run(req: WorkflowRunRequest) -> PreparedRun:
         raise WorkflowNotFound(req.workflow_id)
     version_no, raw_spec = pinned
     # A stored version passed validation when it was saved; re-validating here
-    # (without the live MCP catalogue — that is checked per call) guards
-    # against a version written by an older engine with looser rules.
+    # guards against a version written by an older engine with looser rules.
     spec, issues = validate_spec(raw_spec)
     if spec is None:
         logger.warning(

@@ -135,46 +135,25 @@ class McpSettings(BaseSettings):
     Every MCP connection leaves through the ``mcp_gateway`` egress proxy
     (Smokescreen, a service in the stack) and nothing else: ``MCP_GATEWAY_URL``
     is that proxy's address (``http://mcp_gateway:4750``). Empty turns MCP off —
-    runs use the agent's own tools only, the catalog reports MCP disabled, and
-    no MCP connection is ever attempted (there is no direct fallback).
+    runs use the agent's own tools only, and no MCP connection is ever
+    attempted (there is no direct fallback).
 
-    The built-in Tavily server is the vendor's remote server
-    (``TAVILY_MCP_URL``) with the platform key (``TAVILY_API_KEY_FILE`` on
-    Dennis, ``TAVILY_API_KEY`` locally), sent as a bearer header, never in the
-    URL. Without both, the run simply has no Tavily tools.
+    There are no built-in MCP servers and no platform MCP keys: every server a
+    run opens is one its owner added in the bridge, and reaches the run (URL
+    and the owner's own headers) in its access bundle.
     """
     model_config = _BASE_MODEL_CONFIG
 
     mcp_gateway_url: str = Field("", validation_alias="MCP_GATEWAY_URL")
-    manifest_cache_enabled: bool = Field(True, validation_alias="MCP_MANIFEST_CACHE_ENABLED")
     # Connect + MCP handshake + tool listing, per server session. A server that
     # misses it costs only its own tools.
     connect_timeout_seconds: float = Field(10.0, gt=0, le=120, validation_alias="MCP_CONNECT_TIMEOUT_SECONDS")
     # How long one MCP response (a tool call, an SSE event) may take to arrive.
     read_timeout_seconds: float = Field(300.0, gt=0, le=1800, validation_alias="MCP_READ_TIMEOUT_SECONDS")
-    tavily_mcp_url: str = Field("", validation_alias="TAVILY_MCP_URL")
-    tavily_api_key: SecretStr = Field(default_factory=lambda: SecretStr(""))
-
-    @field_validator("tavily_api_key", mode="before")
-    @classmethod
-    def _load_tavily_api_key(cls, value: object) -> object:
-        if isinstance(value, SecretStr) and value.get_secret_value():
-            return value
-        if isinstance(value, str) and value.strip():
-            return value.strip()
-        return _resolve_file_backed_secret("TAVILY_API_KEY") or ""
-
     @property
     def enabled(self) -> bool:
         """True when the egress proxy is configured — the one "is MCP on" check."""
         return bool(self.mcp_gateway_url.strip())
-
-    @property
-    def tavily_configured(self) -> bool:
-        """True when the built-in Tavily server can be opened (proxy, URL and key)."""
-        return bool(
-            self.enabled and self.tavily_mcp_url.strip() and self.tavily_api_key.get_secret_value()
-        )
 
 
 class TlsSettings(BaseSettings):

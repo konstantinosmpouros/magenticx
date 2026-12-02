@@ -173,12 +173,9 @@ const isGenericStep = (tool: TimelineToolExecution, args: ToolArgs | null): bool
 export const ToolCallArgsView = ({
   tool,
   args: rawArgs,
-  serverId,
 }: {
   tool: TimelineToolExecution;
   args: unknown;
-  /** From the tool catalog; set for MCP tools. */
-  serverId?: string;
 }) => {
   // Canvas comments read as comments, never as JSON — even while streaming.
   if (isCommentTool(tool.name)) return <CommentToolArgsView tool={tool} args={rawArgs} />;
@@ -192,7 +189,7 @@ export const ToolCallArgsView = ({
   }
   const a = args as ToolArgs;
   // MCP: the title + meta say it (query, URL); no arguments pane.
-  if (isMcpTool(tool.name, serverId)) return null;
+  if (isMcpTool(tool.name)) return null;
 
   switch (tool.name) {
     // The title says it all; the arguments are noise.
@@ -287,11 +284,9 @@ export const ToolCallArgsView = ({
 export const ToolCallResultView = ({
   tool,
   args: rawArgs,
-  serverId,
 }: {
   tool: TimelineToolExecution;
   args: unknown;
-  serverId?: string;
 }) => {
   const args = asToolArgs(rawArgs);
   const result = tool.result;
@@ -305,7 +300,7 @@ export const ToolCallResultView = ({
   if (tool.name === REVIEW_SUGGESTIONS_TOOL) return <SuggestionReviewResultView tool={tool} args={rawArgs} />;
   if (isGenericStep(tool, args) || result === undefined) return result === undefined ? null : generic;
   const a = args as ToolArgs;
-  if (isMcpTool(tool.name, serverId)) return <McpResultView tool={tool} />;
+  if (isMcpTool(tool.name)) return <McpResultView tool={tool} />;
 
   switch (tool.name) {
     case "read_file": {

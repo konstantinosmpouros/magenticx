@@ -6,17 +6,14 @@ route. Secret inputs (an authorization token, a custom header's value, the
 JSON view's variables) are ``SecretStr``: they never appear in a ``repr``, and
 a validation error never echoes them (the bridge's 422 handler drops inputs).
 No response model has a field that could carry a secret value.
-
-The agents service's ``GET /mcp/servers`` (the built-in servers' live tools)
-is parsed with :class:`McpCatalog` before it is used.
 """
 from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, StrictBool, model_validator
 
-#: A server id: a catalogue id (``tavily``, ``notion``) or ``r-<slug>``.
+#: A server id: a catalogue id (``github``, ``notion``) or ``r-<slug>``.
 MCP_SERVER_ID_PATTERN = r"^[a-z0-9][a-z0-9_-]{0,63}$"
 #: A custom header's name (the value is a secret).
 MCP_HEADER_NAME_PATTERN = r"^[A-Za-z0-9-]{1,64}$"
@@ -27,37 +24,6 @@ McpTestErrorCode = Literal[
     "unreachable", "address_not_allowed", "sign_in_failed", "oauth_required",
     "not_mcp", "too_many_tools", "bad_tool_names", "timeout",
 ]
-
-
-# ---------------------------------------------------------------------------
-# Upstream: the agents service's built-in servers (GET {agents}/mcp/servers)
-# ---------------------------------------------------------------------------
-class McpServerToolOut(BaseModel):
-    """One tool of a built-in server as the agents service lists it."""
-    model_config = ConfigDict(populate_by_name=True, extra="ignore")
-
-    key: str = Field(..., max_length=256)
-    name: str = Field(..., max_length=256)
-    description: str = ""
-    category: Literal["read", "change", "destructive"] = "destructive"
-
-
-class McpCatalogServer(BaseModel):
-    """One built-in server with its live tools."""
-    model_config = ConfigDict(populate_by_name=True, extra="ignore")
-
-    id: str = Field(..., pattern=MCP_SERVER_ID_PATTERN)
-    name: str = Field(..., max_length=256)
-    description: str = ""
-    tools: list[McpServerToolOut] = Field(default_factory=list)
-
-
-class McpCatalog(BaseModel):
-    """``GET {agents}/mcp/servers``: ``available`` false when they could not be read."""
-    model_config = ConfigDict(populate_by_name=True, extra="ignore")
-
-    available: bool = False
-    servers: list[McpCatalogServer] = Field(default_factory=list)
 
 
 # ---------------------------------------------------------------------------
@@ -97,10 +63,15 @@ class McpPendingToolChange(BaseModel):
 
 
 class McpServerOut(BaseModel):
-    """One of the user's servers (contract §4 ``McpServer``)."""
+    """One of the user's servers (contract §4 ``McpServer``).
+
+    ``web_search``: the server searches the web, so its tool results get
+    source citations in answers — a catalogue server's entry flag (read-only),
+    a remote server's user choice.
+    """
 
     id: str
-    kind: Literal["builtin", "catalogue", "remote"]
+    kind: Literal["catalogue", "remote"]
     catalogue_id: str | None = None
     name: str
     url: str | None = None
@@ -109,6 +80,7 @@ class McpServerOut(BaseModel):
     auth_header: str | None = None
     enabled: bool
     trusted: bool
+    web_search: bool = False
     health: McpHealth = "unknown"
     last_checked_at: str | None = None
     last_error_code: str | None = None
@@ -122,13 +94,15 @@ class McpCatalogueEntryOut(BaseModel):
     """One server the platform offers to add (contract §4 ``McpCatalogueEntry``)."""
 
     id: str
-    kind: Literal["builtin", "vendor_remote"]
+    kind: Literal["vendor_remote"]
     name: str
     description: str = ""
     logo: str | None = None
     url: str | None = None
     auth_type: Literal["none", "token", "oauth"] = "none"
     tools_hint: list[str] = Field(default_factory=list)
+    #: A web search server: its results get source citations (set by migrations).
+    web_search: bool = False
     added: bool = False
 
 
@@ -156,7 +130,9 @@ class McpAddBody(BaseModel):
 
     Either ``catalogue_id`` alone, or the Claude API's MCP connector fields:
     ``name``, ``url``, an optional ``authorization_token`` and, under
-    Advanced, one ``custom_header``.
+    Advanced, one ``custom_header`` — plus our own ``web_search`` ("Searches
+    the web": its results get source citations). ``web_search`` is a strict
+    bool: ``"true"`` or ``1`` is a 422, not a silent yes.
     """
     model_config = ConfigDict(extra="forbid")
 
@@ -165,11 +141,15 @@ class McpAddBody(BaseModel):
     url: str | None = Field(None, min_length=1, max_length=2048)
     authorization_token: SecretStr | None = Field(None, min_length=1, max_length=8192)
     custom_header: McpCustomHeader | None = None
+    web_search: StrictBool = False
 
     @model_validator(mode="after")
     def _one_shape(self) -> "McpAddBody":
         if self.catalogue_id is not None:
-            if any(v is not None for v in (self.name, self.url, self.authorization_token, self.custom_header)):
+            # A catalogue entry's web search flag is the entry's, never the user's.
+            if self.web_search or any(
+                v is not None for v in (self.name, self.url, self.authorization_token, self.custom_header)
+            ):
                 raise ValueError("A catalogue add carries the catalogue id only.")
             return self
         if not self.name or not self.url:
@@ -181,7 +161,8 @@ class McpAddBody(BaseModel):
 
 class McpPatchBody(BaseModel):
     """``PATCH /mcp-servers/{server_id}``. A field left out is unchanged;
-    ``authorization_token: null`` / ``custom_header: null`` clear that secret."""
+    ``authorization_token: null`` / ``custom_header: null`` clear that secret.
+    ``web_search`` (strict bool) applies to a remote server only."""
     model_config = ConfigDict(extra="forbid")
 
     name: str | None = Field(None, min_length=1, max_length=80)
@@ -190,6 +171,7 @@ class McpPatchBody(BaseModel):
     custom_header: McpCustomHeader | None = None
     enabled: bool | None = None
     trusted: bool | None = None
+    web_search: StrictBool | None = None
     accept_tool_change: Literal[True] | None = None
 
 

@@ -1,16 +1,14 @@
 from typing import List
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 
 from core.logging import get_logger
 from core.security.internal_trust import require_internal_caller
 from core.settings import settings
 from harness.abstractions.user_agents import agent_model_options
 from harness.tools.builtins import builtin_tool_catalog
-from schema import AgentManifest, AgentModelOption, BuiltinToolInfo, McpServersResponse, ToolManifest
-from utils import MCPToolsClientError, get_cached_tool_manifests, list_mcp_tools
+from schema import AgentManifest, AgentModelOption, BuiltinToolInfo
 from utils.agents import AGENT_REGISTRY
-from utils.mcp_servers import list_mcp_servers
 
 logger = get_logger(__name__)
 
@@ -29,60 +27,6 @@ async def get_available_agents() -> List[AgentManifest]:
     manifests.sort(key=lambda item: item.get("name", ""))
     logger.info("agents_manifest_listed", "Served available agents", count=len(manifests))
     return [AgentManifest.model_validate(item) for item in manifests]
-
-
-@router.get(
-    "/tools",
-    response_model=List[ToolManifest],
-    status_code=status.HTTP_200_OK,
-    dependencies=[Depends(require_internal_caller)],
-)
-async def get_available_tools() -> List[ToolManifest]:
-    """Return the tool catalog of the built-in MCP servers (plan 46: never a user's own).
-
-    MCP off is a normal state — an empty catalog with 200, and no MCP
-    call — while MCP on with the servers down is an outage (502).
-    """
-    if not settings.mcp.enabled:
-        logger.info("tools_mcp_disabled", "MCP is not enabled; served an empty tool catalog")
-        return []
-
-    cached_manifests = get_cached_tool_manifests()
-    if cached_manifests:
-        logger.info("tools_cache_hit", "Served tools from cache", count=len(cached_manifests))
-        return cached_manifests
-
-    try:
-        await list_mcp_tools()
-    except MCPToolsClientError as exc:
-        logger.warning(
-            "tools_refresh_failed",
-            "Failed to refresh MCP tool manifests",
-            exc_info=True,
-            failure_reason="servers_unavailable",
-        )
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Tool catalog is temporarily unavailable.",
-        ) from exc
-
-    # list_mcp_tools primes the cache; return whatever was stored.
-    manifests = get_cached_tool_manifests()
-    logger.info("tools_cache_filled", "Refreshed tool catalog", count=len(manifests))
-    return manifests
-
-
-@router.get(
-    "/mcp/servers",
-    response_model=McpServersResponse,
-    status_code=status.HTTP_200_OK,
-    dependencies=[Depends(require_internal_caller)],
-)
-async def get_mcp_servers() -> McpServersResponse:
-    """The built-in MCP servers, each with its tools — the Plugins page's
-    catalog (plan 39 B). Servers that cannot be read are ``available: false``
-    with 200, never an error: the page shows it as a state."""
-    return await list_mcp_servers()
 
 
 @router.get(

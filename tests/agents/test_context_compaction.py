@@ -196,6 +196,10 @@ async def test_a_failed_summary_writes_nothing(tmp_path):
             raise RuntimeError("provider down")
 
     graph, summarizer = _graph(tmp_path, summary_model=Broken(messages=iter([])), seen=_Seen())
+    # LangChain retries the summary call three times with exponential backoff
+    # (~3s of real sleep). Keep the three attempts, drop the waits.
+    helper = summarizer._lc_helper
+    helper._summary_model = helper.model.with_retry(stop_after_attempt=3, wait_exponential_jitter=False)
     cfg, head = await _turns(graph, "t-4", 3)
 
     with pytest.raises(CompactionFailed):

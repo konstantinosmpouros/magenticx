@@ -146,7 +146,6 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
     activeProfileTab,
     handleSetActiveProfileTab,
     handleLogout,
-    availableTools,
     resolvedPreferences,
     archivedConversations,
     archivedConvIsLoading,
@@ -515,7 +514,6 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
                       open={settingsPanels.showHelpPanel}
                       onClose={settingsPanels.closeHelpPanel}
                       archivedConversations={archivedConversations}
-                      availableTools={availableTools}
                     />
 
                     <ReportConversationDialog

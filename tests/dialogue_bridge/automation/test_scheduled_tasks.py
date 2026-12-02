@@ -48,19 +48,18 @@ def test_next_run_cron_in_timezone():
 # ---------------------------------------------------------------------------
 # Schema validation (boundary)
 # ---------------------------------------------------------------------------
-def test_create_schema_rejects_sub_minimum_interval():
+@pytest.mark.parametrize(
+    "schedule_kwargs",
+    [
+        {"scheduleKind": "interval", "intervalSeconds": 5},
+        {"scheduleKind": "one_off", "runAt": datetime(2000, 1, 1)},
+        {"scheduleKind": "cron"},
+    ],
+    ids=["rejects-sub-minimum-interval", "rejects-past-run-at", "requires-cron-expr"],
+)
+def test_create_schema_rejects_invalid_schedule(schedule_kwargs):
     with pytest.raises(pydantic.ValidationError):
-        ScheduledTaskCreate(agentId="a", prompt="x", scheduleKind="interval", intervalSeconds=5)
-
-
-def test_create_schema_rejects_past_run_at():
-    with pytest.raises(pydantic.ValidationError):
-        ScheduledTaskCreate(agentId="a", prompt="x", scheduleKind="one_off", runAt=datetime(2000, 1, 1))
-
-
-def test_create_schema_requires_cron_expr():
-    with pytest.raises(pydantic.ValidationError):
-        ScheduledTaskCreate(agentId="a", prompt="x", scheduleKind="cron")
+        ScheduledTaskCreate(agentId="a", prompt="x", **schedule_kwargs)
 
 
 def test_create_schema_defaults_target_mode_fresh():

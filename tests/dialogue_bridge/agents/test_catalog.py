@@ -58,36 +58,6 @@ async def test_get_available_agents_syncs_when_cache_is_empty(app, client, seede
     assert [item["id"] for item in response.json()] == [seeded_agent.id]
 
 
-async def test_get_available_tools_proxies_tool_manifests(app, client, seeded_user, monkeypatch):
-    async def override_current_user():
-        return seeded_user
-
-    app.dependency_overrides[require_current_user] = override_current_user
-    async def fake_fetch_tools():
-        return [
-            {
-                "server_id": "rag",
-                "tool_name": "sql_query",
-                "description": "Run a SQL query",
-                "parameter_count": 1,
-            }
-        ]
-
-    monkeypatch.setattr(catalog_router, "fetch_tools_from_agents_service", fake_fetch_tools)
-
-    response = await client.get("/v1/catalog/tools")
-
-    assert response.status_code == 200
-    assert response.json() == [
-        {
-            "server_id": "rag",
-            "tool_name": "sql_query",
-            "description": "Run a SQL query",
-            "parameter_count": 1,
-        }
-    ]
-
-
 # ---------------------------------------------------------------------------
 # Builder catalogs: the model allowlist and the built-in tools (plan 37)
 # ---------------------------------------------------------------------------

@@ -17,7 +17,7 @@
  * default as `null`, which clears the stored choice instead of pinning it.
  * `execute` is locked on Ask and `ask_user` never asks; neither is ever sent.
  */
-import type { AgentDraft, AgentToolRow, BuiltinToolInfo, ToolMetadata } from "@/shared/lib/types";
+import type { AgentDraft, AgentToolRow, BuiltinToolInfo } from "@/shared/lib/types";
 import { toolNameOf } from "./agentSpec";
 
 export type ApprovalRow = {
@@ -67,12 +67,10 @@ export const riskNote = (row: ApprovalRow): string | null =>
 export function approvalRows({
   draft,
   builtins,
-  catalog,
   liveRows,
 }: {
   draft: AgentDraft;
   builtins: BuiltinToolInfo[];
-  catalog: ToolMetadata[];
   liveRows: AgentToolRow[] | null;
 }): ApprovalRow[] {
   const live = new Map((liveRows ?? []).map((row) => [row.key, row]));
@@ -117,14 +115,12 @@ export function approvalRows({
           defaultValue: hitl[row.name] ?? row.approval,
         }));
 
-  const byKey = new Map(catalog.map((tool) => [`${tool.serverId}/${tool.toolName}`, tool]));
   const mcpRows = draft.tools.map((key) => {
-    const tool = byKey.get(key);
     const name = toolNameOf(key);
     return {
       key,
       name,
-      description: tool?.description ?? live.get(key)?.description ?? "",
+      description: live.get(key)?.description ?? "",
       group: key.slice(0, Math.max(0, key.indexOf("/"))) || "MCP",
       builtin: false,
       locked: false,

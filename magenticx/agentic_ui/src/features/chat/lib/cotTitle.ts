@@ -42,10 +42,8 @@ export const withoutThoughtTitle = (text: string): string =>
  * "Used Tavily · Search"); a hand-off → who it went to. Null when nothing
  * names it; the caller falls back to "Thought for Xs".
  */
-export const finalCoTTitle = (
-  items: readonly ThinkingBlockItem[],
-  serverIdOf: (toolName: string) => string | undefined = () => undefined,
-): string | null => stepTitle(items, serverIdOf, true);
+export const finalCoTTitle = (items: readonly ThinkingBlockItem[]): string | null =>
+  stepTitle(items, true);
 
 /**
  * What a live chain of thought says it is doing: its latest step, while the
@@ -53,19 +51,13 @@ export const finalCoTTitle = (
  * where the tool is known ("Read report.pdf"), else "Using <tool>"; a hand-off
  * → "Delegating to the … sub-agent". Null when there is nothing to say yet —
  * the caller keeps its generic "Reasoning...".
- *
- * `serverIdOf` names an MCP tool's server, so it reads "Server · Tool" as its
- * own step row does.
  */
-export const liveCoTTitle = (
-  items: readonly ThinkingBlockItem[],
-  serverIdOf: (toolName: string) => string | undefined = () => undefined,
-): string | null => stepTitle(items, serverIdOf, false);
+export const liveCoTTitle = (items: readonly ThinkingBlockItem[]): string | null =>
+  stepTitle(items, false);
 
 /** The latest step's title, worded as in progress or (``done``) as done. */
 function stepTitle(
   items: readonly ThinkingBlockItem[],
-  serverIdOf: (toolName: string) => string | undefined,
   done: boolean,
 ): string | null {
   for (let index = items.length - 1; index >= 0; index -= 1) {
@@ -81,7 +73,7 @@ function stepTitle(
       if (item.name === REVIEW_SUGGESTIONS_TOOL) return clipTitle(reviewSuggestionsTitle(args, item));
       const known = titleFromArgs(item.name, args);
       if (known) return clipTitle(known);
-      const label = toolTitle(item.name, args, serverIdOf(item.name));
+      const label = toolTitle(item.name, args);
       // A tool with no label of its own reads as words, not `fetch_weather`.
       const name = label === item.name ? humaniseName(item.name) : label;
       return clipTitle(`${done ? "Used" : "Using"} ${name}`);

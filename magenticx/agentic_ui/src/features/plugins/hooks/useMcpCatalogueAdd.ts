@@ -8,8 +8,8 @@ import { toastError } from "@/shared/lib/toast";
 import type { McpCatalogueEntry, McpServer } from "@/shared/lib/types";
 
 /**
- * Add a server from the catalogue (plan 46): a built-in or keyless vendor
- * server in one step; one that takes a key, with that key saved straight
+ * Add a server from the catalogue (plan 46): a keyless vendor server in one
+ * step; one that takes a key, with that key saved straight
  * after (the add itself carries only the catalogue id). OAuth vendors go
  * through `useMcpOAuthConnect` instead, which adds and connects in one click.
  *

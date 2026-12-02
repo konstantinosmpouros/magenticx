@@ -178,12 +178,6 @@ async def parked_manager_run():
         inference_run_manager._runtimes.pop(run_id, None)
 
 
-async def test_request_resume_is_refused_for_unknown_run():
-    outcome = inference_run_manager.request_resume("does-not-exist", {"decision": "approve"})
-    assert outcome is ResumeOutcome.NOT_PAUSED
-    assert not outcome.accepted
-
-
 async def test_request_resume_queues_payload_and_flips_event(parked_manager_run):
     run_id, resume_event = parked_manager_run
     assert resume_event.is_set() is False

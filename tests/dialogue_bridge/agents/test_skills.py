@@ -209,25 +209,20 @@ async def test_get_user_skill_detail_returns_dict(monkeypatch):
     assert result == detail
 
 
-async def test_get_user_skill_detail_404(monkeypatch):
-    install_fake_client(monkeypatch, lambda m, u, k: FakeResponse(status_code=404))
+@pytest.mark.parametrize(
+    ("reply", "skill_name", "expected_status"),
+    [
+        (lambda: FakeResponse(status_code=404), "missing", 404),
+        (lambda: FakeResponse(json_data=["list", "not", "dict"]), "s", 502),
+        (lambda: FakeResponse(status_code=500, raise_status=True), "s", 502),
+    ],
+    ids=["not-found-404", "malformed-payload-502", "http-error-502"],
+)
+async def test_get_user_skill_detail_error(monkeypatch, reply, skill_name, expected_status):
+    install_fake_client(monkeypatch, lambda m, u, k: reply())
     with pytest.raises(Exception) as exc:
-        await get_user_skill_detail(user_id="u", skill_name="missing")
-    assert getattr(exc.value, "status_code", None) == 404
-
-
-async def test_get_user_skill_detail_malformed_payload_502(monkeypatch):
-    install_fake_client(monkeypatch, lambda m, u, k: FakeResponse(json_data=["list", "not", "dict"]))
-    with pytest.raises(Exception) as exc:
-        await get_user_skill_detail(user_id="u", skill_name="s")
-    assert getattr(exc.value, "status_code", None) == 502
-
-
-async def test_get_user_skill_detail_http_error_502(monkeypatch):
-    install_fake_client(monkeypatch, lambda m, u, k: FakeResponse(status_code=500, raise_status=True))
-    with pytest.raises(Exception) as exc:
-        await get_user_skill_detail(user_id="u", skill_name="s")
-    assert getattr(exc.value, "status_code", None) == 502
+        await get_user_skill_detail(user_id="u", skill_name=skill_name)
+    assert getattr(exc.value, "status_code", None) == expected_status
 
 
 # ---------------------------------------------------------------------------
@@ -357,44 +352,24 @@ async def test_remove_skill_is_a_pure_proxy(monkeypatch):
     assert [c[0] for c in calls] == ["DELETE"]
 
 
-async def test_remove_skill_http_error_502(monkeypatch):
-    install_fake_client(monkeypatch, lambda m, u, k: FakeResponse(status_code=500, raise_status=True))
+@pytest.mark.parametrize(
+    ("reply", "expected_status"),
+    [
+        (lambda: FakeResponse(status_code=500, raise_status=True), 502),
+        (lambda: httpx.ReadError("x", request=httpx.Request("DELETE", "http://agents.test")), 503),
+    ],
+    ids=["http-error-502", "request-error-503"],
+)
+async def test_remove_skill_error(monkeypatch, reply, expected_status):
+    install_fake_client(monkeypatch, lambda m, u, k: reply())
     with pytest.raises(Exception) as exc:
         await remove_skill_from_user_pool(user_id="u", skill_name="s")
-    assert getattr(exc.value, "status_code", None) == 502
-
-
-async def test_remove_skill_request_error_503(monkeypatch):
-    install_fake_client(
-        monkeypatch,
-        lambda m, u, k: httpx.ReadError("x", request=httpx.Request("DELETE", "http://agents.test")),
-    )
-    with pytest.raises(Exception) as exc:
-        await remove_skill_from_user_pool(user_id="u", skill_name="s")
-    assert getattr(exc.value, "status_code", None) == 503
+    assert getattr(exc.value, "status_code", None) == expected_status
 
 
 # ---------------------------------------------------------------------------
 # _resolve_agent_slug
 # ---------------------------------------------------------------------------
-async def test_resolve_agent_slug_returns_slug(monkeypatch):
-    async def fake_get_usable_agent(db, user_id, agent_id):
-        return SimpleNamespace(id=agent_id, slug="resolved-slug")
-
-    monkeypatch.setattr(skills_mod, "get_usable_agent", fake_get_usable_agent)
-    assert await _resolve_agent_slug("u1", "agent-1") == "resolved-slug"
-
-
-async def test_resolve_agent_slug_404_when_missing(monkeypatch, session_factory):
-    # The real lookup, against the test DB, with no such agent.
-    import engine.agents.catalog as agents_util
-
-    monkeypatch.setattr(agents_util, "SessionLocal", session_factory)
-    with pytest.raises(Exception) as exc:
-        await _resolve_agent_slug("u1", "nope")
-    assert getattr(exc.value, "status_code", None) == 404
-
-
 async def test_resolve_agent_slug_500_when_no_slug(monkeypatch):
     async def fake_get_usable_agent(db, user_id, agent_id):
         return SimpleNamespace(id=agent_id, slug=None)
@@ -431,28 +406,24 @@ async def test_disable_user_agent_skill_uses_delete(monkeypatch, patch_slug):
     assert calls[0][0] == "DELETE"
 
 
-async def test_proxy_skill_mutation_404_not_in_pool(monkeypatch, patch_slug):
-    install_fake_client(monkeypatch, lambda m, u, k: FakeResponse(status_code=404))
+@pytest.mark.parametrize(
+    ("mutate", "reply", "expected_status"),
+    [
+        (enable_user_agent_skill, lambda: FakeResponse(status_code=404), 404),
+        (disable_user_agent_skill, lambda: FakeResponse(status_code=500, raise_status=True), 502),
+        (
+            enable_user_agent_skill,
+            lambda: httpx.ConnectError("x", request=httpx.Request("PUT", "http://agents.test")),
+            503,
+        ),
+    ],
+    ids=["enable-not-in-pool-404", "disable-http-error-502", "enable-request-error-503"],
+)
+async def test_proxy_skill_mutation_error(monkeypatch, patch_slug, mutate, reply, expected_status):
+    install_fake_client(monkeypatch, lambda m, u, k: reply())
     with pytest.raises(Exception) as exc:
-        await enable_user_agent_skill(user_id="u", agent_id="a", skill_name="s")
-    assert getattr(exc.value, "status_code", None) == 404
-
-
-async def test_proxy_skill_mutation_http_error_502(monkeypatch, patch_slug):
-    install_fake_client(monkeypatch, lambda m, u, k: FakeResponse(status_code=500, raise_status=True))
-    with pytest.raises(Exception) as exc:
-        await disable_user_agent_skill(user_id="u", agent_id="a", skill_name="s")
-    assert getattr(exc.value, "status_code", None) == 502
-
-
-async def test_proxy_skill_mutation_request_error_503(monkeypatch, patch_slug):
-    install_fake_client(
-        monkeypatch,
-        lambda m, u, k: httpx.ConnectError("x", request=httpx.Request("PUT", "http://agents.test")),
-    )
-    with pytest.raises(Exception) as exc:
-        await enable_user_agent_skill(user_id="u", agent_id="a", skill_name="s")
-    assert getattr(exc.value, "status_code", None) == 503
+        await mutate(user_id="u", agent_id="a", skill_name="s")
+    assert getattr(exc.value, "status_code", None) == expected_status
 
 
 # ---------------------------------------------------------------------------
