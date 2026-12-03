@@ -36,7 +36,8 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-from collections.abc import AsyncIterator, Sequence
+import functools
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -346,6 +347,53 @@ def _model_names(candidates: Sequence[_Candidate]) -> list[str | None]:
     return names
 
 
+def _readable_result(content: Any, artifact: Any) -> tuple[Any, list[Any] | None]:
+    """An MCP tool's ``(content, artifact)`` made readable by the model and
+    storable in the checkpoint.
+
+    The adapter puts every non-text block of a result in the ``ToolMessage``
+    artifact, as the MCP SDK's pydantic objects. Two things go wrong with that:
+
+    * **The model never sees it.** A text *resource* is how servers return a
+      file (GitHub's ``get_file_contents``): the content says "downloaded", the
+      file itself sits in the artifact. Its text joins the content, under its
+      URI, so the agent reads what it asked for.
+    * **The run fails at the next checkpoint.** A resource's ``uri`` is a
+      pydantic ``AnyUrl``, which the checkpointer's msgpack cannot encode
+      (``Type is not msgpack serializable: ToolMessage``), so the run dies at
+      its next approval or step. Whatever stays in the artifact (images, binary
+      blobs) is dumped to plain JSON first.
+    """
+    if not artifact:
+        return content, None
+    texts: list[str] = []
+    rest: list[Any] = []
+    for block in artifact:
+        resource = getattr(block, "resource", None)
+        text = getattr(resource, "text", None)
+        if isinstance(text, str):
+            uri = getattr(resource, "uri", None)
+            texts.append(f"{uri}\n{text}" if uri else text)
+        else:
+            rest.append(block.model_dump(mode="json") if hasattr(block, "model_dump") else block)
+    if texts:
+        parts = [content] if isinstance(content, str) and content else list(content or [])
+        parts.extend(texts)
+        content = parts[0] if len(parts) == 1 else "\n\n".join(str(part) for part in parts)
+    return content, rest or None
+
+
+def _with_readable_result(call: Callable[..., Awaitable[tuple[Any, Any]]]) -> Callable[..., Awaitable[tuple[Any, Any]]]:
+    """Wrap the adapter's call so every result passes ``_readable_result``."""
+
+    @functools.wraps(call)
+    async def wrapped(*args: Any, **kwargs: Any) -> tuple[Any, list[Any] | None]:
+        content, artifact = await call(*args, **kwargs)
+        return _readable_result(content, artifact)
+
+    return wrapped
+
+
 def _bind(candidate: _Candidate, name: str) -> McpBoundTool:
     """The LangChain tool for one candidate, renamed and tagged.
 
@@ -359,6 +407,8 @@ def _bind(candidate: _Candidate, name: str) -> McpBoundTool:
     clean_served = candidate.served.model_copy(update={"description": definition.description})
     tool = convert_mcp_tool_to_langchain_tool(candidate.session, clean_served, server_name=server.id)
     tool.name = name
+    if getattr(tool, "coroutine", None) is not None:
+        tool.coroutine = _with_readable_result(tool.coroutine)
     metadata: dict[str, Any] = {
         META_KEY: f"{server.id}/{candidate.served.name}",
         META_SERVER: server.id,

@@ -75,6 +75,7 @@ content: [
     				fg: 'hsl(var(--file-mark-fg))'
     			},
     			// A command about to run: black in every theme (styles/theme/light.css).
+    			'logo-plate': 'hsl(var(--logo-plate))',
     			terminal: {
     				DEFAULT: 'hsl(var(--terminal))',
     				foreground: 'hsl(var(--terminal-foreground))',

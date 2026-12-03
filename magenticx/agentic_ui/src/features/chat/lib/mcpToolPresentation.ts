@@ -94,20 +94,6 @@ export const shortUrl = (value: string): string => {
 };
 
 // ---------------------------------------------------------------------------
-// JSON
-// ---------------------------------------------------------------------------
-
-/** Parse JSON, or return null. */
-export const parseJson = (text: string | undefined): unknown => {
-  if (!text) return null;
-  try {
-    return JSON.parse(text);
-  } catch {
-    return null;
-  }
-};
-
-// ---------------------------------------------------------------------------
 // Tavily
 // ---------------------------------------------------------------------------
 

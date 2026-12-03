@@ -19,6 +19,7 @@ import {
   hasApprovalPanel,
   presentApprovalActions,
 } from "@/features/chat/lib/approvalActions";
+import type { McpToolOriginOf } from "@/features/chat/lib/mcpToolDirectory";
 
 export type HitlActionDecision = { decision: "approve" | "reject"; reason?: string };
 
@@ -31,6 +32,11 @@ type HitlInputTakeoverProps = {
   onResolve: (decisions: HitlActionDecision[]) => Promise<void>;
   /** The chat is on Autopilot: these calls were asked before the switch. */
   autopilot?: boolean;
+  /**
+   * Names the MCP server behind a tool (`useMcpToolOrigins`), so its tile shows
+   * that server. A prop, not a hook here: the card stays free of the query.
+   */
+  originOf?: McpToolOriginOf;
 };
 
 type Receipt = { kind: "approved" | "rejected"; text: string; detail?: string };
@@ -82,11 +88,17 @@ export function HitlInputTakeover(props: HitlInputTakeoverProps) {
   return <ApprovalTakeoverCard key={props.interrupt.interruptId} {...props} />;
 }
 
-function ApprovalTakeoverCard({ interrupt, pendingCount, onResolve, autopilot = false }: HitlInputTakeoverProps) {
+function ApprovalTakeoverCard({
+  interrupt,
+  pendingCount,
+  onResolve,
+  autopilot = false,
+  originOf,
+}: HitlInputTakeoverProps) {
   const reduceMotion = useReducedMotion();
   const sectionRef = useRef<HTMLElement>(null);
   const lastSent = useRef<Sent | null>(null);
-  const actions = useMemo(() => presentApprovalActions(interrupt.content), [interrupt.content]);
+  const actions = useMemo(() => presentApprovalActions(interrupt.content, originOf), [interrupt.content, originOf]);
   const batch = actions.length > 1;
   const total = actions.length;
 
@@ -185,7 +197,9 @@ function ApprovalTakeoverCard({ interrupt, pendingCount, onResolve, autopilot = 
   const titleId = `hitl-${interrupt.interruptId}-title`;
   const queued = !batch && pendingCount > 1 ? `1 of ${pendingCount} waiting` : undefined;
 
-  // One call's Deny / Allow: beside the ask from sm up, two equal halves on a phone.
+  // One call's Deny / Allow: beside the ask when the card is wide enough, two
+  // equal halves below it when not. The card's own width decides (a container
+  // query), not the screen's: it is narrow in the builder's Try it panel too.
   const singleButtons = (
     <>
       <Button
@@ -194,7 +208,7 @@ function ApprovalTakeoverCard({ interrupt, pendingCount, onResolve, autopilot = 
         data-deny={0}
         onClick={() => setRejecting(0)}
         disabled={disabled}
-        className="h-9 shrink-0 rounded-full px-3.5 text-[13px] font-medium text-muted-foreground hover:text-destructive max-sm:bg-muted/60"
+        className="h-9 shrink-0 rounded-full px-3.5 text-[13px] font-medium text-muted-foreground hover:text-destructive [@container(max-width:30rem)]:bg-muted/60"
       >
         Deny
       </Button>
@@ -225,7 +239,7 @@ function ApprovalTakeoverCard({ interrupt, pendingCount, onResolve, autopilot = 
       aria-label={receipt ? "Approval" : undefined}
       data-busy={busy !== null}
       className={cn(
-        "z-20 overflow-hidden rounded-[1.4rem] border bg-card outline-none shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_8px_24px_-12px_hsl(var(--foreground)/0.12)] transition-colors duration-200",
+        "z-20 overflow-hidden rounded-[1.4rem] border bg-card [container-type:inline-size] outline-none shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_8px_24px_-12px_hsl(var(--foreground)/0.12)] transition-colors duration-200",
         receipt?.kind === "approved" ? "border-success/30" : receipt ? "border-destructive/25" : "border-border",
       )}
     >
@@ -245,7 +259,7 @@ function ApprovalTakeoverCard({ interrupt, pendingCount, onResolve, autopilot = 
               </div>
             </div>
             {rejecting === null ? (
-              <div className="hidden shrink-0 items-center gap-1 sm:flex">{singleButtons}</div>
+              <div className="hidden shrink-0 items-center gap-1 [@container(min-width:30rem)]:flex">{singleButtons}</div>
             ) : null}
           </div>
           <ApprovalDetailPanel action={single} />
@@ -316,7 +330,7 @@ function ApprovalTakeoverCard({ interrupt, pendingCount, onResolve, autopilot = 
       {receipt ? null : !batch ? (
         // One call: the footer is only the reason field, or the two buttons on a phone.
         rejecting === 0 ? (
-          <div className="flex min-h-[52px] items-center gap-2 border-t border-border/60 px-2.5 py-2 sm:px-3">
+          <div className="flex min-h-[52px] items-center gap-2 border-t border-border/60 px-2.5 py-2 [@container(min-width:30rem)]:px-3">
             <ApprovalReasonField
               value={reasons[0]}
               onChange={(value) => setReason(0, value)}
@@ -329,10 +343,10 @@ function ApprovalTakeoverCard({ interrupt, pendingCount, onResolve, autopilot = 
             />
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-2 border-t border-border/60 p-2.5 sm:hidden">{singleButtons}</div>
+          <div className="grid grid-cols-2 gap-2 border-t border-border/60 p-2.5 [@container(min-width:30rem)]:hidden">{singleButtons}</div>
         )
       ) : (
-        <div className="flex min-h-[52px] items-center gap-2 border-t border-border/60 px-2.5 py-2 sm:px-3">
+        <div className="flex min-h-[52px] items-center gap-2 border-t border-border/60 px-2.5 py-2 [@container(min-width:30rem)]:px-3">
           {/* Where the batch stands: one dot per action, in its order. */}
           <div className="flex min-w-0 flex-1 items-center gap-2.5 pl-1.5">
             <span aria-hidden className="flex items-center gap-1">

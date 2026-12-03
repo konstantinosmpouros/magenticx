@@ -8,7 +8,8 @@
  * (`img` is disallowed: no tracking pixels, no IP leak to whoever hosts them),
  * and links are http(s)-only, open in a new tab and carry `noopener noreferrer
  * nofollow`. Parsing lives in `lib/mcpToolPresentation.ts`; anything it does not
- * recognise falls back to a readable key/value tree, never a JSON blob.
+ * recognise goes to `JsonResultView` (rows for a list, a tree otherwise), never
+ * a JSON blob.
  *
  * MCP steps show no arguments pane: the title and meta already carry what
  * matters (query, URL). A failed call still shows them, through the
@@ -22,13 +23,15 @@ import { PAYLOAD_PANE, ToolOutput } from "@/shared/ui/ai-elements/tool";
 import { plainSnippet } from "@/shared/lib/citations";
 import { cn } from "@/shared/lib/utils";
 import type { TimelineToolExecution } from "@/shared/lib/types";
+import { parseJsonResult } from "@/features/chat/lib/jsonResult";
 import {
-  parseJson,
   parseTavilyPages,
   parseTavilyResults,
   safeHttpUrl,
   shortUrl,
 } from "@/features/chat/lib/mcpToolPresentation";
+
+import { JsonResultView, SafeLink } from "./JsonResultView";
 
 const PANE = cn("min-w-0 rounded-md bg-muted/50 text-foreground text-xs", PAYLOAD_PANE);
 const COMPACT_MARKDOWN =
@@ -40,21 +43,6 @@ const Note = ({ children }: { children: ReactNode }) => (
 
 const TruncatedNote = ({ show }: { show?: boolean }) =>
   show ? <Note>Result truncated for display — the agent saw the full output.</Note> : null;
-
-/** An outbound link to untrusted content: http(s) only, isolated from this page. */
-const SafeLink = ({ href, children, className }: { href: string | null; children: ReactNode; className?: string }) =>
-  href ? (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer nofollow"
-      className={cn("rounded-sm text-primary underline-offset-2 hover:underline focus-ring", className)}
-    >
-      {children}
-    </a>
-  ) : (
-    <span className={className}>{children}</span>
-  );
 
 /** Markdown from the web: no raw HTML, no images, safe links. */
 export const UntrustedMarkdown = ({ content }: { content: string }) => (
@@ -72,43 +60,6 @@ export const UntrustedMarkdown = ({ content }: { content: string }) => (
     </ReactMarkdown>
   </div>
 );
-
-// ---------------------------------------------------------------------------
-// Generic JSON → readable tree (any MCP tool without a dedicated view)
-// ---------------------------------------------------------------------------
-
-const JsonTree = ({ value, depth = 0 }: { value: unknown; depth?: number }) => {
-  if (value === null || typeof value !== "object") {
-    return <span className="whitespace-pre-wrap break-words">{String(value)}</span>;
-  }
-  if (depth >= 3) return <span className="break-words font-mono">{JSON.stringify(value)}</span>;
-  if (Array.isArray(value)) {
-    if (value.every((item) => item === null || typeof item !== "object")) {
-      return <span className="break-words">{value.map(String).join(", ")}</span>;
-    }
-    return (
-      <ol className="list-decimal space-y-1.5 pl-4">
-        {value.map((item, index) => (
-          <li key={index}>
-            <JsonTree value={item} depth={depth + 1} />
-          </li>
-        ))}
-      </ol>
-    );
-  }
-  return (
-    <dl className="grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1">
-      {Object.entries(value as Record<string, unknown>).map(([key, item]) => (
-        <div key={key} className="contents">
-          <dt className="font-mono text-muted-foreground">{key.replace(/_/g, " ")}</dt>
-          <dd className="min-w-0">
-            <JsonTree value={item} depth={depth + 1} />
-          </dd>
-        </div>
-      ))}
-    </dl>
-  );
-};
 
 // ---------------------------------------------------------------------------
 // Results
@@ -203,18 +154,10 @@ export const McpResultView = ({ tool }: { tool: TimelineToolExecution }) => {
     }
 
     default: {
-      // Any other MCP tool: JSON as a readable tree, text as-is.
-      const json = parseJson(result);
-      if (json && typeof json === "object") {
-        return (
-          <div className="space-y-1.5">
-            <div className={cn(PANE, "p-3")}>
-              <JsonTree value={json} />
-            </div>
-            <TruncatedNote show={tool.resultTruncated} />
-          </div>
-        );
-      }
+      // Any other MCP tool: JSON as rows or a readable tree (repaired when the
+      // bridge cut it), text as-is.
+      const json = parseJsonResult(result);
+      if (json) return <JsonResultView value={json.value} cut={json.repaired || tool.resultTruncated} />;
       return generic;
     }
   }

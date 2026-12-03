@@ -24,8 +24,8 @@ import { cn } from "@/shared/lib/utils";
 type SiteIconProps = {
   /** A page URL or a hostname. */
   site: string;
-  /** Edge length in px (14–16 reads best next to text-xs / text-sm). */
-  size?: 14 | 16;
+  /** Edge length in px (14–16 reads best next to text-xs / text-sm; 20 fills a tool tile). */
+  size?: 14 | 16 | 20;
   className?: string;
 };
 
@@ -33,7 +33,7 @@ export function SiteIcon({ site, size = 16, className }: SiteIconProps) {
   const userId = useSessionUserId();
   const host = siteHost(site);
   const [failed, setFailed] = useState<string | null>(null);
-  const box = size === 14 ? "size-3.5" : "size-4";
+  const box = size === 14 ? "size-3.5" : size === 20 ? "size-5" : "size-4";
 
   if (userId && host && failed !== host && !siteIconFailed(host)) {
     return (
@@ -65,7 +65,7 @@ export function SiteIcon({ site, size = 16, className }: SiteIconProps) {
       className={cn(
         box,
         "inline-grid shrink-0 select-none place-items-center rounded-sm bg-muted font-semibold leading-none text-muted-foreground before:content-[attr(data-initial)]",
-        size === 14 ? "text-[8px]" : "text-[9px]",
+        size === 14 ? "text-[8px]" : size === 20 ? "text-[11px]" : "text-[9px]",
         className,
       )}
     />

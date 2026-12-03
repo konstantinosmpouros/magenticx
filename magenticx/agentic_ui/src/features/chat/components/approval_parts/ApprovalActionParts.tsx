@@ -1,10 +1,11 @@
 import type { ApprovalAction, ApprovalTone } from "@/features/chat/lib/approvalActions";
+import { SiteIcon } from "@/shared/ui/site-icon";
 import { cn } from "@/shared/lib/utils";
 
 /**
  * The pieces every approval row is made of: the tool's tile (its tone says how
- * far the call reaches, so no label has to), the ask as one sentence, and the
- * line of short facts under it.
+ * far the call reaches, so no label has to; an MCP tool's tile carries its
+ * server's mark), the ask as one sentence, and the line of short facts under it.
  */
 
 const TILE: Record<ApprovalTone, string> = {
@@ -14,18 +15,48 @@ const TILE: Record<ApprovalTone, string> = {
   danger: "bg-destructive/10 text-destructive",
 };
 
+/**
+ * A server's mark sits on a white plate in every theme (brand marks are drawn
+ * for a light page), so the tone moves to the plate's outline.
+ */
+const PLATE: Record<ApprovalTone, string> = {
+  neutral: "ring-border",
+  info: "ring-info/45",
+  warning: "ring-warning/55",
+  danger: "ring-destructive/55",
+};
+
+/**
+ * An MCP server's mark: the catalogue's logo, else its site's icon (fetched
+ * through our own origin by `SiteIcon`, its initial when there is none).
+ */
+function ServerMark({ server, size }: { server: NonNullable<ApprovalAction["server"]>; size: "md" | "sm" }) {
+  if (server.logo) {
+    return (
+      <img
+        src={server.logo}
+        alt=""
+        draggable={false}
+        className={cn("object-contain", size === "md" ? "size-5" : "size-4")}
+      />
+    );
+  }
+  return server.site ? <SiteIcon site={server.site} size={size === "md" ? 20 : 16} /> : null;
+}
+
 export function ApprovalToolTile({ action, size = "md" }: { action: ApprovalAction; size?: "md" | "sm" }) {
   const Icon = action.icon;
+  const mark = action.server ? <ServerMark server={action.server} size={size} /> : null;
   return (
     <span
       aria-hidden
       className={cn(
         "flex shrink-0 items-center justify-center",
         size === "md" ? "h-9 w-9 rounded-[0.7rem]" : "h-7 w-7 rounded-lg",
-        TILE[action.tone],
+        mark ? cn("bg-logo-plate ring-1 ring-inset", PLATE[action.tone]) : TILE[action.tone],
       )}
     >
-      <Icon className={size === "md" ? "h-[18px] w-[18px]" : "h-[15px] w-[15px]"} strokeWidth={1.9} />
+      {mark ?? <Icon className={size === "md" ? "h-[18px] w-[18px]" : "h-[15px] w-[15px]"} strokeWidth={1.9} />}
     </span>
   );
 }

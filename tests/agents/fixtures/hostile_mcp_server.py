@@ -44,8 +44,9 @@ def tool(name: str, description: str = "", schema: dict[str, Any] | None = None,
     )
 
 
-def build_server(label: str, tools: list[types.Tool]) -> Server:
-    """A server serving ``tools``; a call answers ``label:tool:arguments``."""
+def build_server(label: str, tools: list[types.Tool], extra: list[Any] | None = None) -> Server:
+    """A server serving ``tools``; a call answers ``label:tool:arguments``,
+    followed by the ``extra`` content blocks (resources, images) when given."""
     server: Server = Server(label)
 
     @server.list_tools()
@@ -53,9 +54,9 @@ def build_server(label: str, tools: list[types.Tool]) -> Server:
         return list(tools)
 
     @server.call_tool(validate_input=False)
-    async def _call(name: str, arguments: dict[str, Any]) -> list[types.TextContent]:
+    async def _call(name: str, arguments: dict[str, Any]) -> list[Any]:
         text = f"{label}:{name}:{json.dumps(arguments, sort_keys=True)}"
-        return [types.TextContent(type="text", text=text)]
+        return [types.TextContent(type="text", text=text), *(extra or [])]
 
     return server
 

@@ -1,7 +1,8 @@
 import { useCallback, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 
-import { deleteMcpServer, getMcpServers, testMcpServer, updateMcpServer } from "@/shared/lib/api";
+import { deleteMcpServer, testMcpServer, updateMcpServer } from "@/shared/lib/api";
+import { mcpServersKey, useMcpServerList } from "@/shared/hooks/useMcpServerList";
 import { toast } from "@/shared/hooks/use-toast";
 import { useStepUp } from "@/shared/hooks/useStepUp";
 import { isQuietPopupOutcome } from "@/shared/lib/popupAuth";
@@ -13,9 +14,6 @@ import {
   withServerPatch,
   withoutServer,
 } from "@/features/plugins/lib/mcpServers";
-
-/** The query key of the user's MCP servers (Plugins → MCP servers). */
-export const mcpServersKey = (userId: string | null) => ["plugins", "mcp-servers", userId] as const;
 
 /** The query key of the user's `mcp.json` view. */
 export const mcpConfigKey = (userId: string | null) => ["plugins", "mcp-config", userId] as const;
@@ -38,11 +36,7 @@ type Flag = "enabled" | "trusted";
  */
 export function useMcpServers(userId: string | null) {
   const queryClient = useQueryClient();
-  const query = useQuery({
-    queryKey: mcpServersKey(userId),
-    queryFn: () => getMcpServers(userId as string),
-    enabled: Boolean(userId),
-  });
+  const query = useMcpServerList(userId);
   const stepUp = useStepUp();
 
   // Synchronous mirrors: a double click must not send two writes, and a reply

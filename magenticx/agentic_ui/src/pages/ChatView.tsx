@@ -26,6 +26,8 @@ import { requestCanvasThread } from "@/features/canvas/lib/pendingThread";
 import { findCanvasFile } from "@/features/canvas/lib/canvasFile";
 import { CanvasOpenerContext, type CanvasOpener } from "@/features/chat/lib/canvasOpener";
 import { keepInView } from "@/features/chat/lib/keepInView";
+import { useMcpToolOrigins } from "@/features/chat/hooks/useMcpToolOrigins";
+import { McpToolOriginContext } from "@/features/chat/lib/mcpToolOriginContext";
 
 import { AGENTS_PATH, agentPath } from "@/features/agents/lib/routes";
 import { useChatWorkspaceContext } from "@/app/workspaceContext";
@@ -123,6 +125,8 @@ export default function ChatView() {
   // re-rendered this whole view on every keystroke and every streamed token.
   // A selector per value re-renders only when that value actually changes.
   const agents = useWorkspaceStore((s) => s.agents);
+  // The MCP server behind a gated tool, for the approval card's tile.
+  const mcpToolOrigin = useMcpToolOrigins();
   const currentConversation = useWorkspaceStore((s) => s.currentConversation);
   const inactiveAgentFallback = useWorkspaceStore((s) => s.inactiveAgentFallback);
   const isPrivateMode = useWorkspaceStore((s) => s.isPrivateMode);
@@ -218,6 +222,7 @@ export default function ChatView() {
 
   return (
     <CanvasOpenerContext.Provider value={canvasConversationId ? openCanvas : null}>
+    <McpToolOriginContext.Provider value={mcpToolOrigin}>
       <CanvasDock
         document={
           userId && canvasConversationId && canvasPath && canvasBranchMessageId
@@ -428,6 +433,7 @@ export default function ChatView() {
                   }}
                   pendingCount={pendingRunInterrupts.length}
                   autopilot={approvalMode.mode === "autopilot"}
+                  originOf={mcpToolOrigin}
                   onResolve={(decisions) =>
                     resumeInferenceRunHandler(activeConversationRun.id, {
                       interruptId: activeHitlInterrupt.id,
@@ -460,6 +466,7 @@ export default function ChatView() {
           </div>
         )}
       </CanvasDock>
+    </McpToolOriginContext.Provider>
     </CanvasOpenerContext.Provider>
   );
 }

@@ -10,6 +10,8 @@ import { HitlInputTakeover } from "@/features/chat/components/HitlInputTakeover"
 import { AskUserTakeover } from "@/features/chat/components/AskUserTakeover";
 import type { AttachmentLike } from "@/features/chat/components/message_parts/MessageAttachments";
 import { isAskUserInterrupt } from "@/features/inference";
+import { useMcpToolOrigins } from "@/features/chat/hooks/useMcpToolOrigins";
+import { McpToolOriginContext } from "@/features/chat/lib/mcpToolOriginContext";
 import type { AgentTrial } from "@/features/agents/hooks/useAgentTrial";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/features/agents/lib/styles";
 import { SidePanel } from "./SidePanel";
@@ -82,6 +84,9 @@ export function TryItPanel({
     if (await onSend(message)) setText("");
   };
 
+  // The MCP server behind a gated tool, for the approval card's tile.
+  const mcpToolOrigin = useMcpToolOrigins();
+
   const copy = (content: string, messageId: string) => {
     void navigator.clipboard?.writeText(content);
     setCopiedId(messageId);
@@ -107,6 +112,7 @@ export function TryItPanel({
       key={interrupt.id}
       interrupt={{ interruptId: interrupt.id, threadId: interrupt.threadId, content: interrupt.content }}
       pendingCount={pendingInterrupts.length}
+      originOf={mcpToolOrigin}
       onResolve={(decisions) =>
         trial.resume({
           interruptId: interrupt.id,
@@ -174,6 +180,7 @@ export function TryItPanel({
   );
 
   return (
+    <McpToolOriginContext.Provider value={mcpToolOrigin}>
     <SidePanel
       open={open}
       onOpenChange={onOpenChange}
@@ -242,6 +249,7 @@ export function TryItPanel({
       )}
       <div ref={endRef} />
     </SidePanel>
+    </McpToolOriginContext.Provider>
   );
 }
 

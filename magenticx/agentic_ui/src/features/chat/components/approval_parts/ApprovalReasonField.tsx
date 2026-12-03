@@ -49,7 +49,7 @@ export function ApprovalReasonField({
   }, []);
 
   return (
-    <div className="flex min-w-0 flex-1 flex-wrap items-end justify-end gap-2 sm:flex-nowrap">
+    <div className="flex min-w-0 flex-1 flex-wrap items-end justify-end gap-2 [@container(min-width:30rem)]:flex-nowrap">
       <Textarea
         ref={ref}
         rows={1}
@@ -67,7 +67,7 @@ export function ApprovalReasonField({
         placeholder="Tell the agent why (optional)"
         aria-label="Tell the agent why (optional)"
         aria-keyshortcuts="Control+Enter Meta+Enter Escape"
-        className="max-h-32 min-h-9 min-w-0 basis-full resize-none rounded-[1.1rem] border-border bg-background px-3.5 py-[7px] text-[13px] leading-[1.45] [field-sizing:content] placeholder:text-muted-foreground/70 focus-visible:border-destructive/50 focus-visible:ring-2 focus-visible:ring-destructive/15 focus-visible:ring-offset-0 sm:basis-auto sm:flex-1"
+        className="max-h-32 min-h-9 min-w-0 basis-full resize-none rounded-[1.1rem] border-border bg-background px-3.5 py-[7px] text-[13px] leading-[1.45] [field-sizing:content] placeholder:text-muted-foreground/70 focus-visible:border-destructive/50 focus-visible:ring-2 focus-visible:ring-destructive/15 focus-visible:ring-offset-0 [@container(min-width:30rem)]:basis-auto [@container(min-width:30rem)]:flex-1"
       />
       <Button
         type="button"

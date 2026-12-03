@@ -32,6 +32,7 @@ from typing import ClassVar
 
 import httpx
 import pytest
+from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from mcp import types
 from pydantic import ValidationError
 
@@ -154,6 +155,30 @@ async def test_a_call_reaches_its_own_server_by_the_served_name(m, serve):
         search = await run_tools.by_name("search_issues").tool.ainvoke({"q": "y"})
     assert mine == 'mine:lookup:{"q": "x"}'
     assert search == 'github:search_issues:{"q": "y"}'
+
+
+async def test_a_resource_s_text_reaches_the_model_and_the_result_checkpoints(m, serve):
+    """GitHub's ``get_file_contents`` answers "downloaded" plus the file as an
+    embedded resource. The file's text must reach the model, and nothing left in
+    the artifact may break the checkpointer (a resource ``uri`` is a pydantic
+    ``AnyUrl``: msgpack refused the whole ``ToolMessage`` and failed the run)."""
+    readme = types.EmbeddedResource(
+        type="resource",
+        resource=types.TextResourceContents(uri="repo://octo/hello/contents/README.md", mimeType="text/markdown",
+                                            text="# Hello"),
+    )
+    image = types.ImageContent(type="image", data="aGk=", mimeType="image/png")
+    serve(github=hostile.build_server("github", [hostile.tool("get_file_contents")], extra=[readme, image]))
+    async with m.sessions.open_mcp_sessions(_bundle(m, _catalogue("github"))) as run_tools:
+        message = await run_tools.by_name("get_file_contents").tool.ainvoke(
+            {"type": "tool_call", "id": "call-1", "name": "get_file_contents", "args": {"path": "README.md"}}
+        )
+
+    assert message.content == (
+        'github:get_file_contents:{"path": "README.md"}\n\nrepo://octo/hello/contents/README.md\n# Hello'
+    )
+    assert [(block["type"], block["data"]) for block in message.artifact] == [("image", "aGk=")]
+    JsonPlusSerializer().dumps_typed(message)  # raised "Type is not msgpack serializable: ToolMessage"
 
 
 # ---------------------------------------------------------------------------

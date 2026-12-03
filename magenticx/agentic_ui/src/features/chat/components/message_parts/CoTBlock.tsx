@@ -19,6 +19,9 @@ import {
   ChainOfThoughtStep,
 } from "@/shared/ui/ai-elements/chain-of-thought";
 import { toolIconFor } from "@/shared/lib/consts";
+import { McpIcon } from "@/shared/ui/mcp-icon";
+import { useMcpToolOriginOf } from "@/features/chat/lib/mcpToolOriginContext";
+import { mcpToolTitle } from "@/features/chat/lib/mcpToolPresentation";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/shared/ui/collapsible";
 import {
   asToolArgs,
@@ -81,7 +84,8 @@ const blockDurationSeconds = (block: ThinkingBlock): number | null => {
 const toolDurationLabel = (tool: TimelineToolExecution): string | undefined => {
   if (typeof tool.startedAt !== "number" || typeof tool.endedAt !== "number") return undefined;
   const ms = tool.endedAt - tool.startedAt;
-  if (ms < 0) return undefined;
+  // Zero is no timing at all (a reloaded step carries one timestamp for both).
+  if (ms <= 0) return undefined;
   if (ms < 1000) return `${Math.round(ms)}ms`;
   return `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)}s`;
 };
@@ -99,7 +103,7 @@ const PendingApprovalIcon = ({ className }: { className?: string }) => (
 // same step), or rejected (never ran).
 type ToolApprovalFace = "pending" | "decision-sent" | "approved" | "rejected" | null;
 
-const toolStepIcon = (tool: TimelineToolExecution, face: ToolApprovalFace, args?: unknown) => {
+const toolStepIcon = (tool: TimelineToolExecution, face: ToolApprovalFace, args?: unknown, mcp = false) => {
   // Approval and failure outrank identity: a rejected `ls` must not read as a
   // successful one at a glance, so those states keep their own glyph.
   if (face === "pending") return PendingApprovalIcon;
@@ -107,7 +111,8 @@ const toolStepIcon = (tool: TimelineToolExecution, face: ToolApprovalFace, args?
   if (tool.state === "output-error") return XCircle;
   // A settled call shows what it *did* where we have a glyph for it — a column
   // of identical wrenches gives the eye nothing to scan by.
-  if (tool.state === "output-available") return toolIconFor(tool.name, asToolArgs(args)) ?? Wrench;
+  // A tool from an MCP server carries the MCP mark: which server is in its title.
+  if (tool.state === "output-available") return mcp ? McpIcon : (toolIconFor(tool.name, asToolArgs(args)) ?? Wrench);
   return RunningToolIcon;
 };
 
@@ -123,13 +128,17 @@ const TimelineToolItem = memo(
     // A reply names its document where the conversation knows the thread.
     const replyThreadId = tool.name === "reply_to_comment" ? asToolArgs(args)?.thread_id : null;
     const replyThread = useCommentThreadRef(typeof replyThreadId === "string" ? replyThreadId : null);
+    // An MCP server's tool: "Tavily · Search", not `tavily__tavily_search`.
+    const mcpOrigin = useMcpToolOriginOf()?.(tool.name) ?? null;
     // "Read report.csv" rather than `read_file`; the full path on hover.
     // Reviewing the user's suggestions is titled by its outcome once it settles.
     const title = replyThread
       ? replyToCommentTitle(replyThread.path)
       : tool.name === REVIEW_SUGGESTIONS_TOOL
         ? reviewSuggestionsTitle(args, tool)
-        : toolTitle(tool.name, args);
+        : mcpOrigin
+          ? mcpToolTitle(mcpOrigin.tool, mcpOrigin.serverName)
+          : toolTitle(tool.name, args);
     const titleHint = toolTitleHint(tool.name, args);
     const meta =
       tool.state === "output-error" ? undefined : toolMeta(tool.name, args, tool.result);
@@ -156,7 +165,7 @@ const TimelineToolItem = memo(
     if (TITLE_ONLY_TOOLS.has(tool.name) && tool.state !== "output-error" && !approval) {
       return (
         <ChainOfThoughtStep
-          icon={toolStepIcon(tool, face, args)}
+          icon={toolStepIcon(tool, face, args, mcpOrigin !== null)}
           hideConnector={isLast}
           className="text-sm"
           label={
@@ -179,7 +188,7 @@ const TimelineToolItem = memo(
     return (
       <Collapsible open={open} onOpenChange={setOpen}>
         <ChainOfThoughtStep
-          icon={toolStepIcon(tool, face, args)}
+          icon={toolStepIcon(tool, face, args, mcpOrigin !== null)}
           hideConnector={isLast}
           className={cn(
             "text-sm",

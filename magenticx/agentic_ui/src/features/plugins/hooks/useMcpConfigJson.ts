@@ -9,7 +9,8 @@ import { isQuietPopupOutcome } from "@/shared/lib/popupAuth";
 import { toastError } from "@/shared/lib/toast";
 import type { McpConfigPreview, McpConfigView, McpJsonMode } from "@/shared/lib/types";
 import { checkJson } from "@/features/plugins/lib/mcpJson";
-import { mcpConfigKey, mcpServersKey } from "./useMcpServers";
+import { mcpServersKey } from "@/shared/hooks/useMcpServerList";
+import { mcpConfigKey } from "./useMcpServers";
 
 /**
  * The MCP tab's `mcp.json` view (plan 46 §4.5): read it, copy it, download

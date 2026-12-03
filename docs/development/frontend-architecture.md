@@ -63,7 +63,9 @@ src/
                    #   TaskStopButton; TaskSidePanel in RunSidePanels; AnswerSourcesPanel),
                    #   approval_parts/* — two cards' pieces. HitlInputTakeover (the composer's
                    #   approval card, view model lib/approvalActions.ts): ApprovalActionParts —
-                   #   the tool tile (its tone says how far the call reaches), the ask as one
+                   #   the tool tile (its tone says how far the call reaches; an MCP tool's
+                   #   tile shows its server's logo or site icon, found by
+                   #   lib/mcpToolDirectory.ts via hooks/useMcpToolOrigins), the ask as one
                    #   sentence, the facts line; ApprovalDetailPanel — the flush panel the call
                    #   opens (code with line numbers, diff, a black terminal, Markdown, pages,
                    #   fields; lines wrap, long ones cut behind "Show all"); ApprovalBatchRow —

@@ -27,6 +27,7 @@ import {
   type HitlActionRequest,
 } from "@/features/inference/hitl";
 
+import type { McpToolOrigin, McpToolOriginOf } from "./mcpToolDirectory";
 import { mcpServerTitle } from "./mcpToolPresentation";
 import {
   asToolArgs,
@@ -83,6 +84,8 @@ export type ApprovalAction = {
   stats?: { add: number; del: number };
   /** A description the agent wrote for this gate — never the middleware's default. */
   note?: string;
+  /** The MCP server the tool belongs to: its logo or site icon fills the tile. */
+  server?: { name: string; logo: string | null; site: string | null };
 };
 
 type Presented = Omit<ApprovalAction, "tool" | "note">;
@@ -394,23 +397,42 @@ const TAVILY: Record<string, (a: ToolArgs, via: string) => Presented> = {
   },
 };
 
-const presentMcp = (name: string, args: unknown): Presented | null => {
-  const { server, tool } = splitMcpName(name);
+/**
+ * An MCP tool: Tavily's read as the web, any other as its own name "via" its
+ * server. With the server known from the user's list (`origin`), the tile
+ * shows that server and its own hints set the tone (a trusted read-only tool
+ * stays neutral, a destructive one is red); without it, the name's prefix is
+ * all there is.
+ */
+const presentMcp = (name: string, args: unknown, origin: McpToolOrigin | null): Presented | null => {
+  const split = splitMcpName(name);
+  const tool = origin?.tool ?? split.tool;
+  const server = origin?.serverName ?? split.server;
   const key = tool.toLowerCase().replace(/-/g, "_");
   const a = asToolArgs(args);
   const tavily = TAVILY[key];
   if (tavily && a) return tavily(a, `via ${server ?? "Tavily"}`);
   if (!server) return null;
-  const verb = humaniseName(tool);
-  return { icon: Plug, tone: "warning", verb, meta: [`via ${server}`], detail: argsDetail(args) };
+  return {
+    icon: Plug,
+    tone: origin?.destructive ? "danger" : origin?.readOnly ? "neutral" : "warning",
+    verb: humaniseName(tool),
+    meta: [`via ${server}`],
+    detail: argsDetail(args),
+    ...(origin ? { server: { name: origin.serverName, logo: origin.logo, site: origin.site } } : {}),
+  };
 };
 
 // ---------------------------------------------------------------------------
 // Entry points
 // ---------------------------------------------------------------------------
 
-/** One gated tool call as the card shows it. */
-export const presentApprovalAction = (request: HitlActionRequest): ApprovalAction => {
+/**
+ * One gated tool call as the card shows it. `originOf` names the MCP server
+ * behind a tool (`useMcpToolOrigins`); without it an MCP tool is known only
+ * by a `<prefix>__` in its name.
+ */
+export const presentApprovalAction = (request: HitlActionRequest, originOf?: McpToolOriginOf): ApprovalAction => {
   const tool = request.toolName?.trim() ?? "";
   const description = request.description?.trim();
   const note = description && !isGenericHitlDescription(description) ? description : undefined;
@@ -422,7 +444,7 @@ export const presentApprovalAction = (request: HitlActionRequest): ApprovalActio
   } else if (args && BUILT_IN[tool]) {
     presented = BUILT_IN[tool](args);
   } else {
-    presented = presentMcp(tool, request.args) ?? {
+    presented = presentMcp(tool, request.args, originOf?.(tool) ?? null) ?? {
       icon: Wrench,
       tone: "neutral",
       verb: titleFromArgs(tool, args) ?? humaniseName(tool),
@@ -440,9 +462,9 @@ export const presentApprovalAction = (request: HitlActionRequest): ApprovalActio
  * tool approval (a free-form question an agent raised) becomes one action
  * carrying its text, so nothing is ever shown as a raw dump.
  */
-export const presentApprovalActions = (content: unknown): ApprovalAction[] => {
+export const presentApprovalActions = (content: unknown, originOf?: McpToolOriginOf): ApprovalAction[] => {
   const requests = hitlActionRequests(content);
-  if (requests.length) return requests.map(presentApprovalAction);
+  if (requests.length) return requests.map((request) => presentApprovalAction(request, originOf));
   const wrapped = asToolArgs(content);
   const value = wrapped && asToolArgs(wrapped.value) ? asToolArgs(wrapped.value) : wrapped;
   const question =

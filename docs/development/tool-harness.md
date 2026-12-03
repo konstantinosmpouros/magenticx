@@ -330,12 +330,23 @@ See [database-schema](../architecture/database-schema.md#agent_runtime-tables) f
   shows its arguments through the generic view); Tavily results have dedicated views
   (`features/chat/lib/mcpToolPresentation.ts` + `message_parts/McpToolViews.tsx`):
   web results as cards, extracted pages as Markdown, crawls and maps as page lists.
-  arXiv's views were removed with arXiv (plan 46). Any other MCP tool's JSON renders as a readable
-  key/value tree. MCP output is **untrusted**: it is rendered without raw HTML and
+  A step whose tool is on one of the user's MCP servers (matched like the approval
+  card, `lib/mcpToolDirectory.ts`, provided through `McpToolOriginContext`) shows the
+  MCP mark and is titled **Server · Tool** (*Tavily · Search*) instead of its
+  model-facing name (`tavily__tavily_search`). Its arguments, like any tool's with
+  no view of its own, are labelled values as the approval card shows them (unset
+  options left out, nothing for a call with none), never a JSON pane.
+  arXiv's views were removed with arXiv (plan 46). Any other tool's JSON with no view of
+  its own (`message_parts/JsonResultView.tsx`, parsing in `lib/jsonResult.ts`) renders a
+  list of records (`items`, `results`, a bare list) as one row each — the title as a
+  link (`html_url` before an API `url`), a two-line description, up to four facts
+  (state, language, ★ stars, assignee, the last change) and every field one click
+  away — and anything else as a readable key/value tree. MCP output is **untrusted**: it is rendered without raw HTML and
   without images (no tracking pixels), and links are http(s)-only with
   `noopener noreferrer nofollow`. Because the bridge cuts stored results at 16,000
-  characters, JSON results are read **tolerantly** — complete array items are
-  salvaged and a cut string is decoded up to the cut, never shown as escaped JSON. Two guarantees keep it safe: a
+  characters, JSON results are read **tolerantly** — a cut result is closed at its
+  last complete member (a half last record is dropped) and the step says it was cut,
+  never shown as escaped JSON. Two guarantees keep it safe: a
   **failed call** renders the generic arguments + raw result (debugging must
   never lose information), and any tool or output the parsers don't recognise
   falls back to the generic name + Parameters + Result view — so a new backend

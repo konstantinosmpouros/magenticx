@@ -51,6 +51,10 @@ import {
   CommentToolResultView,
   SuggestionReviewResultView,
 } from "./CommentToolViews";
+import { parseJsonResult } from "@/features/chat/lib/jsonResult";
+import { JsonResultView } from "./JsonResultView";
+import { argFields } from "@/features/chat/lib/approvalPresentation";
+import { HitlActionSummary } from "./HitlActionSummary";
 import { McpResultView } from "./McpToolViews";
 import { SourceCards } from "./SourceCards";
 import { STATUS_META } from "./subagentStatus";
@@ -272,8 +276,11 @@ export const ToolCallArgsView = ({
       );
     }
 
+    // Any other tool (an MCP server's, mostly): its arguments as labelled
+    // values, as the approval card shows them — unset options left out, never
+    // JSON, and nothing at all for a call with no arguments.
     default:
-      return toolIsBare(tool.name) ? null : <ToolInput input={a} />;
+      return toolIsBare(tool.name) ? null : <HitlActionSummary summary={{ title: "", fields: argFields(a) }} />;
   }
 };
 
@@ -448,7 +455,12 @@ export const ToolCallResultView = ({
     case "create_skill":
       return isRoutineSuccess(tool.name, result) ? null : <Note tone="warn">{result}</Note>;
 
-    default:
+    default: {
+      // A tool with no view of its own (any MCP server's, mostly): JSON as
+      // rows or a readable tree, repaired when the bridge cut it.
+      const json = parseJsonResult(result);
+      if (json) return <JsonResultView value={json.value} cut={json.repaired || tool.resultTruncated} />;
       return generic;
+    }
   }
 };
