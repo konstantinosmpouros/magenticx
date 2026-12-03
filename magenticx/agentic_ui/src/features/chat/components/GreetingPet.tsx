@@ -1,10 +1,19 @@
-import { useCallback, useEffect, useRef, type RefObject } from "react";
-import { useIsPresent, usePresenceData } from "framer-motion";
+import { useCallback, useEffect, useId, useRef, useState, type RefObject } from "react";
+import { motion, useIsPresent, usePresenceData } from "framer-motion";
 
+import { PersonaBody, PersonaFace, PersonaUnder } from "@/features/chat/components/private_pet_parts/PersonaOverlay";
+import { PersonaPuff } from "@/features/chat/components/private_pet_parts/PersonaPuff";
+import { PersonaWhisper } from "@/features/chat/components/private_pet_parts/PersonaWhisper";
+import { usePersonaActing } from "@/features/chat/hooks/usePersonaActing";
 import { usePetStage } from "@/shared/hooks/usePetStage";
 import { GREETING_SCENES, lookAround, sendJump } from "@/shared/lib/pet-motion";
+import type { PetScene, PrivatePersonaId } from "@/shared/lib/types";
+import { cn } from "@/shared/lib/utils";
 import { Companion } from "@/shared/ui/companion";
 import { PetStage } from "@/shared/ui/pet-stage";
+
+/** In a private chat the persona does the acting: no greeting scenes. */
+const NO_SCENES: PetScene[] = [];
 
 type GreetingPetProps = {
   /** A run is streaming or thinking: it thinks, and no scene plays. */
@@ -15,6 +24,12 @@ type GreetingPetProps = {
   headlineRef: RefObject<HTMLElement | null>;
   /** The composer's card: the pet hides behind it. */
   composerRef: RefObject<HTMLElement | null>;
+  /**
+   * A private chat's persona (usePrivatePersona), null outside one: the pet
+   * wears its disguise and acts the part instead of playing its scenes.
+   */
+  persona?: PrivatePersonaId | null;
+  /** Sizes the pet (its box); the pet fills it. */
   className?: string;
 };
 
@@ -26,14 +41,21 @@ type GreetingPetProps = {
  * letters…), and after a long while it nods off. Hovered, it leans in and
  * sparkles; clicked, it giggles.
  *
+ * In a private chat it goes undercover as the chat's persona: the disguise
+ * is drawn in the Companion's overlay slots (private_pet_parts/), and the
+ * persona's acts, glances and lines (usePersonaActing) replace the scenes.
+ * Switching private off plays the disguise's exit back to the plain pet.
+ * Outside a private chat nothing of this renders.
+ *
  * When the greeting leaves because the user sent a message, the greeting's
  * AnimatePresence says so (`custom`): the pet does its send jump while the
  * greeting holds on for it, then fades out thinking.
  */
-export function GreetingPet({ busy, typing, headlineRef, composerRef, className }: GreetingPetProps) {
+export function GreetingPet({ busy, typing, headlineRef, composerRef, persona = null, className }: GreetingPetProps) {
   const stageRef = useRef<HTMLDivElement>(null);
   const targets = useCallback(() => ({ headline: headlineRef.current, composer: composerRef.current }), [headlineRef, composerRef]);
-  const pet = usePetStage({ stageRef, scenes: GREETING_SCENES, filler: lookAround, targets, busy, typing });
+  const pet = usePetStage({ stageRef, scenes: persona ? NO_SCENES : GREETING_SCENES, filler: lookAround, targets, busy, typing });
+  const acting = usePersonaActing({ persona, quiet: busy || typing });
 
   const present = useIsPresent();
   const sent = usePresenceData() === true;
@@ -42,9 +64,37 @@ export function GreetingPet({ busy, typing, headlineRef, composerRef, className 
     if (!present && sent) react(sendJump);
   }, [present, sent, react]);
 
+  // The overlay slots mount with the first persona and stay (empty) after it
+  // leaves, so its exit can play; a pet that never went private has none.
+  const [disguised, setDisguised] = useState(Boolean(persona));
+  if (persona && !disguised) setDisguised(true);
+  const uid = `persona-${useId().replace(/:/g, "")}`;
+  const slot = { persona: acting.worn, act: acting.act, reduce: acting.reduce, uid };
+
   return (
-    <PetStage stageRef={stageRef} hover={pet.hover} handlers={pet.handlers} className={className}>
-      <Companion state={pet.state ?? (busy ? "thinking" : "idle")} glow followPointer watching={typing} />
-    </PetStage>
+    <motion.div
+      className={cn("relative", className)}
+      animate={acting.petControls}
+      style={{ transformOrigin: "50% 85%" }}
+      data-persona={acting.worn ?? undefined}
+      data-persona-glance={acting.glance ?? undefined}
+      data-persona-face={acting.face ?? undefined}
+    >
+      <PetStage stageRef={stageRef} hover={pet.hover} handlers={pet.handlers} className="size-full">
+        <Companion
+          state={pet.state ?? (busy ? "thinking" : "idle")}
+          glow
+          followPointer
+          watching={typing}
+          overlay={
+            disguised
+              ? { under: <PersonaUnder {...slot} />, face: <PersonaFace {...slot} />, body: <PersonaBody {...slot} /> }
+              : undefined
+          }
+        />
+      </PetStage>
+      {acting.beat ? <PersonaPuff key={acting.beat} /> : null}
+      {disguised ? <PersonaWhisper line={acting.line} reduce={acting.reduce} /> : null}
+    </motion.div>
   );
 }

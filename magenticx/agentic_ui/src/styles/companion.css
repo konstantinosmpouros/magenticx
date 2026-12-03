@@ -17,7 +17,9 @@
            .companion-act (data-pet-part="body": the pet-motion engine's acts and scenes) >
              AnimatedLogo (the orb, its liquid in the state's mode, calmed behind
              the face) + .companion-calm (the calm patch for the still image)
-             + svg.companion-face
+             + svg.companion-overlay (an overlay's `under` slot, if given)
+             + svg.companion-face (+ the overlay's `face` slot at its end)
+             + svg.companion-overlay (an overlay's `body` slot, if given)
      + svg.companion-fx (each state's effects; not compact)
    Colours: the face is white glass with a hint of the orb's own glow, on the
    dark calm patch; the effects take the theme's --orb-glow-*.
@@ -32,8 +34,21 @@
    Watching (data-watching): leaning in, eyes down at the text being typed.
    Voices (data-voice): each realtime voice talks its own way (§ Voices).
    Reactive (data-reactive, voice mode): the caller sets --voice-level (0..1)
-   on an ancestor every frame; the mouth opens with it, the body and the halo
-   swell with it and the listening arcs reach out with it. */
+   every frame on the parts marked data-voice-level (the mouth, the body's
+   breathe layer, the halo, the listening arcs); the mouth opens with it, the
+   body and the halo swell with it and the arcs reach out with it. */
+
+/* The live sound level, not inherited: it is written on each of its four
+   consumers (useVoiceLevel), so a frame's write restyles those four alone.
+   As an inherited property set on an ancestor, every write restyled the whole
+   pet below it, ~145 times a second: in the perf lab, voice mode speaking
+   spent ~200 ms per second in style recalc (4x CPU: 41 of 298 frames over
+   25 ms). */
+@property --voice-level {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
 
 @property --companion-float {
   syntax: "<number>";
@@ -156,7 +171,8 @@
 }
 
 .companion-face,
-.companion-fx {
+.companion-fx,
+.companion-overlay {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -578,6 +594,24 @@
 .companion-fx > g {
   opacity: 0;
   transition: opacity 0.35s var(--companion-ease);
+}
+/* A hidden state's effects hold still: every one of them loops forever, and an
+   SVG shape's animation is restyled on the main thread each frame — about 40
+   invisible loops cost ~13% of the main thread at rest (measured). Only the
+   shown state's effects run (the rule below), like the aura's layers. */
+.companion-fx > g * {
+  animation-play-state: paused;
+}
+.companion[data-state="listening"] .companion-fx-listen *,
+.companion[data-state="thinking"] .companion-fx-think *,
+.companion[data-state="happy"] .companion-fx-happy *,
+.companion[data-state="surprised"] .companion-fx-surprise *,
+.companion[data-state="sleeping"] .companion-fx-sleep *,
+.companion[data-state="waking"] .companion-fx-wake *,
+.companion[data-state="muted"] .companion-fx-muted *,
+.companion[data-state="sad"] .companion-fx-sad *,
+.companion[data-state="speaking"] .companion-fx-voice * {
+  animation-play-state: running;
 }
 .companion[data-state="listening"] .companion-fx-listen,
 .companion[data-state="thinking"] .companion-fx-think,
@@ -1036,6 +1070,23 @@
 .companion[data-voice="coral"] .companion-voice-coral,
 .companion[data-voice="shimmer"] .companion-voice-shimmer {
   opacity: 1;
+}
+/* Only the shown voice's effect runs while speaking; the other three (all four
+   with no voice set) sit at opacity 0 and hold still, as the hidden states'
+   effects do above. Running, their ~15 SVG shapes were restyled and laid out
+   on the main thread every frame: in the perf lab (voice mode speaking as
+   coral), pausing them took the elements restyled from ~30.6k to ~26.9k per
+   2 s and paint from 70 to 63 ms. Same specificity as the speaking rule that
+   starts them, and later, so it wins; the shown voice's rule is more specific
+   still. */
+.companion[data-state="speaking"] .companion-fx-voice > g * {
+  animation-play-state: paused;
+}
+.companion[data-state="speaking"][data-voice="echo"] .companion-voice-echo *,
+.companion[data-state="speaking"][data-voice="ballad"] .companion-voice-ballad *,
+.companion[data-state="speaking"][data-voice="coral"] .companion-voice-coral *,
+.companion[data-state="speaking"][data-voice="shimmer"] .companion-voice-shimmer * {
+  animation-play-state: running;
 }
 .companion-ring {
   fill: none;

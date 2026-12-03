@@ -9,7 +9,7 @@ type Options = {
   micStream: MediaStream | null;
   /** The reply's voice (heard while speaking). */
   replyStream: MediaStream | null;
-  /** Where `--voice-level` is written: an ancestor of the reactive companion. */
+  /** An ancestor of the reactive companion; `--voice-level` goes on its `data-voice-level` parts. */
   targetRef: RefObject<HTMLElement | null>;
   /** Off under reduced motion: the pet then keeps its own calm loops. */
   enabled: boolean;
@@ -19,6 +19,17 @@ type Options = {
 const FLOOR = 0.012;
 /** The RMS that reads as full voice; speech sits around 0.05-0.25. */
 const FULL = 0.2;
+/**
+ * Where the level is written: the companion's own consumers of it (its mouth,
+ * body, halo and arcs), not the ancestor. `--voice-level` is registered with
+ * `inherits: false` (companion.css), so a write restyles those few elements
+ * only. Written on the ancestor as an inherited property, each frame's write
+ * restyled every element of the pet below it: measured in the perf lab
+ * (voice mode, speaking, 4x CPU) ~200 ms of style recalc per second and 41 of
+ * 298 frames over 25 ms.
+ */
+const LEVEL_TARGETS = "[data-voice-level]";
+
 /** Per-frame easing: the level rises fast with a syllable and falls slower. */
 const ATTACK = 0.55;
 const RELEASE = 0.14;
@@ -31,8 +42,8 @@ type AudioContextCtor = typeof AudioContext;
  * microphone; otherwise silence. Each stream feeds a WebAudio analyser on this
  * device only (nothing is recorded or sent anywhere, and nothing is routed to
  * the speakers, so there is no echo). Every animation frame the level (0..1,
- * eased) is written to `--voice-level` on the target element, so the pet
- * reacts without a React render per frame.
+ * eased) is written to `--voice-level` on the target's `data-voice-level`
+ * elements, so the pet reacts without a React render per frame.
  *
  * Returns whether a level is live: false with no WebAudio, under reduced
  * motion or before a stream exists, and the pet then keeps its own loops.
@@ -111,7 +122,11 @@ export function useVoiceLevel({ status, muted, micStream, replyStream, targetRef
       level += (goal - level) * (goal > level ? ATTACK : RELEASE);
       if (Math.abs(level - written) > 0.004) {
         written = level;
-        target.style.setProperty("--voice-level", level.toFixed(3));
+        const value = level.toFixed(3);
+        // Looked up per write: the companion may re-render its parts.
+        target.querySelectorAll<HTMLElement | SVGElement>(LEVEL_TARGETS).forEach((el) => {
+          el.style.setProperty("--voice-level", value);
+        });
       }
       frame = requestAnimationFrame(tick);
     };
@@ -123,7 +138,9 @@ export function useVoiceLevel({ status, muted, micStream, replyStream, targetRef
       mic?.source.disconnect();
       reply?.source.disconnect();
       context.close().catch(() => undefined);
-      target.style.removeProperty("--voice-level");
+      target.querySelectorAll<HTMLElement | SVGElement>(LEVEL_TARGETS).forEach((el) => {
+        el.style.removeProperty("--voice-level");
+      });
     };
   }, [enabled, micStream, replyStream, targetRef]);
 

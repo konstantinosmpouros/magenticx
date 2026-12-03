@@ -1,0 +1,60 @@
+/* Private personas: the new chat's pet in a private chat
+   (features/chat/components/GreetingPet.tsx, hooks/usePersonaActing.ts).
+
+   The pet's wrapper carries the persona's channels:
+     data-persona          the persona worn (any value: a disguise is on)
+     data-persona-glance   l | r | up | down: an act sends the eyes there
+     data-persona-face     lidded | wink | dark | glow (space-separated)
+   They reshape the Companion's own eyes. A glance overrides the eyes'
+   transform (the pet's own gaze is an inline variable, and the pet stage's
+   gaze channel a rule, so only `!important` wins over both while the glance
+   lasts); the eyes' own transition carries the move. Transform, opacity and
+   filter only. Under reduced motion no glance or act runs (the hook), and
+   these changes land without a transition. */
+
+[data-persona] .companion-eyes {
+  transition:
+    transform 0.28s var(--companion-ease),
+    opacity 0.3s ease;
+}
+
+[data-persona-glance="l"] .companion-eyes {
+  transform: translate(-5.5px, 0.5px) !important;
+}
+[data-persona-glance="r"] .companion-eyes {
+  transform: translate(5.5px, 0.5px) !important;
+}
+[data-persona-glance="up"] .companion-eyes {
+  transform: translate(0.5px, -3.5px) !important;
+}
+[data-persona-glance="down"] .companion-eyes {
+  transform: translate(-1px, 3px) !important;
+}
+
+/* Smug: the top of each eye cut flat, as if half-lidded. */
+[data-persona-face~="lidded"] .companion-eye-blink {
+  clip-path: inset(46% -20% -20% -20%);
+}
+
+/* A wink: the right eye shut for a moment. */
+[data-persona-face~="wink"] .companion-eye-r .companion-eye-blink {
+  transform: scaleY(0.1) !important;
+  transition: transform 0.14s ease-in-out;
+}
+
+/* Lights out: the eyes fade to almost nothing. */
+[data-persona-face~="dark"] .companion-eyes {
+  opacity: 0.06;
+}
+
+/* In the dark: the eyes glow like lamps. */
+[data-persona-face~="glow"] .companion-eyes {
+  filter: drop-shadow(0 0 2.5px hsl(var(--primary-glow))) drop-shadow(0 0 1.2px hsl(var(--companion-eye))) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-persona] .companion-eyes,
+  [data-persona-face~="wink"] .companion-eye-r .companion-eye-blink {
+    transition: none;
+  }
+}

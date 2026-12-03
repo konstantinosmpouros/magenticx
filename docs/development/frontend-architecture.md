@@ -28,6 +28,7 @@ src/
     composer.css  orb.css                 #   the composer's light; the AI orb (shared/ui/orb.tsx) per state
     companion.css                         #   the pet (shared/ui/companion.tsx): voice mode (a way per voice), reply transition + panel headers (compact thinking), Plan + Agent map; maps the pet-motion channels onto its face
     pet-motion.css                        #   the pet stage (shared/ui/pet-stage.tsx): travel wrapper, scene props, the hover orbit
+    private-pet.css                       #   a private chat's persona on the greeting pet: eye glances and face modes (§ The private personas)
     skeleton.css  toast.css  markdown.css scrollbars.css  misc.css
 
   app/                       # the persistent workspace shell (App.tsx's layout route)
@@ -56,7 +57,8 @@ src/
                    #   the platform skills read-only); ToolList says "Not in your Plugins"
                    #   for a server only the agent's definition lists, and links to Plugins
     chat/          # conversation rendering + chat handlers/hooks + sidebar
-      components/  #   ChatBody, ChatMessage, ChatInputBar (+ GreetingPet: the new chat's pet, § The pet's scenes), ChatHeader, ChatSidebar,
+      components/  #   ChatBody, ChatMessage, ChatInputBar (+ GreetingPet: the new chat's pet, § The pet's scenes;
+                   #   private_pet_parts/*: a private chat's persona disguises, § The private personas), ChatHeader, ChatSidebar,
                    #   AgentRunTimeline, HitlInputTakeover, ComposerTaskNotices,
                    #   message_parts/* (incl. the async-task parts: TaskTreeCards,
                    #   TaskRefBlockView, TaskSettledMarker, TaskNoticeRow, MessageTaskTree,
@@ -576,6 +578,31 @@ agent's dot pet will play the same scenes later.
 | Contract | `shared/lib/types/petMotion.ts` | A pet marks its layers `data-pet-part="body" \| "face" \| "shadow" \| "aura"` and gives its body's place in the stage (`PetGeometry`; the Companion: `COMPANION_PET_GEOMETRY`). The engine writes channels on the stage: `data-pet-face` (tokens: smile, blush, closed, wide, squint, sleepy, o, O, pucker, tiny), `data-pet-fx` (sparkle, burst), `data-pet-blink`, `data-pet-still`, `data-pet-gaze` with `--pet-gx`/`--pet-gy`, and `data-pet-head` with `--pet-hx`/`hy`/`hr`/`hsx`/`hsy`. The pet's own CSS maps them onto its face (`companion.css` § Pet motion channels). A new pet needs the parts, a geometry and that mapping, nothing more. |
 
 The send jump: `ChatInputBar` marks a send from the new chat (`greetingSent`) and hands it to the greeting's `AnimatePresence` as `custom`. The greeting then waits 0.75 s before it fades, and `GreetingPet` reads that through `usePresenceData` and jumps. The letter games move only the transforms of SplitText's `[data-split-char]` spans, so the text and its `aria-label` never change. Every inline style a scene borrows (a transform origin, a stacking order, the headline's `overflow`) is returned when the scene ends or is cancelled (`pet-headline.test.ts`). If the quote rotates mid-scene, the rig sees its letters leave the page and eases home.
+
+### The private personas
+
+In a private chat the greeting pet goes undercover: it wears one of five persona disguises and acts the part. Each new private chat (Private mode switched on over a new chat) picks one **at random, never the one the last private chat wore**. The pick holds for that chat: a re-render or a remount of the composer (a page over the chat, a reload) shows the same persona. Switching Private mode off (or leaving the chat, which turns it off) plays the disguise's exit back to the plain pet. Outside a private chat nothing of it renders. Only the greeting pet wears it; the compact waiting pet in a private chat's replies stays plain (a disguise at 32 px would not read).
+
+| Persona | Look | Idle acts (★ new with a line) |
+| --- | --- | --- |
+| The Night Club Owner (`club`) | white fedora, white silk scarf, half-lidded eyes, a gold-tooth sparkle | adjust scarf, gold tooth, hat brush, ★ welcome nod (wink), ★ velvet rope |
+| The Phantom Boss (`phantom`) | the orb dimmed to a silhouette with a violet rim, a very wide brim, only the eyes lit | lights flicker, slow turn, lights out, ★ fade away, ★ loom |
+| The Lookout (`lookout`) | newsboy cap, a newspaper held up with two eye holes | lower the paper, rustle, eyes in the holes, ★ turn the page, ★ sidle |
+| The Consigliere (`consigliere`) | pinstripe trilby and bow tie, browline glasses worn low, one raised brow | raised brow, peek over the frames, frames glint, ★ knowing nod, ★ straighten tie |
+| The Informant (`informant`) | trench collar up over the mouth, hat pulled low, eyes darting | shifty glance, collar tug, brim pull, ★ lean in, ★ duck into the collar |
+
+Arriving, the disguise drops on (the hat lands with a small squash, the lenses glint), the pet glances around and whispers its arrival line. While the chat is idle (no typing, no run) it plays one of its acts every 6–9 s, each with one of its quotes in a small bubble beside it, none repeated until all are said. The persona replaces the greeting scenes; hover, click, sleep and the send jump work as before. Under reduced motion the disguise swaps in and out at once, with no acting and no lines.
+
+| Piece | Where | What it does |
+| --- | --- | --- |
+| Pick | `features/chat/lib/privatePersona.ts` | `pickPrivatePersona(last)` (random, never `last`), `start` / `resume` / `endPrivatePersona` over one sessionStorage record `{persona, open}` (read through an id guard, with an in-memory fallback when storage is blocked), and `drawQuote` (the no-repeat quote bag). |
+| Data | `features/chat/lib/privatePersonas.ts` | Each persona's entrance, arrival line, quotes and acts (an act's id is the variant its disguise parts animate to), and `PERSONA_TIMING`. Types: `shared/lib/types/privatePersona.ts`. |
+| Hooks | `features/chat/hooks/usePrivatePersona.ts`, `usePersonaActing.ts` | The first runs in `ChatInputBar` (always mounted while the greeting comes and goes) and turns Private mode switches into picks. The second runs the persona on `GreetingPet`: the entrance, the idle acts and lines, eye glances and face modes, whole-pet moves, and the puff between two personas. |
+| Art | `features/chat/components/private_pet_parts/` | One file per persona's disguise, built from `DisguisePart` (an animated SVG group with hidden / shown / gone and its acts' variants; kit: `lib/privatePetArt.ts`), plus `PersonaOverlay` (the three slots), `PersonaWhisper` and `PersonaPuff`. Colours are tokens only (the pet's `--companion-*`, the incognito scope's primary and status colours). |
+| Slots | `shared/ui/companion.tsx` `overlay` | `{under, face, body}`: drawn between the orb and the face, at the end of the face SVG (riding with the eyes), and over the face, all in the body's 100x100 space and moving with it. Each renders only when given. |
+| Eyes | `styles/private-pet.css` | `data-persona-glance` and `data-persona-face` (lidded, wink, dark, glow) on the pet's wrapper reshape the Companion's own eyes. |
+
+Tests: `private-persona.test.tsx` (the pick never repeats, the persona is stable within a chat and survives blocked storage, nothing renders outside private mode, reduced motion never acts).
 
 The waiting pet in the chat (`AiTransitionIndicator`, also used by the builder's Try it and the agent map's detail) is a compact Companion at 32 px, so its liquid shader runs; below 32 px it would be a still image. Compact and thinking, it bobs with a squash on each beat, sways, glances up-left then up-right and breathes a ring out (`companion.css` § Compact thinking). The `dots` prop adds three pulsing dots beside it. The panel headers reuse the same compact thinking, without the dots. Under reduced motion only a gentle opacity pulse remains.
 

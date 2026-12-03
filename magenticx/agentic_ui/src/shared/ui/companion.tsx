@@ -5,12 +5,12 @@
  * calmed behind the face), the face and effects are inline SVG, and the motion
  * is styles/companion.css.
  */
-import { useId, useRef, type CSSProperties } from "react";
+import { useId, useRef, type CSSProperties, type ReactNode } from "react";
 import { useReducedMotion } from "framer-motion";
 import { useTheme } from "next-themes";
 
 import { useCompanionGaze } from "@/shared/hooks/useCompanionGaze";
-import type { CompanionGaze, CompanionState } from "@/shared/lib/types";
+import type { CompanionGaze, CompanionOverlay, CompanionState } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
 import { AnimatedLogo } from "@/shared/ui/logo/animated-logo";
 import { COMPANION_MOTION, type LiquidMode } from "@/shared/ui/logo/motion";
@@ -49,9 +49,10 @@ type CompanionProps = {
   /** The orb's halo behind the body, pulsing with the state (the big placements). */
   glow?: boolean;
   /**
-   * A live sound level drives it: the caller sets `--voice-level` (0..1) on an
-   * ancestor each frame, and the mouth, halo and listening arcs follow it
-   * instead of their own loops (voice mode).
+   * A live sound level drives it: the caller sets `--voice-level` (0..1) each
+   * frame on the elements marked `data-voice-level` inside it (not on an
+   * ancestor: see companion.css § Reactive), and the mouth, halo and listening
+   * arcs follow it instead of their own loops (voice mode).
    */
   reactive?: boolean;
   /**
@@ -73,6 +74,12 @@ type CompanionProps = {
   artwork?: string;
   /** Read out as an image when set; otherwise the companion is decorative. */
   label?: string;
+  /**
+   * Things drawn over it in its body's space, moving with the body: a
+   * private chat's persona disguise (features/chat GreetingPet). Each slot
+   * renders only when given, so a companion without one is unchanged.
+   */
+  overlay?: CompanionOverlay;
   className?: string;
 };
 
@@ -113,6 +120,7 @@ export function Companion({
   voice,
   artwork,
   label,
+  overlay,
   className,
 }: CompanionProps) {
   const { resolvedTheme } = useTheme();
@@ -151,7 +159,7 @@ export function Companion({
       {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}
     >
       {glow ? (
-        <div className="companion-aura" data-pet-part="aura">
+        <div className="companion-aura" data-pet-part="aura" data-voice-level="">
           <div className="companion-aura-spin" />
           <div className="companion-aura-think" />
           <div className="companion-aura-pulse" />
@@ -173,7 +181,7 @@ export function Companion({
             <div className="companion-talk">
               <div className="companion-sway">
                 <div className="companion-jolt">
-                  <div className="companion-breathe">
+                  <div className="companion-breathe" data-voice-level="">
                     <div className="companion-pose">
                       <div className="companion-act" data-pet-part="body">
                         <AnimatedLogo
@@ -185,7 +193,9 @@ export function Companion({
                         {/* The shader's calm patch, for the still image (small,
                             reduced motion, no WebGL): hidden once it draws. */}
                         <div className="companion-calm" />
-                        <CompanionFace />
+                        {overlay?.under ? <OverlayLayer>{overlay.under}</OverlayLayer> : null}
+                        <CompanionFace>{overlay?.face}</CompanionFace>
+                        {overlay?.body ? <OverlayLayer>{overlay.body}</OverlayLayer> : null}
                       </div>
                     </div>
                   </div>
@@ -213,9 +223,10 @@ export function Companion({
  * Each eye holds all its shapes — the open pill, the smile arc, the closed
  * lid — and the state (or an act) shows one; the open pill blinks in its own
  * group so a blink composes with the state's eye shape. Brows show only when
- * sad; the mouth has a shape per mood.
+ * sad; the mouth has a shape per mood. An overlay's face slot (`children`)
+ * is drawn last, over the eyes.
  */
-function CompanionFace() {
+function CompanionFace({ children }: { children?: ReactNode }) {
   // One gradient per companion: ids are page-wide, and two companions sharing
   // one would break when the first unmounts.
   const eyeFill = `companion-eye-${useId().replace(/:/g, "")}`;
@@ -265,12 +276,32 @@ function CompanionFace() {
       </g>
 
       <g className="companion-mouth" transform="translate(50 65)">
-        <rect className="companion-mouth-talk" x="-5.5" y="-2.75" width="11" height="5.5" rx="2.75" />
+        <rect
+          className="companion-mouth-talk"
+          data-voice-level=""
+          x="-5.5"
+          y="-2.75"
+          width="11"
+          height="5.5"
+          rx="2.75"
+        />
         <ellipse className="companion-mouth-o" rx="3.6" ry="4.4" />
         <path className="companion-mouth-smile" d="M -6.5 -2 Q 0 4.5 6.5 -2" />
         <path className="companion-mouth-frown" d="M -6 2.5 Q 0 -3.5 6 2.5" />
         <path className="companion-mouth-zip" d="M -7 0 L 7 0 M -3.5 -2 L -3.5 2 M 0 -2 L 0 2 M 3.5 -2 L 3.5 2" />
       </g>
+
+      {/* An overlay's face slot: drawn over the eyes and moving with them. */}
+      {children}
+    </svg>
+  );
+}
+
+/** One of the overlay's layers over the body, in the face's 100x100 space. */
+function OverlayLayer({ children }: { children: ReactNode }) {
+  return (
+    <svg className="companion-overlay" viewBox="0 0 100 100" aria-hidden="true">
+      {children}
     </svg>
   );
 }
@@ -288,7 +319,7 @@ function CompanionEffects() {
   return (
     <svg className="companion-fx" viewBox="0 0 100 100" aria-hidden="true">
       {/* Listening: sound arcs breathing out at both sides. */}
-      <g className="companion-fx-listen">
+      <g className="companion-fx-listen" data-voice-level="">
         <path className="companion-arc companion-arc-1" d="M 86 41 Q 90.5 49 86 57" />
         <path className="companion-arc companion-arc-2" d="M 91 36.5 Q 97.5 49 91 61.5" />
         <path className="companion-arc companion-arc-1" d="M 14 41 Q 9.5 49 14 57" />

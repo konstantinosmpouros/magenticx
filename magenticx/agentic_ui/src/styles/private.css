@@ -153,11 +153,17 @@
 }
 
 /* Entering or leaving: every colour inside the card crosses over to the new
-   tokens instead of cutting (the hook removes the class after 700ms). */
+   tokens instead of cutting (the hook removes the class after 700ms).
+
+   Not inside an SVG (`:not(svg *)`): the pet alone is ~520 SVG shapes, and
+   giving each a colour, four border colours, a fill and a stroke to tween
+   started ~3,000 transitions at once — a second of 60-120 ms frames, measured,
+   while the shapes have no borders and the pet changes colour under its own
+   animation anyway. An icon's or the pet's shapes take the new colour at once. */
 .private-shift,
-.private-shift *:not(.private-card-glow),
-.private-shift *::before,
-.private-shift *::after {
+.private-shift *:not(.private-card-glow):not(svg *),
+.private-shift *:not(svg *)::before,
+.private-shift *:not(svg *)::after {
   transition-property: color, background-color, border-color, outline-color, text-decoration-color,
     fill, stroke, box-shadow !important;
   transition-duration: 700ms !important;

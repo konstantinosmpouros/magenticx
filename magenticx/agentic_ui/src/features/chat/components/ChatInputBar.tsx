@@ -21,6 +21,7 @@ import type { DictationStatus } from "@/shared/lib/types";
 import { DraftHighlight } from "@/features/chat/components/DraftHighlight";
 import { SlashCommandMenu } from "@/features/chat/components/SlashCommandMenu";
 import { GreetingPet } from "@/features/chat/components/GreetingPet";
+import { usePrivatePersona } from "@/features/chat/hooks/usePrivatePersona";
 import type { SlashComposer } from "@/features/chat/hooks/useSlashCommands";
 import { MIN_TEXTAREA_HEIGHT } from "@/features/chat/hooks/useChatEffects";
 import { INTERACTIVE_SURFACE } from "@/shared/lib/consts";
@@ -271,6 +272,10 @@ export function ChatInputBar(props: ChatInputBarProps) {
   };
   // The greeting's headline and the composer's card: the pet plays with them.
   const greetingHeadlineRef = React.useRef<HTMLDivElement>(null);
+  // A private chat's persona: picked when the chat starts (Private mode
+  // switched on), kept for that chat. Here, not in the greeting, because the
+  // composer stays mounted while the greeting comes and goes.
+  const privatePersona = usePrivatePersona(isPrivateMode);
 
   // The highlighted-command mirror behind the textarea (DraftHighlight): kept
   // scrolled with it, and wrapping at the same column as its scrollbar comes
@@ -840,6 +845,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                         typing={hasDraft}
                         headlineRef={greetingHeadlineRef}
                         composerRef={composerSurfaceRef}
+                        persona={privatePersona}
                         className="mx-auto -mb-1 size-24 md:size-36 [@media(max-height:680px)]:hidden"
                       />
 
