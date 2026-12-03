@@ -61,14 +61,17 @@ src/
                    #   message_parts/* (incl. the async-task parts: TaskTreeCards,
                    #   TaskRefBlockView, TaskSettledMarker, TaskNoticeRow, MessageTaskTree,
                    #   TaskStopButton; TaskSidePanel in RunSidePanels; AnswerSourcesPanel),
-                   #   approval_parts/* (the approval card's pieces, shared by HitlInputTakeover
-                   #   and message_parts/HitlInterruptCard: ApprovalHeader — the "Needs your
-                   #   approval" eyebrow + the action as a question; ApprovalPreview — the target
-                   #   chip + the detail, long ones clamped behind "Show full file" / "Show more"; ApprovalDecision
-                   #   — Reject | Approve, Reject swapping them for the reason field with Back /
-                   #   Send, Approve hidden meanwhile; in the field Enter is a newline,
-                   #   Ctrl/Cmd+Enter sends the rejection, Escape goes back; ApprovalResult — the
-                   #   one-line outcome after the decision)
+                   #   approval_parts/* — two cards' pieces. HitlInputTakeover (the composer's
+                   #   approval card, view model lib/approvalActions.ts): ApprovalActionParts —
+                   #   the tool tile (its tone says how far the call reaches), the ask as one
+                   #   sentence, the facts line; ApprovalDetailPanel — the flush panel the call
+                   #   opens (code with line numbers, diff, a black terminal, Markdown, pages,
+                   #   fields; lines wrap, long ones cut behind "Show all"); ApprovalBatchRow —
+                   #   one row of several with ✕ / ✓; ApprovalReasonField — the deny reason
+                   #   (Enter is a newline, Ctrl/Cmd+Enter sends, Escape goes back);
+                   #   ApprovalReceipt — the one line after. message_parts/HitlInterruptCard (a
+                   #   sub-agent task's approval, view model lib/approvalPresentation.ts):
+                   #   ApprovalHeader, ApprovalPreview, ApprovalDecision, ApprovalResult
       lib/         #   pure helpers, e.g. taskTreeAdapter (task tree → sub-agent cards),
                    #   sources (the citation source registry: durable + events + live,
                    #   plan 42), citationText (markers → [1] + "Sources:" for Copy),

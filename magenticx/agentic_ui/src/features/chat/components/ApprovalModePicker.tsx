@@ -30,8 +30,6 @@ const MODE_ICONS: Record<ApprovalMode, LucideIcon> = {
 type ApprovalModePickerProps = {
   mode: ApprovalMode;
   onChange: (mode: ApprovalMode) => void;
-  /** Where the menu opens: above the composer, or below the approval card's header. */
-  side?: "top" | "bottom";
   className?: string;
 };
 
@@ -42,7 +40,7 @@ type ApprovalModePickerProps = {
  * working; it applies from the agent's next step. Shift+Tab in the composer
  * cycles it.
  */
-export function ApprovalModePicker({ mode, onChange, side = "top", className }: ApprovalModePickerProps) {
+export function ApprovalModePicker({ mode, onChange, className }: ApprovalModePickerProps) {
   const [open, setOpen] = React.useState(false);
   const touchMenuTrigger = useTouchMenuTrigger();
   const Icon = MODE_ICONS[mode];
@@ -72,11 +70,11 @@ export function ApprovalModePicker({ mode, onChange, side = "top", className }: 
             </button>
           </DropdownMenuTrigger>
         </TooltipTrigger>
-        <TooltipContent side={side} align="center">
+        <TooltipContent side="top" align="center">
           <p>Approval mode · Shift+Tab</p>
         </TooltipContent>
       </Tooltip>
-      <DropdownMenuContent side={side} align="start" className="w-72">
+      <DropdownMenuContent side="top" align="start" className="w-72">
         <DropdownMenuLabel>Which tool calls ask first</DropdownMenuLabel>
         {APPROVAL_MODES.map((option) => {
           const selected = option === mode;

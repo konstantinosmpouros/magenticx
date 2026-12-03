@@ -67,6 +67,13 @@
     --file-text: 190 76% 32%;
     --file-code: 252 58% 54%;
 
+    /* A command about to run (the approval card's terminal): black with light
+       text and a green prompt in EVERY theme, so it reads as a terminal at a
+       glance. Midnight does not override it. */
+    --terminal: 240 10% 4%;
+    --terminal-foreground: 240 5% 96%;
+    --terminal-prompt: 158 64% 52%;
+
     /* A sub-agent at work (styles/subagent.css): its status chip and the light
        that runs round its card. The primary holds AA for the chip text on
        white; the glow is the theme's lighter swatch. */

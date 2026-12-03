@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { HitlInputTakeover } from "@/features/chat/components/HitlInputTakeover";
@@ -12,10 +12,18 @@ import {
   presentInterrupt,
   type ApprovalField,
 } from "@/features/chat/lib/approvalPresentation";
+import {
+  approvalSentence,
+  hasApprovalPanel,
+  isLongApprovalDetail,
+  presentApprovalAction,
+  presentApprovalActions,
+} from "@/features/chat/lib/approvalActions";
 import { isGenericHitlDescription } from "@/features/inference";
 
 /**
- * The approval surface. Worth covering before the ChatPage restructure moves it:
+ * The approval surfaces: the input-bar card (HitlInputTakeover, approvalActions.ts)
+ * and a sub-agent task's card (HitlInterruptCard, approvalPresentation.ts). Worth covering before the ChatPage restructure moves it:
  * a sub-agent approval failing here is what produced a run that died with no
  * message, and the failure was only visible by exercising the UI.
  */
@@ -57,28 +65,42 @@ const taskInterrupt = {
   },
 };
 
+const batchInterrupt = {
+  interruptId: "int-batch",
+  threadId: "thread-1",
+  content: {
+    value: {
+      action_requests: [
+        { name: "execute", args: { command: "rm -rf build" } },
+        { name: "write_file", args: { file_path: "/out/b.md", content: "# Hi" } },
+      ],
+    },
+  },
+};
+
 const kinds = (fields: ApprovalField[]) => fields.map((field) => field.kind);
 
 describe("HitlInputTakeover", () => {
-  it("asks the action as a question, its target in view", () => {
+  it("asks the action as one sentence, its target set apart", () => {
     renderTakeover(async () => {});
-    expect(screen.getByRole("heading", { name: "Write a.txt?" })).toBeInTheDocument();
-    expect(screen.getByText("Needs your approval")).toBeInTheDocument();
-    expect(screen.getByText("/out/a.txt")).toBeInTheDocument();
-    // No reason field until Reject is pressed.
+    expect(screen.getByRole("heading", { name: "Create /out/a.txt" })).toBeInTheDocument();
+    expect(screen.getByText("/out/a.txt").tagName).toBe("CODE");
+    // No reason field until Deny is pressed, and no approval-mode chip (the
+    // composer's alone).
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Approval mode/ })).not.toBeInTheDocument();
   });
 
-  it("sends an approve decision, then collapses to the result", async () => {
+  it("sends an allow decision, then collapses to the receipt", async () => {
     const onResolve = vi.fn().mockResolvedValue(undefined);
     renderTakeover(onResolve);
 
-    await userEvent.click(screen.getByRole("button", { name: /approve/i }));
+    await userEvent.click(screen.getAllByRole("button", { name: "Allow" })[0]);
 
     await waitFor(() => expect(onResolve).toHaveBeenCalledTimes(1));
-    expect(onResolve.mock.calls[0][0]).toEqual([{ decision: "approve", reason: undefined }]);
-    expect(await screen.findByRole("status")).toHaveTextContent("Approved");
-    expect(screen.queryByRole("button", { name: /approve/i })).not.toBeInTheDocument();
+    expect(onResolve.mock.calls[0][0]).toEqual([{ decision: "approve" }]);
+    expect(await screen.findByRole("status")).toHaveTextContent("Allowed · Create /out/a.txt");
+    expect(screen.queryByRole("button", { name: "Allow" })).not.toBeInTheDocument();
   });
 
   it("surfaces a failed decision instead of failing silently, and tries it again", async () => {
@@ -90,12 +112,12 @@ describe("HitlInputTakeover", () => {
       .mockResolvedValueOnce(undefined);
     renderTakeover(onResolve);
 
-    await userEvent.click(screen.getByRole("button", { name: /approve/i }));
+    await userEvent.click(screen.getAllByRole("button", { name: "Allow" })[0]);
 
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/stale interrupt/));
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(onResolve).toHaveBeenCalledTimes(2));
-    expect(onResolve.mock.calls[1][0]).toEqual([{ decision: "approve", reason: undefined }]);
+    expect(onResolve.mock.calls[1][0]).toEqual([{ decision: "approve" }]);
   });
 
   it("shows a sub-agent hand-off as its brief, without the middleware's repr or an arguments dump", () => {
@@ -103,80 +125,68 @@ describe("HitlInputTakeover", () => {
       <HitlInputTakeover interrupt={taskInterrupt} pendingCount={1} onResolve={vi.fn() as never} />,
     );
     expect(
-      screen.getByRole("heading", { name: "Hand off to the general-purpose sub-agent?" }),
+      screen.getByRole("heading", { name: "Hand off to the general-purpose sub-agent" }),
     ).toBeInTheDocument();
     // In view at once: nothing to expand before deciding.
     expect(screen.getByRole("heading", { name: "Goal" })).toBeInTheDocument();
     expect(screen.getByText("Draw the login flow.")).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/Tool execution requires approval/);
-    expect(document.body.textContent).not.toMatch(/Arguments/i);
     expect(document.body.textContent).not.toMatch(/subagent_type|\\n/);
   });
 
-  it("titles each card of a batch by what it does", () => {
-    const batch = {
-      interruptId: "int-batch",
-      threadId: "thread-1",
-      content: {
-        value: {
-          action_requests: [
-            { name: "execute", args: { command: "rm -rf build" } },
-            { name: "write_file", args: { file_path: "/out/b.md", content: "# Hi" } },
-          ],
-        },
-      },
-    };
-    render(<HitlInputTakeover interrupt={batch} pendingCount={1} onResolve={vi.fn() as never} />);
-    expect(screen.getByRole("heading", { name: "Run a shell command?" })).toBeInTheDocument();
-    expect(screen.getByText("rm -rf build")).toBeInTheDocument();
+  it("says how many more approvals wait in the chat", () => {
+    render(<HitlInputTakeover interrupt={interrupt} pendingCount={3} onResolve={vi.fn() as never} />);
+    expect(screen.getByText("1 of 3 waiting")).toBeInTheDocument();
   });
 
-  it("steps through a batch, then sends every decision together", async () => {
-    const batch = {
-      interruptId: "int-batch-2",
-      threadId: "thread-1",
-      content: {
-        value: {
-          action_requests: [
-            { name: "execute", args: { command: "rm -rf build" } },
-            { name: "write_file", args: { file_path: "/out/b.md", content: "# Hi" } },
-          ],
-        },
-      },
-    };
+  it("lists a batch, one row per call with its own decision, and opens the first detail", () => {
+    render(<HitlInputTakeover interrupt={batchInterrupt} pendingCount={1} onResolve={vi.fn() as never} />);
+    expect(screen.getByRole("heading", { name: "2 actions need your OK" })).toBeInTheDocument();
+    expect(screen.getAllByRole("group", { name: /^Decision for / })).toHaveLength(2);
+    // The command's panel is open: read whole before running.
+    expect(screen.getByText("rm -rf build")).toBeInTheDocument();
+    expect(screen.getByText("0 of 2 decided")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Decide 2 more" })).toBeDisabled();
+  });
+
+  it("decides each row, then sends every decision together", async () => {
     const onResolve = vi.fn(async () => {});
-    render(<HitlInputTakeover interrupt={batch} pendingCount={1} onResolve={onResolve} />);
-    expect(screen.getByText("2 actions to review")).toBeInTheDocument();
-    expect(screen.getAllByRole("tab")).toHaveLength(2);
-    // Nothing to send until each action is decided.
-    expect(screen.queryByRole("button", { name: /Send decisions/ })).not.toBeInTheDocument();
+    render(<HitlInputTakeover interrupt={batchInterrupt} pendingCount={1} onResolve={onResolve} />);
+    const rows = screen.getAllByRole("group", { name: /^Decision for / });
 
-    await userEvent.click(screen.getByRole("button", { name: /Reject/ }));
+    await userEvent.click(within(rows[0]).getByRole("button", { name: "Deny" }));
     await userEvent.type(screen.getByLabelText(/Tell the agent why/), "too risky");
-    await userEvent.click(screen.getByRole("button", { name: "Send rejection" }));
-    await waitFor(() =>
-      expect(screen.getByRole("heading", { name: "Write b.md?" })).toBeInTheDocument(),
-    );
-    await userEvent.click(screen.getByRole("button", { name: /^Approve$/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Done" }));
+    await userEvent.click(within(rows[1]).getByRole("button", { name: "Allow" }));
 
-    expect(screen.getByRole("tab", { name: /Action 1: .*\(rejected\)/ })).toBeInTheDocument();
-    expect(screen.getByText(/1 approved · 1 rejected/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: /Send decisions/ }));
+    expect(within(rows[0]).getByRole("button", { name: "Deny" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("1 allowed · 1 denied")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
     expect(onResolve).toHaveBeenCalledWith([
       { decision: "reject", reason: "too risky" },
       { decision: "approve", reason: undefined },
     ]);
+    expect(await screen.findByRole("status")).toHaveTextContent("Allowed · 1 of 2 actions — 1 denied");
+  });
+
+  it("opens a row's panel on demand, one at a time", async () => {
+    render(<HitlInputTakeover interrupt={batchInterrupt} pendingCount={1} onResolve={vi.fn() as never} />);
+    const toggles = screen.getAllByRole("button", { expanded: false });
+    await userEvent.click(toggles.find((t) => /b\.md/.test(t.textContent ?? ""))!);
+    expect(await screen.findByText("# Hi")).toBeInTheDocument();
+    // The command's panel fades out, then leaves.
+    await waitFor(() => expect(screen.queryByText("rm -rf build")).not.toBeInTheDocument());
   });
 });
 
 /**
  * Regression: Enter in the reason field used to APPROVE the action, even with
  * the field labelled for a rejection. A reason field never approves: Enter is a
- * newline, Ctrl/Cmd+Enter sends the rejection, Escape goes back.
+ * newline, Ctrl/Cmd+Enter sends the denial, Escape goes back.
  */
-describe("the reject reason field", () => {
-  const openReject = async () => {
-    await userEvent.click(screen.getByRole("button", { name: "Reject" }));
+describe("the deny reason field", () => {
+  const openDeny = async () => {
+    await userEvent.click(screen.getAllByRole("button", { name: "Deny" })[0]);
     const field = screen.getByLabelText(/Tell the agent why/);
     expect(field).toHaveFocus();
     return field;
@@ -185,87 +195,77 @@ describe("the reject reason field", () => {
   it("Enter inserts a newline and sends nothing", async () => {
     const onResolve = vi.fn().mockResolvedValue(undefined);
     renderTakeover(onResolve);
-    const field = await openReject();
+    const field = await openDeny();
 
     await userEvent.type(field, "too long{Enter}keep it short");
     await userEvent.keyboard("{Enter}");
 
     expect(onResolve).not.toHaveBeenCalled();
     expect(field).toHaveValue("too long\nkeep it short\n");
-    expect(screen.queryByRole("button", { name: /approve/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Allow" })).not.toBeInTheDocument();
   });
 
-  it("Ctrl+Enter sends the rejection with the reason", async () => {
+  it("Ctrl+Enter sends the denial with the reason", async () => {
     const onResolve = vi.fn().mockResolvedValue(undefined);
     renderTakeover(onResolve);
-    const field = await openReject();
+    const field = await openDeny();
 
     await userEvent.type(field, "not that file");
     await userEvent.keyboard("{Control>}{Enter}{/Control}");
 
     await waitFor(() => expect(onResolve).toHaveBeenCalledTimes(1));
     expect(onResolve).toHaveBeenCalledWith([{ decision: "reject", reason: "not that file" }]);
-    expect(await screen.findByRole("status")).toHaveTextContent(/Rejected.*“not that file”/);
+    expect(await screen.findByRole("status")).toHaveTextContent(/Denied.*“not that file”/);
   });
 
-  it("Cmd+Enter sends it too, and an empty reason reads as none given", async () => {
+  it("Cmd+Enter sends it too, with no reason when none was typed", async () => {
     const onResolve = vi.fn().mockResolvedValue(undefined);
     renderTakeover(onResolve);
-    await openReject();
+    await openDeny();
 
     await userEvent.keyboard("{Meta>}{Enter}{/Meta}");
 
     await waitFor(() =>
       expect(onResolve).toHaveBeenCalledWith([{ decision: "reject", reason: undefined }]),
     );
-    expect(await screen.findByRole("status")).toHaveTextContent("No reason given");
+    expect(await screen.findByRole("status")).toHaveTextContent(/^Denied · Create \/out\/a\.txt$/);
   });
 
-  it("Escape and Back go back to the choice, focus on Reject, nothing sent", async () => {
+  it("Escape and Back go back to the choice, focus on Deny, nothing sent", async () => {
     const onResolve = vi.fn().mockResolvedValue(undefined);
     renderTakeover(onResolve);
 
-    await openReject();
+    await openDeny();
     await userEvent.keyboard("{Escape}");
-    await waitFor(() => expect(screen.getByRole("button", { name: "Reject" })).toHaveFocus());
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Deny" })[0]).toHaveFocus());
 
-    await openReject();
+    await openDeny();
     await userEvent.click(screen.getByRole("button", { name: "Back" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Reject" })).toHaveFocus());
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Deny" })[0]).toHaveFocus());
 
     expect(onResolve).not.toHaveBeenCalled();
   });
 
-  it("in a batch, Enter decides nothing and Ctrl+Enter rejects the card", async () => {
-    const batch = {
-      interruptId: "int-batch-keys",
-      threadId: "thread-1",
-      content: {
-        value: {
-          action_requests: [
-            { name: "execute", args: { command: "rm -rf build" } },
-            { name: "write_file", args: { file_path: "/out/b.md", content: "# Hi" } },
-          ],
-        },
-      },
-    };
-    render(<HitlInputTakeover interrupt={batch} pendingCount={1} onResolve={vi.fn()} />);
-    const field = await openReject();
+  it("in a batch, Enter decides nothing and Back undoes the row's denial", async () => {
+    render(<HitlInputTakeover interrupt={batchInterrupt} pendingCount={1} onResolve={vi.fn()} />);
+    const [first] = screen.getAllByRole("group", { name: /^Decision for / });
+    await userEvent.click(within(first).getByRole("button", { name: "Deny" }));
+    const field = screen.getByLabelText(/Tell the agent why/);
 
     await userEvent.type(field, "no{Enter}");
-    expect(screen.getByRole("tab", { name: /^Action 1: [^(]*$/ })).toBeInTheDocument();
+    expect(screen.getByLabelText(/Tell the agent why/)).toBeInTheDocument();
 
-    await userEvent.keyboard("{Control>}{Enter}{/Control}");
-    await waitFor(() =>
-      expect(screen.getByRole("tab", { name: /Action 1: .*\(rejected\)/ })).toBeInTheDocument(),
-    );
-    expect(screen.getByRole("tab", { name: /^Action 2: [^(]*$/ })).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(within(first).getByRole("button", { name: "Deny" })).toHaveFocus());
+    expect(within(first).getByRole("button", { name: "Deny" })).toHaveAttribute("aria-pressed", "false");
   });
 
   it("in a task's approval card, Enter never approves either", async () => {
     const onResolve = vi.fn().mockResolvedValue(undefined);
     render(<HitlInterruptCard interrupt={interrupt} resolved={false} onResolve={onResolve} />);
-    const field = await openReject();
+    await userEvent.click(screen.getByRole("button", { name: "Reject" }));
+    const field = screen.getByLabelText(/Tell the agent why/);
+    expect(field).toHaveFocus();
 
     await userEvent.type(field, "wrong folder{Enter}");
     expect(onResolve).not.toHaveBeenCalled();
@@ -431,33 +431,87 @@ describe("approval presenter", () => {
   });
 });
 
-describe("approval summary rendering", () => {
-  it("clamps a long brief behind one toggle", async () => {
-    const long = Array.from({ length: 30 }, (_, i) => `Step ${i + 1}: do the thing.`).join("\n\n");
-    const content = {
-      value: {
-        action_requests: [{ name: "task", args: { description: long, subagent_type: "writer" } }],
-      },
-    };
-    render(
-      <HitlInputTakeover
-        interrupt={{ interruptId: "int-long", threadId: "t", content }}
-        pendingCount={1}
-        onResolve={vi.fn() as never}
-      />,
-    );
-    // One toggle for the whole preview, not one per block.
-    expect(screen.getAllByRole("button", { name: /Show more|Show full file/ })).toHaveLength(1);
-    const more = screen.getByRole("button", { name: "Show more" });
-    expect(more).toHaveAttribute("aria-expanded", "false");
-    await userEvent.click(more);
-    expect(screen.getByRole("button", { name: "Show less" })).toHaveAttribute(
-      "aria-expanded",
-      "true",
-    );
+describe("approval card presenter", () => {
+  const view = (toolName: string, args: Record<string, unknown>, description?: string) =>
+    presentApprovalAction({ toolName, args, description });
+
+  it("write_file: Create the path, its kind and size, the content as code", () => {
+    const action = view("write_file", { file_path: "/out/report.py", content: "print('hi')\nprint('bye')\n" });
+    expect(approvalSentence(action)).toBe("Create /out/report.py");
+    expect(action.subject).toEqual({ text: "/out/report.py", style: "mono" });
+    expect(action.meta).toEqual(["Python", "2 lines"]);
+    expect(action.stats).toEqual({ add: 2, del: 0 });
+    expect(action.detail).toEqual({ kind: "code", code: "print('hi')\nprint('bye')\n", language: "python" });
   });
 
-  it("offers a long file's content as 'Show full file'", () => {
+  it("edit_file: the lines removed and added, as a diff", () => {
+    const action = view("edit_file", { file_path: "/a.md", old_string: "old", new_string: "new\nmore", replace_all: true });
+    expect(approvalSentence(action)).toBe("Edit /a.md");
+    expect(action.meta).toEqual(["every occurrence"]);
+    expect(action.stats).toEqual({ add: 2, del: 1 });
+    expect(action.detail).toEqual({ kind: "diff", before: "old", after: "new\nmore" });
+  });
+
+  it("execute: the whole command in a terminal, never cut", () => {
+    const command = Array.from({ length: 40 }, (_, i) => `echo ${i}`).join("\n");
+    const action = view("execute", { command });
+    expect(approvalSentence(action)).toBe("Run a command");
+    expect(action.tone).toBe("warning");
+    expect(action.meta).toEqual(["in the sandbox", "no network"]);
+    expect(action.detail).toEqual({ kind: "terminal", command });
+    expect(isLongApprovalDetail(action.detail!)).toBe(false);
+  });
+
+  it("Tavily reads as the web, from the catalogue or a user's server", () => {
+    const search = view("tavily-search", { query: "solar output", max_results: 5, search_depth: "advanced" });
+    expect(approvalSentence(search)).toBe("Search the web for “solar output”");
+    expect(search.meta).toEqual(["via Tavily", "5 results", "deep search"]);
+    expect(search.tone).toBe("info");
+    const crawl = view("web__tavily_crawl", { url: "https://www.docs.tavily.com/x", max_depth: 2, limit: 30 });
+    expect(approvalSentence(crawl)).toBe("Crawl docs.tavily.com");
+    expect(crawl.meta).toEqual(["via Web", "2 levels deep", "up to 30 pages"]);
+    const extract = view("tavily-extract", { urls: ["https://a.com/1", "https://b.com/2"] });
+    expect(approvalSentence(extract)).toBe("Read 2 web pages");
+    expect(extract.detail).toEqual({ kind: "urls", urls: ["https://a.com/1", "https://b.com/2"] });
+  });
+
+  it("any other MCP tool: its name as the ask, its server, its arguments as fields", () => {
+    const action = view("github__create_issue", { title: "Rotate the token", labels: ["security"], draft: false, body: "" });
+    expect(approvalSentence(action)).toBe("Create issue");
+    expect(action.meta).toEqual(["via Github"]);
+    expect(action.detail).toEqual({
+      kind: "fields",
+      fields: [
+        { label: "Title", value: "Rotate the token", mono: false },
+        { label: "Labels", value: '["security"]', mono: true },
+        { label: "Draft", value: "false", mono: true },
+      ],
+    });
+  });
+
+  it("an unknown tool: a humanised name; the agent's own note kept, the middleware's dropped", () => {
+    const action = view("drop_table", { table: "users" }, "Deletes the production table.");
+    expect(approvalSentence(action)).toBe("Drop table");
+    expect(action.note).toBe("Deletes the production table.");
+    expect(view("drop_table", { table: "users" }, MIDDLEWARE_DESCRIPTION).note).toBeUndefined();
+    expect(hasApprovalPanel(view("list_async_tasks", {}))).toBe(false);
+  });
+
+  it("a free-form interrupt reads as its question", () => {
+    const [action] = presentApprovalActions({ value: { question: "Proceed with the migration?" } });
+    expect(approvalSentence(action)).toBe("Let the agent continue");
+    expect(action.detail).toEqual({ kind: "markdown", text: "Proceed with the migration?" });
+  });
+
+  it("a long file or brief starts cut; a short one does not", () => {
+    expect(isLongApprovalDetail({ kind: "code", code: "a\n".repeat(11), language: "text" })).toBe(true);
+    expect(isLongApprovalDetail({ kind: "code", code: "a\nb", language: "text" })).toBe(false);
+    expect(isLongApprovalDetail({ kind: "markdown", text: "word ".repeat(100) })).toBe(true);
+  });
+});
+
+describe("approval panel rendering", () => {
+  it("cuts a long file behind one 'Show all' bar", async () => {
     const content = {
       value: {
         action_requests: [
@@ -478,11 +532,13 @@ describe("approval summary rendering", () => {
         onResolve={vi.fn() as never}
       />,
     );
-    expect(screen.getByText("/workspace/reports/report.md")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Show full file" })).toBeInTheDocument();
+    const more = screen.getByRole("button", { name: "Show all 20 lines" });
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(more);
+    expect(screen.getByRole("button", { name: "Show less" })).toHaveAttribute("aria-expanded", "true");
   });
 
-  it("never clamps a command to run", () => {
+  it("never cuts a command to run", () => {
     const command = Array.from({ length: 20 }, (_, i) => `echo ${i}`).join("\n");
     render(
       <HitlInputTakeover
@@ -495,6 +551,7 @@ describe("approval summary rendering", () => {
         onResolve={vi.fn() as never}
       />,
     );
-    expect(screen.queryByRole("button", { name: /Show more|Show full file/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Show all|Read all/ })).toBeNull();
+    expect(screen.getByText("echo 19")).toBeInTheDocument();
   });
 });

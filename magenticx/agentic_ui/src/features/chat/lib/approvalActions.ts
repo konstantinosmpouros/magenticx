@@ -1,0 +1,495 @@
+import {
+  Activity,
+  BookOpen,
+  Bot,
+  Brain,
+  CircleStop,
+  FileSearch,
+  FolderOpen,
+  Globe,
+  Image,
+  ListChecks,
+  Map as MapIcon,
+  MessageSquareText,
+  Pencil,
+  Plug,
+  Search,
+  Sparkles,
+  SquareTerminal,
+  Trash2,
+  Wrench,
+  type LucideIcon,
+} from "lucide-react";
+
+import {
+  hitlActionRequests,
+  isGenericHitlDescription,
+  type HitlActionRequest,
+} from "@/features/inference/hitl";
+
+import { mcpServerTitle } from "./mcpToolPresentation";
+import {
+  asToolArgs,
+  humaniseName,
+  languageForPath,
+  subagentName,
+  titleFromArgs,
+  type ToolArgs,
+  undoDoubleEscaping,
+} from "./toolPresentation";
+
+/**
+ * The approval card's view of one gated tool call (the input-bar takeover,
+ * `HitlInputTakeover`): what is asked as one sentence (a verb and the thing it
+ * acts on), a line of short facts, and only the one detail worth reading
+ * before deciding — the file, the diff, the command, the brief. Pure data; the
+ * card only renders it (`approval_parts/`).
+ *
+ * The tile's tone says how far a call reaches (reading stays neutral, running
+ * code is amber, what cannot be undone is red), so the card needs no label for
+ * it. `approvalPresentation.ts` stays the summary used by the approval's record
+ * in a sub-agent task (`HitlInterruptCard`) and by the history line.
+ */
+
+export type ApprovalTone = "neutral" | "info" | "warning" | "danger";
+
+export type ApprovalDetail =
+  /** A file's content, highlighted, with line numbers. */
+  | { kind: "code"; code: string; language: string }
+  /** An edit: the lines it removes, then the lines it adds. */
+  | { kind: "diff"; before: string; after: string }
+  /** A command to run: shown whole, never clipped. */
+  | { kind: "terminal"; command: string }
+  /** Prose the model wrote (a brief, a memory, instructions). */
+  | { kind: "markdown"; text: string }
+  /** The pages a call reads. */
+  | { kind: "urls"; urls: string[] }
+  /** Any other call's arguments, label by value. */
+  | { kind: "fields"; fields: { label: string; value: string; mono?: boolean }[] };
+
+export type ApprovalAction = {
+  /** The tool's name as the agent called it. */
+  tool: string;
+  icon: LucideIcon;
+  tone: ApprovalTone;
+  /** The ask as an imperative: "Search the web for", "Run a command". */
+  verb: string;
+  /** What it acts on, set apart: a query (quoted), a path or pattern (mono). */
+  subject?: { text: string; style: "quote" | "mono" | "plain" };
+  /** Short facts joined with dots: "via Tavily", "5 results", "16 lines". */
+  meta: string[];
+  detail?: ApprovalDetail;
+  /** Lines added / removed, for a file change. */
+  stats?: { add: number; del: number };
+  /** A description the agent wrote for this gate — never the middleware's default. */
+  note?: string;
+};
+
+type Presented = Omit<ApprovalAction, "tool" | "note">;
+
+const str = (args: ToolArgs, key: string): string =>
+  typeof args[key] === "string" ? (args[key] as string) : "";
+
+const num = (args: ToolArgs, key: string): number | null =>
+  typeof args[key] === "number" && Number.isFinite(args[key]) ? (args[key] as number) : null;
+
+/** Lines in a text; a file's final newline ends its last line, it does not start one. */
+const lineCount = (text: string): number => (text ? text.replace(/\n$/, "").split("\n").length : 0);
+
+const plural = (count: number, one: string, many = `${one}s`): string =>
+  `${count} ${count === 1 ? one : many}`;
+
+const shortId = (id: string): string => (id ? `task ${id.slice(0, 8)}` : "");
+
+/** `https://www.docs.tavily.com/x` → `docs.tavily.com`; anything unparsable as written. */
+const hostOf = (url: string): string => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+};
+
+/** A file's kind as people name it: "Markdown", "Python"; plain text otherwise. */
+const LANGUAGE_NAMES: Record<string, string> = {
+  markdown: "Markdown",
+  python: "Python",
+  typescript: "TypeScript",
+  tsx: "TSX",
+  javascript: "JavaScript",
+  jsx: "JSX",
+  json: "JSON",
+  csv: "CSV",
+  bash: "Shell",
+  shellscript: "Shell",
+  yaml: "YAML",
+  html: "HTML",
+  css: "CSS",
+  sql: "SQL",
+  xml: "XML",
+  toml: "TOML",
+  dockerfile: "Dockerfile",
+};
+const languageName = (language: string): string =>
+  LANGUAGE_NAMES[language] ?? (language === "text" ? "Text file" : humaniseName(language));
+
+/** One argument as a short line of text: strings as written, the rest as JSON. */
+const fieldValue = (value: unknown): { value: string; mono: boolean } | null => {
+  if (value === undefined || value === null) return null;
+  if (typeof value === "string") return value.trim() ? { value, mono: false } : null;
+  if (typeof value === "number" || typeof value === "boolean") return { value: String(value), mono: true };
+  if (Array.isArray(value) && value.length === 0) return null;
+  if (typeof value === "object" && !Array.isArray(value) && Object.keys(value).length === 0) return null;
+  try {
+    return { value: JSON.stringify(value), mono: true };
+  } catch {
+    return { value: String(value), mono: true };
+  }
+};
+
+/** Every non-empty argument as a field, in the order the model gave them. */
+const argsDetail = (args: unknown): ApprovalDetail | undefined => {
+  const a = asToolArgs(args);
+  if (!a) {
+    return typeof args === "string" && args.trim() ? { kind: "markdown", text: args.trim() } : undefined;
+  }
+  const fields = Object.entries(a).flatMap(([key, value]) => {
+    const field = fieldValue(value);
+    return field ? [{ label: humaniseName(key), ...field }] : [];
+  });
+  return fields.length ? { kind: "fields", fields } : undefined;
+};
+
+const markdown = (text: string): ApprovalDetail | undefined =>
+  text.trim() ? { kind: "markdown", text: undoDoubleEscaping(text.trim()) } : undefined;
+
+// ---------------------------------------------------------------------------
+// Built-in tools
+// ---------------------------------------------------------------------------
+
+const BUILT_IN: Record<string, (a: ToolArgs) => Presented> = {
+  write_file: (a) => {
+    const path = str(a, "file_path");
+    const content = str(a, "content");
+    const language = languageForPath(path);
+    const lines = lineCount(content);
+    return {
+      icon: Pencil,
+      tone: "neutral",
+      verb: path ? "Create" : "Write a file",
+      subject: path ? { text: path, style: "mono" } : undefined,
+      meta: [languageName(language), plural(lines, "line")],
+      stats: { add: lines, del: 0 },
+      detail: content ? { kind: "code", code: content, language } : undefined,
+    };
+  },
+  edit_file: (a) => {
+    const path = str(a, "file_path");
+    const before = str(a, "old_string");
+    const after = str(a, "new_string");
+    return {
+      icon: Pencil,
+      tone: "neutral",
+      verb: path ? "Edit" : "Edit a file",
+      subject: path ? { text: path, style: "mono" } : undefined,
+      meta: [a.replace_all === true ? "every occurrence" : "one change"],
+      stats: { add: lineCount(after), del: lineCount(before) },
+      detail: before || after ? { kind: "diff", before, after } : undefined,
+    };
+  },
+  read_file: (a) => {
+    const offset = num(a, "offset");
+    const limit = num(a, "limit");
+    return {
+      icon: BookOpen,
+      tone: "neutral",
+      verb: "Read",
+      subject: { text: str(a, "file_path") || "a file", style: str(a, "file_path") ? "mono" : "plain" },
+      meta: [offset ? `from line ${offset}` : "", limit ? plural(limit, "line") : ""].filter(Boolean),
+    };
+  },
+  ls: (a) => ({
+    icon: FolderOpen,
+    tone: "neutral",
+    verb: "List the folder",
+    subject: { text: str(a, "path") || "/", style: "mono" },
+    meta: [],
+  }),
+  glob: (a) => ({
+    icon: Search,
+    tone: "neutral",
+    verb: "Find files matching",
+    subject: { text: str(a, "pattern"), style: "mono" },
+    meta: [str(a, "path") ? `in ${str(a, "path")}` : ""].filter(Boolean),
+  }),
+  grep: (a) => ({
+    icon: Search,
+    tone: "neutral",
+    verb: "Search the files for",
+    subject: { text: str(a, "pattern"), style: "mono" },
+    meta: [str(a, "path") ? `in ${str(a, "path")}` : "", str(a, "glob")].filter(Boolean),
+  }),
+  view_image: (a) => ({
+    icon: Image,
+    tone: "neutral",
+    verb: "Look at the image",
+    subject: str(a, "path") ? { text: str(a, "path"), style: "mono" } : undefined,
+    meta: [],
+  }),
+  // Code runs in the sandbox (plan 11): the whole command, never clipped, so
+  // the approval is an informed one.
+  execute: (a) => ({
+    icon: SquareTerminal,
+    tone: "warning",
+    verb: "Run a command",
+    // The box has no network (`--network none`, docs/flows/sandboxed-execution.md).
+    meta: ["in the sandbox", "no network"],
+    detail: str(a, "command") ? { kind: "terminal", command: str(a, "command") } : undefined,
+  }),
+  task: (a) => ({
+    icon: Bot,
+    tone: "info",
+    verb: `Hand off to the ${subagentName(str(a, "subagent_type") || "general-purpose")} sub-agent`,
+    meta: [],
+    detail: markdown(str(a, "description")),
+  }),
+  start_async_task: (a) => ({
+    icon: Bot,
+    tone: "info",
+    verb: `Start the ${subagentName(str(a, "subagent_type") || "general-purpose")} sub-agent`,
+    meta: ["runs in the background"],
+    detail: markdown(str(a, "description")),
+  }),
+  update_async_task: (a) => ({
+    icon: Bot,
+    tone: "info",
+    verb: "Send new instructions to a sub-agent",
+    meta: [shortId(str(a, "task_id"))].filter(Boolean),
+    detail: markdown(str(a, "message")),
+  }),
+  check_async_task: (a) => ({
+    icon: Activity,
+    tone: "neutral",
+    verb: "Check on a sub-agent",
+    meta: [shortId(str(a, "task_id"))].filter(Boolean),
+  }),
+  list_async_tasks: () => ({
+    icon: ListChecks,
+    tone: "neutral",
+    verb: "List the background sub-agents",
+    meta: [],
+  }),
+  cancel_async_task: (a) => ({
+    icon: CircleStop,
+    tone: "danger",
+    verb: "Stop a sub-agent",
+    meta: [shortId(str(a, "task_id")), "its work so far is kept"].filter(Boolean),
+  }),
+  remember: (a) => ({
+    icon: Brain,
+    tone: "neutral",
+    verb: str(a, "name") ? "Remember" : "Save a memory",
+    subject: str(a, "name") ? { text: str(a, "name"), style: "quote" } : undefined,
+    meta: ["for future chats"],
+    detail: markdown(str(a, "content")),
+  }),
+  forget: (a) => ({
+    icon: Trash2,
+    tone: "danger",
+    verb: str(a, "name") ? "Forget" : "Forget a memory",
+    subject: str(a, "name") ? { text: str(a, "name"), style: "quote" } : undefined,
+    meta: ["removed from memory for good"],
+  }),
+  search_past_conversations: (a) => ({
+    icon: MessageSquareText,
+    tone: "neutral",
+    verb: str(a, "query") ? "Search your past chats for" : "Search your past chats",
+    subject: str(a, "query") ? { text: str(a, "query"), style: "quote" } : undefined,
+    meta: [],
+  }),
+  create_skill: (a) => {
+    const files = Array.isArray(a.files)
+      ? a.files.map((file) => str(asToolArgs(file) ?? {}, "path")).filter(Boolean)
+      : [];
+    return {
+      icon: Sparkles,
+      tone: "neutral",
+      verb: str(a, "name") ? "Create the skill" : "Create a skill",
+      subject: str(a, "name") ? { text: str(a, "name"), style: "quote" } : undefined,
+      meta: [str(a, "description"), files.length ? plural(files.length + 1, "file") : ""].filter(Boolean),
+      detail: markdown(str(a, "instructions")),
+    };
+  },
+};
+
+// ---------------------------------------------------------------------------
+// MCP tools
+// ---------------------------------------------------------------------------
+
+/**
+ * A remote server's tool reaches the agent as `<prefix>__<tool>`, a catalogue
+ * tool under its served name (`tavily-search`), a known one as `server/tool`.
+ * Returns the server's display name (when the name carries one) and the bare
+ * tool name.
+ */
+const splitMcpName = (name: string): { server?: string; tool: string } => {
+  const sep = name.includes("__") ? "__" : name.includes("/") ? "/" : null;
+  if (!sep) return { tool: name };
+  const at = name.indexOf(sep);
+  return { server: mcpServerTitle(name.slice(0, at)), tool: name.slice(at + sep.length) };
+};
+
+/** Tavily's tools, wherever the user's server serves them: the web, read as such. */
+const TAVILY: Record<string, (a: ToolArgs, via: string) => Presented> = {
+  tavily_search: (a, via) => {
+    const results = num(a, "max_results");
+    return {
+      icon: Globe,
+      tone: "info",
+      verb: "Search the web for",
+      subject: { text: str(a, "query"), style: "quote" },
+      meta: [
+        via,
+        results ? plural(results, "result") : "",
+        a.search_depth === "advanced" ? "deep search" : "",
+        str(a, "topic") && str(a, "topic") !== "general" ? str(a, "topic") : "",
+        str(a, "time_range") ? `past ${str(a, "time_range")}` : "",
+      ].filter(Boolean),
+    };
+  },
+  tavily_extract: (a, via) => {
+    const urls = Array.isArray(a.urls) ? a.urls.filter((u): u is string => typeof u === "string") : [];
+    return {
+      icon: FileSearch,
+      tone: "info",
+      verb: urls.length === 1 ? "Read the page" : `Read ${plural(urls.length, "web page")}`,
+      subject: urls.length === 1 ? { text: hostOf(urls[0]), style: "plain" } : undefined,
+      meta: [via, a.extract_depth === "advanced" ? "full text" : ""].filter(Boolean),
+      detail: urls.length > 1 ? { kind: "urls", urls } : undefined,
+    };
+  },
+  tavily_crawl: (a, via) => {
+    const depth = num(a, "max_depth");
+    const limit = num(a, "limit");
+    return {
+      icon: Globe,
+      tone: "info",
+      verb: "Crawl",
+      subject: { text: hostOf(str(a, "url")), style: "plain" },
+      meta: [via, depth ? `${plural(depth, "level")} deep` : "", limit ? `up to ${plural(limit, "page")}` : ""].filter(
+        Boolean,
+      ),
+      detail: markdown(str(a, "instructions")),
+    };
+  },
+  tavily_map: (a, via) => {
+    const limit = num(a, "limit");
+    return {
+      icon: MapIcon,
+      tone: "info",
+      verb: "Map the pages of",
+      subject: { text: hostOf(str(a, "url")), style: "plain" },
+      meta: [via, limit ? `up to ${plural(limit, "link")}` : ""].filter(Boolean),
+    };
+  },
+};
+
+const presentMcp = (name: string, args: unknown): Presented | null => {
+  const { server, tool } = splitMcpName(name);
+  const key = tool.toLowerCase().replace(/-/g, "_");
+  const a = asToolArgs(args);
+  const tavily = TAVILY[key];
+  if (tavily && a) return tavily(a, `via ${server ?? "Tavily"}`);
+  if (!server) return null;
+  const verb = humaniseName(tool);
+  return { icon: Plug, tone: "warning", verb, meta: [`via ${server}`], detail: argsDetail(args) };
+};
+
+// ---------------------------------------------------------------------------
+// Entry points
+// ---------------------------------------------------------------------------
+
+/** One gated tool call as the card shows it. */
+export const presentApprovalAction = (request: HitlActionRequest): ApprovalAction => {
+  const tool = request.toolName?.trim() ?? "";
+  const description = request.description?.trim();
+  const note = description && !isGenericHitlDescription(description) ? description : undefined;
+  const args = asToolArgs(request.args);
+
+  let presented: Presented;
+  if (!tool) {
+    presented = { icon: Wrench, tone: "neutral", verb: "Let the agent continue", meta: [], detail: argsDetail(request.args) };
+  } else if (args && BUILT_IN[tool]) {
+    presented = BUILT_IN[tool](args);
+  } else {
+    presented = presentMcp(tool, request.args) ?? {
+      icon: Wrench,
+      tone: "neutral",
+      verb: titleFromArgs(tool, args) ?? humaniseName(tool),
+      meta: [],
+      detail: argsDetail(request.args),
+    };
+  }
+  // A subject the call left empty says nothing: the verb stands alone.
+  if (presented.subject && !presented.subject.text.trim()) presented = { ...presented, subject: undefined };
+  return { tool, ...presented, ...(note ? { note } : {}) };
+};
+
+/**
+ * Every action in an interrupt, as the card shows it. A payload that is not a
+ * tool approval (a free-form question an agent raised) becomes one action
+ * carrying its text, so nothing is ever shown as a raw dump.
+ */
+export const presentApprovalActions = (content: unknown): ApprovalAction[] => {
+  const requests = hitlActionRequests(content);
+  if (requests.length) return requests.map(presentApprovalAction);
+  const wrapped = asToolArgs(content);
+  const value = wrapped && asToolArgs(wrapped.value) ? asToolArgs(wrapped.value) : wrapped;
+  const question =
+    typeof content === "string"
+      ? content
+      : value
+        ? [value.question, value.prompt, value.message, value.text, value.description].find(
+            (item): item is string => typeof item === "string" && item.trim() !== "",
+          )
+        : undefined;
+  return [
+    {
+      tool: "",
+      icon: Wrench,
+      tone: "neutral",
+      verb: "Let the agent continue",
+      meta: [],
+      detail: question?.trim() ? markdown(question) : argsDetail(value),
+    },
+  ];
+};
+
+/** The ask as one line, for the receipt and labels: `Search the web for “MCP”`. */
+export const approvalSentence = (action: ApprovalAction): string => {
+  if (!action.subject) return action.verb;
+  const text = action.subject.style === "quote" ? `“${action.subject.text}”` : action.subject.text;
+  return `${action.verb} ${text}`;
+};
+
+/** Whether an action opens a panel at all: a detail or a note of its own. */
+export const hasApprovalPanel = (action: ApprovalAction): boolean => Boolean(action.detail || action.note);
+
+// Past either, a code or prose detail starts cut with a fade: the first lines
+// are enough to recognise what is being approved. A command never is.
+const LONG_LINES = 10;
+const LONG_CHARS = 420;
+
+/** Whether a detail starts cut behind "Show all". */
+export const isLongApprovalDetail = (detail: ApprovalDetail): boolean => {
+  switch (detail.kind) {
+    case "code":
+      return lineCount(detail.code) > LONG_LINES;
+    case "markdown":
+      return detail.text.length > LONG_CHARS || lineCount(detail.text) > LONG_LINES;
+    case "fields":
+      return detail.fields.reduce((total, field) => total + field.value.length, 0) > LONG_CHARS;
+    default:
+      return false;
+  }
+};

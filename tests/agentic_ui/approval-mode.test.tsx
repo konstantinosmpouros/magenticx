@@ -150,22 +150,20 @@ describe("the approval card on Autopilot", () => {
     },
   };
 
-  it("offers one explicit click to approve every waiting call", async () => {
+  it("offers one explicit click to allow every waiting call", async () => {
     const onResolve = vi.fn().mockResolvedValue(undefined);
-    render(
-      <HitlInputTakeover interrupt={batch} pendingCount={1} onResolve={onResolve}
-                         modeControl={<span>chip</span>} autopilot />,
-    );
-    expect(screen.getByText("chip")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Approve all 2/ }));
+    render(<HitlInputTakeover interrupt={batch} pendingCount={1} onResolve={onResolve} autopilot />);
+    fireEvent.click(screen.getByRole("button", { name: /Allow all 2/ }));
     await waitFor(() => expect(onResolve).toHaveBeenCalledWith([{ decision: "approve" }, { decision: "approve" }]));
   });
 
   it("offers nothing extra in the other modes", () => {
-    render(
-      <HitlInputTakeover interrupt={batch} pendingCount={1} onResolve={vi.fn()}
-                         modeControl={<span>chip</span>} autopilot={false} />,
-    );
-    expect(screen.queryByRole("button", { name: /Approve all/ })).toBeNull();
+    render(<HitlInputTakeover interrupt={batch} pendingCount={1} onResolve={vi.fn()} autopilot={false} />);
+    expect(screen.queryByRole("button", { name: /Allow all/ })).toBeNull();
+  });
+
+  it("never carries the approval-mode chip: the mode is set from the composer only", () => {
+    render(<HitlInputTakeover interrupt={batch} pendingCount={1} onResolve={vi.fn()} autopilot />);
+    expect(screen.queryByRole("button", { name: /Approval mode/ })).toBeNull();
   });
 });

@@ -74,6 +74,12 @@ content: [
     				code: 'hsl(var(--file-code))',
     				fg: 'hsl(var(--file-mark-fg))'
     			},
+    			// A command about to run: black in every theme (styles/theme/light.css).
+    			terminal: {
+    				DEFAULT: 'hsl(var(--terminal))',
+    				foreground: 'hsl(var(--terminal-foreground))',
+    				prompt: 'hsl(var(--terminal-prompt))'
+    			},
     			info: {
     				DEFAULT: 'hsl(var(--info))',
     				foreground: 'hsl(var(--info-foreground))'

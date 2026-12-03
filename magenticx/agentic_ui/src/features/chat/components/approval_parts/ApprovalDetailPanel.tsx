@@ -1,0 +1,219 @@
+/**
+ * The panel an approval opens: the card's own lower part (full width, a
+ * recessed well, never a box inside a box) holding the one detail worth reading
+ * before deciding.
+ *
+ * Written here rather than built on `ai-elements/code-block`: that block is a
+ * bordered box that scrolls sideways, and here every line must wrap in place
+ * (a long line continues under its own text, beside its line number) inside a
+ * flush panel. The highlighting is the same shared highlighter
+ * (`shared/lib/highlighter.ts`) and the same `--shiki-dark` colours.
+ */
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { ChevronDown } from "lucide-react";
+import type { ThemedToken } from "shiki";
+
+import {
+  hasApprovalPanel,
+  isLongApprovalDetail,
+  type ApprovalAction,
+  type ApprovalDetail,
+} from "@/features/chat/lib/approvalActions";
+import { getCachedTokens, tokenizeCode, type TokenizedCode } from "@/shared/lib/highlighter";
+import { cn } from "@/shared/lib/utils";
+import { MarkdownRenderer } from "@/shared/ui/markdownRenderer";
+import { SiteIcon } from "@/shared/ui/site-icon";
+
+// How much of a long detail shows before "Show all": enough lines to tell
+// what it is. The cut fades out (a mask, so it works on any surface).
+const CLIP_PX = 184;
+const FADE = "linear-gradient(to bottom, black 55%, transparent)";
+const WRAP = "min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]";
+
+function Clipped({ long, label, children }: { long: boolean; label: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  if (!long) return <>{children}</>;
+  return (
+    <>
+      <div
+        className="overflow-hidden"
+        style={open ? undefined : { maxHeight: CLIP_PX, maskImage: FADE, WebkitMaskImage: FADE }}
+      >
+        {children}
+      </div>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="focus-ring flex h-8 w-full items-center justify-center gap-1 border-t border-border/50 text-[11.5px] font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+      >
+        <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", open && "rotate-180")} aria-hidden />
+        {open ? "Show less" : label}
+      </button>
+    </>
+  );
+}
+
+/** Highlighted code with a line-number gutter; a long line wraps under its own text. */
+function CodeLines({ code, language }: { code: string; language: string }) {
+  const [tokens, setTokens] = useState<TokenizedCode | null>(() => getCachedTokens(code, language));
+  useEffect(() => {
+    let live = true;
+    tokenizeCode(code, language)
+      .then((result) => {
+        if (live) setTokens(result);
+      })
+      // Highlighting is decoration: on failure the plain text stays.
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [code, language]);
+  const lines: ThemedToken[][] =
+    tokens?.tokens ?? code.split("\n").map((line) => (line ? [{ content: line, offset: 0 } as ThemedToken] : []));
+  return (
+    <div className="py-2.5 font-mono text-[12px] leading-[1.65]">
+      {lines.map((line, i) => (
+        <div key={i} className="grid grid-cols-[2.6rem_1fr] pr-4">
+          <span aria-hidden className="select-none pr-3 text-right tabular-nums text-muted-foreground/45">
+            {i + 1}
+          </span>
+          <span className={WRAP}>
+            {line.length
+              ? line.map((token, j) => (
+                  <span
+                    key={j}
+                    className="dark:!text-[var(--shiki-dark)]"
+                    style={{ color: token.color, ...(token.htmlStyle as CSSProperties | undefined) }}
+                  >
+                    {token.content}
+                  </span>
+                ))
+              : " "}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function DiffLines({ before, after }: { before: string; after: string }) {
+  const rows = [
+    ...(before ? before.split("\n").map((text) => ({ text, added: false })) : []),
+    ...(after ? after.split("\n").map((text) => ({ text, added: true })) : []),
+  ];
+  return (
+    <div className="py-2 font-mono text-[12px] leading-[1.65]">
+      {rows.map((row, i) => (
+        <div
+          key={i}
+          className={cn(
+            "grid grid-cols-[2.6rem_1fr] pr-4",
+            row.added ? "bg-success/10 text-foreground" : "bg-destructive/[0.07] text-foreground/70",
+          )}
+        >
+          <span aria-hidden className={cn("select-none pr-3 text-right", row.added ? "text-success" : "text-destructive")}>
+            {row.added ? "+" : "−"}
+          </span>
+          <span className={WRAP}>
+            <span className="sr-only">{row.added ? "Added: " : "Removed: "}</span>
+            {row.text || " "}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** A command, read whole before it runs: never clipped; a wrapped line hangs under the text. */
+function TerminalLines({ command }: { command: string }) {
+  return (
+    <div className="bg-terminal px-4 py-3 font-mono text-[12.5px] leading-[1.65] text-terminal-foreground">
+      {command.split("\n").map((line, i) => (
+        <div key={i} className="grid grid-cols-[1.15rem_1fr]">
+          <span aria-hidden className="select-none text-terminal-prompt">
+            {i === 0 ? "$" : ""}
+          </span>
+          <span className={WRAP}>{line}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function DetailBody({ detail }: { detail: ApprovalDetail }) {
+  const long = isLongApprovalDetail(detail);
+  switch (detail.kind) {
+    case "code": {
+      const lines = detail.code.split("\n").length;
+      return (
+        <Clipped long={long} label={`Show all ${lines} lines`}>
+          <CodeLines code={detail.code} language={detail.language} />
+        </Clipped>
+      );
+    }
+    case "diff":
+      return <DiffLines before={detail.before} after={detail.after} />;
+    case "terminal":
+      return <TerminalLines command={detail.command} />;
+    case "markdown":
+      return (
+        <Clipped long={long} label="Read all">
+          <div className="px-4 py-3 text-[13px] leading-relaxed [&_p]:my-1">
+            <MarkdownRenderer content={detail.text} />
+          </div>
+        </Clipped>
+      );
+    case "urls":
+      return (
+        <ul className="divide-y divide-border/50">
+          {detail.urls.map((url) => {
+            let host = url;
+            let path = "";
+            try {
+              const parsed = new URL(url);
+              host = parsed.hostname.replace(/^www\./, "");
+              path = parsed.pathname === "/" ? "" : parsed.pathname;
+            } catch {
+              /* shown as written */
+            }
+            return (
+              <li key={url} className="flex min-w-0 items-center gap-2.5 px-4 py-2 text-[12.5px]">
+                <SiteIcon site={url} size={16} />
+                <span className="shrink-0 font-medium text-foreground">{host}</span>
+                <span className="min-w-0 truncate text-muted-foreground">{path}</span>
+              </li>
+            );
+          })}
+        </ul>
+      );
+    case "fields":
+      return (
+        <Clipped long={long} label="Show all">
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 px-4 py-3 text-[12.5px]">
+            {detail.fields.map((field) => (
+              <div key={field.label} className="contents">
+                <dt className="text-muted-foreground">{field.label}</dt>
+                <dd className={cn("min-w-0 text-foreground [overflow-wrap:anywhere]", field.mono && "font-mono text-[12px]")}>
+                  {field.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </Clipped>
+      );
+  }
+}
+
+/** The opened panel: the agent's note for this gate (if it wrote one), then the detail. */
+export function ApprovalDetailPanel({ action }: { action: ApprovalAction }) {
+  if (!hasApprovalPanel(action)) return null;
+  return (
+    <div className="border-t border-border/60 bg-muted/35 dark:bg-muted/60">
+      {action.note ? (
+        <p className={cn("px-4 text-[13px] text-muted-foreground", action.detail ? "pt-3" : "py-3")}>{action.note}</p>
+      ) : null}
+      {action.detail ? <DetailBody detail={action.detail} /> : null}
+    </div>
+  );
+}

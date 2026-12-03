@@ -427,9 +427,6 @@ export default function ChatView() {
                     content: activeHitlInterrupt.content,
                   }}
                   pendingCount={pendingRunInterrupts.length}
-                  modeControl={
-                    <ApprovalModePicker mode={approvalMode.mode} onChange={approvalMode.setMode} side="bottom" />
-                  }
                   autopilot={approvalMode.mode === "autopilot"}
                   onResolve={(decisions) =>
                     resumeInferenceRunHandler(activeConversationRun.id, {
