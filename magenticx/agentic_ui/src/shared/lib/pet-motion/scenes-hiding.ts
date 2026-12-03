@@ -108,7 +108,6 @@ export const boo: PetScene = {
     };
     return {
       ms: MS,
-      interactive: true,
       body: (t) =>
         addPose(
           addPose(keys([[0, {}], [1650, {}], [1760, { sx: 0.86, sy: 1.18 }, ease.out3], [2000, { sx: 1, sy: 1 }, ease.settle], [MS, {}]])(t), squash(t)),

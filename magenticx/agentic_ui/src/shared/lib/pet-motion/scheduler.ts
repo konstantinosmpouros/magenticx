@@ -9,10 +9,11 @@
  * - Between scenes a calm filler (the look-around) may play, never more often
  *   than every `fillerEvery`, only after `fillerQuiet` of quiet and when the
  *   next scene is not about to start.
- * - Nothing plays while the user types or has a draft, a run is busy, the tab
+ * - Nothing starts while the user types or has a draft, a run is busy, the tab
  *   is hidden, the pointer is on the pet, it sleeps, or motion is reduced.
- * - Input ends a scene gracefully, except a pointer move during a scene that
- *   waits for the pointer (Boo!). Input resets every timer.
+ * - A scene already playing runs to its end through pointer moves, clicks and
+ *   the pointer on the pet; a key press, typing, a run or a hidden tab ease it
+ *   home. Input resets every timer.
  * - After `sleepAfter` with no input it sleeps (not while typing or busy); any
  *   input wakes it. Under reduced motion it still sleeps and wakes; the owner
  *   shows that as a static state change.
@@ -22,7 +23,7 @@ import type { PetConditions, PetInput, PetScene, PetSchedulerOptions } from "@/s
 export class PetScheduler {
   private bag: PetScene[] = [];
   private conditions: PetConditions = { typing: false, busy: false, hidden: false, hovering: false };
-  private playing: { scene: PetScene; interactive: boolean } | null = null;
+  private playing: PetScene | null = null;
   private asleep = false;
   private lastInput: number;
   private nextSceneAt: number;
@@ -45,7 +46,7 @@ export class PetScheduler {
 
   /** The id of the scene playing, or null. */
   get playingId() {
-    return this.playing?.scene.id ?? null;
+    return this.playing?.id ?? null;
   }
 
   /** A random value in a range. */
@@ -81,25 +82,35 @@ export class PetScheduler {
     this.resetIdle(now);
   }
 
-  /** The user did something. A pointer move doesn't end a scene that waits for the pointer. */
+  /**
+   * The user did something: the next scene waits. A scene already playing runs
+   * to its end on a pointer move or a click — cutting it short made the pet
+   * snap back mid-scene (whatever it held vanishing) every time the mouse came
+   * back into the window or the user clicked anywhere. A key press still ends
+   * it (the user is at work); typing, a run and a hidden tab end it through
+   * `setConditions`.
+   */
   input(now: number, kind: PetInput) {
     if (this.asleep) {
       this.wakeUp(now);
       return;
     }
-    if (this.playing && !(kind === "move" && this.playing.interactive)) this.cancelPlaying();
+    if (this.playing && kind === "key") this.cancelPlaying();
     this.resetIdle(now);
   }
 
   /**
    * What keeps scenes away changed. Typing, a run or a hidden tab end a
-   * playing scene; the pointer on the pet ends it too unless it waits for the
-   * pointer. Typing or a run wakes it; when they stop, the timers start over.
+   * playing scene. The pointer on the pet only keeps the next one away: ending
+   * the playing one made the pet ease home out from under the pointer, which
+   * fired a leave and a wobble, and cut away whatever the scene held. Its
+   * owner starts the hover once the scene ends. Typing or a run wakes it; when
+   * they stop, the timers start over.
    */
   setConditions(now: number, next: Partial<PetConditions>) {
     const before = this.conditions;
     const c = (this.conditions = { ...before, ...next });
-    if (this.playing && (c.typing || c.busy || c.hidden || (c.hovering && !this.playing.interactive))) this.cancelPlaying();
+    if (this.playing && (c.typing || c.busy || c.hidden)) this.cancelPlaying();
     const active = c.typing || c.busy;
     if (active && this.asleep) this.wakeUp(now);
     else if ((before.typing && !c.typing) || (before.busy && !c.busy)) this.resetIdle(now);
@@ -111,7 +122,7 @@ export class PetScheduler {
     this.playing = null;
     if (!was) return;
     const { config } = this.opts;
-    if (was.scene !== this.opts.filler) this.nextSceneAt = now + this.roll(config.gap);
+    if (was !== this.opts.filler) this.nextSceneAt = now + this.roll(config.gap);
     this.nextFillerAt = now + this.roll(config.fillerEvery);
   }
 
@@ -137,8 +148,7 @@ export class PetScheduler {
       now - this.lastInput >= config.fillerQuiet &&
       this.nextSceneAt - now > config.fillerQuiet
     ) {
-      const started = this.opts.handlers.play(filler);
-      if (started) this.playing = { scene: filler, interactive: started.interactive };
+      if (this.opts.handlers.play(filler)) this.playing = filler;
       else this.nextFillerAt = now + this.roll(config.fillerEvery);
     }
   }
@@ -149,9 +159,8 @@ export class PetScheduler {
     for (let tries = 0; tries < total; tries++) {
       if (!this.bag.length) this.bag = this.shuffled();
       const scene = this.bag.pop()!;
-      const started = this.opts.handlers.play(scene);
-      if (started) {
-        this.playing = { scene, interactive: started.interactive };
+      if (this.opts.handlers.play(scene)) {
+        this.playing = scene;
         return;
       }
     }

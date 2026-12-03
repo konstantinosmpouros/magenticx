@@ -521,16 +521,51 @@ it needed had loaded. The greeting's SplitText and `ShimmeringText` are CSS
 turn a pre-blurred element with `transform` and run only while focused, busy or
 active; the orb and the pet render a still image below 32 px (the pet then
 lays a CSS calm patch under its face) and their WebGL loop is capped at 30 fps
-with one decoded image per URL. The greeting pet's scenes are Web Animations
-on transform and opacity, sampled once when a scene starts. Its stage keeps
-one rAF loop, which writes a channel only when it changes, and a 250 ms
-scheduler timer; nothing plays in a hidden tab. The voice pet's sound level is one WebAudio
-analyser per stream, written to a CSS variable per frame (no React render). Long lists are virtualized through
+(sleeping on a timer between draws) with one decoded image per URL. The
+greeting pet's scenes are Web Animations on transform and opacity, sampled once
+when a scene starts. Its stage keeps one rAF loop, which writes a channel only
+when it changes, and a 250 ms scheduler timer; nothing plays in a hidden tab.
+The voice pet's sound level is one WebAudio analyser per stream, written to a
+CSS variable per frame (no React render). Long lists are virtualized through
 `shared/hooks/useVirtualList.ts`: the sidebar's Chats above 60 rows (memoized
 `ConversationRow`), Artifacts always. Schedule and workflow rows animate
 layout only for 1.5 s after a change the user made, never on a poll. Rule: an
 infinite or per-frame animation must be compositor-only (`transform`,
 `opacity`) and paused when its element is inactive.
+
+**Animation performance.** Measured, not guessed: the perf lab
+(`Documents\magenticx-design-previews\perf-lab`, tab "Perf lab" of the UI
+preview hub on :5796) mounts the real shell (ChatSidebar, ChatMessage with
+Response/CoT, composer, approval card, reply-wait pet, greeting pet, voice
+body, Radix dialog/sheet/menu, toasts); measure an interaction with frame
+times under 4x CPU throttling, a trace (style/layout/paint per second, style
+invalidations by reason) and `document.getAnimations()`. The rules the fixes
+follow, each with its numbers in a comment where it applies:
+
+- **Change how, never what.** Same look, duration and easing; a fix that would
+  change either is a proposal, not a fix.
+- **No per-frame write to an inherited custom property on an ancestor of a
+  large subtree.** A custom property inherits, so a value that changes every
+  frame restyles everything below where it is set. Register it `inherits:
+  false` and write it on the elements that use it, as the voice pet's
+  `--voice-level` is (`useVoiceLevel` writes it on the four `data-voice-level`
+  parts). (Still open on the pet: its gaze and head channels and eased state
+  amplitudes sit on ancestors of the whole pet.)
+- **No idle `requestAnimationFrame`.** Any rAF callback makes the browser run
+  a main-thread frame, and every running CSS animation on the page is
+  restyled in it. A loop that only checks the clock sleeps on a timer between
+  draws, and a loop with nothing to play stops. (Still open: the pet stage's
+  rig loop and `AnimatedLogo`'s skip-frame loop run every vsync.)
+- **No forced layout in a frame callback.** Read geometry in the event, while
+  styles are clean (`useCompanionGaze` reads the pet's box in `pointermove`),
+  and skip state updates that change nothing.
+- **Hidden loops hold still.** An infinite animation under `opacity: 0`
+  (a pet state's effects) is `animation-play-state: paused`; SVG shapes are
+  never composited, so a running one costs main-thread style and layout every
+  frame.
+- **Transitions name their properties** (`transition-smooth`/`-slow` list
+  them; no `transition: all`), and nothing transitions every element of a
+  large subtree at once (the private mode's colour fade skips `svg *`).
 
 **Overlays.** Dialogs, sheets and modal cards dim the page with a plain scrim,
 `bg-scrim` (`SCRIM` / `DARK_SCRIM` in `shared/lib/motion/panels.ts`; tokens
@@ -572,8 +607,8 @@ agent's dot pet will play the same scenes later.
 | --- | --- | --- |
 | Engine | `shared/lib/pet-motion/` (`index.ts` barrel) | `rig.ts`: plays a *plan* on a stage. It samples the plan's body pose into Web Animations, and the face drag, shadow and halo follow from the pose. Extra tracks move props, the travel wrapper or headline letters, and cues set the face. One clock lets a plan be held (Boo! waits for the pointer), seeked (filmstrips) or cancelled gracefully: everything eases home. `math.ts` holds poses, easing, hops and geometry. `scene-kit.ts` holds the building blocks. `pointer.ts` tracks the page pointer. |
 | Scenes | `scenes-objects.ts` (Bubble, Catch a star, Make a wish, Dandelion, Bubble trampoline, Balloon ride), `scenes-hiding.ts` (Peekaboo, Boo!), `scenes-letters.ts` (Tip a letter, Juggle the full stop), `acts.ts` (send jump, nod off, wake, giggle, the hover wobble, look around) | Each `make(env)` lays itself out against the live page and returns `null` when a target it needs is missing (no composer, no headline, no final full stop), so it is skipped. |
-| Scheduler | `scheduler.ts` | Pure logic over an injected clock (tested in `pet-scheduler.test.ts`). The first scene plays after 8–12 s with no input, then one every 15–25 s, drawn from a shuffle bag so none repeats until all have played. Between scenes a look-around may play, at most every 8 s. Nothing plays while the user types or has a draft, a run is busy, the tab is hidden, the pointer is on the pet, it sleeps, or motion is reduced. Input eases a scene home; a pointer move during Boo! does not, because Boo! is waiting for the pointer. After 45–60 s with no input it nods off; any input wakes it. Timings: `shared/lib/consts/petMotion.ts`. |
-| Hook | `shared/hooks/usePetStage.ts` | Wires a rig and a scheduler to a stage: the page's input, tab visibility, busy and typing. It also runs hover: the pet leans and squishes toward the pointer with happy eyes, its glow blooms and sparkles orbit it. Leaving gives a wobble back, and a click gives a giggle. A running scene eases home before hover takes over, except Boo!. It returns the state to show (asleep, a scene's cue) and `react(act)` (the send jump). |
+| Scheduler | `scheduler.ts` | Pure logic over an injected clock (tested in `pet-scheduler.test.ts`). The first scene plays after 8–12 s with no input, then one every 15–25 s, drawn from a shuffle bag so none repeats until all have played. Between scenes a look-around may play, at most every 8 s. Nothing starts while the user types or has a draft, a run is busy, the tab is hidden, the pointer is on the pet, it sleeps, or motion is reduced. A scene already playing runs to its end through pointer moves, clicks and the pointer on the pet (cutting it short snapped the pet back, whatever it held vanishing); a key press, typing, a run or a hidden tab ease it home. After 45–60 s with no input it nods off; any input wakes it. Timings: `shared/lib/consts/petMotion.ts`. |
+| Hook | `shared/hooks/usePetStage.ts` | Wires a rig and a scheduler to a stage: the page's input, tab visibility, busy and typing. It also runs hover: the pet leans and squishes toward the pointer with happy eyes, its glow blooms and sparkles orbit it. Leaving gives a wobble back, and a click on the resting pet gives a giggle. While anything plays (a scene, a persona's act, the wobble) hover waits, and starts when it ends if the pointer is still on the pet. It returns the state to show (asleep, a scene's cue) and `react(act)` (the send jump). |
 | Stage | `shared/ui/pet-stage.tsx` + `pet-props.tsx`, `styles/pet-motion.css` | The stage box, a travel wrapper around the pet, and the props layer (SVG in the theme's orb glows, outlined in `--pet-edge` so they read on a light page). |
 | Contract | `shared/lib/types/petMotion.ts` | A pet marks its layers `data-pet-part="body" \| "face" \| "shadow" \| "aura"` and gives its body's place in the stage (`PetGeometry`; the Companion: `COMPANION_PET_GEOMETRY`). The engine writes channels on the stage: `data-pet-face` (tokens: smile, blush, closed, wide, squint, sleepy, o, O, pucker, tiny), `data-pet-fx` (sparkle, burst), `data-pet-blink`, `data-pet-still`, `data-pet-gaze` with `--pet-gx`/`--pet-gy`, and `data-pet-head` with `--pet-hx`/`hy`/`hr`/`hsx`/`hsy`. The pet's own CSS maps them onto its face (`companion.css` § Pet motion channels). A new pet needs the parts, a geometry and that mapping, nothing more. |
 

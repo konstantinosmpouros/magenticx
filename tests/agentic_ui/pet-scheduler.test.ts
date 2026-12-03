@@ -8,8 +8,9 @@ import type { PetScene, PetScheduleConfig } from "@/shared/lib/types";
  * The greeting pet's scheduler (shared/lib/pet-motion/scheduler.ts): scenes
  * from a shuffle bag after idle time, paused while the user types, a run is
  * busy, the tab is hidden or the pointer is on the pet, never under reduced
- * motion; input eases a scene home (a pointer move doesn't end one that waits
- * for the pointer); a long idle puts it to sleep and input wakes it.
+ * motion; a playing scene runs to its end through pointer moves, clicks and
+ * hover, and eases home on a key press, typing, a run or a hidden tab; a long
+ * idle puts it to sleep and input wakes it.
  */
 
 const scene = (id: string): PetScene => ({ id, label: id, make: () => null });
@@ -24,8 +25,8 @@ const CONFIG: PetScheduleConfig = {
   fillerQuiet: 4000,
 };
 
-/** A scheduler with recording handlers; `skip` ids can't play, `interactive` ids wait for the pointer. */
-function setup(opts: { reducedMotion?: boolean; filler?: PetScene; skip?: string[]; interactive?: string[]; random?: () => number } = {}) {
+/** A scheduler with recording handlers; `skip` ids can't play. */
+function setup(opts: { reducedMotion?: boolean; filler?: PetScene; skip?: string[]; random?: () => number } = {}) {
   const log: string[] = [];
   const scheduler = new PetScheduler({
     scenes: SCENES,
@@ -36,9 +37,9 @@ function setup(opts: { reducedMotion?: boolean; filler?: PetScene; skip?: string
     random: opts.random ?? (() => 0.5),
     handlers: {
       play: (s) => {
-        if (opts.skip?.includes(s.id)) return null;
+        if (opts.skip?.includes(s.id)) return false;
         log.push(`play:${s.id}`);
-        return { interactive: !!opts.interactive?.includes(s.id) };
+        return true;
       },
       cancel: () => log.push("cancel"),
       sleep: () => log.push("sleep"),
@@ -116,30 +117,46 @@ describe("PetScheduler", () => {
     expect(log.at(-1)).toBe("wake");
   });
 
-  it("eases a scene home on input, but a pointer move doesn't end one waiting for the pointer", () => {
+  it("lets a playing scene finish on a pointer move or a click, and eases it home on a key press", () => {
     const calm = setup();
     calm.scheduler.tick(8000);
     calm.scheduler.input(9000, "move");
-    expect(calm.log).toEqual([`play:${plays(calm.log)[0]}`, "cancel"]);
-
-    const boo = setup({ interactive: SCENES.map((s) => s.id) });
-    boo.scheduler.tick(8000);
-    boo.scheduler.input(9000, "move");
-    expect(boo.log).not.toContain("cancel");
-    boo.scheduler.input(9500, "key");
-    expect(boo.log).toContain("cancel");
+    calm.scheduler.input(9200, "press");
+    expect(calm.log).toEqual([`play:${plays(calm.log)[0]}`]);
+    calm.scheduler.input(9500, "key");
+    expect(calm.log.at(-1)).toBe("cancel");
   });
 
-  it("ends a playing scene when the user starts typing or a run starts, and when hovered (unless it waits for the pointer)", () => {
-    const typing = setup();
-    typing.scheduler.tick(8000);
-    typing.scheduler.setConditions(8500, { typing: true });
-    expect(typing.log.at(-1)).toBe("cancel");
+  it("still pushes the next scene back on every input", () => {
+    const { scheduler, log } = setup();
+    scheduler.tick(8000);
+    scheduler.ended(9000);
+    const before = plays(log).length;
+    for (let t = 9000; t < 30000; t += 1000) {
+      scheduler.input(t, "move");
+      scheduler.tick(t + 500);
+    }
+    expect(plays(log).length).toBe(before);
+  });
 
-    const hovered = setup({ interactive: ["a", "b", "c", "d", "e"] });
-    hovered.scheduler.tick(8000);
-    hovered.scheduler.setConditions(8500, { hovering: true });
-    expect(hovered.log).not.toContain("cancel");
+  it("ends a playing scene when the user starts typing, a run starts or the tab hides", () => {
+    for (const key of ["typing", "busy", "hidden"] as const) {
+      const { scheduler, log } = setup();
+      scheduler.tick(8000);
+      scheduler.setConditions(8500, { [key]: true });
+      expect(log.at(-1), key).toBe("cancel");
+    }
+  });
+
+  it("lets a playing scene finish when the pointer comes onto the pet, and starts no other while it stays", () => {
+    const { scheduler, log } = setup();
+    scheduler.tick(8000);
+    scheduler.setConditions(8500, { hovering: true });
+    expect(log).not.toContain("cancel");
+    expect(scheduler.playingId).toBe(plays(log)[0]);
+    scheduler.ended(10000);
+    run(scheduler, 10000, 40000);
+    expect(plays(log).length).toBe(1);
   });
 
   it("falls asleep after sleepAfter with no input, plays nothing asleep, and input wakes it", () => {

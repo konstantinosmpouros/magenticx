@@ -69,11 +69,6 @@ export class PetRig {
     return this.current?.id ?? null;
   }
 
-  /** Whether what is playing waits for the pointer (pointer moves must not end it). */
-  get interactive() {
-    return !!this.current?.plan.interactive;
-  }
-
   /** Stops everything for good (unmount). */
   destroy() {
     cancelAnimationFrame(this.frame);
@@ -129,7 +124,7 @@ export class PetRig {
         })
         .catch(() => finish(false));
     });
-    return { interactive: !!plan.interactive, done };
+    return { done };
   }
 
   /** Shows the frame at t ms of what is playing (paused; filmstrips and tests). */

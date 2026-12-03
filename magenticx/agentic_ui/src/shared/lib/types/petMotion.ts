@@ -83,8 +83,6 @@ export type PetPlan = {
   cues?: PetCue[];
   tracks?: PetTrack[];
   holds?: PetHold[];
-  /** Pointer moves don't end it: it is waiting for the pointer. */
-  interactive?: boolean;
   /** Undoes any inline style the plan set on page elements, when it ends or is cancelled. */
   cleanup?: () => void;
 };
@@ -151,18 +149,15 @@ export type PetConditions = {
   hovering: boolean;
 };
 
-/** The kinds of input the scheduler hears; a pointer move doesn't end an interactive scene. */
+/** The kinds of input the scheduler hears; only a key press ends a playing scene. */
 export type PetInput = "move" | "press" | "key";
 
-/** A scene that started: whether it waits for the pointer (pointer moves must not end it). */
-export type PetStarted = { interactive: boolean };
-
 /** A plan that started on the rig: `done` resolves true when it ran to its end, false when it ended early. */
-export type PetRun = PetStarted & { done: Promise<boolean> };
+export type PetRun = { done: Promise<boolean> };
 
-/** What the scheduler asks its owner to do. `play` returns null when the scene can't play (skipped). */
+/** What the scheduler asks its owner to do. `play` returns false when the scene can't play (skipped). */
 export type PetSchedulerHandlers = {
-  play: (scene: PetScene) => PetStarted | null;
+  play: (scene: PetScene) => boolean;
   cancel: () => void;
   sleep: () => void;
   wake: () => void;

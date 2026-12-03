@@ -74,15 +74,22 @@ export function useCompanionGaze({ state, rootRef, followPointer, enabled }: Opt
     }
     if (followPointer) {
       let frame = 0;
+      const clamp = (v: number) => Math.max(-1, Math.min(1, v / POINTER_REACH_PX));
       const onMove = (event: PointerEvent) => {
+        // The box is read here, in the event, while the page's styles are
+        // still clean. Read in the frame callback, it came after the pet
+        // stage's loop had written its channels, and forced a restyle and
+        // layout of the pet there and then on every frame the pointer moved:
+        // in the perf lab (new chat's pet, pointer moving over it for 2 s)
+        // script went from ~1,345 ms to ~71 ms; 200 px away, from ~279 to ~64.
+        const box = rootRef.current?.getBoundingClientRect();
+        if (!box) return;
+        const x = clamp(event.clientX - (box.left + box.width / 2));
+        const y = clamp(event.clientY - (box.top + box.height / 2));
         cancelAnimationFrame(frame);
         frame = requestAnimationFrame(() => {
-          const box = rootRef.current?.getBoundingClientRect();
-          if (!box) return;
-          const dx = event.clientX - (box.left + box.width / 2);
-          const dy = event.clientY - (box.top + box.height / 2);
-          const clamp = (v: number) => Math.max(-1, Math.min(1, v / POINTER_REACH_PX));
-          setGaze({ x: clamp(dx), y: clamp(dy) });
+          // Unchanged (the pointer past the reach on both axes): no render.
+          setGaze((prev) => (prev.x === x && prev.y === y ? prev : { x, y }));
         });
       };
       window.addEventListener("pointermove", onMove, { passive: true });

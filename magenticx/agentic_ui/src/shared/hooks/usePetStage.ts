@@ -6,12 +6,15 @@
  *
  * - Scenes play from a shuffle bag when the user is idle and not typing,
  *   never during a run, in a hidden tab, while asleep or under reduced motion
- *   (shared/lib/pet-motion/scheduler.ts has the full rules); any input eases
- *   a scene home, except a pointer move during Boo!, which waits for it.
+ *   (shared/lib/pet-motion/scheduler.ts has the full rules). One playing runs
+ *   to its end through pointer moves, clicks and hover; a key press, typing
+ *   or a run ease it home.
  * - Hover: the pet leans and squishes toward the pointer, smiling, its glow
- *   blooms and sparkles orbit it (the stage's `data-pet-hover`); a running
- *   scene eases home first, except one that waits for the pointer. Leaving
- *   gives a small wobble back; a click, a giggle.
+ *   blooms and sparkles orbit it (the stage's `data-pet-hover`). While
+ *   anything plays (a scene, an act, the leave wobble) the hover waits and
+ *   starts when it ends, if the pointer is still on the pet: started over a
+ *   scene, its lean fought the scene's own cues. Leaving gives a small wobble
+ *   back; a click on the resting pet, a giggle.
  * - Long idle: it nods off and sleeps; any input wakes it with a startle.
  *   Under reduced motion both are plain state changes.
  */
@@ -29,6 +32,10 @@ export function usePetStage({ stageRef, scenes, filler, targets, busy, typing }:
   const rigRef = useRef<PetRig | null>(null);
   const schedulerRef = useRef<PetScheduler | null>(null);
   const hoverRef = useRef(false);
+  // Whether the pointer is on the pet and where, so a hover that waited for a
+  // scene can start when it ends without another pointer event.
+  const pointerRef = useRef({ over: false, x: 0, y: 0 });
+  const startHoverRef = useRef<(x: number, y: number) => void>(() => undefined);
   // The latest props for the long-lived engine, without restarting it.
   const latest = useRef({ targets, busy, typing });
   useEffect(() => {
@@ -53,10 +60,18 @@ export function usePetStage({ stageRef, scenes, filler, targets, busy, typing }:
       };
     };
     const rig = new PetRig(stage, env, setState, reduceMotion);
+    // A hover that waited for what was playing starts once nothing plays.
+    const resumeHover = () => {
+      const p = pointerRef.current;
+      if (p.over && !hoverRef.current && !rig.busy) startHoverRef.current(p.x, p.y);
+    };
     // A scene the scheduler started tells it when it ends, however it ends.
     const started = (run: PetRun | null) => {
-      run?.done.then(() => scheduler.ended(now()));
-      return run ? { interactive: run.interactive } : null;
+      run?.done.then(() => {
+        scheduler.ended(now());
+        resumeHover();
+      });
+      return !!run;
     };
     const scheduler = new PetScheduler({
       scenes,
@@ -66,7 +81,7 @@ export function usePetStage({ stageRef, scenes, filler, targets, busy, typing }:
       now: now(),
       handlers: {
         // A stage the layout hides (the greeting on a short window) plays nothing.
-        play: (scene) => (stage.offsetWidth ? started(rig.start(scene)) : null),
+        play: (scene) => (stage.offsetWidth ? started(rig.start(scene)) : false),
         cancel: () => rig.cancel(),
         sleep: () => {
           if (reduceMotion) {
@@ -101,7 +116,12 @@ export function usePetStage({ stageRef, scenes, filler, targets, busy, typing }:
     window.addEventListener("wheel", onPress, { passive: true });
     window.addEventListener("keydown", onKey);
     document.addEventListener("visibilitychange", onVisibility);
-    const timer = window.setInterval(() => scheduler.tick(now()), PET_TICK_MS);
+    // The tick also starts a waiting hover after an act the scheduler didn't
+    // start (the leave wobble, a persona's act).
+    const timer = window.setInterval(() => {
+      scheduler.tick(now());
+      resumeHover();
+    }, PET_TICK_MS);
     // The headline re-renders (its quote rotates): a scene playing with its old
     // letters eases home instead of juggling nothing.
     const headline = latest.current.targets().headline;
@@ -126,34 +146,40 @@ export function usePetStage({ stageRef, scenes, filler, targets, busy, typing }:
     schedulerRef.current?.setConditions(performance.now(), { busy, typing });
   }, [busy, typing]);
 
-  /** Hover on: a running scene eases home first (one waiting for the pointer keeps it). */
+  /** Hover on, once nothing plays (until then it waits: see `resumeHover`). */
   const startHover = useCallback(
     (x: number, y: number) => {
       const rig = rigRef.current;
       const stage = stageRef.current;
-      if (!rig || !stage || rig.interactive) return;
+      if (!rig || !stage || rig.busy) return;
       hoverRef.current = true;
       setHover(true);
       rig.base = { ...rig.base, face: "smile blush", head: reduceMotion ? null : hoverLean(stage.getBoundingClientRect(), x, y) };
     },
     [stageRef, reduceMotion],
   );
+  useEffect(() => {
+    startHoverRef.current = startHover;
+  }, [startHover]);
 
   const handlers = useMemo<PetStageHandle["handlers"]>(
     () => ({
       onPointerEnter: (event: ReactPointerEvent<HTMLElement>) => {
+        pointerRef.current = { over: true, x: event.clientX, y: event.clientY };
         schedulerRef.current?.setConditions(performance.now(), { hovering: true });
         startHover(event.clientX, event.clientY);
       },
       onPointerMove: (event: ReactPointerEvent<HTMLElement>) => {
+        pointerRef.current = { over: true, x: event.clientX, y: event.clientY };
         const rig = rigRef.current;
         const stage = stageRef.current;
         if (!rig || !stage) return;
-        // A scene that waited for the pointer has ended: hover takes over.
+        // What played has ended: hover takes over.
         if (!hoverRef.current) startHover(event.clientX, event.clientY);
         else if (!reduceMotion) rig.base = { ...rig.base, head: hoverLean(stage.getBoundingClientRect(), event.clientX, event.clientY) };
       },
       onPointerLeave: () => {
+        pointerRef.current = { ...pointerRef.current, over: false };
         schedulerRef.current?.setConditions(performance.now(), { hovering: false });
         const rig = rigRef.current;
         if (!rig || !hoverRef.current) return;
@@ -162,9 +188,11 @@ export function usePetStage({ stageRef, scenes, filler, targets, busy, typing }:
         rig.base = { ...rig.base, face: null, head: null };
         if (!rig.busy) void rig.play(hoverLeave);
       },
+      // Only the resting pet giggles: `play` stops what is playing outright,
+      // so a click mid-scene snapped the pet back.
       onClick: () => {
         const rig = rigRef.current;
-        if (rig && !rig.interactive) void rig.play(giggle);
+        if (rig && !rig.busy) void rig.play(giggle);
       },
     }),
     [stageRef, startHover, reduceMotion],
