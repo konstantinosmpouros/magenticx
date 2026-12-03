@@ -49,7 +49,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.database import AttachmentTable, BlobTable, ConversationTable, MessageTable
 from core.logging import get_context, get_logger
 from core.security.internal_trust import internal_service_headers
-from core.security.tls import get_httpx_client_cert, get_httpx_verify
+from core.security.tls import get_httpx_verify
 from core.settings import settings
 from engine.conversations.file_branches import FileBranch, run_file_branch
 from engine.conversations.remote_images import get_remote_image
@@ -133,7 +133,7 @@ def canvas_document_paths(presented: list[dict[str, Any]]) -> list[str]:
 async def fetch_output_files(url: str, paths: list[str], branch: FileBranch) -> list[dict[str, Any]]:
     """The named files of the run's branch, base64. Paths the agent could not return are simply absent."""
     async with httpx.AsyncClient(
-        timeout=settings.http.inference_timeout, verify=get_httpx_verify(), cert=get_httpx_client_cert()
+        timeout=settings.http.inference_timeout, verify=get_httpx_verify()
     ) as client:
         resp = await client.get(
             url,
@@ -264,7 +264,7 @@ async def capture_canvas_documents(
     url = f"{build_conversation_documents_url(str(conversation.user_id), str(run.conversation_id))}/capture"
     try:
         async with httpx.AsyncClient(
-            timeout=settings.http.agents_timeout, verify=get_httpx_verify(), cert=get_httpx_client_cert()
+            timeout=settings.http.agents_timeout, verify=get_httpx_verify()
         ) as client:
             resp = await client.post(
                 url,

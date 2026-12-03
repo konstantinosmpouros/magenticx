@@ -26,7 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.database import AgentTable, MessageTable, UserPreferencesTable
 from core.logging import get_context, get_logger
 from core.security.internal_trust import internal_service_headers
-from core.security.tls import get_httpx_client_cert, get_httpx_verify
+from core.security.tls import get_httpx_verify
 from core.settings import settings
 from schema import CommandInvocation, CommandListResponse, CommandOut
 from engine.agents.service_urls import build_agent_commands_url
@@ -65,7 +65,7 @@ async def _fetch_catalog(db: AsyncSession, user_id: str, agent: AgentTable) -> l
         params["agent_owner_id"] = str(agent.owner_user_id)
     try:
         async with httpx.AsyncClient(
-            timeout=settings.http.agents_timeout, verify=get_httpx_verify(), cert=get_httpx_client_cert()
+            timeout=settings.http.agents_timeout, verify=get_httpx_verify()
         ) as client:
             response = await client.get(
                 build_agent_commands_url(agent, user_id),

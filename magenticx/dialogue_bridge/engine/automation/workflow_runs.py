@@ -59,7 +59,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.database import SessionLocal, WorkflowRunEventTable, WorkflowRunTable
 from core.logging import get_logger
 from core.security.internal_trust import internal_service_headers
-from core.security.tls import get_httpx_client_cert, get_httpx_verify
+from core.security.tls import get_httpx_verify
 from core.settings import settings
 from schema import (
     WorkflowLastRunOut,
@@ -818,7 +818,7 @@ async def _read_stream(body: dict[str, Any], user_id: str, queue: asyncio.Queue[
     )
     try:
         async with httpx.AsyncClient(
-            timeout=timeout, verify=get_httpx_verify(), cert=get_httpx_client_cert()
+            timeout=timeout, verify=get_httpx_verify()
         ) as client, client.stream("POST", url, json=body, headers=headers) as response:
             response.raise_for_status()
             buffer = ""

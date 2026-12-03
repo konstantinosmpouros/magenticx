@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from core.settings import settings
 from engine.agents import tool_prefs as agent_tool_prefs
-from core.security.tls import get_httpx_client_cert, get_httpx_verify
+from core.security.tls import get_httpx_verify
 from core.database import UserPreferencesTable
 from core.security.internal_trust import internal_service_headers
 from core.error_handling import upstream_error_handler
@@ -98,7 +98,7 @@ async def _fetch_tool_manifest(db: AsyncSession, user_id: str, slug: str) -> dic
     url = _agent_tools_url(user_id, slug)
     prefs = await _memory_prefs(db, user_id)
     try:
-        async with httpx.AsyncClient(timeout=timeout, verify=get_httpx_verify(), cert=get_httpx_client_cert()) as client:
+        async with httpx.AsyncClient(timeout=timeout, verify=get_httpx_verify()) as client:
             resp = await upstream_error_handler.run_with_retries(
                 logger,
                 lambda: client.get(url, headers=upstream_headers, params=prefs),
@@ -217,7 +217,7 @@ async def fetch_agent_model(db: AsyncSession, user_id: str, agent_id: str) -> Ag
     upstream_headers = internal_service_headers(get_context().get("request_id"))
     url = _agent_model_url(user_id, slug)
     try:
-        async with httpx.AsyncClient(timeout=timeout, verify=get_httpx_verify(), cert=get_httpx_client_cert()) as client:
+        async with httpx.AsyncClient(timeout=timeout, verify=get_httpx_verify()) as client:
             resp = await upstream_error_handler.run_with_retries(
                 logger,
                 lambda: client.get(url, headers=upstream_headers),

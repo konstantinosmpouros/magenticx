@@ -27,7 +27,7 @@ from pydantic import TypeAdapter, ValidationError
 from core.error_handling import upstream_error_handler
 from core.logging import get_context, get_logger
 from core.security.internal_trust import internal_service_headers
-from core.security.tls import get_httpx_client_cert, get_httpx_verify
+from core.security.tls import get_httpx_verify
 from core.settings import settings
 from schema import WorkflowOut, WorkflowValidation, WorkflowVersionDetailOut, WorkflowVersionPage
 
@@ -69,7 +69,7 @@ async def _call(
     headers = internal_service_headers(get_context().get("request_id"))
     try:
         async with httpx.AsyncClient(
-            timeout=settings.http.agents_timeout, verify=get_httpx_verify(), cert=get_httpx_client_cert()
+            timeout=settings.http.agents_timeout, verify=get_httpx_verify()
         ) as client:
             resp = await upstream_error_handler.run_with_retries(
                 logger,

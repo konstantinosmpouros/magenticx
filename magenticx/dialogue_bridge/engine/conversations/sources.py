@@ -5,7 +5,7 @@ copied on fork, inserted on share import, fetched for export.
 import httpx
 from core.logging import get_context, get_logger
 from core.settings import settings
-from core.security.tls import get_httpx_client_cert, get_httpx_verify
+from core.security.tls import get_httpx_verify
 from core.security.internal_trust import internal_service_headers
 from schema import ConversationSource, keep_valid_sources
 from engine.agents.service_urls import build_conversation_files_url, build_conversation_sources_url
@@ -18,7 +18,7 @@ async def _copy_to_fork(url: str, target_id: str, *, extra: dict[str, object] | 
     """POST ``{"target_conversation_id": target_id, **extra}`` to an agents-service copy
     route; raises ``httpx.HTTPError`` for the caller to log."""
     async with httpx.AsyncClient(
-        timeout=settings.http.agents_timeout, verify=get_httpx_verify(), cert=get_httpx_client_cert()
+        timeout=settings.http.agents_timeout, verify=get_httpx_verify()
     ) as client:
         resp = await client.post(
             url,
@@ -66,7 +66,7 @@ async def insert_conversation_sources(user_id: str, conversation_id: str, source
         return
     try:
         async with httpx.AsyncClient(
-            timeout=settings.http.agents_timeout, verify=get_httpx_verify(), cert=get_httpx_client_cert()
+            timeout=settings.http.agents_timeout, verify=get_httpx_verify()
         ) as client:
             resp = await client.post(
                 build_conversation_sources_url(user_id, conversation_id),
@@ -93,7 +93,7 @@ async def fetch_conversation_sources(user_id: str, conversation_id: str) -> list
     url = build_conversation_sources_url(user_id, conversation_id)
     try:
         async with httpx.AsyncClient(
-            timeout=settings.http.agents_timeout, verify=get_httpx_verify(), cert=get_httpx_client_cert()
+            timeout=settings.http.agents_timeout, verify=get_httpx_verify()
         ) as client:
             resp = await client.get(url, headers=internal_service_headers(get_context().get("request_id")))
             resp.raise_for_status()

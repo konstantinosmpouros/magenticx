@@ -30,7 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.database import ConversationTable, ConversationTaskTable, MessageTable, PendingRuntimeReapTable, SessionLocal
 from core.logging import get_context, get_logger
 from core.security.internal_trust import internal_service_headers
-from core.security.tls import get_httpx_client_cert, get_httpx_verify
+from core.security.tls import get_httpx_verify
 from core.settings import settings
 from engine.agents.service_urls import build_conversation_reap_url, build_conversation_sources_url
 
@@ -135,7 +135,7 @@ async def _drain() -> int:
     reaped: list[str] = []
     failed: tuple[PendingRuntimeReapTable, str] | None = None
     async with httpx.AsyncClient(
-        timeout=settings.http.agents_timeout, verify=get_httpx_verify(), cert=get_httpx_client_cert()
+        timeout=settings.http.agents_timeout, verify=get_httpx_verify()
     ) as client:
         for row in rows:
             try:

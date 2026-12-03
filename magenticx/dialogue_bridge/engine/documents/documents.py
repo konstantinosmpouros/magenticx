@@ -24,7 +24,7 @@ from pydantic import BaseModel, ValidationError
 from core.error_handling import upstream_error_handler
 from core.logging import get_context, get_logger
 from core.security.internal_trust import internal_service_headers
-from core.security.tls import get_httpx_client_cert, get_httpx_verify
+from core.security.tls import get_httpx_verify
 from core.settings import settings
 from schema import (
     DocumentListOut,
@@ -72,7 +72,7 @@ async def _call[Model: BaseModel](
     """
     try:
         async with httpx.AsyncClient(
-            timeout=settings.http.agents_timeout, verify=get_httpx_verify(), cert=get_httpx_client_cert()
+            timeout=settings.http.agents_timeout, verify=get_httpx_verify()
         ) as client:
             response = await client.request(
                 method, url, params=params, json=json_body,

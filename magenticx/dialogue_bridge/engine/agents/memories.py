@@ -17,7 +17,7 @@ from core.logging import get_context, get_logger
 
 from core.error_handling import upstream_error_handler
 from core.security.internal_trust import internal_service_headers
-from core.security.tls import get_httpx_client_cert, get_httpx_verify
+from core.security.tls import get_httpx_verify
 from core.settings import settings
 from engine.agents.catalog import get_usable_agent
 
@@ -57,7 +57,7 @@ async def list_agent_memories(*, user_id: str, agent_id: str) -> List[Dict[str, 
     headers = internal_service_headers(get_context().get("request_id"))
     try:
         async with httpx.AsyncClient(
-            timeout=_default_timeout(), verify=get_httpx_verify(), cert=get_httpx_client_cert()
+            timeout=_default_timeout(), verify=get_httpx_verify()
         ) as client:
             resp = await upstream_error_handler.run_with_retries(
                 logger,
@@ -99,7 +99,7 @@ async def get_agent_memory_detail(*, user_id: str, agent_id: str, name: str) -> 
     headers = internal_service_headers(get_context().get("request_id"))
     try:
         async with httpx.AsyncClient(
-            timeout=_default_timeout(), verify=get_httpx_verify(), cert=get_httpx_client_cert()
+            timeout=_default_timeout(), verify=get_httpx_verify()
         ) as client:
             resp = await upstream_error_handler.run_with_retries(
                 logger,
@@ -138,7 +138,7 @@ async def delete_agent_memory(*, user_id: str, agent_id: str, name: str) -> None
     headers = internal_service_headers(get_context().get("request_id"))
     try:
         async with httpx.AsyncClient(
-            timeout=_default_timeout(), verify=get_httpx_verify(), cert=get_httpx_client_cert()
+            timeout=_default_timeout(), verify=get_httpx_verify()
         ) as client:
             resp = await upstream_error_handler.run_with_retries(
                 logger,

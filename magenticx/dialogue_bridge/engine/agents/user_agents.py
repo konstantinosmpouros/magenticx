@@ -53,7 +53,7 @@ from sqlalchemy.sql import func
 from core.database import AgentTable
 from core.error_handling import upstream_error_handler
 from core.security.internal_trust import internal_service_headers
-from core.security.tls import get_httpx_client_cert, get_httpx_verify
+from core.security.tls import get_httpx_verify
 from core.settings import settings
 from core.logging import get_context, get_logger
 from schema import CustomAgentVersion, CustomAgentVersionDetail
@@ -108,7 +108,7 @@ async def _send(
     headers = internal_service_headers(get_context().get("request_id"))
     try:
         async with httpx.AsyncClient(
-            timeout=timeout, verify=get_httpx_verify(), cert=get_httpx_client_cert()
+            timeout=timeout, verify=get_httpx_verify()
         ) as client:
             resp = await upstream_error_handler.run_with_retries(
                 logger,

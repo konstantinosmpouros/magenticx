@@ -44,7 +44,7 @@ from core.database import (
 from core.error_handling import upstream_error_handler
 from core.logging import get_context, get_logger
 from core.security.internal_trust import internal_service_headers
-from core.security.tls import get_httpx_client_cert, get_httpx_verify
+from core.security.tls import get_httpx_verify
 from core.settings import settings
 from utils.http import content_disposition
 from schema import DocumentExportIn
@@ -133,7 +133,7 @@ async def _post(url: str, *, operation: str, **request: object) -> httpx.Respons
     """One call to the agents service with the conversion's longer timeout."""
     try:
         async with httpx.AsyncClient(
-            timeout=settings.http.conversion_timeout, verify=get_httpx_verify(), cert=get_httpx_client_cert()
+            timeout=settings.http.conversion_timeout, verify=get_httpx_verify()
         ) as client:
             return await client.post(
                 url, headers=internal_service_headers(get_context().get("request_id")), **request

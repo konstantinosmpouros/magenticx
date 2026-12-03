@@ -91,7 +91,7 @@ from core.database import (
 )
 from core.logging import get_context, get_logger
 from core.security.internal_trust import internal_service_headers
-from core.security.tls import get_httpx_client_cert, get_httpx_verify
+from core.security.tls import get_httpx_verify
 from core.settings import settings
 from schema import keep_valid_sources
 from engine.account.user_secrets import export_rows as secret_export_rows
@@ -672,7 +672,7 @@ async def _all_conversation_sources(em: _Emitter, user_id: str) -> AsyncIterator
     agents service that is down costs one timeout, not one per conversation.
     """
     async with httpx.AsyncClient(
-        timeout=settings.http.agents_timeout, verify=get_httpx_verify(), cert=get_httpx_client_cert()
+        timeout=settings.http.agents_timeout, verify=get_httpx_verify()
     ) as client:
         async for conversation_id in _conversation_ids(user_id):
             try:
@@ -867,7 +867,7 @@ async def _agents_and_skills(zs: ZipStream, em: _Emitter, user_id: str) -> Async
     open_encoding: Optional[str] = None
     try:
         async with httpx.AsyncClient(
-            timeout=settings.http.agents_timeout, verify=get_httpx_verify(), cert=get_httpx_client_cert()
+            timeout=settings.http.agents_timeout, verify=get_httpx_verify()
         ) as client:
             async with client.stream(
                 "GET", url, headers=internal_service_headers(get_context().get("request_id"))

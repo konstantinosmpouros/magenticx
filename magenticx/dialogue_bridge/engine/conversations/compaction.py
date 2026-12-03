@@ -33,7 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.database import ConversationTable, MessageTable, MessageUsageTable
 from core.logging import get_context, get_logger
 from core.security.internal_trust import internal_service_headers
-from core.security.tls import get_httpx_client_cert, get_httpx_verify
+from core.security.tls import get_httpx_verify
 from core.settings import settings
 from schema import AgentCompactionResult, AgentCompactionUndoResult
 from engine.agents.service_urls import build_agent_compact_undo_url, build_agent_compact_url
@@ -131,7 +131,7 @@ async def _post_agents(url: str, body: dict[str, Any], *, action: str) -> dict[s
     """Call the agents service; map its refusals to the user's terms."""
     try:
         async with httpx.AsyncClient(
-            timeout=settings.http.compaction_timeout, verify=get_httpx_verify(), cert=get_httpx_client_cert()
+            timeout=settings.http.compaction_timeout, verify=get_httpx_verify()
         ) as client:
             response = await client.post(url, json=body, headers=internal_service_headers(get_context().get("request_id")))
     except httpx.TimeoutException as exc:

@@ -40,7 +40,7 @@ from core.database import (
 )
 from core.logging import get_context, get_logger
 from core.security.internal_trust import internal_service_headers
-from core.security.tls import get_httpx_client_cert, get_httpx_verify
+from core.security.tls import get_httpx_verify
 from core.settings import settings
 from schema import ActiveConversationsOut, OutboxItem, TaskOut, TaskResumeIn, TaskStatusEntry
 from engine.inference.channel import publish_task_frame
@@ -80,7 +80,7 @@ def _naive_utc(value: Optional[datetime]) -> Optional[datetime]:
 # ---------------------------------------------------------------------------
 def _agents_client() -> httpx.AsyncClient:
     return httpx.AsyncClient(
-        timeout=settings.http.agents_timeout, verify=get_httpx_verify(), cert=get_httpx_client_cert()
+        timeout=settings.http.agents_timeout, verify=get_httpx_verify()
     )
 
 

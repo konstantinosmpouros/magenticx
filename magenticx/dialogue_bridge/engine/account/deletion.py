@@ -67,7 +67,7 @@ from core.database import (
 )
 from core.logging import get_logger, hash_identifier
 from core.security.internal_trust import internal_service_headers
-from core.security.tls import get_httpx_client_cert, get_httpx_verify
+from core.security.tls import get_httpx_verify
 from core.settings import settings
 from engine.account.status import open_deletion
 from engine.account.auth import revoke_all_sessions
@@ -322,7 +322,7 @@ async def _record_failure(deletion_id: str, exc: BaseException) -> None:
 # ---------------------------------------------------------------------------
 def _agents_client() -> httpx.AsyncClient:
     return httpx.AsyncClient(
-        timeout=settings.http.agents_timeout, verify=get_httpx_verify(), cert=get_httpx_client_cert()
+        timeout=settings.http.agents_timeout, verify=get_httpx_verify()
     )
 
 

@@ -26,7 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import ConversationTable, MessageTable, SessionLocal
 from core.security.internal_trust import internal_service_headers
-from core.security.tls import get_httpx_client_cert, get_httpx_verify
+from core.security.tls import get_httpx_verify
 from core.settings import settings
 from core.logging import get_context, get_logger
 from schema import MemoryMessageMatch
@@ -161,7 +161,6 @@ async def embed_texts(texts: list[str]) -> tuple[list[list[float]], str]:
     async with httpx.AsyncClient(
         timeout=settings.http.embeddings_timeout,
         verify=get_httpx_verify(),
-        cert=get_httpx_client_cert(),
     ) as client:
         response = await client.post(url, json={"texts": texts}, headers=headers)
         response.raise_for_status()

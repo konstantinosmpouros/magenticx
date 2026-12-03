@@ -22,7 +22,7 @@ from engine.agents import tool_prefs as agent_tool_prefs
 from engine.agents.approval_modes import live_policy, run_mode
 from engine.agents.mcp_access import build_bundle, default_ask_first, user_server_tool_keys
 from engine.agents.mcp_servers import filter_tool_config, installed_server_ids
-from core.security.tls import get_httpx_client_cert, get_httpx_verify
+from core.security.tls import get_httpx_verify
 from core.logging import get_context, get_logger
 from engine.agents.service_urls import build_agent_resume_url, build_agent_stream_url
 from engine.agents.catalog import get_agent_by_id
@@ -709,7 +709,7 @@ class InferenceRunManager:
         # The leg's MCP access bundle rides this one request body only (never
         # request_payload, the run config, Redis or the event log).
         body = {**request_payload, **(await _mcp_access_field(run_id, run_meta))}
-        async with httpx.AsyncClient(timeout=timeout, verify=get_httpx_verify(), cert=get_httpx_client_cert()) as client:
+        async with httpx.AsyncClient(timeout=timeout, verify=get_httpx_verify()) as client:
             headers = internal_service_headers(get_context().get("request_id"))
             headers["Accept"] = "text/event-stream"
             async with client.stream("POST", agent_url, json=body, headers=headers) as response:
@@ -766,7 +766,7 @@ class InferenceRunManager:
         # Built again for every leg, so an OAuth token is fresh after a long pause.
         body.update(await _mcp_access_field(run_id, run_meta))
         timeout = settings.http.inference_timeout
-        async with httpx.AsyncClient(timeout=timeout, verify=get_httpx_verify(), cert=get_httpx_client_cert()) as client:
+        async with httpx.AsyncClient(timeout=timeout, verify=get_httpx_verify()) as client:
             headers = internal_service_headers(get_context().get("request_id"))
             headers["Accept"] = "text/event-stream"
             try:
