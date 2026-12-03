@@ -536,14 +536,16 @@ export const CoTBlock = memo(
     const durationLabel = formatThinkingDuration(
       blockDurationSeconds(block) ?? fallbackDurationSeconds ?? null,
     );
+    // MCP steps are titled by their server ("Used Charts · Render team charts").
+    const mcpOriginOf = useMcpToolOriginOf();
     // While the block runs, its header says what the latest step is doing —
     // a thought's headline, the tool in use — the way a live chain of thought
     // reads. Once done it keeps its last step's title — a thought's headline,
     // or what a tool did — with the time it took after it; "Thought for Xs"
     // only when no step names it.
     const finalTitle = useMemo(
-      () => (isLiveActive ? null : finalCoTTitle(block.items)),
-      [isLiveActive, block.items],
+      () => (isLiveActive ? null : finalCoTTitle(block.items, mcpOriginOf)),
+      [isLiveActive, block.items, mcpOriginOf],
     );
     // The duration fades in only when this block finishes in front of the
     // user; a block that was already done when it mounted shows it at once.
@@ -556,9 +558,9 @@ export const CoTBlock = memo(
     const liveTitle = useMemo(
       () =>
         isLiveActive
-          ? liveCoTTitle(block.items)
+          ? liveCoTTitle(block.items, mcpOriginOf)
           : null,
-      [isLiveActive, block.items],
+      [isLiveActive, block.items, mcpOriginOf],
     );
     const awaitingApproval = block.items.some(
       (item) =>

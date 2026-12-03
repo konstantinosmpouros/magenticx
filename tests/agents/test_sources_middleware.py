@@ -241,8 +241,11 @@ def test_the_main_stack_gets_one_sources_middleware_bound_to_the_run(deep, mw, m
     errors = importlib.import_module("harness.middlewares.tool_error")
     metrics = importlib.import_module("harness.middlewares.tool_metrics")
     stack = _build(deep, monkeypatch, [_tavily_search])["middleware"]
+    images = importlib.import_module("harness.middlewares.tool_images")
     [index] = [i for i, m in enumerate(stack) if isinstance(m, mw.SourcesMiddleware)]
-    assert isinstance(stack[index + 1], errors.ToolErrorMiddleware)
+    # Sources → ToolImages (bounds the tool's own images) → ToolError.
+    assert isinstance(stack[index + 1], images.ToolImagesMiddleware)
+    assert isinstance(stack[index + 2], errors.ToolErrorMiddleware)
     assert isinstance(stack[index - 1], metrics.ToolMetricsMiddleware)
     assert (stack[index].user_id, stack[index].conversation_id) == ("u1", "c1")
 

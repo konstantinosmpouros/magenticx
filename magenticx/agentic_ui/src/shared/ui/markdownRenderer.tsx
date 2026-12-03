@@ -5,6 +5,7 @@ import remarkGfm from "remark-gfm";
 import { hideUnclosedCitationMarker } from "@/shared/lib/citations";
 import { CITATION_ELEMENT, remarkCitations } from "@/shared/lib/remarkCitations";
 import { CitationElement } from "@/shared/ui/ai-elements/inline-citation";
+import { MarkdownImage } from "@/shared/ui/markdown-image";
 
 interface MarkdownRendererProps {
   content: string;
@@ -34,6 +35,8 @@ const CITATION_COMPONENTS = { [CITATION_ELEMENT]: CitationElement } as Record<st
 // cost ~305 KB of the first download. Fenced code is a plain block in the
 // theme's own colours; the chat's answers highlight through Streamdown.
 const BASE_COMPONENTS: Components = {
+  // A remote image is a link chip: the page only loads its own images.
+  img: MarkdownImage,
   // Customize rendering of specific elements
   code: ({ node, className, children, ...props }) => {
     const match = /language-(\w+)/.exec(className || "");

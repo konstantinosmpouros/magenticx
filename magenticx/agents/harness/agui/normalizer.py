@@ -23,6 +23,15 @@ from pydantic import ValidationError
 
 from core.logging import get_logger
 from harness.agui.emitter import AGUIEmitter, Event, encode
+from harness.agui.previews import image_previews
+from harness.conversation_files.paths import (
+    InvalidPath,
+    image_link_filename,
+    is_image_link,
+    normalise,
+    presented_copy,
+)
+from harness.middlewares.tool_images import IMAGE_NOTE_KEY
 from harness.middlewares.sources import SOURCES_KEY
 from harness.middlewares.steering import INTERJECTION_DATA_KEY, INTERJECTION_SOURCE
 from harness.middlewares.summarization import COMPACTION_KEY
@@ -472,7 +481,17 @@ class AGUIStreamNormalizer:
         path, title = str(call.args.get("path", "")).strip(), str(call.args.get("title", "")).strip()
         if not (path and title):
             return
-        filename = path.rstrip("/").rsplit("/", 1)[-1]
+        if is_image_link(path):
+            # An image link: the card names it like the attachment the bridge
+            # stores when it fetches the image at finalize.
+            filename = image_link_filename(path)
+        else:
+            # A tool image is presented as its copy in output/ (the tool writes it).
+            try:
+                path = presented_copy(normalise(path))
+            except InvalidPath:
+                pass  # the tool refuses it too; the card keeps the path as given
+            filename = path.rstrip("/").rsplit("/", 1)[-1]
         self._add(out, self.emitter.present_artifact(
             artifact_id=call.id, path=path, filename=filename, title=title,
             summary=str(call.args.get("summary") or "").strip() or None,
@@ -509,9 +528,22 @@ class AGUIStreamNormalizer:
         malformed stamp sends the result as before, so the card is never empty.
         """
         sources = None if error else self._sources_event(msg, call_id)
+        artifact = None if error else getattr(msg, "artifact", None)
+        output = getattr(msg, "content", "")
+        # An MCP tool's images reach the model as image blocks in its content
+        # (utils.mcp_sessions) and the card as the thumbnails in its artifact:
+        # the stream gets the text alone, so neither copy is sent twice — and
+        # without the note written for the model about saved images.
+        if isinstance(output, list) and image_previews(artifact):
+            note = (getattr(msg, "response_metadata", None) or {}).get(IMAGE_NOTE_KEY)
+            output = "\n\n".join(
+                block["text"] for block in output
+                if isinstance(block, dict) and block.get("type") == "text"
+                and isinstance(block.get("text"), str) and block["text"] != note
+            )
         self._add(out, self.emitter.tool_call_result(
             tool_call_id=call_id, thread_id=self.thread_id,
-            output="" if sources is not None else getattr(msg, "content", ""), error=error,
+            output="" if sources is not None else output, error=error, artifact=artifact,
         ))
         self._add(out, self.emitter.tool_call_end(tool_call_id=call_id))
         self._tool_usage(out, msg, call_id)

@@ -174,6 +174,7 @@ export function TimelineSequence({
       runId,
       subagentIndex,
       isLiveActive,
+      isStreaming,
       subagentStatus: block.kind === "subagent" ? statusOf(block) : undefined,
       onOpenSubagent: subagentLinks?.onOpen,
       subagentChildrenOf: tree.childrenOf,

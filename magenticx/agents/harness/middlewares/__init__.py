@@ -22,6 +22,7 @@ from harness.middlewares.summarization import (
     visible_messages,
 )
 from harness.middlewares.tool_error import ToolErrorMiddleware
+from harness.middlewares.tool_images import ToolImagesMiddleware
 from harness.middlewares.tool_metrics import ToolMetricsMiddleware
 from harness.middlewares.usage_metrics import UsageMetricsMiddleware
 
@@ -38,6 +39,7 @@ __all__ = [
     "SourcesMiddleware",
     "SteeringMiddleware",
     "ToolErrorMiddleware",
+    "ToolImagesMiddleware",
     "ToolMetricsMiddleware",
     "UsageMetricsMiddleware",
     "build_steering_middleware",

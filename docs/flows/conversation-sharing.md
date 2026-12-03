@@ -149,7 +149,8 @@ All modes produce the same JSON envelope:
           "mime": "application/pdf",
           "size": 102400,
           "timestamp": "2026-05-10T14:00:00Z",
-          "data": "<base64-encoded blob>"
+          "data": "<base64-encoded blob>",
+          "source_url": null
         }
       ],
       "thinking": ["reasoning step 1", "..."],
@@ -268,6 +269,8 @@ flowchart TD
 
 **Citations in the continued conversation (plan 42).** The copied answers' `[src:ID]` markers name the sharer's sources, and the new conversation — owned by the importer, under a new id — has none of its own. So after the commit (a start that failed leaves nothing behind) and before the run is launched, `start_inference_flow` gives it the sources the snapshot froze: `snapshot_sources(share)` revalidates `snapshot_json["sources"]` (`keep_valid_sources`, at most 500), and `engine.conversations.sources.insert_conversation_sources` posts them to the agents service's internal `POST /users/{importer}/conversations/{new id}/sources` (`{"sources": [...]}`; each a full `Source`, upserted; a source whose id is not its URL's hash is dropped). Best-effort like a fork's copy: the agents service down → `conversation_sources_insert_failed` is logged (counts and error type only) and the conversation still starts, its old citations just don't render. A snapshot without sources makes no call. Only the cited sources travel — the importer never gets the sharer's other sources.
 
+**An answer's saved remote images** (`origin = "remote_image"`, the pictures from other sites its Markdown shows — see [attachments](attachments.md#images-an-answer-shows-origin--remote_image)) travel in the snapshot with their `source_url`, so the public view shows them with no new fetch. Continuing the share keeps each one a `remote_image` only when it is still a real PNG / JPEG / GIF / WebP whose URL the copied answer's text contains (and once per URL); anything else is dropped. It is never imported as an upload, which the agent would be handed as the user's file.
+
 **What gets new UUIDs:** conversation, messages, attachments, blobs.
 
 **What is preserved:** message content, sender, type, created/updated timestamps, reasoning steps, thinking time, raw events, plan, subagents, attachment filenames, MIME types, sizes, and binary blob data (deep copied — not shared references).
@@ -288,6 +291,8 @@ The PDF renderer (`engine/conversations/share_pdf.py`) is a custom in-house buil
 2. **Title block:** conversation title, agent name, export timestamp, horizontal rule
 3. **Messages:** each rendered with sender label (`YOU` / `ASSISTANT`), timestamp, and Markdown-rendered content
 4. **Sources** (plan 42): citation markers print as `[1]`, `[2]` by first appearance, with the cited pages listed at the end
+
+A message's shareable files are listed under "Attachments:"; an answer's saved remote images are not (the Markdown image already prints as its alt text where the answer shows it).
 
 **An answer reads as the chat shows it** (`conversation_turns`): an orchestrator with background tasks answers in several runs, each after a hidden `task_notification` row. The PDF joins consecutive assistant messages into **one** `ASSISTANT` block and draws each notice between them as a quiet line ("Researcher finished · 2m 14s"), never as the user's message. Exporting "this message" (`mode=message`, the id of the answer's last run) takes the whole answer back to the user's question (`_answer_with_question`). An answer's model calls are separate paragraphs: the bridge now joins them with a blank line when it stores the text, and for answers stored before that, the PDF rebuilds the paragraphs from the run's `TEXT_MESSAGE_START` events when they match the stored text exactly. A message's header is kept with its first lines only, so a long first prompt no longer leaves the first page empty.
 

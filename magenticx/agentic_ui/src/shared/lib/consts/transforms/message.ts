@@ -45,7 +45,11 @@ export const transformAttachment = (attachment: Record<string, any>): Attachment
   // Provenance + agent-supplied metadata: without these a generated deliverable
   // reads as a plain upload, so it double-renders (top stack + inline card) and
   // the inline artifact card can never reconcile to its blob (stuck "Preparing").
-  origin: attachment?.origin ?? "upload",
+  // Whitelisted: anything unknown is an upload, so a typo never hides a file.
+  origin:
+    attachment?.origin === "generated" || attachment?.origin === "remote_image"
+      ? attachment.origin
+      : "upload",
   title: attachment?.title ?? undefined,
   summary: attachment?.summary ?? undefined,
   presented: attachment?.presented === true,
@@ -53,6 +57,9 @@ export const transformAttachment = (attachment: Record<string, any>): Attachment
   // which canvas document a generated `.md` opens. Absent for uploads and
   // for files stored before the bridge recorded it.
   sourcePath: toOptionalString(attachment?.sourcePath ?? attachment?.source_path),
+  // The `![…](url)` a saved remote image came from: how the answer's Markdown
+  // finds it again instead of fetching the site. Only on "remote_image" rows.
+  sourceUrl: toOptionalString(attachment?.sourceUrl ?? attachment?.source_url),
 });
 
 // The slash command a user message ran (plan 35): only a well-formed name, or

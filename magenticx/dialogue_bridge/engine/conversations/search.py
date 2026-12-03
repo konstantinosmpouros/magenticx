@@ -112,6 +112,8 @@ async def search_workspace_data(
             ConversationTable.user_id == current_user.id,
             ConversationTable.is_private == False,
             ConversationTable.is_archived == False,
+            # An answer's saved remote image is a picture, not a file of the user's.
+            AttachmentTable.origin != "remote_image",
             AttachmentTable.file_name.ilike(pattern, escape="\\"),
         )
         .order_by(AttachmentTable.updated_at.desc())

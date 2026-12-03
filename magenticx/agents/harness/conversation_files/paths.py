@@ -12,10 +12,16 @@ rather than a lookup.
 """
 from __future__ import annotations
 
+from urllib.parse import unquote, urlsplit
+
 import unicodedata
 
 CONVERSATION_ROOT = "/conversation"
 LARGE_TOOL_RESULTS_ROOT = "/large_tool_results"
+#: The images of a tool result past what the model is shown at once
+#: (``ToolImagesMiddleware``), one folder per call; ``view_image`` reads them.
+TOOL_IMAGES_ROOT = f"{LARGE_TOOL_RESULTS_ROOT}/images"
+TOOL_IMAGES_PREFIX = f"{TOOL_IMAGES_ROOT}/"
 CONVERSATION_HISTORY_ROOT = "/conversation_history"
 #: The three routes this store backs. ``/conversation/input/`` sits inside the
 #: first, served from the bridge's attachments rather than the table.
@@ -35,6 +41,41 @@ MAX_DEPTH = 32
 
 class InvalidPath(ValueError):
     """A path the store refuses to name a file by."""
+
+
+#: Where a presented tool image is copied: the presented file is always an
+#: output file, which is what the card and the bridge's finalize read.
+PRESENTED_IMAGES_PREFIX = f"{OUTPUT_PREFIX}images/"
+
+
+def presented_copy(path: str) -> str:
+    """Where ``present_artifact`` puts a tool image it presents:
+    ``/large_tool_results/images/call_1/image-5.png`` →
+    ``/conversation/output/images/call_1-image-5.png``. Any other path is
+    returned as is. One rule shared by the tool (which writes the copy) and the
+    AG-UI normalizer (whose card names it), so the two always agree."""
+    if not path.startswith(TOOL_IMAGES_PREFIX):
+        return path
+    return PRESENTED_IMAGES_PREFIX + path[len(TOOL_IMAGES_PREFIX):].replace("/", "-")
+
+
+#: Longest image link ``present_artifact`` accepts (the bridge's bound too).
+MAX_IMAGE_URL_CHARS = 2048
+
+
+def is_image_link(path: str) -> bool:
+    """A presented "path" that is an image's https link (a search tool's image)."""
+    return path.startswith("https://") and len(path) <= MAX_IMAGE_URL_CHARS
+
+
+def image_link_filename(url: str) -> str:
+    """The card's file name for a presented image link: the last segment of the
+    link's path, decoded, without its query; ``image`` when it has none. The
+    bridge names the stored attachment by the same rule, which is how the card
+    finds it (``engine.inference.output_capture``)."""
+    from_path = urlsplit(url).path.rstrip("/").rsplit("/", 1)[-1]
+    name = unquote(from_path).strip()
+    return name[:200] if name else "image"
 
 
 def normalise(path: str) -> str:

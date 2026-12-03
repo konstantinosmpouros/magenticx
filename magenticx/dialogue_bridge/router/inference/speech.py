@@ -15,6 +15,7 @@ from engine.inference.speech import (
 )
 from engine.inference.voice import normalize_realtime_voice, preferred_realtime_voice
 from utils.validators import validate_convId, validate_userId
+from engine.inference.spoken_answer import answer_text, speakable
 
 
 # Every speech endpoint proxies a paid OpenAI audio API — one per-user ceiling
@@ -93,7 +94,10 @@ async def readMessageAloud(
     # The user's saved voice (no voice requested on this route).
     voice = await preferred_realtime_voice(db, user_id, None)
 
-    audio, content_type = await generate_read_aloud_audio(msg.content or "", voice)
+    # The answer as the chat shows it (not the notes folded into "Worked for …"),
+    # with no URL read out.
+    spoken = speakable(answer_text(msg.raw_events, msg.content))
+    audio, content_type = await generate_read_aloud_audio(spoken, voice)
     logger.info(
         "message_read_aloud_generated",
         "Read-aloud audio generated for message",

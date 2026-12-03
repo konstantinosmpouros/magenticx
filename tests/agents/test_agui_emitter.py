@@ -1,5 +1,6 @@
 """The AG-UI emitter: every method returns its event as a dict; ``encode`` makes
 the SSE frame and ``send`` writes events to a LangGraph stream writer."""
+import base64
 import json
 
 import pytest
@@ -147,6 +148,26 @@ def test_tool_call_result_dict_output_is_json_serialized(agents_service):
         _emitter(agents_service).tool_call_result(tool_call_id="tc1", output={"answer": 42})
     )
     assert json.loads(payload["content"]) == {"answer": 42}
+
+
+def test_tool_call_result_carries_an_mcp_tool_s_images_beside_its_text(agents_service):
+    """The images an MCP tool returned (its artifact) ride as thumbnails in an
+    extra ``images`` field; the text stays the content, and no original bytes go."""
+    raw = base64.b64encode(b"not really a png").decode()
+    payload = _decode(
+        _emitter(agents_service).tool_call_result(
+            tool_call_id="tc1", output="Here is the chart.",
+            artifact=[{"type": "image", "data": raw, "mimeType": "image/png"}],
+        )
+    )
+    assert payload["content"] == "Here is the chart."
+    assert payload["images"] == [{"type": "image", "mime_type": "image/png", "omitted": True, "bytes": 16}]
+    assert raw not in json.dumps(payload)
+
+
+def test_tool_call_result_without_images_has_no_images_field(agents_service):
+    payload = _decode(_emitter(agents_service).tool_call_result(tool_call_id="tc1", output="ok", artifact=None))
+    assert "images" not in payload
 
 
 def test_tool_call_result_with_thread_id_overrides_message_id(agents_service):

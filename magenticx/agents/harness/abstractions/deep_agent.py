@@ -46,6 +46,7 @@ from harness.middlewares import (
     SourcesMiddleware,
     SteeringMiddleware,
     ToolErrorMiddleware,
+    ToolImagesMiddleware,
     ToolMetricsMiddleware,
     UsageMetricsMiddleware,
     build_steering_middleware,
@@ -548,7 +549,9 @@ class DeepAgent(BaseAgent, ABC):
         agent and every task node, so the whole tree marks the
         pages it searched and thinks as hard as asked; a model that takes no
         effort is left untouched (``harness.models.effort``)."""
-        items = self._ensure_sources_middleware(self._ensure_platform_middleware(stack))
+        items = self._ensure_tool_images_middleware(
+            self._ensure_sources_middleware(self._ensure_platform_middleware(stack))
+        )
         effort = self.effort
         if effort is not None and not any(isinstance(m, EffortMiddleware) for m in items):
             items.append(EffortMiddleware(effort))
@@ -574,6 +577,27 @@ class DeepAgent(BaseAgent, ABC):
             user_id=ctx.get("user_id") or None, conversation_id=ctx.get("conversation_id") or None,
             is_web_search_tool=self.is_web_search_tool,
         ))
+        return items
+
+
+    def _ensure_tool_images_middleware(self, stack: Sequence[Any] | None) -> list[Any]:
+        """Return ``stack`` with ``ToolImagesMiddleware`` guaranteed (never duplicated):
+        a tool result shows the model at most ``TOOL_RESULT_INLINE_IMAGES``
+        images, the rest saved to this run's conversation files for
+        ``view_image``.
+
+        Placed directly before ``ToolErrorMiddleware`` (inside
+        ``SourcesMiddleware``), so it bounds the tool's own result. The files
+        are resolved only when a result has images to save, and only for a run
+        in a conversation.
+        """
+        items = list(stack or [])
+        if any(isinstance(m, ToolImagesMiddleware) for m in items):
+            return items
+        ctx = self.context or {}
+        has_files = bool(ctx.get("user_id") and ctx.get("conversation_id"))
+        index = next((i for i, m in enumerate(items) if isinstance(m, ToolErrorMiddleware)), 0)
+        items.insert(index, ToolImagesMiddleware(files=lambda: self.conversation_files if has_files else None))
         return items
 
 

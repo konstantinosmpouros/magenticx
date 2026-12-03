@@ -1,5 +1,8 @@
 import type { ThinkingBlockItem } from "@/shared/lib/types";
 
+import type { McpToolOriginOf } from "./mcpToolDirectory";
+import { mcpToolTitle } from "./mcpToolPresentation";
+
 import {
   humaniseName,
   parseToolArgs,
@@ -42,8 +45,8 @@ export const withoutThoughtTitle = (text: string): string =>
  * "Used Tavily · Search"); a hand-off → who it went to. Null when nothing
  * names it; the caller falls back to "Thought for Xs".
  */
-export const finalCoTTitle = (items: readonly ThinkingBlockItem[]): string | null =>
-  stepTitle(items, true);
+export const finalCoTTitle = (items: readonly ThinkingBlockItem[], originOf?: McpToolOriginOf | null): string | null =>
+  stepTitle(items, true, originOf);
 
 /**
  * What a live chain of thought says it is doing: its latest step, while the
@@ -52,13 +55,14 @@ export const finalCoTTitle = (items: readonly ThinkingBlockItem[]): string | nul
  * → "Delegating to the … sub-agent". Null when there is nothing to say yet —
  * the caller keeps its generic "Reasoning...".
  */
-export const liveCoTTitle = (items: readonly ThinkingBlockItem[]): string | null =>
-  stepTitle(items, false);
+export const liveCoTTitle = (items: readonly ThinkingBlockItem[], originOf?: McpToolOriginOf | null): string | null =>
+  stepTitle(items, false, originOf);
 
 /** The latest step's title, worded as in progress or (``done``) as done. */
 function stepTitle(
   items: readonly ThinkingBlockItem[],
   done: boolean,
+  originOf?: McpToolOriginOf | null,
 ): string | null {
   for (let index = items.length - 1; index >= 0; index -= 1) {
     const item = items[index];
@@ -73,6 +77,9 @@ function stepTitle(
       if (item.name === REVIEW_SUGGESTIONS_TOOL) return clipTitle(reviewSuggestionsTitle(args, item));
       const known = titleFromArgs(item.name, args);
       if (known) return clipTitle(known);
+      // An MCP server's tool, named as its step is: "Used Charts · Render team charts".
+      const origin = originOf?.(item.name);
+      if (origin) return clipTitle(`${done ? "Used" : "Using"} ${mcpToolTitle(origin.tool, origin.serverName)}`);
       const label = toolTitle(item.name, args);
       // A tool with no label of its own reads as words, not `fetch_weather`.
       const name = label === item.name ? humaniseName(item.name) : label;

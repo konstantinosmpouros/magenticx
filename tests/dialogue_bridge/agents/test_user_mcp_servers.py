@@ -445,7 +445,9 @@ def test_the_registry_migrations_sit_in_a_single_head_chain():
     assert revisions["0059_mcp_vendor_catalogue"] == "0058_user_mcp_registry"
     assert revisions["0060_mcp_web_search_flag"] == "0059_mcp_vendor_catalogue"
     heads = set(revisions) - set(revisions.values())
-    assert heads == {"0060_mcp_web_search_flag"}
+    # One head; which one moves with every later migration (test_migration_ids
+    # walks the whole chain).
+    assert len(heads) == 1
 
 
 def test_0058_drops_tavily_and_arxiv_and_seeds_no_builtin():

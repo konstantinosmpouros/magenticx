@@ -59,6 +59,8 @@ from core.security.mcp_egress import (
 from core.settings import settings
 from harness.tools.builtins import BUILTIN_BY_NAME
 from schema.mcp_access import McpAccessBundle, McpServerAccess
+from harness.agui.previews import image_previews, image_source
+from utils.mcp_images import model_image_blocks
 from utils.mcp_hygiene import (
     MAX_TOOLS_PER_RUN,
     MAX_TOOLS_PER_SERVER,
@@ -348,25 +350,30 @@ def _model_names(candidates: Sequence[_Candidate]) -> list[str | None]:
 
 
 def _readable_result(content: Any, artifact: Any) -> tuple[Any, list[Any] | None]:
-    """An MCP tool's ``(content, artifact)`` made readable by the model and
-    storable in the checkpoint.
+    """An MCP tool's ``(content, artifact)`` made readable — and visible — to
+    the model, and storable in the checkpoint.
 
     The adapter puts every non-text block of a result in the ``ToolMessage``
-    artifact, as the MCP SDK's pydantic objects. Two things go wrong with that:
+    artifact, as the MCP SDK's pydantic objects, which the model never reads:
 
-    * **The model never sees it.** A text *resource* is how servers return a
-      file (GitHub's ``get_file_contents``): the content says "downloaded", the
-      file itself sits in the artifact. Its text joins the content, under its
-      URI, so the agent reads what it asked for.
-    * **The run fails at the next checkpoint.** A resource's ``uri`` is a
-      pydantic ``AnyUrl``, which the checkpointer's msgpack cannot encode
-      (``Type is not msgpack serializable: ToolMessage``), so the run dies at
-      its next approval or step. Whatever stays in the artifact (images, binary
-      blobs) is dumped to plain JSON first.
+    * **A text resource** is how servers return a file (GitHub's
+      ``get_file_contents``): the content says "downloaded", the file itself
+      sits in the artifact. Its text joins the content, under its URI.
+    * **Images** (a rendered chart, a screenshot, an image file) go to the
+      model as image content blocks (``utils.mcp_images``), the shape
+      ``view_image`` returns, so the agent can see what the tool returned. The
+      content becomes ``[text block, image blocks…]``.
+    * **The checkpoint.** A resource's ``uri`` is a pydantic ``AnyUrl``, which
+      the checkpointer's msgpack refuses (``Type is not msgpack serializable:
+      ToolMessage``, the run failed at its next approval). What stays in the
+      artifact is plain JSON: other blocks as dumped, and each image only as
+      the card's small thumbnail (``image_previews``), never a second copy of
+      the full image. The normalizer shows the text and those thumbnails.
     """
     if not artifact:
         return content, None
     texts: list[str] = []
+    images: list[Any] = []
     rest: list[Any] = []
     for block in artifact:
         resource = getattr(block, "resource", None)
@@ -374,13 +381,20 @@ def _readable_result(content: Any, artifact: Any) -> tuple[Any, list[Any] | None
         if isinstance(text, str):
             uri = getattr(resource, "uri", None)
             texts.append(f"{uri}\n{text}" if uri else text)
-        else:
-            rest.append(block.model_dump(mode="json") if hasattr(block, "model_dump") else block)
+            continue
+        dumped = block.model_dump(mode="json") if hasattr(block, "model_dump") else block
+        (images if image_source(dumped) else rest).append(dumped)
     if texts:
         parts = [content] if isinstance(content, str) and content else list(content or [])
         parts.extend(texts)
         content = parts[0] if len(parts) == 1 else "\n\n".join(str(part) for part in parts)
-    return content, rest or None
+    if not images:
+        return content, rest or None
+
+    blocks, note = model_image_blocks(images)
+    text = content if isinstance(content, str) else "\n\n".join(str(part) for part in content or [])
+    text = "\n\n".join(part for part in (text, note) if part) or "The tool returned images."
+    return [{"type": "text", "text": text}, *blocks], [*rest, *image_previews(images)]
 
 
 def _with_readable_result(call: Callable[..., Awaitable[tuple[Any, Any]]]) -> Callable[..., Awaitable[tuple[Any, Any]]]:

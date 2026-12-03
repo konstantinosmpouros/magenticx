@@ -182,6 +182,34 @@ def test_artifacts_and_charts_are_cards_not_tool_calls():
     assert artifact["filename"] == "report.md" and artifact["mime"] == "text/markdown"
 
 
+def test_a_presented_tool_image_s_card_names_its_output_copy():
+    """present_artifact copies a tool image into output/; the card must name
+    that copy, the file the bridge fetches at finalize."""
+    events = _run(
+        _upd("model", AIMessage(content="", id="m1", tool_calls=[
+            {"id": "pi", "name": "present_artifact",
+             "args": {"path": "/large_tool_results/images/call_1/image-5.png", "title": "Team chart"}}])),
+        _upd("tools", ToolMessage(content="ok", tool_call_id="pi", name="present_artifact")),
+    )
+    artifact = next(e["value"] for e in events if e.get("name") == "PRESENT_ARTIFACT")
+    assert artifact["path"] == "/conversation/output/images/call_1-image-5.png"
+    assert artifact["filename"] == "call_1-image-5.png" and artifact["mime"] == "image/png"
+
+
+def test_a_presented_image_link_s_card_keeps_the_link_and_the_bridge_s_name():
+    """A search tool's image presented by its https link: the card's path is the
+    link (the bridge fetches it at finalize) and its file name is the bridge's."""
+    link = "https://miro.medium.com/v2/MCP%20diagram.png?w=900"
+    events = _run(
+        _upd("model", AIMessage(content="", id="m1", tool_calls=[
+            {"id": "pl", "name": "present_artifact", "args": {"path": link, "title": "MCP diagram"}}])),
+        _upd("tools", ToolMessage(content="ok", tool_call_id="pl", name="present_artifact")),
+    )
+    artifact = next(e["value"] for e in events if e.get("name") == "PRESENT_ARTIFACT")
+    assert artifact["path"] == link
+    assert artifact["filename"] == "MCP diagram.png" and artifact["mime"] == "image/png"
+
+
 # --- provider shapes ------------------------------------------------------------
 
 @pytest.mark.parametrize("msg, expected", [

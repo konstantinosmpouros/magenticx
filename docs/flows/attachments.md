@@ -61,6 +61,8 @@ Attachments and blobs are separate tables with a strict one-to-one relationship.
 | `mime_type` | String | NOT NULL | Content-Type string |
 | `size_bytes` | Integer | Nullable | File size; computed from blob if null |
 | `blob_id` | String (FK) | → `blobs.id` CASCADE; INDEXED | Reference to binary data |
+| `origin` | String | NOT NULL, default `upload` | `upload` (the user attached it), `generated` (the agent wrote it), `remote_image` (a picture from another site the answer shows, saved on it — see [Images an answer shows](#images-an-answer-shows-origin--remote_image)) |
+| `source_url` | String(2048) | Nullable; unique per `message_id` for `origin = 'remote_image'` (`uq_attachments_remote_image_url`, migration `0061`) | The URL a `remote_image` row was fetched from, exactly as the answer wrote it; NULL for every other origin |
 | `created_at` | DateTime | `now()`; INDEXED | — |
 | `updated_at` | DateTime | `now()` | — |
 
@@ -159,7 +161,7 @@ No session authentication required — token validation only. Validates the HMAC
 
 ### `GET /v1/attachments/images/{userId}`
 
-Returns a paginated list of all image attachments for a user across all conversations. Each item includes `dataB64` (base64-encoded image data) for inline embedding. Used by the image gallery feature in the UI.
+Returns a paginated list of all image attachments for a user across all conversations (an answer's saved remote images excepted — they are not the user's images). Each item includes `dataB64` (base64-encoded image data) for inline embedding. Used by the image gallery feature in the UI.
 
 ### `GET /v1/attachments/files/{userId}` — the Artifacts page (plan 44)
 
@@ -174,7 +176,7 @@ Every file of the user's across conversations, **metadata only** (never a byte o
 
 Response `UserFilesPage{items, nextCursor}`; each `UserFileOut` carries `attachmentId`, `blobId`, `fileName`, `mime`, `size`, `kind`, `type`, `conversationId`, `conversationTitle`, `messageId`, `createdAt`, `presented`, `title`, `summary`, `sourcePath` (the presented virtual path, which canvas document a `.md` output opens; null for uploads and older rows).
 
-Left out on purpose: other users' files, **private (incognito) chats and "Try it" trials** (every list in the app hides them), and rows without a blob. Deleted conversations and messages drop out by themselves — deletes are hard, and attachments cascade. Archived chats are included. Auth: `validate_userId`, then `files_list_rate_limit` (120/60 per user). The query walks `conversations.user_id` → `messages.conversation_id` → `attachments.message_id`, all indexed; no new index or migration.
+Left out on purpose: other users' files, **private (incognito) chats and "Try it" trials** (every list in the app hides them), an answer's **saved remote images** (`origin = "remote_image"`, pictures from other sites, not files of the user's — the workspace search's file hits leave them out too), and rows without a blob. Deleted conversations and messages drop out by themselves — deletes are hard, and attachments cascade. Archived chats are included. Auth: `validate_userId`, then `files_list_rate_limit` (120/60 per user). The query walks `conversations.user_id` → `messages.conversation_id` → `attachments.message_id`, all indexed; no new index or migration.
 
 ### `GET /v1/attachments/thumbnail/{userId}/{attachmentId}` — Artifacts card previews
 
@@ -419,6 +421,57 @@ sequenceDiagram
 | **`source_path`** records the presented virtual path (migration `0049`); a presented `.md` is also captured as a canvas document version (`POST …/documents/capture`, fail-open) | The canvas opens the right document's versions, subfolders included — see [canvas](canvas.md) |
 | **`presented = false` rows** (stored by the capture of every written file before plan 36) are kept and stay the owner's: shares and the PDF export carry uploads and presented files only (`is_shareable`) | |
 
+### Images an answer shows (`origin = "remote_image"`)
+
+An answer's Markdown can show a picture from another site (`![alt](https://…)`). The page loads only its own images, so the chat shows it through the bridge, and keeps it: the first time it displays one, it asks the bridge **once** to save it on that answer; a reload finds the saved copy among the answer's attachments (by `source_url`) and asks nothing. The fetch itself — `mcp_gateway` egress proxy, https on 443 only, checked redirects, a real PNG / JPEG / GIF / WebP up to `REMOTE_IMAGE_MAX_BYTES` — is the one described in [agui-protocol.md](../development/agui-protocol.md) (`engine/conversations/remote_images.py`).
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant D as dialogue_bridge
+    participant P as mcp_gateway (egress proxy)
+    participant PG as chat_postgres
+
+    B->>D: POST /v1/remote-images/{uid}/messages/{cid}/{mid} {url} (CSRF)
+    D->>PG: the caller's own answer? its text contains url? already saved?
+    alt saved already
+        D-->>B: 200 AttachmentOut (no fetch)
+    else
+        D->>P: GET url (Redis cache first)
+        P-->>D: image bytes (or nothing → 404 "No image.")
+        D->>PG: lock the answer row, re-check, INSERT blob + attachment, one commit
+        D-->>B: 200 AttachmentOut {origin: "remote_image", source_url, data}
+    end
+```
+
+`POST /v1/remote-images/{user_id}/messages/{conversation_id}/{message_id}`, body `RemoteImageSaveIn {"url": "<https url>"}` (8–2048 characters and at most 2048 UTF-8 bytes, no other keys). Auth `validate_userId`, `require_csrf_protection`, then `remote_image_rate_limit` (the same per-user bucket as the display `GET`).
+
+| Case | Answer |
+| --- | --- |
+| The message is missing, in another conversation, another user's, in a trial, or not an assistant answer (a user message, a task notice) | `404 {"detail": "Message not found."}` — the same for all, so no one else's ids are confirmed |
+| `url` is not an exact substring of the answer's stored text | `422` — only images the agent wrote can be fetched, never an address a client makes up |
+| Already saved for (answer, `url`) | `200` with that row, no fetch |
+| The answer keeps `REMOTE_IMAGE_PER_MESSAGE_MAX` (20) already | `422` |
+| The fetch gives nothing (refused URL, site down, not an image, too large, `REMOTE_IMAGES_ENABLED=false`) | `404 {"detail": "No image."}`, nothing stored |
+| Saved | `200` `AttachmentOut`: `origin: "remote_image"`, `source_url`, `name` (the URL's last path segment reduced to `[A-Za-z0-9_-]`, with the extension of the type the bytes really are; `image.<ext>` when nothing is left), `mime`, `size`, `presented: false`, `data` (base64, like every image) |
+
+The read transaction ends before the fetch (no pooled connection waits in a transaction while a site answers). The insert then locks the answer's row (`SELECT … FOR UPDATE`) and re-checks, so the cap and "saved already" see every committed save; `uq_attachments_remote_image_url` backs it, and a second tab that loses the race gets the first tab's row.
+
+**Where it goes, and where it never does:**
+
+| Place | Remote image |
+| --- | --- |
+| `MessageOut.attachments` (conversation load, run frames) | Included, with `source_url` — how the chat finds it |
+| History sent to the agents service (`serialise_message_with_images_for_agent`) | **Never** — a picture for the user's chat from a site the model chose, not an input; the answer's text already names it |
+| `/conversation/input/`, workspace names, kept uploads on an edit, the attachment count of a new message | Never — these take `origin = "upload"` only |
+| Artifacts page, image gallery, workspace search file hits | Left out — not a file of the user's |
+| Share snapshot / public share view | Included, with `source_url` (`is_shareable`), so the viewer sees the picture with no new fetch |
+| Continuing a share | Kept a `remote_image` with its URL when it is still a real image whose URL the copied answer shows; otherwise dropped — never imported as an upload |
+| Fork | Copied with every field, `source_url` included |
+| PDF export | Not listed under "Attachments:" — the answer's Markdown image already stands there as its alt text |
+| Data export | Included (`conversations/attachments.ndjson` has `origin` and `source_url`; the bytes in the full export) |
+| Deletion | Like any attachment: the message, conversation or account takes it along |
+
 ### Forks and deletion
 
 - **Fork** — the bridge clones the branch (attachments with every field, `workspace_name` included), then asks the agents service to copy the source's file **rows** to the fork (`POST …/files/copy`): the rows name the same blobs, so no byte is copied.
@@ -441,6 +494,8 @@ sequenceDiagram
 - **Office preview requires public-internet reachability.** Word/Excel/PowerPoint preview embeds `https://view.officeapps.live.com`, which fetches the document via `/api/v1/attachments/public/{token}`. Microsoft's servers must be able to reach the public endpoint — this works in production (behind Cloudflare/NPM) but **not in local dev** (`localhost:8050` is unreachable from the public internet). Locally, Office previews show an empty iframe; download still works.
 
 - **Office preview token is single-use by intent, not by mechanism.** The 60-second TTL is the only expiry mechanism; the token is not revoked after first use. This window is sufficient for Microsoft's viewer to fetch the document during iframe load.
+
+- **A remote image is saved only while its answer shows it.** The save checks the answer's stored text, so an image the chat renders while the answer is still streaming (text not yet stored) is refused with `422` until the run finishes (`runs/finish.py` stores the text): ask once the answer is final. If the answer's text is later replaced, the saved copy stays on the message.
 
 - **Images are returned with inline base64 on message fetch.** When the backend returns a `MessageOut`, image attachments include their `data` field pre-populated with base64. Non-image attachments have `data: null` — the client must call the download or preview endpoint to get the bytes.
 
@@ -474,6 +529,7 @@ sequenceDiagram
 | Conversation files (agents) | [magenticx/agents/harness/conversation_files/](../../magenticx/agents/harness/conversation_files/) | `ConversationFilesBackend`, `ConversationFileStore`, `InputView`, `paths.normalise()` |
 | `present_artifact` tool | [magenticx/agents/harness/tools/present_artifact/tool.py](../../magenticx/agents/harness/tools/present_artifact/tool.py) | `build_present_artifact_tool()` — output/ only, returns a confirmation (never emits) |
 | Files / copy / reap routes (agents) | [magenticx/agents/router/conversation_files.py](../../magenticx/agents/router/conversation_files.py) | `GET /users/{uid}/conversations/{cid}/files`, `POST …/files/copy`, `POST …/reap` (over `utils/conversation_files.py`) |
+| Remote images saved on an answer (bridge) | [magenticx/dialogue_bridge/engine/conversations/remote_images.py](../../magenticx/dialogue_bridge/engine/conversations/remote_images.py), [router/conversations/remote_images.py](../../magenticx/dialogue_bridge/router/conversations/remote_images.py), migration [0061](../../magenticx/dialogue_bridge/core/database/migrations/versions/0061_attachment_source_url.py) | `save_remote_image()`, `file_name_for()`, `get_remote_image()`; `RemoteImageSaveIn` |
 | Presented-file snapshot (bridge) | [magenticx/dialogue_bridge/engine/inference/output_capture.py](../../magenticx/dialogue_bridge/engine/inference/output_capture.py) | `capture_presented_files()` (in `_finish_run`'s transaction); metadata from `InferenceRunRuntime.presented_artifacts` |
 | Generated-artifact rendering (frontend) | [magenticx/agentic_ui/src/features/chat/components/message_parts/MessageAttachments.tsx](../../magenticx/agentic_ui/src/features/chat/components/message_parts/MessageAttachments.tsx) | `origin === "generated"` branch — left-aligned card, Sparkles icon, agent title/summary |
 | Share snapshot builder | [magenticx/dialogue_bridge/engine/conversations/conversations.py](../../magenticx/dialogue_bridge/engine/conversations/conversations.py) | `_attachment_to_share_snapshot()`, `build_share_snapshot()` |

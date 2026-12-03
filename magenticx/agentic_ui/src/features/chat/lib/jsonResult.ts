@@ -100,6 +100,8 @@ export type RecordList = {
   items: JsonRecord[];
   /** How many there are in all, when the result says (`total_count`). */
   total: number | null;
+  /** The rest of the object the list came in (a page's title, status…), or null. */
+  details: JsonRecord | null;
 };
 
 const TOTAL_KEYS = ["total_count", "totalCount", "total", "count", "total_results"];
@@ -128,17 +130,27 @@ const withoutHalfRecord = (items: JsonRecord[], cut: boolean): JsonRecord[] => {
  * `cut`: the result was cut, so a half last record is dropped.
  */
 export const findRecordList = (value: unknown, cut = false): RecordList | null => {
-  if (isRecordArray(value)) return { items: withoutHalfRecord(value.filter(isRecord), cut), total: null };
+  if (isRecordArray(value)) return { items: withoutHalfRecord(value.filter(isRecord), cut), total: null, details: null };
   if (!isRecord(value)) return null;
   let best: unknown[] | null = null;
-  for (const item of Object.values(value)) {
-    if (isRecordArray(item) && (!best || item.length > best.length)) best = item;
+  let bestKey = "";
+  for (const [key, item] of Object.entries(value)) {
+    if (isRecordArray(item) && (!best || item.length > best.length)) {
+      best = item;
+      bestKey = key;
+    }
   }
   if (!best) return null;
-  const total = TOTAL_KEYS.map((key) => value[key]).find(
-    (item): item is number => typeof item === "number" && Number.isFinite(item),
+  const totalKey = TOTAL_KEYS.find((key) => typeof value[key] === "number" && Number.isFinite(value[key]));
+  // What else the object says (a page's title, its status): shown above the rows.
+  const details = Object.fromEntries(
+    Object.entries(value).filter(([key, item]) => key !== bestKey && key !== totalKey && item !== null && item !== "" && item !== false),
   );
-  return { items: withoutHalfRecord(best.filter(isRecord), cut), total: total ?? null };
+  return {
+    items: withoutHalfRecord(best.filter(isRecord), cut),
+    total: totalKey ? (value[totalKey] as number) : null,
+    details: Object.keys(details).length ? details : null,
+  };
 };
 
 // ---------------------------------------------------------------------------
@@ -168,6 +180,14 @@ const UPDATED_KEYS = ["updated_at", "updatedAt", "last_edited_time", "modified",
 const CREATED_KEYS = ["created_at", "createdAt", "created_time", "date"];
 
 const MAX_FACTS = 4;
+
+/** Keys that are plumbing, never a fact worth a glance: ids, hashes, API links. */
+const PLUMBING_KEY = /(^|_)(id|uuid|sha|hash|node_id|etag|cursor)$|_url$|^url$|^href$|^link$/i;
+/** Every key the named facts above already read. */
+const NAMED_KEYS = new Set([
+  ...TITLE_KEYS, ...LINK_KEYS, ...TEXT_KEYS, ...PERSON_KEYS, ...UPDATED_KEYS, ...CREATED_KEYS,
+  "number", "state", "status", "language", "stargazers_count", "stars", "star_count", "priority",
+]);
 const MAX_TEXT = 280;
 
 const short = (value: unknown, max = 40): string | null => {
@@ -243,6 +263,15 @@ export const recordRow = (record: JsonRecord, index: number): RecordRow => {
   const updated = UPDATED_KEYS.map((key) => formatResultDate(record[key])).find(Boolean);
   const created = CREATED_KEYS.map((key) => formatResultDate(record[key])).find(Boolean);
   add(updated ? `updated ${updated}` : created ? `created ${created}` : null);
+  // A record the named fields say little about (a plan, a product, a row of a
+  // table): its other short values, in the order the server gave them.
+  if (facts.length < 2) {
+    for (const [key, value] of Object.entries(record)) {
+      if (NAMED_KEYS.has(key) || PLUMBING_KEY.test(key)) continue;
+      const fact = short(value, 32);
+      if (fact && fact !== title) add(fact);
+    }
+  }
 
   return { title, href, text, facts };
 };

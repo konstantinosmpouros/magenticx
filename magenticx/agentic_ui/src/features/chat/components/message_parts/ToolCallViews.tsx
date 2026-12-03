@@ -51,8 +51,8 @@ import {
   CommentToolResultView,
   SuggestionReviewResultView,
 } from "./CommentToolViews";
-import { parseJsonResult } from "@/features/chat/lib/jsonResult";
-import { JsonResultView } from "./JsonResultView";
+import { UnknownToolResult } from "./JsonResultView";
+import { ResultImageTiles } from "./ResultImageTiles";
 import { argFields } from "@/features/chat/lib/approvalPresentation";
 import { HitlActionSummary } from "./HitlActionSummary";
 import { McpResultView } from "./McpToolViews";
@@ -288,7 +288,22 @@ export const ToolCallArgsView = ({
 // What came back
 // ---------------------------------------------------------------------------
 
-export const ToolCallResultView = ({
+/**
+ * What came back, plus the images the tool returned beside its text (an MCP
+ * server's chart or screenshot) as chips that open a preview.
+ */
+export const ToolCallResultView = (props: { tool: TimelineToolExecution; args: unknown }) => {
+  const images = props.tool.state === "output-error" ? [] : (props.tool.resultImages ?? []);
+  if (!images.length) return <ToolCallResultBody {...props} />;
+  return (
+    <div className="space-y-2">
+      <ToolCallResultBody {...props} />
+      <ResultImageTiles images={images} />
+    </div>
+  );
+};
+
+const ToolCallResultBody = ({
   tool,
   args: rawArgs,
 }: {
@@ -455,12 +470,9 @@ export const ToolCallResultView = ({
     case "create_skill":
       return isRoutineSuccess(tool.name, result) ? null : <Note tone="warn">{result}</Note>;
 
-    default: {
+    default:
       // A tool with no view of its own (any MCP server's, mostly): JSON as
-      // rows or a readable tree, repaired when the bridge cut it.
-      const json = parseJsonResult(result);
-      if (json) return <JsonResultView value={json.value} cut={json.repaired || tool.resultTruncated} />;
-      return generic;
-    }
+      // rows or a tree (repaired when the bridge cut it), text as Markdown.
+      return <UnknownToolResult tool={tool} fallback={generic} />;
   }
 };

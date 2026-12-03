@@ -20,9 +20,11 @@ transport swapped. Pinned:
 from __future__ import annotations
 
 import asyncio
+import base64
 import hashlib
 import importlib
 import importlib.util
+import io
 import json
 import logging
 from contextlib import asynccontextmanager
@@ -34,6 +36,7 @@ import httpx
 import pytest
 from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from mcp import types
+from PIL import Image
 from pydantic import ValidationError
 
 _FIXTURE = Path(__file__).parent / "fixtures" / "hostile_mcp_server.py"
@@ -157,6 +160,13 @@ async def test_a_call_reaches_its_own_server_by_the_served_name(m, serve):
     assert search == 'github:search_issues:{"q": "y"}'
 
 
+def _png_b64(width: int = 40, height: int = 30) -> str:
+    """A real (tiny) PNG, base64: the model path decodes what it is given."""
+    buffer = io.BytesIO()
+    Image.new("RGB", (width, height), (200, 30, 30)).save(buffer, format="PNG")
+    return base64.b64encode(buffer.getvalue()).decode()
+
+
 async def test_a_resource_s_text_reaches_the_model_and_the_result_checkpoints(m, serve):
     """GitHub's ``get_file_contents`` answers "downloaded" plus the file as an
     embedded resource. The file's text must reach the model, and nothing left in
@@ -167,8 +177,7 @@ async def test_a_resource_s_text_reaches_the_model_and_the_result_checkpoints(m,
         resource=types.TextResourceContents(uri="repo://octo/hello/contents/README.md", mimeType="text/markdown",
                                             text="# Hello"),
     )
-    image = types.ImageContent(type="image", data="aGk=", mimeType="image/png")
-    serve(github=hostile.build_server("github", [hostile.tool("get_file_contents")], extra=[readme, image]))
+    serve(github=hostile.build_server("github", [hostile.tool("get_file_contents")], extra=[readme]))
     async with m.sessions.open_mcp_sessions(_bundle(m, _catalogue("github"))) as run_tools:
         message = await run_tools.by_name("get_file_contents").tool.ainvoke(
             {"type": "tool_call", "id": "call-1", "name": "get_file_contents", "args": {"path": "README.md"}}
@@ -177,8 +186,42 @@ async def test_a_resource_s_text_reaches_the_model_and_the_result_checkpoints(m,
     assert message.content == (
         'github:get_file_contents:{"path": "README.md"}\n\nrepo://octo/hello/contents/README.md\n# Hello'
     )
-    assert [(block["type"], block["data"]) for block in message.artifact] == [("image", "aGk=")]
     JsonPlusSerializer().dumps_typed(message)  # raised "Type is not msgpack serializable: ToolMessage"
+
+
+async def test_a_tool_s_images_reach_the_model_and_the_card(m, serve):
+    """Multimodal results: an image block and a resource holding an image reach
+    the model as image content blocks (the shape ``view_image`` returns), beside
+    the text; the artifact keeps only the card's thumbnails, and the whole
+    message still checkpoints."""
+    png = _png_b64()
+    shot = types.EmbeddedResource(
+        type="resource", resource=types.BlobResourceContents(uri="file:///shot.png", mimeType="image/png", blob=png),
+    )
+    chart = types.ImageContent(type="image", data=png, mimeType="image/png")
+    serve(charts=hostile.build_server("charts", [hostile.tool("render")], extra=[chart, shot]))
+    async with m.sessions.open_mcp_sessions(_bundle(m, _catalogue("charts"))) as run_tools:
+        message = await run_tools.by_name("render").tool.ainvoke(
+            {"type": "tool_call", "id": "call-2", "name": "render", "args": {}}
+        )
+
+    assert [block["type"] for block in message.content] == ["text", "image", "image"]
+    assert message.content[0]["text"] == "charts:render:{}"
+    assert message.content[1] == {"type": "image", "base64": png, "mime_type": "image/png"}
+    assert [(item["type"], item["omitted"]) for item in message.artifact] == [("image", False), ("image", False)]
+    assert all("preview_base64" in item and "data" not in item for item in message.artifact)
+    JsonPlusSerializer().dumps_typed(message)
+
+
+async def test_an_image_the_model_cannot_read_is_named_not_sent(m, serve):
+    broken = types.ImageContent(type="image", data="aGk=", mimeType="image/png")
+    serve(charts=hostile.build_server("charts", [hostile.tool("render")], extra=[broken]))
+    async with m.sessions.open_mcp_sessions(_bundle(m, _catalogue("charts"))) as run_tools:
+        message = await run_tools.by_name("render").tool.ainvoke(
+            {"type": "tool_call", "id": "call-3", "name": "render", "args": {}}
+        )
+    assert [block["type"] for block in message.content] == ["text"]
+    assert "1 image could not be shown" in message.content[0]["text"]
 
 
 # ---------------------------------------------------------------------------

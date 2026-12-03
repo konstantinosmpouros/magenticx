@@ -5,13 +5,14 @@
  * approval card from the user's server list.
  */
 import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 
 import { HitlInputTakeover } from "@/features/chat/components/HitlInputTakeover";
 import { ToolCallArgsView, ToolCallResultView } from "@/features/chat/components/message_parts/ToolCallViews";
 import { findRecordList, parseJsonResult, recordRow } from "@/features/chat/lib/jsonResult";
 import { findMcpToolOrigin, toolPrefix } from "@/features/chat/lib/mcpToolDirectory";
 import { presentApprovalAction } from "@/features/chat/lib/approvalActions";
+import { createTimeline, reduceTimelineEvents } from "@/features/inference/timeline";
 import type { McpServersResponse, TimelineToolExecution } from "@/shared/lib/types";
 
 const repo = (i: number) => ({
@@ -73,6 +74,26 @@ describe("recordRow", () => {
   });
 });
 
+describe("a list inside an object, and records the named fields say little about", () => {
+  it("keeps the object's other fields beside the list (a page's title, its status)", () => {
+    const list = findRecordList({
+      title: "Pricing – Linear", status: 200, incomplete: false, total_count: 3,
+      plans: [{ name: "Free", price: "$0" }, { name: "Basic", price: "$10" }],
+    });
+    expect(list?.total).toBe(3);
+    expect(list?.details).toEqual({ title: "Pricing – Linear", status: 200 });
+    expect(findRecordList([{ a: 1 }])?.details).toBeNull();
+  });
+
+  it("fills a sparse row's facts with its other short values, never ids or API links", () => {
+    const row = recordRow(
+      { id: "pl_1", name: "Basic", price: "$10 per user / month", seats: "Up to 50 members", api_url: "https://x", node_id: "N1" },
+      0,
+    );
+    expect(row.facts).toEqual(["$10 per user / month", "Up to 50 members"]);
+  });
+});
+
 const tool = (name: string, result: string, truncated = false) =>
   ({ id: "t1", toolCallId: "c1", name, argsText: "{}", state: "output-available", result, resultTruncated: truncated }) as unknown as TimelineToolExecution;
 
@@ -91,6 +112,68 @@ describe("a JSON result with no view of its own", () => {
     render(<ToolCallResultView tool={tool("x", JSON.stringify([{ name: "bad", url: "javascript:alert(1)" }]))} args={{}} />);
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
     expect(screen.getByText("bad")).toBeInTheDocument();
+  });
+});
+
+describe("a text result with no view of its own", () => {
+  it("is a Markdown preview: no raw HTML, no remote images, safe links", () => {
+    const md = [
+      "# Roadmap",
+      "",
+      "- one",
+      "- two",
+      "",
+      "[doc](https://notion.so/x) <script>alert(1)</script> ![p](https://evil.example/p.png)",
+    ].join("\n");
+    const { container } = render(<ToolCallResultView tool={tool("notion-fetch", md)} args={{}} />);
+    expect(screen.getByRole("heading", { name: "Roadmap" })).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.getByRole("link", { name: "doc" })).toHaveAttribute("rel", "noopener noreferrer nofollow");
+    expect(container.querySelector("script")).toBeNull();
+    expect(container.querySelector("img")).toBeNull();
+  });
+});
+
+const imageEvents = (images: unknown[]) => [
+  { type: "TOOL_CALL_START", toolCallId: "c9", toolCallName: "charts__render", timestamp: 1 },
+  { type: "TOOL_CALL_END", toolCallId: "c9", timestamp: 2 },
+  { type: "TOOL_CALL_RESULT", toolCallId: "c9", messageId: "c9", content: "Rendered.", images, timestamp: 3 },
+];
+
+const toolsIn = (value: unknown, out: TimelineToolExecution[] = []): TimelineToolExecution[] => {
+  if (Array.isArray(value)) value.forEach((item) => toolsIn(item, out));
+  else if (value && typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    if (record.kind === "tool") out.push(record as unknown as TimelineToolExecution);
+    else Object.values(record).forEach((item) => toolsIn(item, out));
+  }
+  return out;
+};
+
+describe("the images a tool returned beside its text", () => {
+  const thumb = { type: "image", mime_type: "image/jpeg", preview_base64: "aGk=", bytes: 4140, omitted: false };
+
+  it("reach the step from the result event, and only well-formed ones", () => {
+    const [step] = toolsIn(reduceTimelineEvents(createTimeline(), imageEvents([thumb, { type: "image" }, "junk"]) as never));
+    expect(step.result).toBe("Rendered.");
+    expect(step.resultImages).toHaveLength(2);
+  });
+
+  it("show as chips under the text, and a chip opens the preview", () => {
+    const [step] = toolsIn(
+      reduceTimelineEvents(createTimeline(), imageEvents([thumb, { ...thumb, omitted: true, preview_base64: undefined }]) as never),
+    );
+    render(<ToolCallResultView tool={step} args={{}} />);
+    expect(screen.getByText("Rendered.")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /too large to preview/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Open image 1" }));
+    expect(screen.getByRole("button", { name: "Close image preview" })).toBeInTheDocument();
+  });
+
+  it("never build a data URL from a type that is not an image", () => {
+    const [step] = toolsIn(reduceTimelineEvents(createTimeline(), imageEvents([{ ...thumb, mime_type: "text/html" }]) as never));
+    const { container } = render(<ToolCallResultView tool={step} args={{}} />);
+    expect(container.querySelector("img")).toBeNull();
   });
 });
 

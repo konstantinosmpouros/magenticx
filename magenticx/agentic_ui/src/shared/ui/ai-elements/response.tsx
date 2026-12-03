@@ -12,6 +12,7 @@ import { defaultRemarkPlugins, Streamdown, type MermaidConfig } from "streamdown
 import { CitationElement } from "./inline-citation";
 import { MarkdownTable } from "./markdown-table";
 import { MermaidExportLayer } from "./mermaid-export";
+import { MarkdownImage } from "@/shared/ui/markdown-image";
 
 type ResponseProps = ComponentProps<typeof Streamdown> & {
   /** The answer is still arriving: an unfinished ```mermaid block is held back
@@ -97,7 +98,9 @@ const MarkdownLink = ({
 // through a context its memoized blocks read, so a new object per render made
 // each finished diagram re-initialise Mermaid and re-render on every streamed
 // token; a component defined inline would likewise remount every link.
-const BASE_COMPONENTS = { a: MarkdownLink, table: MarkdownTable };
+// `img`: a remote image is a link chip, never a broken picture with a download
+// button (the page only loads its own images; `MarkdownImage`).
+const BASE_COMPONENTS = { a: MarkdownLink, table: MarkdownTable, img: MarkdownImage };
 const CITED_COMPONENTS = { ...BASE_COMPONENTS, ...CITATION_COMPONENTS };
 
 /** The default Mermaid theme merged with a caller's overrides. */

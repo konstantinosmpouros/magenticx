@@ -124,6 +124,8 @@ flowchart TD
 
 **Bridge endpoint:** `POST /v1/speech/read-aloud/{user_id}/{conversation_id}/{message_id}` — validates that the message exists and `sender == "ai"`, loads `user.preferences.voice_mode_voice`, proxies to agents, streams back with `Content-Disposition: inline; filename="read-aloud.mp3"`.
 
+**What is read** (`engine/inference/spoken_answer.py`): the answer as the chat shows it, not all of `messages.content`. `answer_text` takes the top-level text after the run's last step (a thought or a tool call) from `messages.raw_events` — the same split as the chat's "Worked for …" row (`splitWorkedBlocks`), so the progress notes the agent wrote between steps are not read; a plain reply is all its text, and a row without events falls back to `content`. `speakable` then removes every address: a link reads as its text, an image as its description, and bare URLs, `<…>` autolinks, citation markers (`[src:…]`) and Markdown marks are dropped.
+
 **Bridge endpoint (preview):** `POST /v1/speech/read-aloud-preview/{user_id}` — accepts `{ voice, text }` (text max 120 chars, default `"Hey! I am your AI speaker."`). Used by the voice selector UI to play a short sample without a real conversation.
 
 **Agents endpoint:** `POST /speech/read-aloud` — strips and normalizes the voice string, calls `OpenAI().audio.speech.create()` with the model from `settings.runtime_models.read_aloud_model`, returns a `StreamingResponse` with audio bytes.

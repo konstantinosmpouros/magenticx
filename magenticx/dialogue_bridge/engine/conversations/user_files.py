@@ -13,6 +13,9 @@ What a row is:
 
 What is left out, on purpose:
 
+- an answer's saved remote images (``origin = "remote_image"``) — pictures
+  from other sites the answer showed, not files of the user's;
+
 - private (incognito) chats and "Try it" trials — every list in the app hides
   them (sidebar, search, Usage), and the files of a chat that leaves no trace
   must not reappear here;
@@ -218,6 +221,7 @@ async def list_user_files(
             conv.is_private.is_(False),
             conv.is_trial.is_(False),
             att.blob_id.is_not(None),
+            att.origin.in_(tuple(_ORIGIN_BY_KIND.values())),
         )
     )
     if kind:

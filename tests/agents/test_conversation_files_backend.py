@@ -343,3 +343,41 @@ async def test_present_artifact_needs_a_written_output_file(conversation_files, 
     assert "is now a document card" in presented
     assert "no file at" in not_written
     assert "must be under /conversation/output/" in an_upload
+
+
+async def test_present_artifact_presents_a_tool_image_as_its_output_copy(conversation_files):
+    """A tool's saved image (read-only for the agent) is copied into output/
+    and presented; the card the normalizer builds names that same copy."""
+    tool_module = importlib.import_module("harness.tools.present_artifact.tool")
+    paths = importlib.import_module("harness.conversation_files.paths")
+    tool = tool_module.build_present_artifact_tool(files=conversation_files)
+    saved = "/large_tool_results/images/call_1/image-5.png"
+    await conversation_files.create(saved, b"PNG fake")
+
+    presented = await tool.ainvoke({"path": saved, "title": "Team chart"})
+    missing = await tool.ainvoke({"path": "/large_tool_results/images/call_1/image-9.png", "title": "x"})
+    other = await tool.ainvoke({"path": "/large_tool_results/big.txt", "title": "x"})
+
+    copy = "/conversation/output/images/call_1-image-5.png"
+    assert paths.presented_copy(saved) == copy
+    assert "is now a document card" in presented
+    assert await conversation_files.read_bytes(copy) == b"PNG fake"
+    assert "no image at" in missing
+    assert "must be under /conversation/output/" in other
+    # Presenting it again is fine (the copy is replaced, not refused).
+    assert "is now a document card" in await tool.ainvoke({"path": saved, "title": "Team chart"})
+
+
+async def test_present_artifact_takes_a_search_tool_s_image_link(conversation_files):
+    """An https image link is presented as it is (the bridge fetches it); a plain
+    http link, or one too long, is refused. No file is touched."""
+    tool_module = importlib.import_module("harness.tools.present_artifact.tool")
+    tool = tool_module.build_present_artifact_tool(files=conversation_files)
+
+    ok = await tool.ainvoke({"path": "https://miro.medium.com/x.png", "title": "MCP diagram"})
+    plain = await tool.ainvoke({"path": "http://miro.medium.com/x.png", "title": "x"})
+    long = await tool.ainvoke({"path": "https://a.example/" + "a" * 2100, "title": "x"})
+
+    assert "is now an image card" in ok and "You have not seen it" in ok
+    assert "must be an https URL" in plain and "must be an https URL" in long
+

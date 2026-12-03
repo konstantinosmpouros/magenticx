@@ -233,6 +233,9 @@ def serialise_message_with_images_for_agent(msg: MessageTable, *, include_input_
     """
     Convert a MessageTable (with attachments) into a LangChain message with multimodal content.
     - Images are embedded as data-URLs (so a vision model sees them this turn)
+    - A saved copy of an image the answer's Markdown showed (``remote_image``)
+      is never sent: it is a picture for the user's chat, fetched from a site
+      the model chose, not an input — the answer's text already names it
     - Other attachments are listed in a text block. When ``include_input_paths``
       is set (deep agents, which have a filesystem) an upload's note references
       its ``/conversation/input/<workspace name>`` path so the agent can
@@ -253,6 +256,8 @@ def serialise_message_with_images_for_agent(msg: MessageTable, *, include_input_
 
     # Walk each attachment and emit multimodal descriptors as needed.
     for attachment in attachments:
+        if getattr(attachment, "origin", "upload") == "remote_image":
+            continue
         mime = (getattr(attachment, "mime_type", None) or "").lower()
         blob = getattr(attachment, "blob", None)
         data_bytes = getattr(blob, "data", None) if blob is not None else None

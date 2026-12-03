@@ -69,14 +69,14 @@
 
     /* A command about to run (the approval card's terminal): black with light
        text and a green prompt in EVERY theme, so it reads as a terminal at a
-       glance. Midnight does not override it. */
+       glance. Midnight repeats it unchanged. */
     --terminal: 240 10% 4%;
     --terminal-foreground: 240 5% 96%;
     --terminal-prompt: 158 64% 52%;
 
     /* The plate under a third-party logo or site icon (an MCP server's mark on
        the approval card): white in EVERY theme, because brand marks are drawn
-       for a light page (GitHub's is black). Midnight does not override it. */
+       for a light page (GitHub's is black). Midnight repeats it unchanged. */
     --logo-plate: 0 0% 100%;
 
     /* A sub-agent at work (styles/subagent.css): its status chip and the light

@@ -34,6 +34,7 @@ export const WORKFLOW_RUNS_BASE_PATH = `${API_BASE_PATH}/workflow-runs`;
 export const TASKS_BASE_PATH = `${API_BASE_PATH}/tasks`;
 // Site icons for source chips and citations, fetched by the bridge (never by the browser).
 export const FAVICONS_BASE_PATH = `${API_BASE_PATH}/favicons`;
+export const REMOTE_IMAGES_BASE_PATH = `${API_BASE_PATH}/remote-images`;
 
 /**
  * Where a user's own photo is served, or `undefined` without one. Versioned by

@@ -99,14 +99,14 @@ const normalizeAttachment = (
 };
 
 // Files the agent presented via present_artifact (origin === "generated") are
-// rendered inline in the run timeline as artifact cards (see ArtifactCard), not
-// in this top-of-message stack — which stays dedicated to user uploads.
-function isGeneratedAttachment(attachment: AttachmentLike): boolean {
-  return (
-    typeof attachment === "object" &&
-    attachment !== null &&
-    (attachment as AttachmentRecord).origin === "generated"
-  );
+// rendered inline in the run timeline as artifact cards (see ArtifactCard), and
+// a picture from another site saved on the answer (origin === "remote_image")
+// is shown only where its Markdown puts it (MarkdownImage) — neither belongs
+// in this top-of-message stack, which stays dedicated to user uploads.
+function isInlineAttachment(attachment: AttachmentLike): boolean {
+  if (typeof attachment !== "object" || attachment === null) return false;
+  const origin = (attachment as AttachmentRecord).origin;
+  return origin === "generated" || origin === "remote_image";
 }
 
 export function MessageAttachments({
@@ -118,12 +118,12 @@ export function MessageAttachments({
 }: MessageAttachmentsProps) {
   const isMobile = useIsMobile();
 
-  // Generated deliverables render inline in the timeline (ArtifactCard); this
-  // stack is user uploads only.
+  // Generated deliverables and saved remote images render inline in the
+  // answer; this stack is user uploads only.
   const uploads = useMemo(
     () =>
       (message.attachments ?? []).filter(
-        (attachment) => !isGeneratedAttachment(attachment as AttachmentLike),
+        (attachment) => !isInlineAttachment(attachment as AttachmentLike),
       ),
     [message.attachments],
   );

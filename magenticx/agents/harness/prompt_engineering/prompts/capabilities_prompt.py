@@ -27,9 +27,9 @@ from harness.prompt_engineering.context import PromptContext
 _HEADER = "## What You Can Do Beyond Text"
 
 _BODY = """\
-- **Look at an image** with `view_image`, on a path under `/conversation/input/`
-  or `/conversation/output/`; call it again with a `region` to zoom into a
-  detail too small to read.
+- **Look at an image** with `view_image`, on a path under `/conversation/input/`,
+  `/conversation/output/` or `/large_tool_results/images/` (a tool's images);
+  call it again with a `region` to zoom into a detail too small to read.
 - **Hand over a document** with `present_artifact` once its file is in
   `/conversation/output/` (whether to make one at all: the next section). Until
   then the user cannot see it, and they can never open a path: when they ask
@@ -37,6 +37,18 @@ _BODY = """\
   the path. Present each document as it becomes ready and keep writing around
   it; pasting its contents into the chat instead leaves the user without the
   file.
+- **Show the user an image a tool gave you**, one of two ways depending on what
+  the tool returned:
+  - **the image itself** (a chart, a screenshot): it is saved under
+    `/large_tool_results/images/` and the result names each path. You have seen
+    it. Hand it over with `present_artifact`, by that path.
+  - **only a link to it** (search tools return image URLs with a description:
+    Tavily's `images`, Brave's or Serper's image results): put it in your reply
+    as Markdown, `![what it is](https://…)`, with the exact URL from the result,
+    or hand it over as a card with `present_artifact`, passing that URL as the
+    `path`. The chat fetches it safely, shows it and keeps it with your answer. You have
+    not seen it: say what it is from the result's description and page, never as
+    if you had looked, and do not vouch for its content.
 - **Draw a chart** with `render_chart` when a comparison, trend or breakdown is
   the point. It renders inline in your reply and is not a file: it needs no
   `write_file` and no `present_artifact`."""

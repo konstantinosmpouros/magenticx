@@ -3,10 +3,11 @@
  * user adds).
  *
  * MCP tools reach the UI under their model-facing names (`tavily-search`,
- * `my_tools__search`); which server a name belongs to comes from the tool
- * catalog the workspace already loads (`ToolMetadata.serverId`). With it, every
- * MCP step is titled **Server · Tool** and gets a view for its content: result
- * cards for a web search, an extracted page as Markdown, a crawl as a list.
+ * `my_tools__search`); which server a name belongs to comes from the user's
+ * server list (`lib/mcpToolDirectory.ts`), and with it a step is titled
+ * **Server · Tool**. A legacy `server/tool` name carries its server itself.
+ * Tavily's results get views for their content: result cards for a web search,
+ * an extracted page as Markdown, a crawl as a list.
  *
  * Everything here reads semi-trusted, possibly truncated text (the bridge cuts
  * a stored tool result at 16,000 characters), and every parser returns `null`

@@ -19,9 +19,11 @@ reading closely. A crop smaller than ``MIN_DETAIL_EDGE`` is scaled up, because
 a 60x20 slice of a screenshot carries the same few pixels of text whether or
 not the model is told to look harder.
 
-Bound **per run** to the run's conversation files, and readable from both
-folders: ``/conversation/input/`` (the user's uploads) and
-``/conversation/output/`` (what the agent has produced).
+Bound **per run** to the run's conversation files, and readable from three
+folders: ``/conversation/input/`` (the user's uploads),
+``/conversation/output/`` (what the agent has produced) and
+``/large_tool_results/images/`` (a tool result's images past the ones the model
+was shown at once, saved by ``ToolImagesMiddleware``).
 """
 from __future__ import annotations
 
@@ -38,7 +40,13 @@ from core.logging import get_logger
 from core.settings import settings
 from harness.conversation_files import ConversationFiles, InputsUnavailable
 from harness.conversation_files.inputs import UNAVAILABLE_MESSAGE
-from harness.conversation_files.paths import INPUT_PREFIX, OUTPUT_PREFIX, InvalidPath, normalise
+from harness.conversation_files.paths import (
+    INPUT_PREFIX,
+    OUTPUT_PREFIX,
+    TOOL_IMAGES_PREFIX,
+    InvalidPath,
+    normalise,
+)
 
 try:  # optional at import time so a missing wheel degrades instead of crashing
     from PIL import Image
@@ -212,10 +220,10 @@ def build_view_image_tool(*, files: ConversationFiles) -> StructuredTool:
             resolved = normalise((path or "").strip())
         except InvalidPath as exc:
             return _failure(f"Could not view the image: {exc}", tool_call_id)
-        if not resolved.startswith((INPUT_PREFIX, OUTPUT_PREFIX)):
+        if not resolved.startswith((INPUT_PREFIX, OUTPUT_PREFIX, TOOL_IMAGES_PREFIX)):
             return _failure(
-                f"Could not view the image: path must be under {INPUT_PREFIX} or "
-                f"{OUTPUT_PREFIX}: {path!r}",
+                f"Could not view the image: path must be under {INPUT_PREFIX}, "
+                f"{OUTPUT_PREFIX} or {TOOL_IMAGES_PREFIX}: {path!r}",
                 tool_call_id,
             )
 

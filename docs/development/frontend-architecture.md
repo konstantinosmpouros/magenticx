@@ -81,7 +81,9 @@ src/
                    #   canvasOpener (the context ChatView provides so ArtifactCard can open a
                    #   presented `.md` in the canvas; absent on a share, so no button there —
                    #   the user bubble's CanvasEditChip, plan 44 Phase 4.3, opens through it too),
-                   #   workedRow (the answer's "Worked for …" row: block split, duration, title)
+                   #   workedRow (the answer's "Worked for …" row: block split, duration, title),
+                   #   remoteImageSaver (the context ChatView provides so an answer's remote
+                   #   images are saved on it, see § Images in an answer's Markdown)
       hooks/       #   useChatEffects, useActiveRunBranchSnap, useConversationRail,
                    #   useKeyboardShortcuts, useTaskClock, useRunDuration, useWorkedGroups, useConversationSources,
                    #   useAnswerSources, useRejectPanel (an approval card's Reject step: focus
@@ -270,7 +272,9 @@ src/
                              #   builder's inspector and the document canvas), useTouchMenuTrigger
                              #   (a finger opens a Radix menu on the tap's click: the chat sidebar,
                              #   the effort picker, the Artifacts page's touch menu), usePetStage
-                             #   (brings a pet stage to life: scenes, hover, sleep)
+                             #   (brings a pet stage to life: scenes, hover, sleep),
+                             #   useAttachmentObjectUrl (a stored attachment's bytes as an
+                             #   object URL: ArtifactCard, MarkdownImage), useMessageImages
 
 ```
 
@@ -367,6 +371,24 @@ The renderers opt in: `Response citations` (agent answers: `ContentBlockView`,
 an AI `MessageContent`) and `MarkdownRenderer citations` (off by default, so an
 attachment preview or a person's text is never rewritten). The provider sits in
 `app/WorkspaceShell` (from `useChatWorkspace`) and on `pages/SharedConvPage`.
+
+## Images in an answer's Markdown
+
+A remote `![alt](https://…)` in an answer's own text is saved on the answer
+once and shown from the conversation after that (the bridge side:
+[agui-protocol § Images in an answer's Markdown](agui-protocol.md)). Two
+contexts carry it across the `shared/` boundary, so `shared/ui` never imports
+the chat:
+
+| Piece | File | Role |
+| --- | --- | --- |
+| Renderer | `shared/ui/markdown-image.tsx` (`MarkdownImage`) | The `img` of `Response` and `MarkdownRenderer`. In an answer's text: a saved attachment for the URL → its blob (`useAttachmentObjectUrl`), no other request; none yet on a stored, finished answer → a fixed skeleton frame and `save(url)`, then the saved image, or the link chip when there is none; while the answer streams → displayed through `GET /remote-images` and saved once it is stored (the displayed picture stays until the saved copy replaces it). Outside (a thought, a tool's output, a preview, a share) → displayed through the bridge only. The remote URL never goes in an `<img>` |
+| Answer context | `shared/lib/messageImages.ts` (`MessageImagesContext`, `remoteImageKey`) + `shared/hooks/useMessageImages.ts`, type `MessageImages` in `types/attachments.ts` | One answer: user, conversation, its stored id (null while optimistic or in flight), whether it streams, its saved `remote_image` attachments keyed by `URL.href` of `sourceUrl`, `save(url)`, `load(attachment)` |
+| Provider | `features/chat/components/message_parts/MessageImagesProvider.tsx` + `hooks/useMessageImagesValue.ts` | Wraps each top-level content block (`ContentBlockView`, given the block's `message` and `BlockRenderContext.isStreaming` by `TimelineSequence`) — so a folded answer group's members each get their own message, and thoughts / tools / sub-agent transcripts get none |
+| Conversation saver | `features/chat/lib/remoteImageSaver.ts` (`RemoteImageSaverContext`, `withMessageAttachment`) + `hooks/useConversationRemoteImages.ts` | Built in `app/useChatWorkspace`, provided by `pages/ChatView`. One request per (user, conversation, message, URL) for the session, shared by every render, remount and copy; a "no image" answer (404 / 422) is kept, a transient failure (429, network) forgotten so a later mount may retry. A saved row is put into the open conversation's messages (`setConversationMessages`), so the answer finds it on its next render; the detail cache is dropped on leave as for any change. A share page and the agent builder's Try it panel provide none |
+| API + contract | `shared/lib/api/remoteImages.ts` (`saveRemoteImage`, `remoteImageUrl`) | `POST /remote-images/{user}/messages/{conv}/{msg}` `{url}` with CSRF; the reply goes through `WireObjectSchema` + `transformAttachment` and counts only as an `origin: "remote_image"` row with a blob and `sourceUrl`; 404 / 422 → null, anything else throws |
+| Transform | `shared/lib/consts/transforms/message.ts` (`transformAttachment`) | Whitelists `origin` (`upload` / `generated` / `remote_image`, anything else `upload`) and carries `sourceUrl` (`sourceUrl ?? source_url`) |
+| Not a file | `message_parts/MessageAttachments.tsx` | Leaves `remote_image` rows out of the message's file stack (as it does `generated` ones); `ArtifactCard` and `findCanvasFile` read `generated` rows only; the Artifacts page's listing comes from the bridge, which leaves them out |
 
 ## Known transitional state
 

@@ -8,7 +8,9 @@
 // features/inference/agui — shared/ must not import from features/. The schema
 // lives there so this type stays derived from the wire contract; agui re-exports
 // it so the AG-UI consumers still have one import site.
-import type { AsyncTaskStatus, CitationSource, PlanSnapshot } from "../schemas";
+import type { AsyncTaskStatus, CitationSource, PlanSnapshot, ToolResultImage } from "../schemas";
+
+export type { ToolResultImage } from "../schemas";
 import type { MessageOut } from "./messages";
 
 export type ToolExecutionState =
@@ -96,6 +98,9 @@ export type TimelineToolExecution = {
   argsText: string;
   result?: string;
   resultTruncated?: boolean;
+  /** Thumbnails of the images the tool returned beside its text (an MCP
+   *  server's chart or screenshot): shown as chips under the result. */
+  resultImages?: ToolResultImage[];
   state: ToolExecutionState;
   approval?: TimelineHitlApproval;
   startedAt?: number;

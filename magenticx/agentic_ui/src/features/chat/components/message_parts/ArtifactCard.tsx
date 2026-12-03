@@ -3,7 +3,7 @@ import { Download, Eye, FileText, Loader2, PanelRight, Sparkles } from "lucide-r
 import type { ArtifactBlock, AttachmentOut, MessageOut } from "@/shared/lib/types";
 import { classifyAttachmentPreview } from "@/features/attachments/components/attachment_preview_parts/registry";
 import { useIsMobile } from "@/shared/hooks/use-mobile";
-import { useAttachmentObjectUrl } from "@/features/chat/hooks/useAttachmentObjectUrl";
+import { useAttachmentObjectUrl } from "@/shared/hooks/useAttachmentObjectUrl";
 import { ImageLightbox } from "@/shared/ui/ImageLightbox";
 import { canvasDocumentPath } from "@/shared/lib/canvasDocuments";
 import { useCanvasOpener } from "@/features/chat/lib/canvasOpener";

@@ -57,7 +57,7 @@ import type {
   TimelineToolExecution,
 } from "@/shared/lib/types";
 import type { AsyncTaskStatus, CitationSource, SubagentItem } from "@/shared/lib/types";
-import { ASYNC_TASK_STATUSES, toCitationSources } from "@/shared/lib/schemas";
+import { ASYNC_TASK_STATUSES, parseToolResultImages, toCitationSources } from "@/shared/lib/schemas";
 
 // The single fold from raw AG-UI events to the rendered timeline structure
 // [Thinking, Content, Subagent, Content, …]. Used incrementally on live WS
@@ -636,11 +636,14 @@ function applyToolEvent(
     );
   } else if (type === "TOOL_CALL_RESULT") {
     const chunk = String(event.content ?? "");
+    // An MCP tool's images ride beside its text as thumbnails (`images`).
+    const images = parseToolResultImages(event.images);
     updateToolAt(block, path.item, (tool) => ({
       ...tool,
       state: event.error ? "output-error" : "output-available",
       result: tool.result ? `${tool.result}\n\n${chunk}` : chunk,
       resultTruncated: Boolean(event.truncated) || tool.resultTruncated,
+      ...(images.length ? { resultImages: [...(tool.resultImages ?? []), ...images] } : {}),
       endedAt: eventEndTimestamp(event),
     }));
   }

@@ -60,7 +60,7 @@ from harness.agui.events import (
     ToolUsageEvent,
     UserInterjectionEvent,
 )
-from harness.agui.previews import shrink_image_blocks
+from harness.agui.previews import image_previews, shrink_image_blocks
 
 #: One AG-UI event, ready for ``json.dumps``.
 Event = dict[str, Any]
@@ -194,13 +194,17 @@ class AGUIEmitter:
 
     def tool_call_result(
         self, tool_call_id: str, output: str | dict, *, thread_id: str | None = None, namespace: str | None = None,
-        error: bool = False,
+        error: bool = False, artifact: Any = None,
     ) -> Event:
         """The result; ``error`` rides as an extra field (the UI shows a failed step).
 
         Images are shrunk to a thumbnail for the stream only: ``output`` is the
-        model's and is not touched (``harness/agui/previews.py``).
+        model's and is not touched (``harness/agui/previews.py``). The images an
+        MCP tool returned sit in its ``artifact``, not its text: their
+        thumbnails ride as an extra ``images`` field, so the text keeps its own
+        view and the card adds the pictures as tiles.
         """
+        images = image_previews(artifact)
         content = output if isinstance(output, str) else json.dumps(output, ensure_ascii=False)
         return self.event(ToolCallResultEvent(
             type=EventType.TOOL_CALL_RESULT,
@@ -208,6 +212,7 @@ class AGUIEmitter:
             message_id=thread_id or tool_call_id,
             content=shrink_image_blocks(content),
             **({"error": True} if error else {}),
+            **({"images": images} if images else {}),
         ), namespace)
 
     def tool_call_end(self, tool_call_id: str, namespace: str | None = None) -> Event:

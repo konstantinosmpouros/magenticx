@@ -987,6 +987,31 @@ class FaviconSettings(BaseSettings):
     miss_ttl_seconds: int = Field(86400, validation_alias="FAVICON_MISS_TTL_SECONDS")
 
 
+class RemoteImageSettings(BaseSettings):
+    """Images from other sites shown in the chat (an answer's ``![…](https://…)``),
+    fetched by the bridge through the ``mcp_gateway`` egress proxy, never by the
+    browser (``engine.conversations.remote_images``)."""
+    model_config = _BASE_MODEL_CONFIG
+
+    enabled: bool = Field(True, validation_alias="REMOTE_IMAGES_ENABLED")
+    timeout_seconds: float = Field(8.0, validation_alias="REMOTE_IMAGE_TIMEOUT_SECONDS")
+    # Sites refuse an anonymous client (Wikimedia answers 403 without one). It
+    # names the platform only — never the user, the conversation or the page.
+    user_agent: str = Field(
+        "mAgenticX-ImageFetcher/1.0 (+https://magenticx.com)", validation_alias="REMOTE_IMAGE_USER_AGENT"
+    )
+    # Largest image passed on; past it the chat keeps the link chip.
+    max_bytes: int = Field(5 * 1024 * 1024, validation_alias="REMOTE_IMAGE_MAX_BYTES")
+    # Images up to this size are cached in Redis; larger ones are fetched again.
+    cache_max_bytes: int = Field(1536 * 1024, validation_alias="REMOTE_IMAGE_CACHE_MAX_BYTES")
+    cache_ttl_seconds: int = Field(86400, validation_alias="REMOTE_IMAGE_CACHE_TTL_SECONDS")
+    miss_ttl_seconds: int = Field(3600, validation_alias="REMOTE_IMAGE_MISS_TTL_SECONDS")
+    # Most images saved on one answer (origin "remote_image"): every saved copy
+    # rides inline in the conversation's messages, so an answer that names
+    # hundreds of pictures cannot grow its conversation without bound.
+    per_message_max: int = Field(20, ge=1, validation_alias="REMOTE_IMAGE_PER_MESSAGE_MAX")
+
+
 class GenerationSettings(BaseSettings):
     model_config = _BASE_MODEL_CONFIG
 
@@ -1451,6 +1476,8 @@ class RateLimitSettings(BaseSettings):
     office_preview_window_seconds: int = Field(60, validation_alias="OFFICE_PREVIEW_RATE_LIMIT_WINDOW_SECONDS")
     favicon_max_attempts: int = Field(600, validation_alias="FAVICON_RATE_LIMIT_MAX_ATTEMPTS")
     favicon_window_seconds: int = Field(60, validation_alias="FAVICON_RATE_LIMIT_WINDOW_SECONDS")
+    remote_image_max_attempts: int = Field(120, validation_alias="REMOTE_IMAGE_RATE_LIMIT_MAX_ATTEMPTS")
+    remote_image_window_seconds: int = Field(60, validation_alias="REMOTE_IMAGE_RATE_LIMIT_WINDOW_SECONDS")
     # Artifacts-page thumbnails: a fast scroll through a grid of photos asks
     # for dozens, and the browser cache answers repeats, so a roomy budget.
     # Plugins → MCP servers (plan 46 §6). Reads (the list, the JSON view);
@@ -1666,6 +1693,7 @@ class Settings(BaseSettings):
     agent_trial: AgentTrialSettings = Field(default_factory=AgentTrialSettings)
     share: ShareSettings = Field(default_factory=ShareSettings)
     favicons: FaviconSettings = Field(default_factory=FaviconSettings)
+    remote_images: RemoteImageSettings = Field(default_factory=RemoteImageSettings)
     workflows: WorkflowSettings = Field(default_factory=WorkflowSettings)
     export: ExportSettings = Field(default_factory=ExportSettings)
     account_deletion: AccountDeletionSettings = Field(default_factory=AccountDeletionSettings)

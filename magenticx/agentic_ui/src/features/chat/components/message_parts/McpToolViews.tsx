@@ -8,22 +8,19 @@
  * (`img` is disallowed: no tracking pixels, no IP leak to whoever hosts them),
  * and links are http(s)-only, open in a new tab and carry `noopener noreferrer
  * nofollow`. Parsing lives in `lib/mcpToolPresentation.ts`; anything it does not
- * recognise goes to `JsonResultView` (rows for a list, a tree otherwise), never
- * a JSON blob.
+ * recognise goes to `UnknownToolResult` (JSON as rows or a tree, text as
+ * Markdown), never a JSON blob.
  *
  * MCP steps show no arguments pane: the title and meta already carry what
  * matters (query, URL). A failed call still shows them, through the
  * generic view, so debugging never loses information.
  */
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
 import type { ReactNode } from "react";
 
 import { PAYLOAD_PANE, ToolOutput } from "@/shared/ui/ai-elements/tool";
 import { plainSnippet } from "@/shared/lib/citations";
 import { cn } from "@/shared/lib/utils";
 import type { TimelineToolExecution } from "@/shared/lib/types";
-import { parseJsonResult } from "@/features/chat/lib/jsonResult";
 import {
   parseTavilyPages,
   parseTavilyResults,
@@ -31,11 +28,9 @@ import {
   shortUrl,
 } from "@/features/chat/lib/mcpToolPresentation";
 
-import { JsonResultView, SafeLink } from "./JsonResultView";
+import { SafeLink, UnknownToolResult, UntrustedMarkdown } from "./JsonResultView";
 
 const PANE = cn("min-w-0 rounded-md bg-muted/50 text-foreground text-xs", PAYLOAD_PANE);
-const COMPACT_MARKDOWN =
-  "prose prose-sm max-w-none dark:prose-invert text-xs [&_h1]:text-sm [&_h2]:text-sm [&_h3]:text-xs [&_h4]:text-xs [&_:is(h1,h2,h3,h4)]:font-semibold [&_:is(h1,h2,h3,h4)]:mb-1 [&_:is(h1,h2,h3,h4)]:mt-2";
 
 const Note = ({ children }: { children: ReactNode }) => (
   <p className="whitespace-pre-wrap break-words text-xs text-muted-foreground italic">{children}</p>
@@ -43,23 +38,6 @@ const Note = ({ children }: { children: ReactNode }) => (
 
 const TruncatedNote = ({ show }: { show?: boolean }) =>
   show ? <Note>Result truncated for display — the agent saw the full output.</Note> : null;
-
-/** Markdown from the web: no raw HTML, no images, safe links. */
-export const UntrustedMarkdown = ({ content }: { content: string }) => (
-  <div className={COMPACT_MARKDOWN}>
-    <ReactMarkdown
-      remarkPlugins={[remarkGfm]}
-      skipHtml
-      disallowedElements={["img"]}
-      unwrapDisallowed
-      components={{
-        a: ({ href, children }) => <SafeLink href={safeHttpUrl(href)}>{children}</SafeLink>,
-      }}
-    >
-      {content}
-    </ReactMarkdown>
-  </div>
-);
 
 // ---------------------------------------------------------------------------
 // Results
@@ -153,13 +131,9 @@ export const McpResultView = ({ tool }: { tool: TimelineToolExecution }) => {
       );
     }
 
-    default: {
-      // Any other MCP tool: JSON as rows or a readable tree (repaired when the
-      // bridge cut it), text as-is.
-      const json = parseJsonResult(result);
-      if (json) return <JsonResultView value={json.value} cut={json.repaired || tool.resultTruncated} />;
-      return generic;
-    }
+    default:
+      // Any other MCP tool: JSON as rows or a tree, text as Markdown.
+      return <UnknownToolResult tool={tool} fallback={generic} />;
   }
   return generic;
 };

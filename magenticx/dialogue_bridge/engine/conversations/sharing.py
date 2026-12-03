@@ -28,12 +28,14 @@ from schema import (
     TaskNoticeOut,
     ConversationShareListItem,
     MessageIn,
+    REMOTE_IMAGE_URL_MAX,
     keep_valid_sources,
 )
 from core.settings import settings
 from engine.account.status import open_deletion_exists_for
 from engine.conversations.sources import fetch_conversation_sources
 from engine.conversations.conversations import _preview, init_message
+from engine.conversations.remote_images import is_image
 from engine.conversations.workspace_names import WorkspaceNames
 
 
@@ -220,6 +222,28 @@ def _snapshot_command(item: dict) -> dict | None:
         return None
 
 
+def _snapshot_remote_image_url(attachment: dict, message: MessageTable, raw: bytes | None) -> str | None:
+    """A shared answer's saved remote image's URL, revalidated, or ``None``.
+
+    Held to what the save route itself would have stored: an answer's real
+    PNG / JPEG / GIF / WebP whose URL (within the column's 2048 bytes) appears
+    in that answer's own text.
+    """
+    url = attachment.get("source_url")
+    mime = attachment.get("mime")
+    if (
+        message.sender != "ai"
+        or raw is None
+        or not isinstance(url, str)
+        or not isinstance(mime, str)
+        or not 8 <= len(url.encode("utf-8")) <= REMOTE_IMAGE_URL_MAX
+        or url not in (message.content or "")
+        or not is_image(mime, raw)
+    ):
+        return None
+    return url
+
+
 def _snapshot_task_notice(item: dict) -> dict | None:
     """A shared background-task notice (plan 41), revalidated, or ``None``.
 
@@ -325,13 +349,26 @@ async def create_conversation_from_share_record(
             message_id_map[str(item["id"])] = imported.id
         last_imported_message = imported
 
+        remote_image_urls: set[str] = set()
         for attachment in item.get("attachments") or []:
             if not isinstance(attachment, dict):
                 continue
             raw = b64_decode(attachment["data"]) if attachment.get("data") else None
             blob = BlobTable(data=raw) if raw is not None else None
-            # Snapshots only ever hold uploads and presented files.
-            origin = "generated" if attachment.get("origin") == "generated" else "upload"
+            # Snapshots only ever hold uploads, presented files and an answer's
+            # saved remote images.
+            if attachment.get("origin") == "remote_image":
+                source_url = _snapshot_remote_image_url(attachment, imported, raw)
+                # Kept a remote image (never turned into an upload, which the
+                # agent would be handed as the user's file); a malformed or
+                # repeated one is dropped — the chat can fetch it again.
+                if source_url is None or source_url in remote_image_urls:
+                    continue
+                remote_image_urls.add(source_url)
+                origin = "remote_image"
+            else:
+                source_url = None
+                origin = "generated" if attachment.get("origin") == "generated" else "upload"
             file_name = attachment.get("name") or "attachment"
             sha256 = hashlib.sha256(raw).hexdigest() if raw is not None else None
             db.add(AttachmentTable(
@@ -346,6 +383,7 @@ async def create_conversation_from_share_record(
                 title=attachment.get("title") if isinstance(attachment.get("title"), str) else None,
                 summary=attachment.get("summary") if isinstance(attachment.get("summary"), str) else None,
                 presented=attachment.get("origin") == "generated",
+                source_url=source_url,
                 blob=blob,
                 created_at=parse_snapshot_datetime(attachment.get("timestamp")) or created_at,
                 updated_at=parse_snapshot_datetime(attachment.get("timestamp")) or updated_at,

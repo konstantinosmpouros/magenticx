@@ -25,7 +25,8 @@ class AttachmentOut(BaseModel):
     # Provenance + agent-supplied display metadata. "upload" (default) for
     # user-attached files, "generated" for every file the agent wrote;
     # `presented` marks the ones it showed (present_artifact — they have a
-    # card and title/summary).
+    # card and title/summary); "remote_image" for a picture from another site
+    # the answer's Markdown shows, saved on the answer (see `source_url`).
     origin: str = Field("upload", validation_alias="origin")
     title: Optional[str] = Field(None, validation_alias="title")
     summary: Optional[str] = Field(None, validation_alias="summary")
@@ -34,6 +35,10 @@ class AttachmentOut(BaseModel):
     # ``/conversation/output/brief.md``): how the canvas finds a document's
     # versions (plan 44). None for uploads and rows captured before 0049.
     source_path: Optional[str] = Field(None, validation_alias="source_path")
+    # The URL a "remote_image" row was fetched from, exactly as the answer's
+    # Markdown wrote it: how the chat matches an `![…](url)` to its saved copy
+    # on a reload (migration 0061). None for every other origin.
+    source_url: Optional[str] = Field(None, validation_alias="source_url")
 
     # keep ORM relation for computation but don't serialize it
     blob: Optional[BlobOut] = Field(None, validation_alias="blob", exclude=True)

@@ -174,7 +174,13 @@ def conversation_turns(messages: list[MessageTable]) -> list[_Turn]:
             if turns and turns[-1].sender == "ai":
                 turns[-1].content = f"{turns[-1].content}\n\n{_notice_line(message)}".strip()
             continue
-        shareable = [item for item in (message.attachments or []) if is_shareable(item)]
+        # A saved remote image is not a file of the answer: the document keeps
+        # the Markdown image's alt text where the answer shows it, so it is not
+        # listed again as an attachment.
+        shareable = [
+            item for item in (message.attachments or [])
+            if is_shareable(item) and item.origin != "remote_image"
+        ]
         last = turns[-1] if turns else None
         if message.sender == "ai" and last is not None and last.sender == "ai":
             last.content = f"{last.content}\n\n{_text_of(message)}".strip()

@@ -227,3 +227,4 @@ export {
 } from "./documents";
 
 export { faviconUrl } from "./favicons";
+export { remoteImageUrl, saveRemoteImage } from "./remoteImages";

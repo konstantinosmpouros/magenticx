@@ -553,6 +553,7 @@ A model newer than the pinned `langchain-openai` needs both facts stated. An unk
 | `BRIDGE_CONVERSATIONS_PATH` | `/v1/internal/conversations` | The bridge's internal conversation routes: the uploads behind `/conversation/input/` and the steering claim (on `DIALOGUE_BRIDGE_URL`). |
 | `STEERING_ENABLED` | `true` | Steering: the main agent of an interactive run reads a message the user sent while it worked, before its next model call. Off: the message is sent when the run ends, as before. |
 | `STEERING_CLAIM_TIMEOUT_SECONDS` | `3.0` | Timeout of the steering claim call to the bridge (0 < x ≤ 30). It sits in front of a model call, so it gives up fast; a missed message is read at the next step or sent at the run end. |
+| `TOOL_RESULT_INLINE_IMAGES` | `4` | Images of one tool result the model is shown at once (`ToolImagesMiddleware`); every image is saved under `/large_tool_results/images/` for `view_image`. 0–20 |
 | `VIEW_IMAGE_MAX_BYTES` | `10485760` (10 MB) | Largest image `view_image` will hand to the model. Unlike the AG-UI preview bounds this caps the **model's** copy, so it guards context cost rather than display size. |
 | `OUTPUT_MAX_FILE_BYTES` / `OUTPUT_MAX_FILES` | `26214400` (25 MB) / `20` | Caps on the presented-file read the bridge snapshots at run end: larger files are reported missing, more paths per request is a 422. |
 | `SANDBOX_EXECUTION_ENABLED` | `false` | Fail-closed kill switch for sandboxed command execution: while false, workspace assembly refuses to mint a sandbox-capable default backend, which is exactly what would make deepagents expose its `execute` tool. Both composes turn it on (local `${SANDBOX_EXECUTION_ENABLED:-true}`, Dennis `true`); set it `false` and release to remove `execute`. See [sandboxed-execution.md](../flows/sandboxed-execution.md). |
@@ -743,6 +744,8 @@ See [authentication-and-session § Phase 10](../flows/authentication-and-session
 | --- | --- | --- |
 | `AGUI_IMAGE_PREVIEW_MAX_EDGE` | `512` | Longest edge, in px, of the thumbnail that replaces an image in a tool result |
 | `AGUI_IMAGE_PREVIEW_MAX_BYTES` | `49152` | Hard ceiling on the encoded thumbnail; over it the image is reported as omitted rather than shipped |
+| `REMOTE_IMAGES_ENABLED` / `REMOTE_IMAGE_MAX_BYTES` / `REMOTE_IMAGE_TIMEOUT_SECONDS` | `true` / `5242880` / `8` | **Bridge.** Images from other sites in an answer, fetched through the egress proxy for the chat (`/v1/remote-images`). `REMOTE_IMAGE_USER_AGENT` (names the platform only; sites like Wikimedia refuse an anonymous client) · `REMOTE_IMAGE_CACHE_MAX_BYTES` (1.5 MB) / `_CACHE_TTL_SECONDS` (1 day) / `_MISS_TTL_SECONDS` (1 h) bound the Redis cache; `REMOTE_IMAGE_RATE_LIMIT_MAX_ATTEMPTS` (120) per `_WINDOW_SECONDS` (60) per user (the display `GET` and the save `POST` share the bucket); `REMOTE_IMAGE_PER_MESSAGE_MAX` (20, ≥ 1) is the most images one answer keeps saved (`origin = "remote_image"`, each inline in the conversation's messages) |
+| `AGUI_IMAGE_PREVIEW_MAX_COUNT` | `24` | Thumbnails one tool result's event carries (its `images` field). 1–64 |
 
 The model always receives the full image — these bound only what the event
 stream carries. See [agui-protocol](../development/agui-protocol.md#image-results).

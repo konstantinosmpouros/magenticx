@@ -33,6 +33,7 @@ import engine.inference.output_capture as oc
 from core.database import AttachmentTable, BlobTable, ConversationTable, MessageTable
 from core.settings import settings
 from engine.conversations.conversations import build_share_snapshot, clone_branch_to_conversation, is_shareable
+from engine.conversations.remote_images import RemoteImage
 from engine.inference.runs.runtime import InferenceRunRuntime
 
 
@@ -113,6 +114,38 @@ async def test_presented_files_are_stored_before_the_terminal_frame(
     assert agents.urls == [
         f"http://agents.test/users/{seeded_user.id}/conversations/{conversation_id}/files"
     ]
+
+
+async def test_a_presented_image_link_is_fetched_and_kept_as_the_deliverable(
+    agents, patch_session_local, session_factory, seeded_user, seeded_agent, monkeypatch
+):
+    """A search tool's image presented by its https link: fetched through the
+    egress proxy (stubbed here) and stored like a presented file, named as the
+    card names it, with its link; never asked of the agents service."""
+    png = bytes.fromhex("89504e470d0a1a0a") + b"image"
+    asked: list[str] = []
+
+    async def fake_get(url):
+        asked.append(url)
+        return RemoteImage("image/png", png) if "good" in url else None
+
+    monkeypatch.setattr(oc, "get_remote_image", fake_get)
+    link = "https://miro.medium.com/v2/good%20diagram.png?w=900"
+    _, run_id = await _new_run(session_factory, seeded_user, seeded_agent)
+    runtime = InferenceRunRuntime()
+    runtime._register_presented_artifact({"artifact_id": "a1", "path": link, "title": "MCP diagram"})
+    runtime._register_presented_artifact({"artifact_id": "a2", "path": "https://x.example/missing.png", "title": "x"})
+    await run_finish._mark_run_completed(run_id, runtime)
+
+    stored = await _generated(session_factory, run_id)
+    assert set(stored) == {"good diagram.png"}
+    row = stored["good diagram.png"]
+    assert (row.title, row.origin, row.presented, row.mime_type, row.source_url) == (
+        "MCP diagram", "generated", True, "image/png", link
+    )
+    assert row.content_sha256 == hashlib.sha256(png).hexdigest()
+    assert asked == [link, "https://x.example/missing.png"]
+    assert agents.fetches == []  # a link is not a file of the agents service
 
 
 async def test_a_run_that_presented_nothing_fetches_nothing(

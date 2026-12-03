@@ -315,7 +315,11 @@ async def get_public_docx_blob(db: AsyncSession, blob_id: str):
 
 
 async def list_user_images(db: AsyncSession, user_id: str, params: Params) -> Page[ImageOut]:
-    """Return a page of the user's image attachments with base64-encoded payloads."""
+    """Return a page of the user's image attachments with base64-encoded payloads.
+
+    An answer's saved remote images (``origin = "remote_image"``) are left out:
+    they are pictures from other sites the answer showed, not the user's images.
+    """
     stmt = (
         select(
             BlobTable.id.label("blob_id"),
@@ -331,6 +335,7 @@ async def list_user_images(db: AsyncSession, user_id: str, params: Params) -> Pa
         .where(
             ConversationTable.user_id == user_id,
             AttachmentTable.mime_type.like("image/%"),
+            AttachmentTable.origin != "remote_image",
         )
         .order_by(desc(AttachmentTable.created_at))
     )

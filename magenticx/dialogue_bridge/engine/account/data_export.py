@@ -207,6 +207,8 @@ _ATTACHMENTS = (
     AttachmentTable.id, AttachmentTable.message_id, MessageTable.conversation_id,
     AttachmentTable.file_name, AttachmentTable.mime_type, AttachmentTable.size_bytes,
     AttachmentTable.origin, AttachmentTable.title, AttachmentTable.summary,
+    # Where a saved remote image (origin "remote_image") was fetched from.
+    AttachmentTable.source_url,
     AttachmentTable.created_at, AttachmentTable.blob_id,
 )
 _REPORTS = (

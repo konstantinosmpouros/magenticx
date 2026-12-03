@@ -11,6 +11,7 @@ import {
   ApprovalToolTile,
 } from "@/features/chat/components/approval_parts/ApprovalActionParts";
 import { ApprovalBatchRow } from "@/features/chat/components/approval_parts/ApprovalBatchRow";
+import { APPROVAL_EASE } from "@/features/chat/lib/approvalMotion";
 import { ApprovalDetailPanel } from "@/features/chat/components/approval_parts/ApprovalDetailPanel";
 import { ApprovalReasonField } from "@/features/chat/components/approval_parts/ApprovalReasonField";
 import { ApprovalReceipt } from "@/features/chat/components/approval_parts/ApprovalReceipt";
@@ -44,7 +45,6 @@ type BusyKind = "approve" | "reject" | "send";
 /** The last decision sent, kept so a failed send can be tried again as it was. */
 type Sent = { resolved: HitlActionDecision[]; busy: BusyKind; receipt: Receipt };
 
-const EASE = [0.22, 1, 0.36, 1] as const;
 
 /**
  * Back from a reason field: focus returns to the Deny that opened it — never to
@@ -234,7 +234,7 @@ function ApprovalTakeoverCard({
       tabIndex={-1}
       initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.24, ease: EASE }}
+      transition={{ duration: 0.24, ease: APPROVAL_EASE }}
       aria-labelledby={receipt ? undefined : titleId}
       aria-label={receipt ? "Approval" : undefined}
       data-busy={busy !== null}

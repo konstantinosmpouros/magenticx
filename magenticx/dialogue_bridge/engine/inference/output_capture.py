@@ -22,6 +22,15 @@ presentation) and marks what the agent has now seen, so the next turn's note
 only carries the user's own edits. It is made whenever the conversation has a
 document at all, not only when this run presented one.
 
+An **image link** can be presented too (a search tool's image, Tavily's
+``images``): its "path" is the https URL. It is not a file in the agents
+service, so :func:`_store_linked_images` fetches it through the egress proxy
+(``engine.conversations.remote_images.get_remote_image``: public destinations
+only, a real raster image, size-capped) and stores it the same way —
+``origin="generated"``, ``presented=True`` — with ``source_url`` set and the
+file name the card looks for (:func:`image_link_filename`, the agents
+normalizer's rule).
+
 Fail-open throughout: the answer is already persisted, so an unreachable
 agents service, a file gone or bad base64 is logged and skipped — never a
 failed run.
@@ -31,6 +40,7 @@ from __future__ import annotations
 import base64
 import hashlib
 from typing import Any
+from urllib.parse import unquote, urlsplit
 
 import httpx
 from sqlalchemy import or_, select
@@ -42,6 +52,7 @@ from core.security.internal_trust import internal_service_headers
 from core.security.tls import get_httpx_client_cert, get_httpx_verify
 from core.settings import settings
 from engine.conversations.file_branches import FileBranch, run_file_branch
+from engine.conversations.remote_images import get_remote_image
 from engine.agents.service_urls import (
     build_conversation_documents_url,
     build_conversation_files_url,
@@ -61,6 +72,48 @@ def _source_path(path: Any) -> str | None:
     if isinstance(path, str) and path.startswith(OUTPUT_PREFIX) and len(path) <= SOURCE_PATH_MAX_CHARS:
         return path
     return None
+
+
+def is_image_link(path: Any) -> bool:
+    """A presented "path" that is an image's https link, not a file."""
+    return isinstance(path, str) and path.startswith("https://") and len(path) <= 2048
+
+
+def image_link_filename(url: str) -> str:
+    """The card's file name for a presented image link — the agents normalizer's
+    rule (``harness.conversation_files.paths.image_link_filename``): the last
+    segment of the link's path, decoded, without its query; ``image`` when none."""
+    name = unquote(urlsplit(url).path.rstrip("/").rsplit("/", 1)[-1]).strip()
+    return name[:200] if name else "image"
+
+
+async def _store_linked_images(db: AsyncSession, run: MessageTable, metas: list[dict[str, Any]]) -> tuple[int, int]:
+    """Fetch each presented image link and add it as a generated attachment.
+    Returns (stored, skipped); a link with no usable image is skipped."""
+    stored = skipped = 0
+    for meta in metas[: settings.remote_images.per_message_max]:
+        url = meta["path"]
+        image = await get_remote_image(url)
+        if image is None:
+            skipped += 1
+            continue
+        db.add(
+            AttachmentTable(
+                message_id=run.id,
+                file_name=image_link_filename(url),
+                mime_type=image.content_type,
+                size_bytes=len(image.data),
+                origin="generated",
+                title=meta.get("title") or None,
+                summary=meta.get("summary") or None,
+                presented=True,
+                source_url=url,
+                content_sha256=hashlib.sha256(image.data).hexdigest(),
+                blob=BlobTable(data=image.data),
+            )
+        )
+        stored += 1
+    return stored, skipped + max(0, len(metas) - settings.remote_images.per_message_max)
 
 
 def canvas_document_paths(presented: list[dict[str, Any]]) -> list[str]:
@@ -147,12 +200,13 @@ async def capture_presented_files(
     Fetched in batches of ``OUTPUT_CAPTURE_BATCH_FILES`` (the agents service
     returns at most that many per request).
     """
-    meta_by_path = {a["path"]: a for a in presented if a.get("path")}
-    if conversation is None or not meta_by_path:
+    links = [a for a in presented if is_image_link(a.get("path"))]
+    meta_by_path = {a["path"]: a for a in presented if a.get("path") and not is_image_link(a.get("path"))}
+    if conversation is None or not (meta_by_path or links):
         return
+    stored, skipped = await _store_linked_images(db, run, links) if links else (0, 0)
     url = build_conversation_files_url(str(conversation.user_id), str(run.conversation_id))
     paths, size = list(meta_by_path), settings.output_capture.batch_files
-    stored = skipped = 0
     for start in range(0, len(paths), size):
         batch = {path: meta_by_path[path] for path in paths[start:start + size]}
         done, missed = await _store_fetched(db, run, url, batch)

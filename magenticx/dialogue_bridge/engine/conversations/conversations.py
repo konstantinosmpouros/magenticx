@@ -454,6 +454,9 @@ async def clone_branch_to_conversation(
                 # The fork has the same documents (the agents service copies their
                 # versions), so its cards open the same canvas paths.
                 source_path=source_attachment.source_path,
+                # A saved remote image keeps its URL, so the fork's chat finds
+                # it where the answer's Markdown names it (no new fetch).
+                source_url=source_attachment.source_url,
                 # The fork's history names its uploads by these, so they move
                 # with the file (the agent reads them in the fork too).
                 workspace_name=source_attachment.workspace_name,
@@ -533,7 +536,10 @@ def is_shareable(attachment: AttachmentTable) -> bool:
     """Whether a file may leave the owner's account (share links, PDF export).
 
     Uploads and the files the agent presented, yes. A file the agent only wrote
-    — stored so the owner never loses it — is the owner's alone.
+    — stored so the owner never loses it — is the owner's alone. A saved remote
+    image (``remote_image``) is part of the answer as shown, so a share carries
+    it too: the viewer sees the picture without anyone fetching it again (the
+    PDF export leaves it out — see ``share_pdf.conversation_turns``).
     """
     return attachment.origin != "generated" or bool(attachment.presented)
 
@@ -548,6 +554,10 @@ def _attachment_to_share_snapshot(attachment: AttachmentTable) -> dict:
         "origin": attachment.origin,
         "title": attachment.title,
         "summary": attachment.summary,
+        # A saved remote image's URL: how the shared chat places it in the
+        # answer's Markdown (and how an import keeps it a remote image). Keyed
+        # like AttachmentOut's field, which the public share view validates.
+        "source_url": attachment.source_url,
         "size": attachment.size_bytes,
         "timestamp": attachment.created_at.isoformat() if attachment.created_at else None,
         "data": b64_encode(blob_data) if blob_data else None,

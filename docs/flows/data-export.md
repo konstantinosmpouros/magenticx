@@ -116,7 +116,7 @@ conversations/conversations.ndjson
 conversations/messages.ndjson        one message per line, with conversation_id (and any manual compaction)
 conversations/message_usage.ndjson   where each answer's tokens went: main agent and each sub-agent, by model
 conversations/sources.ndjson         citation sources (plan 42): one web page per line, with conversation_id
-conversations/attachments.ndjson     archive_path = where its file is (null in text-only)
+conversations/attachments.ndjson     archive_path = where its file is (null in text-only); source_url = where an answer's saved remote image came from
 conversations/reports.ndjson
 conversations/shares.ndjson          which conversations were shared — never the link token
 scheduled_tasks.ndjson
@@ -139,7 +139,7 @@ manifest.json                        counts, sizes, missing parts — written la
 - **Open during an account's deletion grace period.** The three export routes use `validate_userId_even_if_pending`, so a user whose account awaits deletion can still download their data — the pending screen offers it ([account-deletion](account-deletion.md)).
 
 - **Allowlists, not `SELECT *`.** Every exported column is named in `engine/account/data_export.py`. A column added to any of these tables later is not exported until someone adds it there — so a future secret can never ship by accident.
-- **The agent's working files are not exported as such.** Since plan 36 they live in `agent_runtime.conversation_files`; the export carries the attachments — uploads and the files the agent *presented* (snapshotted on the answer), plus generated files captured before plan 36 — i.e. what the user was shown. Offloaded tool results, summarised history and unpresented scratch files are agent internals, like checkpoints.
+- **The agent's working files are not exported as such.** Since plan 36 they live in `agent_runtime.conversation_files`; the export carries the attachments — uploads and the files the agent *presented* (snapshotted on the answer), plus generated files captured before plan 36, and the pictures from other sites an answer showed and the chat saved on it (`origin = "remote_image"`, with `source_url`) — i.e. what the user was shown. Offloaded tool results, summarised history and unpresented scratch files are agent internals, like checkpoints.
 - **Workflow runs are exported run by run** (plan 38): the bridge's own `workflow_runs` rows by keyset on `id`, then each run's `workflow_run_events` by `seq`. An event stored truncated is exported as its truncation marker. The run's `thread_id` is the engine's internal handle, not user data, and is left out.
 - **Stored secrets are listed by the secrets store itself** (plan 46). `account/secrets.ndjson` comes from `engine/account/user_secrets.py` `export_rows` (keyset pages by id, one short session per page from the exporter's own session factory), so the exporter never names the `user_secrets` table and the ciphertext columns are not even selected. `account/mcp_servers.ndjson` replaces the row's tool snapshot with the list of its tool names and leaves out the OAuth settings. See [secrets](../architecture/secrets.md) and [mcp-servers](mcp-servers.md).
 - **Never exported:** the value of any stored secret (or its wrapped data key and ciphertext), session or refresh tokens, CSRF secrets, share-link tokens and snapshots, raw agent event logs (`messages.raw_events`), message embeddings, agent memories (the user's choice), and the shared copies of remote skills (exported as references with source, commit and licence).

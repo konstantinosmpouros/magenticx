@@ -14,6 +14,7 @@ from router.account.account import router as account_router
 from router.agents.commands import router as commands_router
 from router.account.export import router as export_router
 from router.conversations.favicons import router as favicons_router
+from router.conversations.remote_images import router as remote_images_router
 from router.conversations.messages import router as messages_router
 from router.conversations.attachments import router as attachments_router
 from router.conversations.sharing import router as shared_conv_router
@@ -46,6 +47,7 @@ __all__ = [
     "commands_router",
     "export_router",
     "favicons_router",
+    "remote_images_router",
     "inference_router",
     "internal_conversations_router",
     "internal_credentials_router",

@@ -78,7 +78,7 @@ All events are SSE frames with a `data:` prefix containing a JSON object. Every 
 | `TEXT_MESSAGE_END` | `message_id` | Text response complete |
 | `TOOL_CALL_START` | `tool_call_id`, `tool_call_name` | Agent is about to invoke a tool |
 | `TOOL_CALL_ARGS` | `tool_call_id`, `delta: str (JSON)` | Arguments for the tool call |
-| `TOOL_CALL_RESULT` | `tool_call_id`, `message_id`, `content`, `error?: bool` | Tool returned a result; `error: true` when the tool raised (see tool-error handling below) |
+| `TOOL_CALL_RESULT` | `tool_call_id`, `message_id`, `content`, `error?: bool`, `images?: [...]` | Tool returned a result; `error: true` when the tool raised (see tool-error handling below); `images`: thumbnails of the images an MCP tool returned beside its text (see Image results) |
 | `TOOL_CALL_END` | `tool_call_id` | Tool call complete |
 | `RUN_ERROR` | `message: str` | Fatal error — stream will not continue |
 | `STEP_STARTED` / `STEP_FINISHED` | `step_name` | **Workflow runs only**: bracket one node execution (`step_name` = node id). See [Workflow Runs](#workflow-runs) |
@@ -448,6 +448,86 @@ Bounded by `AGUI_IMAGE_PREVIEW_MAX_EDGE` (512 px) and
 Pillow missing — the block is marked `omitted` and the UI says so rather than
 rendering a broken image. A representative screenshot shrinks from ~146,000
 payload chars to ~10,000.
+
+**An MCP tool's images are multimodal, end to end.** The adapter keeps a
+result's non-text blocks in the `ToolMessage` artifact, which the model never
+reads. `utils.mcp_sessions._readable_result` turns every image (an image block,
+or a resource holding an `image/*` blob) into an **image content block** in the
+message content — the shape `view_image` returns — through
+`utils.mcp_images.model_image_blocks` (≤ 2048 px on the long side, converted
+when a model cannot read the format, refused past `VIEW_IMAGE_MAX_BYTES`, an
+unreadable one named in the text). The artifact keeps only each image's card
+thumbnail, never a second full copy.
+
+- **Every image is saved**, and the model is shown at most
+  `TOOL_RESULT_INLINE_IMAGES` (4) of one result: `ToolImagesMiddleware` writes
+  each under `/large_tool_results/images/<call>/image-<n>.<ext>` (the same
+  read-only mount as offloaded large tool results, `agent_runtime` rows) and
+  names every path in a note, marking the ones shown
+  (`response_metadata["mx_tool_images_note"]`); the agent opens any of them,
+  then or later, with `view_image`, which reads that folder. `view_image` and
+  `read_file` results are left alone (their image is already a file). To give
+  the user one of them, the agent calls `present_artifact` with its path: the
+  tool copies it to `/conversation/output/images/` and the `PRESENT_ARTIFACT`
+  card names the copy (`paths.presented_copy`), which the bridge fetches at
+  finalize like any deliverable. An image a search tool only linked to can be
+  presented by its https URL: the card's `path` is the link and its `filename`
+  the link's last path segment (`image_link_filename`); at finalize the bridge
+  fetches it through the egress proxy (`get_remote_image`) and stores it as the
+  presented deliverable with `source_url` set (`output_capture._store_linked_images`).
+- **Images in an answer's Markdown.** The page loads only its own images
+  (`img-src 'self' data: blob:`), so a remote `![alt](https://…)` an agent
+  writes is rendered by `shared/ui/markdown-image.tsx` (`MarkdownImage`, used
+  by both `Response` and `MarkdownRenderer`) through the bridge:
+  `GET /v1/remote-images/{user_id}?url=…` (`engine/conversations/remote_images.py`)
+  fetches it through the `mcp_gateway` egress proxy (it refuses every
+  non-public destination; https on 443 only, no credentials, at most 3
+  redirects each checked the same way), passes only a real PNG / JPEG / GIF /
+  WebP (declared type and bytes; never SVG) up to `REMOTE_IMAGE_MAX_BYTES`,
+  caches it in Redis, and serves it with `nosniff` and a sandboxing CSP. The
+  chat shows the picture (a click opens it large) with a link to its site; when
+  the bridge has none, or there is no signed-in user, it is a link chip — never
+  a broken picture with Streamdown's download button.
+  **Saved on the answer.** The first time the chat shows such an image on a
+  finished answer, it asks the bridge once to keep it:
+  `POST /v1/remote-images/{user_id}/messages/{conversation_id}/{message_id}`
+  `{"url": …}` (CSRF) fetches it the same way and stores it on that answer as
+  an attachment with `origin = "remote_image"` and the URL in `source_url`
+  (migration `0061`), returning the `AttachmentOut`; asked again, it returns the
+  saved row without fetching. Only the caller's own assistant answer, and only a
+  URL its stored text contains (else `404` / `422`), at most
+  `REMOTE_IMAGE_PER_MESSAGE_MAX` per answer; a failed fetch stores nothing
+  (`404 "No image."`). On a reload the chat finds the saved copy among the
+  message's `attachments` by `source_url` and shows it from the conversation,
+  with no new request — share links, forks and continued shares carry it too.
+  Full contract: [attachments § Images an answer shows](../flows/attachments.md#images-an-answer-shows-origin--remote_image).
+  The model still has not seen such an image, saved or not (the prompt says
+  so: describe it from where it came from): a saved copy is never sent to the
+  agents service; downloading linked images for the model is a separate, not
+  yet built step.
+  **In the chat** (no button, no prompt): `MarkdownImage` reads the answer it
+  sits in from `MessageImagesContext`, which wraps only an answer's own text
+  blocks. A saved copy (matched by `URL.href` of `sourceUrl`) is shown from its
+  blob through the attachment download route; otherwise, on a stored, finished
+  answer, a skeleton frame holds the image's place while the chat asks the
+  bridge to save it — once per URL and answer for the session, however often
+  it renders — then shows the saved copy, or the link chip on `404` / `422` /
+  `429`. While the answer is still streaming the image is displayed through
+  `GET /remote-images` and saved once the answer is stored. The saved row is
+  put into the message on screen and is never listed as one of its files.
+  Where the pieces live: [frontend-architecture § Images in an answer's Markdown](frontend-architecture.md#images-in-an-answers-markdown).
+- **OpenAI Chat Completions** (and OpenAI-compatible servers) carry text only
+  in a tool message, so for a `ChatOpenAI` call that will not use the Responses
+  API the middleware moves the tool images into one user message right after
+  that turn's tool results, for the request only (`move_tool_images`). Measured
+  on real calls: gpt-5-mini (Responses) and gpt-4.1-mini (Chat Completions,
+  moved) both read four charts' colours and bar counts right; unmoved,
+  gpt-4.1-mini guessed.
+- **The stream** gets the text alone (without the model's note) as `content`,
+  and every image's thumbnail as the extra `images` field
+  (`AGUI_IMAGE_PREVIEW_MAX_COUNT`, 24 at most, each ≤
+  `AGUI_IMAGE_PREVIEW_MAX_BYTES`); the UI shows them as tiles
+  (`ResultImageTiles.tsx`) that open `ImageLightbox`.
 
 Sharp edges:
 

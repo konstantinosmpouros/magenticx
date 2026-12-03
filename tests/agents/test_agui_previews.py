@@ -173,3 +173,28 @@ def test_the_emitter_leaves_the_tool_output_object_alone(agents_service):
     # The string handed in is what the model already received; shrinking it in
     # place would remove the image from the agent's own context.
     assert output == before
+
+
+# ----------------------------------------------------------------------
+# An MCP tool's images (the ToolMessage artifact), as the card's chips
+# ----------------------------------------------------------------------
+def test_an_mcp_result_s_images_become_thumbnails(previews):
+    raw = base64.b64encode(_flat_png("RGB")).decode()
+    artifact = [
+        {"type": "image", "data": raw, "mimeType": "image/png"},
+        {"type": "resource", "resource": {"uri": "file:///shot.png", "mimeType": "image/png", "blob": raw}},
+        {"type": "resource", "resource": {"uri": "file:///a.zip", "mimeType": "application/zip", "blob": "AAAA"}},
+        {"type": "audio", "data": "AAAA", "mimeType": "audio/wav"},
+    ]
+    out = previews.image_previews(artifact)
+    assert len(out) == 2
+    for image in out:
+        assert image["type"] == "image" and image["omitted"] is False
+        assert "base64" not in image and len(image["preview_base64"]) < len(raw)
+
+
+def test_mcp_images_are_capped_and_never_raise(previews):
+    broken = {"type": "image", "data": "not base64!", "mimeType": "image/png"}
+    assert previews.image_previews([broken]) == [{"type": "image", "mime_type": "image/png", "omitted": True}]
+    assert len(previews.image_previews([broken] * 80)) == previews.settings.agui.image_preview_max_count
+    assert previews.image_previews(None) == [] and previews.image_previews("text") == []

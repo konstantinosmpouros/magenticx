@@ -22,8 +22,20 @@ by name and synthesizes the ``PRESENT_ARTIFACT`` custom event (top-level agent
 only). The bridge reads the referenced bytes back at finalize and stores them
 as a snapshot attachment on the answer.
 
+**An image link can be presented too** — a search tool's image (Tavily's
+``images``): given an https URL, the tool accepts it without touching files and
+the bridge fetches the image through its egress proxy at finalize, keeping it
+on the answer as the deliverable (``engine.inference.output_capture``).
+
+**A tool's image can be presented too.** The images a tool returns are saved
+under ``/large_tool_results/images/`` (``ToolImagesMiddleware``), a folder the
+agent can read but never write. Given such a path, the tool copies the image to
+``/conversation/output/images/`` (``paths.presented_copy``, the same rule the
+normalizer names the card by) and presents the copy, so the user gets the
+picture as a card and an attachment like any other deliverable.
+
 Bound **per run** to the run's conversation files, so it can only ever reach
-this conversation's output folder.
+this conversation's output folder (and read its saved tool images).
 """
 from __future__ import annotations
 
@@ -34,7 +46,14 @@ from pydantic import BaseModel, Field
 
 from core.logging import get_logger
 from harness.conversation_files import ConversationFiles
-from harness.conversation_files.paths import OUTPUT_PREFIX, InvalidPath, normalise
+from harness.conversation_files.paths import (
+    OUTPUT_PREFIX,
+    TOOL_IMAGES_PREFIX,
+    InvalidPath,
+    is_image_link,
+    normalise,
+    presented_copy,
+)
 
 logger = get_logger(__name__)
 
@@ -45,8 +64,10 @@ _MAX_SUMMARY = 300
 class _PresentArtifactArgs(BaseModel):
     path: str = Field(
         description="Virtual path of the finished file to present, under "
-        "'/conversation/output/' (e.g. '/conversation/output/q3_report.docx'). "
-        "The file must already be written there with write_file."
+        "'/conversation/output/' (e.g. '/conversation/output/q3_report.docx'), "
+        "written there first; or an image a tool returned, under "
+        "'/large_tool_results/images/' (the path its result named); or the "
+        "https link of an image a search tool listed."
     )
     title: str = Field(
         description="Short, human-friendly title for the deliverable shown to "
@@ -66,6 +87,21 @@ def build_present_artifact_tool(*, files: ConversationFiles) -> StructuredTool:
         if not title:
             return "Could not present: 'title' is required."
 
+        # An image a search tool only linked to (Tavily's ``images``): the
+        # bridge fetches it through its egress proxy when the reply ends and
+        # keeps it on the answer as this deliverable. The agent does not see it.
+        link = (path or "").strip()
+        if link.startswith(("https://", "http://")):
+            if not is_image_link(link):
+                return "Could not present: an image link must be an https URL of at most 2048 characters."
+            logger.info("artifact_presented", "Agent presented an image by its link",
+                        agent_slug=files.agent_slug, conversation_id=files.conversation_id)
+            return (
+                f"'{title}' is now an image card in the conversation: the platform fetches the "
+                "image from that link and keeps it with your answer. You have not seen it, so "
+                "describe it only from where it came from. Carry on in the same reply."
+            )
+
         # Guard the path against the output folder. A path outside output/ (or
         # with an illegal segment) is a hard error the model should fix, not a
         # silent no-op.
@@ -73,8 +109,22 @@ def build_present_artifact_tool(*, files: ConversationFiles) -> StructuredTool:
             resolved = normalise((path or "").strip())
         except InvalidPath as exc:
             return f"Could not present: {exc}"
-        if not resolved.startswith(OUTPUT_PREFIX):
-            return f"Could not present: artifact path must be under {OUTPUT_PREFIX}: {path!r}"
+        if resolved.startswith(TOOL_IMAGES_PREFIX):
+            # A tool's image: copy it where every presented file lives.
+            data = await files.read_bytes(resolved)
+            if data is None:
+                return f"Could not present: no image at {path!r}. Use the path the tool result named."
+            resolved = presented_copy(resolved)
+            outcome = await files.create(resolved, data)
+            if outcome == "exists":
+                outcome = await files.replace(resolved, data)
+            if outcome != "ok":
+                return f"Could not present the image: it could not be copied to {resolved!r}."
+        elif not resolved.startswith(OUTPUT_PREFIX):
+            return (
+                f"Could not present: artifact path must be under {OUTPUT_PREFIX} "
+                f"(or be a tool image under {TOOL_IMAGES_PREFIX}): {path!r}"
+            )
 
         if not await files.exists(resolved):
             return (
@@ -113,7 +163,11 @@ def build_present_artifact_tool(*, files: ConversationFiles) -> StructuredTool:
             "but present a given file once, and only when it is finished: "
             "never scratch notes, intermediate drafts, or helper files. "
             "Provide the file 'path', a short 'title', and an optional "
-            "one-line 'summary' shown under the title on the card."
+            "one-line 'summary' shown under the title on the card. An image "
+            "a tool returned (a path under '/large_tool_results/images/', "
+            "named in that tool's result) can be presented as it is, and so "
+            "can an image a search tool only linked to: pass its exact https "
+            "URL as the 'path'. No write_file needed for either."
         ),
         args_schema=_PresentArtifactArgs,
     )

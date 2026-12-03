@@ -177,6 +177,7 @@ from schema.inference.tasks import (
     queued_message_from_item,
     queued_messages_from_column,
 )
+from schema.conversations.remote_images import REMOTE_IMAGE_URL_MAX, RemoteImageSaveIn
 from schema.conversations.search import (
     WorkspaceSearchResult,
 )
@@ -360,6 +361,8 @@ __all__ = [
     "BuiltinToolInfo",
     "AttachmentIn",
     "AttachmentOut",
+    "REMOTE_IMAGE_URL_MAX",
+    "RemoteImageSaveIn",
     "AuthResponse",
     "BlobOut",
     "CompactConversationIn",

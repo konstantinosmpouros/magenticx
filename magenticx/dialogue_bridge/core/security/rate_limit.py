@@ -389,6 +389,15 @@ favicon_rate_limit = rate_limit(
     emit_headers=True,
 )
 
+# Remote images in answers — per user, after auth. Fewer than icons: each miss
+# is a real fetch through the egress proxy.
+remote_image_rate_limit = rate_limit(
+    (settings.rate_limit.remote_image_max_attempts, settings.rate_limit.remote_image_window_seconds),
+    scope="remote_image",
+    identifier=user_path_identity,
+    emit_headers=True,
+)
+
 refresh_rate_limit = rate_limit(
     (settings.rate_limit.refresh_max_attempts, settings.rate_limit.refresh_window_seconds),
     scope="auth-refresh",

@@ -584,6 +584,10 @@ class FilesystemSettings(BaseSettings):
     # preview this is the *model's* copy, so the cap guards context cost and a
     # decode of something pathological — not display size.
     view_image_max_bytes: int = Field(10485760, validation_alias="VIEW_IMAGE_MAX_BYTES")
+    # Images of one tool result the model is shown at once (ToolImagesMiddleware).
+    # The rest are saved under /large_tool_results/images/ and named in the
+    # result, for the agent to open with view_image when it wants them.
+    tool_result_inline_images: int = Field(4, ge=0, le=20, validation_alias="TOOL_RESULT_INLINE_IMAGES")
 
     # Caps on reading agent-presented deliverables back to the bridge (the
     # present_artifact → generated-attachment snapshot). One run rarely
@@ -767,6 +771,9 @@ class AguiSettings(BaseSettings):
     # Hard ceiling on the encoded thumbnail. Over it the image is reported as
     # omitted rather than shipped, so one pathological file cannot bloat a run.
     image_preview_max_bytes: int = Field(49152, validation_alias="AGUI_IMAGE_PREVIEW_MAX_BYTES")
+    # Thumbnails one tool result's event carries (an MCP tool's images, every one
+    # the model saw or that was saved for it). Bounds the event: 48 KB each at most.
+    image_preview_max_count: int = Field(24, ge=1, le=64, validation_alias="AGUI_IMAGE_PREVIEW_MAX_COUNT")
 
 
 class BridgeSettings(BaseSettings):

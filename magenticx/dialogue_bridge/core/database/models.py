@@ -641,10 +641,15 @@ class AttachmentTable(Base):
     size_bytes = Column(Integer, nullable=True)
 
     # Provenance: "upload" for user-attached files, "generated" for a deliverable
-    # the agent designated via present_artifact. The frontend renders the two
+    # the agent designated via present_artifact, "remote_image" for a picture
+    # from another site that the answer's Markdown shows (``![…](https://…)``),
+    # saved on that answer the first time the chat displayed it (migration
+    # 0061, engine/conversations/remote_images.py). The frontend renders them
     # differently (generated files carry the agent-supplied title/summary and
-    # left-align on the assistant message). Defaults to "upload" so every
-    # pre-existing row is unambiguous.
+    # left-align on the assistant message; a remote image is drawn where the
+    # Markdown names it, never as a file card). Defaults to "upload" so every
+    # pre-existing row is unambiguous. A remote image is never the user's
+    # upload and never reaches the agents service.
     origin = Column(String, nullable=False, server_default="upload")
     # Agent-supplied display metadata — populated for generated artifacts only.
     title = Column(String, nullable=True)
@@ -666,12 +671,31 @@ class AttachmentTable(Base):
     # plan 44): the key of its canvas document's versions in the agents
     # service. NULL for uploads and for rows captured before the column.
     source_path = Column(String(1024), nullable=True)
+    # The URL a "remote_image" row was fetched from (migration 0061), exactly
+    # as the answer's Markdown wrote it: how the chat finds the saved copy of
+    # an image on a reload. NULL for every other origin.
+    source_url = Column(String(2048), nullable=True)
 
     # Blob file
     blob_id = Column(String, ForeignKey("blobs.id", ondelete="CASCADE"), nullable=True, index=True)
 
     created_at = Column(DateTime, server_default=func.now(), nullable=False)
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now(), nullable=False)
+
+    __table_args__ = (
+        # One saved copy per (answer, image URL): the save route's lookup, and
+        # what makes two tabs saving the same image at once end with one row
+        # (the loser's insert fails here and it returns the winner's). Partial,
+        # so the other origins (whose source_url is NULL) carry no entry.
+        Index(
+            "uq_attachments_remote_image_url",
+            "message_id",
+            "source_url",
+            unique=True,
+            postgresql_where=text("origin = 'remote_image'"),
+            sqlite_where=text("origin = 'remote_image'"),
+        ),
+    )
 
     message = relationship("MessageTable", back_populates="attachments")
     blob = relationship("BlobTable", back_populates="attachment", cascade="all, delete-orphan", uselist=False, single_parent=True)

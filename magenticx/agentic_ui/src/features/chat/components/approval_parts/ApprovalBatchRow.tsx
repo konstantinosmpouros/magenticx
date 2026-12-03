@@ -7,6 +7,7 @@ import {
   type ApprovalAction,
 } from "@/features/chat/lib/approvalActions";
 import { cn } from "@/shared/lib/utils";
+import { APPROVAL_EASE } from "@/features/chat/lib/approvalMotion";
 
 import { ApprovalMeta, ApprovalSentence, ApprovalToolTile } from "./ApprovalActionParts";
 import { ApprovalDetailPanel } from "./ApprovalDetailPanel";
@@ -35,7 +36,6 @@ type ApprovalBatchRowProps = {
   index: number;
 };
 
-const EASE = [0.22, 1, 0.36, 1] as const;
 
 /**
  * One action of several the agent asked for in one turn: its row (tile, the
@@ -62,9 +62,27 @@ export function ApprovalBatchRow({
   const reduceMotion = useReducedMotion();
   const openable = hasApprovalPanel(action);
   const label = approvalSentence(action);
-  // Panels fade in place; nothing animates height (CLAUDE.md, motion rules).
-  const enter = reduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 };
-  const shown = { opacity: 1, y: 0 };
+  // A panel opens and closes as an accordion: its height grows from 0 (and
+  // back) while it fades, so the rows below and the card's edge follow in one
+  // motion. This animates height, which CLAUDE.md's motion rules otherwise
+  // forbid: the user asked twice for a smooth open/close, and the transform-
+  // only layout animation (tried, measured) still jumped when a closing panel
+  // was removed. It is one small panel for 0.3 s; reduced motion swaps at once.
+  const fold = reduceMotion
+    ? {
+        initial: false as const,
+        animate: { opacity: 1 },
+        exit: { opacity: 0, transition: { duration: 0 } },
+      }
+    : {
+        initial: { height: 0, opacity: 0 },
+        animate: { height: "auto", opacity: 1 },
+        exit: { height: 0, opacity: 0 },
+        transition: {
+          height: { duration: 0.32, ease: APPROVAL_EASE },
+          opacity: { duration: 0.24, ease: APPROVAL_EASE },
+        },
+      };
 
   return (
     <li
@@ -78,7 +96,11 @@ export function ApprovalBatchRow({
         aria-hidden
         className={cn(
           "absolute inset-y-0 left-0 w-[3px] transition-colors",
-          decision === "approve" ? "bg-success" : decision === "reject" ? "bg-destructive" : "bg-transparent",
+          decision === "approve"
+            ? "bg-success"
+            : decision === "reject"
+              ? "bg-destructive"
+              : "bg-transparent",
         )}
       />
       <div className="flex min-w-0 items-center gap-2.5 py-2.5 pl-4 pr-3">
@@ -103,7 +125,10 @@ export function ApprovalBatchRow({
           {openable ? (
             <ChevronDown
               aria-hidden
-              className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", expanded && "rotate-180")}
+              className={cn(
+                "h-4 w-4 shrink-0 text-muted-foreground transition-transform",
+                expanded && "rotate-180",
+              )}
             />
           ) : null}
         </button>
@@ -149,29 +174,19 @@ export function ApprovalBatchRow({
       </div>
       <AnimatePresence initial={false}>
         {rejecting ? (
-          <motion.div
-            key="reason"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0, transition: { duration: 0.1 } }}
-            className="px-4 pb-3"
-          >
-            <ApprovalReasonField
-              value={reason}
-              onChange={onReasonChange}
-              onCancel={onReasonCancel}
-              onSend={onReasonDone}
-              sendLabel="Done"
-            />
+          <motion.div key="reason" {...fold} className="overflow-hidden">
+            <div className="px-4 pb-3">
+              <ApprovalReasonField
+                value={reason}
+                onChange={onReasonChange}
+                onCancel={onReasonCancel}
+                onSend={onReasonDone}
+                sendLabel="Done"
+              />
+            </div>
           </motion.div>
         ) : expanded && openable ? (
-          <motion.div
-            key="detail"
-            initial={enter}
-            animate={shown}
-            exit={{ opacity: 0, transition: { duration: 0.12 } }}
-            transition={{ duration: 0.22, ease: EASE }}
-          >
+          <motion.div key="detail" {...fold} className="overflow-hidden">
             <ApprovalDetailPanel action={action} />
           </motion.div>
         ) : null}

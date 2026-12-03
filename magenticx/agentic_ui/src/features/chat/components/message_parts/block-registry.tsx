@@ -34,6 +34,9 @@ export type BlockRenderContext = {
   runId: string;
   subagentIndex: number;
   isLiveActive: boolean;
+  // The whole answer is live on this screen (not just this block): its text
+  // is not stored yet, so its remote images are only displayed, not saved.
+  isStreaming: boolean;
   // A sub-agent block's status as its card shows it (`subagentRunStatus`):
   // computed from the whole run (live or not, pending approvals), not the block.
   subagentStatus?: SubagentRunStatus | null;
@@ -69,7 +72,12 @@ export const BLOCK_REGISTRY: Record<
   (block: TimelineBlock, ctx: BlockRenderContext) => ReactNode
 > = {
   content: (block, ctx) => (
-    <ContentBlockView block={block as ContentBlock} streaming={ctx.isLiveActive} />
+    <ContentBlockView
+      block={block as ContentBlock}
+      streaming={ctx.isLiveActive}
+      message={ctx.message}
+      answerStreaming={ctx.isStreaming}
+    />
   ),
   chart: (block) => <LazyChartCard block={block as ChartBlock} />,
   compaction: (block, ctx) => {

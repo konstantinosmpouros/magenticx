@@ -56,6 +56,14 @@
     --file-text: 188 70% 58%;
     --file-code: 252 88% 76%;
 
+    /* Fixed in every theme (see light.css): a terminal stays black, a logo
+       plate stays white. Midnight repeats them because each theme defines the
+       full token set (tests/agentic_ui/themes.test.ts). */
+    --terminal: 240 10% 4%;
+    --terminal-foreground: 240 5% 96%;
+    --terminal-prompt: 158 64% 52%;
+    --logo-plate: 0 0% 100%;
+
     /* The roles the light themes set (light.css), for anything reading them
        directly. */
     --theme-primary: 262 94% 70%;

@@ -4,18 +4,35 @@ import { Response } from "@/shared/ui/ai-elements/response";
 import { Textarea } from "@/shared/ui/textarea";
 import type { ContentBlock, MessageOut } from "@/shared/lib/types";
 import { normalizeBulletMarkdown } from "@/shared/lib/utils";
+import { MessageImagesProvider } from "./MessageImagesProvider";
 
 // ContentBlockView — a timeline content block rendered as markdown. `streaming`
 // while it is the live run's last block, i.e. text may still be arriving in it.
 // Always an agent's text, so its `[src:…]` markers render as citation pills.
+// `message` is the answer the block belongs to (absent where a timeline is
+// drawn without one: a sub-agent's or a task's transcript): its remote images
+// are saved on it (MessageImagesProvider). `answerStreaming` is that answer
+// being live, not just this block.
 export const ContentBlockView = memo(
-  ({ block, streaming = false }: { block: ContentBlock; streaming?: boolean }) => {
+  ({
+    block,
+    streaming = false,
+    message,
+    answerStreaming = false,
+  }: {
+    block: ContentBlock;
+    streaming?: boolean;
+    message?: MessageOut;
+    answerStreaming?: boolean;
+  }) => {
     const normalized = normalizeBulletMarkdown(block.text);
     if (!normalized.trim()) return null;
     return (
-      <Response streaming={streaming} citations>
-        {normalized}
-      </Response>
+      <MessageImagesProvider message={message} streaming={answerStreaming}>
+        <Response streaming={streaming} citations>
+          {normalized}
+        </Response>
+      </MessageImagesProvider>
     );
   },
 );

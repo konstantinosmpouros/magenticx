@@ -128,4 +128,56 @@ def shrink_image_blocks(content: str) -> str:
     return json.dumps(out, ensure_ascii=False)
 
 
-__all__ = ["shrink_image_blocks"]
+def image_source(block: Any) -> tuple[str, str] | None:
+    """``(base64, mime)`` of an image in an MCP result block (plain JSON), or None.
+
+    Two shapes carry one: an image block (``{"type": "image", "data",
+    "mimeType"}``) and a resource holding a binary image (``{"type":
+    "resource", "resource": {"blob", "mimeType"}}``).
+    """
+    if not isinstance(block, dict):
+        return None
+    if block.get("type") == "image" and isinstance(block.get("data"), str):
+        return block["data"], str(block.get("mimeType") or "image/png")
+    resource = block.get("resource")
+    if block.get("type") == "resource" and isinstance(resource, dict):
+        mime = str(resource.get("mimeType") or "")
+        if mime.startswith("image/") and isinstance(resource.get("blob"), str):
+            return resource["blob"], mime
+    return None
+
+
+def image_previews(artifact: Any) -> list[dict[str, Any]]:
+    """Thumbnails of the images an MCP tool returned, for the tool card.
+
+    The adapter keeps a result's non-text blocks in the ``ToolMessage``
+    artifact, which never reaches the stream; the card shows them as tiles
+    from these previews (``image``, ``mime_type``, ``preview_base64``,
+    ``bytes``, ``omitted``, the same shape ``view_image`` results take). Never
+    raises: an image that cannot be shrunk is sent as ``omitted``.
+    """
+    if not isinstance(artifact, list):
+        return []
+    previews: list[dict[str, Any]] = []
+    for block in artifact:
+        if _is_preview(block):
+            previews.append(block)  # already a thumbnail (utils.mcp_sessions keeps these)
+        elif (source := image_source(block)) is None:
+            continue
+        else:
+            data, mime = source
+            previews.append(_shrink_block({"type": "image", "base64": data, "mime_type": mime}))
+        if len(previews) >= settings.agui.image_preview_max_count:
+            break
+    return previews
+
+
+def _is_preview(block: Any) -> bool:
+    """A block that is already a card thumbnail (this module's output shape)."""
+    return (
+        isinstance(block, dict) and block.get("type") == "image" and "data" not in block
+        and ("preview_base64" in block or block.get("omitted") is True)
+    )
+
+
+__all__ = ["image_previews", "image_source", "shrink_image_blocks"]

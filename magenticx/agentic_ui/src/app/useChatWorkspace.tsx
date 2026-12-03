@@ -20,6 +20,7 @@ import {
   selectConversationStats,
 } from "@/features/chat/lib/contextUsage";
 import { useConversationCompaction } from "@/features/chat/hooks/useConversationCompaction";
+import { useConversationRemoteImages } from "@/features/chat/hooks/useConversationRemoteImages";
 import { useAgentMap } from "@/features/chat/hooks/useAgentMap";
 import { useConversationPlans } from "@/features/chat/hooks/useConversationPlans";
 import { useSkillLibrary } from "@/features/plugins/hooks/useSkillLibrary";
@@ -788,6 +789,14 @@ export function useChatWorkspace({
       }),
     [agents, selectedAgent, isPrivateMode, setCurrentConversation],
   );
+
+  // An answer's pictures from other sites, saved on the answer once and shown
+  // from the conversation after that (provided to the chat by ChatView).
+  const remoteImageSaver = useConversationRemoteImages({
+    userId,
+    conversationId: currentConversation?.id || null,
+    setConversationMessages,
+  });
 
   // Click the composer's context ring to compact now (plan 34). Sending waits
   // while it runs — the bridge would refuse the run anyway.
@@ -1622,6 +1631,8 @@ export function useChatWorkspace({
     // The last saved message of the branch on screen: the canvas's documents
     // are that branch's (an optimistic row is not on the server yet).
     canvasBranchMessageId,
+    // Saves an answer's remote images on it (RemoteImageSaverContext).
+    remoteImageSaver,
     // auth / gate
     authResolved,
     isLoggedIn,

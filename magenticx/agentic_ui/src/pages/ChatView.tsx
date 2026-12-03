@@ -28,6 +28,7 @@ import { CanvasOpenerContext, type CanvasOpener } from "@/features/chat/lib/canv
 import { keepInView } from "@/features/chat/lib/keepInView";
 import { useMcpToolOrigins } from "@/features/chat/hooks/useMcpToolOrigins";
 import { McpToolOriginContext } from "@/features/chat/lib/mcpToolOriginContext";
+import { RemoteImageSaverContext } from "@/features/chat/lib/remoteImageSaver";
 
 import { AGENTS_PATH, agentPath } from "@/features/agents/lib/routes";
 import { useChatWorkspaceContext } from "@/app/workspaceContext";
@@ -118,6 +119,7 @@ export default function ChatView() {
     exportConversationPdf,
     attachmentPreview,
     canvasBranchMessageId,
+    remoteImageSaver,
   } = useChatWorkspaceContext();
 
   // Read straight from the store rather than through the workspace bundle.
@@ -223,6 +225,7 @@ export default function ChatView() {
   return (
     <CanvasOpenerContext.Provider value={canvasConversationId ? openCanvas : null}>
     <McpToolOriginContext.Provider value={mcpToolOrigin}>
+    <RemoteImageSaverContext.Provider value={remoteImageSaver}>
       <CanvasDock
         document={
           userId && canvasConversationId && canvasPath && canvasBranchMessageId
@@ -466,6 +469,7 @@ export default function ChatView() {
           </div>
         )}
       </CanvasDock>
+    </RemoteImageSaverContext.Provider>
     </McpToolOriginContext.Provider>
     </CanvasOpenerContext.Provider>
   );
