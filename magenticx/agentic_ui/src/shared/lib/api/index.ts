@@ -177,6 +177,7 @@ export {
 export { getExportStatus, requestExportToken, exportDownloadUrl } from "./export";
 export {
   updateProfileName,
+  saveWelcomeInterests,
   uploadAvatar,
   removeAvatar,
   getAccountDeletionStatus,

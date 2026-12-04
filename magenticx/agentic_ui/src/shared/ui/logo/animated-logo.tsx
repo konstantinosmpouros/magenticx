@@ -86,6 +86,7 @@ export function AnimatedLogo({ src, motion, liquid = "idle", className, label }:
     const levels = { ...LIQUID_MODES[liquidRef.current] };
     let last = 0;
     let frame = 0;
+    let wait = 0;
     let onScreen = true;
     let contextLost = false;
     let painted = false;
@@ -96,6 +97,7 @@ export function AnimatedLogo({ src, motion, liquid = "idle", className, label }:
     const fallBack = () => {
       contextLost = true;
       cancelAnimationFrame(frame);
+      window.clearTimeout(wait);
       setFailed(true);
     };
     // One frame. The canvas replaces the still image only once it has really
@@ -131,6 +133,17 @@ export function AnimatedLogo({ src, motion, liquid = "idle", className, label }:
     const resizeObserver = new ResizeObserver(size);
     resizeObserver.observe(canvas);
 
+    // Between two draws the loop sleeps on a timer, not on requestAnimationFrame:
+    // a frame callback that only checks the time still makes the browser run a
+    // main-thread frame, and in it restyle every CSS animation on the page. On a
+    // 144 Hz screen that was 144 frames a second for 30 draws: in the perf lab,
+    // the new chat's pet at rest spent ~116 ms a second in style recalc. The
+    // draw itself stays on requestAnimationFrame, so the cadence is unchanged.
+    const next = (now: number) => {
+      const due = last ? FRAME_MS - 2 - (now - last) : 0;
+      if (due > 4) wait = window.setTimeout(() => (frame = requestAnimationFrame(tick)), due - 4);
+      else frame = requestAnimationFrame(tick);
+    };
     const tick = (now: number) => {
       // Every other frame on a 60 Hz screen (a 2ms slack absorbs jitter).
       if (last && now - last < FRAME_MS - 2) {
@@ -153,10 +166,11 @@ export function AnimatedLogo({ src, motion, liquid = "idle", className, label }:
         motion.breath + levels.breath,
       );
       paint();
-      if (!contextLost) frame = requestAnimationFrame(tick);
+      if (!contextLost) next(now);
     };
     const run = () => {
       cancelAnimationFrame(frame);
+      window.clearTimeout(wait);
       if (onScreen && !contextLost && !document.hidden) {
         last = 0;
         frame = requestAnimationFrame(tick);
@@ -174,6 +188,7 @@ export function AnimatedLogo({ src, motion, liquid = "idle", className, label }:
 
     return () => {
       cancelAnimationFrame(frame);
+      window.clearTimeout(wait);
       resizeObserver.disconnect();
       intersection.disconnect();
       document.removeEventListener("visibilitychange", run);

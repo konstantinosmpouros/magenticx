@@ -50,6 +50,7 @@ erDiagram
         string full_name
         string department
         string role_title
+        json interests
         datetime last_login_at
         boolean is_active
         datetime created_at
@@ -308,6 +309,7 @@ The identity record for every person who has signed in. Created on a person's fi
 | `full_name` | `String` | Yes | `NULL` | From the Entra `name` claim, refreshed on each sign-in |
 | `department` | `String` | Yes | `NULL` | Profile field (not supplied by Entra today) |
 | `role_title` | `String` | Yes | `NULL` | Profile field (not supplied by Entra today) |
+| `interests` | `JSON` | Yes | `NULL` | The welcome's "What brings you here?" answer (plan 49, migration `0064`): interest ids in the order picked (`PUT /v1/account/{user_id}/interests`; shape and count checked, not a fixed list). `NULL` = never answered, `[]` = answered with nothing; a replay replaces it. Stored only, nothing reads it yet. Included in the data export. |
 | `last_export_at` | `DateTime` | Yes | `NULL` | When the user last **started** a data export — the durable one-per-window cooldown (claimed atomically at download start, handed back if the export does not finish). `NULL` = never exported. Migration `0028`. See [data-export](../flows/data-export.md) |
 | `sessions_revoked_at` | `DateTime` | Yes | `NULL` | "Log out of all devices" watermark: every session token with `iat` older than this is refused. `NULL` = never revoked. Moved **only** by an explicit revoke — a login writing it would sign the user out everywhere on every sign-in. See [authentication-and-session](../flows/authentication-and-session.md) |
 | `last_login_at` | `DateTime` | Yes | `NULL` | Updated on every successful login, before the session JWT is issued |

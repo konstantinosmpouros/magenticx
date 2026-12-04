@@ -146,6 +146,11 @@ class UserTable(Base):
     full_name = Column(String, nullable=True)
     department = Column(String, nullable=True)
     role_title = Column(String, nullable=True)
+    # What the user picked at "What brings you here?" in the first-visit
+    # welcome (plan 49): a JSON list of interest ids ("code", "research", …),
+    # in the order picked. NULL = never answered; [] = answered with nothing.
+    # Stored only — nothing reads it yet. Written by engine/account/profile.py.
+    interests = Column(JSON, nullable=True)
     last_login_at = Column(DateTime, nullable=True)
     # "Log out of all devices" watermark: every session token issued before this
     # instant is rejected. Auth is stateless, so there is no session row to

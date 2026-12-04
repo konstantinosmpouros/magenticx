@@ -3,8 +3,10 @@
  * what the pet is.
  *
  * - Channels (face, gaze, head lean, blink, fx, still) go on the stage root as
- *   `data-pet-*` attributes and `--pet-*` variables; the pet's CSS maps them
- *   onto its face. A state change goes to the owner (`onState`).
+ *   `data-pet-*` attributes, and their values as `--pet-*` variables on the
+ *   pet's elements marked `data-pet-vars` (the ones that read them: the
+ *   variables don't inherit, so a write restyles those alone); the pet's CSS
+ *   maps them onto its face. A state change goes to the owner (`onState`).
  * - A plan's body pose is sampled into Web Animations on the pet's
  *   `data-pet-part="body"` layer, with secondary motion derived from it: the
  *   face drags behind the body, the shadow shrinks as it rises, the halo
@@ -12,6 +14,12 @@
  * - One clock animation times every plan, so a plan can be paused and seeked
  *   (filmstrips, tests), held until the pointer arrives, or cancelled
  *   gracefully: everything eases home from where it is.
+ * - Its frame loop runs only while a plan plays (its cues and holds follow
+ *   the clock). At rest nothing changes from frame to frame, so a change of
+ *   `base`, a start, a stop and a plan's end each wake it for one frame.
+ *   A loop running at rest made the browser run a main-thread frame every
+ *   vsync, and in it restyle every CSS animation of the pet: in the perf lab
+ *   the greeting pet at rest spent 347 ms of style per 3 s, 111 without.
  *
  * Under reduced motion it plays nothing; owners make static state changes.
  */
@@ -36,11 +44,14 @@ const IDLE_CHANNELS: PetChannels = {
 };
 
 export class PetRig {
-  /** What the owner drives (hover, sleep); a running plan's cues override it channel by channel. */
-  base: PetChannels = { ...IDLE_CHANNELS };
+  private owned: PetChannels = { ...IDLE_CHANNELS };
   private current: { id: string; plan: PetPlan; clock: Animation; anims: Animation[]; done: (finished: boolean) => void } | null = null;
   private applied = new Map<string, string | null>();
+  /** The pending frame's id, or 0 when the loop sleeps. */
   private frame = 0;
+  private destroyed = false;
+  /** The pet's `data-pet-vars` elements, found again when the pet re-renders them. */
+  private varTargets: Element[] = [];
   private seeking = false;
   private holding: { hold: PetHold; since: number } | null = null;
   private held = new Set<PetHold>();
@@ -57,11 +68,17 @@ export class PetRig {
     private onState: (state: CompanionState | null) => void,
     private reducedMotion: boolean,
   ) {
-    const loop = () => {
-      this.apply();
-      this.frame = requestAnimationFrame(loop);
-    };
-    this.frame = requestAnimationFrame(loop);
+    this.wake();
+  }
+
+  /** What the owner drives (hover, sleep); a running plan's cues override it channel by channel. */
+  get base(): PetChannels {
+    return this.owned;
+  }
+
+  set base(channels: PetChannels) {
+    this.owned = channels;
+    this.wake();
   }
 
   /** The id of what is playing, or null. */
@@ -71,7 +88,10 @@ export class PetRig {
 
   /** Stops everything for good (unmount). */
   destroy() {
+    // First, so the stop below can't wake the loop again.
+    this.destroyed = true;
     cancelAnimationFrame(this.frame);
+    this.frame = 0;
     this.stop();
     this.clearChannels();
   }
@@ -120,10 +140,13 @@ export class PetRig {
           if (this.current !== running) return;
           this.current = null;
           anims.forEach((a) => a.cancel());
+          // One more frame: the channels go back to the base.
+          this.wake();
           finish(true);
         })
         .catch(() => finish(false));
     });
+    this.wake();
     return { done };
   }
 
@@ -147,6 +170,7 @@ export class PetRig {
     this.current = null;
     c.anims.forEach((a) => a.cancel());
     c.clock.cancel();
+    this.wake();
     c.done(false);
   }
 
@@ -170,6 +194,7 @@ export class PetRig {
         easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
       });
     }
+    this.wake();
     c.done(false);
   }
 
@@ -214,6 +239,19 @@ export class PetRig {
       [env.part("aura"), frames.aura],
     ];
   }
+
+  /** Schedules a frame unless one is pending; never after `destroy`. */
+  private wake() {
+    if (this.destroyed || this.frame) return;
+    this.frame = requestAnimationFrame(this.loop);
+  }
+
+  /** One frame of the loop; it keeps going only while a plan plays. */
+  private loop = () => {
+    this.frame = 0;
+    this.apply();
+    if (this.current) this.wake();
+  };
 
   private endHold() {
     this.holding = null;
@@ -262,14 +300,26 @@ export class PetRig {
     return out as PetChannels;
   }
 
+  /**
+   * The elements the `--pet-*` values go on. Looked up again when one has left
+   * the page (the pet re-rendered), and the values written so far are copied
+   * onto the new ones, since `set` only writes what changed.
+   */
+  private targets(): Element[] {
+    if (this.varTargets.length && this.varTargets.every((el) => el.isConnected)) return this.varTargets;
+    this.varTargets = [...this.root.querySelectorAll("[data-pet-vars]")];
+    for (const [name, value] of this.applied) {
+      if (name.startsWith("--") && value !== null) this.varTargets.forEach((el) => setVar(el, name, value));
+    }
+    return this.varTargets;
+  }
+
   /** Writes a channel only when it changed (no style churn per frame). */
   private set(name: string, value: string | null) {
     if (this.applied.get(name) === value) return;
     this.applied.set(name, value);
-    if (name.startsWith("--")) {
-      if (value === null) this.root.style.removeProperty(name);
-      else this.root.style.setProperty(name, value);
-    } else if (value === null) this.root.removeAttribute(name);
+    if (name.startsWith("--")) this.targets().forEach((el) => setVar(el, name, value));
+    else if (value === null) this.root.removeAttribute(name);
     else this.root.setAttribute(name, value);
   }
 
@@ -277,10 +327,11 @@ export class PetRig {
   private clearChannels() {
     for (const name of [...this.applied.keys()]) {
       if (name === "state") continue;
-      if (name.startsWith("--")) this.root.style.removeProperty(name);
+      if (name.startsWith("--")) this.varTargets.forEach((el) => setVar(el, name, null));
       else this.root.removeAttribute(name);
     }
     this.applied.clear();
+    this.varTargets = [];
   }
 
   /** One frame: holds, then the channels onto the stage. */
@@ -306,4 +357,11 @@ export class PetRig {
       this.onState(state);
     }
   }
+}
+
+/** Sets (or, with null, removes) a CSS variable on an HTML or SVG element. */
+function setVar(el: Element, name: string, value: string | null) {
+  const style = (el as HTMLElement | SVGElement).style;
+  if (value === null) style.removeProperty(name);
+  else style.setProperty(name, value);
 }

@@ -2,10 +2,9 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import { AnimatePresence, motion, useReducedMotion, type Variants } from "framer-motion";
 import { ArrowLeft, ArrowRight, Check, Loader2, PencilLine, SendHorizontal } from "lucide-react";
 
-import type { HitlInterrupt } from "@/features/chat/components/message_parts/HitlInterruptCard";
 import { askUserQuestions, isAskUserAnswered } from "@/features/inference/hitl";
 import { EASE_ENTER, EASE_EXIT } from "@/shared/lib/motion/panels";
-import type { AskUserAnswer, AskUserQuestion } from "@/shared/lib/types";
+import type { AskUserAnswer, AskUserQuestion, HitlInterrupt } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { Orb } from "@/shared/ui/orb";

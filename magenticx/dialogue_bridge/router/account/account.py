@@ -25,7 +25,7 @@ from core.auth.session import (
 from core.database import get_db
 from core.logging import set_context
 from core.security.rate_limit import account_deletion_rate_limit, profile_update_rate_limit
-from schema import AccountDeletionRequest, AccountDeletionStatus, ProfileUpdate, UserProfile
+from schema import AccountDeletionRequest, AccountDeletionStatus, InterestsUpdate, ProfileUpdate, UserProfile
 from utils.validators import validate_userId, validate_userId_even_if_pending
 from engine.account.deletion import cancel_deletion, deletion_status, request_deletion
 from engine.account.profile import (
@@ -34,6 +34,7 @@ from engine.account.profile import (
     read_capped_upload,
     remove_avatar,
     save_avatar,
+    save_interests,
     update_preferred_name,
 )
 
@@ -52,6 +53,21 @@ async def update_profile(
 ) -> UserProfile:
     """Change the name the app shows; ``null`` goes back to Microsoft's."""
     return UserProfile.model_validate(await update_preferred_name(db, user_id, payload.displayName))
+
+
+@router.put("/{user_id}/interests", status_code=status.HTTP_204_NO_CONTENT)
+async def update_interests(
+    user_id: str,
+    payload: InterestsUpdate,
+    _: AuthUser = Depends(validate_userId),
+    __: None = Depends(require_csrf_protection),
+    # After auth + CSRF on purpose: the bucket is keyed on the path's {user_id}.
+    ___: None = Depends(profile_update_rate_limit),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    """Save the welcome's "What brings you here?" answer (plan 49)."""
+    await save_interests(db, user_id, payload.interests)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.put("/{user_id}/avatar", response_model=UserProfile, status_code=status.HTTP_200_OK)

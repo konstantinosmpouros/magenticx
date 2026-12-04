@@ -182,7 +182,7 @@ from schema.conversations.remote_images import REMOTE_IMAGE_URL_MAX, RemoteImage
 from schema.conversations.search import (
     WorkspaceSearchResult,
 )
-from schema.account.account import AccountDeletionRequest, AccountDeletionStatus, ProfileUpdate
+from schema.account.account import AccountDeletionRequest, AccountDeletionStatus, InterestsUpdate, ProfileUpdate
 from schema.documents.canvas_edit import CanvasEditIn, CanvasEditOut, CanvasEditPreset
 from schema.agents.commands import CommandInvocation, CommandListResponse, CommandOut
 from schema.account.export import (
@@ -344,6 +344,7 @@ __all__ = [
     "AccountDeletionRequest",
     "AccountDeletionStatus",
     "ProfileUpdate",
+    "InterestsUpdate",
     "ExportStatus",
     "ExportTokenRequest",
     "ExportTokenResponse",

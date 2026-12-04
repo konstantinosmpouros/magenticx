@@ -122,7 +122,7 @@ class ExportAborted(RuntimeError):
 # export by accident.
 _PROFILE = (
     UserTable.id, UserTable.username, UserTable.email, UserTable.display_name, UserTable.preferred_name,
-    UserTable.full_name, UserTable.department, UserTable.role_title,
+    UserTable.full_name, UserTable.department, UserTable.role_title, UserTable.interests,
     UserTable.avatar_url, UserTable.avatar_updated_at, UserTable.created_at, UserTable.last_login_at,
 )
 _PREFERENCES = (

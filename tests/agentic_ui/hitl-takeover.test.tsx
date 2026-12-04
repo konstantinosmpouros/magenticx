@@ -4,10 +4,9 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { HitlInputTakeover } from "@/features/chat/components/HitlInputTakeover";
-import { HitlInterruptCard } from "@/features/chat/components/message_parts/HitlInterruptCard";
+import { ApprovalCard } from "@/features/chat/components/ApprovalCard";
 import {
   approvalHeadline,
-  approvalQuestion,
   presentApproval,
   presentInterrupt,
   type ApprovalField,
@@ -22,8 +21,8 @@ import {
 import { isGenericHitlDescription } from "@/features/inference";
 
 /**
- * The approval surfaces: the input-bar card (HitlInputTakeover, approvalActions.ts)
- * and a sub-agent task's card (HitlInterruptCard, approvalPresentation.ts). Worth covering before the ChatPage restructure moves it:
+ * The approval card (ApprovalCard, approvalActions.ts): in the input bar for the
+ * chat's own run (HitlInputTakeover), inline for a sub-agent task's. Worth covering:
  * a sub-agent approval failing here is what produced a run that died with no
  * message, and the failure was only visible by exercising the UI.
  */
@@ -260,10 +259,10 @@ describe("the deny reason field", () => {
     expect(within(first).getByRole("button", { name: "Deny" })).toHaveAttribute("aria-pressed", "false");
   });
 
-  it("in a task's approval card, Enter never approves either", async () => {
+  it("in a sub-agent task's card, Enter never approves either", async () => {
     const onResolve = vi.fn().mockResolvedValue(undefined);
-    render(<HitlInterruptCard interrupt={interrupt} resolved={false} onResolve={onResolve} />);
-    await userEvent.click(screen.getByRole("button", { name: "Reject" }));
+    render(<ApprovalCard interrupt={interrupt} asker={{ name: "Researcher" }} onResolve={onResolve} />);
+    await userEvent.click(screen.getAllByRole("button", { name: "Deny" })[0]);
     const field = screen.getByLabelText(/Tell the agent why/);
     expect(field).toHaveFocus();
 
@@ -271,30 +270,55 @@ describe("the deny reason field", () => {
     expect(onResolve).not.toHaveBeenCalled();
 
     await userEvent.keyboard("{Control>}{Enter}{/Control}");
-    await waitFor(() => expect(onResolve).toHaveBeenCalledWith("reject", "wrong folder"));
+    await waitFor(() => expect(onResolve).toHaveBeenCalledWith([{ decision: "reject", reason: "wrong folder" }]));
   });
 });
 
-describe("HitlInterruptCard", () => {
-  it("collapses to the rejection and its reason once resolved", async () => {
-    const onResolve = vi.fn().mockResolvedValue(undefined);
-    const { rerender } = render(
-      <HitlInterruptCard interrupt={interrupt} resolved={false} onResolve={onResolve} />,
+/** A sub-agent task's approval: the same card, inline, saying who asks. */
+describe("ApprovalCard inline in a sub-agent task", () => {
+  it("names the sub-agent and its task above the ask, and does not take focus", () => {
+    render(
+      <ApprovalCard
+        interrupt={interrupt}
+        asker={{ name: "Researcher", task: "Find the sources" }}
+        onResolve={vi.fn()}
+      />,
     );
-    await userEvent.click(screen.getByRole("button", { name: "Reject" }));
-    await userEvent.type(screen.getByLabelText(/Tell the agent why/), "use /tmp");
-    await userEvent.click(screen.getByRole("button", { name: "Send rejection" }));
-    await waitFor(() => expect(onResolve).toHaveBeenCalledWith("reject", "use /tmp"));
-
-    rerender(
-      <HitlInterruptCard interrupt={interrupt} resolved resolution="rejected" onResolve={onResolve} />,
-    );
-    expect(screen.getByRole("status")).toHaveTextContent(/Rejected.*“use \/tmp”/);
+    expect(screen.getByText("Researcher")).toBeInTheDocument();
+    expect(screen.getByText("Find the sources")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Create /out/a.txt" })).toBeInTheDocument();
+    expect(document.activeElement).toBe(document.body);
   });
 
-  it("stays neutral while the log has not resolved the decision", () => {
-    render(<HitlInterruptCard interrupt={interrupt} resolved onResolve={vi.fn()} />);
-    expect(screen.getByRole("status")).toHaveTextContent(/Decision sent.*Write a\.txt/);
+  it("decides a batch row by row, like the composer's card", async () => {
+    const onResolve = vi.fn(async () => {});
+    render(<ApprovalCard interrupt={batchInterrupt} asker={{ name: "Researcher" }} onResolve={onResolve} />);
+    const rows = screen.getAllByRole("group", { name: /^Decision for / });
+    await userEvent.click(within(rows[0]).getByRole("button", { name: "Allow" }));
+    expect(screen.getByText("1 of 2 decided")).toBeInTheDocument();
+    await userEvent.click(within(rows[1]).getByRole("button", { name: "Allow" }));
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(onResolve).toHaveBeenCalledWith([
+      { decision: "approve", reason: undefined },
+      { decision: "approve", reason: undefined },
+    ]);
+    expect(await screen.findByRole("status")).toHaveTextContent("Allowed · 2 of 2 actions");
+  });
+
+  it("collapses to the denial and its reason once sent", async () => {
+    const onResolve = vi.fn().mockResolvedValue(undefined);
+    render(<ApprovalCard interrupt={interrupt} asker={{ name: "Researcher" }} onResolve={onResolve} />);
+    await userEvent.click(screen.getAllByRole("button", { name: "Deny" })[0]);
+    await userEvent.type(screen.getByLabelText(/Tell the agent why/), "use /tmp");
+    await userEvent.click(screen.getByRole("button", { name: "Deny" }));
+    await waitFor(() => expect(onResolve).toHaveBeenCalledWith([{ decision: "reject", reason: "use /tmp" }]));
+    expect(await screen.findByRole("status")).toHaveTextContent(/Denied.*“use \/tmp”/);
+  });
+
+  it("stays neutral when mounted after its decision was sent", () => {
+    render(<ApprovalCard interrupt={interrupt} sent onResolve={vi.fn()} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Decision sent · Create /out/a.txt");
+    expect(screen.queryByRole("button", { name: "Allow" })).not.toBeInTheDocument();
   });
 });
 
@@ -406,16 +430,6 @@ describe("approval presenter", () => {
   it("a free-form interrupt reads as its question", () => {
     const [summary] = presentInterrupt({ value: { question: "Proceed with the migration?" } });
     expect(summary.fields).toEqual([{ kind: "markdown", value: "Proceed with the migration?" }]);
-  });
-
-  it("asks each action as a question", () => {
-    const ask = (toolName: string, args: Record<string, unknown> = {}, serverId?: string) =>
-      approvalQuestion(presentApproval({ toolName, args }, serverId));
-    expect(ask("write_file", { file_path: "/w/report.md" })).toBe("Write report.md?");
-    expect(ask("execute", { command: "ls" })).toBe("Run a shell command?");
-    expect(ask("tavily-search", { query: "x" }, "tavily")).toBe("Use Tavily · Search?");
-    expect(approvalQuestion(presentApproval({ args: {} }))).toBe("Let the agent continue?");
-    expect(approvalQuestion(undefined)).toBe("Let the agent continue?");
   });
 
   it("the headline counts the rest of a batch", () => {

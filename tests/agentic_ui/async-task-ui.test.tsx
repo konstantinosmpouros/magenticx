@@ -231,11 +231,16 @@ describe("the drill-down", () => {
     expect(within(dialog).getByText("Checking the claim.")).toBeInTheDocument();
     expect(within(dialog).getByText("gpt-5")).toBeInTheDocument();
 
-    fireEvent.click(within(dialog).getByRole("button", { name: /Approve/ }));
+    fireEvent.click(within(dialog).getAllByRole("button", { name: "Allow" })[0]);
     await act(async () => {});
     expect(value.resumeTask).toHaveBeenCalledWith(
       "leaf",
-      expect.objectContaining({ interruptId: "int-1", threadId: "leaf", decision: "approve" }),
+      expect.objectContaining({
+        interruptId: "int-1",
+        threadId: "leaf",
+        decision: "approve",
+        decisions: [{ decision: "approve" }],
+      }),
     );
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Stop fact-checker" }));

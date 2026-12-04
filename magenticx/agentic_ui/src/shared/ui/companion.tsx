@@ -134,16 +134,13 @@ export function Companion({
   });
   const eyes = watching && state === "idle" ? WATCH_GAZE : gaze;
 
-  const style = {
-    "--companion-gx": `${eyes.x * GAZE_REACH.x}px`,
-    "--companion-gy": `${eyes.y * GAZE_REACH.y}px`,
-    ...(size === undefined
+  const style: CSSProperties =
+    size === undefined
       ? {}
       : {
           width: typeof size === "number" ? `${size}px` : size,
           height: typeof size === "number" ? `${size}px` : size,
-        }),
-  } as CSSProperties;
+        };
 
   return (
     <div
@@ -169,20 +166,23 @@ export function Companion({
 
       {compact ? null : (
         <div className="companion-shadow" data-pet-part="shadow">
-          <div className="companion-shadow-float">
-            <div className="companion-shadow-hop" />
+          <div className="companion-shadow-float companion-layer">
+            <div className="companion-shadow-hop companion-layer" />
           </div>
         </div>
       )}
 
       <div className="companion-body">
-        <div className="companion-float">
-          <div className="companion-hop">
-            <div className="companion-talk">
-              <div className="companion-sway">
-                <div className="companion-jolt">
-                  <div className="companion-breathe" data-voice-level="">
-                    <div className="companion-pose">
+        {/* The motion layers carry `companion-layer`: the state's amplitudes
+            are set on them, not inherited from the root (companion.css). */}
+        <div className="companion-float companion-layer">
+          <div className="companion-hop companion-layer">
+            <div className="companion-talk companion-layer">
+              <div className="companion-sway companion-layer">
+                <div className="companion-jolt companion-layer">
+                  <div className="companion-breathe companion-layer" data-voice-level="">
+                    {/* data-pet-vars: a pet stage's rig writes the head lean here. */}
+                    <div className="companion-pose" data-pet-vars="">
                       <div className="companion-act" data-pet-part="body">
                         <AnimatedLogo
                           src={artwork ?? orbFor(resolvedTheme)}
@@ -194,7 +194,7 @@ export function Companion({
                             reduced motion, no WebGL): hidden once it draws. */}
                         <div className="companion-calm" />
                         {overlay?.under ? <OverlayLayer>{overlay.under}</OverlayLayer> : null}
-                        <CompanionFace>{overlay?.face}</CompanionFace>
+                        <CompanionFace gaze={eyes}>{overlay?.face}</CompanionFace>
                         {overlay?.body ? <OverlayLayer>{overlay.body}</OverlayLayer> : null}
                       </div>
                     </div>
@@ -225,8 +225,12 @@ export function Companion({
  * group so a blink composes with the state's eye shape. Brows show only when
  * sad; the mouth has a shape per mood. An overlay's face slot (`children`)
  * is drawn last, over the eyes.
+ *
+ * The glance (`gaze`) is written as --companion-gx/gy on the eyes' group, the
+ * only element that reads it, so a glance restyles the eyes and not the whole
+ * pet. On a pet stage the rig writes its own gaze there too (data-pet-vars).
  */
-function CompanionFace({ children }: { children?: ReactNode }) {
+function CompanionFace({ gaze, children }: { gaze: CompanionGaze; children?: ReactNode }) {
   // One gradient per companion: ids are page-wide, and two companions sharing
   // one would break when the first unmounts.
   const eyeFill = `companion-eye-${useId().replace(/:/g, "")}`;
@@ -249,7 +253,16 @@ function CompanionFace({ children }: { children?: ReactNode }) {
         <path className="companion-brow" d="M 57 28.5 Q 63 31 69 32.5" />
       </g>
 
-      <g className="companion-eyes">
+      <g
+        className="companion-eyes"
+        data-pet-vars=""
+        style={
+          {
+            "--companion-gx": `${gaze.x * GAZE_REACH.x}px`,
+            "--companion-gy": `${gaze.y * GAZE_REACH.y}px`,
+          } as CSSProperties
+        }
+      >
         {(["l", "r"] as const).map((side) => (
           <g
             key={side}

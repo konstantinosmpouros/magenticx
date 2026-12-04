@@ -95,6 +95,23 @@ export type InferenceStartOutcome =
   | { queued: false; response: InferenceStartResponse }
   | { queued: true; queuedMessages: QueuedMessage[] };
 
+/**
+ * A pending human-in-the-loop interrupt as the approval and ask-user cards
+ * take it: the main run's (the composer takeover) or a sub-agent task's (its
+ * card inline in the task).
+ */
+export type HitlInterrupt = {
+  // LangGraph interrupt's unique id — distinguishes consecutive HITLs that
+  // share the same conversation thread_id, so each is tracked and resolved on
+  // its own rather than per-thread.
+  interruptId: string;
+  threadId: string;
+  content: unknown;
+};
+
+/** The user's decision on one gated call: one per action_request, in order. */
+export type HitlActionDecision = { decision: "approve" | "reject"; reason?: string };
+
 // Wire frames from the inference run stream. "snapshot" carries the full
 // state (terminal runs: DB-built run+message; in-flight runs: run.rawEvents
 // holds the coalesced log so far). "events" carries the new seq-stamped AG-UI

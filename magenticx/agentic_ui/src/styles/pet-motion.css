@@ -1,15 +1,58 @@
 /* The pet stage (shared/ui/pet-stage.tsx): the box a pet plays its scenes in.
 
    The pet-motion engine (shared/lib/pet-motion) writes its channels on the
-   stage: `data-pet-face`, `data-pet-fx`, `data-pet-blink`, `data-pet-gaze`
-   (+ --pet-gx/--pet-gy), `data-pet-head` (+ --pet-hx/hy/hr/hsx/hsy),
-   `data-pet-still`, and the stage's own `data-pet-hover`. A pet maps them
-   onto its face in its own stylesheet (the Companion: styles/companion.css
-   § Pet motion channels). This file holds what every pet shares: the travel
-   wrapper, the scene props and the sparkles that orbit a hovered pet.
+   stage: `data-pet-face`, `data-pet-fx`, `data-pet-blink`, `data-pet-gaze`,
+   `data-pet-head`, `data-pet-still`, and the stage's own `data-pet-hover`.
+   The gaze and head values (--pet-gx/gy, --pet-hx/hy/hr/hsx/hsy) go instead
+   on the pet's elements marked `data-pet-vars`, the ones that read them (the
+   Companion's eyes and pose). A pet maps them onto its face in its own
+   stylesheet (the Companion: styles/companion.css § Pet motion channels).
+   This file holds what every pet shares: the travel wrapper, the scene props
+   and the sparkles that orbit a hovered pet.
 
    The props are drawn in the theme's orb glows and outlined in --pet-edge
    (the theme's foreground), so they read on a light page as on a dark one. */
+
+/* The gaze and head channels, not inherited: the rig writes them on their
+   readers only, so a write restyles two elements. Inherited, on the stage,
+   each write restyled the whole pet: with the pointer resting on the pet the
+   head lean changes every move, and in the perf lab (4x CPU) 63 of 65 frames
+   ran over 25 ms. */
+@property --pet-gx {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --pet-gy {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --pet-hx {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 0%;
+}
+@property --pet-hy {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 0%;
+}
+@property --pet-hr {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@property --pet-hsx {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+@property --pet-hsy {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
 
 .pet-stage {
   --pet-light: 0 0% 100%;

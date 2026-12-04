@@ -24,6 +24,7 @@ import { agentWritingIn } from "@/features/canvas/lib/agentWriting";
 import { requestCanvasShine } from "@/features/canvas/lib/pendingShine";
 import { requestCanvasThread } from "@/features/canvas/lib/pendingThread";
 import { findCanvasFile } from "@/features/canvas/lib/canvasFile";
+import { approvalResumeFields } from "@/features/chat/lib/approvalActions";
 import { CanvasOpenerContext, type CanvasOpener } from "@/features/chat/lib/canvasOpener";
 import { keepInView } from "@/features/chat/lib/keepInView";
 import { useMcpToolOrigins } from "@/features/chat/hooks/useMcpToolOrigins";
@@ -441,14 +442,7 @@ export default function ChatView() {
                     resumeInferenceRunHandler(activeConversationRun.id, {
                       interruptId: activeHitlInterrupt.id,
                       threadId: activeHitlInterrupt.threadId,
-                      // Overall decision (legacy/back-compat field): approve
-                      // unless every action was rejected. Per-action outcomes
-                      // ride in `decisions`.
-                      decision: decisions.some((d) => d.decision === "approve")
-                        ? "approve"
-                        : "reject",
-                      reason: decisions.find((d) => d.decision === "reject" && d.reason)?.reason,
-                      decisions,
+                      ...approvalResumeFields(decisions),
                     })
                   }
                 />

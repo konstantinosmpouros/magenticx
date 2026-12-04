@@ -1,8 +1,14 @@
 import { useMemo } from "react";
 
-import { pendingTimelineInterrupts, type BackgroundTasksContextValue } from "@/features/inference";
+import {
+  pendingTimelineInterrupts,
+  toTitleCase,
+  type BackgroundTasksContextValue,
+} from "@/features/inference";
 import type { AsyncTask } from "@/shared/lib/types";
-import { HitlInterruptCard } from "./HitlInterruptCard";
+import { ApprovalCard } from "@/features/chat/components/ApprovalCard";
+import { approvalResumeFields } from "@/features/chat/lib/approvalActions";
+import { useMcpToolOriginOf } from "@/features/chat/lib/mcpToolOriginContext";
 
 type TaskApprovalsProps = {
   task: AsyncTask;
@@ -10,14 +16,18 @@ type TaskApprovalsProps = {
 };
 
 /**
- * A waiting task's pending approvals, each answerable here: the decision goes
- * to the task's own run (`resumeTask`), not the conversation's. Shared by the
- * task drill-down and the agent map's detail view, so the user can approve or
- * reject wherever they are looking at the task. Until the task's events bring
- * the approval in, a placeholder holds its place.
+ * A waiting task's pending approvals, each answerable here in the same card the
+ * composer shows for the chat's own run (`ApprovalCard`), inline and naming the
+ * sub-agent that asks. The decisions go to the task's own run (`resumeTask`),
+ * not the conversation's, one per gated call. Shared by the task drill-down and
+ * the agent map's detail view, so the user can decide wherever they are looking
+ * at the task. Until the task's events bring the approval in, a placeholder
+ * holds its place.
  */
 export function TaskApprovals({ task, tasks }: TaskApprovalsProps) {
   const { tree, resumeTask, isDecisionSent } = tasks;
+  // The chat page provides the MCP server lookup; elsewhere tiles stay generic.
+  const originOf = useMcpToolOriginOf();
   const timeline = tree.nodes[task.taskId]?.timeline;
   const approvals = useMemo(
     () => (task.status === "waiting" ? pendingTimelineInterrupts(timeline) : []),
@@ -30,23 +40,25 @@ export function TaskApprovals({ task, tasks }: TaskApprovalsProps) {
       <div className="loading-skeleton h-24 rounded-[1.4rem]" aria-label="Loading the approval" />
     );
   }
+  const asker = { name: toTitleCase(task.name) ?? "Sub-agent", task: task.description.split("\n")[0] || undefined };
   return (
     <>
       {approvals.map((approval) => (
-        <HitlInterruptCard
+        <ApprovalCard
           key={approval.id}
           interrupt={{
             interruptId: approval.id,
             threadId: approval.threadId,
             content: approval.content,
           }}
-          resolved={isDecisionSent(approval.id)}
-          onResolve={(decision, reason) =>
+          asker={asker}
+          originOf={originOf}
+          sent={isDecisionSent(approval.id)}
+          onResolve={(decisions) =>
             resumeTask(task.taskId, {
               interruptId: approval.id,
               threadId: approval.threadId,
-              decision,
-              reason,
+              ...approvalResumeFields(decisions),
             })
           }
         />

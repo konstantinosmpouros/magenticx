@@ -1,3 +1,5 @@
+import { Bot } from "lucide-react";
+
 import type { ApprovalAction, ApprovalTone } from "@/features/chat/lib/approvalActions";
 import { SiteIcon } from "@/shared/ui/site-icon";
 import { cn } from "@/shared/lib/utils";
@@ -78,6 +80,29 @@ export function ApprovalSentence({ action, className }: { action: ApprovalAction
         <span className="text-foreground">{subject.text}</span>
       ) : null}
     </span>
+  );
+}
+
+/**
+ * Who is asking, above the ask, when it is not the chat's own agent: a
+ * sub-agent task's card sits inline in the task, so it names the sub-agent and
+ * the work it was given. One line; the task's text is cut, whole in its title.
+ */
+export function ApprovalAsker({ name, task }: { name: string; task?: string }) {
+  return (
+    <p className="mb-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+      <Bot className="h-3.5 w-3.5 shrink-0" strokeWidth={1.9} aria-hidden />
+      <span className="shrink-0">
+        <span className="sr-only">Asked by </span>
+        <span className="font-medium text-foreground/80">{name}</span>
+      </span>
+      {task ? (
+        <span className="min-w-0 truncate" title={task}>
+          <span aria-hidden className="text-muted-foreground/50">· </span>
+          {task}
+        </span>
+      ) : null}
+    </p>
   );
 }
 

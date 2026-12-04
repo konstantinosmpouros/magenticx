@@ -3,8 +3,9 @@
  * plans, the scenes built from them and the scheduler that plays them.
  *
  * The engine drives any pet through a small interface. The pet's root (the
- * stage) carries `data-pet-*` channels and `--pet-*` variables, and the pet
- * marks its own layers with `data-pet-part` (body, face, shadow, aura). The
+ * stage) carries `data-pet-*` channels; the pet marks the elements that read
+ * the `--pet-*` values with `data-pet-vars` (they don't inherit) and its own
+ * layers with `data-pet-part` (body, face, shadow, aura). The
  * pet's own CSS maps the channels onto its face, so the same scenes play on
  * the Companion today and on a custom agent's dot later.
  */

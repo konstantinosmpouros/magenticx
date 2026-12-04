@@ -18,6 +18,7 @@ import {
   WELCOME_CHAPTERS,
 } from "@/features/auth/lib/welcome";
 import { useViewportWidth } from "@/shared/hooks/useViewportWidth";
+import { saveWelcomeInterests } from "@/shared/lib/api";
 import { loadSession } from "@/shared/lib/authStorage";
 import type { CompanionState, WelcomeScene } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
@@ -103,6 +104,25 @@ export default function WelcomeStory() {
     reduceMotion: reduce,
     onLanded,
   });
+
+  // The answer to "What brings you here?" is kept on the account once the
+  // story moves past that chapter (Next, Enter, Skip intro or Esc). Leaving it
+  // with nothing picked is an answer too. A failed save never holds the story
+  // up: the welcome goes on and the answer is simply not kept.
+  const answeredRef = useRef(false);
+  useEffect(() => {
+    if (scene === "interests") {
+      answeredRef.current = true;
+      return;
+    }
+    if (!answeredRef.current) return;
+    answeredRef.current = false;
+    const userId = profile?.id ?? loadSession()?.user?.id;
+    if (!userId) return;
+    saveWelcomeInterests(userId, useWelcomeStore.getState().interests).catch((error: unknown) => {
+      if (import.meta.env.DEV) console.warn("welcome interests not saved", error);
+    });
+  }, [scene, profile?.id]);
 
   const next = useCallback(() => {
     const to = NEXT_SCENE[scene];

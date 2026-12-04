@@ -60,23 +60,25 @@ src/
     chat/          # conversation rendering + chat handlers/hooks + sidebar
       components/  #   ChatBody, ChatMessage, ChatInputBar (+ GreetingPet: the new chat's pet, § The pet's scenes;
                    #   private_pet_parts/*: a private chat's persona disguises, § The private personas), ChatHeader, ChatSidebar,
-                   #   AgentRunTimeline, HitlInputTakeover, ComposerTaskNotices,
+                   #   AgentRunTimeline, ApprovalCard, HitlInputTakeover, ComposerTaskNotices,
                    #   message_parts/* (incl. the async-task parts: TaskTreeCards,
                    #   TaskRefBlockView, TaskSettledMarker, TaskNoticeRow, MessageTaskTree,
                    #   TaskStopButton; TaskSidePanel in RunSidePanels; AnswerSourcesPanel),
-                   #   approval_parts/* — two cards' pieces. HitlInputTakeover (the composer's
-                   #   approval card, view model lib/approvalActions.ts): ApprovalActionParts —
+                   #   approval_parts/* — the pieces of ApprovalCard, the one approval card
+                   #   (view model lib/approvalActions.ts): HitlInputTakeover puts it in the
+                   #   composer's slot for the chat's run, message_parts/TaskApprovals inline
+                   #   in a sub-agent task (naming the sub-agent that asks). ApprovalActionParts —
                    #   the tool tile (its tone says how far the call reaches; an MCP tool's
                    #   tile shows its server's logo or site icon, found by
                    #   lib/mcpToolDirectory.ts via hooks/useMcpToolOrigins), the ask as one
-                   #   sentence, the facts line; ApprovalDetailPanel — the flush panel the call
+                   #   sentence, the facts line, ApprovalAsker (a sub-agent's name and task
+                   #   above the ask); ApprovalDetailPanel — the flush panel the call
                    #   opens (code with line numbers, diff, a black terminal, Markdown, pages,
                    #   fields; lines wrap, long ones cut behind "Show all"); ApprovalBatchRow —
                    #   one row of several with ✕ / ✓; ApprovalReasonField — the deny reason
                    #   (Enter is a newline, Ctrl/Cmd+Enter sends, Escape goes back);
-                   #   ApprovalReceipt — the one line after. message_parts/HitlInterruptCard (a
-                   #   sub-agent task's approval, view model lib/approvalPresentation.ts):
-                   #   ApprovalHeader, ApprovalPreview, ApprovalDecision, ApprovalResult
+                   #   ApprovalReceipt — the one line after (neutral "Decision sent" when a
+                   #   task's card mounts again after its decision went out)
       lib/         #   pure helpers, e.g. taskTreeAdapter (task tree → sub-agent cards),
                    #   sources (the citation source registry: durable + events + live,
                    #   plan 42), citationText (markers → [1] + "Sources:" for Copy),
@@ -89,8 +91,7 @@ src/
                    #   images are saved on it, see § Images in an answer's Markdown)
       hooks/       #   useChatEffects, useActiveRunBranchSnap, useConversationRail,
                    #   useKeyboardShortcuts, useTaskClock, useRunDuration, useWorkedGroups, useConversationSources,
-                   #   useAnswerSources, useRejectPanel (an approval card's Reject step: focus
-                   #   into the reason field on open, back onto Reject on close — never Approve)
+                   #   useAnswerSources
       handlers/    #   conversations, messages, shortcuts, ui
     inference/     # the AG-UI run engine: agui, timeline, inference, hitl(+context),
                    #   useInferenceRuns, useRunTimeline, inferenceErrors, index (barrel),
@@ -554,20 +555,29 @@ follow, each with its numbers in a comment where it applies:
 - **No per-frame write to an inherited custom property on an ancestor of a
   large subtree.** A custom property inherits, so a value that changes every
   frame restyles everything below where it is set. Register it `inherits:
-  false` and write it on the elements that use it, as the voice pet's
-  `--voice-level` is (`useVoiceLevel` writes it on the four `data-voice-level`
-  parts). (Still open on the pet: its gaze and head channels and eased state
-  amplitudes sit on ancestors of the whole pet.)
+  false` and write it on the elements that use it. The pet does this for all
+  of its per-frame values: the voice level (`useVoiceLevel` writes it on the
+  four `data-voice-level` parts), the stage's gaze and head channels
+  (`--pet-*`, written by the rig on the `data-pet-vars` eyes and pose), its
+  own glance (`--companion-gx/gy` on the eyes' group) and the eased state
+  amplitudes (`--companion-float` and the rest, set by every state, voice and
+  still rule on the `.companion-layer` motion layers, each of which
+  transitions its own). Never pass such values down with an explicit
+  `inherit` on each child: that measured worse at rest than the inherited
+  root value.
 - **No idle `requestAnimationFrame`.** Any rAF callback makes the browser run
   a main-thread frame, and every running CSS animation on the page is
   restyled in it. A loop that only checks the clock sleeps on a timer between
-  draws, and a loop with nothing to play stops. (Still open: the pet stage's
-  rig loop and `AnimatedLogo`'s skip-frame loop run every vsync.)
+  draws (`AnimatedLogo` waits on a `setTimeout` between its 30 fps draws), and
+  a loop with nothing to play stops (the pet rig's loop runs only while a
+  plan plays, woken by a `base` change, a start, stop or cancel and a plan's
+  end, never after `destroy`).
 - **No forced layout in a frame callback.** Read geometry in the event, while
   styles are clean (`useCompanionGaze` reads the pet's box in `pointermove`),
   and skip state updates that change nothing.
 - **Hidden loops hold still.** An infinite animation under `opacity: 0`
-  (a pet state's effects) is `animation-play-state: paused`; SVG shapes are
+  (a pet state's effects, and while speaking the three voices not shown) is
+  `animation-play-state: paused`; SVG shapes are
   never composited, so a running one costs main-thread style and layout every
   frame.
 - **Transitions name their properties** (`transition-smooth`/`-slow` list
@@ -657,7 +667,7 @@ A brand-new account comes back from Microsoft to `/login?welcome=1`. The sign-in
 | Flag | `shared/stores/welcomeStore.ts` | `phase`: `idle → story → flying → tour → idle`, forward only (out-of-order calls are ignored). Also the picked interests and the card's box for the dust. Story and tour never pass props: each reads the phase. |
 | Sign-in hook-in | `pages/Login.tsx` | With `?welcome=1` and a restored session: saves the session, drops the hint from the URL (a refresh mid-story is an ordinary sign-in), and after `BACK_PAUSE_MS` sets its own `dissolving` state (`data-dissolve` / `data-welcome-fade`, keyframes in `styles/welcome.css`) and calls `start(cardBox)`. |
 | Overlay | `app/WelcomeOverlay.tsx`, mounted in `App.tsx` beside `<Routes>` | Draws the story (lazy chunk `loadWelcomeStory`) while the phase is `story` or `flying`. Above the routes because `/login` and the workspace are sibling routes: an overlay owned by either would unmount mid-flight. |
-| Story | `features/auth/components/welcome/` | `WelcomeStory` (scenes: signing → hello → interests → theme → team → enter), `Stardust`, `Arrival`, `ShootingStar` (+ `Landing`, `AfterLanding`), `TeamHub` (desktop constellation) / `TeamList` (phone column), `TeamStar`, `ThemeChoice`, `Words`. Skip intro, Esc and "Take me in" all end it the same way. |
+| Story | `features/auth/components/welcome/` | `WelcomeStory` (scenes: signing → hello → interests → theme → team → enter), `Stardust`, `Arrival`, `ShootingStar` (+ `Landing`, `AfterLanding`), `TeamHub` (desktop constellation) / `TeamList` (phone column), `TeamStar`, `ThemeChoice`, `Words`. Skip intro, Esc and "Take me in" all end it the same way. Once the story moves past the interests chapter, the picks are saved on the account (`saveWelcomeInterests` → `users.interests`); a failed save never holds the story up. |
 | Team | `features/auth/lib/welcome.ts`, `hooks/useWelcomeTeam.ts` | The real catalogue's platform agents (the workspace store's, or a `getAgents` read on the sign-in page). "For you" is matched by each interest's keywords in an agent's name and description, never by agent id; an interest nothing answers (and "Just look around") points at the everyday agent. At most four agents, then your own (empty) star. |
 | Theme | `features/auth/lib/themeTransition.ts`, `styles/welcome.css` | next-themes' `setTheme` inside a View Transition; the "after" snapshot waits on a timer (frames are paused while a transition prepares), the crossfade lasts 0.7 s. |
 | Flight | `features/auth/hooks/usePetFlight.ts` | Waits for `[data-tour="composer"]` and `[data-tour="greeting-pet"]` (2 s for the pet, then lands over the composer; 10 s and it gives up), then moves the flying copy every frame toward the greeting pet's live box (`offsetWidth`: the pet is still growing in). `GreetingPet` hides itself while the phase is `flying`; landing calls `land()`. |

@@ -59,3 +59,30 @@ class AccountDeletionStatus(BaseModel):
     reauthRequired: bool
     # What the user must type to confirm — their own email or username.
     confirmWith: str
+
+
+# An interest id as the welcome names it: lowercase, short, no spaces.
+_INTEREST_ID = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
+#: More picks than the welcome offers is not a real answer.
+MAX_INTERESTS = 12
+
+
+class InterestsUpdate(BaseModel):
+    """The answer to "What brings you here?" in the first-visit welcome (plan 49).
+
+    Ids only, as the welcome defines them. The bridge checks their shape and
+    count rather than a fixed list, so a new choice in the welcome needs no
+    bridge release; duplicates are dropped and the picking order is kept.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    interests: list[str] = Field(..., max_length=MAX_INTERESTS)
+
+    @field_validator("interests")
+    @classmethod
+    def _clean(cls, value: list[str]) -> list[str]:
+        for interest in value:
+            if not _INTEREST_ID.match(interest):
+                raise ValueError("Unknown interest.")
+        return list(dict.fromkeys(value))

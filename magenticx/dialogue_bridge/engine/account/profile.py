@@ -65,6 +65,19 @@ async def update_preferred_name(db: AsyncSession, user_id: str, name: str | None
     return user
 
 
+async def save_interests(db: AsyncSession, user_id: str, interests: list[str]) -> None:
+    """Keep what the user picked in the first-visit welcome (plan 49).
+
+    ``interests`` arrives validated and de-duplicated by
+    ``schema.InterestsUpdate``. A replay of the welcome answers again, so the
+    latest answer replaces the earlier one.
+    """
+    user = await _require_user(db, user_id)
+    user.interests = interests
+    await db.commit()
+    logger.info("profile_interests_saved", "A user answered the welcome's interests", count=len(interests))
+
+
 async def read_capped_upload(upload: UploadFile) -> bytes:
     """The upload's bytes, refused (413) as soon as they pass the cap.
 

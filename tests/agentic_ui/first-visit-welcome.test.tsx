@@ -13,7 +13,8 @@ import { MemoryRouter } from "react-router-dom";
  * restored session starts the story instead of hard-reloading into the app,
  * while every other sign-in still reloads; the team marks "For you" from the
  * catalogue's words, never agent ids; the tour skips a step whose target is
- * not on screen; and under reduced motion the story draws no stars and no dust.
+ * not on screen; under reduced motion the story draws no stars and no dust;
+ * and the "What brings you here?" answer is saved once the story moves on.
  */
 // The app's own copy of framer-motion (the tests folder would resolve another).
 const motionPrefs = vi.hoisted(() => ({ reduce: false }));
@@ -26,6 +27,7 @@ const api = vi.hoisted(() => ({
   restoreSessionWhenReachable: vi.fn(),
   beginEntraLogin: vi.fn(),
   getAgents: vi.fn(),
+  saveWelcomeInterests: vi.fn(),
 }));
 vi.mock("@/shared/lib/api", () => api);
 
@@ -38,6 +40,7 @@ import TourLayer from "@/features/onboarding/components/TourLayer";
 import Login from "@/pages/Login";
 import type { Agent } from "@/shared/lib/types";
 import { useWelcomeStore } from "@/shared/stores/welcomeStore";
+import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
 
 const reset = () => useWelcomeStore.setState({ phase: "idle", interests: [], dustFrom: null });
 
@@ -65,6 +68,7 @@ beforeEach(() => {
   motionPrefs.reduce = false;
   Object.values(api).forEach((fn) => fn.mockReset());
   api.getAgents.mockResolvedValue([]);
+  api.saveWelcomeInterests.mockResolvedValue(undefined);
 });
 
 afterEach(() => {
@@ -242,5 +246,20 @@ describe("the story", () => {
     await screen.findByRole("button", { name: /Take me in/ }, { timeout: 3000 });
     expect(document.querySelector("[data-welcome-star]")).toBeNull();
     expect(document.querySelectorAll("[data-team-star]").length).toBeGreaterThan(0);
+  });
+
+  it("saves the picked interests on the account once the story moves on", async () => {
+    motionPrefs.reduce = true;
+    useWorkspaceStore.setState({ userProfile: USER as never });
+    useWelcomeStore.setState({ phase: "story", dustFrom: null });
+    renderStory();
+    fireEvent.click(await screen.findByRole("button", { name: /Nice to meet you/ }, { timeout: 4000 }));
+    fireEvent.click(await screen.findByRole("button", { name: /Research a topic/ }, { timeout: 4000 }));
+    fireEvent.click(screen.getByRole("button", { name: /Write and review code/ }));
+    expect(api.saveWelcomeInterests).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+    await waitFor(() => expect(api.saveWelcomeInterests).toHaveBeenCalledTimes(1));
+    expect(api.saveWelcomeInterests).toHaveBeenCalledWith("u-1", ["research", "code"]);
+    useWorkspaceStore.setState({ userProfile: null });
   });
 });

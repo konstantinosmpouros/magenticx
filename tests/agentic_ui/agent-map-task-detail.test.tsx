@@ -117,11 +117,19 @@ describe("the agent map's detail of a background task", () => {
   it("lets the user answer the task's approval from the map", async () => {
     const value = contextValue(waitingTree());
     renderDetail(value);
-    fireEvent.click(screen.getByRole("button", { name: /Approve/ }));
+    // The same card as the composer's, naming the sub-agent that asks.
+    const card = screen.getAllByRole("button", { name: "Allow" })[0].closest("section")!;
+    expect(card).toHaveTextContent(/Asked by Researcher· Find the sources/);
+    fireEvent.click(screen.getAllByRole("button", { name: "Allow" })[0]);
     await act(async () => {});
     expect(value.resumeTask).toHaveBeenCalledWith(
       "w",
-      expect.objectContaining({ interruptId: "int-1", threadId: "w", decision: "approve" }),
+      expect.objectContaining({
+        interruptId: "int-1",
+        threadId: "w",
+        decision: "approve",
+        decisions: [{ decision: "approve" }],
+      }),
     );
   });
 

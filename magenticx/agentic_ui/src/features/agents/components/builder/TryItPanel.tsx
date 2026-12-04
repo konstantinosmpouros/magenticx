@@ -11,6 +11,7 @@ import { AskUserTakeover } from "@/features/chat/components/AskUserTakeover";
 import type { AttachmentLike } from "@/features/chat/components/message_parts/MessageAttachments";
 import { isAskUserInterrupt } from "@/features/inference";
 import { useMcpToolOrigins } from "@/features/chat/hooks/useMcpToolOrigins";
+import { approvalResumeFields } from "@/features/chat/lib/approvalActions";
 import { McpToolOriginContext } from "@/features/chat/lib/mcpToolOriginContext";
 import type { AgentTrial } from "@/features/agents/hooks/useAgentTrial";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/features/agents/lib/styles";
@@ -117,10 +118,7 @@ export function TryItPanel({
         trial.resume({
           interruptId: interrupt.id,
           threadId: interrupt.threadId,
-          // As the main chat sends it: approve unless every action was rejected.
-          decision: decisions.some((d) => d.decision === "approve") ? "approve" : "reject",
-          reason: decisions.find((d) => d.decision === "reject" && d.reason)?.reason,
-          decisions,
+          ...approvalResumeFields(decisions),
         })
       }
     />

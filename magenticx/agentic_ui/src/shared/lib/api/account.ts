@@ -7,7 +7,7 @@
  * device out — this one included — so the caller leaves the app afterwards.
  */
 import type { AccountDeletionStatus, UserProfile } from "../types";
-import { requestJson } from "../http";
+import { requestJson, requestVoid } from "../http";
 import { normalizeUserProfile } from "../utils";
 import { AccountDeletionStatusSchema } from "../schemas";
 import { ACCOUNT_BASE_PATH, AUTH_BASE_PATH } from "./paths";
@@ -27,6 +27,17 @@ export async function updateProfileName(userId: string, displayName: string | nu
     fallbackMessage: "Could not save your name",
   });
   return normalizeUserProfile(asRecord(data));
+}
+
+// Keep the welcome's "What brings you here?" answer (plan 49): interest ids,
+// in the order picked. A replay of the welcome replaces the earlier answer.
+export async function saveWelcomeInterests(userId: string, interests: string[]): Promise<void> {
+  await requestVoid(`${ACCOUNT_BASE_PATH}/${encodeURIComponent(userId)}/interests`, {
+    method: "PUT",
+    csrf: true,
+    body: { interests },
+    fallbackMessage: "Could not save your answer",
+  });
 }
 
 const avatarUrl = (userId: string) => `${ACCOUNT_BASE_PATH}/${encodeURIComponent(userId)}/avatar`;

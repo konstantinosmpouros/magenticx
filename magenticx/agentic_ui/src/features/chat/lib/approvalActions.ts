@@ -26,6 +26,7 @@ import {
   isGenericHitlDescription,
   type HitlActionRequest,
 } from "@/features/inference/hitl";
+import type { HitlActionDecision } from "@/shared/lib/types";
 
 import type { McpToolOrigin, McpToolOriginOf } from "./mcpToolDirectory";
 import { mcpServerTitle } from "./mcpToolPresentation";
@@ -40,8 +41,8 @@ import {
 } from "./toolPresentation";
 
 /**
- * The approval card's view of one gated tool call (the input-bar takeover,
- * `HitlInputTakeover`): what is asked as one sentence (a verb and the thing it
+ * The approval card's view of one gated tool call (`ApprovalCard`: the input-bar
+ * takeover and a sub-agent task's card alike): what is asked as one sentence (a verb and the thing it
  * acts on), a line of short facts, and only the one detail worth reading
  * before deciding — the file, the diff, the command, the brief. Pure data; the
  * card only renders it (`approval_parts/`).
@@ -49,7 +50,7 @@ import {
  * The tile's tone says how far a call reaches (reading stays neutral, running
  * code is amber, what cannot be undone is red), so the card needs no label for
  * it. `approvalPresentation.ts` stays the summary used by the approval's record
- * in a sub-agent task (`HitlInterruptCard`) and by the history line.
+ * in the chain of thought and by the history line.
  */
 
 export type ApprovalTone = "neutral" | "info" | "warning" | "danger";
@@ -495,6 +496,18 @@ export const approvalSentence = (action: ApprovalAction): string => {
   const text = action.subject.style === "quote" ? `“${action.subject.text}”` : action.subject.text;
   return `${action.verb} ${text}`;
 };
+
+/**
+ * The card's decisions as a resume body's decision fields, the same for the
+ * chat's run, a sub-agent task and the builder's Try it: per-call outcomes in
+ * `decisions`, plus the overall (legacy) decision — approve unless every call
+ * was denied — and the first denial's reason.
+ */
+export const approvalResumeFields = (decisions: HitlActionDecision[]) => ({
+  decision: decisions.some((d) => d.decision === "approve") ? ("approve" as const) : ("reject" as const),
+  reason: decisions.find((d) => d.decision === "reject" && d.reason)?.reason,
+  decisions,
+});
 
 /** Whether an action opens a panel at all: a detail or a note of its own. */
 export const hasApprovalPanel = (action: ApprovalAction): boolean => Boolean(action.detail || action.note);
