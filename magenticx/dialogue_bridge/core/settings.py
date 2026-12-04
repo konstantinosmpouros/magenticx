@@ -433,6 +433,10 @@ class EntraSettings(BaseSettings):
     allowed_group_ids: str | None = Field(None, validation_alias="ENTRA_ALLOWED_GROUP_IDS")
     # SPA path to land on after a successful SSO login.
     post_login_redirect: str = Field("/", validation_alias="ENTRA_POST_LOGIN_REDIRECT")
+    # SPA path a brand-new account lands on after its first SSO login (the
+    # first-visit welcome). Fixed config like the other redirects, never taken
+    # from the request.
+    welcome_redirect: str = Field("/login?welcome=1", validation_alias="ENTRA_WELCOME_REDIRECT")
     # SPA path (with an error query) to bounce to when SSO is denied/fails.
     login_error_redirect: str = Field("/login", validation_alias="ENTRA_LOGIN_ERROR_REDIRECT")
     authority_host: str = Field(

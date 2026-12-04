@@ -7,6 +7,7 @@ import { ThemeProvider } from "next-themes";
 import { THEME_ATTRIBUTE_VALUES, THEME_IDS, migrateStoredTheme } from "@/styles/theme/themes";
 import { ThemeModeSync } from "@/shared/ui/theme-mode-sync";
 import { WorkspaceShell } from "./app/WorkspaceShell";
+import { WelcomeOverlay } from "./app/WelcomeOverlay";
 import ChatView from "./pages/ChatView";
 import LegacyTasksRedirect from "./pages/LegacyTasksRedirect";
 import {
@@ -163,6 +164,9 @@ const App = () => {
               </Routes>
             )}
           </Suspense>
+          {/* The first-visit story (plan 49), above the routes so it lives through
+              the move from the sign-in page into the chat (WelcomeOverlay). */}
+          {consented ? <WelcomeOverlay /> : null}
         </TooltipProvider>
       </ThemeProvider>
     </QueryClientProvider>

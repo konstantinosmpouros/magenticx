@@ -9,6 +9,7 @@ import { usePetStage } from "@/shared/hooks/usePetStage";
 import { GREETING_SCENES, lookAround, sendJump } from "@/shared/lib/pet-motion";
 import type { PetScene, PrivatePersonaId } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
+import { useWelcomeStore } from "@/shared/stores/welcomeStore";
 import { Companion } from "@/shared/ui/companion";
 import { PetStage } from "@/shared/ui/pet-stage";
 
@@ -50,6 +51,11 @@ type GreetingPetProps = {
  * When the greeting leaves because the user sent a message, the greeting's
  * AnimatePresence says so (`custom`): the pet does its send jump while the
  * greeting holds on for it, then fades out thinking.
+ *
+ * It is the first-visit welcome's landing spot (plan 49): `data-tour=
+ * "greeting-pet"` marks its box, and while the story's pet flies in it stays
+ * hidden (its layout box kept, so the flight can aim at it), then shows on
+ * the spot the flying pet lands on.
  */
 export function GreetingPet({ busy, typing, headlineRef, composerRef, persona = null, className }: GreetingPetProps) {
   const stageRef = useRef<HTMLDivElement>(null);
@@ -70,10 +76,12 @@ export function GreetingPet({ busy, typing, headlineRef, composerRef, persona = 
   if (persona && !disguised) setDisguised(true);
   const uid = `persona-${useId().replace(/:/g, "")}`;
   const slot = { persona: acting.worn, act: acting.act, reduce: acting.reduce, uid };
+  const welcomeLanding = useWelcomeStore((s) => s.phase === "flying");
 
   return (
     <motion.div
-      className={cn("relative", className)}
+      data-tour="greeting-pet"
+      className={cn("relative", welcomeLanding && "invisible", className)}
       animate={acting.petControls}
       style={{ transformOrigin: "50% 85%" }}
       data-persona={acting.worn ?? undefined}

@@ -137,6 +137,7 @@ export default function ChatHeader({
     >
       <div className="flex w-full items-center gap-1.5 md:gap-3">
         <SidebarTrigger
+          data-tour="menu"
           aria-label="Toggle sidebar"
           className="inline-flex h-10 w-10 rounded-xl bg-transparent text-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:bg-[hsl(var(--hover-surface-strong))] focus-visible:ring-2 focus-visible:ring-ring md:hidden [&_svg]:size-5"
         />
@@ -262,6 +263,7 @@ export default function ChatHeader({
                         onClick={onTogglePrivate}
                         onMouseDown={(e) => e.preventDefault()}
                         aria-pressed="false"
+                        data-tour="private"
                         aria-label="Private chat"
                         className={`inline-flex h-10 w-10 items-center justify-center rounded-xl text-muted-foreground hover:text-foreground transition-smooth ${INTERACTIVE_SURFACE} focus-ring`}
                       >

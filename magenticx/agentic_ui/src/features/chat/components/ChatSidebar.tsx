@@ -16,6 +16,7 @@ import {
   Settings,
   Shapes,
   ShieldCheck,
+  Sparkles,
   UserRound,
   Workflow,
 } from "lucide-react";
@@ -69,6 +70,7 @@ import {
 } from "@/features/chat/components/SidebarListRow";
 import { ConversationRow, type RowFocusHandoff } from "@/features/chat/components/ConversationRow";
 import { SelectedIndicator } from "@/shared/ui/selected-indicator";
+import { useWelcomeStore } from "@/shared/stores/welcomeStore";
 
 type ChatSidebarProps = {
   conversations: ConversationSummary[];
@@ -944,6 +946,16 @@ function ChatSidebar({
         </div>
         <span>Help center</span>
       </DropdownMenu.Item>
+      {/* The first-visit welcome again (plan 49): the story over the app, then the tour. */}
+      <DropdownMenu.Item
+        onSelect={() => handleProfileMenuAction(() => useWelcomeStore.getState().replay())}
+        className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1 transition-colors data-[highlighted]:bg-[hsl(var(--hover-surface))] focus-visible:outline-none data-[highlighted]:outline-none"
+      >
+        <div className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground">
+          <Sparkles size={16} />
+        </div>
+        <span>Replay the welcome</span>
+      </DropdownMenu.Item>
       <DropdownMenu.Separator className="my-1 h-px bg-border/60" />
       <DropdownMenu.Item asChild>
         <a
@@ -1083,6 +1095,7 @@ function ChatSidebar({
           <SidebarMenuItem>
             <SidebarMenuButton
               size="lg"
+              data-tour="workspace"
               onClick={handleSearchClick}
               className={cn(
                 // Frozen by construction: a constant px-1.5 lead + full width in both
@@ -1101,6 +1114,7 @@ function ChatSidebar({
           <SidebarMenuItem>
             <SidebarMenuButton
               size="lg"
+              data-tour="workspace"
               onClick={handleArtifactsClick}
               isActive={activePage === "artifacts"}
               aria-current={activePage === "artifacts" ? "page" : undefined}
@@ -1126,6 +1140,7 @@ function ChatSidebar({
           <SidebarMenuItem>
             <SidebarMenuButton
               size="lg"
+              data-tour="workspace"
               onClick={handlePluginsClick}
               isActive={activePage === "plugins"}
               aria-current={activePage === "plugins" ? "page" : undefined}
@@ -1150,6 +1165,7 @@ function ChatSidebar({
           <SidebarMenuItem>
             <SidebarMenuButton
               size="lg"
+              data-tour="workspace"
               onClick={handleAutomationsClick}
               isActive={activePage === "automations"}
               aria-current={activePage === "automations" ? "page" : undefined}
@@ -1182,6 +1198,7 @@ function ChatSidebar({
           <SidebarMenuItem>
             <SidebarMenuButton
               size="lg"
+              data-tour="agents"
               onClick={handleAgentsClick}
               isActive={activePage === "agents"}
               aria-current={activePage === "agents" ? "page" : undefined}
@@ -1209,6 +1226,7 @@ function ChatSidebar({
       {/* The body itself never scrolls: the "Chats" heading stays pinned and
           only the conversation list below it scrolls (and pages in more). */}
       <SidebarContent
+        data-tour="history"
         className="flex-1 overflow-hidden pl-3 pr-0 pt-2"
         onClick={toggleCollapsedOnBlankArea}
       >
@@ -1324,6 +1342,7 @@ function ChatSidebar({
                   >
                     <SidebarMenuButton
                       size="lg"
+                      data-tour="profile"
                       className={cn(
                         // A card when the rail is open, like New chat; frozen by construction:
                         // the same h-14 and the same 6px lead (1px border + px-[5px]) in both

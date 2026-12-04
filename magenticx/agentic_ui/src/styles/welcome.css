@@ -1,0 +1,66 @@
+/* The first-visit welcome (plan 49): the sign-in card turning to stardust and
+   the theme crossfade the story's "Choose your light" plays.
+
+   The card dissolve is driven by the sign-in page's own state (Login.tsx sets
+   `data-dissolve` on its card, column and footer); these keyframes are what it
+   looks like. Keyframes rather than transitions: the start state (the whole
+   card) must not be applied ahead of time, or the clip-path would cut the
+   card's glow on every sign-in. An animation also outranks the inline opacity
+   framer-motion leaves on the column after its entrance. */
+
+/* The card is wiped away left to right, blurring as it goes, while the
+   stardust (features/auth/components/welcome/Stardust) rises out of it. */
+.login-shell[data-dissolve="true"] {
+  animation: welcome-card-wipe 0.65s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  pointer-events: none;
+}
+
+/* The product column and the legal links fade into the sky. */
+[data-welcome-fade="true"] {
+  animation: welcome-fade-away 0.8s ease forwards;
+  pointer-events: none;
+}
+
+@keyframes welcome-card-wipe {
+  from {
+    clip-path: inset(0 0 0 0 round 28px);
+    filter: blur(0);
+  }
+  to {
+    clip-path: inset(0 0 0 100% round 28px);
+    filter: blur(2px);
+  }
+}
+
+@keyframes welcome-fade-away {
+  from {
+    opacity: 1;
+    filter: blur(0);
+  }
+  to {
+    opacity: 0;
+    filter: blur(6px);
+  }
+}
+
+/* The theme crossfade's pace (the browser's default is a quick 0.25 s): the
+   whole screen eases from the old theme to the new one (themeTransition.ts). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.7s;
+  animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Reduced motion: no wipe and no blur, the card and column simply fade. */
+@media (prefers-reduced-motion: reduce) {
+  .login-shell[data-dissolve="true"],
+  [data-welcome-fade="true"] {
+    animation: welcome-plain-fade 0.3s ease forwards;
+  }
+}
+
+@keyframes welcome-plain-fade {
+  to {
+    opacity: 0;
+  }
+}

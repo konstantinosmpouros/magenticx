@@ -341,7 +341,8 @@ def sso_login(client, monkeypatch, bind_sign_in):
     "add another account", which production carries across the redirect via
     ``consume_park_intent``.
 
-    Returns the callback response: a 302 to ``/`` on success, or to
+    Returns the callback response: a 302 to ``/`` on success (to
+    ``/login?welcome=1`` when the sign-in created the account), or to
     ``/login?sso=<reason>`` when the sign-in is refused.
     """
 

@@ -27,6 +27,11 @@ export const loadNotFound = () => import("@/pages/NotFound");
 export const loadProfilePanel = () => import("@/features/settings/components/ProfilePanel");
 export const loadAttachmentPreviewPanel = () =>
   import("@/features/attachments/components/AttachmentPreviewPanel");
+// The first-visit welcome (plan 49): shown once per new account and on a
+// replay, so neither is warmed with the pages below — WelcomeOverlay fetches
+// the story as soon as the sign-in page lands with `?welcome=1`.
+export const loadWelcomeStory = () => import("@/features/auth/components/welcome/WelcomeStory");
+export const loadTourLayer = () => import("@/features/onboarding/components/TourLayer");
 
 /** What a signed-in person is likely to open next, warmed in this order. */
 const PREFETCH_ORDER = [
