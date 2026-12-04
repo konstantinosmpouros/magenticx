@@ -62,12 +62,30 @@ class McpPendingToolChange(BaseModel):
     changed: list[str] = Field(default_factory=list)
 
 
+class McpKeyOut(BaseModel):
+    """How a catalogue server takes the user's own key (never the key itself).
+
+    ``header`` is where it goes (``None`` = ``Authorization: Bearer``);
+    ``optional`` marks a server that also runs without one, at the vendor's
+    free limits; ``url`` is the vendor's page for getting a key.
+    """
+
+    header: str | None = None
+    optional: bool = False
+    url: str | None = None
+
+
 class McpServerOut(BaseModel):
     """One of the user's servers (contract §4 ``McpServer``).
 
     ``web_search``: the server searches the web, so its tool results get
     source citations in answers — a catalogue server's entry flag (read-only),
-    a remote server's user choice.
+    a remote server's user choice. ``key``: a catalogue server that takes the
+    user's key (its entry's description), so the page can offer Add key even
+    while the server runs keyless; ``None`` for every other server.
+    ``logo_host``: the site whose icon is the server's logo (its catalogue
+    entry's vendor site, else its URL's registrable domain), served by the
+    bridge's icon proxy.
     """
 
     id: str
@@ -88,6 +106,8 @@ class McpServerOut(BaseModel):
     secret: McpSecretOut | None = None
     oauth: McpOAuthOut | None = None
     pending_tool_change: McpPendingToolChange | None = None
+    key: McpKeyOut | None = None
+    logo_host: str | None = None
 
 
 class McpCatalogueEntryOut(BaseModel):
@@ -103,6 +123,12 @@ class McpCatalogueEntryOut(BaseModel):
     tools_hint: list[str] = Field(default_factory=list)
     #: A web search server: its results get source citations (set by migrations).
     web_search: bool = False
+    #: A ``token`` entry's key: where it goes, whether it is optional, where to get one.
+    key: McpKeyOut | None = None
+    #: The vendor's site, whose icon (via the bridge's icon proxy) is the logo.
+    logo_host: str | None = None
+    #: The catalogue filter's kind: web search, code and docs, or work apps.
+    category: Literal["search", "dev", "work"] = "dev"
     added: bool = False
 
 

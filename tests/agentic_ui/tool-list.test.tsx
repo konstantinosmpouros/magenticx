@@ -1,8 +1,10 @@
 // @vitest-environment happy-dom
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { ToolList } from "@/features/agents/components/detail/ToolList";
+import { TooltipProvider } from "@/shared/ui/tooltip";
 import type { AgentToolRow } from "@/shared/lib/types";
 
 /**
@@ -34,17 +36,32 @@ const rows = [
   tool({ key: "read_file", kind: "builtin", group: "Filesystem" }),
 ];
 
+/** The filter is the shared toolbar button, whose tooltip needs the app's provider. */
+const renderList = (ui: ReactElement) => render(<TooltipProvider>{ui}</TooltipProvider>);
+
 describe("ToolList", () => {
+  it("filters on or off from the toolbar filter menu, each choice with its count", async () => {
+    renderList(<ToolList tools={rows} onToggle={vi.fn()} />);
+    fireEvent.click(within(screen.getByRole("navigation", { name: "Sources" })).getByText("tavily"));
+    fireEvent.keyDown(screen.getByRole("button", { name: "Filter tools" }), { key: "Enter" });
+    const off = await screen.findByRole("menuitemradio", { name: /Off/ });
+    expect(within(off).getByText("1")).toBeTruthy();
+    fireEvent.click(off);
+    expect(screen.getByText("extract")).toBeTruthy();
+    expect(screen.queryByText("search")).toBeNull();
+    expect(screen.getByRole("button", { name: "Filter: Off" })).toBeTruthy();
+  });
+
+
   it("opens on the first MCP server and shows only its tools", () => {
-    render(<ToolList tools={rows} onToggle={vi.fn()} />);
+    renderList(<ToolList tools={rows} onToggle={vi.fn()} />);
     expect(screen.getByText("search_papers")).toBeTruthy();
     expect(screen.queryByText("search")).toBeNull();
-    expect(screen.getByText("3 of 4 tools on.")).toBeTruthy();
   });
 
   it("turns a whole server off in one call, sending only that server's rows", () => {
     const onSetAll = vi.fn();
-    render(<ToolList tools={rows} onToggle={vi.fn()} onSetAll={onSetAll} />);
+    renderList(<ToolList tools={rows} onToggle={vi.fn()} onSetAll={onSetAll} />);
     fireEvent.click(within(screen.getByRole("navigation", { name: "Sources" })).getByText("tavily"));
     fireEvent.click(screen.getByRole("button", { name: "Turn all off" }));
     expect(onSetAll).toHaveBeenCalledTimes(1);
@@ -55,12 +72,12 @@ describe("ToolList", () => {
   });
 
   it("disables Turn all on when everything is already on", () => {
-    render(<ToolList tools={rows} onToggle={vi.fn()} onSetAll={vi.fn()} />);
+    renderList(<ToolList tools={rows} onToggle={vi.fn()} onSetAll={vi.fn()} />);
     expect((screen.getByRole("button", { name: "Turn all on" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("shows built-ins as always on, without a switch or bulk actions", () => {
-    render(<ToolList tools={rows} onToggle={vi.fn()} onSetAll={vi.fn()} />);
+    renderList(<ToolList tools={rows} onToggle={vi.fn()} onSetAll={vi.fn()} />);
     fireEvent.click(within(screen.getByRole("navigation", { name: "Sources" })).getByText("Built-in"));
     expect(screen.getByText("read_file")).toBeTruthy();
     expect(screen.getAllByText("Always on").length).toBeGreaterThan(0);
@@ -69,14 +86,14 @@ describe("ToolList", () => {
   });
 
   it("searches across every source", () => {
-    render(<ToolList tools={rows} onToggle={vi.fn()} />);
+    renderList(<ToolList tools={rows} onToggle={vi.fn()} />);
     fireEvent.change(screen.getByLabelText("Search tools"), { target: { value: "search" } });
     expect(screen.getByText("search")).toBeTruthy();
     expect(screen.getByText("search_papers")).toBeTruthy();
   });
 
   it("shows the first sentence and the rest on request", () => {
-    render(<ToolList tools={rows} onToggle={vi.fn()} />);
+    renderList(<ToolList tools={rows} onToggle={vi.fn()} />);
     fireEvent.click(within(screen.getByRole("navigation", { name: "Sources" })).getByText("tavily"));
     expect(screen.getByText("Search the web.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Show more" }));
@@ -95,7 +112,7 @@ describe("ToolList", () => {
       tool({ key: "r-9c1d/list", group: "r-9c1d", serverId: "r-9c1d", serverKind: "remote", trusted: true }),
     ];
     const onSetAll = vi.fn();
-    render(<ToolList tools={mine} onToggle={vi.fn()} onSetAll={onSetAll} />);
+    renderList(<ToolList tools={mine} onToggle={vi.fn()} onSetAll={onSetAll} />);
 
     const nav = screen.getByRole("navigation", { name: "Sources" });
     expect(within(nav).getAllByRole("button").map((b) => b.textContent)).toEqual([
@@ -116,7 +133,7 @@ describe("ToolList", () => {
 
   it("toggles one tool through its switch", () => {
     const onToggle = vi.fn();
-    render(<ToolList tools={rows} onToggle={onToggle} />);
+    renderList(<ToolList tools={rows} onToggle={onToggle} />);
     fireEvent.click(screen.getByRole("switch", { name: "Disable search_papers" }));
     expect(onToggle).toHaveBeenCalledWith(expect.objectContaining({ key: "arxiv/search_papers" }));
   });

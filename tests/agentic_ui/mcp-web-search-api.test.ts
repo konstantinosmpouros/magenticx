@@ -110,3 +110,59 @@ describe("web_search on the wire", () => {
     expect(saved.webSearch).toBe(false);
   });
 });
+
+describe("a catalogue server's key on the wire", () => {
+  it("maps key on servers and entries; a missing or junk key is null, a non-https key page dropped", async () => {
+    const exa = { header: "x-api-key", optional: true, url: "https://dashboard.exa.ai/api-keys" };
+    fetchMock.mockResolvedValueOnce(
+      json({
+        servers: [
+          wireServer({ id: "exa", kind: "catalogue", catalogue_id: "exa", key: exa }),
+          wireServer({ id: "r-plain" }),
+        ],
+        catalogue: [
+          wireEntry({ id: "exa", kind: "vendor_remote", auth_type: "token", key: exa }),
+          wireEntry({ id: "hf", kind: "vendor_remote", auth_type: "token",
+            key: { header: null, optional: true, url: "javascript:alert(1)" } }),
+          wireEntry({ id: "junk", kind: "vendor_remote", key: "yes" }),
+        ],
+        secrets_window: false,
+      }),
+    );
+    const list = await getMcpServers("u1");
+    expect(Object.fromEntries(list.servers.map((s) => [s.id, s.key]))).toEqual({ exa, "r-plain": null });
+    expect(Object.fromEntries(list.catalogue.map((e) => [e.id, e.key]))).toEqual({
+      exa,
+      hf: { header: null, optional: true, url: null },
+      junk: null,
+    });
+  });
+
+  it("maps logo_host and category; a logo host that is not a bare hostname is dropped", async () => {
+    fetchMock.mockResolvedValueOnce(
+      json({
+        servers: [
+          wireServer({ id: "r-figma", logo_host: "figma.com" }),
+          wireServer({ id: "r-evil", logo_host: "javascript:alert(1)" }),
+          wireServer({ id: "r-none" }),
+        ],
+        catalogue: [
+          wireEntry({ id: "notion", kind: "vendor_remote", logo_host: "notion.com", category: "work" }),
+          wireEntry({ id: "odd", kind: "vendor_remote", logo_host: "https://odd.example.com/x", category: "games" }),
+        ],
+        secrets_window: false,
+      }),
+    );
+    const list = await getMcpServers("u1");
+    expect(Object.fromEntries(list.servers.map((s) => [s.id, s.logoHost]))).toEqual({
+      "r-figma": "figma.com",
+      "r-evil": null,
+      "r-none": null,
+    });
+    expect(list.catalogue.map((e) => [e.id, e.logoHost, e.category])).toEqual([
+      ["notion", "notion.com", "work"],
+      // A URL is cut to its host; an unknown kind reads as code and docs.
+      ["odd", "odd.example.com", "dev"],
+    ]);
+  });
+});

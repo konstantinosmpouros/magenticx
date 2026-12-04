@@ -18,6 +18,11 @@ sees one run's bundle (``engine.agents.mcp_access``).
   through the egress proxy, and its tools are snapshotted; a server that
   answers "sign-in required" with OAuth metadata is saved as "Connect
   needed". At most ``MCP_MAX_SERVERS_PER_USER`` servers, names unique.
+* **A catalogue server's key** goes where its entry says (``key_header``, else
+  ``Authorization: Bearer``); the UI always sends it as
+  ``authorization_token``. An entry whose key is optional (Exa, Hugging Face,
+  Context7) is added keyless and runs at the vendor's free limits; adding a
+  key later lifts them, clearing it goes back to keyless.
 * **Secrets are write-only** and change only inside the fresh-sign-in window
   (``403 step_up_required`` otherwise): adding, replacing or clearing a key,
   and removing a server that holds one. Switching a server on or off, Trusted
@@ -38,6 +43,7 @@ from typing import Any
 
 import httpx
 from fastapi import HTTPException, status
+from pydantic import SecretStr
 from sqlalchemy import delete, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -56,6 +62,7 @@ from engine.agents.mcp_url_guard import McpUrlError, check_url
 from schema.agents.mcp_servers import (
     McpAddBody,
     McpCatalogueEntryOut,
+    McpKeyOut,
     McpOAuthOut,
     McpPatchBody,
     McpPendingToolChange,
@@ -151,6 +158,13 @@ def _oauth_view(row: UserMcpServerTable, metas: dict[str, user_secrets.UserSecre
     return McpOAuthOut(state="connected")
 
 
+def key_view(entry: McpCatalogueEntryTable | None) -> McpKeyOut | None:
+    """How a catalogue entry takes the user's key, or None when it takes none."""
+    if not registry.takes_key(entry):
+        return None
+    return McpKeyOut(header=entry.key_header, optional=bool(entry.key_optional), url=entry.key_url)
+
+
 def server_view(
     row: UserMcpServerTable,
     entry: McpCatalogueEntryTable | None,
@@ -185,6 +199,8 @@ def server_view(
         secret=_secret_view(row, metas, window),
         oauth=_oauth_view(row, metas),
         pending_tool_change=McpPendingToolChange(**pending) if pending else None,
+        key=key_view(entry) if row.kind == registry.KIND_CATALOGUE else None,
+        logo_host=registry.logo_host(row, entry),
     )
 
 
@@ -213,7 +229,8 @@ async def list_mcp_servers(db: AsyncSession, user_id: str, session_id: str) -> M
                 id=entry.id, kind=entry.kind, name=entry.display_name, description=entry.description or "",
                 logo=entry.logo, url=entry.url, auth_type=entry.auth_type,
                 tools_hint=[str(t) for t in (entry.tools_hint or [])][:20],
-                web_search=bool(entry.web_search), added=entry.id in added,
+                web_search=bool(entry.web_search), key=key_view(entry),
+                logo_host=entry.site, category=entry.category or "dev", added=entry.id in added,
             )
             for entry in entries.values()
         ],
@@ -312,7 +329,13 @@ async def delete_server(db: AsyncSession, user_id: str, row: UserMcpServerTable)
 # Add
 # ---------------------------------------------------------------------------
 async def _add_catalogue(db: AsyncSession, user_id: str, catalogue_id: str) -> UserMcpServerTable:
-    """Add a catalogue entry (idempotent: an entry already added is returned as it is)."""
+    """Add a catalogue entry (idempotent: an entry already added is returned as it is).
+
+    A server that runs with nothing (keyless, or an optional key not given) is
+    tested at once, like a custom server, so it joins runs without the user
+    pressing Test. One that still needs a key or a sign-in is tested when that
+    arrives (the key's PATCH, the OAuth callback).
+    """
     entries = await registry.catalogue(db)
     entry = entries.get(catalogue_id)
     if entry is None:
@@ -322,12 +345,21 @@ async def _add_catalogue(db: AsyncSession, user_id: str, catalogue_id: str) -> U
         return existing
     await ensure_capacity(db, user_id)
     now = registry.utcnow()
+    # An optional key starts absent: the server runs keyless until the user adds one.
+    auth_type, auth_header = registry.catalogue_auth(entry, keyed=False)
     row = UserMcpServerTable(
         user_id=user_id, server_id=entry.id, kind=registry.KIND_CATALOGUE, catalogue_id=entry.id,
-        display_name=entry.display_name, url=None, auth_type=entry.auth_type, auth_header=None,
+        display_name=entry.display_name, url=None, auth_type=auth_type, auth_header=auth_header,
         enabled=True, trusted=False, web_search=False,   # the entry's flag is authoritative
         health="unknown", installed_at=now, created_at=now, updated_at=now,
     )
+    if auth_type == registry.AUTH_NONE and entry.url:
+        try:
+            result = await probe_if_enabled(entry.url, {})
+        except McpEgressUnavailable:
+            result = None   # saved unchecked (health "unknown"); Test connection retries it
+        if result is not None:
+            registry.record_probe(row, result, fresh=True)
     db.add(row)
     return row
 
@@ -409,9 +441,12 @@ async def update_server(
                              "A catalogue server's web search setting is fixed.")
     if "custom_header" in fields and not remote:
         raise registry.error(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_request",
-                             "A catalogue server takes an authorization token only.")
+                             "A catalogue server takes its key as authorization_token.")
     entries = await registry.catalogue(db)
     entry = entries.get(row.catalogue_id or "")
+    if "authorization_token" in fields and not remote and not registry.takes_key(entry):
+        raise registry.error(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_request",
+                             "This server takes no key.")
 
     url_changed = False
     if body.name is not None and body.name.strip() != (row.display_name or ""):
@@ -423,7 +458,9 @@ async def update_server(
         row.url = new_url
 
     try:
-        if "authorization_token" in fields:
+        if "authorization_token" in fields and not remote:
+            await _write_catalogue_key(db, user_id, row, entry, body.authorization_token)
+        elif "authorization_token" in fields:
             variable = registry.token_variable(row.server_id)
             if body.authorization_token is None:
                 await remove_variable(db, user_id, row.server_id, variable)
@@ -440,8 +477,8 @@ async def update_server(
                 await put_variable(db, user_id, row.server_id,
                                    registry.header_variable(row.server_id, body.custom_header.name),
                                    body.custom_header.value.get_secret_value())
-        if secret_change:
-            row.auth_type = await _auth_type_after_change(db, user_id, row, entry)
+        if secret_change and remote:
+            row.auth_type = await _auth_type_after_change(db, user_id, row)
     except user_secrets.UserSecretsError as exc:
         await db.rollback()
         raise secrets_error(exc) from exc
@@ -498,12 +535,34 @@ async def update_server(
     return await _view_one(db, user_id, row, window=True if secret_change else await has_secrets_window(ctx.id))
 
 
-async def _auth_type_after_change(
-    db: AsyncSession, user_id: str, row: UserMcpServerTable, entry: McpCatalogueEntryTable | None
-) -> str:
-    """The server's auth type once its keys changed: what it now holds (a catalogue entry keeps its own)."""
-    if entry is not None:
-        return entry.auth_type
+async def _write_catalogue_key(
+    db: AsyncSession, user_id: str, row: UserMcpServerTable, entry: McpCatalogueEntryTable,
+    key: SecretStr | None,
+) -> None:
+    """Save (or, with ``None``, clear) a catalogue server's key in the slot its entry names.
+
+    The row's auth follows the entry (``registry.catalogue_auth``): keyless
+    again for a cleared optional key, still expecting one for a required key.
+    A value in any other slot the row held is removed, so a key never lingers
+    where the server no longer reads it.
+    """
+    auth_type, auth_header = registry.catalogue_auth(entry, keyed=key is not None)
+    target = None
+    if key is not None:
+        target = (registry.header_variable(row.server_id, auth_header) if auth_header
+                  else registry.token_variable(row.server_id))
+    held = {registry.token_variable(row.server_id)}
+    if row.auth_header:
+        held.add(registry.header_variable(row.server_id, row.auth_header))
+    for variable in sorted(held - {target}):
+        await remove_variable(db, user_id, row.server_id, variable)
+    row.auth_type, row.auth_header = auth_type, auth_header
+    if key is not None and target is not None:
+        await put_variable(db, user_id, row.server_id, target, key.get_secret_value())
+
+
+async def _auth_type_after_change(db: AsyncSession, user_id: str, row: UserMcpServerTable) -> str:
+    """A custom server's auth type once its keys changed: what it now holds."""
     has_token = await user_secrets.list_meta(
         db, user_id=user_id, purpose_prefix=f"{registry.secret_prefix(row.server_id)}var:")
     token_purpose = registry.var_purpose(row.server_id, registry.token_variable(row.server_id))
@@ -654,6 +713,7 @@ __all__ = [
     "filter_tool_rows",
     "install_catalogue_server",
     "installed_server_ids",
+    "key_view",
     "list_mcp_servers",
     "remove_server",
     "require_window",

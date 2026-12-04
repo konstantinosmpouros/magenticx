@@ -139,7 +139,9 @@ function renderPlugins(path: string, over: Record<string, unknown> = {}) {
 const withMcp = (ui: ReactNode) =>
   render(
     <QueryClientProvider client={newClient()}>
+      <TooltipProvider>
       <MemoryRouter initialEntries={["/plugins?tab=mcp"]}>{ui}</MemoryRouter>
+      </TooltipProvider>
     </QueryClientProvider>,
   );
 
@@ -644,16 +646,18 @@ describe("the Tools tab and Plugins", () => {
 
   it("says a server the agent lists is not in your Plugins, and links to install more", () => {
     render(
-      <MemoryRouter>
-        <ToolList
-          tools={[
-            tool({ key: "arxiv/search_papers", serverInstalled: false }),
-            tool({ key: "tavily/search" }),
-          ]}
-          onToggle={vi.fn()}
-          pluginsHref={pluginsPath("mcp")}
-        />
-      </MemoryRouter>,
+      <TooltipProvider>
+        <MemoryRouter>
+          <ToolList
+            tools={[
+              tool({ key: "arxiv/search_papers", serverInstalled: false }),
+              tool({ key: "tavily/search" }),
+            ]}
+            onToggle={vi.fn()}
+            pluginsHref={pluginsPath("mcp")}
+          />
+        </MemoryRouter>
+      </TooltipProvider>,
     );
     // arxiv sorts first, so it is the open source.
     expect(

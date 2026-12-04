@@ -10,6 +10,7 @@ import {
 } from "@/features/workflows/lib/routes";
 
 import { useChatWorkspaceContext } from "@/app/workspaceContext";
+import { usePageEntrance } from "@/shared/hooks/usePageEntrance";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -40,12 +41,14 @@ export default function WorkflowView() {
   const routerNavigate = useNavigate();
   const { workflowId = "", runId } = useParams();
 
+  const pageInitial = usePageEntrance();
+
   return (
     <motion.div
       // z-30 like the other pages: under the mobile sidebar (z-40/50).
       className="absolute inset-0 z-30 origin-top bg-background"
       variants={reduceMotion ? PAGE_FADE : PAGE}
-      initial="hidden"
+      initial={pageInitial}
       animate="shown"
       exit="exit"
     >

@@ -17,6 +17,7 @@ import type {
   McpCatalogueEntry,
   McpConfigPreview,
   McpConfigView,
+  McpKeyInfo,
   McpServer,
   McpServerTool,
   McpServersResponse,
@@ -24,6 +25,7 @@ import type {
   McpUpdateServerBody,
 } from "../types";
 import { requestJson, requestVoid } from "../http";
+import { siteHost } from "../siteIcons";
 import {
   McpConfigPreviewWireSchema,
   McpConfigViewWireSchema,
@@ -90,12 +92,25 @@ const toServer = (server: McpServerWire): McpServer => ({
         changed: server.pending_tool_change.changed,
       }
     : null,
+  key: toKey(server.key),
+  logoHost: logoHost(server.logo_host),
 });
 
 // A logo is drawn as an <img>: only a same-origin path survives (the CSP
 // allows no other image host, and a `javascript:`/remote URL must never land).
 const sameOriginPath = (value: string | null): string | null =>
   value && /^\/(?!\/)[^\s]*$/.test(value) ? value : null;
+
+// A logo host only ever names an icon our own origin serves (`faviconUrl`):
+// a bare hostname is kept, anything else is dropped (the initial stands in).
+const logoHost = (value: string | null): string | null => (value ? siteHost(value) || null : null);
+
+// The vendor's "get a key" page is a link the user opens: only an https URL is kept.
+const httpsUrl = (value: string | null): string | null =>
+  value && /^https:\/\/[^\s]+$/.test(value) ? value : null;
+
+const toKey = (key: McpServerWire["key"]): McpKeyInfo | null =>
+  key ? { header: key.header, optional: key.optional, url: httpsUrl(key.url) } : null;
 
 const toCatalogueEntry = (entry: McpCatalogueEntryWire): McpCatalogueEntry => ({
   id: entry.id,
@@ -107,6 +122,9 @@ const toCatalogueEntry = (entry: McpCatalogueEntryWire): McpCatalogueEntry => ({
   authType: entry.auth_type,
   toolsHint: entry.tools_hint,
   webSearch: entry.web_search,
+  key: toKey(entry.key),
+  logoHost: logoHost(entry.logo_host),
+  category: entry.category,
   added: entry.added,
 });
 

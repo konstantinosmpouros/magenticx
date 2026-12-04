@@ -22,6 +22,7 @@ import type { AutomationsArea } from "@/shared/lib/types";
 
 import { useChatWorkspaceContext } from "@/app/workspaceContext";
 import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
+import { usePageEntrance } from "@/shared/hooks/usePageEntrance";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -146,6 +147,8 @@ export default function AutomationsView() {
     };
   }, []);
 
+  const pageInitial = usePageEntrance();
+
   return (
     <motion.div
       // z-30, not z-50: this fills the sidebar's content pane, and the mobile
@@ -156,7 +159,7 @@ export default function AutomationsView() {
       // portals out.
       className="absolute inset-0 z-30 origin-top bg-background"
       variants={reduceMotion ? PAGE_FADE : PAGE}
-      initial="hidden"
+      initial={pageInitial}
       animate="shown"
       exit="exit"
     >

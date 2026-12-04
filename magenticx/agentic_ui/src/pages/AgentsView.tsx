@@ -9,6 +9,7 @@ import { pluginsPath } from "@/features/plugins/lib/routes";
 import { useChatWorkspaceContext } from "@/app/workspaceContext";
 import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
 import { PageFallback } from "@/shared/ui/page-fallback";
+import { usePageEntrance } from "@/shared/hooks/usePageEntrance";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -98,13 +99,15 @@ export default function AgentsView() {
   // agent's tabs, which only change the query) does not replay the fade.
   const pageKey = pageKindOf(location.pathname);
 
+  const pageInitial = usePageEntrance();
+
   return (
     <motion.div
       // z-30, not z-50 — see AutomationsView: the mobile sidebar is a fixed sibling at
       // z-40/z-50 and must paint over this page. Dialogs and menus portal out.
       className="absolute inset-0 z-30 origin-top bg-background"
       variants={reduceMotion ? PAGE_FADE : PAGE}
-      initial="hidden"
+      initial={pageInitial}
       animate="shown"
       exit="exit"
     >

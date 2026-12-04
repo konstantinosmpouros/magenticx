@@ -16,7 +16,6 @@
  * Pure functions only; the hook is `hooks/useMcpToolOrigins.ts`.
  */
 import type { McpServer, McpServersResponse } from "@/shared/lib/types";
-import { siteHost } from "@/shared/lib/siteIcons";
 
 /** The server behind a tool call, as the card shows it. */
 export type McpToolOrigin = {
@@ -36,28 +35,6 @@ export type McpToolOrigin = {
 export type McpToolOriginOf = (toolName: string) => McpToolOrigin | null;
 
 /**
- * A vendor's MCP endpoint often lives on another domain than its product
- * (`api.githubcopilot.com`): the product's site gives the icon people know.
- */
-const CATALOGUE_SITES: Record<string, string> = { github: "github.com" };
-
-/**
- * `mcp.linear.app` → `linear.app`, `crm.acme.dev` → `acme.dev`: the endpoint's
- * subdomain is not the brand. Keeps three labels for a two-part suffix
- * (`acme.co.uk`).
- */
-const brandHost = (url: string | null): string | null => {
-  const host = url ? siteHost(url) : "";
-  if (!host) return null;
-  const labels = host.split(".");
-  if (labels.length <= 2 || /^\d+$/.test(labels[labels.length - 1])) return host;
-  const twoPartSuffix =
-    labels[labels.length - 1].length === 2 && /^(?:co|com|org|net|gov|ac|edu)$/i.test(labels[labels.length - 2]);
-  const keep = twoPartSuffix ? 3 : 2;
-  return labels.slice(-keep).join(".");
-};
-
-/**
  * The model-facing prefix of a server's tools. Mirrors the bridge's
  * `engine/agents/mcp_registry.tool_prefix`: the id without `r-`, every
  * character outside `[A-Za-z0-9_]` as `_`, at most 40 characters.
@@ -71,7 +48,8 @@ const originOf = (server: McpServer, tool: string, data: McpServersResponse): Mc
   return {
     serverName: server.name,
     logo: entry?.logo ?? null,
-    site: (server.catalogueId && CATALOGUE_SITES[server.catalogueId]) || brandHost(server.url ?? entry?.url ?? null),
+    // The bridge names it (a catalogue entry's vendor site, else the URL's domain).
+    site: server.logoHost,
     tool,
     readOnly: Boolean(server.trusted && served?.readOnly),
     destructive: Boolean(served?.destructive),

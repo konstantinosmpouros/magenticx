@@ -42,6 +42,13 @@ export type McpSecretInfo = {
   usesToday: number | null;
 };
 
+/**
+ * How a catalogue server takes the user's own key (never the key): the header
+ * it goes in (null = `Authorization: Bearer`), whether the server also runs
+ * without one at the vendor's free limits, and the vendor's page for a key.
+ */
+export type McpKeyInfo = { header: string | null; optional: boolean; url: string | null };
+
 /** What changed in a server's tools since the user last approved them (the rug-pull check). */
 export type McpToolChange = { added: string[]; removed: string[]; changed: string[] };
 
@@ -70,7 +77,14 @@ export type McpServer = {
   secret: McpSecretInfo | null;
   oauth: { state: McpOAuthState } | null;
   pendingToolChange: McpToolChange | null;
+  /** A catalogue server that takes the user's key (even while it runs keyless); null otherwise. */
+  key: McpKeyInfo | null;
+  /** The site whose icon is the server's logo, or null (its initial stands in). */
+  logoHost: string | null;
 };
+
+/** The catalogue filter's kinds: web search, code and docs, work apps. */
+export type McpCatalogueCategory = "search" | "dev" | "work";
 
 /** A server the catalogue offers: a vendor's official remote server. */
 export type McpCatalogueEntry = {
@@ -85,6 +99,11 @@ export type McpCatalogueEntry = {
   toolsHint: string[];
   /** A web search server: its results get source citations (set by the platform). */
   webSearch: boolean;
+  /** How it takes the user's key, when it takes one. */
+  key: McpKeyInfo | null;
+  /** The vendor's site, whose icon is the logo; null when none is named. */
+  logoHost: string | null;
+  category: McpCatalogueCategory;
   /** The user already has it. */
   added: boolean;
 };

@@ -1,5 +1,7 @@
 import type {
+  McpCatalogueCategory,
   McpCatalogueEntry,
+  McpKeyInfo,
   McpSecretInfo,
   McpServer,
   McpServerTool,
@@ -155,6 +157,83 @@ export const withoutServer = (response: McpServersResponse, server: McpServer): 
 export const catalogueOrder = (entries: McpCatalogueEntry[]): McpCatalogueEntry[] =>
   [...entries].sort((a, b) => Number(a.added) - Number(b.added));
 
-/** What picking a catalogue entry does next: connect with OAuth, add with a key, or just add. */
-export const catalogueActionLabel = (entry: McpCatalogueEntry): string =>
-  entry.authType === "oauth" ? "Connect" : entry.authType === "token" ? "Add key" : "Add";
+/** What a catalogue server needs before it runs: nothing, an optional or a required key, or a sign-in. */
+export type McpCatalogueNeed = { kind: "free" | "optional_key" | "required_key" | "sign_in"; text: string };
+
+/**
+ * The line at the foot of a catalogue card saying what adding it will ask for.
+ * Every card's button is the same "Add"; this line is how the user knows in
+ * advance whether a key or a sign-in at the vendor follows. Short: it shares
+ * the card's foot with the button.
+ */
+export const catalogueNeed = (entry: McpCatalogueEntry): McpCatalogueNeed => {
+  if (entry.authType === "oauth") return { kind: "sign_in", text: `Sign in with ${entry.name}` };
+  if (entry.authType === "token") {
+    return entry.key?.optional
+      ? { kind: "optional_key", text: "Free · key optional" }
+      : { kind: "required_key", text: "Needs your key" };
+  }
+  return { kind: "free", text: "Free, no key" };
+};
+
+/** The catalogue filter's "What it needs" options, in the order the panel lists them. */
+export const CATALOGUE_NEEDS: { kind: McpCatalogueNeed["kind"]; label: string }[] = [
+  { kind: "free", label: "Free, no key" },
+  { kind: "optional_key", label: "Free · key optional" },
+  { kind: "required_key", label: "Needs a key" },
+  { kind: "sign_in", label: "Sign in" },
+];
+
+/** The catalogue filter's "Kind" options, and the label each card shows under its name. */
+export const CATALOGUE_CATEGORIES: { kind: McpCatalogueCategory; label: string }[] = [
+  { kind: "search", label: "Web search" },
+  { kind: "dev", label: "Code & docs" },
+  { kind: "work", label: "Work apps" },
+];
+
+export const categoryLabel = (kind: McpCatalogueCategory): string =>
+  CATALOGUE_CATEGORIES.find((c) => c.kind === kind)?.label ?? "";
+
+/** The catalogue filter: needs and kinds to keep (empty = all), and whether added servers are hidden. */
+export type McpCatalogueFilter = {
+  needs: McpCatalogueNeed["kind"][];
+  kinds: McpCatalogueCategory[];
+  hideAdded: boolean;
+};
+
+export const NO_CATALOGUE_FILTER: McpCatalogueFilter = { needs: [], kinds: [], hideAdded: false };
+
+/** How many filter choices are on (the badge on the filter button). */
+export const activeFilterCount = (filter: McpCatalogueFilter): number =>
+  filter.needs.length + filter.kinds.length + (filter.hideAdded ? 1 : 0);
+
+/**
+ * The catalogue entries a search and a filter keep, in catalogue order. The
+ * search matches the name, id, description and tool names, case-insensitively;
+ * within one filter group the choices are alternatives (any of), across groups
+ * they all apply.
+ */
+export const filterCatalogue = (
+  entries: McpCatalogueEntry[],
+  query: string,
+  filter: McpCatalogueFilter,
+): McpCatalogueEntry[] => {
+  const needle = query.trim().toLowerCase();
+  return catalogueOrder(entries).filter((entry) => {
+    if (filter.hideAdded && entry.added) return false;
+    if (filter.needs.length && !filter.needs.includes(catalogueNeed(entry).kind)) return false;
+    if (filter.kinds.length && !filter.kinds.includes(entry.category)) return false;
+    if (!needle) return true;
+    return [entry.name, entry.id, entry.description, ...entry.toolsHint].some((text) =>
+      text.toLowerCase().includes(needle),
+    );
+  });
+};
+
+/** The key field's hint: where a catalogue server's key goes, and whether it can be left out. */
+export const keyHint = (key: McpKeyInfo | null): string => {
+  const where = key?.header ? `“${key.header}: …”` : "“Authorization: Bearer …”";
+  return key?.optional
+    ? `Optional: without a key it runs at its free limits. Sent as ${where} to this server only.`
+    : `Sent as ${where} to this server only.`;
+};

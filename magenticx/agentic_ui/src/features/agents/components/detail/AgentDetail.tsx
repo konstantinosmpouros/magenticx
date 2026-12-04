@@ -2,6 +2,8 @@ import { type ReactNode, useMemo } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { AlertCircle, CheckCircle2, ShieldCheck, Wrench } from "lucide-react";
 
+import { cn } from "@/shared/lib/utils";
+
 import type { Agent, AgentToolRow, ApprovalMode, CustomAgentSummary } from "@/shared/lib/types";
 import { gateRowsFromTools } from "@/features/agents/lib/approvalGates";
 import { modelLabel } from "@/features/agents/lib/agentSpec";
@@ -126,8 +128,12 @@ export function AgentDetail({
     ...(mine ? [{ id: "history" as const, label: "History" }] : []),
   ];
 
+  // The Tools tab takes the page's height so only its tool list scrolls (AgentPage
+  // stops the page scrolling for it).
+  const fill = section === "tools" && configurable;
+
   return (
-    <section className="space-y-5">
+    <section className={cn(fill ? "flex h-full min-h-0 flex-col gap-5" : "space-y-5")}>
       <div className="border-b border-border/50">
         <SectionTabs
           tabs={tabs}
@@ -159,6 +165,7 @@ export function AgentDetail({
           animate={{ opacity: 1, y: 0 }}
           exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
           transition={{ duration: 0.18, ease: "easeOut" }}
+          className={fill ? "min-h-0 flex-1" : undefined}
         >
           {section === "tools" && !configurable ? (
             <SoftPanel className="px-6 py-10 text-center">

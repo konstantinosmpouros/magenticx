@@ -200,11 +200,11 @@ const servers = {
   secretsWindow: false,
   catalogue: [{ id: "github", logo: null, url: "https://api.githubcopilot.com/mcp/" }],
   servers: [
-    { id: "github", catalogueId: "github", name: "GitHub", url: "https://api.githubcopilot.com/mcp/", trusted: false,
+    { id: "github", catalogueId: "github", name: "GitHub", url: "https://api.githubcopilot.com/mcp/", logoHost: "github.com", trusted: false,
       tools: [{ name: "search_repositories", readOnly: true, destructive: false }, { name: "create_issue", readOnly: false, destructive: false }] },
-    { id: "linear", catalogueId: "linear", name: "Linear", url: "https://mcp.linear.app/mcp", trusted: true,
+    { id: "linear", catalogueId: "linear", name: "Linear", url: "https://mcp.linear.app/mcp", logoHost: "linear.app", trusted: true,
       tools: [{ name: "create_issue", readOnly: false, destructive: false }, { name: "list_issues", readOnly: true, destructive: false }] },
-    { id: "r-acme-crm", catalogueId: null, name: "Acme CRM", url: "https://crm.acme.dev/mcp", trusted: true,
+    { id: "r-acme-crm", catalogueId: null, name: "Acme CRM", url: "https://crm.acme.dev/mcp", logoHost: "acme.dev", trusted: true,
       tools: [{ name: "delete_contact", readOnly: false, destructive: true }] },
   ],
 } as unknown as McpServersResponse;

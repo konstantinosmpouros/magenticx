@@ -545,6 +545,9 @@ async def apply(
                 row.updated_at = now
             await _apply_slots(db, user_id, row, desired, variables)
             row.auth_type = _auth_type(row, desired, entry, result)
+            if entry is not None and row.auth_type == registry.AUTH_HEADER and not row.auth_header:
+                # A required key in the vendor's own header, not given yet: still expected there.
+                row.auth_header = entry.key_header
             if result is not None:
                 registry.record_probe(row, result, fresh=True)
         await db.commit()
@@ -582,7 +585,8 @@ def _auth_type(row: UserMcpServerTable, desired: Desired, entry: McpCatalogueEnt
     if desired.header is not None:
         return registry.AUTH_HEADER
     if entry is not None:
-        return entry.auth_type
+        # No key in the file: keyless for an optional key, still expected for a required one.
+        return registry.catalogue_auth(entry, keyed=False)[0]
     if row.auth_type == registry.AUTH_OAUTH or (result is not None and result.error_code == "oauth_required"):
         return registry.AUTH_OAUTH
     return registry.AUTH_NONE

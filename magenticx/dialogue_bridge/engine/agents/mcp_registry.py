@@ -25,6 +25,7 @@ import re
 import unicodedata
 from datetime import datetime, timezone
 from typing import Any
+from urllib.parse import urlsplit
 
 from fastapi import HTTPException, status
 from sqlalchemy import func, select
@@ -194,9 +195,61 @@ def server_url(row: UserMcpServerTable, entry: McpCatalogueEntryTable | None) ->
     return entry.url if entry is not None else None
 
 
+#: Second-level labels under which a country code's registrable domain takes
+#: three labels (``bbc.co.uk``) — enough for a logo guess, not a public-suffix list.
+_SECOND_LEVEL = frozenset({"co", "com", "net", "org", "gov", "edu", "ac"})
+
+
+def brand_host(url: str | None) -> str | None:
+    """The vendor's site for a server URL: its registrable domain (``mcp.figma.com`` → ``figma.com``).
+
+    The logo of a user's own server is that site's icon: the server's host is
+    usually a subdomain (``mcp.``, ``api.``) with no icon of its own. A guess,
+    never a security decision: the result only names an icon the bridge's icon
+    proxy looks up (and validates again).
+    """
+    host = (urlsplit(url).hostname or "") if url else ""
+    labels = [label for label in host.lower().split(".") if label]
+    if len(labels) < 2 or labels[-1].isdigit():
+        return None
+    take = 3 if len(labels) >= 3 and len(labels[-1]) == 2 and labels[-2] in _SECOND_LEVEL else 2
+    return ".".join(labels[-take:])
+
+
+def logo_host(row: UserMcpServerTable, entry: McpCatalogueEntryTable | None) -> str | None:
+    """The site whose icon is a server's logo: its catalogue entry's vendor site, else its URL's."""
+    if entry is not None and entry.site:
+        return entry.site
+    return brand_host(server_url(row, entry))
+
+
 # ---------------------------------------------------------------------------
 # The snapshot
 # ---------------------------------------------------------------------------
+def takes_key(entry: McpCatalogueEntryTable | None) -> bool:
+    """Whether a catalogue entry takes the user's own key (required or optional)."""
+    return entry is not None and entry.auth_type == AUTH_TOKEN
+
+
+def catalogue_auth(entry: McpCatalogueEntryTable, *, keyed: bool) -> tuple[str, str | None]:
+    """``(auth_type, auth_header)`` of a user's server added from ``entry``, with or without its key.
+
+    The row's auth says how the key reaches the server, so the run bundle and
+    the JSON view read a catalogue row exactly like a custom one: ``token`` for
+    ``Authorization: Bearer``, ``header`` + the entry's ``key_header`` for a
+    vendor that wants its own header (Exa's ``x-api-key``). An entry whose key
+    is optional runs with nothing (``none``) until the user gives one; a
+    required key stays expected (the server is left out of runs until saved).
+    """
+    if not takes_key(entry):
+        return entry.auth_type, None
+    if not keyed and entry.key_optional:
+        return AUTH_NONE, None
+    if entry.key_header:
+        return AUTH_HEADER, entry.key_header
+    return AUTH_TOKEN, None
+
+
 def snapshot_of(row: UserMcpServerTable) -> dict[str, Any]:
     """The row's snapshot document: ``{"transport", "tools", "pending"}``."""
     value = row.tools_snapshot if isinstance(row.tools_snapshot, dict) else {}
@@ -298,6 +351,7 @@ __all__ = [
     "accept_pending",
     "approved_tools",
     "catalogue",
+    "catalogue_auth",
     "count_rows",
     "enabled_server_ids",
     "error",
@@ -316,6 +370,7 @@ __all__ = [
     "server_url",
     "slugify",
     "snapshot_of",
+    "takes_key",
     "token_variable",
     "tool_prefix",
     "user_rows",

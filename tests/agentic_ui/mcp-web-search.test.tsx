@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { TooltipProvider } from "@/shared/ui/tooltip";
 import { MemoryRouter } from "react-router-dom";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -53,7 +54,9 @@ function renderTab(list: McpServersResponse = mcpList(), ui = <Harness />) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
+      <TooltipProvider>
       <MemoryRouter initialEntries={["/plugins?tab=mcp"]}>{ui}</MemoryRouter>
+      </TooltipProvider>
     </QueryClientProvider>,
   );
 }
@@ -71,10 +74,11 @@ function fillCustom(dialog: HTMLElement) {
   });
 }
 
-async function openEdit(name: string) {
+/** Open a server's edit dialog from its ⋯ menu (a catalogue server's is its key: "Add key"). */
+async function openEdit(name: string, { catalogue = false }: { catalogue?: boolean } = {}) {
   fireEvent.keyDown(await screen.findByRole("button", { name: `More for ${name}` }), { key: "Enter" });
-  fireEvent.click(await screen.findByRole("menuitem", { name: "Edit" }));
-  return screen.findByRole("dialog", { name: `Edit ${name}` });
+  fireEvent.click(await screen.findByRole("menuitem", { name: catalogue ? "Add key" : "Edit" }));
+  return screen.findByRole("dialog", { name: catalogue ? `${name} key` : `Edit ${name}` });
 }
 
 beforeEach(() => {
@@ -149,24 +153,28 @@ describe("editing", () => {
       s.id === "notion" ? { ...s, authType: "token", oauth: null, health: "ok" } : s,
     );
     renderTab(list, <Harness startOpen={false} />);
-    const dialog = await openEdit("Notion");
+    const dialog = await openEdit("Notion", { catalogue: true });
     expect(within(dialog).queryByRole("switch", { name: "Searches the web" })).toBeNull();
   });
 });
 
 describe("read-only chips", () => {
-  it("marks the web search catalogue entry, and only it", async () => {
-    // No entry is built in: the catalogue marks whichever vendor entry is flagged.
+  it("names each catalogue card's kind: web search, and only for a web search entry", async () => {
+    // No entry is built in: the card says whatever kind the catalogue gives it.
     const list = mcpList();
     renderTab({
       ...list,
-      catalogue: [...list.catalogue, catalogueEntry({ id: "searchco", name: "SearchCo", webSearch: true })],
+      catalogue: [
+        ...list.catalogue,
+        catalogueEntry({ id: "searchco", name: "SearchCo", webSearch: true, category: "search" }),
+      ],
     });
     const dialog = await screen.findByRole("dialog", { name: "New MCP server" });
-    const search = within(dialog).getByText("SearchCo").closest("[cmdk-item]") as HTMLElement;
+    const search = within(dialog).getByText("SearchCo").closest("article") as HTMLElement;
     expect(within(search).getByText("Web search")).toBeTruthy();
-    const github = within(dialog).getByText("GitHub").closest("[cmdk-item]") as HTMLElement;
+    const github = within(dialog).getByText("GitHub").closest("article") as HTMLElement;
     expect(within(github).queryByText("Web search")).toBeNull();
+    expect(within(github).getByText("Code & docs")).toBeTruthy();
   });
 
   it("marks a web search server's row, and not the others", async () => {

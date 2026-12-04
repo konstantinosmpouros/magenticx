@@ -538,6 +538,160 @@ async def test_a_catalogue_servers_flag_is_its_entrys_and_fixed(
     assert all(row.web_search is False for row in await _rows(session_factory, seeded_user.id))
 
 
+# ---------------------------------------------------------------------------
+# Optional and vendor-header keys on catalogue servers (migration 0062)
+# ---------------------------------------------------------------------------
+async def _optional_key_entries(session_factory) -> None:
+    """Two optional-key entries as 0062 seeds them: a Bearer one and an ``x-api-key`` one."""
+    async with session_factory() as db:
+        db.add(McpCatalogueEntryTable(
+            id="docsco", kind="vendor_remote", display_name="DocsCo", url="https://docsco.example.com/mcp",
+            auth_type="token", key_optional=True, key_url="https://docsco.example.com/keys"))
+        db.add(McpCatalogueEntryTable(
+            id="searchx", kind="vendor_remote", display_name="SearchX", url="https://searchx.example.com/mcp",
+            auth_type="token", key_header="x-api-key", key_optional=True, web_search=True))
+        await db.commit()
+
+
+async def test_an_optional_key_server_is_added_keyless_and_takes_a_bearer_key_later(
+    client, mcp_session, catalogue, mcp_net, seeded_user, session_factory,
+):
+    await _optional_key_entries(session_factory)
+    docs = FakeMcpServer("docsco.example.com", tools=[tool("query_docs", read_only=True)]).attach(mcp_net)
+    listing = (await client.get(_base(seeded_user.id))).json()
+    keys = {e["id"]: e["key"] for e in listing["catalogue"]}
+    assert keys["docsco"] == {"header": None, "optional": True, "url": "https://docsco.example.com/keys"}
+    assert keys["github"] == {"header": None, "optional": False, "url": None} and keys["notion"] is None
+
+    # Keyless: no window, nothing stored, the server runs at its free limits.
+    added = await client.post(_base(seeded_user.id), json={"catalogue_id": "docsco"})
+    assert added.status_code == 201, added.text
+    assert added.json()["auth_type"] == "none" and added.json()["secret"] is None
+    assert added.json()["key"]["optional"] is True
+    # Tested on add, so it joins runs without the user pressing Test.
+    assert added.json()["health"] == "ok" and [t["name"] for t in added.json()["tools"]] == ["query_docs"]
+
+    # A key later: behind the window, tested with it, saved as the server's token.
+    refused = await client.patch(f"{_base(seeded_user.id)}/docsco", json={"authorization_token": TOKEN})
+    assert refused.status_code == 403
+    await mcp_session.window()
+    docs.token = TOKEN
+    keyed = await client.patch(f"{_base(seeded_user.id)}/docsco", json={"authorization_token": TOKEN})
+    assert keyed.status_code == 200, keyed.text
+    assert keyed.json()["auth_type"] == "token" and keyed.json()["secret"]["state"] == "saved"
+    assert keyed.json()["health"] == "ok" and TOKEN not in keyed.text
+    assert docs.seen_headers[-1].get("authorization") == f"Bearer {TOKEN}"
+    assert await _purposes(session_factory, seeded_user.id) == ["mcp_server:docsco:var:DOCSCO_TOKEN"]
+
+    # Cleared: back to keyless, the key gone from the store.
+    docs.token = None
+    cleared = await client.patch(f"{_base(seeded_user.id)}/docsco", json={"authorization_token": None})
+    assert cleared.status_code == 200, cleared.text
+    assert cleared.json()["auth_type"] == "none" and cleared.json()["secret"] is None
+    assert cleared.json()["health"] == "ok"
+    assert await _purposes(session_factory, seeded_user.id) == []
+
+
+async def test_a_vendor_header_key_goes_in_the_entrys_header(
+    client, mcp_session, catalogue, mcp_net, seeded_user, session_factory,
+):
+    await _optional_key_entries(session_factory)
+    search = FakeMcpServer("searchx.example.com", tools=[tool("web_search", read_only=True)]).attach(mcp_net)
+    await client.post(_base(seeded_user.id), json={"catalogue_id": "searchx"})
+    await mcp_session.window()
+    search.header = ("x-api-key", TOKEN)
+    keyed = await client.patch(f"{_base(seeded_user.id)}/searchx", json={"authorization_token": TOKEN})
+    assert keyed.status_code == 200, keyed.text
+    body = keyed.json()
+    assert (body["auth_type"], body["auth_header"], body["health"]) == ("header", "x-api-key", "ok")
+    assert body["secret"]["state"] == "saved" and body["key"]["header"] == "x-api-key"
+    assert search.seen_headers[-1].get("x-api-key") == TOKEN
+    assert "authorization" not in search.seen_headers[-1]
+    assert await _purposes(session_factory, seeded_user.id) == ["mcp_server:searchx:var:SEARCHX_X_API_KEY"]
+    # A catalogue server still takes no custom header of the user's own.
+    refused = await client.patch(f"{_base(seeded_user.id)}/searchx", json={
+        "custom_header": {"name": "X-Other", "value": "v"}})
+    assert refused.status_code == 422
+    # Cleared: keyless again, nothing left in either slot.
+    search.header = None
+    cleared = await client.patch(f"{_base(seeded_user.id)}/searchx", json={"authorization_token": None})
+    assert (cleared.json()["auth_type"], cleared.json()["auth_header"]) == ("none", None)
+    assert await _purposes(session_factory, seeded_user.id) == []
+
+
+async def test_a_catalogue_server_without_a_key_refuses_one(
+    client, mcp_session, catalogue, mcp_net, seeded_user, session_factory,
+):
+    async with session_factory() as db:
+        db.add(McpCatalogueEntryTable(id="freedocs", kind="vendor_remote", display_name="FreeDocs",
+                                      url="https://freedocs.example.com/mcp", auth_type="none"))
+        await db.commit()
+    added = await client.post(_base(seeded_user.id), json={"catalogue_id": "freedocs"})
+    assert added.json()["key"] is None
+    await mcp_session.window()
+    refused = await client.patch(f"{_base(seeded_user.id)}/freedocs", json={"authorization_token": TOKEN})
+    assert refused.status_code == 422 and refused.json()["detail"]["code"] == "invalid_request"
+    assert await _purposes(session_factory, seeded_user.id) == []
+
+
+def test_0062_adds_the_key_columns_and_the_optional_keys():
+    text = (VERSIONS / "0062_mcp_more_catalogue.py").read_text(encoding="utf-8")
+    for column in ('sa.Column("key_header", sa.String(64), nullable=True)',
+                   'sa.Column("key_url", sa.String(256), nullable=True)', '"key_optional", sa.Boolean()'):
+        assert column in text
+    assert re.search(r'"id": "exa",.*?"key_header": "x-api-key",\s*"key_optional": True', text, re.S)
+    assert re.search(r'"id": "tavily",.*?"key_header": None,\s*"key_optional": False', text, re.S)
+    for column in ("key_url", "key_optional", "key_header"):
+        assert f'op.drop_column("mcp_catalogue_entries", "{column}")' in text
+
+
+# ---------------------------------------------------------------------------
+# Logos and categories (migration 0063)
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize(("url", "host"), [
+    ("https://mcp.figma.com/mcp", "figma.com"),
+    ("https://api.githubcopilot.com/mcp/", "githubcopilot.com"),
+    ("https://huggingface.co/mcp", "huggingface.co"),
+    ("https://mcp.example.co.uk/sse", "example.co.uk"),
+    ("https://10.0.0.1/mcp", None),
+    ("https://localhost/mcp", None),
+    (None, None),
+])
+def test_a_servers_brand_host_is_its_registrable_domain(url, host):
+    assert mcp_registry.brand_host(url) == host
+
+
+async def test_logos_come_from_the_vendor_site_or_the_servers_own_domain(
+    client, mcp_session, catalogue, server, seeded_user, session_factory,
+):
+    async with session_factory() as db:
+        db.add(McpCatalogueEntryTable(id="freedocs", kind="vendor_remote", display_name="FreeDocs",
+                                      url="https://mcp.freedocs.example.com/mcp", auth_type="none",
+                                      site="freedocs.example.com", category="dev"))
+        await db.commit()
+    listing = (await client.get(_base(seeded_user.id))).json()
+    cards = {e["id"]: (e["logo_host"], e["category"]) for e in listing["catalogue"]}
+    assert cards["freedocs"] == ("freedocs.example.com", "dev")
+    assert cards["github"] == (None, "dev")            # no site named: the UI shows its initial
+    # A server added from the entry takes the vendor's site, not its server host.
+    added = await client.post(_base(seeded_user.id), json={"catalogue_id": "freedocs"})
+    assert added.json()["logo_host"] == "freedocs.example.com"
+    # A user's own server: the registrable domain of its URL.
+    own = await client.post(_base(seeded_user.id), json={"name": "Open", "url": "https://tools.example.com/mcp"})
+    assert own.json()["logo_host"] == "example.com"
+
+
+def test_0063_names_each_entrys_site_and_category():
+    text = (VERSIONS / "0063_mcp_catalogue_cards.py").read_text(encoding="utf-8")
+    assert 'sa.Column("site", sa.String(253), nullable=True)' in text
+    assert "category IN ('search', 'dev', 'work')" in text
+    for entry in ('("github", "github.com", "dev")', '("tavily", "tavily.com", "search")',
+                  '("notion", "notion.com", "work")'):
+        assert entry in text
+    for column in ("category", "site"):
+        assert f'op.drop_column("mcp_catalogue_entries", "{column}")' in text
+
+
 async def test_secret_purposes_follow_the_variable_names():
     assert mcp_registry.token_variable("r-my-tools") == "MY_TOOLS_TOKEN"
     assert mcp_registry.header_variable("r-my-tools", "X-Api-Key") == "MY_TOOLS_X_API_KEY"

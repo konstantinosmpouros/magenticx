@@ -1,11 +1,18 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
-import { AlertTriangle, Lock, Search, ShieldCheck, Wrench } from "lucide-react";
+import { AlertTriangle, Check, ListFilter, Lock, Search, ShieldCheck, Wrench } from "lucide-react";
 
 import { cn, summarizeDescription } from "@/shared/lib/utils";
 import { TOOL_CATEGORY_LABELS } from "@/shared/lib/consts";
 import type { AgentToolRow } from "@/shared/lib/types";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/shared/ui/dropdown-menu";
 import { PluginsIcon } from "@/shared/ui/plugins-icon";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { Skeleton } from "@/shared/ui/skeleton";
@@ -21,6 +28,7 @@ import {
   type ToolSource,
 } from "@/features/agents/lib/agentTools";
 import { SoftPanel, ToggleSwitch } from "@/shared/ui/surfaces";
+import { ToolbarButton } from "@/shared/ui/toolbar-button";
 
 /**
  * The agent's Tools tab: whether the agent may use each tool.
@@ -38,6 +46,12 @@ import { SoftPanel, ToggleSwitch } from "@/shared/ui/surfaces";
  * it works on touch too), and whether it asks first. Built-in tools are part of
  * every agent and can't be switched off; they say so instead of showing a
  * switch that would do nothing.
+ *
+ * Only the tools scroll: the tab fills the page's height, so the sources on
+ * the left, "Install more servers" under them, and the search with the
+ * source's header stay in place while the list moves. The On / Off filter is
+ * the shared toolbar filter button (the same icon and menu as Automations'
+ * status filter), beside the search.
  *
  * The servers listed are the ones you installed in Plugins, plus any the
  * agent's own definition lists (plan 39, Q6): such a server loads whether or
@@ -58,7 +72,7 @@ type ToolListProps = {
 };
 
 const FILTERS: { id: ToolFilter; label: string }[] = [
-  { id: "all", label: "All" },
+  { id: "all", label: "All tools" },
   { id: "on", label: "On" },
   { id: "off", label: "Off" },
 ];
@@ -82,6 +96,11 @@ export function ToolList({
 
   const sources = useMemo(() => toolSources(tools), [tools]);
   const totals = useMemo(() => countEnabled(tools), [tools]);
+  const filterCounts: Record<ToolFilter, number> = {
+    all: totals.total,
+    on: totals.enabled,
+    off: totals.total - totals.enabled,
+  };
   const active = sources.find((entry) => entry.id === sourceId) ?? sources[0];
   const q = query.trim();
   // Search runs across every source; without one, the chosen source's tools.
@@ -119,36 +138,9 @@ export function ToolList({
   };
 
   return (
-    <div className="space-y-3">
-      {/* The tally, what a switch does, and the On / Off filter. */}
-      <SoftPanel className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-        <Wrench size={16} className="shrink-0 text-primary" aria-hidden />
-        <p className="min-w-0 flex-1 text-sm text-muted-foreground">
-          <span className="font-medium tabular-nums text-foreground">
-            {totals.enabled} of {totals.total} tools on.
-          </span>{" "}
-          <span className="max-sm:hidden">A switch applies from the agent's next message.</span>
-        </p>
-        <div role="group" aria-label="Filter tools" className="inline-flex items-center gap-0.5 rounded-xl bg-background/60 p-0.5">
-          {FILTERS.map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              onClick={() => setFilter(f.id)}
-              aria-pressed={filter === f.id}
-              className={cn(
-                "rounded-[0.6rem] px-3 py-1.5 text-xs font-medium transition-[background-color,color,transform] duration-150 active:scale-[0.97] [@media(pointer:coarse)]:min-h-11",
-                "focus-ring",
-                filter === f.id ? "bg-muted text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
-      </SoftPanel>
-
-      <div className="grid gap-3 sm:grid-cols-[11rem_minmax(0,1fr)]">
+    // Fills the tab's height (AgentDetail gives it the page's): only the tool list scrolls.
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)_auto] gap-3 sm:grid-cols-[11rem_minmax(0,1fr)] sm:grid-rows-1">
         {/* Sources: a list on wide screens, a select on a phone. */}
         <div className="sm:hidden">
           <Select value={active?.id} onValueChange={pick}>
@@ -167,7 +159,10 @@ export function ToolList({
             </SelectContent>
           </Select>
         </div>
-        <nav aria-label="Sources" className="hidden sm:block">
+        {/* One element for both widths: on a phone (sources are the select
+            above) only its link shows, moved under the list by `order-last`. */}
+        <div className="order-last flex min-h-0 flex-col sm:order-none">
+        <nav aria-label="Sources" className="scrollbar-muted hidden min-h-0 overflow-y-auto sm:block">
           <ul className="space-y-0.5">
             {sources.map((entry) => {
               const selected = !q && entry.id === active?.id;
@@ -198,25 +193,64 @@ export function ToolList({
             })}
           </ul>
         </nav>
+          {/* Under the sources, where more of them come from; stays put too. */}
+          {pluginsHref ? <PluginsLink href={pluginsHref} className="shrink-0 sm:mt-2" /> : null}
+        </div>
 
-        <div className="min-w-0 space-y-3">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-            <input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search every tool"
-              aria-label="Search tools"
-              className="h-10 w-full rounded-xl border border-border/70 bg-background pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground/70 focus-ring"
-            />
+        <div className="flex min-h-0 min-w-0 flex-col gap-3">
+          <div className="flex shrink-0 items-center gap-1.5">
+            <div className="relative min-w-0 flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+              <input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search every tool"
+                aria-label="Search tools"
+                spellCheck={false}
+                className="h-9 w-full rounded-xl border border-border/70 bg-card pl-9 pr-3 text-sm text-foreground outline-none transition-[border-color,box-shadow] placeholder:text-muted-foreground focus-visible:border-primary/60 focus-visible:ring-4 focus-visible:ring-primary/15"
+              />
+            </div>
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger asChild>
+                <ToolbarButton
+                  label={filter === "all" ? "Filter tools" : `Filter: ${FILTERS.find((f) => f.id === filter)?.label}`}
+                  marked={filter !== "all"}
+                >
+                  <ListFilter className="h-[17px] w-[17px]" aria-hidden />
+                </ToolbarButton>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48 rounded-xl p-1" onCloseAutoFocus={(event) => event.preventDefault()}>
+                <DropdownMenuLabel className="px-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                  Show
+                </DropdownMenuLabel>
+                {FILTERS.map(({ id, label }) => {
+                  const on = filter === id;
+                  return (
+                    <DropdownMenuItem
+                      key={id}
+                      role="menuitemradio"
+                      aria-checked={on}
+                      onSelect={() => setFilter(id)}
+                      className={cn("gap-2.5 rounded-lg px-2.5 py-2 text-[13px]", on && "font-medium text-foreground")}
+                    >
+                      <span className="flex-1">{label}</span>
+                      <span className="text-xs tabular-nums text-muted-foreground">{filterCounts[id]}</span>
+                      <Check className={cn("text-primary", on ? "opacity-100" : "opacity-0")} aria-hidden />
+                    </DropdownMenuItem>
+                  );
+                })}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
 
           {!q && active ? (
+            <div className="shrink-0">
             <SourceHeader
               source={active}
               busy={togglingKey === sourceBusyKey(active.id)}
               onSetAll={onSetAll}
             />
+            </div>
           ) : null}
 
           <motion.div
@@ -224,7 +258,7 @@ export function ToolList({
             initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.18, ease: "easeOut" }}
-            className="space-y-3"
+            className="scrollbar-muted min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain pb-4"
           >
             {sections.length === 0 ? (
               <p className="px-1 text-sm text-muted-foreground">
@@ -257,7 +291,6 @@ export function ToolList({
         </div>
       </div>
 
-      {pluginsHref ? <PluginsLink href={pluginsHref} /> : null}
     </div>
   );
 }

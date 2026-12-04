@@ -12,33 +12,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/shared/ui/dropdown-menu";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
+import { ToolbarButton } from "@/shared/ui/toolbar-button";
 import { DEFAULT_SORT, SORT_OPTIONS, STATUS_FILTERS } from "@/features/automations/lib/filters";
-
-// Its bare icons are 17px: three dots and a magnifier read light at 16.
-const TOOL_BUTTON =
-  "relative inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl text-muted-foreground transition-colors focus-ring supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))] supports-[hover:hover]:hover:text-foreground data-[state=open]:bg-[hsl(var(--hover-surface))] data-[state=open]:text-foreground [@media(pointer:coarse)]:size-11";
-
-/** A tool's icon button with its name in a tooltip; a dot when it is set to something. */
-const ToolButton = React.forwardRef<
-  HTMLButtonElement,
-  React.ComponentPropsWithoutRef<"button"> & { label: string; marked?: boolean }
->(({ label, marked = false, className, children, ...props }, ref) => (
-  <Tooltip>
-    <TooltipTrigger asChild>
-      <button ref={ref} type="button" aria-label={label} className={cn(TOOL_BUTTON, marked && "text-foreground", className)} {...props}>
-        {children}
-        {marked ? (
-          <span aria-hidden className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-primary ring-2 ring-background" />
-        ) : null}
-      </button>
-    </TooltipTrigger>
-    <TooltipContent side="bottom" className="text-xs">
-      {label}
-    </TooltipContent>
-  </Tooltip>
-));
-ToolButton.displayName = "ToolButton";
 
 /**
  * The Automations page's tools, right of its tabs: search (an icon that
@@ -122,9 +97,9 @@ export function AutomationToolbar({
           </motion.div>
         ) : (
           <motion.div key="icon" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <ToolButton label={searchLabel} onClick={() => setSearchOpen(true)}>
+            <ToolbarButton label={searchLabel} onClick={() => setSearchOpen(true)}>
               <Search className="h-[17px] w-[17px]" aria-hidden />
-            </ToolButton>
+            </ToolbarButton>
           </motion.div>
         )}
       </AnimatePresence>
@@ -132,12 +107,12 @@ export function AutomationToolbar({
       {filter && onFilterChange && counts ? (
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
-            <ToolButton
+            <ToolbarButton
               label={filter === "all" ? "Filter by status" : `Filter: ${STATUS_FILTERS.find((f) => f.id === filter)?.label}`}
               marked={filter !== "all"}
             >
               <ListFilter className="h-[17px] w-[17px]" aria-hidden />
-            </ToolButton>
+            </ToolbarButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-52 rounded-xl p-1" onCloseAutoFocus={(event) => event.preventDefault()}>
             <DropdownMenuLabel className="px-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
@@ -182,9 +157,9 @@ export function AutomationToolbar({
 
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
-          <ToolButton label={`Sort: ${SORT_OPTIONS.find((o) => o.id === sort)?.label}`} marked={sort !== DEFAULT_SORT}>
+          <ToolbarButton label={`Sort: ${SORT_OPTIONS.find((o) => o.id === sort)?.label}`} marked={sort !== DEFAULT_SORT}>
             <ArrowUpDown className="h-[17px] w-[17px]" aria-hidden />
-          </ToolButton>
+          </ToolbarButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-52 rounded-xl p-1" onCloseAutoFocus={(event) => event.preventDefault()}>
           <DropdownMenuLabel className="px-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">

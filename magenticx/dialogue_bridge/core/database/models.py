@@ -1332,12 +1332,26 @@ class McpCatalogueEntryTable(Base):
     web: only such servers' tool results get source citations (``[src:ID]``)
     in answers. Seeded true for ``tavily`` (migration 0060); a user's server
     added from an entry takes the entry's flag, never its own.
+
+    The key of a ``token`` entry (migration 0062): ``key_header`` is the header
+    it goes in (``NULL`` = ``Authorization: Bearer``, else e.g. ``x-api-key``);
+    ``key_optional`` marks a server that also runs without one, at its free
+    limits (Exa, Hugging Face, Context7), where a key lifts them; ``key_url`` is
+    the vendor's page where a user gets a key (shown as a link).
+
+    The card (migration 0063): ``site`` is the vendor's own site (``notion.com``),
+    whose icon is the entry's logo — fetched and cached by the bridge's icon
+    proxy, never by the browser. Named per entry because the server's host is
+    not always the brand's (GitHub's runs on ``api.githubcopilot.com``).
+    ``category`` groups the catalogue's filter: ``search`` (web search),
+    ``dev`` (code and docs) or ``work`` (work apps).
     """
 
     __tablename__ = "mcp_catalogue_entries"
     __table_args__ = (
         CheckConstraint("kind IN ('vendor_remote')", name="ck_mcp_catalogue_entries_kind"),
         CheckConstraint("auth_type IN ('none', 'token', 'oauth')", name="ck_mcp_catalogue_entries_auth_type"),
+        CheckConstraint("category IN ('search', 'dev', 'work')", name="ck_mcp_catalogue_entries_category"),
     )
 
     id = Column(String(64), primary_key=True)
@@ -1351,6 +1365,11 @@ class McpCatalogueEntryTable(Base):
     tools_hint = Column(_nullable_jsonb(), nullable=True)
     enabled = Column(Boolean, nullable=False, server_default=text("true"))
     web_search = Column(Boolean, nullable=False, server_default=text("false"))
+    key_header = Column(String(64), nullable=True)
+    key_optional = Column(Boolean, nullable=False, server_default=text("false"))
+    key_url = Column(String(256), nullable=True)
+    site = Column(String(253), nullable=True)
+    category = Column(String(16), nullable=False, server_default="dev")
     created_at = Column(DateTime, server_default=func.now(), nullable=False)
 
 

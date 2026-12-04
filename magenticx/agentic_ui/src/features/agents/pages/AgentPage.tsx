@@ -6,6 +6,7 @@ import { useAgentsPage } from "@/features/agents/context";
 import { AgentNotFound, KindBadge, PageHeader } from "@/features/agents/components/page";
 import { useEscapeTo, usePageTitle } from "@/features/agents/hooks/usePageChrome";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/features/agents/lib/styles";
+import { cn } from "@/shared/lib/utils";
 import { AgentDetail } from "@/features/agents/components/detail/AgentDetail";
 import { AgentMemory } from "@/features/agents/components/detail/AgentMemory";
 import { AgentHistory } from "@/features/agents/components/detail/AgentHistory";
@@ -131,6 +132,7 @@ export default function AgentPage() {
   }
 
   const Icon = agent.icon ?? Bot;
+  const toolsFill = section === "tools" && configurable;
   const exporting = exportingId === agent.id;
 
   return (
@@ -182,8 +184,15 @@ export default function AgentPage() {
         }
       />
 
-      <div className="scrollbar-muted min-h-0 flex-1 overflow-y-auto px-4 sm:px-6">
-        <div className="mx-auto w-full max-w-5xl pb-10 pt-2">
+      {/* The Tools tab fills the height and scrolls only its tool list (the
+          sources and the search stay put); every other tab scrolls the page. */}
+      <div
+        className={cn(
+          "min-h-0 flex-1 px-4 sm:px-6",
+          toolsFill ? "flex flex-col overflow-hidden" : "scrollbar-muted overflow-y-auto",
+        )}
+      >
+        <div className={cn("mx-auto w-full max-w-5xl pt-2", toolsFill ? "flex min-h-0 flex-1 flex-col pb-2" : "pb-10")}>
           <AgentDetail
             agent={agent}
             mine={custom}

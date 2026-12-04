@@ -8,8 +8,9 @@ import { ToggleSwitch } from "@/shared/ui/surfaces";
 import { cn } from "@/shared/lib/utils";
 import type { McpServer } from "@/shared/lib/types";
 import type { useMcpServerForm } from "@/features/plugins/hooks/useMcpServerForm";
-import { secretLine } from "@/features/plugins/lib/mcpServers";
+import { keyHint, secretLine } from "@/features/plugins/lib/mcpServers";
 import { PILL_BUTTON, TOUCH_HIT } from "@/features/plugins/lib/styles";
+import { McpKeyLink } from "./McpKeyLink";
 import { McpSecretField } from "./McpSecretField";
 import { McpStepUpNotice } from "./McpStepUpNotice";
 import { McpTestResult } from "./McpTestResult";
@@ -25,7 +26,9 @@ import { McpTestResult } from "./McpTestResult";
  * servers' results get source citations in answers.
  *
  * A catalogue server's URL is the vendor's, so editing one shows only its key
- * (its web search flag is the catalogue's, shown on its row).
+ * (its web search flag is the catalogue's, shown on its row): one field, sent
+ * as the token, which the bridge puts where the vendor wants it (Exa's
+ * `x-api-key`); an optional key can be cleared to go back to the free limits.
  * The form's state and its rules live in `useMcpServerForm`; this renders it.
  */
 export function McpServerForm({
@@ -46,8 +49,11 @@ export function McpServerForm({
   const webSearchId = useId();
   const webSearchHintId = useId();
   const keyOnly = server !== null && server.kind !== "remote";
+  // A catalogue server's one key is saved as a token or in the vendor's header alike.
   const tokenSaved =
-    server?.authType === "token" && server.secret?.state === "saved" ? secretLine(server.secret) : null;
+    (keyOnly || server?.authType === "token") && server?.secret?.state === "saved"
+      ? secretLine(server.secret)
+      : null;
   const headerSaved =
     server?.authType === "header" && server.secret?.state === "saved" ? secretLine(server.secret) : null;
 
@@ -113,14 +119,20 @@ export function McpServerForm({
         )}
 
         <McpSecretField
-          label="Authorization token"
-          hint="Optional. Sent as “Authorization: Bearer …” on every call, like the Claude API does."
+          label={keyOnly ? `${server?.name ?? "Server"} key` : "Authorization token"}
+          hint={
+            keyOnly
+              ? keyHint(server?.key ?? null)
+              : "Optional. Sent as “Authorization: Bearer …” on every call, like the Claude API does."
+          }
           savedLine={tokenSaved}
           action={form.tokenAction}
           onAction={form.setTokenAction}
           value={form.fields.token}
           onChange={form.setToken}
+          placeholder={keyOnly && !tokenSaved ? (server?.key?.optional ? "Optional" : "Paste your key") : undefined}
         />
+        {keyOnly && server ? <McpKeyLink name={server.name} url={server.key?.url ?? null} /> : null}
 
         {keyOnly ? null : (
           <div className="flex items-start justify-between gap-4">

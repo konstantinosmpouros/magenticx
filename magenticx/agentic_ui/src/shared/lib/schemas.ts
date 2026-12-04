@@ -653,6 +653,13 @@ export const McpToolWireSchema = z.object({
 });
 export type McpToolWire = z.output<typeof McpToolWireSchema>;
 
+// How a catalogue server takes the user's own key (never the key). Missing or
+// malformed reads as null: no key is offered.
+const McpKeyWireSchema = z
+  .object({ header: nullableString, optional: z.boolean().catch(false), url: nullableString })
+  .nullable()
+  .catch(null);
+
 export const McpServerWireSchema = z.object({
   id: z.string().min(1),
   kind: z.enum(["catalogue", "remote"]).catch("remote"),
@@ -694,6 +701,9 @@ export const McpServerWireSchema = z.object({
     .object({ added: stringList, removed: stringList, changed: stringList })
     .nullable()
     .catch(null),
+  key: McpKeyWireSchema,
+  // The site whose icon is the server's logo (fetched by the bridge's icon proxy).
+  logo_host: nullableString,
 });
 export type McpServerWire = z.output<typeof McpServerWireSchema>;
 
@@ -707,6 +717,10 @@ export const McpCatalogueEntryWireSchema = z.object({
   auth_type: z.enum(["none", "token", "oauth"]).catch("none"),
   tools_hint: stringList,
   web_search: z.boolean().catch(false),
+  key: McpKeyWireSchema,
+  logo_host: nullableString,
+  // The catalogue filter's kind; an unknown one reads as code and docs.
+  category: z.enum(["search", "dev", "work"]).catch("dev"),
   added: z.boolean().catch(false),
 });
 export type McpCatalogueEntryWire = z.output<typeof McpCatalogueEntryWireSchema>;

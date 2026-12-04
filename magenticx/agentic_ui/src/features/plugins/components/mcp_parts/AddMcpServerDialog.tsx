@@ -6,8 +6,10 @@ import { cn } from "@/shared/lib/utils";
 import type { McpCatalogueEntry, McpConnectRequest, McpServer } from "@/shared/lib/types";
 import { useMcpCatalogueAdd } from "@/features/plugins/hooks/useMcpCatalogueAdd";
 import { useMcpServerForm } from "@/features/plugins/hooks/useMcpServerForm";
+import { keyHint } from "@/features/plugins/lib/mcpServers";
 import { PILL_BUTTON, TOUCH_HIT } from "@/features/plugins/lib/styles";
 import { McpCataloguePicker } from "./McpCataloguePicker";
+import { McpKeyLink } from "./McpKeyLink";
 import { McpModal } from "./McpModal";
 import { McpSecretField } from "./McpSecretField";
 import { McpServerForm } from "./McpServerForm";
@@ -21,7 +23,9 @@ type Step = { kind: "pick" } | { kind: "custom" } | { kind: "key"; entry: McpCat
  *
  * Add, step 1: the catalogue (searchable) or a custom server. A keyless
  * vendor server is added at once; an OAuth vendor shows only Connect;
- * one that takes a key asks for it. Step 2 for a custom server is the Claude
+ * one that takes a key asks for it — and when its key is optional (Exa,
+ * Hugging Face, Context7), the key may be left empty to run at the vendor's
+ * free limits. Step 2 for a custom server is the Claude
  * API's fields (McpServerForm). Edit opens straight on the form, the server's
  * saved key described, never shown.
  */
@@ -78,18 +82,24 @@ export function AddMcpServerDialog({
 
   const editing = editServer !== null;
   const title = editing
-    ? `Edit ${editServer.name}`
+    ? editServer.kind === "catalogue"
+      ? `${editServer.name} key`
+      : `Edit ${editServer.name}`
     : step.kind === "custom"
       ? "Custom server"
       : step.kind === "key"
         ? `Add ${step.entry.name}`
         : "New MCP server";
   const description = editing
-    ? "Saved keys are never shown. Replace or clear them here."
+    ? editServer.key?.optional
+      ? "Your own key lifts the server's free limits. Saved keys are never shown."
+      : "Saved keys are never shown. Replace or clear them here."
     : step.kind === "custom"
       ? "The same fields as the Claude API's MCP connector. Test it before you save."
       : step.kind === "key"
-        ? "This server needs your own key. It's saved encrypted and never shown again."
+        ? step.entry.key?.optional
+          ? "Free without a key. Add your own for higher limits: it's saved encrypted and never shown again."
+          : "This server needs your own key. It's saved encrypted and never shown again."
         : "Pick one from the catalogue, or add any remote server of your own.";
 
   return (
@@ -100,6 +110,8 @@ export function AddMcpServerDialog({
       title={title}
       description={description}
       onBack={!editing && step.kind !== "pick" ? () => setStep({ kind: "pick" }) : undefined}
+      // The catalogue's cards sit two to a row: the picker takes the wide dialog.
+      wide={!editing && step.kind === "pick"}
     >
       {editing ? (
         <McpServerFormStep
@@ -127,11 +139,11 @@ export function AddMcpServerDialog({
           entry={step.entry}
           busy={catalogueAdd.addingId === step.entry.id}
           stepUp={catalogueAdd.stepUp}
-          onAdd={(key) => void catalogueAdd.add(step.entry, key)}
+          onAdd={(key) => void catalogueAdd.add(step.entry, key || undefined)}
           onCancel={close}
         />
       ) : (
-        <div className="flex min-h-0 flex-1 flex-col border-t border-border/70">
+        <div className="flex min-h-0 flex-1 flex-col">
           <McpCataloguePicker
             catalogue={catalogue}
             addingId={catalogueAdd.addingId}
@@ -173,7 +185,11 @@ function McpServerFormStep({
   return <McpServerForm form={form} server={server} onCancel={onCancel} />;
 }
 
-/** A catalogue server that takes a key: the key, then Add. The value is cleared on Add. */
+/**
+ * A catalogue server that takes a key: the key, then Add. The value is cleared
+ * on Add. When the key is optional, Add with the field empty adds the server
+ * keyless (no fresh sign-in needed: nothing secret is written).
+ */
 function McpCatalogueKeyStep({
   entry,
   busy,
@@ -188,9 +204,11 @@ function McpCatalogueKeyStep({
   onCancel: () => void;
 }) {
   const [key, setKey] = useState("");
+  const optional = entry.key?.optional ?? false;
+  const canAdd = (optional || Boolean(key)) && !busy;
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!key || busy) return;
+    if (!canAdd) return;
     const value = key;
     setKey("");
     onAdd(value);
@@ -200,23 +218,24 @@ function McpCatalogueKeyStep({
       <div className="space-y-4 px-5 pb-4 pt-1">
         <McpSecretField
           label={`${entry.name} key`}
-          hint="Sent as “Authorization: Bearer …” to this server only."
+          hint={keyHint(entry.key)}
           savedLine={null}
           action="replace"
           onAction={() => undefined}
           value={key}
           onChange={setKey}
-          placeholder="Paste your key"
+          placeholder={optional ? "Optional" : "Paste your key"}
         />
+        <McpKeyLink name={entry.name} url={entry.key?.url ?? null} />
         {stepUp.pending ? <McpStepUpNotice onCancel={stepUp.cancel} /> : null}
       </div>
       <div className="flex items-center justify-end gap-2 border-t border-border/70 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:pb-4">
         <Button type="button" variant="ghost" onClick={onCancel} className={cn(PILL_BUTTON, TOUCH_HIT, "font-medium")}>
           Cancel
         </Button>
-        <Button type="submit" disabled={!key || busy} aria-busy={busy || undefined} className={cn(PILL_BUTTON, TOUCH_HIT)}>
+        <Button type="submit" disabled={!canAdd} aria-busy={busy || undefined} className={cn(PILL_BUTTON, TOUCH_HIT)}>
           {busy ? <Loader2 className="animate-spin" aria-hidden /> : null}
-          Add server
+          {optional && !key ? "Add without a key" : "Add server"}
         </Button>
       </div>
     </form>

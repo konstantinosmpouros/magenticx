@@ -55,13 +55,20 @@ export function useMcpServerForm({
   const [name, setNameState] = useState(server?.name ?? "");
   const [url, setUrlState] = useState(server?.url ?? "");
   const [token, setTokenState] = useState("");
+  // A catalogue server's one key (token or the vendor's header) sits in the token field.
   const [tokenAction, setTokenAction] = useState<McpSecretAction>(
-    editing && server?.authType === "token" && server.secret?.state === "saved" ? "keep" : "replace",
+    editing &&
+      (server?.authType === "token" || server?.kind === "catalogue") &&
+      server.secret?.state === "saved"
+      ? "keep"
+      : "replace",
   );
   const [headerName, setHeaderNameState] = useState(server?.authHeader ?? "");
   const [headerValue, setHeaderValueState] = useState("");
   const [headerAction, setHeaderAction] = useState<McpSecretAction>(
-    editing && server?.authType === "header" && server.secret?.state === "saved" ? "keep" : "replace",
+    editing && server?.kind === "remote" && server.authType === "header" && server.secret?.state === "saved"
+      ? "keep"
+      : "replace",
   );
   const [advancedOpen, setAdvancedOpen] = useState(server?.authType === "header");
   const [webSearch, setWebSearch] = useState(server?.webSearch ?? false);

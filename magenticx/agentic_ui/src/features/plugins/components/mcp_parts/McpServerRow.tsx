@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import { motion, type MotionProps } from "framer-motion";
-import { MoreHorizontal, Pencil, Plug, ShieldCheck, Trash2 } from "lucide-react";
+import { KeyRound, MoreHorizontal, Pencil, Plug, ShieldCheck, Trash2 } from "lucide-react";
 
 import {
   DropdownMenu,
@@ -79,7 +79,12 @@ export function McpServerRow({
   const host = serverHost(server.url);
   const connect = connectAction(server);
   const editable =
-    server.kind === "remote" || server.authType === "token" || server.authType === "header";
+    server.kind === "remote" ||
+    server.key !== null ||
+    server.authType === "token" ||
+    server.authType === "header";
+  // A catalogue server's only editable part is its key: Add key until one is saved, then Replace key.
+  const addKey = server.kind === "catalogue" && server.secret?.state !== "saved";
   const toolsChanged = Boolean(server.pendingToolChange) || server.health === "changed";
 
   const summary = (
@@ -87,7 +92,7 @@ export function McpServerRow({
       {compact ? null : (
         <>
           <RowChevron open={expanded} className={canExpand ? undefined : "invisible"} />
-          <McpServerTile />
+          <McpServerTile host={server.logoHost} name={server.name} />
         </>
       )}
       <span className="min-w-0 flex-1">
@@ -165,8 +170,8 @@ export function McpServerRow({
             </DropdownMenuItem>
             {editable ? (
               <DropdownMenuItem className={MENU_ITEM} onSelect={() => onEdit(server)}>
-                <Pencil aria-hidden />
-                Edit
+                {addKey ? <KeyRound aria-hidden /> : <Pencil aria-hidden />}
+                {addKey ? "Add key" : server.kind === "catalogue" ? "Replace key" : "Edit"}
               </DropdownMenuItem>
             ) : null}
             {server.kind === "remote" ? (

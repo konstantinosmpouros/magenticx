@@ -37,6 +37,8 @@ export const server = (over: Partial<McpServer> & { id: string }): McpServer => 
   secret: null,
   oauth: null,
   pendingToolChange: null,
+  key: null,
+  logoHost: null,
   ...over,
 });
 
@@ -91,6 +93,9 @@ export const catalogueEntry = (over: Partial<McpCatalogueEntry> & { id: string }
   authType: "oauth",
   toolsHint: [],
   webSearch: false,
+  key: null,
+  logoHost: null,
+  category: "dev",
   added: false,
   ...over,
 });
