@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { Download, X } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 
 import { usePanelMotion } from "@/shared/lib/motion/panels";
@@ -62,6 +62,27 @@ function safeFallbackHref(src: string): string | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * Whether a click on the image landed on its drawn picture rather than on the
+ * letterbox around it. The `<img>` box fills the viewport (see below) and
+ * `object-contain` centres the picture inside it, so the dark bands on either
+ * side are part of the element: without this a click there — which looks like
+ * a click on the backdrop — did nothing.
+ */
+function hitsPicture(event: MouseEvent<HTMLImageElement>): boolean {
+  const img = event.currentTarget;
+  const box = img.getBoundingClientRect();
+  if (!img.naturalWidth || !img.naturalHeight) return true;
+  const scale = Math.min(box.width / img.naturalWidth, box.height / img.naturalHeight);
+  const width = img.naturalWidth * scale;
+  const height = img.naturalHeight * scale;
+  const left = box.left + (box.width - width) / 2;
+  const top = box.top + (box.height - height) / 2;
+  return (
+    event.clientX >= left && event.clientX <= left + width && event.clientY >= top && event.clientY <= top + height
+  );
 }
 
 export function ImageLightbox({
@@ -165,7 +186,12 @@ export function ImageLightbox({
             src={src}
             alt={alt}
             className="relative h-[95vh] w-[95vw] rounded-lg object-contain shadow-2xl"
-            onClick={(event) => event.stopPropagation()}
+            // A click on the picture keeps it open; one on the letterbox around
+            // it closes, like anywhere else outside the picture.
+            onClick={(event) => {
+              event.stopPropagation();
+              if (!hitsPicture(event)) onClose();
+            }}
             {...panel.content}
           />
         </div>

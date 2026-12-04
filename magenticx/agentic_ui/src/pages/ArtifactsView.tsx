@@ -6,6 +6,7 @@ import { canvasDocumentHref } from "@/shared/lib/canvasDocuments";
 
 import { useChatWorkspaceContext } from "@/app/workspaceContext";
 import { usePageEntrance } from "@/shared/hooks/usePageEntrance";
+import { MESSAGE_PARAM } from "@/features/chat/hooks/useMessageDeepLink";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -33,8 +34,10 @@ export default function ArtifactsView() {
   const { reduceMotion, navigate, userId } = useChatWorkspaceContext();
   // Stable, so the page's memoized cards are not all re-rendered whenever this
   // view re-renders with the workspace.
+  // At the file's own message: the chat scrolls to it (`?message=`, useMessageDeepLink).
   const openConversation = useCallback(
-    (conversationId: string) => navigate(`/c/${encodeURIComponent(conversationId)}`),
+    (conversationId: string, messageId: string) =>
+      navigate(`/c/${encodeURIComponent(conversationId)}?${MESSAGE_PARAM}=${encodeURIComponent(messageId)}`),
     [navigate],
   );
   const openCanvas = useCallback(

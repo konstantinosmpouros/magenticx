@@ -386,7 +386,7 @@ describe("the Artifacts page", () => {
     );
 
     fireEvent.click(within(row).getByRole("button", { name: "Open chat Quarterly numbers" }));
-    expect(onOpenConversation).toHaveBeenCalledWith("conv-1");
+    expect(onOpenConversation).toHaveBeenCalledWith("conv-1", "msg-1");
   });
 
   it("offers every action in one menu on a card", async () => {
@@ -404,11 +404,12 @@ describe("the Artifacts page", () => {
 
     fireEvent.pointerDown(trigger, { pointerType: "touch" });
     fireEvent.click(trigger, { detail: 1 });
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Open chat" }));
-    expect(onOpenConversation).toHaveBeenCalledWith("conv-1");
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Open in chat" }));
+    // At the file's own message.
+    expect(onOpenConversation).toHaveBeenCalledWith("conv-1", "msg-1");
   });
 
-  it("opens a generated .md in the canvas of its conversation, and only that", async () => {
+  it("previews a generated .md on click, and opens it in its canvas only from the menu", async () => {
     api.listUserFiles.mockResolvedValue(
       page([
         file({ attachmentId: "a-md", fileName: "brief.md", mime: "text/markdown", type: "text", conversationId: "conv-9", title: null }),
@@ -426,15 +427,26 @@ describe("the Artifacts page", () => {
     const { onOpenCanvas } = renderPage();
     await screen.findAllByTestId("artifact-item");
 
-    // The card opens it; so does the row's Open; the presented path wins over the name.
+    // A click only previews, even a canvas document: the card never leaves the page.
     fireEvent.click(screen.getByRole("button", { name: "brief.md" }));
+    expect(onOpenCanvas).not.toHaveBeenCalled();
+
+    // The canvas is the menu's; the presented path wins over the name.
+    const openMenu = (name: string) => {
+      const trigger = screen.getByRole("button", { name: `Actions for ${name}` });
+      fireEvent.pointerDown(trigger, { pointerType: "touch" });
+      fireEvent.click(trigger, { detail: 1 });
+    };
+    openMenu("brief.md");
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Open in canvas" }));
     expect(onOpenCanvas).toHaveBeenLastCalledWith("conv-9", "/conversation/output/brief.md");
-    fireEvent.click(screen.getByRole("button", { name: "List view" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Open plan.md in canvas" }));
+    openMenu("plan.md");
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Open in canvas" }));
     expect(onOpenCanvas).toHaveBeenLastCalledWith("conv-1", "/conversation/output/drafts/plan.md");
     // An upload is never a canvas document.
-    expect(screen.queryByRole("button", { name: "Open notes.md in canvas" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Open notes.md" })).toBeInTheDocument();
+    openMenu("notes.md");
+    await screen.findByRole("menuitem", { name: "Preview" });
+    expect(screen.queryByRole("menuitem", { name: "Open in canvas" })).toBeNull();
     expect(onOpenCanvas).toHaveBeenCalledTimes(2);
   });
 

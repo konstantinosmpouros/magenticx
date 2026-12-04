@@ -291,11 +291,12 @@ While it loads, the box shows the shared shimmer at its final size, so nothing s
 A file's actions:
 
 - **Preview** reuses the chat's surfaces, pointed at the file's **own** conversation: non-images open `AttachmentPreviewPanel` (its target's `message` is just `{ id }`); images are shown in `ImageLightbox` — an `<img>`, which never runs script. The lightbox always fetches the full file through `/download` (the inline `/preview` route refuses images) into an object URL typed with the image's MIME, even when the card's thumbnail has loaded: the thumbnail is the small WebP and would look soft.
-- **Open** — the whole card or row (the title's hit area is stretched over it): a generated `.md` opens in its conversation's canvas (`/c/:id?doc=`), an image in the lightbox, anything else in the preview.
+- **Click** — the whole card or row (the title's hit area is stretched over it) only **previews** the file, a generated `.md` included: the page is never left on a click.
+- **Open in canvas** (⋯, a generated `.md` only) — its conversation's canvas (`/c/:id?doc=`).
 - **Download** — `downloadAttachment()` with the file's ids.
-- **Open chat** — navigates to `/c/:conversationId`. In the list it is also the conversation link in the meta line.
+- **Open in chat** (⋯) — navigates to `/c/:conversationId?message=<messageId>`: the chat opens at the message the file belongs to (`features/chat/hooks/useMessageDeepLink`: after the load it scrolls that message to the top, rings it for a moment and drops the parameter; a message on another branch just leaves the chat where it opened). In the list it is also the conversation link in the meta line.
 
-The actions live in `ArtifactActions.tsx`. A card has one ⋯ menu (`ArtifactActionMenu`: Open, Download, Open chat), shown on hover or keyboard focus with a pointer and always on a touch screen. A row has Open and Download buttons with a pointer (`ArtifactRowActions`, dimmed until the row is hovered or focused); on a touch screen (`@media (hover: none)`) they give way to the same ⋯ menu (modal, opened on the tap's click — `useTouchMenuTrigger`), and the title may wrap to two lines while the meta stays on one.
+The actions live in `ArtifactActions.tsx`. Cards and rows have one ⋯ menu (`ArtifactActionMenu`: Preview, Open in canvas, Download, Open in chat) on every device; a card's shows on hover or keyboard focus with a pointer and always on a touch screen. A row also has Open (preview) and Download buttons with a pointer (`ArtifactRowActions`, dimmed until the row is hovered or focused; hidden on a touch screen), and its title may wrap to two lines while the meta stays on one.
 
 ---
 

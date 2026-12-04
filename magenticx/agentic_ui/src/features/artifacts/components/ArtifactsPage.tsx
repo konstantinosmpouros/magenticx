@@ -91,7 +91,7 @@ export default function ArtifactsPage({
   onStartChat,
 }: {
   userId: string | null;
-  onOpenConversation: (conversationId: string) => void;
+  onOpenConversation: (conversationId: string, messageId: string) => void;
   /** Opens a canvas document in its conversation (plan 44, Phase 4.1). */
   onOpenCanvas: (conversationId: string, path: string) => void;
   onStartChat: () => void;

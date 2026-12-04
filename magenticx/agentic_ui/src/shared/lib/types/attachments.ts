@@ -14,7 +14,8 @@ export type ArtifactsView = "grid" | "list";
 export type ArtifactHandlers = {
   onPreview: (file: UserFile) => void;
   onDownload: (file: UserFile) => void;
-  onOpenConversation: (conversationId: string) => void;
+  /** The chat the file came from, at the message it belongs to. */
+  onOpenConversation: (conversationId: string, messageId: string) => void;
   onOpenCanvas: (conversationId: string, path: string) => void;
 };
 

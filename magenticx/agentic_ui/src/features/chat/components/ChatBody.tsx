@@ -22,6 +22,7 @@ import { TaskSidePanel } from "./message_parts/RunSidePanels";
 import { findStreamAnchor, streamScrollTarget } from "@/features/chat/lib/streamScroll";
 import { groupAnswers } from "@/features/chat/lib/answerGroups";
 import { useWorkedGroups } from "@/features/chat/hooks/useWorkedGroups";
+import { useMessageDeepLink } from "@/features/chat/hooks/useMessageDeepLink";
 import { useStableHandlers } from "@/shared/hooks/useStableHandlers";
 
 // Distance (px) of the newest REAL content below the fold before the
@@ -199,6 +200,8 @@ export default function ChatBody({
   compactingMessageId = null,
 }: ChatBody) {
   const viewportRef = React.useRef<HTMLDivElement | null>(null);
+  // "Open in chat" from Artifacts: open at the file's message (`?message=`).
+  useMessageDeepLink({ viewportRef, loading: loadingConversation, messageCount: messages.length });
   const columnRef = React.useRef<HTMLDivElement | null>(null);
   // Spacer rendered just past the real content end. While a run streams it grows
   // to give the answer room to breathe (and to let the question sit at the top).

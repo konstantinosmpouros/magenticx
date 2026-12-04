@@ -156,7 +156,8 @@ src/
                    #   at most 3 fetches at once from GET /v1/attachments/thumbnail (a WebP per file
                    #   and size — 480 card / 96 row — or a text file's first 2 KB, never the whole
                    #   file), object URLs revoked when the page unmounts);
-                   #   a generated `.md` opens in the canvas of its conversation (`/c/:id?doc=`)
+                   #   a click only previews; a generated `.md`'s canvas (`/c/:id?doc=`) and the chat
+                   #   at the file's message (`/c/:id?message=`, chat/hooks/useMessageDeepLink) are in ⋯
     canvas/        # the document canvas (plan 44, Phases 4.1–4.6 + v2): CanvasDock (docks the
                    #   canvas beside the chat at ~55%, resizable; covers the chat full screen, on a
                    #   phone and below a 760px card), DocumentCanvas (the panel, lazy-loaded so

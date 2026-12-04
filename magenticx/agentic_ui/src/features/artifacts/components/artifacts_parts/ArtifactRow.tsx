@@ -22,7 +22,7 @@ import {
   ArtifactRowActions,
 } from "@/features/artifacts/components/artifacts_parts/ArtifactActions";
 import { ArtifactThumbnail } from "@/features/artifacts/components/artifacts_parts/ArtifactThumbnail";
-import { describeFile, openArtifact, type FileView } from "@/features/artifacts/lib/fileView";
+import { describeFile, type FileView } from "@/features/artifacts/lib/fileView";
 import type { ThumbnailStore } from "@/features/artifacts/lib/thumbnailStore";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -87,7 +87,7 @@ function ArtifactRowImpl({
       <div className="min-w-0 flex-1">
         <button
           type="button"
-          onClick={() => openArtifact(file, view.canvasPath, handlers)}
+          onClick={() => handlers.onPreview(file)}
           title={view.title === file.fileName ? view.title : `${view.title}\n${file.fileName}`}
           className="block max-w-full rounded text-left text-sm font-semibold leading-snug text-foreground focus-visible:outline-none after:absolute after:inset-0 after:z-[1] after:rounded-[inherit] after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-primary/60"
         >
@@ -99,7 +99,7 @@ function ArtifactRowImpl({
           <span aria-hidden className="max-sm:hidden">·</span>
           <button
             type="button"
-            onClick={() => onOpenConversation(file.conversationId)}
+            onClick={() => onOpenConversation(file.conversationId, file.messageId)}
             aria-label={`Open chat ${view.conversation}`}
             title={view.conversation}
             className="relative z-10 min-w-0 truncate rounded transition-colors hover:text-foreground hover:underline focus-ring max-sm:hidden"
@@ -125,11 +125,9 @@ function ArtifactRowImpl({
 
       <ArtifactRowActions
         file={file}
-        canvasPath={view.canvasPath}
         previewBusy={previewBusy}
         onPreview={handlers.onPreview}
         onDownload={handlers.onDownload}
-        onOpenCanvas={handlers.onOpenCanvas}
       />
       <ArtifactActionMenu
         placement="row"

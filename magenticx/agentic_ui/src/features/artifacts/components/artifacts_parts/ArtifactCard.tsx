@@ -24,7 +24,7 @@ import type { ArtifactHandlers, UserFile } from "@/shared/lib/types";
 import { ArtifactActionMenu } from "@/features/artifacts/components/artifacts_parts/ArtifactActions";
 import { ArtifactPageSnippet } from "@/features/artifacts/components/artifacts_parts/ArtifactPageSnippet";
 import { ArtifactThumbnail } from "@/features/artifacts/components/artifacts_parts/ArtifactThumbnail";
-import { describeFile, openArtifact, type FileView } from "@/features/artifacts/lib/fileView";
+import { describeFile, type FileView } from "@/features/artifacts/lib/fileView";
 import type { ThumbnailStore } from "@/features/artifacts/lib/thumbnailStore";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -117,7 +117,7 @@ function ArtifactCardImpl({
         <div className="min-w-0 px-2">
           <button
             type="button"
-            onClick={() => openArtifact(file, view.canvasPath, handlers)}
+            onClick={() => handlers.onPreview(file)}
             title={view.title === file.fileName ? view.title : `${view.title}\n${file.fileName}`}
             className={cn(
               "block max-w-full truncate rounded-md text-left text-sm font-semibold leading-snug text-foreground focus-visible:outline-none",

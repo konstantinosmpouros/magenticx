@@ -7,7 +7,7 @@
 import type { LucideIcon } from "lucide-react";
 
 import { canvasDocumentPath } from "@/shared/lib/canvasDocuments";
-import type { ArtifactHandlers, UserFile } from "@/shared/lib/types";
+import type { UserFile } from "@/shared/lib/types";
 import { formatBytes } from "@/features/attachments/components/attachment_preview_parts/registry";
 import {
   FILE_TYPE_META,
@@ -37,7 +37,7 @@ export type FileView = {
   age: string;
   /** The full date, for the age's tooltip. */
   date: string;
-  /** A generated `.md` opens in its conversation's canvas (plan 44, Phase 4.1); null otherwise. */
+  /** A generated `.md` can open in its conversation's canvas (the ⋯ menu; plan 44, Phase 4.1); null otherwise. */
   canvasPath: string | null;
   /**
    * An image the bridge thumbnails (any size: the route bounds the work). An
@@ -96,18 +96,4 @@ export function describeFile(file: UserFile, now: number = Date.now()): FileView
  */
 export function imageMimeType(file: UserFile): string {
   return file.mime.startsWith("image/") ? file.mime : "image/png";
-}
-
-/**
- * Opens a file the way its card, its row and its menu all do: a canvas
- * document in its conversation's canvas, anything else in the preview (an
- * image in the lightbox, the rest in the preview panel).
- */
-export function openArtifact(
-  file: UserFile,
-  canvasPath: string | null,
-  { onPreview, onOpenCanvas }: Pick<ArtifactHandlers, "onPreview" | "onOpenCanvas">,
-): void {
-  if (canvasPath) onOpenCanvas(file.conversationId, canvasPath);
-  else onPreview(file);
 }
