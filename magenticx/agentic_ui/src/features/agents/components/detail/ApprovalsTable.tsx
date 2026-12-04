@@ -1,35 +1,55 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { Lock, MessageCircleQuestion, Search, ShieldCheck } from "lucide-react";
+import { Check, Hand, ListFilter, Lock, Search, ShieldCheck } from "lucide-react";
 
 import { APPROVAL_MODE_LABELS } from "@/shared/lib/consts";
-import type { ApprovalMode } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/shared/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { Skeleton } from "@/shared/ui/skeleton";
-import { TOOL_CATEGORY_LABELS } from "@/shared/lib/consts";
-import { GATED_MODES, gateOutcome, type GateOutcome, type GateRow } from "@/features/agents/lib/approvalGates";
 import { SoftPanel, ToggleSwitch } from "@/shared/ui/surfaces";
+import { ToolbarButton } from "@/shared/ui/toolbar-button";
+import type { GateRow } from "@/features/agents/lib/approvalGates";
 
 /**
- * "Ask first" per tool (plan 39 A4): which tools pause for you in the two
- * middle approval modes. Sources on the left (Built-in, then each MCP server),
- * one flat list on the right with plain sub-headings, no collapsible groups.
- * Each row says what happens **now**, under your current mode, so a switch is
- * never a mystery. Shared by the agent page and the builder (which adds its
- * own revert control per row through ``trailing``).
+ * The Approvals tab: the tools the agent asks you about first in the
+ * "Ask for selected tools" mode — that mode's "selected tools", and nothing
+ * else (in every other mode the mode alone decides; the agents service's
+ * `approval_policy` applies the same rule).
+ *
+ * One switch per tool, "Asks you". Sources on the left (Built-in, then each
+ * MCP server) with how many of theirs are selected; one search across them and
+ * the shared toolbar filter (all / selected / not selected). A tool that asks
+ * whatever you set (`execute`, or a server you haven't marked Trusted) says
+ * "Always asks" instead of a switch; the helper tools that never ask
+ * (`write_todos`, …) are left out — there is nothing to set on them. Shared by
+ * the agent page and the builder (which adds its own revert control per row
+ * through `trailing`).
  */
 
 const BUILT_IN = "__builtin__";
 
-const OUTCOME_LABELS: Record<GateOutcome, string> = { asks: "asks", runs: "runs", never: "never asks" };
+type SelectedFilter = "all" | "selected" | "not_selected";
+
+const FILTERS: { id: SelectedFilter; label: string }[] = [
+  { id: "all", label: "All tools" },
+  { id: "selected", label: "Asks you" },
+  { id: "not_selected", label: "Runs on its own" },
+];
 
 /** A server you added is keyed by its id (two may share a name); anything else by its group. */
-const sectionKeyOf = (row: GateRow) => (row.builtin ? row.group : (row.serverId ?? row.group));
+const sourceKeyOf = (row: GateRow) => (row.builtin ? BUILT_IN : (row.serverId ?? row.group));
+
+/** Selected: a switch that is on, or a tool that always asks. */
+const asksYou = (row: GateRow) => row.locked || row.on;
 
 type ApprovalsTableProps = {
   rows: GateRow[];
-  /** Your current approval mode: what "Now" is computed under. */
-  mode: ApprovalMode;
   loading?: boolean;
   /** The row being saved, so only its switch goes busy. */
   togglingKey?: string | null;
@@ -41,7 +61,6 @@ type ApprovalsTableProps = {
 
 export function ApprovalsTable({
   rows,
-  mode,
   loading = false,
   togglingKey = null,
   onToggle,
@@ -50,44 +69,46 @@ export function ApprovalsTable({
 }: ApprovalsTableProps) {
   const [source, setSource] = useState(BUILT_IN);
   const [query, setQuery] = useState("");
-  const gatesCount = GATED_MODES.includes(mode);
+  const [filter, setFilter] = useState<SelectedFilter>("all");
+
+  // Helpers never ask: nothing to set, so they are not listed.
+  const settable = useMemo(() => rows.filter((row) => row.gateable || row.locked), [rows]);
 
   const sources = useMemo(() => {
-    const servers = new Map<string, { label: string; rows: GateRow[] }>();
-    const builtins: GateRow[] = [];
-    for (const row of rows) {
-      if (row.builtin) {
-        builtins.push(row);
-        continue;
-      }
-      const id = sectionKeyOf(row);
-      const entry = servers.get(id);
+    const groups = new Map<string, { label: string; rows: GateRow[] }>();
+    for (const row of settable) {
+      const id = sourceKeyOf(row);
+      const entry = groups.get(id);
       if (entry) entry.rows.push(row);
-      else servers.set(id, { label: row.group, rows: [row] });
+      else groups.set(id, { label: row.builtin ? "Built-in" : row.group, rows: [row] });
     }
+    const builtIn = groups.get(BUILT_IN);
+    groups.delete(BUILT_IN);
     return [
-      { id: BUILT_IN, label: "Built-in", rows: builtins },
-      ...[...servers.entries()]
+      ...(builtIn ? [{ id: BUILT_IN, ...builtIn }] : []),
+      ...[...groups.entries()]
         .map(([id, entry]) => ({ id, ...entry }))
         .sort((a, b) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id)),
-    ].filter((entry) => entry.rows.length > 0);
-  }, [rows]);
+    ];
+  }, [settable]);
 
   const active = sources.find((entry) => entry.id === source) ?? sources[0];
   const q = query.trim().toLowerCase();
   // Search runs across every source; without one, the selected source's rows.
-  const shown = (q ? rows : (active?.rows ?? [])).filter(
-    (row) => !q || row.name.toLowerCase().includes(q) || row.description.toLowerCase().includes(q),
+  const shown = useMemo(
+    () =>
+      (q ? settable : (active?.rows ?? []))
+        .filter((row) => !q || row.name.toLowerCase().includes(q) || row.description.toLowerCase().includes(q))
+        .filter((row) => filter === "all" || (filter === "selected") === asksYou(row))
+        // Always-asks first, then by name: the fixed ones are not mixed into the choices.
+        .sort((a, b) => Number(b.locked) - Number(a.locked) || a.name.localeCompare(b.name)),
+    [settable, active, q, filter],
   );
-  const sections = useMemo(() => {
-    const byGroup = new Map<string, GateRow[]>();
-    for (const row of shown) byGroup.set(sectionKeyOf(row), [...(byGroup.get(sectionKeyOf(row)) ?? []), row]);
-    return [...byGroup.entries()].map(([key, list]) => ({
-      key,
-      group: list[0]?.group ?? key,
-      rows: [...list].sort((a, b) => a.name.localeCompare(b.name)),
-    }));
-  }, [shown]);
+  const counts: Record<SelectedFilter, number> = {
+    all: settable.length,
+    selected: settable.filter(asksYou).length,
+    not_selected: settable.filter((row) => !asksYou(row)).length,
+  };
 
   if (loading) {
     return (
@@ -99,7 +120,7 @@ export function ApprovalsTable({
     );
   }
 
-  if (rows.length === 0) {
+  if (settable.length === 0) {
     return (
       <SoftPanel className="px-6 py-10 text-center">
         <span className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-2xl bg-muted/50 text-muted-foreground">
@@ -111,17 +132,19 @@ export function ApprovalsTable({
   }
 
   return (
-    <div className="space-y-3">
-      {/* Which mode "Now" is read under, and whether Ask first counts in it. */}
-      <SoftPanel className="flex items-start gap-3 px-4 py-3">
-        <ShieldCheck size={16} className="mt-0.5 shrink-0 text-primary" aria-hidden />
-        <p className="text-sm text-muted-foreground">
-          Your current mode is <span className="font-medium text-foreground">{APPROVAL_MODE_LABELS[mode]}</span>.{" "}
-          {gatesCount
-            ? "Tools set to Ask first pause for you."
-            : `Ask first counts in ${APPROVAL_MODE_LABELS.ask_changes} and ${APPROVAL_MODE_LABELS.ask_selected}; in this mode it has no effect.`}
-        </p>
-      </SoftPanel>
+    <div className="space-y-4">
+      <div className="flex items-start gap-3">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-primary/10 text-primary">
+          <Hand className="h-4 w-4" aria-hidden />
+        </span>
+        <div className="min-w-0">
+          <h3 className="text-base font-semibold text-foreground">{APPROVAL_MODE_LABELS.ask_selected}</h3>
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            Applies in the {APPROVAL_MODE_LABELS.ask_selected} mode: switch on the tools you want the agent to
+            ask you about first. The rest run on their own.
+          </p>
+        </div>
+      </div>
 
       <div className="grid gap-3 sm:grid-cols-[11rem_minmax(0,1fr)]">
         {/* Sources: a list on wide screens, a select on a phone. */}
@@ -136,7 +159,7 @@ export function ApprovalsTable({
             <SelectContent className="rounded-xl border border-border/60 bg-popover text-popover-foreground shadow-lg">
               {sources.map((entry) => (
                 <SelectItem key={entry.id} value={entry.id} className="rounded-lg [@media(pointer:coarse)]:min-h-11">
-                  {entry.label} ({entry.rows.filter((r) => r.on).length} ask first)
+                  {entry.label} ({entry.rows.filter(asksYou).length} selected)
                 </SelectItem>
               ))}
             </SelectContent>
@@ -146,7 +169,6 @@ export function ApprovalsTable({
           <ul className="space-y-0.5">
             {sources.map((entry) => {
               const selected = !q && entry.id === active?.id;
-              const onCount = entry.rows.filter((r) => r.on && r.gateable).length;
               return (
                 <li key={entry.id}>
                   <button
@@ -164,8 +186,8 @@ export function ApprovalsTable({
                     )}
                   >
                     <span className="truncate">{entry.label}</span>
-                    <span className="shrink-0 tabular-nums text-xs text-muted-foreground">
-                      {onCount}/{entry.rows.length}
+                    <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                      {entry.rows.filter(asksYou).length} selected
                     </span>
                   </button>
                 </li>
@@ -174,40 +196,73 @@ export function ApprovalsTable({
           </ul>
         </nav>
 
-        <div className="min-w-0 space-y-3">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-            <input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search every tool"
-              aria-label="Search tools"
-              className="h-10 w-full rounded-xl border border-border/70 bg-background pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground/70 focus-ring"
-            />
+        <div className="min-w-0 space-y-2">
+          <div className="flex items-center gap-1.5">
+            <div className="relative min-w-0 flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+              <input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search every tool"
+                aria-label="Search tools"
+                spellCheck={false}
+                className="h-9 w-full rounded-xl border border-border/70 bg-card pl-9 pr-3 text-sm text-foreground outline-none transition-[border-color,box-shadow] placeholder:text-muted-foreground focus-visible:border-primary/60 focus-visible:ring-4 focus-visible:ring-primary/15"
+              />
+            </div>
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger asChild>
+                <ToolbarButton
+                  label={filter === "all" ? "Filter tools" : `Filter: ${FILTERS.find((f) => f.id === filter)?.label}`}
+                  marked={filter !== "all"}
+                >
+                  <ListFilter className="h-[17px] w-[17px]" aria-hidden />
+                </ToolbarButton>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-52 rounded-xl p-1" onCloseAutoFocus={(event) => event.preventDefault()}>
+                <DropdownMenuLabel className="px-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                  Show
+                </DropdownMenuLabel>
+                {FILTERS.map(({ id, label }) => {
+                  const on = filter === id;
+                  return (
+                    <DropdownMenuItem
+                      key={id}
+                      role="menuitemradio"
+                      aria-checked={on}
+                      onSelect={() => setFilter(id)}
+                      className={cn("gap-2.5 rounded-lg px-2.5 py-2 text-[13px]", on && "font-medium text-foreground")}
+                    >
+                      <span className="flex-1">{label}</span>
+                      <span className="text-xs tabular-nums text-muted-foreground">{counts[id]}</span>
+                      <Check className={cn("text-primary", on ? "opacity-100" : "opacity-0")} aria-hidden />
+                    </DropdownMenuItem>
+                  );
+                })}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
 
-          {sections.length === 0 ? (
-            <p className="px-1 text-sm text-muted-foreground">No tool matches “{query}”.</p>
+          {shown.length === 0 ? (
+            <p className="px-1 pt-1 text-sm text-muted-foreground">
+              {q ? `No tool matches “${query}”.` : "Nothing here."}
+            </p>
           ) : (
-            sections.map((section) => (
-              <section key={section.key} aria-label={section.group}>
-                <p className="mb-1.5 px-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                  {section.group}
-                </p>
-                <ul className="divide-y divide-border/40 overflow-hidden rounded-2xl border border-border/60 bg-background/50">
-                  {section.rows.map((row) => (
-                    <GateItem
-                      key={row.key}
-                      row={row}
-                      mode={mode}
-                      busy={togglingKey === row.key}
-                      onToggle={onToggle}
-                      trailing={trailing?.(row)}
-                    />
-                  ))}
-                </ul>
-              </section>
-            ))
+            <>
+              <p className="px-4 pt-1 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                Asks you
+              </p>
+              <ul className="divide-y divide-border/40 overflow-hidden rounded-2xl border border-border/60 bg-background/50">
+                {shown.map((row) => (
+                  <GateItem
+                    key={row.key}
+                    row={row}
+                    busy={togglingKey === row.key}
+                    onToggle={onToggle}
+                    trailing={trailing?.(row)}
+                  />
+                ))}
+              </ul>
+            </>
           )}
         </div>
       </div>
@@ -217,74 +272,45 @@ export function ApprovalsTable({
 
 function GateItem({
   row,
-  mode,
   busy,
   onToggle,
   trailing,
 }: {
   row: GateRow;
-  mode: ApprovalMode;
   busy: boolean;
   onToggle: (row: GateRow, on: boolean) => void;
   trailing?: ReactNode;
 }) {
-  const outcome = gateOutcome(row, mode);
   return (
-    <li className="px-3.5 py-2.5">
+    <li className="px-4 py-2.5">
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
-          <code className="block truncate font-mono text-xs font-medium text-foreground">{row.name}</code>
+          <code className="block truncate font-mono text-[13px] font-semibold text-foreground">{row.name}</code>
           {row.description ? (
             <p className="mt-0.5 truncate text-xs text-muted-foreground" title={row.description}>
               {row.description}
             </p>
           ) : null}
-          {/* Why the gate can't be switched (plan 46): written out, not only
-              in the Locked hint, so it reads on touch too. */}
-          {row.locked && row.reason ? (
-            <p className="mt-0.5 text-[11px] font-medium text-muted-foreground">{row.reason}</p>
-          ) : null}
         </div>
-        <span className="hidden shrink-0 rounded-full bg-muted/60 px-2 py-0.5 text-[11px] text-muted-foreground md:inline">
-          {TOOL_CATEGORY_LABELS[row.category]}
-        </span>
-        <span
-          className={cn(
-            "w-[6.5rem] shrink-0 whitespace-nowrap text-right text-xs tabular-nums",
-            outcome === "asks" ? "font-medium text-warning" : "text-muted-foreground",
-          )}
-          title={`Under ${APPROVAL_MODE_LABELS[mode]}`}
-        >
-          Now: {OUTCOME_LABELS[outcome]}
-        </span>
-        {!row.gateable ? (
+        {row.locked ? (
           <span
-            className="inline-flex w-[4.5rem] shrink-0 items-center justify-center gap-1 text-[11px] text-muted-foreground"
-            title="It only helps you follow the run, so it never asks."
-          >
-            <MessageCircleQuestion className="h-3 w-3" aria-hidden /> Helper
-          </span>
-        ) : row.locked ? (
-          <span
-            className="inline-flex w-[4.5rem] shrink-0 items-center justify-center gap-1 text-[11px] text-muted-foreground"
+            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-muted/60 px-2.5 py-1 text-[11px] text-muted-foreground"
             title={
               row.untrusted
-                ? "This server isn't Trusted, so its tools ask first in every mode. Mark it Trusted in Plugins to change that."
-                : "Running code asks first in every mode but Autopilot; it can't be turned off."
+                ? "This server isn't Trusted, so its tools always ask. Mark it Trusted in Plugins to change that."
+                : "Running code always asks, except in Autopilot."
             }
           >
-            <Lock className="h-3 w-3" aria-hidden /> Locked
+            <Lock className="h-3 w-3" aria-hidden /> Always asks
           </span>
         ) : (
-          <span className="flex w-[4.5rem] shrink-0 justify-center">
-            <ToggleSwitch
-              checked={row.on}
-              disabled={busy}
-              onToggle={() => onToggle(row, !row.on)}
-              label={`${row.name}: ask first`}
-              size="sm"
-            />
-          </span>
+          <ToggleSwitch
+            checked={row.on}
+            disabled={busy}
+            onToggle={() => onToggle(row, !row.on)}
+            label={`${row.name}: asks you`}
+            size="sm"
+          />
         )}
       </div>
       {trailing}

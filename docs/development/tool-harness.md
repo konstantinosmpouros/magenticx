@@ -503,7 +503,7 @@ A conversation runs in one of four modes (`context.approval_mode`, live in Redis
 | Mode | Asks first |
 | --- | --- |
 | `always_ask` | every tool call |
-| `ask_changes` | changes, destructive MCP tools, `execute`, plus the tools gated "Ask first" |
+| `ask_changes` | changes, destructive MCP tools, `execute` (the mode alone: "Ask first" gates do not count) |
 | `ask_selected` | `execute` plus the tools gated "Ask first" |
 | `autopilot` | nothing — except the tools of an MCP server the person added and has not marked Trusted (plan 46, reason `untrusted_server`) |
 
@@ -519,7 +519,7 @@ A conversation runs in one of four modes (`context.approval_mode`, live in Redis
   `write_todos`, `render_chart`, the canvas comment/suggestion tools):
   `gateable` is derived from the category, so they are also stripped from the
   legacy merge and their Agents-tab rows are `approvalLocked`.
-- **"Ask first" gates** count only in `ask_changes` / `ask_selected`: the
+- **"Ask first" gates** count only in `ask_selected` (they are its "selected tools"; in `ask_changes` the mode alone decides): the
   person's choice (`tool_config.approvals`, or the live Redis value), else the
   agent author's (`spec.hitl` / `hitl_gates`).
 - **Wiring** (`DeepAgent._approval_wiring`, main agent and every task node):

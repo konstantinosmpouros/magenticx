@@ -1,12 +1,12 @@
-import type { AgentToolRow, ApprovalMode, BuiltinToolInfo, ToolCategory } from "@/shared/lib/types";
+import type { AgentToolRow, BuiltinToolInfo, ToolCategory } from "@/shared/lib/types";
 import type { ApprovalRow } from "./agentApprovals";
 import { serverLabelOf } from "./agentTools";
 
 /**
- * The per-tool "Ask first" gates (plan 39 A4), for the agent page's Approvals
- * tab and the builder's: one row shape for both, and what a row does under the
- * person's current approval mode — the same rule the agents service applies at
- * every call (``harness/tools/approval_policy.py``), so "Now:" never lies.
+ * The per-tool "Ask first" gates (plan 39 A4) — the "selected tools" of the
+ * "Ask for selected tools" mode, the only mode they count in (the agents
+ * service's ``harness/tools/approval_policy.py``) — for the agent page's
+ * Approvals tab and the builder's: one row shape for both.
  */
 
 export type GateRow = {
@@ -38,26 +38,6 @@ export type GateRow = {
   /** False for a UX tool: it never asks, so there is no switch. */
   gateable: boolean;
 };
-
-/** What a call of this tool does now. */
-export type GateOutcome = "asks" | "runs" | "never";
-
-/** The modes in which "Ask first" counts. */
-export const GATED_MODES: readonly ApprovalMode[] = ["ask_changes", "ask_selected"];
-
-const CHANGES: readonly ToolCategory[] = ["change", "destructive", "execute"];
-
-/** Whether a call of ``row`` asks first under ``mode`` — the agents service's rule. */
-export function gateOutcome(row: GateRow, mode: ApprovalMode): GateOutcome {
-  if (row.category === "ux" || !row.gateable) return "never";
-  if (mode === "always_ask") return "asks";
-  // Plan 46: an untrusted server's tools still ask in Autopilot.
-  if (mode === "autopilot") return row.untrusted ? "asks" : "runs";
-  if (row.locked || row.category === "execute") return "asks";
-  if (row.on) return "asks";
-  if (mode === "ask_changes" && CHANGES.includes(row.category)) return "asks";
-  return "runs";
-}
 
 /** The agent page's rows: every tool the agent has on (a tool that is off never runs). */
 export function gateRowsFromTools(rows: AgentToolRow[]): GateRow[] {

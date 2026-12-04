@@ -1,6 +1,6 @@
 import { createContext, useContext, type Dispatch } from "react";
 
-import type { AgentDraft, AgentToolRow, ApprovalMode, UserSkill } from "@/shared/lib/types";
+import type { AgentDraft, AgentToolRow, UserSkill } from "@/shared/lib/types";
 import type { AgentCatalogs } from "@/features/agents/hooks/useAgentCatalogs";
 import type { DraftAction } from "@/features/agents/hooks/useAgentDraft";
 import type { IssueField, PlacedIssue } from "@/features/agents/lib/agentIssues";
@@ -22,8 +22,6 @@ export type BuilderContextValue = {
   /** The edited agent's live tool rows (the Approvals baselines); null for a new agent. */
   liveRows: AgentToolRow[] | null;
   approvalRows: ApprovalRow[];
-  /** Your current approval mode (plan 39): what the Approvals rows' "Now" reads under. */
-  approvalMode: ApprovalMode;
   /** The visible issues on one field of one node. */
   issuesFor: (uid: string, field: IssueField) => PlacedIssue[];
   /** Mark a field as touched, so its "still empty" issue may show. */

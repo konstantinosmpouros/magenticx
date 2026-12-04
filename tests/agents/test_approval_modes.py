@@ -3,7 +3,7 @@
 Pinned here:
 
 * **the policy table** — every mode × category, the person's "Ask first" gates
-  (counted only in the two middle modes), the agent author's gates as their
+  (counted only in "ask for selected tools"), the agent author's gates as their
   starting value, ``execute`` (asks unless Autopilot), the UX tools (never ask)
   and the legacy path (no mode: exactly what was gated before);
 * **MCP categories** from the server's hints, cautious when it gives none;
@@ -86,13 +86,14 @@ def test_ux_tools_never_ask_in_any_mode_even_when_gated(ap):
     assert not set(ux) & set(policy.interrupt_on([*ux, "read_file"]))
 
 
-def test_ask_first_gates_count_only_in_the_middle_modes(ap):
+def test_ask_first_gates_count_only_in_ask_for_selected_tools(ap):
     policy = _policy(ap, approvals={"read_file": True, "write_file": False})
-    assert _asks(policy, "read_file", ap, "ask_changes") and _asks(policy, "read_file", ap, "ask_selected")
-    assert not _asks(policy, "read_file", ap, "autopilot")
-    # A gate turned off does not stop a change asking in "ask before changes" —
-    # the mode itself asks for changes — but it does in "ask for selected tools".
+    assert _asks(policy, "read_file", ap, "ask_selected")
+    # "Ask before changes" is the mode alone: a gated read still runs, an
+    # ungated change still asks.
+    assert not _asks(policy, "read_file", ap, "ask_changes")
     assert _asks(policy, "write_file", ap, "ask_changes")
+    assert not _asks(policy, "read_file", ap, "autopilot")
     assert not _asks(policy, "write_file", ap, "ask_selected")
 
 

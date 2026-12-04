@@ -4,7 +4,7 @@ import { AlertCircle, CheckCircle2, ShieldCheck, Wrench } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
 
-import type { Agent, AgentToolRow, ApprovalMode, CustomAgentSummary } from "@/shared/lib/types";
+import type { Agent, AgentToolRow, CustomAgentSummary } from "@/shared/lib/types";
 import { gateRowsFromTools } from "@/features/agents/lib/approvalGates";
 import { modelLabel } from "@/features/agents/lib/agentSpec";
 import { useModelOptions } from "@/features/agents/hooks/useModelOptions";
@@ -55,7 +55,6 @@ export function AgentDetail({
   onToggleTool,
   onSetToolsEnabled,
   onToggleApproval,
-  approvalMode,
   section,
   onSectionChange,
   notice,
@@ -83,8 +82,6 @@ export function AgentDetail({
   /** Turn a whole source on or off; `busyKey` marks it busy while it saves. */
   onSetToolsEnabled?: (busyKey: string, rows: AgentToolRow[], on: boolean) => void;
   onToggleApproval: (row: AgentToolRow) => void;
-  /** Your current approval mode (plan 39): what the Approvals tab's "Now" reads under. */
-  approvalMode: ApprovalMode;
   /** The open section; the page keeps it in the URL. */
   section: DetailSection;
   onSectionChange: (section: DetailSection) => void;
@@ -113,8 +110,13 @@ export function AgentDetail({
   const models = useModelOptions();
 
   const enabledCount = useMemo(() => tools.filter((t) => t.enabled).length, [tools]);
-  const gatedCount = useMemo(() => tools.filter((t) => t.approval).length, [tools]);
   const gateRows = useMemo(() => gateRowsFromTools(tools), [tools]);
+  // What the Approvals tab lists as asking you: the tools on that you selected,
+  // plus the ones that always ask (helpers, which never ask, are not counted).
+  const gatedCount = useMemo(
+    () => gateRows.filter((row) => (row.gateable || row.locked) && (row.on || row.locked)).length,
+    [gateRows],
+  );
 
   const tabs: SectionTab<DetailSection>[] = [
     { id: "overview", label: "Overview" },
@@ -209,7 +211,7 @@ export function AgentDetail({
                     </p>
                   </SoftPanel>
                   <SoftPanel className="px-5 py-4">
-                    <p className="text-xs text-muted-foreground">Ask before running</p>
+                    <p className="text-xs text-muted-foreground">Ask for selected tools</p>
                     <p className="mt-1 text-2xl font-semibold tabular-nums text-foreground">
                       {gatedCount}
                     </p>
@@ -270,7 +272,6 @@ export function AgentDetail({
               <div className="space-y-2">
                 <ApprovalsTable
                   rows={gateRows}
-                  mode={approvalMode}
                   loading={loading && tools.length === 0}
                   togglingKey={togglingKey}
                   onToggle={(gate, on) => {
@@ -280,9 +281,9 @@ export function AgentDetail({
                   emptyHint="This agent has no tools on to gate. Turn some on in Tools."
                 />
                 <p className="px-1 text-xs leading-relaxed text-muted-foreground">
-                  Ask first pauses the run every time that tool is called, so gating one the agent
-                  uses constantly will interrupt you a lot. Switch the mode itself from the chip in
-                  the composer (Shift+Tab). Scheduled runs use the mode set on the task.
+                  A selected tool pauses the run every time it is called, so selecting one the agent
+                  uses constantly will interrupt you a lot. Switch the mode from the chip in the
+                  composer (Shift+Tab). Scheduled runs use the mode set on the task.
                 </p>
               </div>
             ) : (

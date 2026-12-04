@@ -28,7 +28,7 @@ export function ApprovalsSection({
   retrying: boolean;
   onRetry: () => void;
 }) {
-  const { approvalRows, dispatch, issuesFor, catalogs, mode, approvalMode } = useBuilder();
+  const { approvalRows, dispatch, issuesFor, catalogs, mode } = useBuilder();
   const issues = issuesFor(ROOT_UID, "approvals");
   const gateRows = useMemo(
     () => gateRowsFromApprovals(approvalRows, catalogs.builtins),
@@ -97,7 +97,6 @@ export function ApprovalsSection({
       ) : (
         <ApprovalsTable
           rows={gateRows}
-          mode={approvalMode}
           onToggle={(gate, on) => dispatch({ type: "set-approval", key: gate.key, value: on })}
           trailing={(gate) => {
             const row = byKey.get(gate.key);

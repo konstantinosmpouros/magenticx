@@ -14,8 +14,6 @@ import { AgentSkills } from "@/features/agents/components/detail/AgentSkills";
 import { useAgentHistory } from "@/features/agents/hooks/useAgentHistory";
 import { currentVersion } from "@/features/agents/lib/agentHistory";
 import { useAgentTools } from "@/features/agents/hooks/useAgentTools";
-import { useLastApprovalMode } from "@/shared/hooks/useLastApprovalMode";
-import { DEFAULT_APPROVAL_MODE } from "@/shared/lib/consts";
 import { useExportAgent } from "@/features/agents/hooks/useExportAgent";
 import { useResolvedAgent } from "@/features/agents/hooks/useResolvedAgent";
 import {
@@ -72,7 +70,6 @@ export default function AgentPage() {
       ? "overview"
       : requested;
   const tools = useAgentTools({ userId, agentId: agent?.id ?? null, enabled: configurable });
-  const lastApprovalMode = useLastApprovalMode(userId);
   // Loaded once per page open: the Overview's Version row and the History tab
   // read the same list. A restore re-pulls the catalog (the header's name) and
   // the user's list (the cards' counts).
@@ -204,7 +201,6 @@ export default function AgentPage() {
             onToggleTool={(row) => void tools.toggleTool(row)}
             onSetToolsEnabled={(busyKey, rows, on) => void tools.setToolsEnabled(busyKey, rows, on)}
             onToggleApproval={(row) => void tools.toggleApproval(row)}
-            approvalMode={lastApprovalMode ?? DEFAULT_APPROVAL_MODE}
             section={section}
             onSectionChange={setSection}
             notice={notice}

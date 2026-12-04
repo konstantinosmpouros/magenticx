@@ -254,7 +254,7 @@ describe("saving", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: /Approvals/ }));
     // Plan 39: one "Ask first" switch per tool; write_file starts on.
-    fireEvent.click(await screen.findByRole("switch", { name: "write_file: ask first" }));
+    fireEvent.click(await screen.findByRole("switch", { name: "write_file: asks you" }));
     expect(screen.getByText("This agent will write files without asking.")).toBeInTheDocument();
   };
 

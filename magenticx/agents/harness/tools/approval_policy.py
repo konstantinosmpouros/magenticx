@@ -5,8 +5,7 @@ hands-off:
 
 =================  ==========================================================
 ``always_ask``     Every tool call asks.
-``ask_changes``    Reads run; anything that changes something asks — plus the
-                   tools the person gated ("Ask first").
+``ask_changes``    Reads run; anything that changes something asks.
 ``ask_selected``   Only ``execute`` and the tools the person gated ask.
 ``autopilot``      Nothing asks — except the tools of an MCP server the
                    person added and has not marked Trusted (plan 46).
@@ -20,7 +19,9 @@ Autopilot.
 
 The **UX tools** (``ask_user``, ``present_artifact``, ``write_todos``,
 ``render_chart``, the canvas tools) never ask, in any mode. The per-tool
-**Ask first** gates count only in the two middle modes.
+**Ask first** gates count only in ``ask_selected``: they are that mode's
+"selected tools". In ``ask_changes`` the mode alone decides (changes ask, reads
+run), so one switch never means two things depending on the mode.
 
 **Where it is decided.** Not at build time any more: every tool reaches
 LangChain's ``HumanInTheLoopMiddleware`` (built by deepagents, in its usual
@@ -88,8 +89,8 @@ class ApprovalMode(str, Enum):
         return None
 
 
-#: Modes in which the person's per-tool "Ask first" gates count.
-GATED_MODES = frozenset({ApprovalMode.ASK_CHANGES, ApprovalMode.ASK_SELECTED})
+#: Modes in which the person's per-tool "Ask first" gates count: only "ask for selected tools".
+GATED_MODES = frozenset({ApprovalMode.ASK_SELECTED})
 
 #: Categories that ask in ``ask_changes``.
 _CHANGES = frozenset({ToolCategory.CHANGE, ToolCategory.DESTRUCTIVE, ToolCategory.EXECUTE})
@@ -216,10 +217,11 @@ class ApprovalPolicy:
             return False, "mode"
         if name == EXECUTE_TOOL_NAME:
             return True, "execute"
+        if mode is ApprovalMode.ASK_CHANGES:
+            return category in _CHANGES, "mode"
+        # ask_selected: only the selected tools ("Ask first" on) ask.
         if self.gate(name, snapshot):
             return True, "gate"
-        if mode is ApprovalMode.ASK_CHANGES and category in _CHANGES:
-            return True, "mode"
         return False, "mode"
 
     def should_ask(self, request: Any) -> bool:

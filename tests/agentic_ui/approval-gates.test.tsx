@@ -3,12 +3,13 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 
 import { ApprovalsTable } from "@/features/agents/components/detail/ApprovalsTable";
-import { gateOutcome, gateRowsFromTools, type GateRow } from "@/features/agents/lib/approvalGates";
+import { gateRowsFromTools, type GateRow } from "@/features/agents/lib/approvalGates";
+import { TooltipProvider } from "@/shared/ui/tooltip";
 import type { AgentToolRow } from "@/shared/lib/types";
 
 /**
- * "Ask first" per tool (plan 39 A4): what a row does under the current mode —
- * the agents service's rule, mirrored so "Now:" never lies — and the table.
+ * The Approvals tab (plan 39 A4): the tools that ask you first in the "Ask for
+ * selected tools" mode — the rows built from the agent's tools, and the table.
  */
 
 const gate = (over: Partial<GateRow> & { name: string }): GateRow => ({
@@ -21,23 +22,6 @@ const gate = (over: Partial<GateRow> & { name: string }): GateRow => ({
   locked: false,
   gateable: true,
   ...over,
-});
-
-describe("what a tool does now", () => {
-  const read = gate({ name: "read_file", category: "read" });
-  const write = gate({ name: "write_file", category: "change" });
-  const exec = gate({ name: "execute", category: "execute", locked: true });
-  const helper = gate({ name: "present_artifact", category: "ux", gateable: false });
-  const gatedRead = gate({ name: "grep", category: "read", on: true });
-
-  it.each([
-    ["always_ask", ["asks", "asks", "asks", "never", "asks"]],
-    ["ask_changes", ["runs", "asks", "asks", "never", "asks"]],
-    ["ask_selected", ["runs", "runs", "asks", "never", "asks"]],
-    ["autopilot", ["runs", "runs", "runs", "never", "runs"]],
-  ] as const)("under %s", (mode, expected) => {
-    expect([read, write, exec, helper, gatedRead].map((row) => gateOutcome(row, mode))).toEqual(expected);
-  });
 });
 
 describe("the agent page's rows", () => {
@@ -79,10 +63,6 @@ describe("the agent page's rows", () => {
     expect(unnamed).toMatchObject({ group: "9c1d", locked: false, gateable: true });
     expect(unnamed.untrusted).toBeUndefined();
     expect(unnamed.reason).toBeUndefined();
-    // Untrusted asks even in Autopilot, unlike `execute`.
-    expect(gateOutcome(untrusted, "autopilot")).toBe("asks");
-    expect(gateOutcome(untrusted, "ask_selected")).toBe("asks");
-    expect(gateOutcome(unnamed, "autopilot")).toBe("runs");
   });
 });
 
@@ -93,25 +73,30 @@ describe("the table", () => {
     gate({ name: "present_artifact", category: "ux", gateable: false, group: "Output" }),
     gate({ name: "search", key: "tavily/search", builtin: false, group: "tavily", category: "read" }),
   ];
+  const table = (list: GateRow[], onToggle = vi.fn()) =>
+    render(
+      <TooltipProvider>
+        <ApprovalsTable rows={list} onToggle={onToggle} />
+      </TooltipProvider>,
+    );
 
-  it("shows sources, what each tool does now, and toggles a gate", () => {
+  it("says it is the Ask for selected tools mode's list, counts the selected, and toggles one", () => {
     const onToggle = vi.fn();
-    render(<ApprovalsTable rows={rows} mode="ask_selected" onToggle={onToggle} />);
-
+    table(rows, onToggle);
+    expect(screen.getByText(/Applies in the Ask for selected tools mode/)).toBeTruthy();
     const sources = screen.getByRole("navigation", { name: "Sources" });
-    expect(within(sources).getAllByRole("button").map((b) => b.textContent)).toEqual(["Built-in1/3", "tavily0/1"]);
-    expect(screen.getByText("Your current mode is", { exact: false }).textContent).toContain("Ask for selected tools");
-    // Under "Ask for selected tools": the gated write asks, the read runs, the helper never asks.
-    const write = screen.getByText("write_file").closest("li")!;
-    expect(within(write).getByText("Now: asks")).toBeTruthy();
-    expect(within(screen.getByText("read_file").closest("li")!).getByText("Now: runs")).toBeTruthy();
-    expect(within(screen.getByText("present_artifact").closest("li")!).getByText("Now: never asks")).toBeTruthy();
-
-    fireEvent.click(within(screen.getByText("read_file").closest("li")!).getByRole("switch"));
+    expect(within(sources).getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "Built-in1 selected",
+      "tavily0 selected",
+    ]);
+    // A helper never asks: there is nothing to set, so it is not listed.
+    expect(screen.queryByText("present_artifact")).toBeNull();
+    expect(screen.getByRole("switch", { name: "write_file: asks you" })).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(screen.getByRole("switch", { name: "read_file: asks you" }));
     expect(onToggle).toHaveBeenCalledWith(expect.objectContaining({ name: "read_file" }), true);
   });
 
-  it("shows an untrusted server's tool as locked, with the reason, grouped under its name", () => {
+  it("shows a tool that asks whatever you set as Always asks, with no switch", () => {
     const untrusted = gate({
       name: "delete_page", key: "r-7f3a/delete_page", builtin: false, group: "My Notion",
       serverId: "r-7f3a", category: "destructive", on: true, locked: true, untrusted: true,
@@ -121,32 +106,33 @@ describe("the table", () => {
     const twin = gate({
       name: "search", key: "r-0b2e/search", builtin: false, group: "My Notion", serverId: "r-0b2e",
     });
-    render(<ApprovalsTable rows={[...rows, untrusted, twin]} mode="autopilot" onToggle={vi.fn()} />);
-
+    table([...rows, untrusted, twin]);
     const sources = within(screen.getByRole("navigation", { name: "Sources" })).getAllByRole("button");
     // Same name: ordered by id, so r-0b2e (the twin) comes first.
-    expect(sources.map((b) => b.textContent)).toEqual(["Built-in1/3", "My Notion0/1", "My Notion1/1", "tavily0/1"]);
+    expect(sources.map((b) => b.textContent)).toEqual([
+      "Built-in1 selected", "My Notion0 selected", "My Notion1 selected", "tavily0 selected",
+    ]);
     fireEvent.click(sources[2]!);
     const item = screen.getByText("delete_page").closest("li")!;
-    expect(within(item).getByText("Asks: server not trusted")).toBeTruthy();
-    expect(within(item).getByText("Locked")).toBeTruthy();
+    expect(within(item).getByText("Always asks")).toBeTruthy();
     expect(within(item).queryByRole("switch")).toBeNull();
-    // Still asks in Autopilot.
-    expect(within(item).getByText("Now: asks")).toBeTruthy();
-  });
-
-  it("says Ask first has no effect in Always ask and Autopilot", () => {
-    render(<ApprovalsTable rows={rows} mode="autopilot" onToggle={vi.fn()} />);
-    expect(screen.getByText(/in this mode it has no effect/)).toBeTruthy();
   });
 
   it("switches source and searches across every source", () => {
-    render(<ApprovalsTable rows={rows} mode="ask_changes" onToggle={vi.fn()} />);
+    table(rows);
     fireEvent.click(within(screen.getByRole("navigation", { name: "Sources" })).getByText("tavily"));
     expect(screen.getByText("search")).toBeTruthy();
     expect(screen.queryByText("read_file")).toBeNull();
     fireEvent.change(screen.getByLabelText("Search tools"), { target: { value: "file" } });
     expect(screen.getByText("read_file")).toBeTruthy();
     expect(screen.getByText("write_file")).toBeTruthy();
+  });
+
+  it("filters to the selected tools from the toolbar filter", async () => {
+    table(rows);
+    fireEvent.keyDown(screen.getByRole("button", { name: "Filter tools" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: /Asks you/ }));
+    expect(screen.getByText("write_file")).toBeTruthy();
+    expect(screen.queryByText("read_file")).toBeNull();
   });
 });
