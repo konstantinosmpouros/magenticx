@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { type ComponentType, memo, useEffect, useMemo, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   Check,
@@ -20,6 +20,7 @@ import {
 } from "@/shared/ui/ai-elements/chain-of-thought";
 import { toolIconFor } from "@/shared/lib/consts";
 import { McpIcon } from "@/shared/ui/mcp-icon";
+import { SiteIcon } from "@/shared/ui/site-icon";
 import { useMcpToolOriginOf } from "@/features/chat/lib/mcpToolOriginContext";
 import { mcpToolTitle } from "@/features/chat/lib/mcpToolPresentation";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/shared/ui/collapsible";
@@ -103,7 +104,33 @@ const PendingApprovalIcon = ({ className }: { className?: string }) => (
 // same step), or rejected (never ran).
 type ToolApprovalFace = "pending" | "decision-sent" | "approved" | "rejected" | null;
 
-const toolStepIcon = (tool: TimelineToolExecution, face: ToolApprovalFace, args?: unknown, mcp = false) => {
+/**
+ * A settled MCP step's glyph: its server's own icon (the catalogue logo, else
+ * the vendor site's icon through the bridge's proxy), so a column of steps
+ * reads GitHub, Tavily, Exa at a glance. A server with neither keeps the MCP mark.
+ * The mark sits on the logo plate, as on the approval card: brand marks are
+ * drawn for white, and GitHub's black cat vanishes on the dark theme without it.
+ */
+const mcpStepIcon = (logo: string | null, site: string | null): ComponentType<{ className?: string }> => {
+  if (!logo && !site) return McpIcon;
+  const ServerMark = ({ className }: { className?: string }) => (
+    <span className={cn("flex shrink-0 items-center justify-center rounded-[4px] bg-logo-plate p-px", className)}>
+      {logo ? (
+        <img src={logo} alt="" draggable={false} className="size-full object-contain" />
+      ) : (
+        <SiteIcon site={site as string} size={14} className="size-full rounded-[3px]" />
+      )}
+    </span>
+  );
+  return ServerMark;
+};
+
+const toolStepIcon = (
+  tool: TimelineToolExecution,
+  face: ToolApprovalFace,
+  args?: unknown,
+  mcpMark: ComponentType<{ className?: string }> | null = null,
+) => {
   // Approval and failure outrank identity: a rejected `ls` must not read as a
   // successful one at a glance, so those states keep their own glyph.
   if (face === "pending") return PendingApprovalIcon;
@@ -111,8 +138,8 @@ const toolStepIcon = (tool: TimelineToolExecution, face: ToolApprovalFace, args?
   if (tool.state === "output-error") return XCircle;
   // A settled call shows what it *did* where we have a glyph for it — a column
   // of identical wrenches gives the eye nothing to scan by.
-  // A tool from an MCP server carries the MCP mark: which server is in its title.
-  if (tool.state === "output-available") return mcp ? McpIcon : (toolIconFor(tool.name, asToolArgs(args)) ?? Wrench);
+  // A tool from an MCP server carries its server's mark.
+  if (tool.state === "output-available") return mcpMark ?? (toolIconFor(tool.name, asToolArgs(args)) ?? Wrench);
   return RunningToolIcon;
 };
 
@@ -130,6 +157,14 @@ const TimelineToolItem = memo(
     const replyThread = useCommentThreadRef(typeof replyThreadId === "string" ? replyThreadId : null);
     // An MCP server's tool: "Tavily · Search", not `tavily__tavily_search`.
     const mcpOrigin = useMcpToolOriginOf()?.(tool.name) ?? null;
+    const mcpLogo = mcpOrigin?.logo ?? null;
+    const mcpSite = mcpOrigin?.site ?? null;
+    const hasOrigin = mcpOrigin !== null;
+    // One component per server, so the icon is not remounted on every render.
+    const mcpMark = useMemo(
+      () => (hasOrigin ? mcpStepIcon(mcpLogo, mcpSite) : null),
+      [hasOrigin, mcpLogo, mcpSite],
+    );
     // "Read report.csv" rather than `read_file`; the full path on hover.
     // Reviewing the user's suggestions is titled by its outcome once it settles.
     const title = replyThread
@@ -140,8 +175,11 @@ const TimelineToolItem = memo(
           ? mcpToolTitle(mcpOrigin.tool, mcpOrigin.serverName)
           : toolTitle(tool.name, args);
     const titleHint = toolTitleHint(tool.name, args);
+    // An MCP step's note is its query or page, read the same way on every server.
     const meta =
-      tool.state === "output-error" ? undefined : toolMeta(tool.name, args, tool.result);
+      tool.state === "output-error"
+        ? undefined
+        : toolMeta(tool.name, args, tool.result, mcpOrigin?.serverName);
 
     const approval = tool.approval;
     const decisionSent = approval && hitl ? hitl.isDecisionInFlight(runId, approval.id) : false;
@@ -165,7 +203,7 @@ const TimelineToolItem = memo(
     if (TITLE_ONLY_TOOLS.has(tool.name) && tool.state !== "output-error" && !approval) {
       return (
         <ChainOfThoughtStep
-          icon={toolStepIcon(tool, face, args, mcpOrigin !== null)}
+          icon={toolStepIcon(tool, face, args, mcpMark)}
           hideConnector={isLast}
           className="text-sm"
           label={
@@ -188,7 +226,7 @@ const TimelineToolItem = memo(
     return (
       <Collapsible open={open} onOpenChange={setOpen}>
         <ChainOfThoughtStep
-          icon={toolStepIcon(tool, face, args, mcpOrigin !== null)}
+          icon={toolStepIcon(tool, face, args, mcpMark)}
           hideConnector={isLast}
           className={cn(
             "text-sm",

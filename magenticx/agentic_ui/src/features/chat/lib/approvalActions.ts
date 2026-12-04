@@ -410,8 +410,10 @@ const presentMcp = (name: string, args: unknown, origin: McpToolOrigin | null): 
   const server = origin?.serverName ?? split.server;
   const key = tool.toLowerCase().replace(/-/g, "_");
   const a = asToolArgs(args);
+  // The server's own mark fills the tile, whichever sentence the call reads as.
+  const mark = origin ? { server: { name: origin.serverName, logo: origin.logo, site: origin.site } } : {};
   const tavily = TAVILY[key];
-  if (tavily && a) return tavily(a, `via ${server ?? "Tavily"}`);
+  if (tavily && a) return { ...tavily(a, `via ${server ?? "Tavily"}`), ...mark };
   if (!server) return null;
   return {
     icon: Plug,
@@ -419,7 +421,7 @@ const presentMcp = (name: string, args: unknown, origin: McpToolOrigin | null): 
     verb: humaniseName(tool),
     meta: [`via ${server}`],
     detail: argsDetail(args),
-    ...(origin ? { server: { name: origin.serverName, logo: origin.logo, site: origin.site } } : {}),
+    ...mark,
   };
 };
 

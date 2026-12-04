@@ -55,7 +55,6 @@ import { UnknownToolResult } from "./JsonResultView";
 import { ResultImageTiles } from "./ResultImageTiles";
 import { argFields } from "@/features/chat/lib/approvalPresentation";
 import { HitlActionSummary } from "./HitlActionSummary";
-import { McpResultView } from "./McpToolViews";
 import { SourceCards } from "./SourceCards";
 import { STATUS_META } from "./subagentStatus";
 
@@ -322,7 +321,9 @@ const ToolCallResultBody = ({
   if (tool.name === REVIEW_SUGGESTIONS_TOOL) return <SuggestionReviewResultView tool={tool} args={rawArgs} />;
   if (isGenericStep(tool, args) || result === undefined) return result === undefined ? null : generic;
   const a = args as ToolArgs;
-  if (isMcpTool(tool.name)) return <McpResultView tool={tool} />;
+  // An MCP tool: JSON as rows or a tree, text as Markdown (a web search's
+  // pages already showed as source cards above).
+  if (isMcpTool(tool.name)) return <UnknownToolResult tool={tool} fallback={generic} />;
 
   switch (tool.name) {
     case "read_file": {

@@ -31,8 +31,7 @@
 
 ## Agentic UI
 
-- Create an animated companion mark for the assistant (a pet-like icon that idles, listens, thinks and reacts, in the spirit of the OpenAI pet, the Grok bot or the OpenAI dot), and let users design their own for their custom agents, like the OpenAI dot.
-- Start a guided tour of the platform on a user's first visit, built on a shadcn tour component and led by the animated companion.
+- Let users design their own companion for their custom agents, like the OpenAI dot.
 - Profile panel — implement the "coming soon / not implemented" placeholders left by the ChatGPT-taxonomy refactor:
   - **Stub sections** (full ComingSoon pages): Notifications (lands with the Notification system + PWA item above), Storage (attachment/artifact quotas + cleanup), Safety (content-safety / moderation preferences).
   - **Stub rows** inside real tabs: General → UI language.

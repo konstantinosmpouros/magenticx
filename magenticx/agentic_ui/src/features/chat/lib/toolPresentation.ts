@@ -608,7 +608,7 @@ export const toolMeta = (
   serverId?: string,
 ): string | undefined => {
   const a = asToolArgs(args);
-  if (isMcpTool(name, serverId)) return mcpMeta(name, a, result);
+  if (isMcpTool(name, serverId)) return mcpMeta(a);
   switch (name) {
     case "read_file": {
       const file = parseNumberedFile(result);

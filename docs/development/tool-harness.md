@@ -327,9 +327,9 @@ See [database-schema](../architecture/database-schema.md#agent_runtime-tables) f
   the server (`server/tool`); there is no workspace tool catalog to look a bare name
   up in. MCP steps show no
   arguments pane — the title and meta carry the query or URL (a failed call still
-  shows its arguments through the generic view); Tavily results have dedicated views
-  (`features/chat/lib/mcpToolPresentation.ts` + `message_parts/McpToolViews.tsx`):
-  web results as cards, extracted pages as Markdown, crawls and maps as page lists.
+  shows its arguments through the generic view); no result view is keyed on a tool's
+  name: a step of a server marked *Searches the web* shows its pages as source cards,
+  any other result the generic view (JSON as rows, text as Markdown).
   A step whose tool is on one of the user's MCP servers (matched like the approval
   card, `lib/mcpToolDirectory.ts`, provided through `McpToolOriginContext`) shows the
   MCP mark and is titled **Server · Tool** (*Tavily · Search*) instead of its

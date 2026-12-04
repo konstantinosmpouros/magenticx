@@ -1,18 +1,15 @@
 /**
- * Titles, meta notes and result parsers for MCP tools (Tavily, and any server a
- * user adds).
+ * Titles and meta notes for MCP tools (any server a user adds).
  *
- * MCP tools reach the UI under their model-facing names (`tavily-search`,
+ * MCP tools reach the UI under their model-facing names (`tavily__tavily_search`,
  * `my_tools__search`); which server a name belongs to comes from the user's
  * server list (`lib/mcpToolDirectory.ts`), and with it a step is titled
  * **Server · Tool**. A legacy `server/tool` name carries its server itself.
- * Tavily's results get views for their content: result cards for a web search,
- * an extracted page as Markdown, a crawl as a list.
  *
- * Everything here reads semi-trusted, possibly truncated text (the bridge cuts
- * a stored tool result at 16,000 characters), and every parser returns `null`
- * for a shape it does not recognise so the step falls back to the generic view.
- * Pure functions only; rendering is `message_parts/McpToolViews.tsx`.
+ * No view here is keyed on a tool's name: a step of a server marked "Searches
+ * the web" shows its pages as source cards (plan 42), and any other result
+ * goes to the generic view (JSON as rows, text as Markdown). Pure functions
+ * only.
  */
 
 import { escapeRegExp } from "@/shared/lib/utils";
@@ -24,9 +21,6 @@ const str = (args: ToolArgs | null, key: string): string =>
 
 const clip = (text: string, max = 50): string =>
   text.length > max ? `${text.slice(0, max - 1)}…` : text;
-
-const plural = (count: number, one: string, many = `${one}s`): string =>
-  `${count} ${count === 1 ? one : many}`;
 
 /** Wrap a query in quotes — unless it carries its own (`"a" OR "b"`). */
 const quoted = (text: string): string => (/["“”]/.test(text) ? text : `"${text}"`);
@@ -95,106 +89,20 @@ export const shortUrl = (value: string): string => {
 };
 
 // ---------------------------------------------------------------------------
-// Tavily
-// ---------------------------------------------------------------------------
-
-export type WebResult = { title?: string; url?: string; content?: string };
-
-/**
- * `tavily-search` / `tavily-extract`: `Title: … / URL: … / Content: … /
- * Raw Content: …` blocks under a `Detailed Results:` heading. Content runs over
- * many lines until the next `Title:`; `Content: undefined` (extract) is dropped
- * in favour of `Raw Content`.
- */
-export const parseTavilyResults = (result: string | undefined): WebResult[] | null => {
-  if (!result || !/^Title: /m.test(result)) return null;
-  const items: (WebResult & { raw?: string })[] = [];
-  let field: "content" | "raw" | null = null;
-  for (const line of result.split("\n")) {
-    const title = /^Title: (.*)$/.exec(line);
-    const url = /^URL: (.*)$/.exec(line);
-    const content = /^Content: (.*)$/.exec(line);
-    const raw = /^Raw Content: (.*)$/.exec(line);
-    if (title) {
-      items.push({ title: title[1].trim() });
-      field = null;
-    } else if (!items.length) {
-      continue;
-    } else if (url && !field) {
-      items[items.length - 1].url = url[1].trim();
-    } else if (content) {
-      items[items.length - 1].content = content[1];
-      field = "content";
-    } else if (raw) {
-      items[items.length - 1].raw = raw[1];
-      field = "raw";
-    } else if (field) {
-      const item = items[items.length - 1];
-      item[field] = `${item[field] ?? ""}\n${line}`;
-    }
-  }
-  return items.map(({ raw, content, ...rest }) => {
-    const body = content && content.trim() !== "undefined" ? content : raw;
-    return { ...rest, content: body?.trim() || undefined };
-  });
-};
-
-export type WebPage = { url: string; content?: string };
-
-/**
- * `tavily-crawl` (`[1] URL: … / Content: …`) and `tavily-map` (URLs under
- * `Mapped Pages:`). Bare URL lines and `[n] URL:` lines are both accepted.
- */
-export const parseTavilyPages = (result: string | undefined): { base?: string; pages: WebPage[] } | null => {
-  if (!result || !/^(Crawl|Site Map) Results:/.test(result.trim())) return null;
-  const base = /^Base URL: (.*)$/m.exec(result)?.[1]?.trim();
-  const pages: WebPage[] = [];
-  let inContent = false;
-  for (const line of result.split("\n")) {
-    const numbered = /^\[\d+\] URL: (.*)$/.exec(line);
-    const bare = /^(?:- )?(https?:\/\/\S+)$/.exec(line.trim());
-    const content = /^Content: (.*)$/.exec(line);
-    if (numbered || (bare && !inContent)) {
-      pages.push({ url: (numbered?.[1] ?? bare?.[1] ?? "").trim() });
-      inContent = false;
-    } else if (content && pages.length) {
-      pages[pages.length - 1].content = content[1];
-      inContent = true;
-    } else if (inContent && pages.length) {
-      const page = pages[pages.length - 1];
-      page.content = `${page.content ?? ""}\n${line}`;
-    }
-  }
-  return { base, pages: pages.map((page) => ({ ...page, content: page.content?.trim() || undefined })) };
-};
-
-// ---------------------------------------------------------------------------
 // Meta (the muted note after the title)
 // ---------------------------------------------------------------------------
 
-export const mcpMeta = (name: string, args: ToolArgs | null, result: string | undefined): string | undefined => {
-  const parts: string[] = [];
-  switch (name) {
-    case "tavily-search": {
-      if (str(args, "query")) parts.push(quoted(clip(str(args, "query"))));
-      const results = parseTavilyResults(result);
-      if (results) parts.push(plural(results.length, "result"));
-      break;
-    }
-    case "tavily-extract": {
-      const urls = Array.isArray(args?.urls) ? (args?.urls as unknown[]).filter((u): u is string => typeof u === "string") : [];
-      if (urls.length) parts.push(`${shortUrl(urls[0])}${urls.length > 1 ? ` +${urls.length - 1}` : ""}`);
-      break;
-    }
-    case "tavily-crawl":
-    case "tavily-map": {
-      if (str(args, "url")) parts.push(shortUrl(str(args, "url")));
-      const pages = parseTavilyPages(result);
-      if (pages) parts.push(plural(pages.pages.length, "page"));
-      break;
-    }
-    default:
-      return undefined;
-  }
-  return parts.length ? parts.join(" · ") : undefined;
+/**
+ * What an MCP step ran on, from its arguments alone, whatever the tool: the
+ * query it searched, else the page(s) it read (`a.com/x +1`).
+ */
+export const mcpMeta = (args: ToolArgs | null): string | undefined => {
+  const query = str(args, "query").trim();
+  if (query) return quoted(clip(query));
+  const urls = [
+    str(args, "url"),
+    ...(Array.isArray(args?.urls) ? args.urls.filter((u): u is string => typeof u === "string") : []),
+  ].filter(Boolean);
+  if (!urls.length) return undefined;
+  return `${shortUrl(urls[0])}${urls.length > 1 ? ` +${urls.length - 1}` : ""}`;
 };
