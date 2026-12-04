@@ -1,4 +1,4 @@
-import { memo, useEffect, useId, useState, type ComponentType, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion, useReducedMotion, type Variants } from "framer-motion";
 import {
@@ -18,7 +18,9 @@ import { EASE_ENTER } from "@/shared/lib/motion/panels";
 import { beginEntraLogin, restoreSessionWhenReachable } from "@/shared/lib/api";
 import { loadSession, saveSession, updateSession } from "@/shared/lib/authStorage";
 import { formatDeletionDate, readDeletionNotice } from "@/features/settings/lib/accountDeletion";
-import { NightSky } from "@/features/auth/components/NightSky";
+import { LoginSky } from "@/features/auth/components/LoginSky";
+import { BACK_PAUSE_MS } from "@/features/auth/lib/welcome";
+import { useWelcomeStore } from "@/shared/stores/welcomeStore";
 
 // Microsoft's brand mark (the 4-colour squares). Justified custom component:
 // Lucide carries no brand logos, and Microsoft's sign-in branding guidelines
@@ -64,22 +66,6 @@ const HIGHLIGHTS: { icon: ComponentType<{ className?: string }>; title: string; 
     body: "Share documents and the agents read, search and build on them.",
   },
 ];
-
-// The backdrop: a night sky in every theme (styles/login.css), its nebula
-// and horizon tinted by the theme's orb hues, the stars and falling stars on
-// one canvas (NightSky). Memoized so state changes never re-render it.
-const LoginSky = memo(
-  () => (
-    <div className="login-sky" aria-hidden="true">
-      <div className="login-nebula login-nebula-1" />
-      <div className="login-nebula login-nebula-2" />
-      <div className="login-nebula login-nebula-3" />
-      <div className="login-horizon" />
-      <NightSky className="login-stars" />
-    </div>
-  ),
-  () => true,
-);
 
 /** An inline notice in the card: a sign-in that bounced, or what happens next. */
 function LoginNotice({
@@ -141,6 +127,12 @@ type LoginProps = {
  * on one side (stacked above on narrow screens), light on the sky in every
  * theme, and the sign-in card, night-tinted glass rimmed and lit in the
  * active theme's hues, on the other (styles/login.css, NightSky).
+ *
+ * A brand-new account comes back from Microsoft to `/login?welcome=1` (plan
+ * 49). Then, once the session is restored, the page does not reload into the
+ * app: it pauses on the signed-in page, turns its card to stardust (its own
+ * `dissolving` state, styles/welcome.css) and starts the welcome story, which
+ * app/WelcomeOverlay draws over this sky and which opens the chat itself.
  */
 export default function Login({ decorative = false }: LoginProps = {}) {
   const reduceMotion = useReducedMotion();
@@ -150,6 +142,20 @@ export default function Login({ decorative = false }: LoginProps = {}) {
   // session parked alongside the first, so the restore-and-redirect below must
   // be skipped and the sign-in must be started with park=true.
   const addAccountMode = new URLSearchParams(window.location.search).get("add") === "1";
+  // A brand-new account's first landing (plan 49): only a hint — the welcome
+  // starts only if the session restores; without one this is a normal sign-in page.
+  const [welcomeHint] = useState(
+    () =>
+      !decorative && !addAccountMode && new URLSearchParams(window.location.search).get("welcome") === "1",
+  );
+  // The card turning to stardust as the welcome starts; the column and footer fade with it.
+  const [dissolving, setDissolving] = useState(false);
+  const cardRef = useRef<HTMLDivElement>(null);
+  // Read when the dissolve starts, not a dependency: a change mid-restore must not restart it.
+  const reduceMotionRef = useRef(reduceMotion);
+  useEffect(() => {
+    reduceMotionRef.current = reduceMotion;
+  }, [reduceMotion]);
   // Set once the browser is being handed to Microsoft, so a second click can't
   // start a second flow while the page unloads.
   const [redirecting, setRedirecting] = useState(false);
@@ -234,6 +240,7 @@ export default function Login({ decorative = false }: LoginProps = {}) {
       return;
     }
     const controller = new AbortController();
+    let dissolveTimer = 0;
     const run = async () => {
       try {
         const existing = loadSession();
@@ -260,6 +267,33 @@ export default function Login({ decorative = false }: LoginProps = {}) {
               isPrivateMode: existing.isPrivateMode,
             });
           }
+          if (welcomeHint) {
+            // The welcome (plan 49) keeps this page: the pet's flight into the
+            // chat needs it. No previous account can leak here: a brand-new
+            // account's first landing in a fresh tab has none (decision 2).
+            // Drop the hint, so a refresh mid-story is an ordinary sign-in.
+            const params = new URLSearchParams(window.location.search);
+            params.delete("welcome");
+            const rest = params.toString();
+            window.history.replaceState(
+              {},
+              "",
+              rest ? `${window.location.pathname}?${rest}` : window.location.pathname,
+            );
+            // A beat on the signed-in sign-in page, then the card turns to stars.
+            dissolveTimer = window.setTimeout(() => {
+              const box = cardRef.current?.getBoundingClientRect();
+              setDissolving(true);
+              useWelcomeStore
+                .getState()
+                .start(
+                  box && !reduceMotionRef.current
+                    ? { top: box.top, left: box.left, width: box.width, height: box.height }
+                    : null,
+                );
+            }, BACK_PAUSE_MS);
+            return;
+          }
           // A HARD navigation, not a router push. The workspace store is
           // module-level, so a client-side navigate can arrive at "/" still
           // holding a previous account's userId, and every request keyed on it
@@ -272,8 +306,11 @@ export default function Login({ decorative = false }: LoginProps = {}) {
       }
     };
     void run();
-    return () => controller.abort();
-  }, [navigate, addAccountMode, decorative]);
+    return () => {
+      controller.abort();
+      window.clearTimeout(dissolveTimer);
+    };
+  }, [navigate, addAccountMode, decorative, welcomeHint]);
 
   const handleMicrosoftSignIn = () => {
     if (redirecting) return;
@@ -318,7 +355,10 @@ export default function Login({ decorative = false }: LoginProps = {}) {
         >
           {/* The product: its logo, its name, what it is. This column sits
               on the night sky, so its text is light in every theme. */}
-          <div className="flex flex-col items-center text-center lg:items-start lg:text-left">
+          <div
+            data-welcome-fade={dissolving}
+            className="flex flex-col items-center text-center lg:items-start lg:text-left"
+          >
             <motion.div variants={itemVariants} className="login-logo">
               <span aria-hidden="true" className="login-logo-glow" />
               {/* Decorative: the product name is right below it. */}
@@ -359,9 +399,11 @@ export default function Login({ decorative = false }: LoginProps = {}) {
               in the theme's hues (styles/login.css). Its glow quickens while
               the browser is handed to Microsoft. */}
           <motion.div
+            ref={cardRef}
             variants={itemVariants}
             className="login-shell login-glass-night dark"
             data-busy={redirecting}
+            data-dissolve={dissolving}
           >
             <div aria-hidden="true" className="login-card-glow" />
             <div className="login-card px-6 py-9 sm:px-10 sm:py-11">
@@ -474,7 +516,7 @@ export default function Login({ decorative = false }: LoginProps = {}) {
         </motion.div>
       </main>
 
-      <footer className="px-4 pb-6 text-center text-xs text-white/60">
+      <footer data-welcome-fade={dissolving} className="px-4 pb-6 text-center text-xs text-white/60">
         <nav aria-label="Legal" className="inline-flex items-center gap-2">
           <Link
             to="/terms"

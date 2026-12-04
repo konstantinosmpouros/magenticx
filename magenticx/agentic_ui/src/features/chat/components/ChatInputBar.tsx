@@ -778,7 +778,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                                 setCurrentMessage("");
                               }
                             }}
-                            className="max-h-24 min-h-[44px] w-full resize-none overflow-y-auto border-0 bg-transparent px-3 py-3 text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-0"
+                            className="max-h-24 min-h-[44px] w-full resize-none overflow-y-auto border-0 bg-transparent px-3 py-3 text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-0 focus-visible:ring-0 focus-visible:ring-offset-0"
                             rows={1}
                           />
                         </div>
@@ -894,6 +894,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                       (styles/composer.css). */}
                   <div
                     className="composer-shell z-20"
+                    data-tour="composer"
                     data-busy={Boolean(isStreaming || thinkingActive)}
                     data-private={isPrivateMode}
                   >
@@ -1031,7 +1032,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                                 submitDraft();
                               }
                             }}
-                            className={`relative bg-transparent border-0 focus:ring-0 focus:outline-none min-h-[48px] text-base px-4 py-3 resize-none overflow-y-auto placeholder:text-muted-foreground w-full ${
+                            className={`relative bg-transparent border-0 focus:ring-0 focus-visible:ring-0 focus-visible:ring-offset-0 focus:outline-none min-h-[48px] text-base px-4 py-3 resize-none overflow-y-auto placeholder:text-muted-foreground w-full ${
                               // With a command present the mirror below draws the text;
                               // the textarea keeps the caret and the selection.
                               draftCommand ? "text-transparent caret-foreground" : "text-foreground"
@@ -1124,6 +1125,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                               <TooltipTrigger asChild>
                                 <StarBorder
                                   as="button"
+                                  data-tour="voice"
                                   innerClassName="w-11 h-11"
                                   className="shadow-elegant active:scale-110 hover:opacity-90 transition-smooth"
                                   color="hsl(var(--primary))"

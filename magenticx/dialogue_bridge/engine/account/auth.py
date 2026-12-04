@@ -47,6 +47,16 @@ async def load_user(db: AsyncSession, user_id: str) -> UserTable | None:
     return result.scalar_one_or_none()
 
 
+async def account_exists(db: AsyncSession, subject: str) -> bool:
+    """Whether a user row already carries this Entra ``oid`` (``oidc_subject``).
+
+    Asked by the OIDC callback just before the upsert: ``False`` means this
+    sign-in is about to create the account, so it lands on the first-visit
+    welcome. One indexed ``SELECT 1``; no row is loaded."""
+    result = await db.execute(select(1).where(UserTable.oidc_subject == subject).limit(1))
+    return result.scalar_one_or_none() is not None
+
+
 async def guard_add_account(request: Request) -> None:
     """Reject an "add another account" attempt that would exceed the cap.
 

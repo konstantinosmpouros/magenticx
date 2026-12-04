@@ -39,6 +39,7 @@ import ChatView from "@/pages/ChatView";
 import {
   loadAttachmentPreviewPanel,
   loadProfilePanel,
+  loadTourLayer,
   prefetchRouteChunks,
 } from "@/app/routeLoaders";
 import { PageFallback } from "@/shared/ui/page-fallback";
@@ -48,6 +49,7 @@ import { OVERLAY_HOST_ID } from "@/shared/lib/overlay-host";
 import { CitationSourcesContext } from "@/shared/lib/citations-context";
 import { guarded } from "@/shared/lib/leaveGuard";
 import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
+import { useWelcomeStore } from "@/shared/stores/welcomeStore";
 import { useStableHandlers } from "@/shared/hooks/useStableHandlers";
 import type { ConversationSummary } from "@/shared/lib/types";
 import { Loader } from "@/shared/ui/shadcn-io/loader";
@@ -69,6 +71,8 @@ const ProfilePanel = lazy(loadProfilePanel);
 // The file preview (PDF, Word, CSV, code with highlighting) likewise: its own
 // chunk, mounted the first time a file is previewed.
 const AttachmentPreviewPanel = lazy(loadAttachmentPreviewPanel);
+// The first-visit tour (plan 49): its own chunk, mounted only while it runs.
+const TourLayer = lazy(loadTourLayer);
 
 /**
  * The persistent workspace shell — sidebar, search, profile/dialog modals, and
@@ -189,6 +193,8 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
   // A private chat (open, or being written) turns the card incognito — on the
   // chat routes only: the private flag can outlive a visit to a page.
   const isPrivateMode = useWorkspaceStore((s) => s.isPrivateMode);
+  // The welcome's tour runs over the workspace once the story's pet has landed.
+  const touring = useWelcomeStore((s) => s.phase === "tour");
   const { pathname } = useLocation();
   const outlet = useOutlet();
   const isAutomationsPage = isAutomationsPath(pathname);
@@ -572,6 +578,12 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
           </TooltipProvider>
         </SidebarInset>
       </SidebarProvider>
+      {/* Over everything, sidebar included: the tour lights the rail too. */}
+      {touring ? (
+        <Suspense fallback={null}>
+          <TourLayer />
+        </Suspense>
+      ) : null}
     </div>
   );
 }

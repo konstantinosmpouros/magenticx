@@ -44,6 +44,7 @@ from core.auth.parked import (
 )
 from engine.account.status import open_deletion, pending_deletion_summary
 from engine.account.auth import (
+    account_exists,
     revocation_watermark,
     revoke_all_sessions,
     account_summary,
@@ -714,6 +715,9 @@ async def _complete_oidc_callback(request: Request, db: AsyncSession) -> Redirec
             logger.warning("oidc_reauth_mismatch", "Re-authentication used a different account", failure_reason="reauth_mismatch")
             return _deny("mismatch")
 
+    # First visit = this sign-in creates the account (plan 49): asked before the
+    # upsert, which is what would create the row.
+    is_new_account = not await account_exists(db, identity.subject)
     login_time = datetime.now(timezone.utc).replace(tzinfo=None)
     display_name = (identity.claims or {}).get("name")
     try:
@@ -753,6 +757,10 @@ async def _complete_oidc_callback(request: Request, db: AsyncSession) -> Redirec
     elif reauth_user_id is not None:
         # The SPA reopens the action that asked for the re-authentication.
         target = _with_query(target, {"reauth": "done"})
+    elif is_new_account and not park_previous:
+        # A brand-new account opens on the welcome. Fixed config, never from the
+        # request. An added (parked) account keeps the usual landing.
+        target = settings.entra.welcome_redirect
     redirect = RedirectResponse(target, status_code=status.HTTP_302_FOUND)
     issued = await finalize_login(
         request,
@@ -774,5 +782,6 @@ async def _complete_oidc_callback(request: Request, db: AsyncSession) -> Redirec
         "oidc_login_succeeded",
         "User authenticated via Microsoft Entra",
         added_account=park_previous,
+        new_account=is_new_account,
     )
     return redirect

@@ -32,7 +32,8 @@ src/
     skeleton.css  toast.css  markdown.css scrollbars.css  misc.css
 
   app/                       # the persistent workspace shell (App.tsx's layout route)
-    WorkspaceShell.tsx       #   sidebar, search, profile/dialog modals, the <Outlet/> slot
+    WorkspaceShell.tsx       #   sidebar, search, profile/dialog modals, the <Outlet/> slot; the welcome tour
+    WelcomeOverlay.tsx       #   the first-visit story, above the routes (App.tsx)
     useChatWorkspace.tsx     #   builds the workspace bundle once per render
     workspaceContext.ts      #   the route views' accessor for that bundle (a React context)
     useIncognitoCard.ts
@@ -243,7 +244,12 @@ src/
                    #   commentAgentContext; shortcuts; queryKeys; editorKit (with Plate's BlockSelection
                    #   and SuggestionPlugin, plus Enter in a heading as a suggested line break),
                    #   canvasView, outline, find, documentTitle, dates, bylineContext, canvasFile)
-    auth/          # useSessionEffects + auth handler (Login page stays in pages/)
+    auth/          # useSessionEffects + auth handler (Login page stays in pages/); LoginSky;
+                   #   welcome/* — the first-visit story (plan 49, § The first-visit welcome),
+                   #   hooks/useWelcomeTeam + usePetFlight, lib/welcome (copy, interests, team)
+                   #   + lib/themeTransition (the View Transition theme switch)
+    onboarding/    # the pet-led tour (plan 49): TourLayer, hooks/useTourTarget,
+                   #   lib/tourSteps + lib/tourGeometry
     catalog/       # agents handler (agent/tool discovery)
 
   shared/                    # cross-cutting, feature-agnostic (imports NOTHING from features)
@@ -268,7 +274,7 @@ src/
                              #   output/" + name`, `.md` only; the `?doc=` URL; a document's
                              #   title and a passage's chip excerpt), pet-motion/ (the pet's
                              #   scenes engine, see § The pet's scenes)
-    stores/                  # workspaceStore (Zustand)
+    stores/                  # workspaceStore (Zustand); welcomeStore (the first-visit welcome's phase, plan 49)
     hooks/                   # use-mobile, use-toast (framework-generic), useSessionUserId,
                              #   usePlatformSkills (Plugins → Skills and an agent's Skills tab),
                              #   useResizablePanel (a dockable right-hand panel's width: the agent
@@ -641,6 +647,23 @@ Arriving, the disguise drops on (the hat lands with a small squash, the lenses g
 Tests: `private-persona.test.tsx` (the pick never repeats, the persona is stable within a chat and survives blocked storage, nothing renders outside private mode, reduced motion never acts).
 
 The waiting pet in the chat (`AiTransitionIndicator`, also used by the builder's Try it and the agent map's detail) is a compact Companion at 32 px, so its liquid shader runs; below 32 px it would be a still image. Compact and thinking, it bobs with a squash on each beat, sways, glances up-left then up-right and breathes a ring out (`companion.css` § Compact thinking). The `dots` prop adds three pulsing dots beside it. The panel headers reuse the same compact thinking, without the dots. Under reduced motion only a gentle opacity pulse remains.
+
+## The first-visit welcome (plan 49)
+
+A brand-new account comes back from Microsoft to `/login?welcome=1`. The sign-in page restores the session as always but does **not** hard-reload into the app: it pauses, turns its card to stardust and starts a short story on the sign-in sky, then opens the chat with a client-side navigation and the story's pet flies onto the chat's greeting pet; a pet-led tour follows. Help → "Replay the welcome" plays the story (over the app) and the tour again. Every other sign-in reloads exactly as before.
+
+| Piece | Where | What it does |
+| --- | --- | --- |
+| Flag | `shared/stores/welcomeStore.ts` | `phase`: `idle → story → flying → tour → idle`, forward only (out-of-order calls are ignored). Also the picked interests and the card's box for the dust. Story and tour never pass props: each reads the phase. |
+| Sign-in hook-in | `pages/Login.tsx` | With `?welcome=1` and a restored session: saves the session, drops the hint from the URL (a refresh mid-story is an ordinary sign-in), and after `BACK_PAUSE_MS` sets its own `dissolving` state (`data-dissolve` / `data-welcome-fade`, keyframes in `styles/welcome.css`) and calls `start(cardBox)`. |
+| Overlay | `app/WelcomeOverlay.tsx`, mounted in `App.tsx` beside `<Routes>` | Draws the story (lazy chunk `loadWelcomeStory`) while the phase is `story` or `flying`. Above the routes because `/login` and the workspace are sibling routes: an overlay owned by either would unmount mid-flight. |
+| Story | `features/auth/components/welcome/` | `WelcomeStory` (scenes: signing → hello → interests → theme → team → enter), `Stardust`, `Arrival`, `ShootingStar` (+ `Landing`, `AfterLanding`), `TeamHub` (desktop constellation) / `TeamList` (phone column), `TeamStar`, `ThemeChoice`, `Words`. Skip intro, Esc and "Take me in" all end it the same way. |
+| Team | `features/auth/lib/welcome.ts`, `hooks/useWelcomeTeam.ts` | The real catalogue's platform agents (the workspace store's, or a `getAgents` read on the sign-in page). "For you" is matched by each interest's keywords in an agent's name and description, never by agent id; an interest nothing answers (and "Just look around") points at the everyday agent. At most four agents, then your own (empty) star. |
+| Theme | `features/auth/lib/themeTransition.ts`, `styles/welcome.css` | next-themes' `setTheme` inside a View Transition; the "after" snapshot waits on a timer (frames are paused while a transition prepares), the crossfade lasts 0.7 s. |
+| Flight | `features/auth/hooks/usePetFlight.ts` | Waits for `[data-tour="composer"]` and `[data-tour="greeting-pet"]` (2 s for the pet, then lands over the composer; 10 s and it gives up), then moves the flying copy every frame toward the greeting pet's live box (`offsetWidth`: the pet is still growing in). `GreetingPet` hides itself while the phase is `flying`; landing calls `land()`. |
+| Tour | `features/onboarding/` | `TourLayer` (lazy chunk `loadTourLayer`, mounted by `WorkspaceShell` while the phase is `tour`), started from shadcn-tour (MIT). Steps in `lib/tourSteps.ts` target `data-tour` values on the real components: `composer`, `agent`, `approval`, `voice`, `private`, `history`, `workspace`, `agents`, `menu` (phone), `profile`. A step whose target does not appear within 500 ms is skipped in the direction of travel (`useTourTarget`). |
+
+Reduced motion: no falling stars, no dust, no flight path (a 200 ms move), plain fades. The welcome copy is English only, in `lib/welcome.ts` and `lib/tourSteps.ts`.
 
 ## Adding to the frontend
 

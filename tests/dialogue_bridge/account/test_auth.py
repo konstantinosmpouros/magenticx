@@ -67,7 +67,8 @@ async def test_microsoft_sign_in_creates_a_session(client, sso_login):
     response = await sso_login("alice", email="alice@example.com")
 
     assert response.status_code == 302
-    assert response.headers["location"] == "/"
+    # A first sign-in creates the account, so it opens on the welcome (plan 49).
+    assert response.headers["location"] == "/login?welcome=1"
     assert _access_cookie(client) and _refresh_cookie(client)
 
     session = await client.get("/v1/auth/session")
@@ -324,7 +325,7 @@ async def test_a_bound_sign_in_completes_and_spends_its_binding(client, bind_sig
     await bind_sign_in("st-2")
     response = await client.get("/v1/auth/oidc/callback", params={"state": "st-2", "code": "c"})
 
-    assert response.status_code == 302 and response.headers["location"] == "/"
+    assert response.status_code == 302 and response.headers["location"] == "/login?welcome=1"
     assert _access_cookie(client) is not None
     # The binding is spent: the callback tells the browser to drop it.
     cleared = [

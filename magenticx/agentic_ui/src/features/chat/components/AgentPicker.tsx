@@ -93,6 +93,7 @@ export function AgentPicker({
           <button
             ref={triggerRef}
             type="button"
+            data-tour="agent"
             aria-label={`Agent: ${selected?.name ?? "none selected"}`}
             // Width hugs the agent name: the trigger is followed by the "might be
             // inactive" indicator, which must sit next to the chevron.
