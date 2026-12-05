@@ -144,7 +144,9 @@ export function IdentitySection() {
         <ModelSelect
           id={fieldId(ROOT_UID, "model")}
           value={draft.model}
-          models={catalogs.models}
+          groups={catalogs.modelGroups}
+          providers={catalogs.providers}
+          loading={!catalogs.modelsLoaded}
           onChange={(value) => dispatch({ type: "set", field: "model", value })}
           invalid={modelIssues.some((i) => i.severity === "error")}
           describedBy={modelIssues.length ? `${fieldId(ROOT_UID, "model")}-issues` : undefined}

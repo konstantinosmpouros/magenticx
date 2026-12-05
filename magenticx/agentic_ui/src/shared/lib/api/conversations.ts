@@ -1,6 +1,6 @@
 /**
  * Conversation CRUD — list (active/pinned/archived), detail, fork, and the
- * lifecycle mutations (delete, archive, unarchive, pin, unpin, save, report, rename).
+ * lifecycle mutations (delete, archive, unarchive, pin, unpin, save, report, rename, retitle).
  */
 import type {
   CompactionOutcome,
@@ -201,6 +201,25 @@ export async function renameConversation(
     body: { title },
     schema: WireObjectSchema,
     fallbackMessage: "Failed to rename conversation",
+  });
+  return transformConversationSummary(data);
+}
+
+// `/rename` with no text: the bridge writes a new title for the branch ending at
+// `leafMessageId` (the tip of the branch on screen) with the conversation
+// agent's own main model, saves it like a rename and returns the summary. A
+// provider that is off is a 409 `provider_inactive` (see providerBlockFrom).
+export async function generateConversationTitle(
+  userId: string,
+  conversationId: string,
+  leafMessageId: string,
+): Promise<ConversationSummary> {
+  const data = await requestJson(`${CONVERSATIONS_BASE_PATH}/${userId}/${conversationId}/title/generate`, {
+    method: "POST",
+    csrf: true,
+    body: { leafMessageId },
+    schema: WireObjectSchema,
+    fallbackMessage: "Failed to retitle conversation",
   });
   return transformConversationSummary(data);
 }

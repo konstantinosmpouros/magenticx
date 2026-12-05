@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import catalogJson from "./fixtures/workflow-catalog.json";
 import { templateText, typeTemplate } from "./templateField";
@@ -268,18 +269,21 @@ describe("template chip editor", () => {
 describe("data from earlier steps in a field", () => {
   const renderInspector = (spec: WorkflowSpec, nodeId: string, onConfig = vi.fn()) => {
     const target = spec.nodes.find((entry) => entry.id === nodeId)!;
+    // An LLM step's model picker reads the user's models (plan 47) through a query.
     render(
-      <TooltipProvider>
-        <NodeInspector
-          node={target}
-          info={info(target.kind)}
-          spec={spec}
-          issues={[]}
-          onRename={vi.fn()}
-          onLabel={vi.fn()}
-          onConfig={onConfig}
-        />
-      </TooltipProvider>,
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <TooltipProvider>
+          <NodeInspector
+            node={target}
+            info={info(target.kind)}
+            spec={spec}
+            issues={[]}
+            onRename={vi.fn()}
+            onLabel={vi.fn()}
+            onConfig={onConfig}
+          />
+        </TooltipProvider>
+      </QueryClientProvider>,
     );
     return onConfig;
   };

@@ -76,6 +76,9 @@ content: [
     			},
     			// A command about to run: black in every theme (styles/theme/light.css).
     			'logo-plate': 'hsl(var(--logo-plate))',
+    			'logo-ink': 'hsl(var(--logo-ink))',
+    			'brand-claude': 'hsl(var(--brand-claude))',
+    			'brand-gemini': 'hsl(var(--brand-gemini))',
     			terminal: {
     				DEFAULT: 'hsl(var(--terminal))',
     				foreground: 'hsl(var(--terminal-foreground))',

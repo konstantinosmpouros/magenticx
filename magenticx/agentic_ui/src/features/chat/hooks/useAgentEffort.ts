@@ -1,13 +1,10 @@
 import { useCallback, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 
-import { getAgentModelInfo } from "@/shared/lib/api";
+import { useAgentModelChoice, useProviderModels } from "@/shared/hooks/useProviderData";
 import { loadAgentEffort, saveAgentEffort } from "@/shared/lib/effortStorage";
+import { findModel } from "@/shared/lib/providers";
 import type { AgentEffortChoice, EffortLevel } from "@/shared/lib/types";
 import { resolveEffort } from "@/features/chat/lib/effort";
-
-/** How long an agent's model info is reused before it is asked for again. */
-const AGENT_MODEL_STALE_MS = 5 * 60_000;
 
 const NO_EFFORTS: readonly EffortLevel[] = [];
 
@@ -23,9 +20,12 @@ export type AgentEffortState = {
 
 /**
  * The reasoning effort for the agent the next message goes to (the composer's
- * picker). The agent's levels come from `GET /agents/{user}/{agent}/model`; a
- * failed or pending load reads as "no levels", so it never blocks a send — the
- * message simply goes without an effort. The pick is remembered per agent in
+ * picker). The levels are a fact of the agent's main model (plan 47 §3.10):
+ * the agent's model slots (`GET /agents/{user}/{agent}/model`) say which
+ * model its main slot runs on, and the picker list (`GET /providers/{user}/
+ * models`) says which levels that model takes. A model with no known levels,
+ * one whose provider is off, or a failed or pending load all read as "no
+ * levels": the picker hides and the message goes without an effort. The pick is remembered per agent in
  * this browser and falls back to the agent's default (else the middle level)
  * once the agent no longer lists it.
  */
@@ -36,15 +36,18 @@ export function useAgentEffort({
   userId: string | null;
   agentId: string | null;
 }): AgentEffortState {
-  const query = useQuery({
-    queryKey: ["agent-model", userId, agentId],
-    queryFn: () => getAgentModelInfo(userId as string, agentId as string),
-    enabled: Boolean(userId && agentId),
-    staleTime: AGENT_MODEL_STALE_MS,
-    retry: 1,
-  });
-  const efforts = query.data?.efforts ?? NO_EFFORTS;
-  const defaultEffort = query.data?.defaultEffort ?? null;
+  const choice = useAgentModelChoice(userId, agentId);
+  const models = useProviderModels(userId);
+  const mainSpec = useMemo(() => {
+    const slots = choice.data?.slots ?? [];
+    return (slots.find((slot) => slot.slot === "main") ?? slots[0])?.effectiveSpec ?? null;
+  }, [choice.data]);
+  const mainModel = useMemo(
+    () => findModel(models.data ?? [], mainSpec)?.model ?? null,
+    [models.data, mainSpec],
+  );
+  const efforts = mainModel?.effortLevels ?? NO_EFFORTS;
+  const defaultEffort = mainModel?.defaultEffort ?? null;
 
   // Picks made in this document, by agent; storage holds the ones from before.
   const [picked, setPicked] = useState<Record<string, EffortLevel>>({});
@@ -63,10 +66,10 @@ export function useAgentEffort({
     [agentId],
   );
 
-  const choice = useMemo<AgentEffortChoice | null>(
+  const effortChoice = useMemo<AgentEffortChoice | null>(
     () => (agentId ? { agentId, level: effort } : null),
     [agentId, effort],
   );
 
-  return { efforts, effort, choice, setEffort };
+  return { efforts, effort, choice: effortChoice, setEffort };
 }

@@ -15,6 +15,7 @@ import {
 import { EXECUTION_STATUS_META } from "@/features/workflows/lib/status";
 import { TOOL_KIND } from "@/features/workflows/lib/builder/graph";
 import { StatusChip } from "../workflow_view_parts/StatusChip";
+import { NodeModelStatus } from "./NodeModelStatus";
 
 type WorkflowNodeCardProps = NodeProps<Node<WorkflowNodeCardData>>;
 
@@ -123,6 +124,8 @@ export function WorkflowNodeCard({ data, selected: flowSelected }: WorkflowNodeC
                 )}
                 <span className="truncate">{data.subtitle}</span>
               </span>
+            ) : editable && data.modelSpec ? (
+              <NodeModelStatus nodeId={data.nodeId} spec={data.modelSpec} />
             ) : null}
           </span>
           {statusMeta ? <StatusChip meta={statusMeta} iconOnly className="relative" /> : null}

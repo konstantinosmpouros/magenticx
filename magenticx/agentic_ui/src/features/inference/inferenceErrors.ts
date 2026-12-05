@@ -1,3 +1,6 @@
+import { providerBlockFrom } from "@/shared/lib/providers";
+import { useProviderBlockStore } from "@/shared/stores/providerBlockStore";
+
 type ApiErrorLike = Error & {
   status?: number;
   detail?: string;
@@ -23,4 +26,16 @@ export function getInferenceStartErrorCopy(
   }
 
   return fallback;
+}
+
+/**
+ * A start refused because a provider the agent needs is off or its key was
+ * rejected (plan 47): reported to the composer's banner, which says what to
+ * do, instead of a generic toast. True when the error was one of those.
+ */
+export function reportProviderBlock(error: unknown): boolean {
+  const block = providerBlockFrom(error);
+  if (!block) return false;
+  useProviderBlockStore.getState().report(block);
+  return true;
 }

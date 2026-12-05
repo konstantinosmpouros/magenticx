@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Brain, ChevronRight, NotebookPen, Sparkles } from "lucide-react";
+import { ChevronRight, NotebookPen, Sparkles } from "lucide-react";
 
 import {
   VoiceSelector,
@@ -16,22 +16,33 @@ import { cn, normalizeCustomInstructions, normalizePersonality } from "@/shared/
 import type { UserPreferences } from "@/shared/lib/types";
 import { PrefToggleRow } from "./shared";
 import { InfoCard, SoftPanel } from "@/shared/ui/surfaces";
+import { useProviderList } from "@/shared/hooks/useProviderData";
+import { useEmbeddingModel } from "@/features/settings/hooks/useEmbeddingModel";
+import {
+  historyPausedLine,
+  historySwitchBlock,
+  searchModelLineText,
+} from "@/features/settings/lib/searchModel";
+import { SearchModelRow, SearchModelStatusLine } from "./SearchModelRow";
 
 /**
  * PersonalizationTab — how agents adapt to the user, mirroring ChatGPT's
- * "Personalization" section: the memory switches plus a jump into the Memory
- * inspector, and the style controls — custom instructions (opened in its own
- * dialog, owned by ProfilePanel) and the base personality preset. Theme moved
- * to General and the voice picker to Voice when the panel adopted the ChatGPT
- * taxonomy.
+ * "Personalization" section: the memory switches and the search model that
+ * "Reference chat history" runs on, and the style controls — custom
+ * instructions (opened in its own dialog, owned by ProfilePanel) and the base
+ * personality preset. Theme moved to General and the voice picker to Voice
+ * when the panel adopted the ChatGPT taxonomy. Each agent's own memories are
+ * on its page (Agents → an agent → Memory).
  */
 type PersonalizationTabProps = {
   userPreferences: UserPreferences;
+  /** For the search model "Reference chat history" needs (plan 47 phase 4). */
+  userId?: string | null;
+  /** Switch Settings to Providers, where a provider that can embed is turned on. */
+  onOpenProviders?: () => void;
   preferencesSaving?: boolean;
   onToggleSearchPastConvs?: () => void;
   onToggleUseMemory?: () => void;
-  /** Deep-link into the Memory section (the per-agent inspector). */
-  onOpenMemories?: () => void;
   /** Open the custom-instructions editor dialog (rendered by ProfilePanel). */
   onOpenCustomInstructions?: () => void;
   onSelectPersonality?: (personality: PersonalityId) => void;
@@ -39,10 +50,11 @@ type PersonalizationTabProps = {
 
 export default function PersonalizationTab({
   userPreferences,
+  userId = null,
+  onOpenProviders,
   preferencesSaving = false,
   onToggleSearchPastConvs,
   onToggleUseMemory,
-  onOpenMemories,
   onOpenCustomInstructions,
   onSelectPersonality,
 }: PersonalizationTabProps) {
@@ -54,6 +66,13 @@ export default function PersonalizationTab({
   const [personalitySelectorOpen, setPersonalitySelectorOpen] = useState(false);
   const customInstructions = normalizeCustomInstructions(userPreferences?.customInstructions);
   const customInstructionsOn = customInstructions.enabled;
+  // "Reference chat history" runs on the search model: it can be switched on
+  // only once there is one, and says so while it is on but cannot search.
+  const providerList = useProviderList(userId);
+  const providers = providerList.data ?? [];
+  const embedding = useEmbeddingModel(userId);
+  const historyBlock = historySwitchBlock(embedding.choice, searchPastConvs);
+  const historyLine = historyBlock ?? historyPausedLine(embedding.choice, searchPastConvs, providers);
 
   return (
     <div className="space-y-8">
@@ -208,30 +227,23 @@ export default function PersonalizationTab({
             description="Let deep agents semantically search your earlier conversations to recall and reference relevant past messages."
             checked={searchPastConvs}
             disabled={preferencesSaving}
+            disabledReason={historyBlock ? searchModelLineText(historyBlock) : undefined}
             onToggle={onToggleSearchPastConvs}
+            hint={
+              historyLine ? (
+                <SearchModelStatusLine line={historyLine} onOpenProviders={onOpenProviders} className="mt-2" />
+              ) : null
+            }
           />
-          <button
-            type="button"
-            onClick={onOpenMemories}
-            className="group flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:bg-muted/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/60"
-          >
-            <div className="flex min-w-0 items-start gap-3">
-              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                <Brain size={16} aria-hidden />
-              </span>
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-foreground">Manage memories</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Each agent's memories are on its page: Agents → an agent → Memory.
-                </p>
-              </div>
-            </div>
-            <ChevronRight
-              size={16}
-              aria-hidden
-              className="shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
-            />
-          </button>
+          <SearchModelRow
+            choice={embedding.choice}
+            loading={embedding.query.isPending}
+            error={embedding.query.isError && !embedding.choice ? "The search model could not be loaded." : null}
+            onRetry={() => void embedding.query.refetch()}
+            providers={providers}
+            onChoose={embedding.choose}
+            onOpenProviders={onOpenProviders}
+          />
         </SoftPanel>
       </InfoCard>
     </div>

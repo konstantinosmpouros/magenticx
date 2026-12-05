@@ -19,7 +19,10 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/shared/lib/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/shared/lib/api")>()),
   getAgentTools: vi.fn(async () => ({ agentSlug: "x", tools: [] })),
-  getAgentModels: vi.fn(async () => []),
+  // Plan 47: the picker list, the providers and each agent's model choice.
+  getProviderModels: vi.fn(async () => []),
+  getProviders: vi.fn(async () => []),
+  getAgentModelChoice: vi.fn(async () => ({ slots: [], runnable: true })),
   // A custom agent's page loads its version list (the Overview's Version row).
   listMyAgentVersions: vi.fn(async () => []),
   getBuiltinTools: vi.fn(async () => []),

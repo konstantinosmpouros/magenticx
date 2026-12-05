@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import catalogJson from "./fixtures/workflow-catalog.json";
 import { NodeInspector } from "@/features/workflows/components/builder/builder_parts/NodeInspector";
@@ -371,7 +372,11 @@ describe("inspector: the id follows the label", () => {
         />
       );
     };
-    const view = render(tree());
+    // An LLM step's model picker reads the user's models (plan 47) through a query.
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const view = render(tree(), {
+      wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+    });
     expect(screen.queryByLabelText(/^Step id/)).toBeNull();
 
     const label = screen.getByLabelText("Label");

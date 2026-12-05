@@ -4,7 +4,9 @@
 import type { ConversationDetail, ConversationSummary } from "./conversations";
 import type { MessageIn, MessageOut } from "./messages";
 import type { RunTimeline } from "./timeline";
-import type { EffortLevel, QueuedMessage } from "../schemas";
+import type { ClientClock, EffortLevel, QueuedMessage } from "../schemas";
+
+export type { ClientClock };
 
 export type InferenceRunStatus =
   "queued" | "running" | "cancelling" | "completed" | "cancelled" | "failed";
@@ -79,6 +81,12 @@ export type InferenceStartRequest = {
    */
   effort?: EffortLevel;
 };
+
+/**
+ * The start request's wire body: the request plus the browser's clock context
+ * (`clientClock()`), which the API layer adds to every start.
+ */
+export type InferenceStartBody = Partial<InferenceStartRequest> & ClientClock & { mode: InferenceStartMode };
 
 export type InferenceStartResponse = {
   detail: ConversationDetail;

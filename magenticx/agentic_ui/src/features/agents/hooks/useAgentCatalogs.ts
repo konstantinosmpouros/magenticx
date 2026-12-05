@@ -1,12 +1,17 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { getAgentModels, getBuiltinTools } from "@/shared/lib/api";
-import type { AgentModelOption, BuiltinToolInfo } from "@/shared/lib/types";
+import { getBuiltinTools } from "@/shared/lib/api";
+import { useProviderList, useProviderModels } from "@/shared/hooks/useProviderData";
+import type { AgentModelOption, BuiltinToolInfo, Provider, ProviderModelGroup } from "@/shared/lib/types";
 
 export type AgentCatalogs = {
-  /** The models an agent may run on, as the server lists them; empty until (or unless) it answers. */
+  /** The models an agent may run on, flat (for labels and the YAML help); empty until the list answers. */
   models: AgentModelOption[];
-  /** The model a new agent starts on: the server's default, or "" when the list could not be read. */
+  /** The same models grouped by provider, for the picker (plan 47 §3.3). */
+  modelGroups: ProviderModelGroup[];
+  /** Every provider with the user's state, for the chip of a saved model whose provider is off. */
+  providers: Provider[];
+  /** The model a new agent starts on: the newest model of the first active provider, or "" with none. */
   defaultModel: string;
   /** Every built-in tool with its approval rules; empty when the bridge predates the route. */
   builtins: BuiltinToolInfo[];
@@ -14,74 +19,69 @@ export type AgentCatalogs = {
   loaded: boolean;
   /** False until the models answered (or failed) — what a new agent waits for. */
   modelsLoaded: boolean;
-  /** True when the models could not be read (or came back empty). */
+  /** True when the models could not be read. An empty list is not a failure: no provider is on. */
   modelsFailed: boolean;
   /** Read the models again, after a failure. */
   retryModels: () => void;
 };
 
-type CatalogState = Omit<AgentCatalogs, "retryModels">;
-
 /**
  * What the builder offers to pick from, read from the server rather than kept
- * in the UI (plan 37 §0, decision 3). The models come only from the server: if
- * they can't be read the Model field says so and offers to try again, rather
- * than guessing a list that may have drifted from the allowlist. The
+ * in the UI (plan 37 §0, decision 3). The models follow the picker rule (plan
+ * 47 §3.3): only those of the user's active providers, as their own lists and
+ * the model catalogue describe them, so nothing here is curated by hand. If
+ * they can't be read the Model field says so and offers to try again. The
  * built-in list fails quietly: the builder explains an empty list where it
  * shows one, and the server re-checks every save anyway.
  */
-export function useAgentCatalogs(): AgentCatalogs {
-  const [state, setState] = useState<CatalogState>({
-    models: [],
-    defaultModel: "",
-    builtins: [],
+export function useAgentCatalogs(userId: string | null): AgentCatalogs {
+  const modelsQuery = useProviderModels(userId);
+  const providersQuery = useProviderList(userId);
+  const [builtins, setBuiltins] = useState<{ list: BuiltinToolInfo[]; loaded: boolean }>({
+    list: [],
     loaded: false,
-    modelsLoaded: false,
-    modelsFailed: false,
   });
-
-  const loadModels = useCallback(async (isCancelled: () => boolean) => {
-    try {
-      const list = await getAgentModels();
-      if (isCancelled()) return;
-      setState((prev) =>
-        list.length
-          ? {
-              ...prev,
-              models: list,
-              defaultModel: (list.find((m) => m.default) ?? list[0]).id,
-              modelsLoaded: true,
-              modelsFailed: false,
-            }
-          : { ...prev, modelsLoaded: true, modelsFailed: true },
-      );
-    } catch {
-      if (!isCancelled()) setState((prev) => ({ ...prev, modelsLoaded: true, modelsFailed: true }));
-    }
-  }, []);
 
   useEffect(() => {
     let cancelled = false;
-    const isCancelled = () => cancelled;
-    // The models come in on their own: a new agent waits for its default
-    // model, not for the built-in tool list.
-    const models = loadModels(isCancelled);
-    void Promise.allSettled([models, getBuiltinTools()]).then(([, builtins]) => {
-      if (cancelled) return;
-      setState((prev) => ({
-        ...prev,
-        builtins: builtins.status === "fulfilled" ? builtins.value : [],
-        loaded: true,
-      }));
-    });
+    getBuiltinTools()
+      .then((list) => {
+        if (!cancelled) setBuiltins({ list, loaded: true });
+      })
+      .catch(() => {
+        if (!cancelled) setBuiltins({ list: [], loaded: true });
+      });
     return () => {
       cancelled = true;
     };
-  }, [loadModels]);
+  }, []);
 
-  const retryModels = useCallback(() => {
-    void loadModels(() => false);
-  }, [loadModels]);
+  const modelGroups = useMemo(() => modelsQuery.data ?? [], [modelsQuery.data]);
+  const models = useMemo<AgentModelOption[]>(
+    () =>
+      modelGroups.flatMap((group, groupIndex) =>
+        group.models.map((model, index) => ({
+          id: model.spec,
+          label: model.name,
+          default: groupIndex === 0 && index === 0,
+        })),
+      ),
+    [modelGroups],
+  );
+  // Without a signed-in user nothing will ever load: count that as answered.
+  const modelsLoaded = !userId || !modelsQuery.isPending;
+  const { refetch } = modelsQuery;
+  const retryModels = useCallback(() => void refetch(), [refetch]);
 
-  return { ...state, retryModels };
+  return {
+    models,
+    modelGroups,
+    providers: providersQuery.data ?? [],
+    defaultModel: models[0]?.id ?? "",
+    builtins: builtins.list,
+    loaded: modelsLoaded && builtins.loaded,
+    modelsLoaded,
+    modelsFailed: modelsQuery.isError,
+    retryModels,
+  };
 }

@@ -63,6 +63,7 @@ export function AgentDetail({
   skillCount = null,
   memory = null,
   history = null,
+  model = null,
   versionLabel = null,
   pluginsHref,
 }: {
@@ -97,6 +98,8 @@ export function AgentDetail({
   memory?: ReactNode;
   /** The History section's body (the page owns its data); your own agents only. */
   history?: ReactNode;
+  /** The Overview's Model section (the page owns its data): this user's model per slot (plan 47). */
+  model?: ReactNode;
   /**
    * What the Overview's Version row shows instead of the spec's `version`: for
    * your own agent, its latest saved version number. A custom agent's spec
@@ -196,6 +199,7 @@ export function AgentDetail({
 
           {section === "overview" ? (
             <div className="space-y-3">
+              {model ? <div className="pb-3">{model}</div> : null}
               {/* Two tiles, not the usual three-across: these are the only two
                   numbers that change as the user configures the agent, and the
                   rest is fixed metadata that belongs in a list, not a card. */}
@@ -249,13 +253,13 @@ export function AgentDetail({
 
               {mine ? (
                 <p className="px-1 text-xs leading-relaxed text-muted-foreground">
-                  This is your agent — its prompt, model and sub-agents are changed by editing it.
-                  Tools and approvals are set here, per your account.
+                  This is your agent — its prompt, default model and sub-agents are changed by editing
+                  it. The model it runs on for you, its tools and approvals are set here.
                 </p>
               ) : (
                 <p className="px-1 text-xs leading-relaxed text-muted-foreground">
-                  A built-in agent. Its definition is fixed, but the tools it may use and which of
-                  them ask for approval are yours to set, for your account only.
+                  A built-in agent. Its definition is fixed, but the model it runs on, the tools it may
+                  use and which of them ask for approval are yours to set, for your account only.
                 </p>
               )}
             </div>

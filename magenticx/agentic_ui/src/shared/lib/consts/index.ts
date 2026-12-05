@@ -26,6 +26,7 @@ export * from "./personalization";
 export * from "./ui";
 export * from "./schedule";
 export * from "./effort";
+export * from "./settings-events";
 export * from "./approvalModes";
 export * from "./artifacts";
 

@@ -4,11 +4,12 @@ import { Button } from "@/shared/ui/button";
 import { cn } from "@/shared/lib/utils";
 
 /**
- * Shown while the fresh Microsoft sign-in runs in its popup (plan 46): what
+ * Shown while the fresh Microsoft sign-in runs in its popup (plan 46, and
+ * plan 47's provider keys): what
  * the window is for, and Cancel. Cancel matters because the page cannot tell
  * when that window is closed by hand (shared/lib/popupAuth explains why).
  */
-export function McpStepUpNotice({
+export function StepUpNotice({
   onCancel,
   className,
   children = "Confirm it's you in the Microsoft window that opened. Then you can change saved keys for 10 minutes.",

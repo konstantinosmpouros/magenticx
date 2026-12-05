@@ -10,10 +10,10 @@ import { keyHint } from "@/features/plugins/lib/mcpServers";
 import { PILL_BUTTON, TOUCH_HIT } from "@/features/plugins/lib/styles";
 import { McpCataloguePicker } from "./McpCataloguePicker";
 import { McpKeyLink } from "./McpKeyLink";
-import { McpModal } from "./McpModal";
+import { ResponsiveModal } from "@/shared/ui/responsive-modal";
 import { McpSecretField } from "./McpSecretField";
 import { McpServerForm } from "./McpServerForm";
-import { McpStepUpNotice } from "./McpStepUpNotice";
+import { StepUpNotice } from "@/shared/ui/step-up-notice";
 
 type Step = { kind: "pick" } | { kind: "custom" } | { kind: "key"; entry: McpCatalogueEntry };
 
@@ -103,7 +103,7 @@ export function AddMcpServerDialog({
         : "Pick one from the catalogue, or add any remote server of your own.";
 
   return (
-    <McpModal
+    <ResponsiveModal
       open={open}
       onOpenChange={onOpenChange}
       compact={compact}
@@ -151,11 +151,11 @@ export function AddMcpServerDialog({
             onCustom={() => setStep({ kind: "custom" })}
           />
           {catalogueAdd.stepUp.pending ? (
-            <McpStepUpNotice onCancel={catalogueAdd.stepUp.cancel} className="mx-4 mb-4" />
+            <StepUpNotice onCancel={catalogueAdd.stepUp.cancel} className="mx-4 mb-4" />
           ) : null}
         </div>
       )}
-    </McpModal>
+    </ResponsiveModal>
   );
 }
 
@@ -227,7 +227,7 @@ function McpCatalogueKeyStep({
           placeholder={optional ? "Optional" : "Paste your key"}
         />
         <McpKeyLink name={entry.name} url={entry.key?.url ?? null} />
-        {stepUp.pending ? <McpStepUpNotice onCancel={stepUp.cancel} /> : null}
+        {stepUp.pending ? <StepUpNotice onCancel={stepUp.cancel} /> : null}
       </div>
       <div className="flex items-center justify-end gap-2 border-t border-border/70 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:pb-4">
         <Button type="button" variant="ghost" onClick={onCancel} className={cn(PILL_BUTTON, TOUCH_HIT, "font-medium")}>

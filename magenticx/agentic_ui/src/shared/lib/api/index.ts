@@ -33,7 +33,6 @@ export {
 export {
   getAgents,
   getAgentTools,
-  getAgentModelInfo,
   setAgentToolApproval,
   setAgentToolApprovals,
   setAgentToolEnabled,
@@ -54,7 +53,7 @@ export {
   resetAgentTrial,
 } from "./agents";
 
-export { getAgentModels, getBuiltinTools, getSuggestions } from "./catalog";
+export { getBuiltinTools, getSuggestions } from "./catalog";
 
 export {
   searchCatalogue,
@@ -84,6 +83,23 @@ export {
   startMcpOAuth,
 } from "./plugins";
 
+export {
+  getProviders,
+  saveProviderKey,
+  testProvider,
+  setProviderEnabled,
+  removeProvider,
+  getProviderModels,
+  getAgentModelChoice,
+  getEmbeddingModel,
+  setEmbeddingModel,
+  setAgentModelChoice,
+  createCustomServer,
+  updateCustomServer,
+  setCustomServerModelContext,
+  removeCustomServer,
+} from "./providers";
+
 export { listAgentMemories, getAgentMemory, deleteAgentMemory } from "./memories";
 
 export { searchWorkspace } from "./search";
@@ -112,6 +128,7 @@ export {
   saveConversation,
   reportConversation,
   renameConversation,
+  generateConversationTitle,
   forkConversation,
   compactConversation,
   undoCompaction,

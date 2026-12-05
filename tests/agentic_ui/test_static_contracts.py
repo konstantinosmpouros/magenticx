@@ -92,6 +92,7 @@ def test_frontend_api_sends_csrf_for_mutating_requests():
         "unarchiveConversation",
         "reportConversation",
         "renameConversation",
+        "generateConversationTitle",
         "forkConversation",
         "shareConversation",
         "revokeSharedConversationLink",

@@ -46,14 +46,16 @@ interface SheetContentProps
     VariantProps<typeof sheetVariants> {
   /** Leave out the built-in × (the content brings its own close button). */
   hideClose?: boolean;
+  /** Classes for the scrim (a sheet opened over a panel layer raises both). */
+  overlayClassName?: string;
 }
 
 const SheetContent = React.forwardRef<
   React.ElementRef<typeof SheetPrimitive.Content>,
   SheetContentProps
->(({ side = "right", className, children, hideClose = false, ...props }, ref) => (
+>(({ side = "right", className, children, hideClose = false, overlayClassName, ...props }, ref) => (
   <SheetPortal>
-    <SheetOverlay />
+    <SheetOverlay className={overlayClassName} />
     <SheetPrimitive.Content ref={ref} className={cn(sheetVariants({ side }), className)} {...props}>
       {children}
       {hideClose ? null : (

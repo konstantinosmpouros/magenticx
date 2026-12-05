@@ -132,7 +132,9 @@ export function SubagentForm({ uid }: { uid: string }) {
         <ModelSelect
           id={fieldId(uid, "model")}
           value={node.model}
-          models={catalogs.models}
+          groups={catalogs.modelGroups}
+          providers={catalogs.providers}
+          loading={!catalogs.modelsLoaded}
           inheritLabel={modelLabel(above.model)}
           onChange={(value) => dispatch({ type: "update-node", uid, patch: { model: value } })}
           invalid={modelIssues.some((i) => i.severity === "error")}

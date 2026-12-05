@@ -24,7 +24,7 @@ import {
   nodeCardHeight,
   sourceHandleId,
 } from "@/features/workflows/lib/nodeCard";
-import { TOOL_KIND, isTriggerKind, kindInfoOf } from "./graph";
+import { LLM_KIND, TOOL_KIND, isTriggerKind, kindInfoOf } from "./graph";
 import { snap } from "./draft";
 import { SCHEDULE_TRIGGER_KIND, scheduleNodeSubtitle } from "./schedule";
 import { toolNodeSubtitle } from "./toolArgs";
@@ -124,6 +124,9 @@ export function specToFlow(
         hasErrors: errorNodes.has(node.id),
         selected: pickedNodes.has(node.id),
         ...(subtitle ? { subtitle: subtitle.text, subtitlePaused: subtitle.paused } : {}),
+        ...(node.kind === LLM_KIND && typeof node.config.model === "string" && node.config.model
+          ? { modelSpec: node.config.model }
+          : {}),
         ...(onDeleteNode ? { onDelete: onDeleteNode } : {}),
       },
     };

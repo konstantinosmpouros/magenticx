@@ -1,4 +1,4 @@
-import { getInferenceStartErrorCopy } from "./inferenceErrors";
+import { getInferenceStartErrorCopy, reportProviderBlock } from "./inferenceErrors";
 import { toastError } from "@/shared/lib/toast";
 import { convertFileAttachments, escapeRegExp } from "@/shared/lib/utils";
 import { validateAttachmentsForUpload } from "@/shared/lib/uploadGuards";
@@ -337,7 +337,9 @@ export function createInferenceHandlers(ctx: InferenceCtx) {
           title: "Error",
           description: "Failed to send message. Please try again.",
         });
-        toastError(toast, copy.title, error, { description: copy.description });
+        if (!reportProviderBlock(error)) {
+          toastError(toast, copy.title, error, { description: copy.description });
+        }
       } finally {
         setIsSendingMessage(false);
       }
@@ -462,7 +464,9 @@ export function createInferenceHandlers(ctx: InferenceCtx) {
         title: "Error",
         description: "Failed to send message. Please try again.",
       });
-      toastError(toast, copy.title, error, { description: copy.description });
+      if (!reportProviderBlock(error)) {
+        toastError(toast, copy.title, error, { description: copy.description });
+      }
     } finally {
       // Always release the shared streaming state, even if the failure happened
       // before streaming began. The transition dot is deliberately NOT cleared
@@ -542,7 +546,9 @@ export function createInferenceHandlers(ctx: InferenceCtx) {
         title: "Error",
         description: "Failed to ask the agent. Please try again.",
       });
-      toastError(toast, copy.title, error, { description: copy.description });
+      if (!reportProviderBlock(error)) {
+        toastError(toast, copy.title, error, { description: copy.description });
+      }
       return false;
     } finally {
       streamAbortRef.current = null;
@@ -722,7 +728,9 @@ export function createMessageEditHandlers(ctx: MessageEditHandlersCtx) {
         title: "Failed to edit message",
         description: "Please try again in a moment.",
       });
-      toastError(toast, copy.title, error, { description: copy.description });
+      if (!reportProviderBlock(error)) {
+        toastError(toast, copy.title, error, { description: copy.description });
+      }
       throw error;
     } finally {
       // Edit submission owns the send/loading flags just like the main composer
@@ -879,7 +887,9 @@ export function createRetryHandlers(ctx: RetryHandlersCtx) {
         title: "Failed to retry message",
         description: "Please try again in a moment.",
       });
-      toastError(toast, copy.title, error, { description: copy.description });
+      if (!reportProviderBlock(error)) {
+        toastError(toast, copy.title, error, { description: copy.description });
+      }
     } finally {
       // Retry owns the same send/loading cleanup contract as send and edit-submit;
       // the transition dot persists on success until the first agent frame.

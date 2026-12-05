@@ -12,7 +12,7 @@ import { keyHint, secretLine } from "@/features/plugins/lib/mcpServers";
 import { PILL_BUTTON, TOUCH_HIT } from "@/features/plugins/lib/styles";
 import { McpKeyLink } from "./McpKeyLink";
 import { McpSecretField } from "./McpSecretField";
-import { McpStepUpNotice } from "./McpStepUpNotice";
+import { StepUpNotice } from "@/shared/ui/step-up-notice";
 import { McpTestResult } from "./McpTestResult";
 
 /**
@@ -200,7 +200,7 @@ export function McpServerForm({
         )}
 
         {keyOnly ? null : <McpTestResult test={form.test} />}
-        {form.stepUp.pending ? <McpStepUpNotice onCancel={form.stepUp.cancel} /> : null}
+        {form.stepUp.pending ? <StepUpNotice onCancel={form.stepUp.cancel} /> : null}
       </div>
 
       <div className="flex flex-wrap items-center gap-2 border-t border-border/70 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:pb-4">

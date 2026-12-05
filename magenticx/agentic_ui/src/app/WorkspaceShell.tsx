@@ -46,6 +46,7 @@ import { PageFallback } from "@/shared/ui/page-fallback";
 import { ImageLightbox } from "@/shared/ui/ImageLightbox";
 
 import { OVERLAY_HOST_ID } from "@/shared/lib/overlay-host";
+import { OPEN_SETTINGS_EVENT, type OpenSettingsDetail } from "@/shared/lib/consts";
 import { CitationSourcesContext } from "@/shared/lib/citations-context";
 import { guarded } from "@/shared/lib/leaveGuard";
 import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
@@ -224,6 +225,18 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
   // is idle, so opening Agents or Settings later doesn't wait on the network.
   const signedIn = authResolved && isLoggedIn && Boolean(userId);
   useEffect(() => (signedIn ? prefetchRouteChunks() : undefined), [signedIn]);
+
+  // "Open Settings on this section" from deep inside a feature (a model
+  // picker's empty state, the composer's provider banner): features may not
+  // import the shell, so they raise the event and the shell opens the panel.
+  useEffect(() => {
+    const onOpenSettings = (event: Event) => {
+      const tab = (event as CustomEvent<OpenSettingsDetail>).detail?.tab;
+      openProfilePanel(typeof tab === "string" && tab ? tab : undefined);
+    };
+    window.addEventListener(OPEN_SETTINGS_EVENT, onOpenSettings);
+    return () => window.removeEventListener(OPEN_SETTINGS_EVENT, onOpenSettings);
+  }, [openProfilePanel]);
 
   // One object while its two callbacks are unchanged: an inline value gave every
   // approval and tool row in every message a new context on each token, which

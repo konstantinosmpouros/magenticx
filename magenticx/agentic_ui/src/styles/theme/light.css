@@ -79,6 +79,14 @@
        for a light page (GitHub's is black). Midnight repeats it unchanged. */
     --logo-plate: 0 0% 100%;
 
+    /* Model providers' marks on the logo plate (plan 47, shared/ui/provider-logo):
+       the ink of a one-colour mark (OpenAI, xAI) and the two brand colours a
+       mark is known by (Claude's coral, Gemini's blue). The plate is white in
+       every theme, so these never change with it. */
+    --logo-ink: 0 0% 9%;
+    --brand-claude: 15 63% 60%;
+    --brand-gemini: 216 100% 60%;
+
     /* A sub-agent at work (styles/subagent.css): its status chip and the light
        that runs round its card. The primary holds AA for the chip text on
        white; the glow is the theme's lighter swatch. */

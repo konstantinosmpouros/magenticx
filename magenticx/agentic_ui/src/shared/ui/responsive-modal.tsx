@@ -6,8 +6,9 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/shared/ui/s
 import { cn } from "@/shared/lib/utils";
 
 /**
- * The MCP tab's modal surface: a centred Dialog on a wide screen, a bottom
- * Sheet on a phone (plan 46 §4.4.1). Both are the shared shadcn primitives —
+ * A form's modal surface: a centred Dialog on a wide screen, a bottom Sheet on
+ * a phone (plan 46 §4.4.1; the MCP tab's first, then Settings' custom model
+ * servers, plan 47 §3.12). Both are the shared shadcn primitives —
  * one Radix dialog either way: focus trap, Escape, the overlay closes it, and
  * the content unmounts when it closes, so a half-typed key goes with it.
  *
@@ -15,7 +16,7 @@ import { cn } from "@/shared/lib/utils";
  * and one line under it, then the body, which brings its own scroll area and
  * footer.
  */
-export function McpModal({
+export function ResponsiveModal({
   open,
   onOpenChange,
   compact,
@@ -62,7 +63,9 @@ export function McpModal({
         <SheetContent
           side="bottom"
           hideClose
-          className="flex max-h-[92dvh] flex-col gap-0 rounded-t-[1.4rem] border-border/70 bg-card p-0"
+          // The dialog's layer (z-[92]): above the app's panels, Settings among them.
+          overlayClassName="z-[92]"
+          className="z-[92] flex max-h-[92dvh] flex-col gap-0 rounded-t-[1.4rem] border-border/70 bg-card p-0"
         >
           <div aria-hidden className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-border" />
           {header(SheetTitle, SheetDescription)}

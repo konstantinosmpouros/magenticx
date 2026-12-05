@@ -52,6 +52,10 @@ import {
 } from "@/features/agents/lib/agentApprovals";
 import { formatSavedAt } from "@/features/agents/lib/draftStorage";
 import { trialErrorMessage, trialRefusal } from "@/features/agents/lib/agentTrial";
+import { draftProviderBlock } from "@/features/agents/lib/modelAvailability";
+import { describeProviderBlock, providerBlockFrom } from "@/shared/lib/providers";
+import { PROVIDERS_TAB, requestOpenSettings } from "@/shared/lib/consts";
+import type { ProviderBlock } from "@/shared/lib/types";
 import type { BuilderSection } from "@/features/agents/lib/routes";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/features/agents/lib/styles";
 import { BuilderContext, type BuilderContextValue } from "./builderContext";
@@ -162,6 +166,9 @@ export function BuilderWorkspace({
   // Mounted from the first open on, so closing it plays its exit.
   const [tryMounted, setTryMounted] = React.useState(false);
   const [trialNote, setTrialNote] = React.useState<string | null>(null);
+  // The bridge's refusal of the last trial because a provider is not usable
+  // (plan 47): shown as the banner, not as a generic note.
+  const [trialBlockError, setTrialBlockError] = React.useState<ProviderBlock | null>(null);
   const [openFile, setOpenFile] = React.useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = React.useState<string | null>(null);
   const [saving, setSaving] = React.useState<"checking" | "saving" | "approvals" | null>(null);
@@ -443,6 +450,26 @@ export function BuilderWorkspace({
   // builder unmounts the hook, which deletes the trial conversation.
   const trial = useAgentTrial({ userId });
 
+  // Try it says up front when the draft's models need a provider that is off
+  // (the bridge would refuse the trial with the same words); a refusal the
+  // bridge sent anyway (a provider turned off meanwhile) shows the same way.
+  const draftBlock = React.useMemo(
+    () =>
+      catalogs.modelsLoaded
+        ? draftProviderBlock(draft, catalogs.modelGroups, catalogs.providers)
+        : null,
+    [draft, catalogs.modelsLoaded, catalogs.modelGroups, catalogs.providers],
+  );
+  const trialBlock = draftBlock ?? trialBlockError;
+  const trialBlockCopy = trialBlock ? describeProviderBlock(trialBlock, catalogs.providers) : null;
+  const chooseTrialModel = () => {
+    setSelectedUid(ROOT_UID);
+    setSheetOpen(true);
+    onSection("identity");
+    setReveal({ uid: ROOT_UID, at: Date.now() });
+    focusField(ROOT_UID, "model");
+  };
+
   /**
    * One "Try it" message with the draft as it is now. The builder's own rules
    * go first, as on Commit: a blocking issue sends nothing and takes the user
@@ -460,6 +487,8 @@ export function BuilderWorkspace({
       return false;
     }
     setTrialNote(null);
+    setTrialBlockError(null);
+    if (draftBlock) return false;
     const sentDraft = draft;
     const result = await trial.send({
       message: text,
@@ -468,6 +497,11 @@ export function BuilderWorkspace({
       approvals: approvalChanges(approvalRows),
     });
     if (result.ok) return true;
+    const providerBlock = providerBlockFrom(result.error);
+    if (providerBlock) {
+      setTrialBlockError(providerBlock);
+      return false;
+    }
     const refusal = trialRefusal(result.error);
     if (refusal) {
       const placed = server.adopt(refusal, sentDraft);
@@ -832,6 +866,9 @@ export function BuilderWorkspace({
             agentName={draft.name.trim() || "Untitled agent"}
             AgentIcon={Glyph}
             note={trialNote}
+            block={trialBlockCopy}
+            onOpenProviders={() => requestOpenSettings(PROVIDERS_TAB)}
+            onChooseModel={chooseTrialModel}
             onSend={sendTrial}
             onStop={stopTrial}
             onReset={resetTrial}
