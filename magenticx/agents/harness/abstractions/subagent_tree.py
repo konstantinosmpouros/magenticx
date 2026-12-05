@@ -33,6 +33,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from harness.abstractions.agent_spec import MAX_SUBAGENT_DEPTH
+from harness.models.slots import MAIN_SLOT, ModelSlot
 
 #: The key on a sub-agent spec that holds its own sub-agents.
 SUBAGENTS_KEY = "subagents"
@@ -109,4 +110,53 @@ def validate_subagent_tree(specs: Sequence[Any], *, max_depth: int = MAX_SUBAGEN
     check(list(specs or []), (), frozenset())
 
 
-__all__ = ["SUBAGENTS_KEY", "subagent", "validate_subagent_tree"]
+def tree_slots(main_spec: str | None, subagents: Sequence[Mapping[str, Any]] | None) -> list[ModelSlot]:
+    """Every slot of a tree: ``main``, then each sub-agent depth-first, with its default spec."""
+    if not main_spec:
+        return []
+    slots = [ModelSlot(MAIN_SLOT, "Main agent", main_spec)]
+
+    def walk(nodes: Sequence[Any] | None, above: str, path: tuple[str, ...]) -> None:
+        for node in nodes or []:
+            if not isinstance(node, Mapping) or not node.get("name"):
+                continue
+            here = (*path, str(node["name"]))
+            model = node.get("model")
+            spec = model if isinstance(model, str) and model else above
+            slots.append(ModelSlot("/".join(here), str(node["name"]), spec))
+            walk(node.get(SUBAGENTS_KEY), spec, here)
+
+    walk(subagents, main_spec, ())
+    return slots
+
+
+def apply_model_overrides(
+    model: Any, subagents: Sequence[Mapping[str, Any]] | None, overrides: Mapping[str, str]
+) -> tuple[Any, list[dict[str, Any]] | None]:
+    """``(main model, sub-agent tree)`` with ``overrides`` applied; the input tree is left untouched.
+
+    Nodes are copied (shallowly, all the way down) so a shared declaration —
+    a class-level sub-agent list — never carries one user's choice into another run.
+    """
+    main = overrides.get(MAIN_SLOT, model)
+
+    def walk(nodes: Sequence[Any] | None, path: tuple[str, ...]) -> list[Any]:
+        copied: list[Any] = []
+        for node in nodes or []:
+            if not isinstance(node, Mapping):
+                copied.append(node)
+                continue
+            item = dict(node)
+            here = (*path, str(item.get("name") or ""))
+            override = overrides.get("/".join(here))
+            if override is not None:
+                item["model"] = override
+            if item.get(SUBAGENTS_KEY):
+                item[SUBAGENTS_KEY] = walk(item[SUBAGENTS_KEY], here)
+            copied.append(item)
+        return copied
+
+    return main, (walk(subagents, ()) if subagents is not None else None)
+
+
+__all__ = ["SUBAGENTS_KEY", "apply_model_overrides", "subagent", "tree_slots", "validate_subagent_tree"]

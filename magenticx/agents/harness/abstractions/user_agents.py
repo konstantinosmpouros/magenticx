@@ -19,8 +19,9 @@ untrusted user data, but the capability surface must stay platform-governed:
 
 * **YAML is configuration, never code** — ``extra="forbid"`` on every spec model,
   and ``yaml.safe_load`` on the way in.
-* **Models come from an allowlist** (``settings.registry.allowed_agent_models``),
-  not free text, so a user cannot select something nonexistent or costly.
+* **Models come from the model catalogue** (``harness.models.catalog``): only an
+  offered model (known window, tool calling, not hidden), never free text; the
+  bridge narrows that to the user's active providers.
 * **Tools are checked**: native tools against the in-code registry; an MCP
   tool may not name a user's own server (``r-…``), and is otherwise checked
   when the agent runs, against its owner's servers (there is no MCP catalogue
@@ -71,6 +72,9 @@ from harness.agent_registry.store import (
     AgentDefinitionStore,
 )
 from harness.filesystem import layout
+from harness.models.catalog import CATALOG, model_facts
+from harness.models.credentials import current_credentials
+from harness.models.spec import is_custom_provider_id, provider_of
 from harness.memory import get_memory_pool
 from harness.tools.builtins import BUILTIN_BY_NAME
 from harness.tools.registry import is_known_native_tool
@@ -332,10 +336,8 @@ def _reference_issues(
     mcp_enabled: bool,
 ) -> List[AgentIssue]:
     issues: List[AgentIssue] = []
-    allowed_models = frozenset(settings.registry.allowed_agent_models)
-
     def model_issue(path: str, model_id: Optional[str]) -> None:
-        if model_id and model_id not in allowed_models:
+        if model_id and not is_offered_model(model_id):
             issues.append(_issue(path, f"{model_id!r} is not a model agents can use here."))
 
     model_issue("model.main", spec.model.main)
@@ -552,28 +554,29 @@ def validate_write(
 # ---------------------------------------------------------------------------
 # Models
 # ---------------------------------------------------------------------------
-def model_label(model_id: str) -> str:
-    """A model id as people say it: ``openai:gpt-4o-mini`` → ``GPT-4o mini``,
-    ``openai:gpt-6-luna`` → ``GPT-6 Luna``."""
-    name = model_id.split(":", 1)[-1]
-    match = re.match(r"^(gpt)-([0-9][0-9a-z.]*)(.*)$", name)
-    if match:
-        rest = " ".join(
-            word if word == "mini" else word.capitalize()
-            for word in match.group(3).split("-") if word
-        )
-        return f"GPT-{match.group(2)}{' ' + rest if rest else ''}"
-    return " ".join(word.capitalize() for word in re.split(r"[-_]", name) if word)
+def is_offered_model(spec: Optional[str]) -> bool:
+    """Whether the model catalogue offers ``spec`` as a chat model (a known window, tool calling, not hidden).
+
+    Which of the offered models a given user may pick — their active
+    providers' — is the bridge's check (``422 model_provider_inactive``).
+    A user's custom server (plan 47 §3.12) is described only by a call that
+    carries it: without it (a save) a well-formed custom spec is the bridge's
+    to vouch for, since only the bridge knows that user's servers.
+    """
+    provider = provider_of(spec or "")
+    if is_custom_provider_id(provider) and current_credentials().endpoint(provider or "") is None:
+        return True
+    facts = model_facts(spec)
+    return facts is not None and facts.chat_offered
 
 
 def agent_model_options() -> List[Dict[str, Any]]:
-    """The models a user-authored agent may run on, in allowlist order, with the
-    one the builder preselects: Omni's main model when it is allowed, else the
-    first."""
-    allowed = list(settings.registry.allowed_agent_models)
-    preferred = settings.deep_agents.omni.main_model
-    default = preferred if preferred in allowed else (allowed[0] if allowed else None)
-    return [{"id": m, "label": model_label(m), "default": m == default} for m in allowed]
+    """Every model the catalogue offers, with the one the builder preselects:
+    ``DEFAULT_AGENT_MODEL`` when offered, else the first."""
+    offered = [facts for facts in CATALOG.all() if facts.chat_offered]
+    preferred = settings.registry.default_agent_model
+    default = preferred if any(f.spec == preferred for f in offered) else (offered[0].spec if offered else None)
+    return [{"id": f.spec, "label": f.name, "default": f.spec == default} for f in offered]
 
 
 # ---------------------------------------------------------------------------
@@ -905,7 +908,7 @@ __all__ = [
     "get_user_agent_version",
     "list_user_agent_versions",
     "list_user_agents",
-    "model_label",
+    "is_offered_model",
     "parse_agent_yaml",
     "render_agent_yaml",
     "slugify",

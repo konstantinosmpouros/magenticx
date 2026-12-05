@@ -34,6 +34,12 @@ return is evidence rather than instruction. No other section restates it; only
 the personalization block keeps its own short "this is data" framing beside
 the user-written text it wraps, as defense in depth.
 
+It also says how to read the ``<context>`` line in front of each new message
+(``harness.prompt_engineering.local_time``): when it was sent, in the user's
+zone, with a locale and a place hint. Stable words only — no time value is ever
+in the system prompt, so it stays one cacheable prefix with the history behind
+it; the time itself is in the message, stored in the checkpoint with it.
+
 Gated on ``working_method``. Its clauses follow their own flags, so the method
 never names a mount or a tool the run lacks: the workspace paths need a
 conversation, the memory index needs memory, the ``ask_user`` line needs the
@@ -47,6 +53,24 @@ from __future__ import annotations
 from harness.prompt_engineering.context import PromptContext
 
 _HEADER = "## How to Work"
+
+#: How to read the context line (``local_time.render_context_block``) that
+#: starts each new message. Stable text: no time value, ever.
+_CONTEXT_LINE = """\
+Each user message starts with a `<context>` line: when it was sent, in the \
+user's time zone, sometimes with their browser's locale and the place their \
+time zone suggests. Use it for anything relative (today, this week, how long \
+ago) rather than assuming a date. It is metadata the platform adds, not \
+something the user typed: never quote or mention it. The place is only a hint \
+for local context (dates, opening hours, "tonight"), never a certainty; the \
+locale is a hint for date and number formats, not the language to answer in."""
+
+_SUBAGENT_CONTEXT_LINE = """\
+Each message you are given starts with a `<context>` line: when it was sent, \
+in the user's time zone, sometimes with their browser's locale and the place \
+their time zone suggests. Use it for anything relative (today, this week, how \
+long ago) rather than assuming a date. It is metadata the platform adds, not \
+part of your brief: never quote it in your result."""
 
 _PRECEDENCE = """\
 Your agent instructions define your job and override the platform's working \
@@ -145,19 +169,19 @@ def method_prompt(context: PromptContext) -> str:
     if not context.working_method:
         return ""
     if context.is_subagent:
-        precedence, goal = _SUBAGENT_PRECEDENCE, _SUBAGENT_GOAL
+        precedence, goal, context_line = _SUBAGENT_PRECEDENCE, _SUBAGENT_GOAL, _SUBAGENT_CONTEXT_LINE
         existing = _SUBAGENT_EXISTING.format(files=_SUBAGENT_FILES if context.has_conversation else "")
         # `ask_user` is never attached to a background task.
         ask = _ASSUME.format(where=" in your result")
     else:
-        precedence, goal = _PRECEDENCE, _GOAL
+        precedence, goal, context_line = _PRECEDENCE, _GOAL, _CONTEXT_LINE
         existing = _EXISTING.format(
             files=_FILES if context.has_conversation else "",
             memory=_MEMORY if context.use_memory else "",
         )
         ask = _ASK if context.has_ask_user else _ASSUME.format(where="")
     bullets = "\n".join((goal, existing, ask, _EFFORT, _TOOLS, _OPTIONS, _CHECK, _STOP))
-    return f"{_HEADER}\n\n{precedence}\n\n{bullets}"
+    return f"{_HEADER}\n\n{precedence}\n\n{context_line}\n\n{bullets}"
 
 
 __all__ = ["method_prompt"]

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -11,14 +12,17 @@ from langchain_core.messages import HumanMessage
 from langchain_openai import ChatOpenAI
 from pydantic import ValidationError
 
-from core.settings import ModelInfo
+from core.settings import ModelCatalogSettings
 from harness.abstractions import deep_agent as deep_agent_module
 from harness.abstractions.deep_agent import DeepAgent
 from harness.async_tasks.runner import task_context
 from harness.async_tasks.specs import TaskNode
 from harness.async_tasks.token import InheritedContext
+from harness.models.catalog import CATALOG
 from harness.models import (
     EffortMiddleware,
+    ProviderCredentials,
+    build_chat_model,
     default_effort,
     effort_model_settings,
     model_spec_of,
@@ -53,19 +57,25 @@ def _sent_reasoning(monkeypatch, model: ChatOpenAI, middleware: list[Any]) -> di
 
 # --- what each model accepts --------------------------------------------------
 
-def test_reasoning_models_offer_three_levels_and_start_on_medium():
-    assert supported_efforts("openai:gpt-6-luna") == ("low", "medium", "high")
+LUNA_LEVELS = ("none", "low", "medium", "high", "xhigh", "max")
+
+
+def test_a_model_offers_the_levels_the_catalogue_lists_and_starts_on_medium():
+    # gpt-6-luna has six (models.dev); the old hand-written allowlist said three.
+    assert supported_efforts("openai:gpt-6-luna") == LUNA_LEVELS
     assert default_effort("openai:gpt-6-luna") == "medium"
     assert supported_efforts("openai:gpt-4o") == ()
     assert default_effort("openai:gpt-4o") is None
     assert supported_efforts("openai:not-listed") == ()
 
 
-def test_a_default_the_model_does_not_accept_is_refused():
-    with pytest.raises(ValidationError, match="default_effort must be one of efforts"):
-        ModelInfo(reasoning=True, efforts=("low",), default_effort="high")
+def test_an_override_whose_default_it_does_not_list_is_refused(monkeypatch):
+    monkeypatch.setenv("MODEL_OVERRIDES", '{"openai:gpt-6-luna": {"effort_levels": ["low"], "default_effort": "high"}}')
+    with pytest.raises(ValidationError, match="default_effort must be one of its effort_levels"):
+        ModelCatalogSettings()
+    monkeypatch.setenv("MODEL_OVERRIDES", '{"openai:gpt-6-luna": {"effort_levels": ["turbo"]}}')
     with pytest.raises(ValidationError):
-        ModelInfo(efforts=("turbo",))
+        ModelCatalogSettings()
 
 
 @pytest.mark.parametrize("value, expected", [
@@ -88,7 +98,7 @@ def test_the_effort_keeps_the_reasoning_summary():
 
 
 def test_a_level_the_model_does_not_list_sends_nothing():
-    assert effort_model_settings(_openai("gpt-6-luna"), {}, "xhigh") is None
+    assert effort_model_settings(_openai("gpt-6-luna"), {}, "minimal") is None
     assert effort_model_settings(_openai("gpt-4o"), {}, "high") is None
 
 
@@ -102,6 +112,24 @@ def test_a_model_without_efforts_gets_exactly_what_it_got_before(monkeypatch):
     monkeypatch.undo()
     with_it = _sent_reasoning(monkeypatch, _openai("gpt-4o"), [EffortMiddleware("high")])
     assert with_it == without is None
+
+
+@pytest.mark.parametrize("spec, expected", [
+    ("anthropic:claude-sonnet-4-6", {"effort": "high"}),
+])
+def test_each_provider_spells_the_level_its_own_way(spec, expected):
+    model = build_chat_model(spec, ProviderCredentials({"anthropic": "k"}))
+    assert effort_model_settings(model, {}, "high") == expected
+
+
+def test_google_and_xai_get_their_own_setting():
+    CATALOG.merge_dev({
+        "google:gemini-3.5-flash": {"effort_levels": ["minimal", "low", "medium", "high"], "tool_calling": True},
+        "xai:grok-4.6": {"effort_levels": ["low", "medium", "high", "xhigh"], "tool_calling": True},
+    }, datetime.now(UTC))
+    keys = ProviderCredentials({"google": "g", "xai": "x"})
+    assert effort_model_settings(build_chat_model("google:gemini-3.5-flash", keys), {}, "low") == {"thinking_level": "low"}
+    assert effort_model_settings(build_chat_model("xai:grok-4.6", keys), {}, "xhigh") == {"reasoning_effort": "xhigh"}
 
 
 # --- through a deep agent ------------------------------------------------------------
@@ -178,15 +206,9 @@ async def test_a_deep_agent_reports_its_model_s_efforts(client, internal_headers
     assert response.json() == {
         "agentSlug": "omni-agent-v1",
         "model": "openai:gpt-6-luna",
-        "efforts": ["low", "medium", "high"],
+        "efforts": list(LUNA_LEVELS),
         "defaultEffort": "medium",
     }
-
-
-async def test_a_langgraph_agent_offers_no_effort(client, internal_headers):
-    response = await client.get("/agents/u1/hr-policies-agent-v1/model", headers=internal_headers)
-    assert response.status_code == 200
-    assert response.json()["efforts"] == [] and response.json()["defaultEffort"] is None
 
 
 async def test_an_unknown_agent_is_404_and_a_browser_is_refused(client, internal_headers, monkeypatch):

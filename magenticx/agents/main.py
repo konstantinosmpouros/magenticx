@@ -17,6 +17,7 @@ from harness.async_tasks.events import TaskStreamPublisher
 from harness.async_tasks.runner import TaskRunner, set_task_runner
 from harness.async_tasks.store import AsyncTaskStore
 from harness.checkpointer import init_durable_checkpointer
+from harness.models.catalog import CatalogStore, load_catalog, run_model_catalog_refresh_loop, set_catalog_store
 from harness.observability import init_langfuse, shutdown_langfuse
 from core.settings import settings
 from core.logging import (
@@ -42,6 +43,7 @@ from router.export import router as export_router
 from router.generation import router as generation_router
 from router.inference import router as inference_router
 from router.memories import router as memories_router
+from router.providers import router as providers_router
 from router.skills import router as skills_router
 from router.tasks import router as tasks_router
 from router.agent_tools import router as agent_tools_router
@@ -96,6 +98,7 @@ async def _lifespan(app: FastAPI):
     loop.set_exception_handler(_make_loop_exception_handler(old))
     pool = None
     remote_sync_task: asyncio.Task | None = None
+    catalog_task: asyncio.Task | None = None
     task_runner: TaskRunner | None = None
     try:
         logger.info("service_startup", "Agents service startup initiated")
@@ -114,6 +117,15 @@ async def _lifespan(app: FastAPI):
         set_task_runner(task_runner)
         # Runs a restart cut settle as errors; their parents are told.
         await task_runner.recover()
+        # Plan 47: the model catalogue — the rows in memory before any build
+        # reads a model's facts, then the daily models.dev refresh (at once on
+        # an empty table, so a first boot describes its models within seconds).
+        catalog_store = CatalogStore(pool)
+        if settings.checkpointer.setup_on_startup:
+            await catalog_store.setup()
+        set_catalog_store(catalog_store)
+        await load_catalog()
+        catalog_task = asyncio.create_task(run_model_catalog_refresh_loop(), name="model-catalog-refresh")
         # Plan 30: the skill catalogue is the remote sources, indexed daily.
         # Returns at once when REMOTE_SKILLS_ENABLED is false, so no request
         # ever leaves the service.
@@ -125,13 +137,16 @@ async def _lifespan(app: FastAPI):
         if task_runner is not None:
             set_task_runner(None)
             await task_runner.shutdown()
-        if remote_sync_task is not None:
-            remote_sync_task.cancel()
+        for background in (catalog_task, remote_sync_task):
+            if background is None:
+                continue
+            background.cancel()
             # Swallow only the cancellation we just requested.
             try:
-                await remote_sync_task
+                await background
             except asyncio.CancelledError:
                 pass
+        set_catalog_store(None)
         if pool is not None:
             await pool.close()
         # Last, after the runs above have stopped: flush their queued spans. The
@@ -169,6 +184,7 @@ app.include_router(export_router)
 app.include_router(generation_router)
 app.include_router(inference_router)
 app.include_router(memories_router)
+app.include_router(providers_router)
 app.include_router(skills_router)
 app.include_router(tasks_router)
 app.include_router(agent_tools_router)

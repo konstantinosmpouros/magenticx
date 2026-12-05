@@ -19,6 +19,11 @@ see or filter:
   follows a same-origin redirect itself (scheme, host and port unchanged);
   that hop passes the same request check.
 
+The same clients carry a user's own **custom model server** (plan 47 §3.12):
+its base URL arrives per request in ``X-Provider-Endpoints`` and is reached
+only through this proxy, never directly. :func:`mcp_sync_http_client` is the
+synchronous twin, for the SDK clients (OpenAI's) that also take a sync client.
+
 The bridge has its own copy of this module for its MCP test and OAuth calls.
 """
 from __future__ import annotations
@@ -69,6 +74,26 @@ async def _refuse_disallowed(request: httpx.Request) -> None:
         raise McpEgressRefused(str(exc), request=request) from None
 
 
+def _refuse_disallowed_sync(request: httpx.Request) -> None:
+    """The sync client's request hook: the same URL rules as :func:`_refuse_disallowed`."""
+    try:
+        check_mcp_url(request.url)
+    except McpEgressRefused as exc:
+        raise McpEgressRefused(str(exc), request=request) from None
+
+
+def _proxy_url() -> str:
+    """The egress proxy's address; :class:`McpEgressUnavailable` when none is configured."""
+    proxy = settings.mcp.mcp_gateway_url.strip()
+    if not proxy:
+        raise McpEgressUnavailable("MCP_GATEWAY_URL is not set")
+    return proxy
+
+
+def _default_timeout() -> httpx.Timeout:
+    return httpx.Timeout(settings.mcp.read_timeout_seconds, connect=settings.mcp.connect_timeout_seconds)
+
+
 def mcp_http_client(
     *,
     headers: dict[str, str] | None = None,
@@ -81,13 +106,9 @@ def mcp_http_client(
     connect and read timeouts. Raises :class:`McpEgressUnavailable` when no
     proxy is configured.
     """
-    proxy = settings.mcp.mcp_gateway_url.strip()
-    if not proxy:
-        raise McpEgressUnavailable("MCP_GATEWAY_URL is not set")
+    proxy = _proxy_url()
     if timeout is None:
-        timeout = httpx.Timeout(
-            settings.mcp.read_timeout_seconds, connect=settings.mcp.connect_timeout_seconds
-        )
+        timeout = _default_timeout()
     return httpx.AsyncClient(
         proxy=proxy,
         headers=headers,
@@ -98,10 +119,34 @@ def mcp_http_client(
     )
 
 
+def mcp_sync_http_client(
+    *,
+    headers: dict[str, str] | None = None,
+    timeout: httpx.Timeout | float | None = None,
+) -> httpx.Client:
+    """The synchronous twin of :func:`mcp_http_client`: same proxy, same URL rules, no redirects.
+
+    An SDK client that is given an async client still builds a sync one for
+    its sync calls; handing it this one means no call of it can go direct.
+    """
+    proxy = _proxy_url()
+    if timeout is None:
+        timeout = _default_timeout()
+    return httpx.Client(
+        proxy=proxy,
+        headers=headers,
+        timeout=timeout,
+        follow_redirects=False,
+        trust_env=False,
+        event_hooks={"request": [_refuse_disallowed_sync]},
+    )
+
+
 __all__ = [
     "MCP_PORT",
     "McpEgressRefused",
     "McpEgressUnavailable",
     "check_mcp_url",
     "mcp_http_client",
+    "mcp_sync_http_client",
 ]

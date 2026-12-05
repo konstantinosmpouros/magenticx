@@ -3,11 +3,13 @@ from __future__ import annotations
 import asyncio
 
 from fastapi import HTTPException, status
+from pydantic import SecretStr
 
-from core.clients import get_openai_client
 from core.settings import settings
 from core.error_handling import provider_error_handler
 from core.logging import get_logger
+from harness.models.errors import auth_failure_provider, key_invalid_error
+from harness.models.providers.openai import sdk_client
 from schema import ReadAloudRequest
 
 logger = get_logger(__name__)
@@ -30,8 +32,9 @@ def normalize_realtime_voice(voice: str | None) -> str:
     return selected if selected in settings.runtime_models.realtime_voices else _FALLBACK_VOICE
 
 
-def _generate_speech_sync(text: str, voice: str) -> bytes:
-    response = get_openai_client().audio.speech.create(
+def _generate_speech_sync(text: str, voice: str, api_key: SecretStr) -> bytes:
+    """One read-aloud call on the caller's key (a client per request, never shared)."""
+    response = sdk_client(api_key).audio.speech.create(
         model=settings.runtime_models.read_aloud,
         voice=voice,
         input=text,
@@ -48,7 +51,8 @@ def _generate_speech_sync(text: str, voice: str) -> bytes:
     raise RuntimeError("OpenAI speech response did not include audio bytes.")
 
 
-async def generate_read_aloud_audio(req: ReadAloudRequest) -> bytes:
+async def generate_read_aloud_audio(req: ReadAloudRequest, api_key: SecretStr) -> bytes:
+    """Spoken audio of ``req.text`` on the caller's OpenAI key; 401 ``provider_key_invalid`` when refused."""
     text = req.text
     voice = _normalize_voice(req.voice)
     if not text:
@@ -67,8 +71,10 @@ async def generate_read_aloud_audio(req: ReadAloudRequest) -> bytes:
             format=settings.runtime_models.read_aloud_format,
             text_length=len(text),
         )
-        audio = await asyncio.to_thread(_generate_speech_sync, text, voice)
+        audio = await asyncio.to_thread(_generate_speech_sync, text, voice, api_key)
     except Exception as exc:
+        if auth_failure_provider(exc) is not None:
+            raise key_invalid_error("openai") from exc
         provider_error_handler.raise_provider_error(
             logger,
             exc,

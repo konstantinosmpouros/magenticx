@@ -25,6 +25,7 @@ from typing import Dict, List, Optional, Set
 
 from core.settings import settings
 from harness.models import default_effort, supported_efforts
+from harness.models.slots import ModelSlot
 from harness.tools.approval_policy import category_from_hints
 from harness.tools.builtins import BUILTIN_TOOLS, resolve_availability
 from harness.tools.registry import NATIVE_TOOLS, native_hitl_defaults
@@ -200,3 +201,17 @@ async def agent_model_info(user_id: str, agent_slug: str) -> AgentModelResponse 
         efforts=list(supported_efforts(model)),
         defaultEffort=default_effort(model),
     )
+
+
+async def agent_model_slots(user_id: str, agent_slug: str) -> list[ModelSlot] | None:
+    """Every model slot of the agent's tree before any user override (plan 47 §5), or ``None`` when unknown.
+
+    Read from an instance built with no run (no tools, no keys): a slot's
+    default never depends on either. An agent that builds no model from a
+    slot (a LangGraph agent wiring its own chains) has none.
+    """
+    definition = await _resolve_for_user(agent_slug, user_id)
+    if definition is None:
+        return None
+    return definition.build(config=None).model_slots()
+

@@ -1,4 +1,5 @@
-"""Where a run's MCP access bundle comes from, and the rules for holding it (plan 46 §4.6).
+"""Where a run's MCP access bundle (plan 46 §4.6) and, for background work, its
+provider keys (plan 47 §3.7) come from, and the rules for holding them.
 
 * **Chat runs** (stream / resume legs): the bridge sends the bundle as
   ``mcp_access`` beside the run config. :func:`take_mcp_access` validates it
@@ -10,8 +11,14 @@
   :func:`fetch_background_mcp_access`. The bridge answers only for a task or
   run that is live and owned by that user.
 
-Either way the bundle lives in memory for the run only: never in the run
-config, Redis, a task row, a log line or a trace. A bundle that is invalid is
+* **Provider keys of background work**: a task outlives the request that
+  started it, so its runner asks the same endpoint for the owner's keys of
+  their active providers (:func:`fetch_background_provider_credentials`,
+  ``{"providers": {"<id>": "<key>"}}``). Chat runs get theirs in the
+  ``X-Provider-Credentials`` header instead (``harness.models.credentials``).
+
+Either way the bundle and the keys live in memory for the run only: never in
+the run config, Redis, a task row, a log line or a trace. A bundle that is invalid is
 refused without echoing its content (a Pydantic error would quote the input,
 credentials included). No bundle means no MCP servers: the bundle is the
 only source of them.
@@ -28,6 +35,7 @@ from core.logging import get_logger
 from core.security.internal_trust import internal_service_headers
 from core.security.tls import get_httpx_client_cert, get_httpx_verify
 from core.settings import settings
+from harness.models.credentials import InvalidProviderCredentials, ProviderCredentials
 from schema.mcp_access import CredentialsResponse, McpAccessBundle
 
 logger = get_logger(__name__)
@@ -70,6 +78,27 @@ def take_mcp_access(body_value: Any, config: Any) -> McpAccessBundle | None:
     return parse_mcp_access(body_value if body_value is not None else nested)
 
 
+def _run_body(user_id: str, task_id: str | None, workflow_run_id: str | None) -> dict[str, str]:
+    """The request body naming exactly one background run."""
+    body: dict[str, str] = {"user_id": user_id}
+    if task_id:
+        body["task_id"] = task_id
+    elif workflow_run_id:
+        body["workflow_run_id"] = workflow_run_id
+    else:
+        raise ValueError("a background credentials fetch needs a task_id or a workflow_run_id")
+    return body
+
+
+async def _ask_bridge(body: dict[str, str], user_id: str) -> httpx.Response:
+    """POST the bridge's internal credentials endpoint (mTLS + the internal-caller header, bounded)."""
+    timeout = httpx.Timeout(settings.bridge.request_timeout_seconds, connect=settings.bridge.connect_timeout_seconds)
+    async with httpx.AsyncClient(timeout=timeout, verify=get_httpx_verify(), cert=get_httpx_client_cert()) as client:
+        return await client.post(
+            settings.bridge.credentials_url, json=body, headers=internal_service_headers(user_id=user_id)
+        )
+
+
 async def fetch_background_mcp_access(
     *, user_id: str, task_id: str | None = None, workflow_run_id: str | None = None
 ) -> McpAccessBundle | None:
@@ -82,19 +111,9 @@ async def fetch_background_mcp_access(
     """
     if not settings.mcp.enabled:
         return None
-    body: dict[str, str] = {"user_id": user_id}
-    if task_id:
-        body["task_id"] = task_id
-    elif workflow_run_id:
-        body["workflow_run_id"] = workflow_run_id
-    else:
-        raise ValueError("fetch_background_mcp_access needs a task_id or a workflow_run_id")
-    timeout = httpx.Timeout(settings.bridge.request_timeout_seconds, connect=settings.bridge.connect_timeout_seconds)
+    body = _run_body(user_id, task_id, workflow_run_id)
     try:
-        async with httpx.AsyncClient(timeout=timeout, verify=get_httpx_verify(), cert=get_httpx_client_cert()) as client:
-            response = await client.post(
-                settings.bridge.credentials_url, json=body, headers=internal_service_headers(user_id=user_id)
-            )
+        response = await _ask_bridge(body, user_id)
         if response.status_code == httpx.codes.NOT_FOUND:
             logger.info("mcp_credentials_unavailable", "The bridge has no MCP access for this run",
                         reason="not_found", task_id=task_id, workflow_run_id=workflow_run_id)
@@ -110,10 +129,46 @@ async def fetch_background_mcp_access(
     return parsed.mcp_access
 
 
+async def fetch_background_provider_credentials(
+    *, user_id: str, task_id: str | None = None, workflow_run_id: str | None = None
+) -> ProviderCredentials:
+    """The owner's provider keys for a live background task or workflow run, from the bridge.
+
+    The bridge answers only for a live run of that user, and only with the
+    keys of their ``active`` providers the run's tree needs, plus the custom
+    servers among them (``endpoints``: base URL and model facts). Empty when it
+    refuses or cannot be reached: the run's models then fail with
+    ``provider_key_missing`` — never another key (logged as
+    ``provider_credentials_unavailable``, without content).
+    """
+    body = _run_body(user_id, task_id, workflow_run_id)
+    try:
+        response = await _ask_bridge(body, user_id)
+        if response.status_code == httpx.codes.NOT_FOUND:
+            logger.info("provider_credentials_unavailable", "The bridge has no provider keys for this run",
+                        reason="not_found", task_id=task_id, workflow_run_id=workflow_run_id)
+            return ProviderCredentials()
+        response.raise_for_status()
+        payload = response.json()
+        providers = payload.get("providers") if isinstance(payload, dict) else None
+        # The owner's custom servers the run needs (plan 47 §3.12), same shape as X-Provider-Endpoints.
+        endpoints = payload.get("endpoints") if isinstance(payload, dict) else None
+        # Per-provider options (Anthropic's workspace id), same shape as X-Provider-Options.
+        options = payload.get("options") if isinstance(payload, dict) else None
+        return ProviderCredentials.from_mapping(providers or {}, endpoints, options)
+    except (httpx.HTTPError, ValueError) as exc:
+        # InvalidProviderCredentials is a ValueError whose message never quotes a key.
+        logger.warning("provider_credentials_unavailable", "Could not fetch the run's provider keys",
+                       reason="invalid" if isinstance(exc, InvalidProviderCredentials) else "fetch_failed",
+                       exception_type=type(exc).__name__, task_id=task_id, workflow_run_id=workflow_run_id)
+        return ProviderCredentials()
+
+
 __all__ = [
     "MCP_ACCESS_FIELD",
     "McpAccessInvalid",
     "fetch_background_mcp_access",
+    "fetch_background_provider_credentials",
     "parse_mcp_access",
     "take_mcp_access",
 ]

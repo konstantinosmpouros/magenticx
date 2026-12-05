@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 from fastapi import HTTPException
 from fastapi.exceptions import RequestValidationError
+from pydantic import SecretStr, ValidationError
 from starlette.requests import Request
 
 
@@ -407,45 +408,10 @@ def test_parse_csv(agents_service):
 def test_normalize_helpers(agents_service):
     settings_module = agents_service.settings_module
     assert settings_module._normalize_slug("  Foo-Bar  ") == "foo-bar"
-    assert settings_module._normalize_table_name("Financial Sample!") == "financial_sample"
-    assert settings_module._normalize_table_name("  multi   space  ") == "multi_space"
-
-
-def test_api_keys_settings_branches(agents_service):
-    settings_module = agents_service.settings_module
-    from pydantic import SecretStr
-
-    # SecretStr with value passes through.
-    populated = settings_module.ApiKeysSettings(openai=SecretStr("sk-direct"))
-    assert populated.openai.get_secret_value() == "sk-direct"
-
-    # Empty SecretStr → None.
-    empty = settings_module.ApiKeysSettings(openai=SecretStr(""))
-    assert empty.openai is None
-
-    # Plain string is stripped (both validators).
-    stripped = settings_module.ApiKeysSettings(
-        openai="  sk-openai  ", anthropic="  sk-anthropic  "
-    )
-    assert stripped.openai.get_secret_value() == "sk-openai"
-    assert stripped.anthropic.get_secret_value() == "sk-anthropic"
-
-    # Empty SecretStr on the anthropic validator → None (mirror of openai).
-    empty_anthropic = settings_module.ApiKeysSettings(anthropic=SecretStr(""))
-    assert empty_anthropic.anthropic is None
-
-
-def test_api_keys_settings_falls_back_to_resolver(agents_service, monkeypatch):
-    settings_module = agents_service.settings_module
-    monkeypatch.delenv("ANTHROPIC_API_KEY_FILE", raising=False)
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "from-env")
-    instance = settings_module.ApiKeysSettings(anthropic=None)
-    assert instance.anthropic.get_secret_value() == "from-env"
 
 
 def test_proxy_settings_secret_branches(agents_service, monkeypatch):
     settings_module = agents_service.settings_module
-    from pydantic import SecretStr
 
     direct = settings_module.ProxySettings(internal_service_secret=SecretStr("abc"))
     assert direct.internal_service_secret.get_secret_value() == "abc"
@@ -460,7 +426,6 @@ def test_proxy_settings_secret_branches(agents_service, monkeypatch):
 
 def test_proxy_settings_secret_missing_returns_empty(agents_service, monkeypatch):
     settings_module = agents_service.settings_module
-    from pydantic import SecretStr
 
     monkeypatch.delenv("INTERNAL_SERVICE_SECRET", raising=False)
     monkeypatch.delenv("INTERNAL_SERVICE_SECRET_FILE", raising=False)
@@ -470,7 +435,6 @@ def test_proxy_settings_secret_missing_returns_empty(agents_service, monkeypatch
 
 def test_logging_settings_normalization(agents_service):
     settings_module = agents_service.settings_module
-    from pydantic import SecretStr
 
     instance = settings_module.LoggingSettings(LOG_LEVEL="debug", LOG_FORMAT="  JSON  ")
     assert instance.level == "DEBUG"
@@ -486,7 +450,6 @@ def test_logging_settings_normalization(agents_service):
 
 def test_logging_settings_redaction_fallback_default(agents_service, monkeypatch):
     settings_module = agents_service.settings_module
-    from pydantic import SecretStr
 
     monkeypatch.delenv("LOG_REDACTION_SECRET", raising=False)
     monkeypatch.delenv("LOG_REDACTION_SECRET_FILE", raising=False)
@@ -514,28 +477,8 @@ def test_agent_registry_slug_parsing(agents_service):
     assert from_csv.disabled_agent_slugs == ("alpha", "beta", "gamma")
 
 
-def test_retail_workflow_derives_table_name(agents_service):
-    settings_module = agents_service.settings_module
-    derived = settings_module.RetailWorkflowSettings(RETAIL_TABLE_NAME="Financial Sample")
-    assert derived.table_name == "financial_sample"
-
-    explicit = settings_module.RetailWorkflowSettings(
-        RETAIL_TABLE_NAME="Financial Sample", table_name="custom_name"
-    )
-    assert explicit.table_name == "custom_name"
-
-
-def test_rag_settings_url_builders(agents_service):
-    settings_module = agents_service.settings_module
-    rag = settings_module.RagSettings(RAG_BASE_URL="https://rag.test/")
-    assert rag.retrieve_url("col") == "https://rag.test/retrieve/col"
-    assert rag.excel_schema_url("tbl") == "https://rag.test/excel/tbl/schema"
-    assert rag.excel_query_url("tbl") == "https://rag.test/excel/tbl/query/sql"
-
-
 def test_settings_requires_proxy_secret(agents_service, monkeypatch):
     settings_module = agents_service.settings_module
-    from pydantic import ValidationError
 
     monkeypatch.delenv("INTERNAL_SERVICE_SECRET", raising=False)
     monkeypatch.delenv("INTERNAL_SERVICE_SECRET_FILE", raising=False)

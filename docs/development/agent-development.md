@@ -118,6 +118,8 @@ After `attach_tools()`, `self.tools` is the list of LangChain tool objects to pa
 
 A LangGraph agent expresses its logic as a directed graph: nodes do work, edges control flow, and a compiled graph drives execution. Use this pattern when the workflow has a known, bounded structure.
 
+No LangGraph agent ships today: the three platform ones (HR policies, Orthodox, Retail) were deleted by plan 47. The abstraction stays — `harness/abstractions/langgraph_agent.py`, the empty `langgraph_agents/` discovery package and `utils/agents.py` — and a test pins that a subclass is discovered and builds its model through `build_chat_model`. A new one goes in `langgraph_agents/<agent_name>/` as below.
+
 ### Step-by-Step
 
 #### 1. Create the module
@@ -167,7 +169,8 @@ class MyAgent(LangGraphAgent):
         self.state = MyAgentState
 
     def register_agents(self) -> None:
-        self.agents = build_my_agents(tools=self.tools)
+        # Models on the run's own provider keys (plan 47): pass the builder, never a key.
+        self.agents = build_my_agents(tools=self.tools, chat_model=self.chat_model)
 
     def register_nodes(self) -> None:
         self.nodes = build_my_nodes(
@@ -190,6 +193,8 @@ class MyAgent(LangGraphAgent):
         graph.add_edge("generate", END)
         return graph
 ```
+
+In `agents.py`, build each chain's model with the `chat_model` you were given — `chat_model("openai:gpt-4o-mini").with_structured_output(Intent)` — never `init_chat_model("openai:…")`, which reads a shared key from the environment. To let the user choose a chain's model, override `model_slots()` to list it (`ModelSlot("router", "Router", "openai:gpt-4o-mini")`) and build it from `self.slot_spec("router", default)`.
 
 #### 4. Build nodes that emit AG-UI events
 
@@ -270,10 +275,9 @@ magenticx/agents/deep_agents/my_deep_agent/
 
 ```python
 # __init__.py
-from deepagents import create_deep_agent
-from deepagents.backends import FilesystemBackend
 from harness.abstractions import DeepAgent
-from core.settings import settings
+
+MODEL = "openai:gpt-6-luna"   # a default the user can change per slot (plan 47 §3.5)
 
 class MyDeepAgent(DeepAgent):
     name        = "my-deep-agent"
@@ -283,21 +287,28 @@ class MyDeepAgent(DeepAgent):
     description = "Autonomous agent for complex multi-step tasks"
     icon        = "BrainCircuit"
 
+    @classmethod
+    def main_model_spec(cls) -> str:
+        return MODEL                   # the composer's efforts and the agent's model slots read it
+
     def register_agent(self):
-        return create_deep_agent(
-            model="openai:gpt-4o",
-            name=self.name,
-            tools=self.tools,
-            memory=self.agent_md_paths,    # from load_agent_md()
-            skills=self.skills_paths,      # from load_skills()
-            subagents=self.sub_agents,     # from register_subagents()
-            checkpointer=self.checkpointer,
-            backend=FilesystemBackend(root_dir=self._impl_dir, virtual_mode=True),
-            context_schema=self.context,
+        return self.build_deep_agent(
+            model=MODEL,               # a spec string: build_deep_agent builds it on the user's key
+            system_prompt=self.instructions,
+            subagents=self.sub_agents, # from register_subagents()
         )
 ```
 
-`register_agent()` is the only required override. All other hooks are optional with sensible defaults.
+`register_agent()` is the only required override. All other hooks are optional with sensible defaults. Always go through `build_deep_agent`: it injects the workspace backend, memory, skills, the platform middleware, the approval gates — and the model.
+
+##### Models: always on the user's own key (plan 47)
+
+There is no platform model key. Every model a run uses is built by `harness/models/factory.py::build_chat_model(spec, credentials)` on the keys the bridge sent for that run (`X-Provider-Credentials`, captured as `self.credentials` when the agent is constructed):
+
+- **Name models by spec** (`openai:…`, `anthropic:…`, `google:…`, `xai:…`, `endpoint:<id>:…`) and let `build_deep_agent` build them — the main model, every sub-agent's `model`, the summarizer. Anywhere else, call `self.chat_model(spec)`. **Never** pass a spec to `init_chat_model` or `create_deep_agent` yourself: a string resolved by LangChain reads a provider key from the environment (a shared key that no container has) and skips the catalogue.
+- **What a model can do comes from the model catalogue** (`harness/models/catalog.py`): its window (set as the instance's `profile`, read by compaction and usage), whether it reasons (OpenAI reasoning summaries), its effort levels. Nobody lists models by hand; `MODEL_OVERRIDES` corrects a fact or hides a model.
+- **The user may change any slot**: `main` and each sub-agent path (`researcher`, `researcher/checker`) arrive as `model_overrides` in the run context and are applied by `build_deep_agent`; a sub-agent that declares no `model` follows the one above it. `GET /agents/{user_id}/{slug}/model-slots` lists the slots with their defaults.
+- **No key, no run**: a provider the run has no key for raises `ProviderKeyMissing` (`/stream` answers `428` before starting); a key the provider refuses ends the stream with `RUN_ERROR` `code: provider_key_invalid` + `provider`. Nothing ever falls back to another provider.
 
 #### 3. Write AGENT.md
 
@@ -574,9 +585,12 @@ harness/prompt_engineering/
     ├── efficiency_prompt.py     write, measure once, fix with edit_file; a target is a target
     ├── progress_prompt.py       short updates between tool calls (main agent or task panel)
     ├── steering_prompt.py       a message the user sends while the agent works
-    ├── memory_prompt.py         /memories/, remember, forget, past-conv search
-    └── temporal_prompt.py       today's date and time
+    └── memory_prompt.py         /memories/, remember, forget, past-conv search
 ```
+
+The clock is **not** a section: it is a `<context>` line on each run's new
+user message, rendered by `harness/prompt_engineering/local_time.py` (see
+below).
 
 Order is fixed in the composer, not at call sites:
 
@@ -595,17 +609,33 @@ Order is fixed in the composer, not at call sites:
    mid-task (`reads_interjections`: the steering middleware is on)
 10. long-term memory
 11. personalization
-12. the current date and time
 
-**Stable first, per-user later, volatile last.** Sections 1–10 depend only on
+**Stable first, per-user last, nothing volatile.** Sections 1–10 depend only on
 the agent and the run's flags, so that prefix is the same for every user of
 an agent and a provider can cache it across users. Personalization is the
-only per-user text we add, so it follows them; the clock changes every minute,
-so it is last — which is also why the stamp has no seconds. deepagents'
+only per-user text we add, so it follows them. deepagents'
 middleware appends its own text after ours at request time (the `write_todos`
 guidance, the skills list, the memory index). The build no longer appends
 deepagents' legacy base prompt: the working method owns what it said, and it
 contradicted the narration section ("don't say 'I'll now do X'").
+
+**The time rides the message, not the prompt.** A provider caches the
+request's prefix: tools, system prompt, then the conversation. A clock in the
+system prompt changed that prefix every minute and threw away the cache for
+the whole history behind it (measured in `chat_db.message_usage`: same minute
+99–100% `cached_input_tokens`, a new minute 55%). So `DeepAgent.astream` puts
+a `<context>` line in front of the run's **new user message**
+(`local_time.stamp_run_input`) — e.g.
+`<context>Sent Saturday, 5 December 2026, 18:42 (Europe/Athens, UTC+02:00) — 16:42 UTC · locale el-GR · user likely in or near Athens</context>`,
+then a blank line, then what the user typed (a multimodal message gets it as
+its first text part; UTC only when the run knows no zone). The checkpoint
+stores the message with the line, so later turns replay it byte for byte. The
+how-to-work section explains the convention in stable words. Only the input's
+last message is stamped, and only a plain user message: a HITL resume, a task
+notification wake-up, a steering interjection or a compaction summary gets no
+line. Anything that reads a user's words back out of the checkpoint for
+something other than the model's context removes it with
+`strip_context_prefix` / `without_context_block` (the summarizer does).
 
 A background task's prompt (`compose_task_prompt`) is its own instructions
 (plus `DELEGATING_SUBAGENT_PROMPT` when it has sub-agents of its own), then

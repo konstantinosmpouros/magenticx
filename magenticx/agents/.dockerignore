@@ -2,8 +2,7 @@
 # material, caches) from being baked into the image by `COPY . .`.
 #
 # Note: do NOT ignore *.md (deep-agent AGENT.md / skill docs are auto-discovered
-# at runtime), skills_registry/, or load-secrets-and-exec.sh — all are required
-# in the image.
+# at runtime) or skills_registry/ — both are required in the image.
 
 # Version control
 .git/

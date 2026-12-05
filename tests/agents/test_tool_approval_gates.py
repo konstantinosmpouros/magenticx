@@ -176,6 +176,8 @@ def built(
         agent.personalization = personalization_module.parse_personalization({})
         # Likewise: the build adds a slash command's restrictions (none here).
         agent.command_spec = None
+        # No per-slot model choices; the model below is an instance, so no key is needed.
+        agent.model_overrides = {}
         monkeypatch.setattr(type(agent), "_build_composite_backend", lambda self: object())
         monkeypatch.setattr(type(agent), "default_middleware", lambda self, m, b: [])
         monkeypatch.setattr(type(agent), "_builtin_tools", lambda self: [])
@@ -188,7 +190,7 @@ def built(
         )
         monkeypatch.setattr(type(agent), "reference_dir", property(lambda self: None))
         monkeypatch.setattr(type(agent), "default_skills_dir", property(lambda self: None))
-        agent.build_deep_agent(model="stub-model", interrupt_on=interrupt_on)
+        agent.build_deep_agent(model=object(), interrupt_on=interrupt_on)
         return _stops(captured["interrupt_on"])
 
     return _build

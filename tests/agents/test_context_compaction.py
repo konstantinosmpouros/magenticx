@@ -29,7 +29,7 @@ import json
 
 import pytest
 from deepagents import create_deep_agent
-from deepagents._models import get_model_provider, resolve_model
+from deepagents._models import get_model_provider
 from deepagents.backends import FilesystemBackend
 from langchain.agents import create_agent
 from langchain.agents.middleware import AgentMiddleware
@@ -37,9 +37,9 @@ from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, ToolMessage
 from langgraph.checkpoint.memory import InMemorySaver
 
-from core.settings import settings
-from harness.abstractions import DeepAgent
 from harness.agui.normalizer import AGUIStreamNormalizer
+from harness.models import ProviderCredentials, build_chat_model
+from harness.models.catalog import model_facts
 from harness.checkpointer import CompactionConflict, CompactionFailed, compact_thread, undo_compaction
 from harness.checkpointer.fork import seed_thread_from_checkpoint
 from harness.middlewares.usage_metrics import context_window
@@ -344,9 +344,8 @@ def test_automatic_compaction_cuts_where_manual_does_and_reads_everything_it_fol
     assert summarizer._lc_helper.trim_tokens_to_summarize is None
 
 
-def test_a_model_newer_than_langchain_gets_its_declared_window():
+def test_a_model_newer_than_langchain_gets_its_catalogue_window():
     # gpt-6-luna has no profile in the pinned langchain-openai: without the
-    # declared window, compaction and the context ring would have none.
-    DeepAgent.register_model_windows()
-    model = resolve_model("openai:gpt-6-luna")
-    assert context_window(model) == settings.registry.allowed_agent_models["openai:gpt-6-luna"].context_window
+    # catalogue's window, compaction and the context ring would have none.
+    model = build_chat_model("openai:gpt-6-luna", ProviderCredentials({"openai": "k"}))
+    assert context_window(model) == model_facts("openai:gpt-6-luna").context_window == 922_000

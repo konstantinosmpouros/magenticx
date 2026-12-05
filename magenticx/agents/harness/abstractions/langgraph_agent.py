@@ -22,7 +22,11 @@ class LangGraphAgent(BaseAgent, ABC):
     checkpointing for HITL runs, and a simple lifecycle for assembling graphs.
 
     Subclasses override the registration hooks to initialise chains (agents),
-    node callables, and edges before the graph is compiled. ``astream()`` builds
+    node callables, and edges before the graph is compiled. A chain's model is
+    built with ``self.chat_model(spec)`` — on the run's own provider keys
+    (plan 47), never a bare ``init_chat_model`` string, which would read a key
+    from the environment. To let the user choose a chain's model, override
+    ``model_slots()`` and build it from ``self.slot_spec(slot, default)``. ``astream()`` builds
     on demand, forwards LangGraph chunks into AGUI's streaming format, and
     surfaces interrupts as HITL payloads when present.
     """
@@ -65,7 +69,10 @@ class LangGraphAgent(BaseAgent, ABC):
     # ---------------------------------------------------------------------
     @abstractmethod
     def register_agents(self) -> None:
-        """Instantiate LLM chains/helpers and store them on ``self.agents``."""
+        """Instantiate LLM chains/helpers and store them on ``self.agents``.
+
+        Build every model with ``self.chat_model(spec)`` so it runs on this
+        run's keys."""
         return
 
 

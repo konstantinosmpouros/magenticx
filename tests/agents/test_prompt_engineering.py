@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import dataclasses
 import importlib
-from datetime import datetime, timezone
 
 import pytest
 
@@ -39,7 +38,6 @@ def full(pe):
         has_source_tools=True,
         narrate_progress=True,
         working_method=True,
-        now=datetime(2026, 9, 15, 17, 23, tzinfo=timezone.utc),
         personalization="## How To Talk To This User\n\nBe brief.",
     )
 
@@ -234,10 +232,9 @@ def test_the_platform_skill_is_named_only_when_mounted(pe):
 # ---------------------------------------------------------------------------
 # Order
 # ---------------------------------------------------------------------------
-def test_the_sections_are_ordered_stable_first_volatile_last(pe, full):
-    # The clock changes every minute; everything above it is fixed for the run.
-    # Putting it earlier would invalidate the provider's prompt-prefix cache on
-    # every single request.
+def test_the_sections_are_ordered_stable_first_per_user_last(pe, full):
+    # Personalization is the only per-user text; nothing after it, and no
+    # section with a clock (the time rides the new user message instead).
     assert pe.describe_sections(full) == [
         "method",
         "filesystem",
@@ -248,12 +245,11 @@ def test_the_sections_are_ordered_stable_first_volatile_last(pe, full):
         "progress",
         "memory",
         "personalization",
-        "temporal",
     ]
 
     out = pe.compose_system_prompt("x", full)
-    assert out.index("## Your Workspace") < out.index("## Right Now")
-    assert out.index("## Your Long-Term Memory") < out.index("## How To Talk To This User") < out.index("## Right Now")
+    assert out.index("## Your Workspace") < out.index("## Your Long-Term Memory") < out.index("## How To Talk To This User")
+    assert "## Right Now" not in out
 
 
 def test_the_stable_prefix_is_the_same_for_every_user(pe, full):
@@ -275,8 +271,8 @@ def test_the_agent_the_user_talks_to_narrates_between_tool_calls(pe, full):
     out = pe.compose_system_prompt("x", full)
     assert "## Keep the User in the Loop While You Work" in out
     assert "Before you delegate" in out
-    # Stable: it sits in the cached prefix, above the clock.
-    assert out.index("## Keep the User in the Loop While You Work") < out.index("## Right Now")
+    # Stable: it sits in the cached prefix, above the per-user text.
+    assert out.index("## Keep the User in the Loop While You Work") < out.index("## How To Talk To This User")
 
 
 def test_a_run_without_narration_gets_no_progress_section(pe):
@@ -370,30 +366,16 @@ def test_an_inactive_section_is_absent_from_the_description(pe):
 
 
 # ---------------------------------------------------------------------------
-# The clock
+# No clock in the system prompt
 # ---------------------------------------------------------------------------
-def test_the_current_date_is_stated(pe, full):
+def test_the_system_prompt_has_no_clock(pe, full):
+    # The time rides each run's new user message (``local_time``): a stamp
+    # here would change the cached prefix, and the history behind it, every
+    # minute. Only the stable sentence on how to read the line is stated.
     out = pe.compose_system_prompt("x", full)
-    assert "15 September 2026, 17:23 UTC" in out
-
-
-def test_a_naive_datetime_is_read_as_utc(pe):
-    out = pe.compose_system_prompt("x", pe.PromptContext(now=datetime(2026, 9, 15, 17, 23)))
-    assert "17:23 UTC" in out
-
-
-def test_a_run_without_a_clock_says_nothing_about_time(pe):
-    assert "## Right Now" not in pe.compose_system_prompt("x", pe.PromptContext())
-
-
-def test_the_stamp_has_no_seconds(pe):
-    # Seconds would change the prompt on every call for no gain, defeating the
-    # prefix cache the ordering above exists to protect.
-    out = pe.compose_system_prompt(
-        "x", pe.PromptContext(now=datetime(2026, 9, 15, 17, 23, 45, tzinfo=timezone.utc))
-    )
-    assert "17:23 UTC" in out
-    assert "17:23:45" not in out
+    assert "## Right Now" not in out
+    assert "starts with a `<context>` line" in out
+    assert not any(month in out for month in ("September 2026", "UTC+", " UTC."))
 
 
 # ---------------------------------------------------------------------------

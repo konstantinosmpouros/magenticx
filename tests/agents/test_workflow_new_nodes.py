@@ -117,14 +117,14 @@ def test_every_entry_says_whether_it_is_available(wf):
             assert entry["unavailableReason"] is None
 
 
-def test_llm_entry_injects_the_model_allowlist(wf):
-    model_info = importlib.import_module("core.settings").ModelInfo
-    wf.settings.registry.allowed_agent_models = {"openai:gpt-4o-mini": model_info(), "openai:gpt-5": model_info()}
+def test_llm_entry_injects_the_catalogue_s_offered_models(wf):
     entry = {e["kind"]: e for e in wf.catalog.node_catalog()}["llm"]
     assert (entry["label"], entry["group"], entry["available"]) == ("LLM", "ai", True)
     model = entry["configSchema"]["properties"]["model"]
-    assert model["enum"] == ["openai:gpt-4o-mini", "openai:gpt-5"]
-    assert model["default"] in model["enum"]
+    assert "openai:gpt-4o-mini" in model["enum"] and "openai:gpt-5" in model["enum"]
+    # Not a chat model the catalogue offers (no tool calling).
+    assert "openai:text-embedding-3-small" not in model["enum"]
+    assert model["default"] == wf.settings.registry.default_agent_model
     props = entry["configSchema"]["properties"]
     assert props["json_schema"]["x-widget"] == "json"
     assert props["system"]["maxLength"] > 512 and props["prompt"]["maxLength"] > 512
@@ -157,7 +157,7 @@ def test_set_and_wait_entries(wf):
 def test_llm_model_must_be_allowed(wf):
     raw = _spec({"kind": "llm", "config": {"model": "openai:gpt-1", "prompt": "hi"}})
     assert _issues(wf, raw) == [
-        {"nodeId": "step", "path": "nodes[1].config.model", "message": "Model 'openai:gpt-1' is not one of the allowed models."}
+        {"nodeId": "step", "path": "nodes[1].config.model", "message": "Model 'openai:gpt-1' is not a model agents can use here."}
     ]
     # Left out, it takes the builder's default — an allowed one.
     spec, issues = wf.validator.validate_spec(_spec({"kind": "llm", "config": {"prompt": "hi"}}))
@@ -310,7 +310,7 @@ async def test_llm_json_returns_the_structured_object(wf, monkeypatch):
     raw = _spec({"kind": "llm", "config": {"prompt": "count", "output": "json", "json_schema": schema}})
     events = await _run(wf, raw)
     output = _output(events)["output"]
-    assert output["data"] == {"n": 3} and output["model"] in wf.settings.registry.allowed_agent_models
+    assert output["data"] == {"n": 3} and output["model"] == wf.settings.registry.default_agent_model
     assert model.seen["method"] == "json_schema"
     assert model.seen["schema"] == {**schema, "title": "workflow_output"}
     assert len(model.seen["messages"]) == 1  # no system message when it is blank

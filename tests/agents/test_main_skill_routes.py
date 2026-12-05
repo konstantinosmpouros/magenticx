@@ -402,15 +402,12 @@ async def test_realtime_session_normalizes_unknown_voice(client, agents_service,
     assert response.json()["voice"] == "alloy"
 
 
-async def test_realtime_session_unconfigured_503(client, agents_service, internal_headers, monkeypatch):
-    monkeypatch.setattr(agents_service.settings_module.settings.api_keys, "openai", None)
-
-    response = await client.post(
-        "/realtime/session",
-        headers=internal_headers,
-        json={"sdp": "v=0\r\noffer"},
-    )
-    assert response.status_code == 503
+async def test_realtime_session_without_an_openai_key_is_428(client, internal_headers):
+    """Realtime voice is OpenAI-only (plan 47 §3.6): keys for other providers are not enough."""
+    headers = {**internal_headers, "X-Provider-Credentials": '{"anthropic": "sk-ant"}'}
+    response = await client.post("/realtime/session", headers=headers, json={"sdp": "v=0\r\noffer"})
+    assert response.status_code == 428
+    assert response.json()["detail"] == {"code": "provider_key_missing", "providers": ["openai"]}
 
 
 async def test_realtime_session_upstream_http_error_502(client, agents_service, internal_headers, monkeypatch):

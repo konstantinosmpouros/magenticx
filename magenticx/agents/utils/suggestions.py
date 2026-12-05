@@ -1,11 +1,16 @@
+"""Starter suggestions for a new chat, written by the selected agent's own main model (plan 47 §3.6)."""
+import asyncio
+
 from fastapi import HTTPException, status
-from langchain.chat_models import init_chat_model
 from langchain_core.prompts import ChatPromptTemplate
-from langchain_core.runnables import RunnableLambda
 
 from core.settings import settings
 from core.error_handling import provider_error_handler
 from core.logging import get_logger
+from harness.models.credentials import ProviderCredentials
+from harness.models.errors import ProviderKeyMissing, UnknownProvider, auth_failure_provider, key_invalid_error
+from harness.models.side_calls import SideCallModel, build_side_call_model
+from harness.models.spec import InvalidModelSpec
 from harness.observability import trace_run_config
 from schema import ConversationSuggestions, SuggestionsRequest
 from utils import make_merge_with_template
@@ -23,12 +28,29 @@ SUGGESTIONS_PROMPT_TEMPLATE = ChatPromptTemplate.from_messages([
 ])
 
 
-_suggestions_prompt_merge = RunnableLambda(make_merge_with_template(SUGGESTIONS_PROMPT_TEMPLATE))
-_suggestions_chain = _suggestions_prompt_merge | init_chat_model(
-    settings.runtime_models.suggestions,
-    temperature=settings.generation.suggestion_temperature,
-    max_tokens=settings.generation.suggestion_max_tokens,
-).with_structured_output(ConversationSuggestions)
+_suggestions_prompt_merge = make_merge_with_template(SUGGESTIONS_PROMPT_TEMPLATE)
+
+
+def _side_call_model(model: str, credentials: ProviderCredentials) -> SideCallModel | None:
+    """This request's model for the suggestions call — the conversation's own main model — or ``None`` to skip.
+
+    Built per request (plan 47 §3.7): a module-level chain would serve every
+    user on one key. ``None`` when the call carries no key for the model's
+    provider (the bridge sends only that one, and only when it is active);
+    a spec that is malformed or names no known provider is the caller's
+    mistake → 422.
+    """
+    try:
+        return build_side_call_model(
+            model,
+            credentials,
+            temperature=settings.generation.suggestion_temperature,
+            max_tokens=settings.generation.suggestion_max_tokens,
+        )
+    except ProviderKeyMissing:
+        return None
+    except (InvalidModelSpec, UnknownProvider) as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Unknown model.") from exc
 
 
 def _normalize_suggestions(raw_suggestions: list[str]) -> list[str]:
@@ -52,13 +74,37 @@ def _normalize_suggestions(raw_suggestions: list[str]) -> list[str]:
     return cleaned
 
 
-async def generate_suggestions(req: SuggestionsRequest) -> ConversationSuggestions:
-    """Generate personalized starter suggestions for a new conversation."""
-    logger.info("suggestion_generation_started", "Suggestion generation started", prompt_messages=len(req.user_input))
+async def generate_suggestions(req: SuggestionsRequest, credentials: ProviderCredentials) -> ConversationSuggestions | None:
+    """Generate personalized starter suggestions for a new conversation.
+
+    Runs on ``req.model``, the conversation agent's own main model (plan 47
+    §3.6), at the lowest effort it lists, with a small output cap and
+    ``SIDE_CALL_TIMEOUT_SECONDS`` for the whole call. ``None`` when the call
+    carries no key for that model's provider: skipped (the route answers
+    204), never failed.
+    """
+    side = _side_call_model(req.model, credentials)
+    if side is None:
+        logger.info("suggestions_generation_skipped", "No key for the main model's provider; skipped", model=req.model)
+        return None
+    logger.info("suggestion_generation_started", "Suggestion generation started", prompt_messages=len(req.user_input),
+                model=side.spec, effort=side.effort)
+    structured = side.model.with_structured_output(ConversationSuggestions)
     try:
-        # Traced to Langfuse when it is on (no session: it precedes the conversation).
-        result = await _suggestions_chain.ainvoke(req.user_input, config=trace_run_config({}, kind="suggestions", name="suggestions"))
+        messages = _suggestions_prompt_merge(req.user_input)
+        async with asyncio.timeout(settings.generation.side_call_timeout_seconds):
+            # The effort travels with the call (the sequence hands these to its
+            # model step), the way a run's EffortMiddleware sends it. Traced to
+            # Langfuse when it is on (no session: it precedes the conversation).
+            result = await structured.ainvoke(
+                messages,
+                config=trace_run_config({}, kind="suggestions", name="suggestions"),
+                **side.call_settings,
+            )
     except Exception as exc:
+        provider = auth_failure_provider(exc)
+        if provider is not None:
+            raise key_invalid_error(provider) from exc
         provider_error_handler.raise_provider_error(
             logger,
             exc,
@@ -67,9 +113,20 @@ async def generate_suggestions(req: SuggestionsRequest) -> ConversationSuggestio
             public_detail="Suggestion generation is temporarily unavailable. Please try again.",
             provider="model",
             operation="generate_suggestions",
-            model=settings.runtime_models.suggestions,
+            model=side.spec,
         )
 
+    if result is None:
+        # No parsable answer (a refusal, or the output cap reached mid-answer).
+        provider_error_handler.raise_invalid_response(
+            logger,
+            event="suggestion_generation_invalid_payload",
+            message="The model returned no structured suggestions",
+            public_detail="Suggestion generation returned an invalid response. Please try again.",
+            provider="model",
+            operation="generate_suggestions",
+            model=side.spec,
+        )
     suggestions = _normalize_suggestions(result.suggestions)
     if len(suggestions) < settings.generation.suggestion_count:
         logger.warning(

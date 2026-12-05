@@ -31,6 +31,7 @@ import deep_agents
 from harness.abstractions import AgentSpec, DeepAgent, LangGraphAgent, YamlDeepAgent
 from harness.agent_registry.store import AgentDefinitionStore
 from harness.memory import get_memory_pool
+from harness.models.spec import provider_of
 from harness.tools.registry import is_known_native_tool
 from utils.declarative import manifest_from_spec
 from core.settings import settings
@@ -46,10 +47,12 @@ def _normalize_slug(slug: str) -> str:
 
 
 def _is_known_model(model_id: str) -> bool:
-    """Provisional model allowlist. A real ``MODEL_REGISTRY`` (with context
-    windows + pricing) lands later; for now accept any ``provider:model`` id so
-    specs validate structurally without blocking on an unbuilt registry."""
-    return isinstance(model_id, str) and ":" in model_id
+    """A loaded definition's model is a ``provider:model`` spec of a provider kind we can build.
+
+    Structural on purpose: whether the catalogue offers it was checked when it
+    was saved, and a model the admin hides later must not make a saved agent
+    vanish — its runs are refused by the bridge's provider checks instead."""
+    return isinstance(model_id, str) and provider_of(model_id) is not None
 
 
 def _discover_python_agents() -> Dict[str, AgentDefinition]:

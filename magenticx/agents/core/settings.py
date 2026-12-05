@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import secrets
 from pathlib import Path
 from typing import Annotated, Literal
@@ -72,10 +71,6 @@ def _normalize_slug(slug: str) -> str:
     return slug.strip().lower()
 
 
-def _normalize_table_name(value: str) -> str:
-    return re.sub(r"\W+", "_", value).strip("_").lower()
-
-
 # ---------------------------------------------------------------------------
 # Sub-settings groups
 # ---------------------------------------------------------------------------
@@ -85,48 +80,6 @@ class AppSettings(BaseSettings):
     service_name: str = Field("agents", validation_alias="LOG_SERVICE_NAME")
     env: str = Field("development", validation_alias=AliasChoices("APP_ENV", "ENV"))
     version: str = Field("unknown", validation_alias=AliasChoices("APP_VERSION", "IMAGE_TAG"))
-
-
-class ApiKeysSettings(BaseSettings):
-    model_config = _BASE_MODEL_CONFIG
-
-    openai: SecretStr | None = Field(default=None)
-    anthropic: SecretStr | None = Field(default=None)
-
-    @field_validator("openai", mode="before")
-    @classmethod
-    def _load_openai(cls, value: object) -> object:
-        if isinstance(value, SecretStr):
-            return value if value.get_secret_value() else None
-        if isinstance(value, str) and value.strip():
-            return value.strip()
-        return _resolve_file_backed_secret("OPENAI_API_KEY")
-
-    @field_validator("anthropic", mode="before")
-    @classmethod
-    def _load_anthropic(cls, value: object) -> object:
-        if isinstance(value, SecretStr):
-            return value if value.get_secret_value() else None
-        if isinstance(value, str) and value.strip():
-            return value.strip()
-        return _resolve_file_backed_secret("ANTHROPIC_API_KEY")
-
-
-class RagSettings(BaseSettings):
-    model_config = _BASE_MODEL_CONFIG
-
-    base_url: str = Field("https://rag_service:8001", validation_alias="RAG_BASE_URL")
-    request_timeout_seconds: int = Field(30, validation_alias="RAG_REQUEST_TIMEOUT_SECONDS")
-    connect_timeout_seconds: int = Field(15, validation_alias="RAG_CONNECT_TIMEOUT_SECONDS")
-
-    def retrieve_url(self, collection_name: str) -> str:
-        return f"{self.base_url.rstrip('/')}/retrieve/{collection_name}"
-
-    def excel_schema_url(self, table_name: str) -> str:
-        return f"{self.base_url.rstrip('/')}/excel/{table_name}/schema"
-
-    def excel_query_url(self, table_name: str) -> str:
-        return f"{self.base_url.rstrip('/')}/excel/{table_name}/query/sql"
 
 
 class McpSettings(BaseSettings):
@@ -307,40 +260,157 @@ class LoggingSettings(BaseSettings):
         return resolved or _DEFAULT_REDACTION_SECRET
 
 
-#: How hard a reasoning model thinks before it answers, weakest first. A model
-#: lists the levels it accepts in ``ModelInfo.efforts``; the user picks one per
-#: message and ``harness.models.effort`` sends it with every model call.
-EffortLevel = Literal["minimal", "low", "medium", "high", "xhigh"]
-EFFORT_LEVELS: tuple[EffortLevel, ...] = ("minimal", "low", "medium", "high", "xhigh")
+#: How hard a reasoning model thinks before it answers, weakest first: every
+#: level any provider names (models.dev's ``reasoning_options``). A model's own
+#: levels come from the model catalogue (``harness.models.catalog``); the user
+#: picks one per message and ``harness.models.effort`` sends it with every call.
+EffortLevel = Literal["none", "minimal", "low", "medium", "high", "xhigh", "max"]
+EFFORT_LEVELS: tuple[EffortLevel, ...] = ("none", "minimal", "low", "medium", "high", "xhigh", "max")
+
+#: The model facts an admin may state or correct per model (``MODEL_OVERRIDES``).
+ModelInput = Literal["text", "image", "pdf"]
+#: What a model is for: ``chat`` models feed the chat pickers, ``embedding``
+#: models the embedding-model options (plan 47 phase 4); ``other`` (image, speech, …) neither.
+ModelKind = Literal["chat", "embedding", "other"]
+#: The largest embedding a provider returns that pgvector can store (``vector`` holds 16 000).
+MAX_EMBEDDING_DIMENSIONS = 16_000
 
 
-class ModelInfo(BaseModel):
-    """What the platform knows about one model, beside what LangChain knows.
+class ModelOverride(BaseModel):
+    """An admin's correction of one model's facts, or ``hidden`` to keep it out of every picker.
 
-    A fact left unset falls back to the pinned langchain-openai's model table,
-    which knows the models older than it; a model newer than it (gpt-6-luna)
-    needs its facts stated here.
+    The only hand-written part of the model catalogue (plan 47 §3.10): any fact
+    stated here wins over the provider's own and over models.dev.
     """
 
     model_config = ConfigDict(extra="forbid")
 
-    # A reasoning model (gpt-5, o3, …): it is asked for its reasoning summary.
-    # A non-reasoning model would reject that parameter.
+    name: str | None = Field(None, max_length=200)
+    context_window: int | None = Field(None, gt=0, le=100_000_000)
+    max_output: int | None = Field(None, gt=0, le=100_000_000)
     reasoning: bool | None = None
-    # Max input tokens: compaction and the composer's context ring need it.
-    context_window: int | None = Field(None, gt=0)
-    # The reasoning efforts it accepts, weakest first; none means the user is
-    # never offered a choice and no effort is ever sent to it.
-    efforts: tuple[EffortLevel, ...] = ()
-    # What the picker starts on; must be one of ``efforts``.
+    effort_levels: tuple[EffortLevel, ...] | None = None
     default_effort: EffortLevel | None = None
+    tool_calling: bool | None = None
+    inputs: tuple[ModelInput, ...] | None = None
+    release_date: str | None = Field(None, pattern=r"^\d{4}-\d{2}(-\d{2})?$")
+    temperature: bool | None = None
+    kind: ModelKind | None = None
+    dimensions: int | None = Field(None, gt=0, le=MAX_EMBEDDING_DIMENSIONS)
+    hidden: bool = False
 
-    @model_validator(mode="after")
-    def _default_effort_is_offered(self) -> ModelInfo:
-        """A default the model does not accept would be sent and refused."""
-        if self.default_effort is not None and self.default_effort not in self.efforts:
-            raise ValueError("default_effort must be one of efforts")
-        return self
+
+class LlmEndpointModel(BaseModel):
+    """One model an admin-defined endpoint serves, with the facts the admin states."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str | None = Field(None, max_length=200)
+    context_window: int | None = Field(None, gt=0, le=100_000_000)
+    max_output: int | None = Field(None, gt=0, le=100_000_000)
+    reasoning: bool | None = None
+    effort_levels: tuple[EffortLevel, ...] = ()
+    tool_calling: bool = True
+    inputs: tuple[ModelInput, ...] = ("text",)
+    # ``embedding`` for an embedding model (offered in the embedding-model options, with its ``dimensions``).
+    kind: ModelKind = "chat"
+    dimensions: int | None = Field(None, gt=0, le=MAX_EMBEDDING_DIMENSIONS)
+
+
+class LlmEndpoint(BaseModel):
+    """An OpenAI-compatible endpoint the admin defines (e.g. a vLLM with LMCache).
+
+    Users cannot type a base URL (plan 47 decision 1): an endpoint's provider id
+    is ``endpoint:<id>`` and its URL is read from here, never from a request.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(..., pattern=r"^[a-z0-9][a-z0-9_-]{0,39}$")
+    name: str = Field(..., min_length=1, max_length=80)
+    base_url: str = Field(..., pattern=r"^https?://[^\s/?#]+(/[^\s?#]*)?$", max_length=300)
+    needs_key: bool = False
+    models: dict[str, LlmEndpointModel] = Field(default_factory=dict)
+
+
+def _parse_json_setting(value: object, empty: object) -> object:
+    """A JSON value from the environment; an empty string is ``empty``."""
+    if isinstance(value, str):
+        text = value.strip()
+        return json.loads(text) if text else empty
+    return empty if value is None else value
+
+
+class ModelCatalogSettings(BaseSettings):
+    """The model catalogue (plan 47 §3.10): which models exist and what each can do.
+
+    Collected, never hand-written: models.dev once a day (no key, no user data
+    sent) and each provider's own facts when a key is validated, merged with
+    the admin's ``MODEL_OVERRIDES`` and stored in ``agent_runtime.model_catalog``.
+    """
+
+    model_config = _BASE_MODEL_CONFIG
+
+    enabled: bool = Field(True, validation_alias="MODEL_CATALOG_REFRESH_ENABLED")
+    source_url: str = Field("https://models.dev/api.json", validation_alias="MODEL_CATALOG_SOURCE_URL")
+    refresh_interval_hours: float = Field(24.0, gt=0, le=24 * 7, validation_alias="MODEL_CATALOG_REFRESH_HOURS")
+    # A boot with an empty table refreshes at once; one with rows waits this long.
+    initial_delay_seconds: float = Field(60.0, ge=0, le=86_400, validation_alias="MODEL_CATALOG_INITIAL_DELAY_SECONDS")
+    timeout_seconds: float = Field(30.0, gt=0, le=300, validation_alias="MODEL_CATALOG_TIMEOUT_SECONDS")
+    # models.dev's api.json was 6.8 MB on 2026-12-05; a response over the cap is refused whole.
+    max_bytes: int = Field(32 * 1024 * 1024, gt=0, le=256 * 1024 * 1024, validation_alias="MODEL_CATALOG_MAX_BYTES")
+    # Per model spec: any fact, or ``{"hidden": true}``. JSON in the env.
+    overrides: Annotated[dict[str, ModelOverride], NoDecode] = Field(
+        default_factory=dict, validation_alias="MODEL_OVERRIDES"
+    )
+    # Admin-defined OpenAI-compatible endpoints. JSON list in the env.
+    endpoints: Annotated[list[LlmEndpoint], NoDecode] = Field(
+        default_factory=list, validation_alias="LLM_ENDPOINTS"
+    )
+    # A chat model call may think for minutes; this bounds one HTTP call to the provider.
+    request_timeout_seconds: float = Field(600.0, gt=0, le=3600, validation_alias="MODEL_REQUEST_TIMEOUT_SECONDS")
+    max_retries: int = Field(2, ge=0, le=10, validation_alias="MODEL_MAX_RETRIES")
+    # One embedding call (a batch of up to EMBED_MAX_TEXTS texts) to the provider.
+    embed_timeout_seconds: float = Field(60.0, gt=0, le=600, validation_alias="EMBED_TIMEOUT_SECONDS")
+    # The test call that validates a user's key (plan 47 §5: 10 s).
+    validate_timeout_seconds: float = Field(10.0, gt=0, le=60, validation_alias="PROVIDER_VALIDATE_TIMEOUT_SECONDS")
+
+    @field_validator("overrides", mode="before")
+    @classmethod
+    def _parse_json_object(cls, value: object) -> object:
+        return _parse_json_setting(value, {})
+
+    @field_validator("endpoints", mode="before")
+    @classmethod
+    def _parse_json_list(cls, value: object) -> object:
+        return _parse_json_setting(value, [])
+
+    @field_validator("overrides", mode="after")
+    @classmethod
+    def _override_default_is_offered(cls, value: dict[str, ModelOverride]) -> dict[str, ModelOverride]:
+        """A default effort the override's own levels do not hold would be sent and refused."""
+        for spec, override in value.items():
+            if ":" not in spec:
+                raise ValueError(f"MODEL_OVERRIDES key {spec!r} is not a provider:model spec")
+            levels = override.effort_levels
+            if override.default_effort is not None and levels is not None and override.default_effort not in levels:
+                raise ValueError(f"MODEL_OVERRIDES[{spec!r}].default_effort must be one of its effort_levels")
+        return value
+
+    @field_validator("endpoints", mode="after")
+    @classmethod
+    def _unique_endpoints(cls, value: list[LlmEndpoint]) -> list[LlmEndpoint]:
+        """Unique ids, none in the ``custom-`` space users' own servers use (plan 47 §3.12)."""
+        ids = [endpoint.id for endpoint in value]
+        if any(endpoint_id.startswith("custom-") for endpoint_id in ids):
+            raise ValueError("LLM_ENDPOINTS ids may not start with 'custom-' (reserved for users' own servers)")
+        if len(ids) != len(set(ids)):
+            raise ValueError("LLM_ENDPOINTS ids must be unique")
+        return value
+
+    def endpoint(self, endpoint_id: str) -> LlmEndpoint | None:
+        """The admin's endpoint ``endpoint_id`` (without the ``endpoint:`` prefix), if defined."""
+        return next((endpoint for endpoint in self.endpoints if endpoint.id == endpoint_id), None)
 
 
 class AgentRegistrySettings(BaseSettings):
@@ -350,45 +420,10 @@ class AgentRegistrySettings(BaseSettings):
         default=(), validation_alias="DISABLED_AGENT_SLUGS"
     )
 
-    # The platform's models, `provider:model` -> what to know about it (in
-    # order: the builder lists them so). A *user-authored* agent and a
-    # workflow's LLM node may select only these: a deliberately short curated
-    # allowlist rather than the loose `provider:model` shape accepted for
-    # built-ins — a user picking a nonexistent model would produce an agent
-    # that fails at run time, and an unbounded choice is a cost surface.
-    # Built-in agents are reviewed code and are not constrained by it, but
-    # their models' facts live here too. JSON in the env; a bare list (or a
-    # comma-separated string) of specs is accepted, every fact then unset.
-    allowed_agent_models: Annotated[dict[str, ModelInfo], NoDecode] = Field(
-        default_factory=lambda: {
-            "openai:gpt-6-luna": ModelInfo(
-                reasoning=True, context_window=1_050_000,
-                efforts=("low", "medium", "high"), default_effort="medium",
-            ),
-            "openai:gpt-5": ModelInfo(
-                reasoning=True, efforts=("low", "medium", "high"), default_effort="medium",
-            ),
-            "openai:gpt-4o": ModelInfo(reasoning=False),
-            "openai:gpt-4o-mini": ModelInfo(reasoning=False),
-        },
-        validation_alias="ALLOWED_AGENT_MODELS",
-    )
-
-    @field_validator("allowed_agent_models", mode="before")
-    @classmethod
-    def _parse_models(cls, value: object) -> object:
-        """A JSON object of ``spec -> facts``, or a list / comma-separated string of specs."""
-        if value is None:
-            return {}
-        if isinstance(value, str):
-            text = value.strip()
-            if text.startswith(("{", "[")):
-                value = json.loads(text)
-            else:
-                value = text.split(",")
-        if isinstance(value, (list, tuple)):
-            return {str(item).strip(): {} for item in value if str(item).strip()}
-        return value
+    # The model the agent builder and a workflow LLM node preselect. Which
+    # models a user may pick is their active providers' lists, described by the
+    # model catalogue (plan 47 §3.3); this is only a starting suggestion.
+    default_agent_model: str = Field("openai:gpt-6-luna", validation_alias="DEFAULT_AGENT_MODEL")
 
     @field_validator("disabled_agent_slugs", mode="before")
     @classmethod
@@ -411,16 +446,9 @@ class AgentRegistrySettings(BaseSettings):
 class RuntimeModelsSettings(BaseSettings):
     model_config = _BASE_MODEL_CONFIG
 
-    title: str = Field("openai:gpt-4o-2024-08-06", validation_alias="TITLE_MODEL")
-    suggestions: str = Field("openai:gpt-4o-2024-08-06", validation_alias="SUGGESTIONS_MODEL")
     dictation: str = Field("gpt-4o-transcribe", validation_alias="OPENAI_STT_MODEL")
     read_aloud: str = Field("gpt-4o-mini-tts", validation_alias="READ_ALOUD_MODEL")
     read_aloud_format: str = Field("mp3", validation_alias="READ_ALOUD_FORMAT")
-    # Conversation-message embeddings for the bridge's pgvector store. 1536 dims
-    # keeps vectors within pgvector's HNSW/IVFFlat index limit (2000); changing
-    # either value requires re-embedding + a matching bridge migration.
-    embedding: str = Field("text-embedding-3-small", validation_alias="EMBEDDING_MODEL")
-    embedding_dimensions: int = Field(1536, validation_alias="EMBEDDING_DIMENSIONS")
     realtime: str = Field("gpt-realtime", validation_alias="OPENAI_REALTIME_MODEL")
     realtime_voices: frozenset[str] = Field(
         default=frozenset(
@@ -467,67 +495,17 @@ class GenerationSettings(BaseSettings):
     title_min_candidates: int = Field(3, validation_alias="TITLE_MIN_CANDIDATES")
     title_max_len: int = Field(120, validation_alias="TITLE_MAX_LEN")
     title_temperature: float = Field(1.0, validation_alias="TITLE_TEMPERATURE")
-    title_max_tokens: int = Field(128, validation_alias="TITLE_MAX_TOKENS")
+    # The output cap of a side call. It runs on the conversation's own main
+    # model (plan 47 §3.6), which may reason: its thinking counts against the
+    # cap, so it leaves room for that at the lowest effort, and no more.
+    title_max_tokens: int = Field(1024, gt=0, le=8192, validation_alias="TITLE_MAX_TOKENS")
     suggestion_count: int = Field(10, validation_alias="SUGGESTION_COUNT")
     suggestion_max_len: int = Field(160, validation_alias="SUGGESTION_MAX_LEN")
     suggestion_temperature: float = Field(0.8, validation_alias="SUGGESTION_TEMPERATURE")
-    suggestion_max_tokens: int = Field(320, validation_alias="SUGGESTION_MAX_TOKENS")
-
-
-class HRWorkflowSettings(BaseSettings):
-    model_config = _BASE_MODEL_CONFIG
-
-    collection_name: str = Field("hr_policies_v4", validation_alias="HR_COLLECTION_NAME")
-    retrieve_top_k: int = Field(2, validation_alias="HR_RETRIEVE_TOP_K")
-    analysis_model: str = Field("openai:gpt-4o-2024-08-06", validation_alias="HR_ANALYSIS_MODEL")
-    simple_generation_model: str = Field("openai:gpt-5-2025-08-07", validation_alias="HR_SIMPLE_GENERATION_MODEL")
-    query_reflective_model: str = Field("openai:o3-mini", validation_alias="HR_QUERY_REFLECTIVE_MODEL")
-    query_no_reflective_model: str = Field("openai:o3-mini", validation_alias="HR_QUERY_NO_REFLECTIVE_MODEL")
-    doc_ranking_model: str = Field("openai:gpt-4.1-2025-04-14", validation_alias="HR_DOC_RANKING_MODEL")
-    summarization_model: str = Field("openai:gpt-4o-2024-08-06", validation_alias="HR_SUMMARIZATION_MODEL")
-    complex_generation_model: str = Field("openai:gpt-5-2025-08-07", validation_alias="HR_COMPLEX_GENERATION_MODEL")
-    reflection_model: str = Field("openai:gpt-4o-2024-08-06", validation_alias="HR_REFLECTION_MODEL")
-
-
-class OrthodoxWorkflowSettings(BaseSettings):
-    model_config = _BASE_MODEL_CONFIG
-
-    collection_name: str = Field("athanasios-muthlinaios", validation_alias="ORTHODOX_COLLECTION_NAME")
-    retrieve_top_k: int = Field(10, validation_alias="ORTHODOX_RETRIEVE_TOP_K")
-    analysis_model: str = Field("openai:gpt-4o-2024-08-06", validation_alias="ORTHODOX_ANALYSIS_MODEL")
-    simple_generation_model: str = Field("openai:o3-mini", validation_alias="ORTHODOX_SIMPLE_GENERATION_MODEL")
-    query_reflective_model: str = Field("openai:o3-mini", validation_alias="ORTHODOX_QUERY_REFLECTIVE_MODEL")
-    query_no_reflective_model: str = Field("openai:o3-mini", validation_alias="ORTHODOX_QUERY_NO_REFLECTIVE_MODEL")
-    summarization_model: str = Field("openai:o4-mini", validation_alias="ORTHODOX_SUMMARIZATION_MODEL")
-    complex_generation_model: str = Field("openai:gpt-5-2025-08-07", validation_alias="ORTHODOX_COMPLEX_GENERATION_MODEL")
-    reflection_model: str = Field("openai:o4-mini", validation_alias="ORTHODOX_REFLECTION_MODEL")
-
-
-class RetailWorkflowSettings(BaseSettings):
-    model_config = _BASE_MODEL_CONFIG
-
-    source_table_name: str = Field("Financial Sample", validation_alias="RETAIL_TABLE_NAME")
-    table_name: str = ""
-    schema_timeout_seconds: int = Field(30, validation_alias="RETAIL_SCHEMA_TIMEOUT_SECONDS")
-    query_connect_timeout_seconds: int = Field(10, validation_alias="RETAIL_QUERY_CONNECT_TIMEOUT_SECONDS")
-    query_timeout_seconds: int = Field(30, validation_alias="RETAIL_QUERY_TIMEOUT_SECONDS")
-    analysis_model: str = Field("openai:gpt-4o-2024-08-06", validation_alias="RETAIL_ANALYSIS_MODEL")
-    simple_generation_model: str = Field("openai:gpt-4.1-mini-2025-04-14", validation_alias="RETAIL_SIMPLE_GENERATION_MODEL")
-    sql_generation_model: str = Field("openai:o4-mini", validation_alias="RETAIL_SQL_GENERATION_MODEL")
-    sql_error_generation_model: str = Field("openai:o4-mini", validation_alias="RETAIL_SQL_ERROR_GENERATION_MODEL")
-    answer_generation_model: str = Field("openai:gpt-4o-2024-08-06", validation_alias="RETAIL_ANSWER_GENERATION_MODEL")
-
-    @model_validator(mode="after")
-    def _derive_table_name(self) -> "RetailWorkflowSettings":
-        if not self.table_name:
-            object.__setattr__(self, "table_name", _normalize_table_name(self.source_table_name))
-        return self
-
-
-class WorkflowsSettings(BaseModel):
-    hr: HRWorkflowSettings = Field(default_factory=HRWorkflowSettings)
-    orthodox: OrthodoxWorkflowSettings = Field(default_factory=OrthodoxWorkflowSettings)
-    retail: RetailWorkflowSettings = Field(default_factory=RetailWorkflowSettings)
+    suggestion_max_tokens: int = Field(2048, gt=0, le=8192, validation_alias="SUGGESTION_MAX_TOKENS")
+    # One side call (title or suggestions), retries included: short, so a slow
+    # main model never holds up a new conversation's first answer for long.
+    side_call_timeout_seconds: float = Field(30.0, gt=0, le=120, validation_alias="SIDE_CALL_TIMEOUT_SECONDS")
 
 
 class OmniDeepAgentSettings(BaseSettings):
@@ -545,7 +523,7 @@ class ModelProfileSettings(BaseSettings):
     # own summary of it: streamed to the chat's CoT as thoughts and traced to
     # Langfuse. auto / concise / detailed pick its length; off asks for none
     # (OpenAI may require a verified organization for summaries). Which models
-    # reason: `ALLOWED_AGENT_MODELS`. See harness/models/reasoning_summary.py.
+    # reason: the model catalogue. See harness/models/providers/openai.py.
     reasoning_summary: str = Field(
         "auto", pattern=r"^(auto|concise|detailed|off)$", validation_alias="REASONING_SUMMARY"
     )
@@ -969,19 +947,17 @@ class Settings(BaseSettings):
     model_config = _BASE_MODEL_CONFIG
 
     app: AppSettings = Field(default_factory=AppSettings)
-    api_keys: ApiKeysSettings = Field(default_factory=ApiKeysSettings)
     bridge: BridgeSettings = Field(default_factory=BridgeSettings)
-    rag: RagSettings = Field(default_factory=RagSettings)
     mcp: McpSettings = Field(default_factory=McpSettings)
     tls: TlsSettings = Field(default_factory=TlsSettings)
     checkpointer: CheckpointerSettings = Field(default_factory=CheckpointerSettings)
     proxy: ProxySettings = Field(default_factory=ProxySettings)
     logging: LoggingSettings = Field(default_factory=LoggingSettings)
     registry: AgentRegistrySettings = Field(default_factory=AgentRegistrySettings)
+    model_catalog: ModelCatalogSettings = Field(default_factory=ModelCatalogSettings)
     runtime_models: RuntimeModelsSettings = Field(default_factory=RuntimeModelsSettings)
     realtime: RealtimeSettings = Field(default_factory=RealtimeSettings)
     generation: GenerationSettings = Field(default_factory=GenerationSettings)
-    workflows: WorkflowsSettings = Field(default_factory=WorkflowsSettings)
     deep_agents: DeepAgentsSettings = Field(default_factory=DeepAgentsSettings)
     model_profiles: ModelProfileSettings = Field(default_factory=ModelProfileSettings)
     filesystem: FilesystemSettings = Field(default_factory=FilesystemSettings)

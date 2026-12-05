@@ -6,6 +6,14 @@ import pytest
 from fastapi import HTTPException
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langchain_core.prompts import ChatPromptTemplate
+from pydantic import SecretStr
+
+from harness.models.credentials import ProviderCredentials
+from harness.models.side_calls import SideCallModel
+
+#: The caller's keys a side call is given (plan 47: never the environment).
+KEYS = ProviderCredentials({"openai": "sk-test"})
+OPENAI_KEY = SecretStr("sk-test")
 
 
 # ---------------------------------------------------------------------------
@@ -15,11 +23,28 @@ class _FakeAsyncChain:
     def __init__(self, *, result=None, error=None):
         self._result = result
         self._error = error
+        self.call_kwargs: dict = {}
 
-    async def ainvoke(self, _user_input, config=None):
+    async def ainvoke(self, _user_input, config=None, **kwargs):
+        self.call_kwargs = kwargs
         if self._error is not None:
             raise self._error
         return self._result
+
+
+class _FakeModel:
+    """Stands in for the built main model: its structured-output runnable is the fake chain."""
+
+    def __init__(self, chain: _FakeAsyncChain):
+        self._chain = chain
+
+    def with_structured_output(self, _schema):
+        return self._chain
+
+
+def _side(chain: _FakeAsyncChain):
+    """A factory for ``_side_call_model`` that hands back ``chain`` on a fake main model."""
+    return lambda _model, _credentials: SideCallModel(spec="openai:gpt-test", model=_FakeModel(chain))
 
 
 # ===========================================================================
@@ -48,31 +73,31 @@ async def test_generate_title_success(agents_service, monkeypatch):
     result = agents_service.schemas.ConversationTitle(
         titles=["Quarterly review", "Sales by region", "Revenue trend", "Sales by region"]
     )
-    monkeypatch.setattr(t, "_title_chain", _FakeAsyncChain(result=result))
+    monkeypatch.setattr(t, "_side_call_model", _side(_FakeAsyncChain(result=result)))
 
-    req = agents_service.schemas.TitleRequest(user_input=[{"role": "user", "content": "Summarize sales"}])
-    out = await t.generate_title(req)
+    req = agents_service.schemas.TitleRequest(user_input=[{"role": "user", "content": "Summarize sales"}], model="openai:gpt-test")
+    out = await t.generate_title(req, KEYS)
     assert out.titles == ["Quarterly review", "Sales by region", "Revenue trend"]
 
 
 async def test_generate_title_too_few_candidates_raises_502(agents_service, monkeypatch):
     t = agents_service.title
     result = agents_service.schemas.ConversationTitle(titles=["Only one"])
-    monkeypatch.setattr(t, "_title_chain", _FakeAsyncChain(result=result))
+    monkeypatch.setattr(t, "_side_call_model", _side(_FakeAsyncChain(result=result)))
 
-    req = agents_service.schemas.TitleRequest(user_input=[{"role": "user", "content": "hi"}])
+    req = agents_service.schemas.TitleRequest(user_input=[{"role": "user", "content": "hi"}], model="openai:gpt-test")
     with pytest.raises(HTTPException) as exc:
-        await t.generate_title(req)
+        await t.generate_title(req, KEYS)
     assert exc.value.status_code == 502
 
 
 async def test_generate_title_provider_error_raises_502(agents_service, monkeypatch):
     t = agents_service.title
-    monkeypatch.setattr(t, "_title_chain", _FakeAsyncChain(error=RuntimeError("model boom")))
+    monkeypatch.setattr(t, "_side_call_model", _side(_FakeAsyncChain(error=RuntimeError("model boom"))))
 
-    req = agents_service.schemas.TitleRequest(user_input=[{"role": "user", "content": "hi"}])
+    req = agents_service.schemas.TitleRequest(user_input=[{"role": "user", "content": "hi"}], model="openai:gpt-test")
     with pytest.raises(HTTPException) as exc:
-        await t.generate_title(req)
+        await t.generate_title(req, KEYS)
     assert exc.value.status_code == 502
 
 
@@ -93,31 +118,31 @@ async def test_generate_suggestions_success(agents_service, monkeypatch):
     s = agents_service.suggestions
     full = [f"Suggestion number {i}" for i in range(s.settings.generation.suggestion_count)]
     result = agents_service.schemas.ConversationSuggestions(suggestions=full)
-    monkeypatch.setattr(s, "_suggestions_chain", _FakeAsyncChain(result=result))
+    monkeypatch.setattr(s, "_side_call_model", _side(_FakeAsyncChain(result=result)))
 
-    req = agents_service.schemas.SuggestionsRequest(user_input=[{"role": "user", "content": "ideas"}])
-    out = await s.generate_suggestions(req)
+    req = agents_service.schemas.SuggestionsRequest(user_input=[{"role": "user", "content": "ideas"}], model="openai:gpt-test")
+    out = await s.generate_suggestions(req, KEYS)
     assert len(out.suggestions) == s.settings.generation.suggestion_count
 
 
 async def test_generate_suggestions_too_few_raises_502(agents_service, monkeypatch):
     s = agents_service.suggestions
     result = agents_service.schemas.ConversationSuggestions(suggestions=["only one"])
-    monkeypatch.setattr(s, "_suggestions_chain", _FakeAsyncChain(result=result))
+    monkeypatch.setattr(s, "_side_call_model", _side(_FakeAsyncChain(result=result)))
 
-    req = agents_service.schemas.SuggestionsRequest(user_input=[{"role": "user", "content": "ideas"}])
+    req = agents_service.schemas.SuggestionsRequest(user_input=[{"role": "user", "content": "ideas"}], model="openai:gpt-test")
     with pytest.raises(HTTPException) as exc:
-        await s.generate_suggestions(req)
+        await s.generate_suggestions(req, KEYS)
     assert exc.value.status_code == 502
 
 
 async def test_generate_suggestions_provider_error_raises_502(agents_service, monkeypatch):
     s = agents_service.suggestions
-    monkeypatch.setattr(s, "_suggestions_chain", _FakeAsyncChain(error=RuntimeError("boom")))
+    monkeypatch.setattr(s, "_side_call_model", _side(_FakeAsyncChain(error=RuntimeError("boom"))))
 
-    req = agents_service.schemas.SuggestionsRequest(user_input=[{"role": "user", "content": "ideas"}])
+    req = agents_service.schemas.SuggestionsRequest(user_input=[{"role": "user", "content": "ideas"}], model="openai:gpt-test")
     with pytest.raises(HTTPException) as exc:
-        await s.generate_suggestions(req)
+        await s.generate_suggestions(req, KEYS)
     assert exc.value.status_code == 502
 
 
@@ -144,45 +169,45 @@ def _patch_speech_client(monkeypatch, sp, response):
             speech=SimpleNamespace(create=lambda **kwargs: response)
         )
     )
-    monkeypatch.setattr(sp, "get_openai_client", lambda: fake_client)
+    monkeypatch.setattr(sp, "sdk_client", lambda api_key: fake_client)
 
 
 def test_generate_speech_sync_bytes_content(agents_service, monkeypatch):
     sp = agents_service.speech
     _patch_speech_client(monkeypatch, sp, SimpleNamespace(content=b"audio"))
-    assert sp._generate_speech_sync("hello", "alloy") == b"audio"
+    assert sp._generate_speech_sync("hello", "alloy", OPENAI_KEY) == b"audio"
 
 
 def test_generate_speech_sync_non_bytes_content(agents_service, monkeypatch):
     sp = agents_service.speech
     _patch_speech_client(monkeypatch, sp, SimpleNamespace(content=bytearray(b"abc")))
-    assert sp._generate_speech_sync("hello", "alloy") == b"abc"
+    assert sp._generate_speech_sync("hello", "alloy", OPENAI_KEY) == b"abc"
 
 
 def test_generate_speech_sync_read_fallback(agents_service, monkeypatch):
     sp = agents_service.speech
     _patch_speech_client(monkeypatch, sp, SimpleNamespace(content=None, read=lambda: b"streamed"))
-    assert sp._generate_speech_sync("hello", "alloy") == b"streamed"
+    assert sp._generate_speech_sync("hello", "alloy", OPENAI_KEY) == b"streamed"
 
 
 def test_generate_speech_sync_no_audio_raises(agents_service, monkeypatch):
     sp = agents_service.speech
     _patch_speech_client(monkeypatch, sp, SimpleNamespace(content=None))
     with pytest.raises(RuntimeError, match="did not include audio"):
-        sp._generate_speech_sync("hello", "alloy")
+        sp._generate_speech_sync("hello", "alloy", OPENAI_KEY)
 
 
 async def test_generate_read_aloud_audio_success(agents_service, monkeypatch):
     sp = agents_service.speech
 
-    def fake_sync(text, voice):
+    def fake_sync(text, voice, api_key):
         assert text == "Read me"
         assert voice == "alloy"
         return b"final-audio"
 
     monkeypatch.setattr(sp, "_generate_speech_sync", fake_sync)
     req = agents_service.schemas.ReadAloudRequest(text="Read me", voice="alloy")
-    audio = await sp.generate_read_aloud_audio(req)
+    audio = await sp.generate_read_aloud_audio(req, OPENAI_KEY)
     assert audio == b"final-audio"
 
 
@@ -190,33 +215,33 @@ async def test_generate_read_aloud_audio_empty_text_raises_400(agents_service):
     sp = agents_service.speech
     req = agents_service.schemas.ReadAloudRequest(text="", voice="alloy")
     with pytest.raises(HTTPException) as exc:
-        await sp.generate_read_aloud_audio(req)
+        await sp.generate_read_aloud_audio(req, OPENAI_KEY)
     assert exc.value.status_code == 400
 
 
 async def test_generate_read_aloud_audio_provider_error_raises_502(agents_service, monkeypatch):
     sp = agents_service.speech
 
-    def boom(text, voice):
+    def boom(text, voice, api_key):
         raise RuntimeError("openai down")
 
     monkeypatch.setattr(sp, "_generate_speech_sync", boom)
     req = agents_service.schemas.ReadAloudRequest(text="Read me")
     with pytest.raises(HTTPException) as exc:
-        await sp.generate_read_aloud_audio(req)
+        await sp.generate_read_aloud_audio(req, OPENAI_KEY)
     assert exc.value.status_code == 502
 
 
 async def test_generate_read_aloud_audio_empty_audio_raises_502(agents_service, monkeypatch):
     sp = agents_service.speech
 
-    def empty(text, voice):
+    def empty(text, voice, api_key):
         return b""
 
     monkeypatch.setattr(sp, "_generate_speech_sync", empty)
     req = agents_service.schemas.ReadAloudRequest(text="Read me")
     with pytest.raises(HTTPException) as exc:
-        await sp.generate_read_aloud_audio(req)
+        await sp.generate_read_aloud_audio(req, OPENAI_KEY)
     assert exc.value.status_code == 502
 
 

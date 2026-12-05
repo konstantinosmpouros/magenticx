@@ -66,6 +66,13 @@ class InheritedContext(BaseModel):
     command: str | None = None
     # The reasoning effort the user picked; a child thinks as hard as its launcher.
     effort: EffortLevel | None = None
+    # The user's per-slot model choices (plan 47 §3.5): a task node is rebuilt
+    # from the same tree, so it runs on the model the user chose for its slot.
+    model_overrides: dict[str, str] | None = None
+    # The user's time zone and locale (validated by the launcher): a task's
+    # brief carries its ``<context>`` time line in the same zone as its parent's.
+    time_zone: str | None = Field(default=None, max_length=64)
+    locale: str | None = Field(default=None, max_length=35)
 
 
 class LaunchClaims(BaseModel):

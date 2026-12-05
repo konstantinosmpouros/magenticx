@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import contextlib
 import copy
 import hashlib
 import importlib
+import json
 import os
 import sys
 from pathlib import Path
@@ -22,7 +24,6 @@ SERVICE_ROOT = ROOT / "magenticx" / "agents"
 if str(SERVICE_ROOT) not in sys.path:
     sys.path.insert(0, str(SERVICE_ROOT))
 
-os.environ.setdefault("OPENAI_API_KEY", "test-openai-key")
 os.environ.setdefault("INTERNAL_SERVICE_SECRET", "agents-test-secret")
 os.environ.setdefault("MCP_GATEWAY_URL", "http://mcp-gateway.test:4750")
 
@@ -47,12 +48,23 @@ def _purge_modules_under_paths(*roots: str | Path) -> None:
             sys.modules.pop(name, None)
 
 
+#: Copies of the modules that hold process state for models (the catalogue, the
+#: bound credentials) imported by test modules at collection, before the
+#: service's single import purged them: those tests still call into their copy,
+#: so the per-test fixture seeds every copy, not only the live one.
+_MODEL_STATE_MODULES = ("harness.models.catalog", "harness.models.credentials")
+_STALE_MODEL_STATE: list[object] = []
+
+
 def _load_agents_service(monkeypatch):
+    for name in _MODEL_STATE_MODULES:
+        stale = sys.modules.get(name)
+        if stale is not None and stale not in _STALE_MODEL_STATE:
+            _STALE_MODEL_STATE.append(stale)
     _purge_modules_under_paths(ROOT / "magenticx" / "dialogue_bridge", ROOT / "magenticx" / "rag_service", ROOT / "magenticx" / "agents")
 
     monkeypatch.syspath_prepend(str(SERVICE_ROOT))
 
-    monkeypatch.setenv("OPENAI_API_KEY", "test-openai-key")
     monkeypatch.setenv("INTERNAL_SERVICE_SECRET", "agents-test-secret")
     monkeypatch.setenv("MCP_GATEWAY_URL", "http://mcp-gateway.test:4750")
 
@@ -324,9 +336,87 @@ def _offline_redis(agents_service, monkeypatch):
     return fake
 
 
+#: The provider keys every test run carries unless it says otherwise (plan 47:
+#: no model is ever built from the environment, so a test that builds one needs these).
+TEST_PROVIDER_KEYS = {
+    "openai": "test-openai-key",
+    "anthropic": "test-anthropic-key",
+    "google": "test-google-key",
+    "xai": "test-xai-key",
+}
+
+#: The model catalogue tests run against: models.dev's facts for the models
+#: the suite names (as of 2026-12-05), so efforts, windows and the offered
+#: rule behave as in production without a network call.
+TEST_CATALOG_LAYERS = {
+    "openai:gpt-6-luna": {
+        "name": "GPT-6 Luna", "context_window": 922000, "max_output": 128000, "reasoning": True,
+        "effort_levels": ["none", "low", "medium", "high", "xhigh", "max"], "tool_calling": True,
+        "inputs": ["text", "image", "pdf"], "release_date": "2026-09-22", "temperature": True,
+        "price": {"input": 0.1, "output": 0.5},
+    },
+    "openai:gpt-5": {
+        "name": "GPT-5", "context_window": 272000, "max_output": 128000, "reasoning": True,
+        "effort_levels": ["minimal", "low", "medium", "high"], "tool_calling": True,
+        "inputs": ["text", "image"], "release_date": "2025-08-07", "temperature": False,
+    },
+    "openai:gpt-4o": {
+        "name": "GPT-4o", "context_window": 128000, "max_output": 16384, "reasoning": False,
+        "effort_levels": [], "tool_calling": True, "inputs": ["text", "image", "pdf"], "temperature": True,
+    },
+    "openai:gpt-4o-mini": {
+        "name": "GPT-4o mini", "context_window": 128000, "max_output": 16384, "reasoning": False,
+        "effort_levels": [], "tool_calling": True, "inputs": ["text", "image", "pdf"], "temperature": True,
+    },
+    "openai:o4-mini": {
+        "name": "o4-mini", "context_window": 200000, "max_output": 100000, "reasoning": True,
+        "effort_levels": ["low", "medium", "high"], "tool_calling": True, "inputs": ["text", "image"],
+    },
+    "openai:gpt-4.1-mini": {
+        "name": "GPT-4.1 mini", "context_window": 1047576, "max_output": 32768, "reasoning": False,
+        "tool_calling": True, "inputs": ["text", "image", "pdf"], "temperature": True,
+    },
+    "openai:text-embedding-3-small": {
+        "name": "text-embedding-3-small", "tool_calling": False, "kind": "embedding", "dimensions": 1536,
+    },
+    "anthropic:claude-sonnet-4-6": {
+        "name": "Claude Sonnet 4.6", "context_window": 1000000, "max_output": 128000, "reasoning": True,
+        "effort_levels": ["low", "medium", "high", "max"], "tool_calling": True, "inputs": ["text", "image", "pdf"],
+    },
+}
+
+
+@pytest.fixture(autouse=True)
+def _model_catalog_and_keys(agents_service):
+    """Every test starts on the test catalogue with the test keys bound, and leaves nothing behind.
+
+    The catalogue is process state (rows loaded at boot), and so is the
+    credentials contextvar's binding for code that runs outside a request.
+    """
+    live = [importlib.import_module(name) for name in _MODEL_STATE_MODULES]
+    copies = [*live, *_STALE_MODEL_STATE]
+    catalogs = [module.CATALOG for module in copies if hasattr(module, "CATALOG")]
+    for catalog in catalogs:
+        catalog.load_rows([])
+        catalog.merge_dev(TEST_CATALOG_LAYERS, STORE_NOW)
+    with contextlib.ExitStack() as stack:
+        for module in copies:
+            if hasattr(module, "credentials_bound"):
+                stack.enter_context(module.credentials_bound(module.ProviderCredentials(TEST_PROVIDER_KEYS)))
+        yield live[0].CATALOG
+    for catalog in catalogs:
+        catalog.load_rows([])
+
+
+def provider_credentials_header(keys: dict[str, str] | None = None) -> dict[str, str]:
+    """The ``X-Provider-Credentials`` header the bridge sends (the test keys by default)."""
+    return {"X-Provider-Credentials": json.dumps(TEST_PROVIDER_KEYS if keys is None else keys)}
+
+
 @pytest.fixture
 def internal_headers(agents_service):
     return {
+        **provider_credentials_header(),
         agents_service.settings_module.settings.proxy.trusted_proxy_header_name: agents_service.settings_module.settings.proxy.internal_service_secret.get_secret_value()
     }
 
@@ -624,9 +714,7 @@ class FakeAgentDefinitionStore:
         key = (user_id, agent_slug)
         replaced = key in self.specs
         if create_only and replaced:
-            from harness.agent_registry.store import AgentDefinitionExistsError
-
-            raise AgentDefinitionExistsError(agent_slug)
+            raise importlib.import_module("harness.agent_registry.store").AgentDefinitionExistsError(agent_slug)
         previous = None if create_only or not replaced else (self.specs[key], dict(self.files[key]))
         self._clock += 1
         self.specs[key] = spec
