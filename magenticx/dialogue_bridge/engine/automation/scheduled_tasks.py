@@ -66,7 +66,7 @@ from schema import (
     ScheduledTaskOut,
     ScheduledTaskUpdate,
 )
-from engine.account.providers import PROVIDER_BLOCK_CODES
+from engine.account.providers import block_code
 from engine.account.status import open_deletion_exists_for
 from engine.agents.catalog import get_agent_by_id, get_usable_agent
 from engine.automation.schedule_fires import (
@@ -483,20 +483,20 @@ async def fire_scheduled_task(task_id: str) -> FireOutcome:
             # Plan 47: a provider the agent needs is off, broken or missing.
             # That is a failed fire, recorded with its code in the history —
             # not a skip like a busy conversation (409) or a rate limit (429).
-            provider_code = raw_detail.get("code") if isinstance(raw_detail, dict) else None
-            if provider_code in PROVIDER_BLOCK_CODES:
+            provider_code = block_code(exc)
+            if provider_code is not None:
                 detail = f"{provider_code}: {raw_detail.get('message') or 'A model provider is not active.'}"
             elif isinstance(raw_detail, dict):
                 detail = str(raw_detail.get("message") or raw_detail.get("code") or "The run could not be started.")
             else:
                 detail = str(raw_detail)
-            skipped = code in (409, 429) and provider_code not in PROVIDER_BLOCK_CODES
+            skipped = code in (409, 429) and provider_code is None
             task = await db.get(ScheduledTaskTable, task_id)
             if task is not None:
                 task.last_run_status = "skipped" if skipped else "failed"
                 task.last_error = detail
                 await db.commit()
-            if provider_code in PROVIDER_BLOCK_CODES:
+            if provider_code is not None:
                 logger.info("provider_fire_blocked", "A scheduled fire was blocked: a provider is not active",
                             task_id=task_id, code=provider_code)
             if skipped:

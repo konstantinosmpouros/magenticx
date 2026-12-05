@@ -12,7 +12,8 @@ Pinned here, for every bridge path of §2.2 except embeddings (phase 4):
   ``401 provider_key_invalid`` on a leg, or a run error event with that code,
   marks the provider ``broken``;
 * manual compaction sends the keys and is refused **before the compaction
-  lock** when a provider is off; titles and suggestions send every active key
+  lock** when a provider is off; its ``401 provider_key_invalid`` marks the
+  provider ``broken`` and is the user's ``409``; titles and suggestions send every active key
   and are **skipped** (no call) without one; dictation, read-aloud and
   realtime voice send **OpenAI only** and are refused without it;
 * plan 46's internal credentials endpoint hands a live task its owner's
@@ -355,6 +356,22 @@ async def test_manual_compaction_is_refused_before_the_lock(client, run_env, ses
     assert response.status_code == 409
     assert response.json()["detail"]["code"] == "provider_inactive"
     assert taken == []
+
+
+async def test_a_401_on_manual_compaction_marks_the_provider_broken(
+    client, run_env, session_factory, seeded_user, omni,
+):
+    uid = seeded_user.id
+    await run_env.activate(uid, "openai", OPENAI_KEY, models=["gpt-6"])
+    run_env.agents.on("GET", f"/agents/{uid}/omni/model-slots", httpx.Response(200, json=[
+        {"slot": "main", "label": "Main", "default_spec": "openai:gpt-6"}]))
+    run_env.agents.on("POST", "/agents/omni/compact", httpx.Response(
+        401, json={"detail": {"code": "provider_key_invalid", "provider": "openai"}}))
+    conversation_id, answer_id = await _answer(session_factory, seeded_user, omni)
+    response = await client.post(f"/v1/conversations/{uid}/{conversation_id}/compact", json={"messageId": answer_id})
+    assert response.status_code == 409
+    assert response.json()["detail"]["code"] == "provider_key_invalid"
+    assert await _state(session_factory, uid, "openai") == "broken"
 
 
 async def _override(session_factory, user_id: str, slug: str, slot: str, spec: str) -> None:

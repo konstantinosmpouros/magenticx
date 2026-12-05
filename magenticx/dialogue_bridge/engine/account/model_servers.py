@@ -31,21 +31,19 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import UserModelServerTable
+from engine.inference.effort import EFFORT_LEVELS
 
 #: ``custom-<16 hex>``: a server's id; its provider id is ``endpoint:<server id>``.
 SERVER_ID_PREFIX = "custom-"
-CUSTOM_PROVIDER_PREFIX = f"endpoint:{SERVER_ID_PREFIX}"
 SERVER_ID_RE = re.compile(r"^custom-[0-9a-f]{16}$")
 _PROVIDER_ID_RE = re.compile(r"^endpoint:custom-[0-9a-f]{16}$")
 
 #: The most models of one server that are stored (and so offered).
 MAX_SERVER_MODELS = 200
-#: Bounds on a context window, the user's or a source's.
-MIN_CONTEXT_WINDOW = 1024
+#: The largest context window kept from the user (the schema bounds what they type the same way).
 MAX_CONTEXT_WINDOW = 10_000_000
 
 #: The facts the agents service's ``LlmEndpointModel`` accepts, and their allowed values.
-_EFFORT_LEVELS = frozenset({"none", "minimal", "low", "medium", "high", "xhigh", "max"})
 _INPUTS = frozenset({"text", "image", "pdf"})
 _KINDS = frozenset({"chat", "embedding", "other"})
 _SOURCES = frozenset({"server", "models.dev"})
@@ -121,7 +119,7 @@ def clean_facts(raw: Any) -> dict[str, Any]:
             facts[key] = raw[key]
     levels = raw.get("effort_levels")
     if isinstance(levels, list):
-        facts["effort_levels"] = [level for level in dict.fromkeys(levels) if level in _EFFORT_LEVELS]
+        facts["effort_levels"] = [level for level in dict.fromkeys(levels) if level in EFFORT_LEVELS]
     inputs = raw.get("inputs")
     if isinstance(inputs, list):
         kept = [item for item in dict.fromkeys(inputs) if item in _INPUTS]
@@ -244,10 +242,8 @@ def endpoint_wire(row: UserModelServerTable, models: Iterable[str] | None = None
 
 
 __all__ = [
-    "CUSTOM_PROVIDER_PREFIX",
     "MAX_CONTEXT_WINDOW",
     "MAX_SERVER_MODELS",
-    "MIN_CONTEXT_WINDOW",
     "SERVER_ID_PREFIX",
     "SERVER_ID_RE",
     "catalog_rows",

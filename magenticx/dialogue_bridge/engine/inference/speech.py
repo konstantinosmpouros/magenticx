@@ -95,8 +95,7 @@ async def transcribe_dictation_audio(
             )
         response.raise_for_status()
     except httpx.HTTPStatusError as exc:
-        if await providers.broken_from_response(user_id, exc.response, source="dictation"):
-            raise providers.ProviderAccessError(providers.CODE_INVALID, ["openai"]).to_http() from exc
+        await providers.raise_if_key_rejected(user_id, exc.response, source="dictation")
         upstream_error_handler.raise_http_error(
             logger,
             exc,
@@ -186,8 +185,7 @@ async def generate_read_aloud_audio(text: str, voice: str | None = None, *, user
             )
             response.raise_for_status()
     except httpx.HTTPStatusError as exc:
-        if await providers.broken_from_response(user_id, exc.response, source="read_aloud"):
-            raise providers.ProviderAccessError(providers.CODE_INVALID, ["openai"]).to_http() from exc
+        await providers.raise_if_key_rejected(user_id, exc.response, source="read_aloud")
         upstream_error_handler.raise_http_error(
             logger,
             exc,

@@ -252,10 +252,11 @@ def providers_on(real_providers, monkeypatch, session_factory):
 def _providers_open(request, monkeypatch):
     """Plan 47 stand-in: every provider a call needs counts as active with a test key.
 
-    Replaces the six choke points — the run-start check, the save-time check,
-    the workflow check, run/side-call key delivery, and the internal endpoint's
-    keys — at the module objects every caller reaches them through. Tests that
-    pin the real behaviour request ``real_providers`` and get none of this.
+    Replaces the choke points — the run-start check, the side calls' main
+    model, the save-time and workflow checks, run/side-call key delivery, the
+    internal endpoint's keys and a workflow leg's headers — at the module
+    objects every caller reaches them through. Tests that pin the real
+    behaviour request ``real_providers`` and get none of this.
     """
     if "real_providers" in request.fixturenames:
         yield

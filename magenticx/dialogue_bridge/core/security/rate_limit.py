@@ -79,6 +79,16 @@ def user_path_identity(request: Request) -> str:
     return request.path_params.get("user_id") or ip_identity(request)
 
 
+def _per_user(name: str, scope: str):
+    """A per-path-user limit from ``RATE_LIMIT_SETTINGS.<name>_max_attempts / _window_seconds``."""
+    return rate_limit(
+        (getattr(settings.rate_limit, f"{name}_max_attempts"), getattr(settings.rate_limit, f"{name}_window_seconds")),
+        scope=scope,
+        identifier=user_path_identity,
+        emit_headers=True,
+    )
+
+
 # --- Named per-route dependencies ------------------------------------------
 # Routers declare policy by name; the numbers stay in core/settings.py so every
 # limit is env-tunable per environment without a code change.
@@ -293,12 +303,7 @@ suggestions_rate_limit = rate_limit(
 
 # ``/rename`` with no text: a title written by the user's main model — per
 # user, after auth + CSRF, like the suggestions it shares the model cost with.
-title_generate_rate_limit = rate_limit(
-    (settings.rate_limit.title_generate_max_attempts, settings.rate_limit.title_generate_window_seconds),
-    scope="title-generate",
-    identifier=user_path_identity,
-    emit_headers=True,
-)
+title_generate_rate_limit = _per_user("title_generate", "title-generate")
 
 # Background tasks (plan 41) — per user, after auth (+ CSRF on mutations).
 # Reading the tree is cheap and frequent (every conversation open); stopping a
@@ -507,16 +512,6 @@ mcp_client_metadata_rate_limit = rate_limit(
 
 # Settings → Providers and the per-agent model choice (plan 47 §5): per
 # user, each limit an endpoint parameter after the auth (and CSRF) checks.
-def _per_user(name: str, scope: str):
-    """A per-path-user limit from ``RATE_LIMIT_SETTINGS.<name>_max_attempts / _window_seconds``."""
-    return rate_limit(
-        (getattr(settings.rate_limit, f"{name}_max_attempts"), getattr(settings.rate_limit, f"{name}_window_seconds")),
-        scope=scope,
-        identifier=user_path_identity,
-        emit_headers=True,
-    )
-
-
 provider_read_rate_limit = _per_user("provider_read", "provider-read")
 provider_key_rate_limit = _per_user("provider_key", "provider-key")
 provider_test_rate_limit = _per_user("provider_test", "provider-test")

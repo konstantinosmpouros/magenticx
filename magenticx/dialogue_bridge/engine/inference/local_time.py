@@ -1,8 +1,9 @@
 """The user's local clock on the run context: their time zone and locale.
 
-The agent states the current date and time in its prompt. The *time* is always
-the agents service's own clock — the browser's clock is never trusted — but
-which zone to read it in, and the language tag, come from the user:
+The agents service puts the current date and time on each new message (not in
+the system prompt, so the prompt cache holds). The *time* is always its own
+clock — the browser's clock is never trusted — but which zone to read it in,
+and the language tag, come from the user:
 
 * The browser sends its IANA time zone and language tag with every run start
   (``InferenceStartPayload`` / ``AgentTrialStart``). The schema already dropped

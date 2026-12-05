@@ -343,7 +343,7 @@ app.include_router(
     prefix="/v1/conversations",
     tags=["Conversations"],
 )
-# Plan 41: a conversation's task tree, queued message and channel socket. Its
+# Plan 41: a conversation's task tree, queued message and channel stream (SSE). Its
 # paths are three segments deep, so they never shadow /{user_id}/{conversation_id}.
 app.include_router(
     conversation_tasks_router,

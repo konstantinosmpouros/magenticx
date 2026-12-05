@@ -144,8 +144,7 @@ async def create_realtime_session_with_agents(
             )
             response.raise_for_status()
     except httpx.HTTPStatusError as exc:
-        if await providers.broken_from_response(user_id, exc.response, source="realtime_voice"):
-            raise providers.ProviderAccessError(providers.CODE_INVALID, ["openai"]).to_http() from exc
+        await providers.raise_if_key_rejected(user_id, exc.response, source="realtime_voice")
         upstream_error_handler.raise_http_error(
             logger,
             exc,

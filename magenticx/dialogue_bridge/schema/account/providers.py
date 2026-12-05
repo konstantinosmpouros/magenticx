@@ -34,8 +34,6 @@ from schema.base import EffortLevel, UTCDateTime
 PROVIDER_ID_PATTERN = r"^(?:openai|anthropic|google|xai|endpoint:[A-Za-z0-9][A-Za-z0-9_.-]{0,39})$"
 #: A model spec: ``<provider>:<model>`` (``endpoint:<id>:<model>``).
 MODEL_SPEC_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_.:/@+-]{2,255}$"
-#: A model slot: ``main``, ``summarizer`` or a sub-agent path.
-MODEL_SLOT_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_.:/ -]{0,255}$"
 
 EmbeddingState = Literal["unset", "ready", "provider_inactive", "provider_broken", "model_unavailable"]
 ProviderState = Literal["not_configured", "configured", "validated", "active", "inactive", "broken"]
@@ -292,7 +290,6 @@ class AgentModelChoiceWrite(BaseModel):
 
 
 __all__ = [
-    "MODEL_SLOT_PATTERN",
     "MODEL_SPEC_PATTERN",
     "PROVIDER_ID_PATTERN",
     "SERVER_ID_PATTERN",

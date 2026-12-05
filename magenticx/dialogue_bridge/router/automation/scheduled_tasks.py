@@ -69,7 +69,7 @@ async def createScheduledTask(
     "/{user_id}/{task_id}",
     response_model=ScheduledTaskOut,
     status_code=status.HTTP_200_OK,
-    summary="Update a scheduled task (pause/resume, edit label/prompt/tools)",
+    summary="Update any field of a scheduled task (pause/resume, title, prompt, agent, target, approval mode, limits, cadence)",
 )
 async def updateScheduledTask(
     user_id: str,

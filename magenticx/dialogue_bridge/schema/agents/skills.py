@@ -74,7 +74,7 @@ class UserSkillDetail(BaseModel):
 
 
 class CustomSkillCreateRequest(BaseModel):
-    """Request body for ``POST /v1/users/{user_id}/skills/custom``.
+    """Request body for ``POST /v1/skills/users/{user_id}/custom``.
 
     A custom skill is a folder of files; one must be ``SKILL.md``. The list is
     bounded here as cheap DoS protection — the agents service enforces the

@@ -76,7 +76,7 @@ from engine.inference.composer_queue import pending_queue_conversations, send_qu
 from engine.inference.channel import publish_run_started
 from engine.inference.runs.manager import inference_run_manager
 from engine.inference.runs.finish import register_run_finished_hook
-from engine.account.providers import PROVIDER_BLOCK_CODES
+from engine.account.providers import block_code
 from engine.inference.start import create_run_and_respond
 from utils.validators import load_conversation_full
 
@@ -213,8 +213,7 @@ async def _wake_once(item: OutboxItem, session_factory: SessionFactory) -> tuple
             await db.rollback()
             # Plan 47: a provider the agent needs is off — not "busy"; waiting
             # would retry forever, so the wake-up is skipped (logged below).
-            blocked = isinstance(exc.detail, dict) and exc.detail.get("code") in PROVIDER_BLOCK_CODES
-            if exc.status_code == status.HTTP_409_CONFLICT and not blocked:
+            if exc.status_code == status.HTTP_409_CONFLICT and block_code(exc) is None:
                 return WakeOutcome.BUSY, None
             if exc.status_code == status.HTTP_429_TOO_MANY_REQUESTS:
                 return WakeOutcome.DEFERRED, None

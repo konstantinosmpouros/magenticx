@@ -1520,11 +1520,6 @@ class UserSecretUsageTable(Base):
     uses = Column(Integer, nullable=False, server_default="0")
 
 
-#: ``user_providers.validation``: no test passed yet, the last test passed, or
-#: the provider refused the key (401/403) at a test or during a call.
-PROVIDER_VALIDATION_STATES = ("unchecked", "passed", "failed_auth")
-
-
 class UserProviderTable(Base):
     """One model provider a user configured (plan 47 §4): OpenAI, Anthropic, … or an admin endpoint.
 
@@ -1543,8 +1538,8 @@ class UserProviderTable(Base):
     here: it is read from the admin's list in the agents service, so a row
     cannot point anywhere else. ``models`` holds the model ids the provider
     listed for this key at the last check (their facts come from the catalogue);
-    ``broken_reason`` is coarse (``provider_401``, ``provider_403``,
-    ``revoked``), never provider text. Times are naive UTC.
+    ``broken_reason`` is coarse (``provider_401``, ``provider_refused``…),
+    never provider text. Times are naive UTC.
 
     ``embedding_model`` is the user's embedding model (plan 47 phase 4), a spec
     of this provider (``openai:text-embedding-3-small``): conversation search

@@ -14,8 +14,8 @@ the route cannot be used to learn whether an id exists.
 * A workflow run is live while ``workflow_runs.status`` is ``queued``,
   ``running`` or ``waiting``.
 
-The answer is ``{"mcp_access": {...}, "providers": {...}, "endpoints": {...}}`` and is never
-written anywhere: not to the task row, not to a log. ``mcp_access`` is
+The answer is ``{"mcp_access", "providers", "endpoints", "options"}`` and is
+never written anywhere: not to the task row, not to a log. ``mcp_access`` is
 ``null`` when MCP is off here. ``providers`` (plan 47 §3.7) holds the keys of
 the owner's **active** providers that the run's models need: for a task, the
 providers of every model slot of its root run's agent tree (the user's
@@ -99,21 +99,22 @@ async def _task_providers(db: AsyncSession, user_id: str, task_id: str) -> list[
     )).first()
     if row is None:
         return []
-    needed = model_availability.specs_providers([row.model])
-    agent_id = await db.scalar(select(MessageTable.agent_id).where(MessageTable.id == row.root_run_id))         if row.root_run_id else None
+    agent_id = (
+        await db.scalar(select(MessageTable.agent_id).where(MessageTable.id == row.root_run_id))
+        if row.root_run_id else None
+    )
     agent = await get_agent_by_id(agent_id) if agent_id else None
-    if agent is not None and getattr(agent, "slug", None):
-        try:
-            slots = await model_availability.fetch_model_slots(user_id, agent.slug)
-        except HTTPException:
-            return needed
-        overrides = await model_availability.user_overrides(db, user_id, agent.slug)
-        specs = [overrides.get(s["slot"]) or s.get("default_spec") for s in slots]
-        needed = model_availability.specs_providers([*specs, row.model])
-    return needed
+    if agent is None or not getattr(agent, "slug", None):
+        return model_availability.specs_providers([row.model])
+    try:
+        slots, overrides = await model_availability.slots_with_overrides(db, user_id, agent.slug)
+    except HTTPException:
+        return model_availability.specs_providers([row.model])
+    specs = model_availability.effective_specs(slots, overrides).values()
+    return model_availability.specs_providers([*specs, row.model])
 
 
-async def _workflow_providers(user_id: str, run_id: str, db: AsyncSession) -> list[str]:
+async def _workflow_providers(db: AsyncSession, user_id: str, run_id: str) -> list[str]:
     """The providers of the LLM nodes of a workflow run's pinned version."""
     row = (await db.execute(
         select(WorkflowRunTable.workflow_id, WorkflowRunTable.version_no).where(WorkflowRunTable.id == run_id)
@@ -131,7 +132,7 @@ async def _workflow_providers(user_id: str, run_id: str, db: AsyncSession) -> li
 async def background_credentials(
     db: AsyncSession, *, user_id: str, task_id: str | None, workflow_run_id: str | None
 ) -> dict[str, Any]:
-    """``{"mcp_access": …, "providers": …}`` for a live background run of ``user_id``; 404 otherwise."""
+    """``{"mcp_access", "providers", "endpoints", "options"}`` for a live background run of ``user_id``; 404 otherwise."""
     if task_id is not None:
         live = await _task_is_live(db, user_id, task_id)
         kind, run_ref = "task", task_id
@@ -145,7 +146,7 @@ async def background_credentials(
     bundle = await build_bundle(db, user_id, run_id=run_ref)
     needed = (
         await _task_providers(db, user_id, task_id) if task_id is not None
-        else await _workflow_providers(user_id, run_ref, db)
+        else await _workflow_providers(db, user_id, run_ref)
     )
     keys = (await providers.all_active_credentials(user_id, run_id=run_ref, needed=needed) if needed
             else providers.ProviderKeys())

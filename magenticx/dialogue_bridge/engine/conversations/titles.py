@@ -14,8 +14,7 @@ Two ways in, one call to the agents service (``POST /titles/generate``):
 
 Both send the user's **effective main model** (default + their ``main``
 override) as ``model`` and only that provider's key; agents runs it at the
-lowest effort the model lists. There is no separate utility model and no
-fallback to another provider.
+lowest effort the model lists. No other model or provider is ever tried.
 """
 import random
 from typing import Any, Dict, List, Optional

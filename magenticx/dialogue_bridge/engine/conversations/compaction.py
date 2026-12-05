@@ -135,6 +135,20 @@ def _agents_body(
     }
 
 
+async def _provider_access(
+    db: AsyncSession, user_id: str, agent: Any
+) -> tuple[model_availability.RunModels, dict[str, str]]:
+    """The agent tree's models for this user and the provider headers of a compaction call.
+
+    Every provider the tree needs must be active (``409`` / ``428`` otherwise),
+    like a run's; the keys are opened for this one call.
+    """
+    run_models = await model_availability.require_run_models(db, user_id, agent)
+    headers = await providers.required_headers(user_id, run_models.providers, kind="compaction",
+                                               specs=run_models.effective.values())
+    return run_models, headers
+
+
 async def _post_agents(
     url: str, body: dict[str, Any], *, action: str,
     extra_headers: dict[str, str] | None = None, user_id: str | None = None,
@@ -161,9 +175,7 @@ async def _post_agents(
     if response.status_code == status.HTTP_409_CONFLICT:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="The conversation moved on; nothing was changed.")
     if user_id is not None:
-        broken = await providers.broken_from_response(user_id, response, source="compaction")
-        if broken:
-            raise providers.ProviderAccessError(providers.CODE_INVALID, [broken]).to_http()
+        await providers.raise_if_key_rejected(user_id, response, source="compaction")
     if response.status_code >= 400:
         logger.warning("compaction_agents_failed", "The agents service refused a compaction",
                        action=action, status_code=response.status_code)
@@ -313,14 +325,8 @@ async def compact_conversation(
     if await _has_children(db, message.id):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Compact from the latest answer of the conversation.")
     agent = await _compaction_agent(message, conversation, user_id)
-    # Plan 47: the summary runs on the user's own keys. Every provider the
-    # agent tree needs must be active — refused before the lock is taken.
-    try:
-        run_models = await model_availability.resolve_run_models(db, user_id, agent)
-    except providers.ProviderAccessError as exc:
-        raise exc.to_http(agent_id=agent.id) from exc
-    provider_headers = await providers.required_headers(user_id, run_models.providers, kind="compaction",
-                                                        specs=run_models.effective.values())
+    # Plan 47: the summary runs on the user's own keys — refused before the lock is taken.
+    run_models, provider_headers = await _provider_access(db, user_id, agent)
 
     if not await compaction_locks.acquire(conversation.id):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This conversation is already being compacted.")
@@ -393,12 +399,7 @@ async def undo_conversation_compaction(
     # Plan 47: undo calls no model, but agents rebuilds the agent's graph to
     # rewind its checkpoint, and that graph's models are built on the user's
     # keys — so undo needs them too, checked like a compaction.
-    try:
-        run_models = await model_availability.resolve_run_models(db, user_id, agent)
-    except providers.ProviderAccessError as exc:
-        raise exc.to_http(agent_id=agent.id) from exc
-    provider_headers = await providers.required_headers(user_id, run_models.providers, kind="compaction",
-                                                        specs=run_models.effective.values())
+    run_models, provider_headers = await _provider_access(db, user_id, agent)
 
     if not await compaction_locks.acquire(conversation.id):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This conversation is already being compacted.")

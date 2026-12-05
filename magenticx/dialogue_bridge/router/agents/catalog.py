@@ -52,8 +52,10 @@ async def get_available_agents(user: AuthUser = Depends(require_current_user), d
 
 @router.get("/models", response_model=list[ModelChoice], status_code=status.HTTP_200_OK)
 async def get_available_models(user: AuthUser = Depends(require_current_user), db: AsyncSession = Depends(get_db)):
-    """The models a user agent may run on (the builder's model picker): plan 47's picker
-    rule — the offered models of the caller's active providers, newest first per provider."""
+    """The models the caller can run, as one flat list of ``{id, label, default, provider}``:
+    plan 47's picker rule — the offered models of their active providers, newest first per
+    provider, the first one marked default. No UI screen reads it (the pickers group by
+    provider from ``/v1/providers/{uid}/models``); it stays for API clients."""
     payload = await model_availability.builder_model_choices(db, user.id)
     logger.info("models_fetched", "Listed the caller's offered models", count=len(payload))
     return [ModelChoice.model_validate(item) for item in payload]

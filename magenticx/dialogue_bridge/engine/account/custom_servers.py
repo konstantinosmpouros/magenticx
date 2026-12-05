@@ -53,6 +53,7 @@ def _utcnow() -> datetime:
 
 
 def _url(raw: str) -> str:
+    """The normalized base URL, or ``422 custom_server_url_invalid`` with the reason it was refused."""
     try:
         return normalize_public_https_url(raw)
     except PublicUrlRefused as exc:
@@ -149,14 +150,7 @@ async def update_server(
             moved = True
             if row is not None:
                 # Never on at a host that has not passed a test.
-                row.validation = "unchecked"
-                row.enabled = False
-                row.validated_at = None
-                row.broken_at = None
-                row.broken_reason = None
-                row.models = None
-                row.models_fetched_at = None
-                row.updated_at = now
+                providers.reset_to_untested(row, now)
     if body.name is not None and body.name != server.name:
         await _check_name_free(db, user_id, body.name, except_id=server.id)
         server.name = body.name

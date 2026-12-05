@@ -1,11 +1,12 @@
 """Per-conversation message embeddings (pgvector) — generation + retrieval, on each user's own model.
 
 Every user has at most one **embedding model** (plan 47 phase 4;
-``engine.account.embedding_model``), chosen by the bridge from an active
-provider that offers one — nobody picks it by hand. The agents service embeds (``POST /embed``, the model spec in the
-body, the user's key in ``X-Provider-Credentials``) and the vectors are stored
-here in ``message_embeddings``, tagged with the producing model's spec and
-their length. There is no shared key and no platform model.
+``engine.account.embedding_model``): chosen by the bridge when a provider that
+offers one turns on, and changeable by the user in Settings. The agents
+service embeds (``POST /embed``, the model spec in the body, the user's key in
+``X-Provider-Credentials``) and the vectors are stored here in
+``message_embeddings``, tagged with the producing model's spec and their
+length. There is no shared key and no platform model.
 
 **The sweeper** fills embeddings in off the request path. Each pass takes the
 owners who chose a model whose provider is ``active`` and still have messages
@@ -41,7 +42,7 @@ from core.logging import get_context, get_logger, hash_identifier
 from core.security.internal_trust import internal_service_headers
 from core.security.tls import get_httpx_verify
 from core.settings import settings
-from engine.account import model_servers, providers
+from engine.account import providers
 from engine.inference.runs.state import ACTIVE_RUN_STATUSES
 from schema import MemoryMessageMatch
 
@@ -362,8 +363,7 @@ async def _owners_due(db: AsyncSession) -> list[EmbeddingOwner]:
     return [
         EmbeddingOwner(user_id=row.user_id, provider_id=row.provider_id, spec=row.embedding_model)
         for row in rows
-        if (providers.provider_info(row.provider_id) is not None
-            or model_servers.is_custom_provider_id(row.provider_id))
+        if providers.is_known_provider_id(row.provider_id)
         and providers.provider_of_spec(row.embedding_model) == row.provider_id
     ]
 

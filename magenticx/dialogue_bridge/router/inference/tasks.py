@@ -130,7 +130,7 @@ async def conversation_events(
     _rate_limited: None = Depends(stream_connect_rate_limit),
     db: AsyncSession = Depends(get_db),
 ) -> StreamingResponse:
-    """The conversation channel over SSE — the frames of the socket below, one
+    """The conversation channel over SSE — the frames of ``engine.inference.channel``, one
     event each (``event:`` = the frame's ``type``, ``id:`` = its ``seq``): the
     queue's state first, then ``task``, ``run_started`` and ``queue`` frames.
     Resume with ``?since=`` or ``Last-Event-ID``; the stream never ends on its

@@ -47,7 +47,7 @@ from engine.agents import model_availability
 from engine.agents.trial_drafts import TrialAgent
 from engine.automation.workflow_runs import start_workflow_run
 from engine.inference.runs.manager import inference_run_manager
-from engine.inference.start import check_run_models, start_inference_flow
+from engine.inference.start import start_inference_flow
 from schema import InferenceStartPayload, MessageIn, WorkflowOut
 
 CATALOG = [
@@ -244,10 +244,10 @@ async def test_a_trial_is_blocked_on_its_drafts_own_models(providers_on, session
     stand_in = TrialAgent(slug="my-bot", name="My Bot", owner_user_id=seeded_user.id)
     async with session_factory() as db:
         with pytest.raises(HTTPException) as blocked:
-            await check_run_models(db, seeded_user.id, stand_in, definition=draft)
+            await model_availability.require_run_models(db, seeded_user.id, stand_in, definition=draft)
         assert blocked.value.detail["providers"] == ["anthropic"]
         # The same draft on OpenAI alone runs.
-        await check_run_models(db, seeded_user.id, stand_in, definition=_definition("openai:gpt-6"))
+        await model_availability.require_run_models(db, seeded_user.id, stand_in, definition=_definition("openai:gpt-6"))
 
 
 async def test_the_try_it_route_answers_409(client, providers_on, agents_service, session_factory, seeded_user):

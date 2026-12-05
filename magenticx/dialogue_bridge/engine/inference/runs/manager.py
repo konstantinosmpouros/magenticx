@@ -351,8 +351,7 @@ class InferenceRunManager:
                     trial_draft = await trial_drafts.get(run_id)
                     await trial_drafts.delete(run_id)
                     if trial_draft is None:
-                        await _mark_run_failed(run_id, runtime, "The draft for this trial run expired. Send it again.")
-                        await self._publish_snapshot(run_id, "terminal")
+                        await self._fail_run(run_id, runtime, "The draft for this trial run expired. Send it again.")
                         return
                     agent = (
                         await get_agent_by_id(run.agent_id) if run.agent_id else trial_draft.agent_for(str(user_id))
@@ -376,12 +375,10 @@ class InferenceRunManager:
                         definition=trial_draft.definition if trial_draft is not None else None,
                     )
                 except providers.ProviderAccessError as exc:
-                    await _mark_run_failed(run_id, runtime, exc.message)
-                    await self._publish_snapshot(run_id, "terminal")
+                    await self._fail_run(run_id, runtime, exc.message)
                     return
                 except HTTPException:
-                    await _mark_run_failed(run_id, runtime, "The agent's models could not be checked. Try again.")
-                    await self._publish_snapshot(run_id, "terminal")
+                    await self._fail_run(run_id, runtime, "The agent's models could not be checked. Try again.")
                     return
                 self._run_providers[run_id] = run_models.providers
                 self._run_specs[run_id] = tuple(spec for spec in run_models.effective.values() if spec)
@@ -682,8 +679,7 @@ class InferenceRunManager:
                     decision_queue = self._resume_queues.get(run_id)
                     if resume_event is None or decision_queue is None:
                         # Shouldn't happen (launch sets them) — treat as failure.
-                        await _mark_run_failed(run_id, runtime, "Resume signalling not initialised.")
-                        await self._publish_snapshot(run_id, "terminal")
+                        await self._fail_run(run_id, runtime, "Resume signalling not initialised.")
                         return
 
                     # A pause that came back on an interrupt already answered is
@@ -769,8 +765,7 @@ class InferenceRunManager:
             await self._publish_snapshot(run_id, "terminal")
         except Exception:
             logger.error("inference_run_failed", "Detached inference run failed", exc_info=True, run_id=run_id)
-            await _mark_run_failed(run_id, runtime, "The agent stream ended unexpectedly.")
-            await self._publish_snapshot(run_id, "terminal")
+            await self._fail_run(run_id, runtime, "The agent stream ended unexpectedly.")
         finally:
             self._cancel_events.pop(run_id, None)
 
@@ -798,8 +793,7 @@ class InferenceRunManager:
             async with client.stream("POST", agent_url, json=body, headers=headers) as response:
                 refused = await _provider_failure(str(run_meta.get("userId")), response)
                 if refused is not None:
-                    await _mark_run_failed(run_id, runtime, refused)
-                    await self._publish_snapshot(run_id, "terminal")
+                    await self._fail_run(run_id, runtime, refused)
                     return "failed"
                 response.raise_for_status()
                 async for chunk in response.aiter_bytes():
@@ -809,8 +803,7 @@ class InferenceRunManager:
                         if event.get("type") == "RUN_ERROR":
                             await _note_run_error(str(run_meta.get("userId")), event)
                             runtime.apply_event(event)
-                            await _mark_run_failed(run_id, runtime, str(event.get("message") or "Agent stream failed."))
-                            await self._publish_snapshot(run_id, "terminal")
+                            await self._fail_run(run_id, runtime, str(event.get("message") or "Agent stream failed."))
                             return "failed"
                         applied = runtime.apply_event(event)
                         if applied is not None:
@@ -867,8 +860,7 @@ class InferenceRunManager:
                 async with client.stream("POST", resume_url, json=body, headers=headers) as response:
                     refused = await _provider_failure(str(run_meta.get("userId")), response)
                     if refused is not None:
-                        await _mark_run_failed(run_id, runtime, refused)
-                        await self._publish_snapshot(run_id, "terminal")
+                        await self._fail_run(run_id, runtime, refused)
                         return "failed"
                     if response.status_code == 409:
                         # Stale interrupts (listed) are recoverable; any other
@@ -888,8 +880,7 @@ class InferenceRunManager:
                             if event.get("type") == "RUN_ERROR":
                                 await _note_run_error(str(run_meta.get("userId")), event)
                                 runtime.apply_event(event)
-                                await _mark_run_failed(run_id, runtime, str(event.get("message") or "Agent resume failed."))
-                                await self._publish_snapshot(run_id, "terminal")
+                                await self._fail_run(run_id, runtime, str(event.get("message") or "Agent resume failed."))
                                 return "failed"
                             applied = runtime.apply_event(event)
                             if applied is not None:
@@ -904,8 +895,7 @@ class InferenceRunManager:
                 detail = "Inference run could not be resumed."
                 if status_code == 409:
                     detail = "The agent has no paused checkpoint for this run. Start a new message instead."
-                await _mark_run_failed(run_id, runtime, detail)
-                await self._publish_snapshot(run_id, "terminal")
+                await self._fail_run(run_id, runtime, detail)
                 return "failed"
         return "completed"
 
@@ -922,17 +912,14 @@ class InferenceRunManager:
         user_id = str(run_meta.get("userId") or "")
         needed = self._run_providers.get(run_id, ())
         try:
-            keys = await providers.credentials_for(user_id, needed, run_id=run_id, kind="run",
-                                                   specs=self._run_specs.get(run_id))
+            return await providers.provider_headers(user_id, needed, run_id=run_id, kind="run",
+                                                    specs=self._run_specs.get(run_id))
         except providers.ProviderAccessError as exc:
-            await _mark_run_failed(run_id, runtime, exc.message)
-            await self._publish_snapshot(run_id, "terminal")
+            await self._fail_run(run_id, runtime, exc.message)
             return None
         except HTTPException:
-            await _mark_run_failed(run_id, runtime, _KEYS_UNAVAILABLE)
-            await self._publish_snapshot(run_id, "terminal")
+            await self._fail_run(run_id, runtime, _KEYS_UNAVAILABLE)
             return None
-        return providers.credentials_header(keys)
 
     async def _recover_from_stale(
         self,
@@ -1037,6 +1024,11 @@ class InferenceRunManager:
             "events": events,
         }
         await self.publish(run_id, frame)
+
+    async def _fail_run(self, run_id: str, runtime: InferenceRunRuntime, message: str) -> None:
+        """Mark the run failed with ``message`` and publish its terminal snapshot."""
+        await _mark_run_failed(run_id, runtime, message)
+        await self._publish_snapshot(run_id, "terminal")
 
     async def _publish_snapshot(self, run_id: str, event_type: str) -> None:
         async with SessionLocal() as db:

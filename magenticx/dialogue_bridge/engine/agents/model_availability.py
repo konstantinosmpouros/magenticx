@@ -129,29 +129,41 @@ async def user_catalog(db: AsyncSession, user_id: str) -> dict[str, dict[str, An
 # ---------------------------------------------------------------------------
 # The picker
 # ---------------------------------------------------------------------------
-def _int_or_none(value: Any) -> int | None:
+def positive_int(value: Any) -> int | None:
+    """A catalogue number (a window, a length) when it is a positive ``int``, else None."""
     return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else None
+
+
+def model_name(row: dict[str, Any]) -> str:
+    """A catalogue row's display name: its name, else its model id, else its spec."""
+    return str(row.get("name") or row.get("model") or row["spec"])
+
+
+def release_date(row: dict[str, Any]) -> str | None:
+    """A catalogue row's release date as text, or None when it has none."""
+    release = row.get("release_date")
+    return str(release) if release else None
 
 
 def _picker_model(row: dict[str, Any]) -> PickerModel:
     efforts = [e for e in row.get("effort_levels") or [] if isinstance(e, str)]
     default = row.get("default_effort") if row.get("default_effort") in efforts else None
-    release = row.get("release_date")
     return PickerModel(
         spec=row["spec"],
-        name=str(row.get("name") or row.get("model") or row["spec"]),
-        contextWindow=_int_or_none(row.get("context_window")),
-        maxOutput=_int_or_none(row.get("max_output")),
+        name=model_name(row),
+        contextWindow=positive_int(row.get("context_window")),
+        maxOutput=positive_int(row.get("max_output")),
         reasoning=bool(row.get("reasoning")),
         effortLevels=efforts,
         defaultEffort=default,
         inputs=[i for i in row.get("inputs") or [] if isinstance(i, str)],
-        releaseDate=str(release) if release else None,
+        releaseDate=release_date(row),
     )
 
 
 def newest_first(model: Any) -> tuple:
-    # Newest first; undated models after the dated ones, then by name (any model with both fields).
+    """Sort key for picker entries (anything with ``releaseDate`` and ``name``): newest first,
+    undated models after the dated ones, then by name."""
     return (model.releaseDate is None, "" if model.releaseDate is None else _invert(model.releaseDate), model.name)
 
 
@@ -165,6 +177,26 @@ def is_offered_kind(row: dict[str, Any], kind: str) -> bool:
     return row.get("offered") is True and (row.get("kind") or "chat") == kind
 
 
+def offered_rows(catalog: dict[str, dict[str, Any]], provider_id: str, listed: Iterable[str],
+                 kind: str) -> list[dict[str, Any]]:
+    """The catalogue rows of the models ``provider_id``'s key listed that ``kind``'s picker offers, each once."""
+    return [
+        catalog[spec] for spec in (f"{provider_id}:{model}" for model in dict.fromkeys(listed))
+        if spec in catalog and is_offered_kind(catalog[spec], kind)
+    ]
+
+
+def unavailable_reason(state: str | None, spec: str | None, offered: set[str]) -> str | None:
+    """Why a chosen model cannot run now, or None: its provider's ``state``, then whether it is still offered."""
+    if state == "broken":
+        return "provider_broken"
+    if state != "active":
+        return "provider_inactive"
+    if spec not in offered:
+        return "model_unavailable"
+    return None
+
+
 async def picker(db: AsyncSession, user_id: str) -> PickerResponse:
     """The picker list: per active provider, the offered models its key listed, newest first."""
     active = await providers.active_provider_models(db, user_id)
@@ -174,10 +206,7 @@ async def picker(db: AsyncSession, user_id: str) -> PickerResponse:
     names = await providers.provider_names(db, user_id)
     groups: list[PickerProvider] = []
     for provider_id, listed in active.items():
-        rows = [
-            catalog[spec] for spec in (f"{provider_id}:{model}" for model in dict.fromkeys(listed))
-            if spec in catalog and is_offered_kind(catalog[spec], "chat")
-        ]
+        rows = offered_rows(catalog, provider_id, listed, "chat")
         models = sorted((_picker_model(row) for row in rows), key=newest_first)
         groups.append(PickerProvider(id=provider_id, name=names.get(provider_id, provider_id), models=models))
     return PickerResponse(providers=groups)
@@ -334,6 +363,21 @@ async def user_overrides(db: AsyncSession, user_id: str, slug: str) -> dict[str,
     return {slot: spec for slot, spec in rows.all()}
 
 
+async def slots_with_overrides(
+    db: AsyncSession, user_id: str, slug: str
+) -> tuple[list[dict[str, Any]], dict[str, str]]:
+    """An agent's slots (:func:`fetch_model_slots`) and the user's overrides of those that still exist."""
+    slots = await fetch_model_slots(user_id, slug)
+    known = {s["slot"] for s in slots}
+    overrides = {k: v for k, v in (await user_overrides(db, user_id, slug)).items() if k in known}
+    return slots, overrides
+
+
+def effective_specs(slots: list[dict[str, Any]], overrides: dict[str, str]) -> dict[str, str | None]:
+    """Each slot's model for the user: their override, else the slot's default."""
+    return {s["slot"]: overrides.get(s["slot"]) or s.get("default_spec") for s in slots}
+
+
 @dataclass(frozen=True)
 class RunModels:
     """The models a run uses: the providers it needs and the overrides it sends (never keys)."""
@@ -355,11 +399,8 @@ async def resolve_run_models(
     if definition is not None:
         slots, overrides = definition_slots(definition), {}
     else:
-        slug = getattr(agent, "slug", None) or ""
-        slots = await fetch_model_slots(user_id, slug)
-        known = {s["slot"] for s in slots}
-        overrides = {k: v for k, v in (await user_overrides(db, user_id, slug)).items() if k in known}
-    effective = {s["slot"]: overrides.get(s["slot"]) or s.get("default_spec") for s in slots}
+        slots, overrides = await slots_with_overrides(db, user_id, getattr(agent, "slug", None) or "")
+    effective = effective_specs(slots, overrides)
     needed = specs_providers(effective.values())
     try:
         providers.check_states(needed, await providers.provider_states(db, user_id),
@@ -370,6 +411,22 @@ async def resolve_run_models(
                     code=exc.code, providers=exc.providers, user_ref=hash_identifier(user_id))
         raise
     return RunModels(providers=tuple(needed), overrides=overrides, effective=effective)
+
+
+async def require_run_models(
+    db: AsyncSession, user_id: str, agent: Any, *, definition: dict[str, Any] | None = None
+) -> RunModels:
+    """:func:`resolve_run_models` for a request: a provider that is not active is its HTTP refusal.
+
+    Refuses a run (or a compaction) before anything is written: ``409
+    provider_inactive`` / ``provider_key_invalid``, ``428 provider_key_missing``.
+    ``definition`` is a Try it draft, checked on its own models. Never a
+    fallback: the user turns the provider on or picks another model.
+    """
+    try:
+        return await resolve_run_models(db, user_id, agent, definition=definition)
+    except providers.ProviderAccessError as exc:
+        raise exc.to_http(agent_id=getattr(agent, "id", None)) from exc
 
 
 async def main_model_spec(db: AsyncSession, user_id: str, agent: Any) -> str | None:
@@ -406,22 +463,10 @@ async def side_call_model(db: AsyncSession, user_id: str, agent: Any | None) -> 
 # ---------------------------------------------------------------------------
 # GET / PUT /v1/agents/{user_id}/{agent_id}/model
 # ---------------------------------------------------------------------------
-def _slot_reason(spec: str | None, states: dict[str, str], offered: set[str]) -> str | None:
-    provider_id = providers.provider_of_spec(spec)
-    state = states.get(provider_id or "")
-    if state == "broken":
-        return "provider_broken"
-    if state != "active":
-        return "provider_inactive"
-    if spec not in offered:
-        return "model_unavailable"
-    return None
-
-
 async def _choice(db: AsyncSession, user_id: str, agent: Any) -> AgentModelChoiceOut:
-    slots = await fetch_model_slots(user_id, agent.slug)
-    known = {s["slot"] for s in slots}
-    overrides = {k: v for k, v in (await user_overrides(db, user_id, agent.slug)).items() if k in known}
+    """The route's answer: each slot with its default, the user's choice and whether it can run,
+    plus the composer's effort fields for the effective main model."""
+    slots, overrides = await slots_with_overrides(db, user_id, agent.slug)
     states = await providers.provider_states(db, user_id)
     try:
         offered: set[str] | None = await offered_specs(db, user_id)
@@ -433,7 +478,8 @@ async def _choice(db: AsyncSession, user_id: str, agent: Any) -> AgentModelChoic
     for slot in slots:
         override = overrides.get(slot["slot"])
         effective = override or slot.get("default_spec")
-        reason = _slot_reason(effective, states, offered if offered is not None else {effective})
+        reason = unavailable_reason(states.get(providers.provider_of_spec(effective) or ""), effective,
+                                    offered if offered is not None else {effective})
         out.append(ModelSlotOut(
             slot=slot["slot"], label=slot["label"], defaultSpec=slot.get("default_spec"), spec=override,
             effectiveSpec=effective, provider=providers.provider_of_spec(effective),
@@ -504,7 +550,7 @@ async def put_model_choice(
 # The builder's model list (GET /v1/catalog/models)
 # ---------------------------------------------------------------------------
 async def builder_model_choices(db: AsyncSession, user_id: str) -> list[dict[str, Any]]:
-    """The picker list flattened for the builder's ``ModelSelect``: ``{id, label, default, provider}``.
+    """The picker list flattened for ``GET /v1/catalog/models``: ``{id, label, default, provider}``.
 
     The first model of the first active provider is the preselected one.
     """
@@ -521,21 +567,31 @@ __all__ = [
     "builder_model_choices",
     "catalog_by_spec",
     "catalog_cache",
-    "user_catalog",
     "check_definition_models",
     "check_specs_offered",
     "check_workflow_models",
     "definition_slots",
     "definition_specs",
+    "effective_specs",
     "fetch_model_slots",
     "get_model_choice",
+    "is_offered_kind",
+    "main_model_spec",
+    "model_name",
+    "newest_first",
+    "offered_rows",
     "offered_specs",
     "picker",
+    "positive_int",
     "put_model_choice",
-    "main_model_spec",
-    "side_call_model",
+    "release_date",
+    "require_run_models",
     "resolve_run_models",
+    "side_call_model",
+    "slots_with_overrides",
     "specs_providers",
+    "unavailable_reason",
+    "user_catalog",
     "user_overrides",
     "workflow_specs",
 ]

@@ -136,6 +136,11 @@ def provider_info(provider_id: str) -> ProviderInfo | None:
     return next((p for p in offered_providers() if p.id == provider_id), None)
 
 
+def is_known_provider_id(provider_id: str) -> bool:
+    """Whether ``provider_id`` names a platform provider or has a custom server's shape (owner not checked)."""
+    return provider_info(provider_id) is not None or model_servers.is_custom_provider_id(provider_id)
+
+
 def _custom_info(server: UserModelServerTable) -> ProviderInfo:
     return ProviderInfo(id=model_servers.provider_id_of(server.id), name=server.name, kind="custom",
                         needs_key=bool(server.needs_key))
@@ -193,7 +198,7 @@ def secret_purpose(provider_id: str) -> str:
     return f"llm_provider:{provider_id}:api_key"
 
 
-async def _require_offered(db: AsyncSession, user_id: str, provider_id: str) -> ProviderInfo:
+async def require_offered(db: AsyncSession, user_id: str, provider_id: str) -> ProviderInfo:
     """The provider, if this user can set it up; 404 otherwise (another user's server too)."""
     info = await user_provider_info(db, user_id, provider_id)
     if info is None:
@@ -234,7 +239,8 @@ async def _rows(db: AsyncSession, user_id: str) -> dict[str, UserProviderTable]:
     return {row.provider_id: row for row in rows}
 
 
-async def _row(db: AsyncSession, user_id: str, provider_id: str) -> UserProviderTable | None:
+async def provider_row(db: AsyncSession, user_id: str, provider_id: str) -> UserProviderTable | None:
+    """The user's lifecycle row for one provider (``None`` = ``not_configured``)."""
     return (
         await db.execute(
             select(UserProviderTable).where(
@@ -242,11 +248,6 @@ async def _row(db: AsyncSession, user_id: str, provider_id: str) -> UserProvider
             )
         )
     ).scalar_one_or_none()
-
-
-async def provider_row(db: AsyncSession, user_id: str, provider_id: str) -> UserProviderTable | None:
-    """The user's lifecycle row for one provider (``None`` = ``not_configured``)."""
-    return await _row(db, user_id, provider_id)
 
 
 async def provider_states(db: AsyncSession, user_id: str) -> dict[str, str]:
@@ -268,9 +269,9 @@ async def active_provider_models(db: AsyncSession, user_id: str) -> dict[str, li
     rows = await _rows(db, user_id)
     infos = await user_offered_providers(db, user_id)
     return {
-        info.id: [m for m in (rows[info.id].models or []) if isinstance(m, str)]
+        info.id: _listed_models(rows[info.id])
         for info in infos
-        if info.id in rows and provider_state(rows[info.id]) == "active"
+        if provider_state(rows.get(info.id)) == "active"
     }
 
 
@@ -300,14 +301,18 @@ def row_options(row: UserProviderTable | None) -> dict[str, str]:
     return {k: v for k, v in raw.items() if k in allowed and isinstance(v, str) and v}
 
 
+def _listed_models(row: UserProviderTable | None) -> list[str]:
+    """The model ids a provider's key listed at its last check (none without a row)."""
+    return [m for m in (row.models or []) if isinstance(m, str)] if row is not None else []
+
+
 def _offered_count(provider_id: str, row: UserProviderTable | None,
                    catalog: dict[str, dict[str, Any]] | None) -> int:
     """How many chat models the pickers offer from this provider (every listed id without a catalogue)."""
-    listed = [m for m in (row.models or []) if isinstance(m, str)] if row is not None else []
+    listed = _listed_models(row)
     if catalog is None:
         return len(listed)
-    return sum(1 for m in dict.fromkeys(listed)
-               if model_availability.is_offered_kind(catalog.get(f"{provider_id}:{m}", {}), "chat"))
+    return len(model_availability.offered_rows(catalog, provider_id, listed, "chat"))
 
 
 async def _catalog_for(db: AsyncSession, user_id: str, rows: Iterable[UserProviderTable]) -> dict[str, dict[str, Any]] | None:
@@ -367,9 +372,9 @@ async def list_providers(db: AsyncSession, user_id: str, session_id: str) -> Pro
 
 async def provider_out(db: AsyncSession, user_id: str, provider_id: str, session_id: str) -> ProviderOut:
     """One provider object, as the list shows it (after a write)."""
-    info = await _require_offered(db, user_id, provider_id)
+    info = await require_offered(db, user_id, provider_id)
     window = await has_secrets_window(session_id)
-    row = await _row(db, user_id, provider_id)
+    row = await provider_row(db, user_id, provider_id)
     return await _out(db, info, row, window=window, server=await _server_for(db, user_id, provider_id),
                       catalog=await _catalog_for(db, user_id, [row] if row is not None else []))
 
@@ -403,12 +408,13 @@ _MAX_MODELS = 2000
 
 
 class ProviderKeys(dict):
-    """The keys a call needs (``{provider id: key}``) and, for its custom servers, their definitions.
+    """The keys a call needs (``{provider id: key}``), with its custom servers and provider options.
 
-    A ``dict`` of keys, so every caller that only forwards keys keeps working;
-    ``endpoints`` is ``{provider id: {"base_url", "egress": true, "models"}}``
-    for the custom servers among them (:func:`model_servers.endpoint_wire`).
-    Held for the one request; :func:`credentials_header` turns it into the headers.
+    The ``dict`` itself is the keys; ``endpoints`` is ``{provider id:
+    {"base_url", "egress": true, "models"}}`` for the custom servers among
+    them (:func:`model_servers.endpoint_wire`), ``options`` the non-secret
+    provider settings. Held for the one request; :func:`credentials_header`
+    turns it into the headers.
     """
 
     def __init__(self, keys: dict[str, str] | None = None, endpoints: dict[str, Any] | None = None,
@@ -502,6 +508,7 @@ def _provider_message(raw: Any) -> str | None:
 
 def _apply_pass(row: UserProviderTable, result: Validation, now: datetime,
                 server: UserModelServerTable | None = None) -> None:
+    """A passed test: the row is ``passed`` with the listed models; a custom server keeps their facts."""
     if server is not None:
         # A custom server lists at most MAX_SERVER_MODELS; their facts land on its own row.
         result = Validation(result.reason, result.models[:model_servers.MAX_SERVER_MODELS], result.facts)
@@ -522,11 +529,36 @@ def _probe(server: UserModelServerTable | None) -> dict[str, Any] | None:
     return model_servers.endpoint_wire(server, models=()) if server is not None else None
 
 
-def _apply_broken(row: UserProviderTable, reason: str, now: datetime) -> None:
+def _broken_reason(reason: str) -> str:
+    """A known coarse reason (``BROKEN_REASONS``); anything else is recorded as ``provider_401``."""
+    return reason if reason in BROKEN_REASONS else "provider_401"
+
+
+def _apply_rejection(row: UserProviderTable, result: Validation, now: datetime, *, user_id: str,
+                     source: str) -> None:
+    """A stored key the provider refused at a test (``auth`` / ``refused``): the row turns ``broken``."""
+    reason = "provider_401" if result.reason == "auth" else "provider_refused"
     row.validation = "failed_auth"
     row.broken_at = now
-    row.broken_reason = reason if reason in BROKEN_REASONS else "provider_401"
+    row.broken_reason = _broken_reason(reason)
     row.last_checked_at = now
+    row.updated_at = now
+    logger.warning("provider_broken", "A provider rejected a stored key", provider=row.provider_id,
+                   reason=reason, source=source, user_ref=hash_identifier(user_id))
+
+
+def reset_to_untested(row: UserProviderTable, now: datetime) -> None:
+    """Back to ``configured`` (a key saved but not tested, or a server moved): off, no models, nothing broken.
+
+    An untested key is never on (the table's CHECK says so too).
+    """
+    row.validation = "unchecked"
+    row.enabled = False
+    row.validated_at = None
+    row.broken_at = None
+    row.broken_reason = None
+    row.models = None
+    row.models_fetched_at = None
     row.updated_at = now
 
 
@@ -548,7 +580,7 @@ async def save_key(db: AsyncSession, user_id: str, provider_id: str, api_key: st
     off later. ``workspace_id`` (Anthropic only) is stored on the row as a
     non-secret option, sent with the test and every later call.
     """
-    info = await _require_offered(db, user_id, provider_id)
+    info = await require_offered(db, user_id, provider_id)
     server = await _server_for(db, user_id, provider_id)
     key = api_key.strip()
     if info.needs_key and not key:
@@ -565,7 +597,7 @@ async def save_key(db: AsyncSession, user_id: str, provider_id: str, api_key: st
     except user_secrets.UserSecretsError as exc:
         await db.rollback()
         raise exc.to_http() from exc
-    row = await _row(db, user_id, provider_id)
+    row = await provider_row(db, user_id, provider_id)
     if row is None:
         row = UserProviderTable(user_id=user_id, provider_id=provider_id, enabled=False, validation="unchecked",
                                 created_at=now, updated_at=now)
@@ -591,16 +623,9 @@ async def save_key(db: AsyncSession, user_id: str, provider_id: str, api_key: st
         row.enabled = True
         row.disabled_at = None
     else:
-        # Saved but not tested: never on until a test passes (the CHECK says so too).
-        row.validation = "unchecked"
-        row.enabled = False
-        row.validated_at = None
-        row.broken_at = None
-        row.broken_reason = None
-        row.models = None
-        row.models_fetched_at = None
+        # Saved but not tested: never on until a test passes.
+        reset_to_untested(row, now)
         row.last_checked_at = now
-        row.updated_at = now
     await db.commit()
     logger.info("provider_key_saved", "A provider key was saved and tested", provider=provider_id,
                 outcome=result.reason, state=provider_state(row), user_ref=hash_identifier(user_id))
@@ -609,9 +634,9 @@ async def save_key(db: AsyncSession, user_id: str, provider_id: str, api_key: st
 
 async def retest_provider(db: AsyncSession, user_id: str, provider_id: str, session_id: str) -> ProviderOut:
     """Run the test call again with the stored key; update the state and the model list."""
-    info = await _require_offered(db, user_id, provider_id)
+    info = await require_offered(db, user_id, provider_id)
     server = await _server_for(db, user_id, provider_id)
-    row = await _row(db, user_id, provider_id)
+    row = await provider_row(db, user_id, provider_id)
     if row is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
                             detail={"code": "provider_not_configured", "message": "Set this provider up first."})
@@ -631,10 +656,7 @@ async def retest_provider(db: AsyncSession, user_id: str, provider_id: str, sess
     if result.reason == "ok":
         _apply_pass(row, result, now, server)
     elif result.reason in ("auth", "refused"):
-        reason = "provider_401" if result.reason == "auth" else "provider_refused"
-        _apply_broken(row, reason, now)
-        logger.warning("provider_broken", "A provider rejected a stored key", provider=provider_id,
-                       reason=reason, source="test", user_ref=hash_identifier(user_id))
+        _apply_rejection(row, result, now, user_id=user_id, source="test")
     else:
         row.last_checked_at = now
         row.updated_at = now
@@ -646,8 +668,8 @@ async def retest_provider(db: AsyncSession, user_id: str, provider_id: str, sess
 
 async def set_enabled(db: AsyncSession, user_id: str, provider_id: str, enabled: bool, session_id: str) -> ProviderOut:
     """Turn a provider on (needs a passed test) or off (always, at once)."""
-    await _require_offered(db, user_id, provider_id)
-    row = await _row(db, user_id, provider_id)
+    await require_offered(db, user_id, provider_id)
+    row = await provider_row(db, user_id, provider_id)
     if row is None:
         if not enabled:
             return await provider_out(db, user_id, provider_id, session_id)
@@ -675,7 +697,7 @@ async def remove_provider(db: AsyncSession, user_id: str, provider_id: str) -> N
 
     A custom server has no ``not_configured``: removing it deletes the server too.
     """
-    await _require_offered(db, user_id, provider_id)
+    await require_offered(db, user_id, provider_id)
     server = await _server_for(db, user_id, provider_id)
     if server is not None:
         await db.delete(server)
@@ -700,7 +722,7 @@ async def mark_broken(user_id: str, provider_id: str, *, reason: str = "provider
     is kept, so a replaced key returns to ``active`` if it was on. Never
     raises: a failure to record it costs the banner, not the caller's answer.
     """
-    if provider_info(provider_id) is None and not model_servers.is_custom_provider_id(provider_id):
+    if not is_known_provider_id(provider_id):
         return False
     now = _utcnow()
     try:
@@ -713,7 +735,7 @@ async def mark_broken(user_id: str, provider_id: str, *, reason: str = "provider
                     UserProviderTable.validation == "passed",
                 )
                 .values(validation="failed_auth", broken_at=now, last_checked_at=now, updated_at=now,
-                        broken_reason=reason if reason in BROKEN_REASONS else "provider_401")
+                        broken_reason=_broken_reason(reason))
             )
             await db.commit()
     except SQLAlchemyError as exc:
@@ -738,6 +760,24 @@ async def broken_from_response(user_id: str, response: httpx.Response, *, source
         await mark_broken(user_id, detail["provider"], source=source)
         return detail["provider"]
     return None
+
+
+async def raise_if_key_rejected(user_id: str, response: httpx.Response, *, source: str) -> None:
+    """For a route: an agents ``401 provider_key_invalid`` marks the provider broken and is its ``409``."""
+    broken = await broken_from_response(user_id, response, source=source)
+    if broken:
+        raise ProviderAccessError(CODE_INVALID, [broken]).to_http()
+
+
+def block_code(exc: Exception) -> str | None:
+    """The provider code (``PROVIDER_BLOCK_CODES``) of a start refused for a provider, else None.
+
+    Lets the headless starters (scheduled fires, queued sends, task wake-ups)
+    tell "a provider is off" — never fixed by waiting — from a busy conversation.
+    """
+    detail = getattr(exc, "detail", None)
+    code = detail.get("code") if isinstance(detail, dict) else None
+    return code if code in PROVIDER_BLOCK_CODES else None
 
 
 # ---------------------------------------------------------------------------
@@ -825,10 +865,11 @@ async def require_active(db: AsyncSession, user_id: str, needed: Iterable[str]) 
 
 
 async def _open_keys(db: AsyncSession, user_id: str, provider_ids: list[str], *, run_id: str | None,
-                     infos: dict[str, ProviderInfo] | None = None) -> dict[str, str]:
+                     infos: dict[str, ProviderInfo]) -> dict[str, str]:
+    """Open the stored key of each provider for one model call (``infos``: the user's offering by id)."""
     keys: dict[str, str] = {}
     for provider_id in provider_ids:
-        info = (infos or {}).get(provider_id) or provider_info(provider_id)
+        info = infos.get(provider_id)
         value = await user_secrets.read_for_call(
             db, user_id=user_id, purpose=secret_purpose(provider_id), reason="model_call", run_id=run_id
         )
@@ -854,6 +895,11 @@ def _endpoints(servers: dict[str, UserModelServerTable], provider_ids: Iterable[
         pid: model_servers.endpoint_wire(servers[pid], _models_for(pid, specs))
         for pid in provider_ids if pid in servers
     }
+
+
+def _options(rows: dict[str, UserProviderTable], provider_ids: Iterable[str]) -> dict[str, dict[str, str]]:
+    """The non-secret options of the providers among ``provider_ids`` that have any."""
+    return {pid: options for pid in provider_ids if (options := row_options(rows.get(pid)))}
 
 
 async def credentials_for(
@@ -882,25 +928,34 @@ async def credentials_for(
         except user_secrets.UserSecretsError as exc:
             raise exc.to_http() from exc
         endpoints = _endpoints(servers, needed, specs)
-        options = {pid: row_options(rows.get(pid)) for pid in needed if row_options(rows.get(pid))}
+        options = _options(rows, needed)
     logger.info("provider_credentials_opened", "Opened provider keys for a model call", kind=kind,
                 providers=needed, run_ref=hash_identifier(run_id) if run_id else None,
                 user_ref=hash_identifier(user_id))
     return ProviderKeys(keys, endpoints, options)
 
 
+async def provider_headers(user_id: str, provider_ids: Iterable[str], *, kind: str, run_id: str | None = None,
+                           specs: Iterable[str | None] | None = None) -> dict[str, str]:
+    """:func:`credentials_for` as the request headers (:func:`credentials_header`) of one call.
+
+    Raises like :func:`credentials_for`; for the background callers (a run or
+    workflow leg) that turn a refusal into a failed run.
+    """
+    return credentials_header(await credentials_for(user_id, provider_ids, run_id=run_id, kind=kind, specs=specs))
+
+
 async def required_headers(user_id: str, provider_ids: Iterable[str], *, kind: str,
                            run_id: str | None = None, specs: Iterable[str | None] | None = None) -> dict[str, str]:
-    """The provider headers for a call that cannot run without these providers.
+    """:func:`provider_headers` for a route that cannot run without these providers.
 
     Dictation, read-aloud and realtime voice (OpenAI only, §3.6), manual
     compaction: a provider that is not active is the route's ``409`` / ``428``.
     """
     try:
-        keys = await credentials_for(user_id, provider_ids, run_id=run_id, kind=kind, specs=specs)
+        return await provider_headers(user_id, provider_ids, kind=kind, run_id=run_id, specs=specs)
     except ProviderAccessError as exc:
         raise exc.to_http() from exc
-    return credentials_header(keys)
 
 
 async def side_call_credentials(user_id: str, spec: str | None, *, kind: str) -> ProviderKeys | None:
@@ -937,11 +992,15 @@ async def all_active_credentials(user_id: str, *, run_id: str | None, needed: It
     task's own call then fails the way a run's would. Custom servers come with
     their definitions (every offered model: the answer is a body, not a header).
     """
+    wanted_ids = None if needed is None else set(needed)
     async with SessionLocal() as db:
         infos_list, servers = await _user_offering(db, user_id)
         infos = {info.id: info for info in infos_list}
-        active = list((await active_provider_models(db, user_id)).keys())
-        wanted = active if needed is None else [p for p in active if p in set(needed)]
+        rows = await _rows(db, user_id)
+        wanted = [
+            pid for pid in infos
+            if provider_state(rows.get(pid)) == "active" and (wanted_ids is None or pid in wanted_ids)
+        ]
         keys: dict[str, str] = {}
         for provider_id in wanted:
             try:
@@ -951,8 +1010,7 @@ async def all_active_credentials(user_id: str, *, run_id: str | None, needed: It
             except user_secrets.UserSecretsError as exc:
                 raise exc.to_http() from exc
         endpoints = _endpoints(servers, list(keys), None)
-        rows = await _rows(db, user_id)
-        options = {p: row_options(rows.get(p)) for p in keys}
+        options = _options(rows, keys)
     return ProviderKeys(keys, endpoints, options)
 
 
@@ -987,7 +1045,7 @@ async def check_due_providers_once() -> int:
                 info = await user_provider_info(db, user_id, provider_id)
                 server = await _server_for(db, user_id, provider_id)
                 probe = _probe(server)
-                options = row_options(await _row(db, user_id, provider_id))
+                options = row_options(await provider_row(db, user_id, provider_id))
                 key = await user_secrets.read_for_call(
                     db, user_id=user_id, purpose=secret_purpose(provider_id), reason="validate"
                 ) or ""
@@ -1008,10 +1066,7 @@ async def check_due_providers_once() -> int:
             if result.reason == "ok":
                 _apply_pass(row, result, now, await _server_for(db, user_id, provider_id))
             elif result.reason in ("auth", "refused"):
-                reason = "provider_401" if result.reason == "auth" else "provider_refused"
-                _apply_broken(row, reason, now)
-                logger.warning("provider_broken", "A provider rejected a stored key", provider=provider_id,
-                               reason=reason, source="daily_check", user_ref=hash_identifier(user_id))
+                _apply_rejection(row, result, now, user_id=user_id, source="daily_check")
             else:
                 row.last_checked_at = now
             await db.commit()
@@ -1036,6 +1091,8 @@ async def run_provider_daily_check(stop_event: asyncio.Event) -> None:
             logger.warning("provider_daily_check_failed", "The provider check could not reach the database",
                            error_type=type(exc).__name__)
         except Exception:
+            # The loop's last guard (like the MCP sweep's): a dead loop would leave
+            # revoked keys looking active, far worse than one logged failure.
             logger.error("provider_daily_check_unexpected_error", "Unexpected error in the provider check",
                          exc_info=True)
         if checked >= settings.providers.check_batch_size:
@@ -1060,18 +1117,20 @@ EXPORT_COLUMNS = (
 )
 
 
+@dataclass(frozen=True)
+class _StateView:
+    """The three columns :func:`provider_state` reads, from an exported row instead of an ORM row."""
+
+    enabled: bool
+    validation: str
+    disabled_at: Optional[datetime]
+
+
 def export_row(row: dict[str, Any]) -> dict[str, Any]:
     """One exported provider: its id, derived state, dates and model count."""
     models = row.pop("models", None) or []
     state = provider_state(_StateView(row["enabled"], row["validation"], row["disabled_at"]))  # type: ignore[arg-type]
     return {**row, "state": state, "model_count": len(models)}
-
-
-@dataclass(frozen=True)
-class _StateView:
-    enabled: bool
-    validation: str
-    disabled_at: Optional[datetime]
 
 
 #: A custom server's exported columns: never a key (it is not on this row).
@@ -1098,9 +1157,9 @@ __all__ = [
     "CODE_REJECTED",
     "CREDENTIALS_HEADER",
     "ENDPOINTS_HEADER",
-    "OPTIONS_HEADER",
     "EXPORT_COLUMNS",
     "EXPORT_SERVER_COLUMNS",
+    "OPTIONS_HEADER",
     "PROVIDER_BLOCK_CODES",
     "ProviderAccessError",
     "ProviderInfo",
@@ -1108,6 +1167,7 @@ __all__ = [
     "Validation",
     "active_provider_models",
     "all_active_credentials",
+    "block_code",
     "broken_from_response",
     "check_due_providers_once",
     "check_states",
@@ -1115,29 +1175,34 @@ __all__ = [
     "credentials_header",
     "custom_catalog_rows",
     "export_row",
+    "is_known_provider_id",
     "list_providers",
     "mark_broken",
     "model_of_spec",
     "offered_providers",
+    "provider_headers",
     "provider_info",
     "provider_names",
     "provider_of_spec",
     "provider_order",
     "provider_out",
     "provider_row",
-    "row_options",
     "provider_state",
     "provider_states",
     "purge_user",
+    "raise_if_key_rejected",
     "remove_provider",
-    "required_headers",
     "require_active",
+    "require_offered",
+    "required_headers",
+    "reset_to_untested",
+    "retest_provider",
+    "row_options",
     "run_provider_daily_check",
     "save_key",
     "secret_purpose",
     "set_enabled",
+    "side_call_credentials",
     "user_offered_providers",
     "user_provider_info",
-    "side_call_credentials",
-    "retest_provider",
 ]

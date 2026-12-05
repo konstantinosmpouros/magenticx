@@ -15,8 +15,9 @@ the ``/{provider}`` routes so the words are never read as provider ids.
 OpenAI-compatible servers; their key, test and on/off use the provider routes
 with the server's provider id (``endpoint:custom-<16 hex>``). Adding one with
 a key, moving one that has a key and removing one need the fresh sign-in
-(checked in ``engine.account.custom_servers`` where it depends on the body). Thin: the logic is in ``engine.account.providers`` and
-``engine.agents.model_availability``.
+(checked in ``engine.account.custom_servers`` where it depends on the body).
+Thin: the logic is in ``engine.account.providers``, ``custom_servers``,
+``embedding_model`` and ``engine.agents.model_availability``.
 """
 from typing import Annotated
 

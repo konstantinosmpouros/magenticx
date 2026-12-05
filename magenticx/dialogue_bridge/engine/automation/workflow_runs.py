@@ -818,7 +818,7 @@ def _upstream_failure_message(exc: BaseException) -> str:
 
 
 async def leg_provider_headers(user_id: str, workflow_id: str, version_no: int, run_id: str) -> dict[str, str]:
-    """``X-Provider-Credentials`` for one leg of a workflow run (plan 47), or ``{}``.
+    """The provider headers for one leg of a workflow run (plan 47), or ``{}``.
 
     The providers are those of the LLM nodes of the **pinned** version (the one
     that runs), read again for every leg — a resume included — and their keys
@@ -830,8 +830,7 @@ async def leg_provider_headers(user_id: str, workflow_id: str, version_no: int, 
     needed = model_availability.specs_providers(specs)
     if not needed:
         return {}
-    keys = await providers.credentials_for(user_id, needed, run_id=run_id, kind="workflow_run", specs=specs)
-    return providers.credentials_header(keys)
+    return await providers.provider_headers(user_id, needed, run_id=run_id, kind="workflow_run", specs=specs)
 
 
 async def _read_stream(

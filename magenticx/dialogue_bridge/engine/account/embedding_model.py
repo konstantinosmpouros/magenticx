@@ -38,15 +38,14 @@ from schema import EmbeddingModelChoiceOut, EmbeddingModelOption, EmbeddingModel
 
 logger = get_logger(__name__)
 
+
 def _option(row: dict) -> EmbeddingModelOption:
-    dimensions = row.get("dimensions")
-    release = row.get("release_date")
+    """One catalogue row as an option of the embedding-model picker."""
     return EmbeddingModelOption(
         spec=row["spec"],
-        name=str(row.get("name") or row.get("model") or row["spec"]),
-        dimensions=dimensions if isinstance(dimensions, int) and not isinstance(dimensions, bool) and dimensions > 0
-        else None,
-        releaseDate=str(release) if release else None,
+        name=model_availability.model_name(row),
+        dimensions=model_availability.positive_int(row.get("dimensions")),
+        releaseDate=model_availability.release_date(row),
     )
 
 
@@ -59,10 +58,7 @@ async def embedding_options(db: AsyncSession, user_id: str) -> list[EmbeddingMod
     names = await providers.provider_names(db, user_id)
     groups: list[EmbeddingModelProvider] = []
     for provider_id, listed in active.items():
-        rows = [
-            catalog[spec] for spec in (f"{provider_id}:{model}" for model in dict.fromkeys(listed))
-            if spec in catalog and model_availability.is_offered_kind(catalog[spec], "embedding")
-        ]
+        rows = model_availability.offered_rows(catalog, provider_id, listed, "embedding")
         if not rows:
             continue
         models = sorted((_option(row) for row in rows), key=model_availability.newest_first)
@@ -71,6 +67,7 @@ async def embedding_options(db: AsyncSession, user_id: str) -> list[EmbeddingMod
 
 
 async def _choice_row(db: AsyncSession, user_id: str) -> UserProviderTable | None:
+    """The provider row that holds the user's embedding model (at most one), or None."""
     return (
         await db.execute(
             select(UserProviderTable).where(
@@ -103,20 +100,12 @@ async def _describe(db: AsyncSession, user_id: str, groups: list[EmbeddingModelP
     row = await _choice_row(db, user_id)
     if row is None:
         return EmbeddingModelChoiceOut(state="unset", providers=groups)
-    provider_state = providers.provider_state(row)
     offered = {model.spec for group in groups for model in group.models}
-    if provider_state == "broken":
-        state = "provider_broken"
-    elif provider_state != "active":
-        state = "provider_inactive"
-    elif row.embedding_model not in offered:
-        state = "model_unavailable"
-    else:
-        state = "ready"
+    reason = model_availability.unavailable_reason(providers.provider_state(row), row.embedding_model, offered)
     return EmbeddingModelChoiceOut(
         spec=row.embedding_model,
         provider=row.provider_id,
-        state=state,
+        state=reason or "ready",  # type: ignore[arg-type]
         pendingMessages=await _pending_messages(db, user_id),
         providers=groups,
     )
@@ -175,10 +164,7 @@ async def choose(db: AsyncSession, user_id: str, spec: str) -> EmbeddingModelCho
     current = await _choice_row(db, user_id)
     if current is not None and current.embedding_model == spec:
         return await embedding_choice(db, user_id)
-    provider_id = providers.provider_of_spec(spec)
-    if provider_id is None or await providers.user_provider_info(db, user_id, provider_id) is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
-                            detail={"code": "provider_not_found", "message": "No such provider."})
+    await providers.require_offered(db, user_id, providers.provider_of_spec(spec) or "")
     groups = await embedding_options(db, user_id)
     if spec not in {model.spec for group in groups for model in group.models}:
         raise HTTPException(

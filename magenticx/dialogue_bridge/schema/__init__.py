@@ -211,7 +211,6 @@ from schema.agents.skills import (
     UserSkillDetail,
 )
 from schema.account.providers import (
-    MODEL_SLOT_PATTERN,
     MODEL_SPEC_PATTERN,
     PROVIDER_ID_PATTERN,
     SERVER_ID_PATTERN,
@@ -521,7 +520,6 @@ __all__ = [
     "WorkflowVersionPage",
     "WorkflowVersionSummaryOut",
     "WorkflowWrite",
-    "MODEL_SLOT_PATTERN",
     "MODEL_SPEC_PATTERN",
     "PROVIDER_ID_PATTERN",
     "SERVER_ID_PATTERN",

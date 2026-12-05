@@ -55,7 +55,7 @@ from engine.conversations.conversations import init_message
 from engine.inference.channel import publish_queue, publish_run_started
 from engine.inference.runs.state import ACTIVE_RUN_STATUSES
 from engine.inference.runs.manager import inference_run_manager
-from engine.account.providers import PROVIDER_BLOCK_CODES
+from engine.account.providers import block_code
 from engine.inference.start import start_inference_flow
 from engine.inference.steering import INTERJECTION_KIND, clear_doorbell, ring_doorbell, steerable
 
@@ -365,8 +365,7 @@ async def send_queued_messages(
             await db.rollback()
             # A provider the agent needs is off (plan 47): not transient — no
             # run end would ever send it — so it is dropped like a refusal.
-            blocked = isinstance(exc.detail, dict) and exc.detail.get("code") in PROVIDER_BLOCK_CODES
-            if exc.status_code in _TRANSIENT_STATUSES and not blocked:
+            if exc.status_code in _TRANSIENT_STATUSES and block_code(exc) is None:
                 queue = await _requeue_front(db, conversation_id, [*batch, *rest])
                 logger.info("composer_queue_deferred", "Queued messages wait for the next run end",
                             conversation_id=conversation_id, status_code=exc.status_code)
