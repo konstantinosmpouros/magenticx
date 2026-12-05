@@ -102,13 +102,19 @@ Why the bridge and not the agents stream: conversation data is exported per conv
 
 ```text
 README.md                            what each file is
-account/profile.json                 profile (allowlisted columns)
+account/profile.json                 profile (allowlisted columns, incl. time_zone and locale — the browser's
+                                     last IANA zone and language tag the agent reads the clock in)
 account/avatar.webp                  the profile photo, if set
 account/preferences.json             settings
 account/tool_preferences.ndjson
 account/mcp_servers.ndjson           the MCP servers added on the Plugins page (plan 46): server_id, kind, catalogue_id,
                                      display_name, url, auth_type, auth_header (the name only), enabled, trusted, web_search,
                                      installed_at, tools (the approved tool names) — never a key or OAuth setting
+account/providers.ndjson             the model providers you set up (plan 47): provider_id, state, dates,
+                                     model_count — never the key
+account/model_servers.ndjson         your custom model servers (plan 47 §3.12): id, name, base_url,
+                                     needs_key, models and their context windows — never the key
+account/model_choices.ndjson         your model per agent slot (plan 47): agent_slug, slot, model_spec, updated_at
 account/secrets.ndjson               the stored keys and tokens (plan 46): id, purpose, hint (last 4, keys only),
                                      issuer, expires_at, created_at, updated_at, last_used_at, daily_uses [{day, uses}]
                                      — never the value, its wrapped key or its ciphertext
@@ -133,6 +139,10 @@ manifest.json                        counts, sizes, missing parts — written la
 ```
 
 ---
+
+## Model providers in the archive (plan 47)
+
+`account/providers.ndjson` lists the user's configured model providers — `provider_id`, the derived `state` (`configured`, `validated`, `active`, `inactive`, `broken`), `enabled`, `validation`, `validated_at`, `last_checked_at`, `broken_at`, `disabled_at`, `broken_reason`, `models_fetched_at`, `model_count`, `embedding_model`, `options` (Anthropic's workspace id), `created_at`, `updated_at` — and `account/model_choices.ndjson` the per-agent model choices (`agent_slug`, `slot`, `model_spec`, `updated_at`). Both are read with explicit column lists (`engine/account/providers.py::EXPORT_COLUMNS`); never the key, the secret id or the model list itself. `account/model_servers.ndjson` lists the custom model servers the user added (`EXPORT_SERVER_COLUMNS`: `id`, `name`, `base_url`, `needs_key`, `models` with their facts and typed context windows, `created_at`, `updated_at`); a server's key is not on that row. The key's hint and dates are in `account/secrets.ndjson` with the other stored secrets. See [keys-and-providers](keys-and-providers.md).
 
 ## Sharp Edges and Behavioral Notes
 

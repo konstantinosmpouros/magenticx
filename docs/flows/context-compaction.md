@@ -113,6 +113,10 @@ stays booked, because it happened.
 
 ---
 
+## Provider keys (plan 47)
+
+A manual compaction is a model call on the **user's own keys**. Before the compaction lock is taken, the bridge resolves the agent's model slots with the user's overrides and requires every provider to be active (`409 provider_inactive` / `provider_key_invalid`, `428 provider_key_missing`); then it sends the keys in `X-Provider-Credentials` and the overrides as `model_overrides` in the context, so the summarizer is the model the user runs. A `401 provider_key_invalid` marks that provider `broken` and answers the same `409`. Automatic compaction runs inside the run and uses the run's own keys. See [keys-and-providers](keys-and-providers.md).
+
 ## Sharp Edges and Behavioral Notes
 
 - **The compaction lives on the answer, not on a message of its own.** The tree, branch threads and `nearest_committed_ai` need no change. Children of the compacted answer resume from (or fork from) the compacted head. Retrying the compacted answer forks from the answer before it, correctly without this compaction.

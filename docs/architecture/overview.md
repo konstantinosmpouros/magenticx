@@ -54,16 +54,15 @@ flowchart TB
     bridge -->|"XADD / XREAD inference event log"| redis
 
     agents -->|"agent_runtime (AsyncPostgresSaver)"| pg
-    agents -->|"REST"| rag
+    agents -.->|"REST (no caller today)"| rag
     agents -.->|"MCP sessions (CONNECT)"| mcp
     bridge -.->|"test connection, OAuth (CONNECT)"| mcp
     mcp -->|"TLS tunnel, port 443<br/>(mcp_egress_net)"| remote
     agents -.->|"POST /v1/exec (mTLS on Dennis)"| sandbox
-    agents -->|"REST"| OpenAI["OpenAI API"]
-    agents -->|"REST"| Anthropic["Anthropic API (optional)"]
+    agents -->|"REST, the user's own key"| Providers["Model providers<br/>(OpenAI, Anthropic, Google, xAI, admin endpoints)"]
 
     rag -->|"REST"| chroma
-    rag -->|"REST"| OpenAI
+    rag -->|"REST, the caller's key"| Providers
 ```
 
 ---
@@ -132,7 +131,8 @@ Key nginx settings:
 - Runs the **Scheduled Tasks** loop: a single `asyncio` task started in the FastAPI lifespan that claims due jobs (`SELECT ... FOR UPDATE SKIP LOCKED`) and fires them headlessly through the same inference pipeline. The bridge stays single-replica (the in-process `InferenceRunManager` already assumes it); the SKIP-LOCKED claim guards against the deploy-overlap double-fire.
 - Owns **workflow runs** (plan 38): proxies workflow definitions to the agents service, runs each run's stream in a background `WorkflowRunManager` leg, persists every event to `workflow_runs` / `workflow_run_events` before publishing it to Redis (`workflow:run:{id}:events`), and serves history + live tail over SSE; a watchdog fails stalled legs and expired approvals — see [workflows](../flows/workflows.md)
 - Owns **per-user MCP servers** (plan 46): the registry (`user_mcp_servers`, `mcp_catalogue_entries`), test connection, the OAuth client, the `mcp.json` view, and the **MCP access bundle** it builds for every run leg from the run owner's rows and secrets — see [mcp-servers](../flows/mcp-servers.md)
-- Owns the **per-user secrets store** (`user_secrets`): MCP credentials and OAuth tokens, envelope-encrypted under the OCI KMS HSM key `DenisUserSecretsKey`; writes need a fresh Microsoft sign-in — see [secrets](secrets.md)
+- Owns the **per-user secrets store** (`user_secrets`): MCP credentials, OAuth tokens and model-provider keys, envelope-encrypted under the OCI KMS HSM key `DenisUserSecretsKey`; writes need a fresh Microsoft sign-in — see [secrets](secrets.md)
+- Owns **model providers per user** (plan 47): the provider states (`user_providers`), the per-agent model choice (`user_agent_model_overrides`), the picker rule, the run-start checks (`409 provider_inactive` / `provider_key_invalid`, `428 provider_key_missing`, never a fallback) and the delivery of the run owner's keys to `agents` in `X-Provider-Credentials` on every model-backed call — see [keys-and-providers](../flows/keys-and-providers.md)
 
 ### Router Structure
 
@@ -144,7 +144,9 @@ All routes are mounted under the `/v1/` prefix by FastAPI's app router.
 | `inference_router` | `/v1/inference` | streaming run management, run status, cancellation |
 | `speech_router` | `/v1/speech` | TTS streaming, dictation transcription |
 | `voice_router` | `/v1/voice` | WebRTC SDP exchange for realtime voice |
-| `catalog_router` | `/v1/catalog` | `GET /agents`, `GET /tools`, `GET /tools/search` |
+| `catalog_router` | `/v1/catalog` | `GET /agents`, `GET /models` (the builder's picker, plan 47's rule), `GET /builtin-tools`, suggestions |
+| `providers_router` | `/v1/providers` | Settings → Providers: list, save key, test, on/off, remove; `GET /{uid}/models` (the picker) |
+| `model_choice_router` | `/v1/agents` | `GET` / `PUT /{uid}/{agent}/model` — model slots and the per-user choice (+ the composer's effort fields) |
 | `preferences_router` | `/v1/preferences` | user voice/model/language preferences |
 | `conversations_router` | `/v1/conversations` | create, list, get, update, delete, fork |
 | `messages_router` | `/v1/messages` | message CRUD within conversations |
@@ -188,7 +190,8 @@ In production this application-layer credential is backed by **transport-layer m
 - Opens one MCP session per server of the run's MCP access bundle (only the user's own: there are no built-in servers), every one through the `mcp_gateway` egress proxy
 - Runs the `execute` tool through `sandbox_runner` (optional sibling) — see [sandboxed-execution.md](../flows/sandboxed-execution.md)
 - Owns **workflow definitions** (`agent_runtime.workflow_*`) and the workflow engine: validates a `WorkflowSpec`, compiles it onto the durable checkpointer and streams a run as AG-UI frames stamped with a run envelope; its `fetch` node is SSRF-guarded — see [workflows.md](../flows/workflows.md)
-- Calls `rag_service` for retrieval and structured data queries
+- Builds every model and embedding client per request on the user's own provider key (`X-Provider-Credentials`, plan 47); it holds no key of its own — see [keys-and-providers.md](../flows/keys-and-providers.md)
+- Serves `POST /embed` (internal) for the bridge's conversation embeddings, on the message owner's embedding model (chosen by the bridge) — see [conversation-embeddings.md](../flows/conversation-embeddings.md)
 - Streams AG-UI protocol events over SSE
 
 ### Agent Registry
@@ -235,7 +238,7 @@ Every stream and resume leg carries a top-level `mcp_access` field (never inside
 
 ### Embedding Model
 
-All vector embeddings use OpenAI `text-embedding-3-large` (1536-dim). The model is configured via `OPENAI_API_KEY` and the same org/project settings as the agents service.
+`/retrieve` embeds the query with OpenAI `text-embedding-3-large`, built **per request** from the caller's `openai` key in `X-Provider-Credentials` (`428 provider_key_missing` without it); rag_service holds no key and boots without one. Nothing calls `/retrieve` today: the three LangGraph agents that did are deleted (plan 47), and the RAG is rebuilt in a future plan. The `/excel/*` routes need no model. Conversation embeddings are a separate system: each user's embedding model (chosen by the bridge from their providers), served by the agents' `/embed` and stored in `chat_db` — see [conversation-embeddings.md](../flows/conversation-embeddings.md).
 
 ### SQL Validation
 
@@ -300,10 +303,8 @@ sequenceDiagram
     participant D as dialogue_bridge :8002
     participant A as agents :8003
     participant M as mcp_gateway :4750
-    participant R as rag_service :8001
-    participant C as vectordb :8000
     participant Rd as redis :6379
-    participant O as OpenAI API
+    participant O as Model provider
 
     B->>N: POST /api/v1/inference/runs/{user}/start
     N->>D: POST /v1/inference/runs/{user}/start
@@ -317,17 +318,12 @@ sequenceDiagram
     opt MCP on (MCP_GATEWAY_URL set)
         A->>M: CONNECT per server of the bundle → MCP session, tools/list
     end
-    A->>O: LLM call (streaming)
+    A->>O: LLM call on the user's key (streaming)
     O-->>A: token stream
     A-->>D: AG-UI events (SSE)
     D->>Rd: XADD inference:run:{id}:events <payload>
     Rd-->>D: XREAD BLOCK → (seq, payload)
     D-->>B: event: event (id = seq)
-    Note over A,R: agent may call RAG tool
-    A->>R: POST /retrieve/{collection}
-    R->>C: vector search
-    C-->>R: top-k chunks
-    R-->>A: chunks
     A-->>D: TOOL_CALL_* events → Redis → SSE
     A-->>D: RUN_FINISHED
     D->>D: terminal UPDATE on AI message + conversation (one tx)
@@ -403,13 +399,11 @@ Only `agentic_ui` (port 8050) is bound to the host. All other services are inter
 
 | Variable | Used By | Purpose |
 | --- | --- | --- |
-| `OPENAI_API_KEY` | agents, rag_service | LLM + embedding API access |
-| `OPENAI_ORG` / `OPENAI_PROJ` | agents, rag_service | OpenAI org/project scope |
-| `EMBEDDING_MODEL` / `EMBEDDING_DIMENSIONS` | agents | Conversation-embedding model + dims served by `POST /embed` (default `text-embedding-3-small` / `1536`) |
+| `LLM_ENDPOINTS` | agents, dialogue_bridge | Admin-defined OpenAI-compatible endpoints (agents: base URL and models; bridge: id, name, needs a key) |
+| `MODEL_OVERRIDES` | agents | Admin overrides on the collected model catalogue (any fact, incl. `kind` and `dimensions`, or hidden). Titles and suggestions run on the conversation agent's own main model (no utility model). There is no platform model key (no `OPENAI_API_KEY`): every model, embedding and voice call runs on the user's own key (`X-Provider-Credentials`), and the bridge chooses each user's embedding model from their active providers |
 | `EMBEDDINGS_ENABLED` | dialogue_bridge | Master switch for the embedding sweeper + semantic search (default `true`). Other `EMBEDDINGS_*` knobs tune batch size, sweep cadence, and result limits. |
 | `DATA_EXPORT_ENABLED` | dialogue_bridge | Kill switch for "Export my data" (default `true`). `EXPORT_*` bound the stream and the weekly cooldown — see [configuration](configuration.md). |
 | `ACCOUNT_DELETION_ENABLED` | dialogue_bridge | Kill switch for "Delete account" and the purger (default `true`). `ACCOUNT_DELETION_*` / `ACCOUNT_PURGE_*` set the grace period, re-auth window, batches and the purge's write-rate cap — see [configuration](configuration.md). |
-| `ANTHROPIC_API_KEY` | agents | Claude model access (optional) |
 | `DATABASE_URL` | dialogue_bridge | async PostgreSQL connection string |
 | `DATABASE_POOL_SIZE` | dialogue_bridge | SQLAlchemy pool size |
 | `SESSION_TOKEN_SECRET` | dialogue_bridge | General-purpose HMAC key (e.g. DOCX-preview tokens); not used for auth sessions. On Dennis it comes from `SESSION_TOKEN_SECRET_WRAPPED` (plan 48) |
@@ -428,7 +422,7 @@ Only `agentic_ui` (port 8050) is bound to the host. All other services are inter
 | `OCI_KMS_CRYPTO_ENDPOINT` / `OCI_KMS_KEY_ID` / `OCI_*` | dialogue_bridge | The KMS signing key and the dedicated principal allowed to use it |
 | `OCI_API_PRIVATE_KEY_FILE` | dialogue_bridge | That principal's API key (Swarm secret `magenticx_oci_signer_key`) |
 | `REDIS_URL` | dialogue_bridge | Redis connection URL (default `redis://redis:6379/0`) |
-| `REDIS_PASSWORD_FILE` / `REDIS_PASSWORD` | dialogue_bridge, redis | Redis AUTH password (file-mounted secret in prod, env var in local dev) |
+| `REDIS_PASSWORD_FILE` / `REDIS_PASSWORD` | dialogue_bridge, agents, redis | Redis AUTH password (file-mounted secret in prod, env var in local dev) |
 | `REDIS_STREAM_MAXLEN` | dialogue_bridge | Approximate cap on the per-run event stream (default 5000) |
 | `REDIS_STREAM_TERMINAL_TTL_SECONDS` | dialogue_bridge | Replay window after a run ends (default 3600) |
 | `REDIS_STREAM_READ_BLOCK_MS` | dialogue_bridge | `XREAD BLOCK` timeout in ms (default 30000) |
@@ -449,7 +443,6 @@ Only `agentic_ui` (port 8050) is bound to the host. All other services are inter
 | `MCP_*` (registry, OAuth, sweep, rate limits) | dialogue_bridge | Per-user MCP servers — see [configuration](configuration.md) |
 | `SANDBOX_EXECUTION_ENABLED` / `SANDBOX_RUNNER_URL` | agents | `execute` exists only when the flag is true **and** the URL is set. Dennis: `true` + `https://sandbox_runner:8090`; locally the flag defaults to `true` and the URL to empty |
 | `SANDBOX_RUNNER_TIMEOUT_SECONDS` | agents | Read timeout for one `execute` call (default 330, above the runner's 300 s wall clock) |
-| `RAG_BASE_URL` | agents | RAG service base URL |
 | `AGENT_RUNTIME_DATABASE_URL` | agents | psycopg conninfo for the `agent_runtime` checkpoint DB (password-less in prod — TLS + password auto-injected by settings) |
 | `AGENT_RUNTIME_DATABASE_PASSWORD_FILE` | agents | File-mounted Postgres password (Swarm `postgres_password` secret) injected into `AGENT_RUNTIME_DATABASE_URL` at settings load; unset in local dev |
 | `AGENT_RUNTIME_SETUP_ON_STARTUP` | agents | Run the checkpointer `.setup()` (table create/migrate) at startup; defaults `true` |

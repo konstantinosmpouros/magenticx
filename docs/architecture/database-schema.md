@@ -51,6 +51,8 @@ erDiagram
         string department
         string role_title
         json interests
+        string time_zone "nullable"
+        string locale "nullable"
         datetime last_login_at
         boolean is_active
         datetime created_at
@@ -181,6 +183,7 @@ erDiagram
     message_embeddings {
         string message_id PK
         vector embedding
+        int dimensions
         string model
         datetime created_at
     }
@@ -310,6 +313,8 @@ The identity record for every person who has signed in. Created on a person's fi
 | `department` | `String` | Yes | `NULL` | Profile field (not supplied by Entra today) |
 | `role_title` | `String` | Yes | `NULL` | Profile field (not supplied by Entra today) |
 | `interests` | `JSON` | Yes | `NULL` | The welcome's "What brings you here?" answer (plan 49, migration `0064`): interest ids in the order picked (`PUT /v1/account/{user_id}/interests`; shape and count checked, not a fixed list). `NULL` = never answered, `[]` = answered with nothing; a replay replaces it. Stored only, nothing reads it yet. Included in the data export. |
+| `time_zone` | `String(64)` | Yes | `NULL` | The browser's IANA time zone from the user's last run start (migration `0071_user_time_zone`), written only when it is a zone the bridge knows; a missing or unknown one never clears it. Rides every run's context as `time_zone` so the agent states the user's local time, headless runs (scheduled fires, task wake-ups, queued sends) included — a scheduled task's own `timezone` wins. `NULL` = never seen (UTC only). Included in the data export. See [inference-streaming § Local time](../flows/inference-streaming.md) |
+| `locale` | `String(35)` | Yes | `NULL` | The browser's BCP-47 language tag (`navigator.language`), same rules as `time_zone` (shape-checked, ≤ 35 chars). Rides the run context as `locale`. Included in the data export. |
 | `last_export_at` | `DateTime` | Yes | `NULL` | When the user last **started** a data export — the durable one-per-window cooldown (claimed atomically at download start, handed back if the export does not finish). `NULL` = never exported. Migration `0028`. See [data-export](../flows/data-export.md) |
 | `sessions_revoked_at` | `DateTime` | Yes | `NULL` | "Log out of all devices" watermark: every session token with `iat` older than this is refused. `NULL` = never revoked. Moved **only** by an explicit revoke — a login writing it would sign the user out everywhere on every sign-in. See [authentication-and-session](../flows/authentication-and-session.md) |
 | `last_login_at` | `DateTime` | Yes | `NULL` | Updated on every successful login, before the session JWT is issued |
@@ -469,7 +474,7 @@ Every chat turn — both user and AI — is a row in this table. The `parent_mes
 | `streaming_completed_at` | `DateTime` | Yes | `NULL` | Set on terminal status transition. Exposed as `MessageOut.completedAt`; copied by forks and share continuation |
 | `streaming_cancel_requested_at` | `DateTime` | Yes | `NULL` | Set when the client requests cancellation |
 | `scheduled_task_id` | `String` | Yes | `NULL` | FK → `scheduled_tasks.id` SET NULL, INDEXED — set on AI run messages produced by a scheduled-task fire; the durable "this run came from task X" tag. SET NULL so deleting a task never deletes the runs it produced. Migration `0009`. |
-| `embedding_checked_at` | `DateTime` | Yes | `NULL` | When the embedding sweeper looked at the message — embedded, or found not embeddable (private, empty, error, failed run). `NULL` = still queued. Bookkeeping, set without touching `updated_at`. Migration `0031`; see [conversation-embeddings](../flows/conversation-embeddings.md) |
+| `embedding_checked_at` | `DateTime` | Yes | `NULL` | When the embedding sweeper looked at the message — embedded, or found not embeddable (private, empty, error, failed run). `NULL` = still queued: also a message whose owner has no embedding model yet (or whose provider is off or broken), and one reset because the owner chose another model. Bookkeeping, set without touching `updated_at`. Migration `0031`; see [conversation-embeddings](../flows/conversation-embeddings.md) |
 | `created_at` | `DateTime` | No | `func.now()` | — |
 | `updated_at` | `DateTime` | No | `func.now()` | `onupdate=func.now()` |
 
@@ -937,20 +942,75 @@ How often a secret was opened per UTC day (plan 46, migration `0057`) — "last 
 
 **Purge and export (both tables).** The account purge has its own step `user_secrets`, right after `sessions`: it revokes the user's MCP OAuth tokens at their providers (best effort), then deletes every secret; the final `user` step purges again as a safety net. The export writes `account/secrets.ndjson` — `id`, `purpose`, `hint`, `issuer`, `expires_at`, `created_at`, `updated_at`, `last_used_at`, `daily_uses` — never the value, the wrapped key or the ciphertext (those columns are not even selected).
 
+### `user_providers`
+
+A model provider a user configured (plan 47, migration `0065`): OpenAI, Anthropic, Google, xAI, an admin-defined endpoint (`endpoint:<id>`) or one of the user's own custom servers (`endpoint:custom-<16 hex>`, [`user_model_servers`](#user_model_servers)). No row = `not_configured`. The key is a `user_secrets` row (`purpose = llm_provider:<provider_id>:api_key`); this table holds no secret. The **state is derived, never stored**: `unchecked` → `configured`; `passed` + `enabled` → `active`; `passed`, not enabled → `validated` (`disabled_at` null) or `inactive` (`disabled_at` set); `failed_auth` → `broken` whatever `enabled` says (kept, so a replaced key returns to `active` if it was on). Lifecycle: [keys-and-providers](../flows/keys-and-providers.md).
+
+| Column | Type | Null | Default | Notes |
+| --- | --- | --- | --- | --- |
+| `id` | `String` | No | `gen_uuid()` | PK |
+| `user_id` | `String` | No | — | FK → `users.id` CASCADE; `ix_user_providers_user_id` |
+| `provider_id` | `String(48)` | No | — | `openai`, `anthropic`, `google`, `xai` or `endpoint:<id>`; an admin endpoint's base URL is never stored (it is read from the admin's list in agents); a custom server's is on its `user_model_servers` row |
+| `secret_id` | `String` | Yes | — | FK → `user_secrets.id` SET NULL; null for a keyless endpoint |
+| `enabled` | `Boolean` | No | `false` | The user's switch |
+| `validation` | `String(16)` | No | `unchecked` | `unchecked`, `passed` or `failed_auth` (`ck_user_providers_validation`) |
+| `validated_at` / `last_checked_at` / `broken_at` / `disabled_at` | `DateTime` | Yes | — | Naive UTC |
+| `broken_reason` | `String(32)` | Yes | — | Coarse: `provider_401`, `provider_403`, `revoked`; never provider text |
+| `models` | `JSONB` | Yes | — | The model ids the provider listed for this key at the last check; their facts come from `agent_runtime.model_catalog` |
+| `models_fetched_at` | `DateTime` | Yes | — | Refreshed by the daily check |
+| `embedding_model` | `String` | Yes | — | The user's chosen embedding model spec (migration `0068_user_embedding_model`), on the row of its provider — so removing the provider removes the choice. Written only with a model the provider offers as `kind = embedding`. See [conversation-embeddings](../flows/conversation-embeddings.md) |
+| `options` | `JSONB` | Yes | — | Non-secret provider settings sent with every call in `X-Provider-Options` (migration `0070_user_provider_options`): today only Anthropic's `{"workspace_id": …}` for a key not scoped to a workspace |
+| `created_at` / `updated_at` | `DateTime` | No | `now()` | |
+
+`UNIQUE (user_id, provider_id)` (`uq_user_providers_user_provider`). `uq_user_providers_embedding_choice`: unique `user_id` `WHERE embedding_model IS NOT NULL` — at most one embedding model per user (partial, hand-written in `0068`). `ck_user_providers_enabled_needs_test`: `NOT (enabled AND validation = 'unchecked')` — an untested key is never on. `ix_user_providers_active_check (enabled, validation)` serves the daily check of active providers.
+
+### `user_model_servers`
+
+A custom OpenAI-compatible model server one user added in Settings → Providers (plan 47 §3.12, migration `0069`). It is provider `endpoint:<id>` of that user alone: its lifecycle state is its `user_providers` row, its key a `user_secrets` row (`purpose = llm_provider:endpoint:<id>:api_key`); this table holds no secret. The URL passed the bridge's shape check before it was saved (`utils/public_url.py`: https on 443, no credentials / query / fragment, no private or local address); every call to it leaves through the `mcp_gateway` egress proxy. Flow: [keys-and-providers § Phase 7](../flows/keys-and-providers.md#phase-7--custom-model-servers).
+
+| Column | Type | Null | Default | Notes |
+| --- | --- | --- | --- | --- |
+| `id` | `String(32)` | No | — | PK: `custom-` + 16 random hex characters (`model_servers.new_server_id`) |
+| `user_id` | `String` | No | — | FK → `users.id` CASCADE; `ix_user_model_servers_user_id` |
+| `name` | `String(48)` | No | — | The display name; unique per user (the engine also refuses a case-insensitive repeat) |
+| `base_url` | `String(300)` | No | — | Canonical `https://host[/path]`, never credentials |
+| `needs_key` | `Boolean` | No | `false` | The user gave the server a key |
+| `models` | `JSONB` | Yes | — | `{model id: facts}` from the last passed test (≤ 200): `context_window` + `context_source` (`server`: vLLM's `max_model_len`; `models.dev`: a match by model id, which also gives `reasoning`, `effort_levels`, `tool_calling`, `inputs`, `kind`, `dimensions`), and `user_context_window` the user typed for a model nothing describes (kept across tests) |
+| `created_at` / `updated_at` | `DateTime` | No | `now()` | |
+
+`UNIQUE (user_id, name)` (`uq_user_model_servers_user_name`). At most `CUSTOM_MODEL_SERVERS_MAX` (10) rows per user, enforced by the engine.
+
+### `user_agent_model_overrides`
+
+A user's own model for one model slot of one agent (plan 47 §3.5, migration `0066`) — a platform agent too. No row = the agent's default for that slot.
+
+| Column | Type | Null | Default | Notes |
+| --- | --- | --- | --- | --- |
+| `user_id` | `String` | No | — | PK part; FK → `users.id` CASCADE |
+| `agent_slug` | `String(128)` | No | — | PK part |
+| `slot` | `String(256)` | No | — | PK part: `main`, a sub-agent path, or `summarizer` (as agents' `GET /agents/{uid}/{slug}/model-slots` names them) |
+| `model_spec` | `String(256)` | No | — | `<provider>:<model>` (`endpoint:<id>:<model>`); written only with a model the user's active providers offer |
+| `updated_at` | `DateTime` | No | `now()` | |
+
+`PRIMARY KEY (user_id, agent_slug, slot)` (`pk_user_agent_model_overrides`).
+
+**Purge and export (the three tables).** The purge's `user_secrets` step deletes the provider rows and the custom servers with their keys (`providers.purge_user`); the final `user` step deletes them again explicitly. The export writes `account/providers.ndjson` (provider id, derived `state`, `enabled`, `validation`, the dates, `broken_reason`, `model_count`), `account/model_servers.ndjson` (`id`, `name`, `base_url`, `needs_key`, `models`, the dates) and `account/model_choices.ndjson` (`agent_slug`, `slot`, `model_spec`, `updated_at`) from explicit column lists — never a key or a secret id.
+
 ---
 
 ### `message_embeddings`
 
-One semantic embedding per message (**pgvector**), powering "most relevant conversations for a query" retrieval — the foundation for cross-chat search and memory. Kept in its own table (not a column on `messages`) so the hot message table stays lean and embeddings can be regenerated/versioned independently. Rows are written **only** by the bridge's background embedding sweeper (`engine/conversations/embeddings.py`), off the request path — never by the inference flow. A row exists only for a finalized, non-error message with non-empty content whose conversation is **not** private. Requires the `vector` extension (the Postgres image is `pgvector/pgvector:pg16`). Added in migration `0010`. See [docs/flows/conversation-embeddings.md](../flows/conversation-embeddings.md).
+One semantic embedding per message (**pgvector**), powering "most relevant conversations for a query" retrieval — the foundation for cross-chat search and memory. Kept in its own table (not a column on `messages`) so the hot message table stays lean and embeddings can be regenerated/versioned independently. Rows are written **only** by the bridge's background embedding sweeper (`engine/conversations/embeddings.py`), off the request path — never by the inference flow. A row exists only for a finalized, non-error message with non-empty content whose conversation is **not** private. Each vector is made with the **owner's** chosen embedding model on their own key (plan 47), so one table holds vectors of several models and dimensions. Requires the `vector` extension (the Postgres image is `pgvector/pgvector:pg16`). Added in migration `0010`; any dimension since `0067_embeddings_any_dimension` (hand-written). See [docs/flows/conversation-embeddings.md](../flows/conversation-embeddings.md).
 
 | Column | Type | Null | Default | Notes |
 | --- | --- | --- | --- | --- |
 | `message_id` | `String` | No | — | **PK**, FK → `messages.id` CASCADE — one embedding per message; deleting the message drops the embedding |
-| `embedding` | `vector(1536)` | No | — | The message-content embedding. 1536 dims = `text-embedding-3-small`, kept ≤ 2000 so HNSW indexing is allowed. Must match agents `EMBEDDING_DIMENSIONS` + `MessageEmbeddingTable.EMBEDDING_DIMENSIONS`. |
-| `model` | `String` | No | — | The embedding model that produced the vector, so a future model swap can re-embed selectively rather than wiping the table |
-| `created_at` | `DateTime` | No | `func.now()` | When embedded (immutable — messages are append-only, so a vector is written once) |
+| `embedding` | `vector` (no fixed dimension) | No | — | The message-content embedding, as long as the model makes it |
+| `dimensions` | `Integer` | No | — | The vector's length (`0067` backfilled it from `vector_dims`); picks the index a search uses |
+| `model` | `String` | No | — | The full model spec that produced the vector (`<provider>:<model>`). `0067` backfilled the old `text-embedding-3-small` rows to `openai:text-embedding-3-small`; they stay searchable for users who choose that model. Search compares only vectors of the user's model (`ix_message_embeddings_model`) |
+| `created_at` | `DateTime` | No | `func.now()` | When embedded. A re-embed with another model replaces the row (`ON CONFLICT (message_id) DO UPDATE`) |
 
-**HNSW index.** `ix_message_embeddings_hnsw` is a cosine HNSW index (`USING hnsw (embedding vector_cosine_ops)`) created by hand in the migration — autogenerate cannot represent the vector opclass. It serves the `embedding <=> :query` KNN ordering used by semantic search directly.
+**HNSW indexes, one per common dimension.** A `vector` column without a dimension cannot carry one HNSW index, so `0067` replaced `ix_message_embeddings_hnsw` with partial cosine indexes on an expression cast: `ix_message_embeddings_hnsw_768`, `_1024` and `_1536` on `(embedding::vector(N)) vector_cosine_ops WHERE dimensions = N`, and `ix_message_embeddings_hnsw_3072` on `(embedding::halfvec(3072)) halfvec_cosine_ops WHERE dimensions = 3072` (HNSW on `vector` stops at 2000 dimensions). A search uses the same cast and predicate, so the planner picks the matching index. Any other dimension is searched exactly (still filtered by user and model); a new common dimension is one more index migration. All hand-written — autogenerate cannot represent the opclass, the cast or the predicate.
 
 ### `message_usage`
 
@@ -1062,12 +1122,15 @@ One "delete my account" request (plan 32): the purge's state machine **and** the
 | `uq_workflow_runs_one_live` | `workflow_runs` | `user_id, workflow_id` | `status IN ('queued', 'running', 'waiting')` | One live run per workflow per user (UNIQUE) — a racing start gets 409 (migration `0044`) |
 | `ix_workflow_runs_live_status` | `workflow_runs` | `status` | `status IN ('queued', 'running', 'waiting')` | The watchdog's scan; only live rows are indexed (migration `0044`) |
 | `ix_workflow_schedules_due` | `workflow_schedules` | `next_run_at` | `status = 'active'` | The scheduler's poll for due workflow schedules (migration `0045`) |
+| `uq_user_providers_embedding_choice` | `user_providers` | `user_id` | `embedding_model IS NOT NULL` | At most one embedding model per user (UNIQUE, migration `0068`) |
 
 ### Vector Indexes
 
 | Index name | Table | Type | Column / opclass | Purpose |
 | --- | --- | --- | --- | --- |
-| `ix_message_embeddings_hnsw` | `message_embeddings` | HNSW | `embedding vector_cosine_ops` | Approximate cosine KNN for semantic conversation search (`ORDER BY embedding <=> :query`). Hand-written in migration `0010` — autogenerate can't emit the opclass. |
+| `ix_message_embeddings_hnsw_768` / `_1024` / `_1536` | `message_embeddings` | HNSW, partial | `(embedding::vector(N)) vector_cosine_ops` `WHERE dimensions = N` | Approximate cosine KNN for conversation search over vectors of that dimension. Hand-written in migration `0067` (replaced `0010`'s `ix_message_embeddings_hnsw`) |
+| `ix_message_embeddings_hnsw_3072` | `message_embeddings` | HNSW, partial | `(embedding::halfvec(3072)) halfvec_cosine_ops` `WHERE dimensions = 3072` | The same for 3072-dimension models (`halfvec`: HNSW on `vector` stops at 2000). Migration `0067` |
+| `ix_message_embeddings_model` | `message_embeddings` | B-tree | `model` | Search compares only vectors of the user's model; a model change finds the vectors to replace. Migration `0067` |
 
 ### Named Unique Constraints
 
@@ -1087,6 +1150,8 @@ One "delete my account" request (plan 32): the purge's state machine **and** the
 | `ck_mcp_catalogue_entries_auth_type` | `mcp_catalogue_entries` | `auth_type IN ('none', 'token', 'oauth')` |
 | `ck_user_mcp_servers_kind` | `user_mcp_servers` | `kind IN ('catalogue', 'remote')` |
 | `ck_user_mcp_servers_auth_type` | `user_mcp_servers` | `auth_type IN ('none', 'token', 'header', 'oauth')` |
+| `ck_user_providers_validation` | `user_providers` | `validation IN ('unchecked', 'passed', 'failed_auth')` (plan 47) |
+| `ck_user_providers_enabled_needs_test` | `user_providers` | `NOT (enabled AND validation = 'unchecked')` (plan 47) |
 
 ### Implicit Unique Constraints (column-level)
 
@@ -1135,6 +1200,10 @@ One "delete my account" request (plan 32): the purge's state machine **and** the
 | `user_mcp_servers.catalogue_id` | `mcp_catalogue_entries.id` | NO ACTION — an entry is deleted only by a migration that first deletes the users' servers added from it |
 | `user_secrets.user_id` | `users.id` | CASCADE (the purge's `user_secrets` step deletes them explicitly first) |
 | `user_secret_usage.secret_id` | `user_secrets.id` | CASCADE (the store also deletes them explicitly, before the secret) |
+| `user_providers.user_id` | `users.id` | CASCADE (the purge deletes them explicitly) |
+| `user_providers.secret_id` | `user_secrets.id` | SET NULL |
+| `user_model_servers.user_id` | `users.id` | CASCADE (the purge deletes them explicitly) |
+| `user_agent_model_overrides.user_id` | `users.id` | CASCADE (the purge deletes them explicitly) |
 | `account_deletions.user_id` | `users.id` | SET NULL — the deletion record outlives the user it deleted |
 | `scheduled_tasks.agent_id` | `agents.id` | SET NULL |
 | `scheduled_tasks.conversation_id` | `conversations.id` | SET NULL |
@@ -1549,6 +1618,10 @@ Background sub-agent tasks (plan 41), created by `AsyncTaskStore.setup()` (`harn
 - **Encryption.** `context` and `result` use the checkpointer's key and cipher (`LANGGRAPH_AES_KEY`), like the checkpoints; plaintext only without a key (local dev).
 - **The outbox.** `parent_notified_at IS NULL` on a settled depth-1 task is the durable record that the orchestrator has not been told; `GET /tasks/unnotified` reads it.
 - **Lifetime.** Conversation delete (`reap_conversation`) and account purge (`purge_user`) delete the rows (runs cascade) and the tasks' checkpoint threads.
+
+### `model_catalog`
+
+The collected model catalogue (plan 47 §3.10), owned by the agents service and created with the other `agent_runtime` tables: one row per `provider:model` spec with the merged facts — `context_window`, `max_output`, `reasoning`, `effort_levels`, `default_effort`, `tool_calling`, `inputs`, `release_date`, `price` (an estimate only) — the source of each fact (`provider`, `models.dev`, `langchain`, `override`) and `fetched_at`. Refreshed once a day in the agents lifespan (a failed refresh keeps the last good rows); `MODEL_OVERRIDES` is merged first. Each row also carries `kind` (`chat`, `embedding` or `other` — from models.dev's `type`, Google's `supportedGenerationMethods`, an override or an endpoint's declaration) and `dimensions` (embedding models: models.dev's `limit.output` when > 1, an override, or null = learned from the first vector). `offered` is per kind: a chat model needs a known context window, tool calling and not hidden; an embedding model only not hidden. The bridge reads it only through `GET /catalog/models` (the picker rule); the exact columns are in `agents/harness/models/catalog.py`.
 
 ### Export paging index (`0028`)
 

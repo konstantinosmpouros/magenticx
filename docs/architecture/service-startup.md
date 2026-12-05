@@ -15,7 +15,7 @@ flowchart LR
     BFF -->|"streams, lazy"| REDIS[("redis")]
     BFF -->|"per-inference"| AGENTS["agents"]
     AGENTS -->|"checkpointer pool<br/>BOOT (fail-fast)"| PG_RT[("chat_postgres<br/>agent_runtime")]
-    AGENTS -->|"per-run, lazy"| RAG["rag_service"]
+    AGENTS -.->|"no caller today"| RAG["rag_service"]
     AGENTS -.->|"per-run, lazy, optional"| MCP["mcp_gateway<br/>(egress proxy)"]
     BFF -.->|"MCP test / OAuth, lazy"| MCP
     BFF -.->|"user secrets, lazy"| KMS
@@ -62,6 +62,8 @@ The BFF has the largest boot surface — it is the only service that is both the
 | **Redis** reachable | 🟢 | Connected lazily for the per-run event streams. Boot succeeds; inference streaming fails if Redis is down. | [Redis](configuration.md#redis-redissettings) |
 | **agents** service reachable | 🟢 | Contacted per-inference only. | [Upstream, inference, rate limits](configuration.md#upstream-inference-rate-limits) |
 | `USER_SECRETS_KMS_KEY_ID` | 🟢 | **Not** a boot gate, on purpose (sign-in must not depend on it). Unset, unreachable KMS, or the `file` KMS backend outside `development`/`test` (refused at use, logged `user_secrets_file_backend_refused`): every secret write or open fails closed with 503 `secrets_unavailable`, so MCP servers that need a key drop out of runs. Redis down also refuses every open (the open limits fail closed). | [User secrets](configuration.md#user-secrets-usersecretssettings) |
+| `LLM_ENDPOINTS` well-formed | 🔴 | When set, must be a JSON list (or object) of endpoints with valid, unique ids, or settings raise. Unset: only the four built-in providers are offered. | [Model providers](configuration.md#model-providers-providersettings) |
+| User model keys (plan 47) | 🟢 | Not a boot gate. A user with no **active** provider cannot run anything (`409` / `428` before a run starts; titles and suggestions are skipped); the bridge itself, sign-in and every non-model route work. KMS down → every model call answers 503 `secrets_unavailable`. | [Model providers](configuration.md#model-providers-providersettings) |
 | **mcp_gateway** reachable | 🟢 | Not a boot gate. With `MCP_GATEWAY_URL` empty the bridge makes no remote MCP call at all (tests and OAuth answer 503 `mcp_unavailable`, servers are saved untested) and sends no `mcp_access` to the agents. With it set but the proxy down, a test reports `unreachable`. | [MCP servers](configuration.md#mcp-servers-mcpsettings) |
 
 **Minimum to boot (prod):** `TRUSTED_PROXY_SECRET` + a different `INTERNAL_SERVICE_SECRET`, `DATABASE_URL` (+ DB password secret), the KMS signing config + its public key files, `SESSION_TOKEN_SECRET`, `APP_ENV=production`, a reachable `chat_db`, and valid TLS material. In **dev/test**, the hard gates are both proxy secrets, `DATABASE_URL` and a signing key (the `file` backend is allowed); session secrets auto-fallback and TLS entrypoints aren't used. `MCP_OAUTH_CLIENTS` (or its `_FILE`), when set, must be a JSON object, or settings raise.
@@ -72,6 +74,7 @@ The BFF has the largest boot surface — it is the only service that is both the
 | --- | --- | --- |
 | `run_user_secrets_maintenance` | `engine/account/user_secrets.py` | At boot and then daily: prunes `user_secret_usage` older than `USER_SECRETS_USAGE_RETENTION_DAYS`, and — only when `USER_SECRETS_KMS_KEY_ID` is set and an indexed `EXISTS` finds rows on an old `kms_key_version` label — re-wraps their data keys (`user_secrets_rewrap_progress`). Retries after 5 minutes on a KMS or database failure. |
 | `run_mcp_sweep` | `engine/agents/mcp_sweep.py` | Every `MCP_SWEEP_INTERVAL_SECONDS` while MCP is on: refreshes OAuth tokens that expire soon and re-lists the tools of servers not checked for `MCP_TOOLS_RECHECK_HOURS`. |
+| `run_provider_daily_check` | `engine/account/providers.py` | Every `PROVIDER_CHECK_LOOP_SECONDS` (1 h): re-tests each **active** model provider not checked for `PROVIDER_CHECK_INTERVAL_HOURS` (24) through the agents service — a pass refreshes its model list, a rejected key marks it `broken`, an unreachable provider is only stamped (plan 47). |
 
 On shutdown the bridge also waits up to 5 s for secret use-count writes still in flight (`drain_usage_writes`; `user_secret_usage_drain_timeout` if some are lost).
 
@@ -86,12 +89,11 @@ The LangGraph + DeepAgents runtime. Smaller config surface, but it has a **hard 
 | `INTERNAL_SERVICE_SECRET` | 🔴 | `_require_proxy_secret` raises — same internal-caller gate as the other Python services. `TRUSTED_PROXY_SECRET` is not read. | [Proxy trust, logging & redaction](configuration.md#proxy-trust-logging--redaction) |
 | `chat_postgres` (`agent_runtime`) reachable | 🟠 | The lifespan calls `_init_durable_checkpointer`, which opens the `AsyncPostgresSaver` psycopg pool and (by design) **fails fast and loud** if `agent_runtime` is unreachable. It even creates the DB if missing, then runs `setup()` DDL when `AGENT_RUNTIME_SETUP_ON_STARTUP=true`. No checkpointer ⇒ no boot. | [Durable checkpointer](configuration.md#durable-checkpointer-checkpointersettings) |
 | TLS cert/key (+ CA for mTLS) | 🔒 | `REQUIRE_TLS`/`REQUIRE_MTLS` default `true`; the entrypoint refuses to start without readable certs. The checkpointer URL also auto-appends `sslmode=verify-full` when `INTERNAL_CA_CERT_PATH` is set. | [Deploy-time safety toggles](configuration.md#deploy-time-safety-toggles-cross-service) |
-| `OPENAI_API_KEY` | 🟢* | **Not** a startup raise — the field tolerates empty. But every agent run, title, suggestion, and voice call needs it, so it is *functionally* required. Treat as mandatory in any real deployment. | [App, API keys, RAG, MCP](configuration.md#app-api-keys-rag-mcp) |
-| **rag_service** reachable | 🟢 | Only the HR/Orthodox/Retail workflow agents call it, per-run. | [App, API keys, RAG, MCP](configuration.md#app-api-keys-rag-mcp) |
-| **mcp_gateway** reachable | 🟢 | A service of the stack, never a start gate — and not contacted at all if `MCP_GATEWAY_URL` is empty (MCP off: no MCP connection is attempted, there is no direct route). When set, each run leg opens one session per server of its bundle through the proxy; a server (or the proxy) that is down or misses `MCP_CONNECT_TIMEOUT_SECONDS` costs the run those tools, never the run (`mcp_session_unavailable`). There are no built-in servers, so nothing MCP is fetched at start or for the tool catalog. | [App, API keys, RAG, MCP](configuration.md#app-api-keys-rag-mcp) |
+| Model-provider key | — | **None exists** (plan 47): every run, title, suggestion, dictation, read-aloud, realtime and `/embed` call brings the user's own key in `X-Provider-Credentials` (absent → `428 provider_key_missing`), and each client is built per request. Nothing about models is read at boot; the model catalogue refresh needs no key. | [keys-and-providers.md](../flows/keys-and-providers.md) |
+| **mcp_gateway** reachable | 🟢 | A service of the stack, never a start gate — and not contacted at all if `MCP_GATEWAY_URL` is empty (MCP off: no MCP connection is attempted, there is no direct route). When set, each run leg opens one session per server of its bundle through the proxy; a server (or the proxy) that is down or misses `MCP_CONNECT_TIMEOUT_SECONDS` costs the run those tools, never the run (`mcp_session_unavailable`). There are no built-in servers, so nothing MCP is fetched at start or for the tool catalog. | [App, MCP, traces](configuration.md#app-mcp-traces) |
 | **sandbox_runner** reachable | 🟢 | An optional sibling project, never a start gate. It only decides whether `execute` works: with `SANDBOX_RUNNER_URL` empty the tool does not exist; with it set but the runner down, each `execute` call returns an error result and the run continues — there is no unsandboxed fallback. | [sandboxed-execution.md](../flows/sandboxed-execution.md) |
 
-**Minimum to boot (prod):** `INTERNAL_SERVICE_SECRET`, a reachable `agent_runtime` DB (+ its password secret), and valid TLS material. `OPENAI_API_KEY` isn't boot-enforced but nothing useful runs without it.
+**Minimum to boot (prod):** `INTERNAL_SERVICE_SECRET`, a reachable `agent_runtime` DB (+ its password secret), and valid TLS material. No model key is needed to boot: model calls run on the users' own keys (plan 47).
 
 ---
 
@@ -104,10 +106,10 @@ The generic retrieval backend — the smallest boot surface. Notably, it does **
 | `INTERNAL_SERVICE_SECRET` | 🔴 | `_require_proxy_secret` raises — identical gate to the others. `TRUSTED_PROXY_SECRET` is not read. | [rag_service](configuration.md#rag_service) |
 | TLS cert/key (+ CA for mTLS) | 🔒 | `REQUIRE_TLS`/`REQUIRE_MTLS` default `true`. | [Deploy-time safety toggles](configuration.md#deploy-time-safety-toggles-cross-service) |
 | Excel workbooks in `data/` | 🟠 | DuckDB tables are loaded from the `data/` workbooks at import (`core/database/duck_db.py`). A malformed/missing workbook the loader expects can fail import; a healthy `data/` directory is part of the image. | [rag_service](configuration.md#rag_service) |
-| `OPENAI_API_KEY` | 🟢* | Not a startup raise, but needed to embed queries on every `/retrieve`. Functionally required to serve retrieval. | [rag_service](configuration.md#rag_service) |
+| Model-provider key | — | **None exists** (plan 47): `/retrieve` builds its embeddings client per request from the caller's `openai` key in `X-Provider-Credentials` (absent → `428 provider_key_missing`); `/excel/*` needs no model. Nothing calls `/retrieve` today. | [rag_service](configuration.md#rag_service) |
 | **vectordb** (Chroma) reachable | 🟢 | The Chroma `HttpClient` is created **per `/retrieve` request**, not at boot. rag_service starts fine with Chroma down; only retrieval calls fail. | [vectordb](configuration.md#vectordb-chromadbchroma063) |
 
-**Minimum to boot:** `INTERNAL_SERVICE_SECRET` + valid TLS material. Everything else is lazy.
+**Minimum to boot:** `INTERNAL_SERVICE_SECRET` + valid TLS material. Everything else is lazy, and no model key is needed.
 
 ---
 

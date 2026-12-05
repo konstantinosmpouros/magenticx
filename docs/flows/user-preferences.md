@@ -4,7 +4,7 @@ User preferences capture per-user settings that persist across sessions: whether
 
 **Tool enablement is NOT a user preference.** There is no global "enabled tools" set here anymore. Tools are declared **per agent** (in the agent's `agent.yaml`), and a user switches MCP tools **per (user, agent)** on the agent's page; those choices live in `chat_db.user_agent_tool_prefs`, not in `user_preferences`. See [§ Tool control moved to the Agents tab](#tool-control-moved-to-the-agents-tab) below and [catalog.md](catalog.md).
 
-**Where preferences surface in the UI.** The settings modal (`ProfilePanel`, opened from the sidebar profile menu) mirrors ChatGPT's section taxonomy: theme, follow-up suggestions, and per-message token usage live under **General**; the style controls — **Custom instructions** (opened in its own dialog) and the **Personality** preset select — plus the agent-memory (`useMemory`) and reference-chat-history (`searchPastConvs`) toggles under **Personalization**; the realtime voice + spoken language under **Voice**; per-(user, agent) tool disabling on each agent's page (Agents → an agent → Tools). The old Workspace group (Skills, MCP Servers) and the Plugins stub left Settings for the **Plugins page** (`/plugins`, plan 39): Skills, MCP servers you install per user, and Connectors (coming soon). Sections mirrored from ChatGPT that aren't built yet render a "Not implemented yet" placeholder. Legacy persisted tab ids (`profile`/`appearance`/`archived`) are remapped to `account`/`personalization`/`data-controls` on load; `skills`, `mcp` and `plugins` open `/plugins?tab=skills|mcp|skills` instead of the panel.
+**Where preferences surface in the UI.** The settings modal (`ProfilePanel`, opened from the sidebar profile menu) mirrors ChatGPT's section taxonomy: theme, follow-up suggestions, and per-message token usage live under **General**; the style controls — **Custom instructions** (opened in its own dialog) and the **Personality** preset select — plus the agent-memory (`useMemory`) and reference-chat-history (`searchPastConvs`) toggles and the **Search model** (the embedding model conversation search runs on, [conversation-embeddings](conversation-embeddings.md)) under **Personalization**; the realtime voice + spoken language under **Voice**; per-(user, agent) tool disabling on each agent's page (Agents → an agent → Tools). The old Workspace group (Skills, MCP Servers) and the Plugins stub left Settings for the **Plugins page** (`/plugins`, plan 39): Skills, MCP servers you install per user, and Connectors (coming soon). Sections mirrored from ChatGPT that aren't built yet render a "Not implemented yet" placeholder. Legacy persisted tab ids (`profile`/`appearance`/`archived`) are remapped to `account`/`personalization`/`data-controls` on load; `skills`, `mcp` and `plugins` open `/plugins?tab=skills|mcp|skills` instead of the panel.
 
 ---
 
@@ -129,7 +129,7 @@ The `PUT` is always a full replacement — there is no partial `PATCH`. The fron
 
 ### Search Past Conversations
 
-`searchPastConvs` is an opt-in (default `false`) that gates the deep-agent `search_past_conversations` memory tool. Unlike most preferences, it **is** applied server-side: when a run starts, the bridge reads it and threads it into the agents `/stream` request config under `context.search_past_convs`, and the deep agent attaches the tool only when it is true (see [conversation-embeddings](conversation-embeddings.md)). Off by default, so a user gets cross-conversation recall only after enabling it here.
+`searchPastConvs` is an opt-in (default `false`) that gates the deep-agent `search_past_conversations` memory tool. Unlike most preferences, it **is** applied server-side: when a run starts, the bridge reads it and threads it into the agents `/stream` request config under `context.search_past_convs`, and the deep agent attaches the tool only when it is true (see [conversation-embeddings](conversation-embeddings.md)). Off by default, so a user gets cross-conversation recall only after enabling it here. **It needs a search model:** while the user has none (`GET /v1/providers/{uid}/embedding-model` → `state: unset`), the switch cannot be turned on — it stays focusable with `aria-disabled`, and the reason ("Needs a search model: …", linking to Settings → Providers or pointing at the Search model row) is its tooltip and hint. A user who already had it on is never switched off for them: when the model goes away or its provider is off, the switch stays on and the hint says "Paused. …" with the reason (the tool then answers `409 embedding_model_missing` / `provider_inactive`).
 
 ### Agent Memory
 
@@ -175,6 +175,14 @@ instruction, so arbitrary client input here would be a prompt-injection surface.
 
 The language controls the text injected by the voice instruction builder, not any transcription model. The Realtime session pins no transcription locale, and Whisper-based dictation uses its own language detection independently.
 
+### Time Zone and Locale (not a preference)
+
+Not set in Settings and not on `user_preferences`: the browser sends its IANA
+time zone and language tag with every run start, and the bridge keeps the last
+valid pair on the user's row (`users.time_zone`, `users.locale`). The agent
+states the current date and time in that zone. Details:
+[inference-streaming § Local time](inference-streaming.md).
+
 ---
 
 ## Tool control moved to the Agents tab
@@ -193,7 +201,7 @@ Tools are now owned by the agents service:
 - **Only enabled servers' tools (plan 39 B3, plan 46).** The user adds MCP servers to their library on the Plugins page (`chat_db.user_mcp_servers`) and can switch each on or off. For the built-in server (Tavily) plan 39's rule still holds: the bridge hides an undeclared tool of a server that is not added (or is switched off) from the agent's Tools rows and drops its key from the run's `tool_config.enabled` (`filter_tool_config`); a tool the agent declares always loads (Q6). Removing the built-in server keeps its per-tool choices for when it is added back. See [tool-harness § The user's servers](../development/tool-harness.md#the-users-servers--the-plugins-library-plan-39-b3-plan-46).
 - **MCP servers are added in Plugins, switched per agent.** **Plugins → MCP servers** lists the catalogue (Tavily, GitHub, Notion, Linear, Atlassian, Sentry, Stripe) and the user's own servers, with add, Connect, Test, Edit, Remove and the `mcp.json` view ([mcp-servers.md](mcp-servers.md)). An added server's tools appear on each agent's Tools tab, where they are switched on or off. A built-in server an agent's own definition lists loads even when not added, and its Tools tab says so ("Not in your Plugins").
 - **MCP can be switched off.** With `MCP_GATEWAY_URL` empty no MCP connection is made at all: the built-in catalogue is empty, the Agents tab offers no Tavily tools to add, and an agent's declared MCP tools still list, but as unavailable ("MCP is not enabled on this deployment"). The bridge sends no MCP access bundle, so runs use the agent's own tools only. See [catalog.md § Phase 2](catalog.md#phase-2--tool-catalog).
-- **LangGraph agents are unaffected.** `hr_policies` / `orthodox` / `retail` reach RAG through a graph **node** that calls `rag_service` over HTTP — retrieval is never a bound tool — so they have no tool set to disable and an empty request tool list changes nothing for them.
+- **LangGraph agents are unaffected.** A LangGraph agent (none ships today) reaches RAG through a graph **node** that calls `rag_service` over HTTP — retrieval is never a bound tool — so it has no tool set to disable and an empty request tool list changes nothing for it.
 
 Because none of this is a `user_preferences` field, none of the mutation/normalization/IndexedDB flow below applies to tool control.
 

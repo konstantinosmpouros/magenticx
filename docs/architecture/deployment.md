@@ -218,6 +218,23 @@ The release that ships plan 46 adds the `mcp_gateway` service (a new image), the
 
 ---
 
+## Plan 47 release — model providers and per-user keys
+
+The release that ships plan 47 removes the platform's OpenAI key: every model, embedding and retrieval call runs on the user's own provider key ([keys-and-providers](../flows/keys-and-providers.md)). The compose no longer mounts `openai_api_key` in `agents` or `rag_service`, the `agents` entrypoint loses its secret-to-env wrapper, and the bridge runs migrations `0067` (`message_embeddings` of any dimension, the model stored as the full spec) and `0068` (the user's embedding model) at start. See [conversation-embeddings](../flows/conversation-embeddings.md).
+
+**Before the release:** nothing to create in Portainer. `MODEL_OVERRIDES` and `LLM_ENDPOINTS` are optional and not in the compose; their defaults (none) apply.
+
+**After it is live** (CD green, chats run on a user's own key) — and after a day of normal use:
+
+| # | Where | What |
+| --- | --- | --- |
+| 1 | Portainer → **Secrets** | Delete `magenticx_openai_api_key` — no compose references it any more. Not before the release is live: deleting a secret the running compose still mounts makes the next stack deploy fail. |
+| 2 | OpenAI → API keys | Revoke the old platform key, after confirming Orthodox AI runs on its own, different key (`orthodoxai_openai_api_key`) — revoking a shared key would stop the kiosk. |
+
+**What users see:** nobody can chat until they set up a provider in **Settings → Providers** (a run without an active provider is refused with a prompt to add one). Search over past conversations (`search_past_conversations`, "Reference chat history") needs OpenAI or Google turned on there: the bridge then chooses the user's **embedding model** by itself and their messages are embedded in the background on their own key. Existing `text-embedding-3-small` vectors are kept and stay searchable for a user whose model is `openai:text-embedding-3-small` (OpenAI's default).
+
+---
+
 ## Sharp Edges and Behavioral Notes
 
 - **No tag bump, no release** — a code change without a tag bump is never built (the existing tag is skipped). A Run workflow then only redeploys what is already there. Bump the tag in the same change as the code.

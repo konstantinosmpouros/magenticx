@@ -136,7 +136,7 @@ There is no common config field: every node's full result is already in state as
 | --- | --- | --- | --- | --- |
 | `trigger.manual` | trigger | — | The run's inputs | — |
 | `trigger.schedule` | trigger | `schedule_kind`, `schedule_spec`, `timezone`, `enabled` — not templated (see [Schedules](#schedules--triggerschedule)) | `{trigger, firedAt, inputs}` | — |
-| `llm` | ai | `model` (one of `ALLOWED_AGENT_MODELS`; default = the agent builder's default), `system` (≤ 8000), `prompt` (1–20000), `output: text\|json`, `json_schema` (object schema, required for json, ≤ 16 KiB, literal), `memory: continue\|fresh` (default `continue`, literal), `thread` (≤ 64, `^[A-Za-z0-9_-]*$`, empty = the step's id, literal), `context` (Phase 3b, literal), `max_output_tokens` (default 2000, ≤ 16000), `timeout_seconds` (default 60, ≤ 120) | text: `{text, model, messages}`; json: `{data, model, messages}` | — |
+| `llm` | ai | `model` (a model of the user's active providers that the catalogue offers — plan 47's picker rule; refused on save otherwise), `system` (≤ 8000), `prompt` (1–20000), `output: text\|json`, `json_schema` (object schema, required for json, ≤ 16 KiB, literal), `memory: continue\|fresh` (default `continue`, literal), `thread` (≤ 64, `^[A-Za-z0-9_-]*$`, empty = the step's id, literal), `context` (Phase 3b, literal), `max_output_tokens` (default 2000, ≤ 16000), `timeout_seconds` (default 60, ≤ 120) | text: `{text, model, messages}`; json: `{data, model, messages}` | — |
 | `tool` | tools | `tool: {source: native\|mcp, name}`, `args` (templated), `timeout_seconds` (default 60, ≤ 300) | `{result}` — parsed JSON when the tool returned JSON text, else text; ≤ 1 MiB | — |
 | `code` | tools | `code` (Python, 1–16000, literal), `inputs` (≤ 32 keys, templated, ≤ 64 KiB as JSON), `context` (Phase 3b, literal), `timeout_seconds` (default 30, ≤ 120) | `{result, stdout, stderr, exitCode, durationMs}` | — |
 | `fetch` | data | `method: GET\|POST`, `url` (≤ 2048), `headers` (≤ 32), `query` (≤ 32), `body` (POST only), `timeout_seconds` (default 15, ≤ 30), `response_type: auto\|json\|text` | `{status, ok, url, contentType, body}` | — |
@@ -555,6 +555,10 @@ The schedule is edited only in the builder, on the start node; it is shown and p
 | Pause / resume | `pauseWorkflowSchedule` / `resumeWorkflowSchedule` (`shared/lib/api/workflows.ts`, `WorkflowScheduleSchema`) through `useWorkflowSchedulePause`: the row or header flips at once (`optimisticSchedule`), then shows the server's answer, or the old schedule and an error toast. In a workflow row's ⋯ menu (Automations → Workflows) and in the view header, whose line reads the cadence, next run, and the last scheduled run's status |
 
 ---
+
+## Model providers (plan 47)
+
+An `llm` node may only name a model of the user's **active** providers (plan 47's picker rule): saving a workflow (create or update) that names another is refused with `422 {code: "model_provider_inactive", specs, providers}` before it reaches the agents service. Starting a run — manual or scheduled — checks every LLM node's provider before the run row exists (`409 provider_inactive` / `provider_key_invalid`, `428 provider_key_missing`); a scheduled fire that is blocked records `failed` with the code. Each run leg (the first and every resume) reads the pinned version's LLM nodes again and sends the owner's keys for exactly those providers in `X-Provider-Credentials`; a workflow with no LLM node sends none. A run error event carrying `code: "provider_key_invalid"` and `provider` marks that provider `broken`. The Tool node's credentials call (`POST /v1/internal/credentials`) also returns `{"providers": {…}}` for the run's LLM nodes. See [keys-and-providers](keys-and-providers.md).
 
 ## Limits
 

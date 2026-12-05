@@ -264,6 +264,10 @@ from before pricing) also shows "—".
 
 ---
 
+## Billing note (plan 47)
+
+Since plan 47 every model call runs on the user's **own** provider keys, so the spend lands on the user's own provider accounts. The Usage tab's cost stays an **estimate** of runs and compactions only (prices from the model catalogue, decision 7): titles, suggestions, speech and embeddings are not booked. The UI shows "Estimated; billed to your own provider accounts" under the cost figures. See [keys-and-providers](keys-and-providers.md).
+
 ## Sharp Edges and Behavioral Notes
 
 - **Old answers have tokens only.** Answers from before plan 33 have no call counts, model time or sub-agent split. Totals include them; the split, the "Model split" ranking and per-answer ratios cover newer answers only, and the pages say so ("recorded from Oct 8 onward"). One conversation counts its old answers' calls from their event logs on the fly, for up to 200 answers (`callsComplete` turns false beyond that).

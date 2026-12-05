@@ -103,7 +103,7 @@ flowchart TD
 }
 ```
 
-**Title generation** — `generate_conversation_title()` calls the agents service `POST /titles/generate` with the first message content. If the agents service is unavailable or returns no title, the bridge falls back to: first 200 chars of the message content → agent name → `"New conversation"`.
+**Title generation** — `generate_conversation_title()` calls the agents service `POST /titles/generate` with the first message content, on the agent's **own effective main model** (the user's `main` override, else the default) and that provider's key alone (plan 47 §3.6); the provider being off skips the call. If the agents service is unavailable or returns no title, the bridge falls back to: first 200 chars of the message content → agent name → `"New conversation"`.
 
 **`agent_name` denormalization** — the agent's label is stored directly on the `ConversationTable` row (and on each AI message). This survives agent renames/deactivation: messages always show the name the user saw at the time.
 
@@ -211,6 +211,16 @@ Archiving is a soft-delete — the conversation is hidden from the default list 
 ### Rename
 
 `PATCH /{user_id}/{conversation_id}/title { title }` — updates the `title` column. The frontend mirrors the rename into the open conversation detail view without a full refetch and re-sorts the sidebar.
+
+### Retitle from the branch
+
+`POST /{user_id}/{conversation_id}/title/generate { leafMessageId }` (CSRF, `title_generate_rate_limit` — 10/min per user, owner only: someone else's conversation, a share or a trial is a 404) — `/rename` with no text. `engine/conversations/titles.py::retitle_conversation`:
+
+1. **The branch.** From `leafMessageId` (the tip of the branch the user is viewing) up the `parent_message_id` links to the root, then reversed (`branch_messages`). Sibling branches are never read. An unknown leaf is a 404.
+2. **A bounded excerpt** (`branch_excerpt`): the first user message (what the conversation set out to do) plus the last `GENERATION_TITLE_BRANCH_TAIL_MESSAGES` (6) messages, each as `User: …` / `Assistant: …`, whitespace collapsed and capped at `GENERATION_TITLE_BRANCH_MESSAGE_MAX_CHARS` (1500); the oldest of the tail are dropped until the whole fits `GENERATION_TITLE_BRANCH_MAX_CHARS` (8000), and `[…]` marks a gap. Task notifications are left out; a files-only message names its files. Nothing to read → `422 nothing_to_title`.
+3. **The model.** The conversation agent's effective main model for this user (`model_availability.main_model_spec`: their `main` override, else the default). Its provider must be active — otherwise the plan 47 `409 provider_inactive` / `provider_key_invalid` (or `428 provider_key_missing`), the shape the composer's provider banner reads; no other provider is ever tried. No main model → `422 model_unavailable`.
+4. **The call.** The same `POST /titles/generate` as the first title (same prompt, same candidate cleaning), with the excerpt as the user input, `model` in the body and only that provider's key. A key the provider rejects marks it `broken` and answers `409 provider_key_invalid`; any other failure is `502`.
+5. **Saved like a rename.** The `title` column (`updated_at` moves with it) and the `conversation_renamed` log event (`source="generated"`); the response is the `ConversationSummary`, as for `PATCH …/title`.
 
 ### Delete
 
@@ -362,7 +372,7 @@ When a conversation reaches its first AI response, the bridge calls the agents s
 
 - **Share snapshots grow without bound.** `snapshot_json` is stored as a Postgres JSON column with no size cap. A conversation with 200 messages and large image attachments (base64-encoded inline) can produce a snapshot of tens of megabytes. There is no compression or external blob storage for snapshots.
 
-- **Title generation is best-effort.** If the agents service is down, the conversation is created with a fallback title. There is no retry or deferred title generation — the title stays as the fallback until the user renames it manually.
+- **Title generation is best-effort.** If the agents service is down or the main model's provider is off, the conversation is created with a fallback title. There is no retry or deferred title generation — the title stays as the fallback until the user renames it, or types `/rename` with no text to have the main model write one from the branch on screen.
 
 - **Fork deep-copies attachment blobs.** Each forked message's attachments and their binary blob data are fully duplicated in `chat_db`: two forks of a conversation with a 25 MB image attachment consume 3× the blob storage. (The agent's own files are not duplicated — see Fork above.)
 
@@ -381,6 +391,7 @@ When a conversation reaches its first AI response, the bridge calls the agents s
 | Share snapshot builder | [magenticx/dialogue_bridge/engine/conversations/share_pdf.py](../../magenticx/dialogue_bridge/engine/conversations/share_pdf.py) | `build_share_snapshot()`, `select_scoped_messages()`, `render_conversation_pdf()` |
 | Message lineage builder | [magenticx/dialogue_bridge/router/conversations/conversations.py](../../magenticx/dialogue_bridge/router/conversations/conversations.py) | `build_message_lineage()`, `clone_branch_to_conversation()` |
 | Title generation proxy | [magenticx/dialogue_bridge/router/conversations/conversations.py](../../magenticx/dialogue_bridge/router/conversations/conversations.py) | `generate_conversation_title()` call to agents service |
+| Titles + retitle from the branch | [magenticx/dialogue_bridge/engine/conversations/titles.py](../../magenticx/dialogue_bridge/engine/conversations/titles.py) | first title on the main model; `branch_messages`, `branch_excerpt`, `retitle_conversation` (`POST …/title/generate`) |
 | Pydantic schemas | [magenticx/dialogue_bridge/schema/](../../magenticx/dialogue_bridge/schema/) | `ConversationIn`, `ConversationDetail`, `ConversationSummary`, `MessageIn`, `MessageOut`, `ConversationShareResponse` |
 | Conversation ORM models | [magenticx/dialogue_bridge/core/database/models.py](../../magenticx/dialogue_bridge/core/database/models.py) | `ConversationTable`, `MessageTable` (incl. `checkpoint_thread_id` / `checkpoint_id`), `ConversationShareTable`, `ConversationReportTable` |
 | Checkpoint-thread allocation per mode | [magenticx/dialogue_bridge/engine/inference/runs/records.py](../../magenticx/dialogue_bridge/engine/inference/runs/records.py) | `create_inference_run_record(mode=...)`, `nearest_committed_ai()` |

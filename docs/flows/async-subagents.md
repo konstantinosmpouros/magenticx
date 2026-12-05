@@ -282,6 +282,10 @@ flowchart TD
 
 ---
 
+## Provider keys for tasks (plan 47)
+
+A task outlives the request that started it, so its runner asks the bridge for its owner's keys over plan 46's `POST /v1/internal/credentials` (`{user_id, task_id}`). The bridge answers only for a **live** task (mirror row not settled) **owned by that user** — anything else is the same 404 — with `{"mcp_access": …, "providers": {"<id>": "<key>"}}`: the owner's **active** providers among those the task's tree needs (every model slot of its root run's agent, the user's overrides applied, plus the task's own model). A provider that is not active is left out, so the task's own call fails the way a run's would. The answer is held in memory for that task run only and never written to the task row. See [keys-and-providers](keys-and-providers.md).
+
 ## Sharp Edges and Behavioral Notes
 
 - **Queue before wake.** At a run's end the queued user message goes first; the wake-up waits for the end of the run it started (whose middleware has normally already pulled the result, so the agents service no longer lists it as unnotified).

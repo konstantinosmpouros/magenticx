@@ -160,6 +160,10 @@ The management page shows two layers, both built on the durable tag:
 
 ---
 
+## Model providers (plan 47)
+
+A task inherits its agent's models, so its form shows the agent's availability instead of a model picker. A fire runs through the normal start pipeline, which checks that every provider the agent tree needs is **active** for the task's owner. When one is not, the fire is **failed** (not skipped like a busy conversation): `last_run_status = "failed"`, `last_error = "provider_inactive: OpenAI is off. Turn it on or pick another model."` (or `provider_key_invalid` / `provider_key_missing`), and the fire ledger records the same reason. The run itself, when it starts, carries the owner's keys in `X-Provider-Credentials` on every leg. See [keys-and-providers](keys-and-providers.md).
+
 ## API
 
 | Method | Path | Body | Returns |

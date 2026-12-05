@@ -253,7 +253,7 @@ flowchart TD
     C["agents service: effective MCP tools<br/>= (declared ∪ enabled) − disabled<br/>(_filter_live_tools)"]
 ```
 
-Tool resolution happens entirely on the agents service when a `YamlDeepAgent` is built: it reads the tools declared in the agent's `agent.yaml`, adds the MCP tools the owner enabled and subtracts the ones they disabled — choices the bridge reads from `chat_db.user_agent_tool_prefs` and sends on the run config. An empty request tool list is meaningless now — the agent never depended on the client to tell it which tools to attach. LangGraph agents (`hr_policies` / `orthodox` / `retail`) reach RAG through a graph node over HTTP, so they carry no tool set at all.
+Tool resolution happens entirely on the agents service when a `YamlDeepAgent` is built: it reads the tools declared in the agent's `agent.yaml`, adds the MCP tools the owner enabled and subtracts the ones they disabled — choices the bridge reads from `chat_db.user_agent_tool_prefs` and sends on the run config. An empty request tool list is meaningless now — the agent never depended on the client to tell it which tools to attach. A LangGraph agent (none ships today) would reach RAG through a graph node over HTTP, so it carries no tool set at all.
 
 ### Full inference request shapes
 
