@@ -876,11 +876,11 @@ export const ProviderSchema = z.object({
   modelCount: z.number().int().nonnegative().catch(0),
   keyHint: nullableText,
   createdAt: nullableText,
-  // Custom servers only (null for every other kind); optional keys, so a
-  // provider built before plan 47 §3.12 still reads as one.
+  // Optional keys from here on, so a provider an older bridge sends still reads as one.
   // Anthropic only: the workspace a key that is not scoped to one runs in
   // (not a secret, so it is shown and prefilled).
   workspaceId: nullableText.optional(),
+  // Custom servers only (null for every other kind).
   baseUrl: nullableText.optional(),
   baseUrlHost: nullableText.optional(),
   // A malformed entry is dropped, never the whole list.
@@ -904,6 +904,10 @@ export const ProvidersResponseSchema = z.object({
   providers: z.array(ProviderSchema).catch([]),
 });
 
+/** A count the catalogue gives (tokens, dimensions): a positive whole number, else null. */
+const toPositiveCount = (value: unknown): number | null =>
+  typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.round(value) : null;
+
 // One model a user may pick, with the catalogue's facts. Transform style so
 // every output key is present and the effort pair stays consistent: a default
 // the levels do not hold is no default.
@@ -911,13 +915,11 @@ const toProviderModel = (raw: Record<string, unknown>) => {
   const spec = typeof raw.spec === "string" ? raw.spec : "";
   const effortLevels = toEffortLevels(raw.effortLevels);
   const defaultEffort = toEffortLevel(raw.defaultEffort);
-  const count = (value: unknown) =>
-    typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.round(value) : null;
   return {
     spec,
     name: typeof raw.name === "string" && raw.name.trim() ? raw.name.trim() : spec,
-    contextWindow: count(raw.contextWindow),
-    maxOutput: count(raw.maxOutput),
+    contextWindow: toPositiveCount(raw.contextWindow),
+    maxOutput: toPositiveCount(raw.maxOutput),
     reasoning: raw.reasoning === true,
     effortLevels,
     defaultEffort: defaultEffort && effortLevels.includes(defaultEffort) ? defaultEffort : null,
@@ -957,16 +959,10 @@ export const EMBEDDING_MODEL_STATES = [
 ] as const;
 export type EmbeddingModelState = (typeof EMBEDDING_MODEL_STATES)[number];
 
-const positiveCount = z
-  .number()
-  .nullable()
-  .catch(null)
-  .transform((value) => (value !== null && Number.isFinite(value) && value > 0 ? Math.round(value) : null));
-
 export const EmbeddingModelOptionSchema = z.object({
   spec: z.string().min(1),
   name: z.string().catch(""),
-  dimensions: positiveCount,
+  dimensions: z.unknown().transform(toPositiveCount),
   releaseDate: nullableText,
 });
 export type EmbeddingModelOption = z.output<typeof EmbeddingModelOptionSchema>;
@@ -1033,7 +1029,7 @@ export const PROVIDER_BLOCK_CODES = [
 export const ProviderBlockDetailSchema = z.object({
   code: z.enum(PROVIDER_BLOCK_CODES),
   providers: z.array(z.string()).catch([]),
-  agentId: z.string().nullable().catch(null),
+  agentId: nullableText,
 });
 
 // ---------------------------------------------------------------------------

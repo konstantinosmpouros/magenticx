@@ -1,5 +1,6 @@
 import { Server } from "lucide-react";
 
+import { providerOfSpec } from "@/shared/lib/providers";
 import { cn } from "@/shared/lib/utils";
 
 /**
@@ -38,9 +39,8 @@ const MARKS: Record<string, Mark> = {
   },
 };
 
-/** The provider part of an id or spec: `endpoint:vllm` and `endpoint:vllm:qwen` are endpoints. */
-const markOf = (providerId: string): Mark | null =>
-  providerId.startsWith("endpoint") ? null : (MARKS[providerId.split(":")[0]] ?? null);
+/** The mark of a provider id or a model spec; an endpoint (`endpoint:vllm…`) has none. */
+const markOf = (providerId: string): Mark | null => MARKS[providerOfSpec(providerId)] ?? null;
 
 const PLATES = {
   xs: { plate: "h-4 w-4 rounded-[4px]", mark: "h-3 w-3", server: "h-2.5 w-2.5" },
@@ -67,7 +67,7 @@ export function ProviderLogo({
   return (
     <span
       aria-hidden
-      data-provider-logo={mark ? providerId.split(":")[0] : "endpoint"}
+      data-provider-logo={mark ? providerOfSpec(providerId) : "endpoint"}
       className={cn(
         "flex shrink-0 items-center justify-center overflow-hidden",
         box.plate,

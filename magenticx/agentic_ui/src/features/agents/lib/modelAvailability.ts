@@ -1,21 +1,37 @@
-import { providerOfSpec, specStatus } from "@/shared/lib/providers";
+import { specsProviderBlock } from "@/shared/lib/providers";
 import type {
   AgentDraft,
   AgentDraftSubAgent,
+  AgentModelOption,
   Provider,
   ProviderBlock,
   ProviderModelGroup,
 } from "@/shared/lib/types";
 
 /**
- * Whether a builder draft can run on the user's providers (plan 47 §3.4), so
- * Try it can say so before a message is sent: the bridge refuses a trial
- * whose tree names a model of a provider that is off, and the same words
- * appear here first.
+ * The builder's view of the user's models (plan 47): the picker list flattened
+ * for labels and the YAML help, and whether a draft can run on the user's
+ * providers, so Try it can say so before a message is sent — the bridge
+ * refuses a trial whose tree names a model of a provider that is off, and the
+ * same words appear here first.
  */
 
+/**
+ * The picker list as one flat list, in its order (newest first within each
+ * provider). The first model is the one a new agent starts on.
+ */
+export function modelOptionsOf(groups: readonly ProviderModelGroup[]): AgentModelOption[] {
+  return groups.flatMap((group, groupIndex) =>
+    group.models.map((model, index) => ({
+      id: model.spec,
+      label: model.name,
+      default: groupIndex === 0 && index === 0,
+    })),
+  );
+}
+
 /** Every model the draft names: the main agent's and each sub-agent's own (an inherited one is the main's). */
-export function draftModelSpecs(draft: Pick<AgentDraft, "model" | "subagents">): string[] {
+function draftModelSpecs(draft: Pick<AgentDraft, "model" | "subagents">): string[] {
   const specs = new Set<string>();
   if (draft.model) specs.add(draft.model);
   const walk = (nodes: readonly AgentDraftSubAgent[]) => {
@@ -40,18 +56,5 @@ export function draftProviderBlock(
   providers: readonly Provider[] | null,
 ): ProviderBlock | null {
   if (!groups || !providers || providers.length === 0) return null;
-  const off = new Set<string>();
-  let rejected = false;
-  for (const spec of draftModelSpecs(draft)) {
-    const status = specStatus(spec, groups, providers);
-    if (!status || status.reason === "model_unavailable") continue;
-    off.add(providerOfSpec(spec));
-    if (status.reason === "provider_broken") rejected = true;
-  }
-  if (!off.size) return null;
-  return {
-    code: rejected ? "provider_key_invalid" : "provider_inactive",
-    providers: [...off],
-    agentId: null,
-  };
+  return specsProviderBlock(draftModelSpecs(draft), groups, providers);
 }

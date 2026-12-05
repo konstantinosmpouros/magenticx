@@ -5,6 +5,7 @@ import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { ResponsiveModal } from "@/shared/ui/responsive-modal";
 import { StepUpNotice } from "@/shared/ui/step-up-notice";
+import { SECRET_INPUT_PROPS } from "@/shared/lib/consts";
 import { cn } from "@/shared/lib/utils";
 import type { CustomServerCreate, CustomServerUpdate, Provider } from "@/shared/lib/types";
 import type { CustomServerField, CustomServerOutcome } from "@/features/settings/hooks/useCustomServers";
@@ -200,14 +201,7 @@ function CustomServerForm({
               placeholder="Leave empty if the server needs none"
               aria-invalid={Boolean(errors.apiKey) || undefined}
               aria-describedby={errors.apiKey ? `${ids.key}-error` : ids.keyHint}
-              // An API key, not the user's password: managers should neither offer nor keep it.
-              autoComplete="new-password"
-              autoCapitalize="off"
-              autoCorrect="off"
-              spellCheck={false}
-              data-1p-ignore=""
-              data-lpignore="true"
-              data-bwignore=""
+              {...SECRET_INPUT_PROPS}
               disabled={busy}
               className="h-10 rounded-xl font-mono text-[13px] aria-[invalid=true]:border-destructive"
             />

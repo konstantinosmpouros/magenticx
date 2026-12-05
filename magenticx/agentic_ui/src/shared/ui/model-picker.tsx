@@ -22,10 +22,9 @@ import { ProviderLogo } from "@/shared/ui/provider-logo";
 import { StatusChip } from "@/shared/ui/status-chip";
 import { PROVIDERS_TAB, requestOpenSettings } from "@/shared/lib/consts";
 import {
-  findModel,
   formatContextWindow,
   modelName,
-  providerName,
+  modelProviderName,
   providerOfSpec,
   specStatus,
 } from "@/shared/lib/providers";
@@ -104,20 +103,19 @@ export function ModelPicker({
   menuClassName,
 }: ModelPickerProps) {
   const [open, setOpen] = React.useState(false);
-  // The provider chips under the search: "" = every provider.
+  // The provider filter in the search bar: "" = every provider.
   const [onlyProvider, setOnlyProvider] = React.useState("");
   const shownGroups = onlyProvider ? groups.filter((group) => group.id === onlyProvider) : groups;
-  const found = findModel(groups, value);
   const status = value && !loading ? specStatus(value, groups, providers) : null;
   const inherits = !value && (inheritLabel !== undefined || defaultLabel !== undefined);
   const shown = value
-    ? found?.model.name ?? modelName(groups, value)
+    ? modelName(groups, value)
     : inheritLabel !== undefined
       ? `Same as above · ${inheritLabel}`
       : defaultLabel !== undefined
         ? `Default · ${defaultLabel}`
         : "";
-  const providerLabel = found ? found.group.name : value ? providerName(providers, providerOfSpec(value)) : "";
+  const providerLabel = value ? modelProviderName(groups, providers, value) : "";
   // The mark of what the trigger shows: the picked model's provider, or the default's.
   const logoSpec = value || (inheritLabel === undefined ? defaultSpec : null);
   const logoProvider = logoSpec ? providerOfSpec(logoSpec) : null;

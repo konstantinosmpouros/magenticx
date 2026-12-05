@@ -86,7 +86,6 @@ export function useAccountSwitching({
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- see the ref above
   }, [isLoggedIn, userId, accountsRefreshSignal]);
 
   // Bumped after a switch or an added account, so the switcher re-reads without

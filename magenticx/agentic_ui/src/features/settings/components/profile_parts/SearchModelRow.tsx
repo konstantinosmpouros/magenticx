@@ -4,10 +4,10 @@ import { Info, Loader2, PauseCircle } from "lucide-react";
 import { ModelPicker } from "@/shared/ui/model-picker";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { Skeleton } from "@/shared/ui/skeleton";
-import { findModel, modelName, providerName, providerOfSpec } from "@/shared/lib/providers";
+import { modelName, modelProviderName } from "@/shared/lib/providers";
 import { cn } from "@/shared/lib/utils";
 import type { EmbeddingModelChoice, Provider } from "@/shared/lib/types";
-import { searchModelLine, type SearchModelLine } from "@/features/settings/lib/searchModel";
+import { PROVIDERS_LINK, searchModelLine, type SearchModelLine } from "@/features/settings/lib/searchModel";
 
 const LINE_ICONS = {
   indexing: Loader2,
@@ -56,10 +56,10 @@ export function SearchModelStatusLine({
               onClick={onOpenProviders}
               className="relative rounded font-medium text-primary underline-offset-2 after:absolute after:-inset-y-3 after:inset-x-0 after:content-[''] hover:underline focus-ring"
             >
-              Settings → Providers
+              {PROVIDERS_LINK}
             </button>
           ) : (
-            "Settings → Providers"
+            PROVIDERS_LINK
           )
         ) : null}
         {line.tail}
@@ -103,11 +103,8 @@ export function SearchModelRow({
   const groups = choice?.providers ?? [];
   const spec = choice?.spec ?? "";
   const line = choice ? searchModelLine(choice, providers) : null;
-  const pendingFound = pending ? findModel(groups, pending) : null;
-  const pendingName = pending ? pendingFound?.model.name ?? modelName(groups, pending) : "";
-  const pendingProvider = pending
-    ? pendingFound?.group.name || providerName(providers, providerOfSpec(pending))
-    : "";
+  const pendingName = pending ? modelName(groups, pending) : "";
+  const pendingProvider = pending ? modelProviderName(groups, providers, pending) : "";
 
   return (
     <div className="px-5 py-4">

@@ -394,9 +394,7 @@ export default function ChatView() {
                 {providerGate.block ? (
                   <ProviderBlockBanner
                     className="mb-2"
-                    title={providerGate.block.title}
-                    providerId={providerGate.block.provider}
-                    description={providerGate.block.description}
+                    block={providerGate.block}
                     onOpenProviders={() => requestOpenSettings(PROVIDERS_TAB)}
                     onChooseModel={
                       inputBarAgent ? () => navigate(agentPath(inputBarAgent.id, "overview")) : undefined

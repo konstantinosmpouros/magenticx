@@ -1,6 +1,7 @@
 import { KeySquare, PowerOff, SlidersHorizontal } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
+import type { ProviderBlockCopy } from "@/shared/lib/types";
 import { ProviderLogo } from "@/shared/ui/provider-logo";
 
 /**
@@ -12,18 +13,14 @@ import { ProviderLogo } from "@/shared/ui/provider-logo";
  * shared because the chat composer and the builder's Try it both show it.
  */
 export function ProviderBlockBanner({
-  title,
-  description,
-  providerId = null,
+  block,
   onOpenProviders,
   onChooseModel,
   chooseModelLabel = "Choose another model",
   className,
 }: {
-  title: string;
-  description: string;
-  /** The provider it is about: its mark leads the banner. */
-  providerId?: string | null;
+  /** What is wrong and what to do; its provider's mark, when it names one, leads the banner. */
+  block: ProviderBlockCopy;
   onOpenProviders: () => void;
   /** The agent's model choice; omitted where there is none to go to. */
   onChooseModel?: () => void;
@@ -40,9 +37,9 @@ export function ProviderBlockBanner({
       )}
     >
       <div className="flex min-w-0 flex-1 items-start gap-2.5">
-        {providerId ? (
+        {block.provider ? (
           <span className="relative mt-0.5 shrink-0">
-            <ProviderLogo providerId={providerId} size="sm" className="h-7 w-7 rounded-lg [&_svg]:h-4 [&_svg]:w-4" />
+            <ProviderLogo providerId={block.provider} size="sm" className="h-7 w-7 rounded-lg [&_svg]:h-4 [&_svg]:w-4" />
             <span className="absolute -bottom-1 -right-1 grid h-3.5 w-3.5 place-items-center rounded-full bg-destructive text-destructive-foreground ring-2 ring-background">
               <PowerOff className="h-2 w-2" aria-hidden />
             </span>
@@ -53,8 +50,8 @@ export function ProviderBlockBanner({
           </span>
         )}
         <div className="min-w-0">
-          <p className="text-[13px] font-semibold leading-snug text-foreground">{title}</p>
-          <p className="mt-0.5 text-xs leading-snug text-muted-foreground">{description}</p>
+          <p className="text-[13px] font-semibold leading-snug text-foreground">{block.title}</p>
+          <p className="mt-0.5 text-xs leading-snug text-muted-foreground">{block.description}</p>
         </div>
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-1.5 pl-[2.375rem] sm:pl-0">

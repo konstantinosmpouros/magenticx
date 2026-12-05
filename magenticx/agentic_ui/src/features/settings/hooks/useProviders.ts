@@ -1,20 +1,21 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { removeProvider, saveProviderKey, setProviderEnabled, testProvider } from "@/shared/lib/api";
-import { ApiError } from "@/shared/lib/http";
 import { isQuietPopupOutcome } from "@/shared/lib/popupAuth";
+import { isProviderKeyRejected, providerRejectionMessage } from "@/shared/lib/providers";
 import { toastError } from "@/shared/lib/toast";
 import type { Provider, ProviderState } from "@/shared/lib/types";
 import { toast } from "@/shared/hooks/use-toast";
-import {
-  providersKey,
-  useInvalidateProviderData,
-  useProviderList,
-} from "@/shared/hooks/useProviderData";
+import { providersKey, useInvalidateProviderData, useProviderList } from "@/shared/hooks/useProviderData";
 import { useStepUp } from "@/shared/hooks/useStepUp";
-import { windowKnownClosed } from "@/features/settings/lib/providerRows";
-import { providerRejectionMessage } from "@/shared/lib/providers";
+import { useBusyIds } from "@/features/settings/hooks/useBusyIds";
+import { useProviderListCache } from "@/features/settings/hooks/useProviderListCache";
+import {
+  modelCountLabel,
+  PROVIDER_REMOVED_DESCRIPTION,
+  windowKnownClosed,
+} from "@/features/settings/lib/providerRows";
 
 /**
  * What a key save came to, for the form: close it, or say the provider refused
@@ -23,9 +24,6 @@ import { providerRejectionMessage } from "@/shared/lib/providers";
 export type SaveKeyOutcome =
   | { kind: "saved" | "cancelled" | "failed" }
   | { kind: "rejected"; providerMessage: string | null };
-
-const isKeyRejected = (error: unknown): boolean =>
-  error instanceof ApiError && error.status === 422 && error.detailObject?.code === "provider_key_rejected";
 
 /**
  * Settings → Providers (plan 47 §3.2): the user's providers and every
@@ -41,31 +39,8 @@ export function useProviders(userId: string | null) {
   const query = useProviderList(userId);
   const invalidate = useInvalidateProviderData(userId);
   const stepUp = useStepUp();
-  // A synchronous mirror, so a double click never sends two writes for one provider.
-  const busyRef = useRef<Set<string>>(new Set());
-  const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(new Set());
-
-  const setList = useCallback(
-    (update: (prev: Provider[]) => Provider[]) =>
-      queryClient.setQueryData<Provider[]>(providersKey(userId), (prev) => (prev ? update(prev) : prev)),
-    [queryClient, userId],
-  );
-  const put = useCallback(
-    (saved: Provider) => setList((prev) => prev.map((item) => (item.id === saved.id ? saved : item))),
-    [setList],
-  );
-
-  const withBusy = useCallback(async <T,>(id: string, work: () => Promise<T>): Promise<T | undefined> => {
-    if (busyRef.current.has(id)) return undefined;
-    busyRef.current.add(id);
-    setBusyIds(new Set(busyRef.current));
-    try {
-      return await work();
-    } finally {
-      busyRef.current.delete(id);
-      setBusyIds(new Set(busyRef.current));
-    }
-  }, []);
+  const { withBusy, isBusy } = useBusyIds();
+  const { setList, put } = useProviderListCache(userId);
 
   /**
    * Save or replace a key; the bridge tests it at once and turns a key that
@@ -97,7 +72,7 @@ export function useProviders(userId: string | null) {
           return { kind: "saved" };
         } catch (error) {
           if (isQuietPopupOutcome(error)) return { kind: "cancelled" };
-          if (isKeyRejected(error)) return { kind: "rejected", providerMessage: providerRejectionMessage(error) };
+          if (isProviderKeyRejected(error)) return { kind: "rejected", providerMessage: providerRejectionMessage(error) };
           toastError(toast, `Could not save the ${provider.name} key`, error);
           return { kind: "failed" };
         }
@@ -129,7 +104,7 @@ export function useProviders(userId: string | null) {
                 ? "Replace the key to use its models again."
                 : saved.state === "configured"
                   ? "The key is kept. Try again in a moment."
-                  : `${saved.modelCount} model${saved.modelCount === 1 ? "" : "s"} to pick from.`,
+                  : `${modelCountLabel(saved.modelCount)} to pick from.`,
             ...(saved.state === "broken" ? { variant: "destructive" as const } : {}),
           });
         } catch (error) {
@@ -196,7 +171,7 @@ export function useProviders(userId: string | null) {
             : item,
         ),
       );
-      toast({ title: `${provider.name} removed`, description: "Its key is deleted and its models stop working." });
+      toast({ title: `${provider.name} removed`, description: PROVIDER_REMOVED_DESCRIPTION });
       void invalidate();
       return true;
     },
@@ -205,7 +180,6 @@ export function useProviders(userId: string | null) {
 
   const { refetch } = query;
   const retry = useCallback(() => void refetch(), [refetch]);
-  const isBusy = useCallback((id: string) => busyIds.has(id), [busyIds]);
 
   return {
     providers: query.data ?? null,

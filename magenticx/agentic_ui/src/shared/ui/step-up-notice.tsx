@@ -4,10 +4,10 @@ import { Button } from "@/shared/ui/button";
 import { cn } from "@/shared/lib/utils";
 
 /**
- * Shown while the fresh Microsoft sign-in runs in its popup (plan 46, and
- * plan 47's provider keys): what
- * the window is for, and Cancel. Cancel matters because the page cannot tell
- * when that window is closed by hand (shared/lib/popupAuth explains why).
+ * Shown while the fresh Microsoft sign-in runs in its popup (plan 46's MCP
+ * keys, plan 47's provider keys): what the window is for, and Cancel. Cancel
+ * matters because the page cannot tell when that window is closed by hand
+ * (shared/lib/popupAuth explains why).
  */
 export function StepUpNotice({
   onCancel,

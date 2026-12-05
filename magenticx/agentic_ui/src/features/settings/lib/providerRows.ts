@@ -17,7 +17,6 @@ export const SWITCHABLE_PROVIDER_STATES: ReadonlySet<Provider["state"]> = new Se
 export type ProviderRowAction = {
   id: "test" | "edit" | "replace" | "remove";
   label: string;
-  destructive?: boolean;
 };
 
 /**
@@ -34,18 +33,26 @@ export function providerRowActions(
   if (provider.kind === "custom") {
     // The user's own server: also Edit (name, address), and a key can be
     // added to a server that was saved without one.
-    if (live) actions.push({ id: "test", label: "Test" });
+    if (live) actions.push({ id: "test", label: "Test connection" });
     actions.push({ id: "edit", label: "Edit" });
     if (!provider.needsKey) actions.push({ id: "replace", label: "Add key" });
     else if (live) actions.push({ id: "replace", label: "Replace key" });
-    actions.push({ id: "remove", label: "Remove", destructive: true });
+    actions.push({ id: "remove", label: "Remove" });
     return actions;
   }
-  if (live) actions.push({ id: "test", label: "Test" });
+  if (live) actions.push({ id: "test", label: "Test connection" });
   if (live && provider.needsKey) actions.push({ id: "replace", label: "Replace key" });
-  if (state !== "not_configured") actions.push({ id: "remove", label: "Remove", destructive: true });
+  if (state !== "not_configured") actions.push({ id: "remove", label: "Remove" });
   return actions;
 }
+
+/** "1 model", "42 models". */
+export function modelCountLabel(count: number): string {
+  return `${count} model${count === 1 ? "" : "s"}`;
+}
+
+/** What a removal toast says, for a provider and a custom server alike. */
+export const PROVIDER_REMOVED_DESCRIPTION = "Its key is deleted and its models stop working.";
 
 /** "42 models · tested 3 Dec · key ends in abcd · added 1 Dec": the row's facts line. */
 export function providerFactsLine(provider: Provider): string {
@@ -60,7 +67,7 @@ export function providerFactsLine(provider: Provider): string {
     const checked = shortDate(provider.lastCheckedAt);
     facts.push(checked ? `Rejected ${checked}` : "Rejected by the provider");
   } else {
-    facts.push(`${provider.modelCount} model${provider.modelCount === 1 ? "" : "s"}`);
+    facts.push(modelCountLabel(provider.modelCount));
     // "Validated 3 Dec" is already the chip's word for a validated provider.
     const validated = shortDate(provider.validatedAt);
     if (validated && provider.state !== "validated") facts.push(`tested ${validated}`);

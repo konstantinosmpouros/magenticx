@@ -23,7 +23,7 @@ import type {
  * A model id as people read it: the server's label when one is given, else the
  * id without its provider prefix (`openai:gpt-x` → `gpt-x`), so a model nobody
  * has a label for still reads cleanly. The models themselves come only from the
- * server (`/catalog/models`); the UI keeps no list of its own.
+ * server (`/v1/providers/{uid}/models`); the UI keeps no list of its own.
  */
 export const modelLabel = (id: string, models?: ReadonlyArray<{ id: string; label: string }>) =>
   models?.find((m) => m.id === id)?.label || id.replace(/^[a-z0-9_-]+:/i, "");

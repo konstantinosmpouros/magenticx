@@ -6,7 +6,7 @@
 // ever holds a key: a saved one is at most a hint (its last characters), and
 // only inside the fresh-sign-in window. The value a user types lives only in
 // the key form's state and in the body of the one request that saves it.
-import type { ModelSlotReason, ProviderState } from "../schemas";
+import type { ModelSlotReason, PROVIDER_BLOCK_CODES, ProviderState } from "../schemas";
 
 export type {
   AgentModelChoice,
@@ -25,7 +25,7 @@ export type {
 } from "../schemas";
 
 /** Why a run was refused before it started (409 / 428 on a model-backed route). */
-export type ProviderBlockCode = "provider_inactive" | "provider_key_invalid" | "provider_key_missing";
+export type ProviderBlockCode = (typeof PROVIDER_BLOCK_CODES)[number];
 
 /**
  * A run (or a trial) that cannot start because a provider its models need is
@@ -37,6 +37,9 @@ export type ProviderBlock = {
   providers: string[];
   agentId: string | null;
 };
+
+/** A block in words, as the composer's and Try it's banner shows it, led by the one provider it names. */
+export type ProviderBlockCopy = { title: string; description: string; provider: string | null };
 
 /**
  * What the model picker needs of a model: its spec and name, plus the facts it

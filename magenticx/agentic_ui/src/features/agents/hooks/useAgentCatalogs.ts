@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { getBuiltinTools } from "@/shared/lib/api";
 import { useProviderList, useProviderModels } from "@/shared/hooks/useProviderData";
+import { modelOptionsOf } from "@/features/agents/lib/modelAvailability";
 import type { AgentModelOption, BuiltinToolInfo, Provider, ProviderModelGroup } from "@/shared/lib/types";
 
 export type AgentCatalogs = {
@@ -57,17 +58,7 @@ export function useAgentCatalogs(userId: string | null): AgentCatalogs {
   }, []);
 
   const modelGroups = useMemo(() => modelsQuery.data ?? [], [modelsQuery.data]);
-  const models = useMemo<AgentModelOption[]>(
-    () =>
-      modelGroups.flatMap((group, groupIndex) =>
-        group.models.map((model, index) => ({
-          id: model.spec,
-          label: model.name,
-          default: groupIndex === 0 && index === 0,
-        })),
-      ),
-    [modelGroups],
-  );
+  const models = useMemo(() => modelOptionsOf(modelGroups), [modelGroups]);
   // Without a signed-in user nothing will ever load: count that as answered.
   const modelsLoaded = !userId || !modelsQuery.isPending;
   const { refetch } = modelsQuery;

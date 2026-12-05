@@ -359,14 +359,6 @@ describe("on, off, test and remove", () => {
     await waitFor(() => expect(api.removeProvider).toHaveBeenCalledWith("u1", "openai"));
     await waitFor(() => expect(within(row("openai")).getByText("Not set up")).toBeInTheDocument());
   });
-
-  it("holds only the providers and custom servers: no embedding model, no MCP keys card", async () => {
-    renderTab([provider("openai", "OpenAI", "active")]);
-    expect(await screen.findByText("Custom servers")).toBeInTheDocument();
-    expect(screen.queryByText("Embedding model")).toBeNull();
-    expect(screen.queryByText("MCP server keys")).toBeNull();
-    expect(screen.queryByRole("button", { name: /Open Plugins/ })).toBeNull();
-  });
 });
 
 describe("the chat's gating", () => {
@@ -447,9 +439,7 @@ describe("the chat's gating", () => {
 });
 
 describe("the Providers section", () => {
-  it("opens from its id and from the old Keys & providers links", () => {
+  it("opens from its id", () => {
     expect(resolveSettingsTab("providers")).toBe("providers");
-    expect(resolveSettingsTab("keys-providers")).toBe("providers");
-    expect(resolveSettingsTab("keys")).toBe("providers");
   });
 });

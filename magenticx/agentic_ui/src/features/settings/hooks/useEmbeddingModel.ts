@@ -5,11 +5,10 @@ import { getEmbeddingModel, setEmbeddingModel } from "@/shared/lib/api";
 import { toastError } from "@/shared/lib/toast";
 import type { EmbeddingModelChoice } from "@/shared/lib/types";
 import { toast } from "@/shared/hooks/use-toast";
-import { embeddingModelKey } from "@/shared/hooks/useProviderData";
+import { embeddingModelKey, PROVIDER_STALE_MS } from "@/shared/hooks/useProviderData";
 
 /** How often the indexing count is asked for again while messages still wait. */
 const INDEXING_POLL_MS = 5_000;
-const STALE_MS = 60_000;
 
 /**
  * The search model of Settings → Personalization → Memory (plan 47 phase 4):
@@ -28,7 +27,7 @@ export function useEmbeddingModel(userId: string | null) {
     queryKey: embeddingModelKey(userId),
     queryFn: () => getEmbeddingModel(userId as string),
     enabled: Boolean(userId),
-    staleTime: STALE_MS,
+    staleTime: PROVIDER_STALE_MS,
     refetchInterval: (current) => {
       const data = current.state.data;
       return data && data.state === "ready" && data.pendingMessages > 0 ? INDEXING_POLL_MS : false;

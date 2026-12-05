@@ -3,7 +3,7 @@ import { GitCommitHorizontal, Loader2, RotateCcw, SendHorizontal, Square } from 
 import type { LucideIcon } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
-import type { MessageOut } from "@/shared/lib/types";
+import type { MessageOut, ProviderBlockCopy } from "@/shared/lib/types";
 import { ChatMessage } from "@/features/chat/components/ChatMessage";
 import { AiTransitionIndicator } from "@/features/chat/components/AiTransitionIndicator";
 import { HitlInputTakeover } from "@/features/chat/components/HitlInputTakeover";
@@ -66,7 +66,7 @@ export function TryItPanel({
    * A provider the draft's models need is off or its key was rejected (plan
    * 47): the banner with its two ways out, and Send disabled.
    */
-  block?: { title: string; description: string; provider: string | null } | null;
+  block?: ProviderBlockCopy | null;
   onOpenProviders?: () => void;
   /** Take the user to the draft's model field. */
   onChooseModel?: () => void;
@@ -140,9 +140,7 @@ export function TryItPanel({
     <div className="space-y-2">
       {block && onOpenProviders ? (
         <ProviderBlockBanner
-          title={block.title}
-          description={block.description}
-          providerId={block.provider}
+          block={block}
           onOpenProviders={onOpenProviders}
           onChooseModel={onChooseModel}
         />

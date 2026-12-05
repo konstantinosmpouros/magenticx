@@ -1,4 +1,5 @@
 import { providerBlockFrom } from "@/shared/lib/providers";
+import { toastError } from "@/shared/lib/toast";
 import { useProviderBlockStore } from "@/shared/stores/providerBlockStore";
 
 type ApiErrorLike = Error & {
@@ -38,4 +39,19 @@ export function reportProviderBlock(error: unknown): boolean {
   if (!block) return false;
   useProviderBlockStore.getState().report(block);
   return true;
+}
+
+/**
+ * Tell the user a run did not start: a provider refusal goes to the
+ * composer's banner (`reportProviderBlock`), anything else is a toast in the
+ * caller's words (a rate limit in its own).
+ */
+export function toastStartError(
+  toast: Parameters<typeof toastError>[0],
+  error: unknown,
+  fallback: { title: string; description: string },
+): void {
+  if (reportProviderBlock(error)) return;
+  const copy = getInferenceStartErrorCopy(error, fallback);
+  toastError(toast, copy.title, error, { description: copy.description });
 }

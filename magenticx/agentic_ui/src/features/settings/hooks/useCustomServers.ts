@@ -1,5 +1,4 @@
-import { useCallback, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
 
 import {
   createCustomServer,
@@ -13,9 +12,15 @@ import { customServerId, providerRejectionMessage } from "@/shared/lib/providers
 import { toastError } from "@/shared/lib/toast";
 import type { CustomServerCreate, CustomServerUpdate, Provider } from "@/shared/lib/types";
 import { toast } from "@/shared/hooks/use-toast";
-import { providersKey, useInvalidateProviderData } from "@/shared/hooks/useProviderData";
+import { useInvalidateProviderData } from "@/shared/hooks/useProviderData";
 import { useStepUp } from "@/shared/hooks/useStepUp";
-import { windowKnownClosed } from "@/features/settings/lib/providerRows";
+import { useBusyIds } from "@/features/settings/hooks/useBusyIds";
+import { useProviderListCache } from "@/features/settings/hooks/useProviderListCache";
+import {
+  modelCountLabel,
+  PROVIDER_REMOVED_DESCRIPTION,
+  windowKnownClosed,
+} from "@/features/settings/lib/providerRows";
 
 /** The form field a refusal belongs to, so the dialog can show it there. */
 export type CustomServerField = "name" | "baseUrl" | "apiKey";
@@ -70,39 +75,10 @@ function invalidOutcome(error: unknown): CustomServerOutcome | null {
  * add form is held only by the form and by the one request that sends it.
  */
 export function useCustomServers(userId: string | null, providers: readonly Provider[]) {
-  const queryClient = useQueryClient();
   const invalidate = useInvalidateProviderData(userId);
   const stepUp = useStepUp();
-  // A synchronous mirror, so a double submit never sends two writes.
-  const busyRef = useRef<Set<string>>(new Set());
-  const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(new Set());
-
-  const setList = useCallback(
-    (update: (prev: Provider[]) => Provider[]) =>
-      queryClient.setQueryData<Provider[]>(providersKey(userId), (prev) => (prev ? update(prev) : prev)),
-    [queryClient, userId],
-  );
-  const put = useCallback(
-    (saved: Provider) =>
-      setList((prev) =>
-        prev.some((item) => item.id === saved.id)
-          ? prev.map((item) => (item.id === saved.id ? saved : item))
-          : [...prev, saved],
-      ),
-    [setList],
-  );
-
-  const withBusy = useCallback(async <T,>(id: string, work: () => Promise<T>): Promise<T | undefined> => {
-    if (busyRef.current.has(id)) return undefined;
-    busyRef.current.add(id);
-    setBusyIds(new Set(busyRef.current));
-    try {
-      return await work();
-    } finally {
-      busyRef.current.delete(id);
-      setBusyIds(new Set(busyRef.current));
-    }
-  }, []);
+  const { withBusy, isBusy } = useBusyIds();
+  const { setList, put } = useProviderListCache(userId);
 
   /** Add a server; the bridge tests it at once. */
   const create = useCallback(
@@ -122,8 +98,8 @@ export function useCustomServers(userId: string | null, providers: readonly Prov
               saved.state === "configured"
                 ? "It could not be reached to test it. Try Test in a moment."
                 : saved.state === "active"
-                  ? `Tested and turned on: ${saved.modelCount} model${saved.modelCount === 1 ? "" : "s"} ready to pick.`
-                  : `${saved.modelCount} model${saved.modelCount === 1 ? "" : "s"}. Turn it on to use them.`,
+                  ? `Tested and turned on: ${modelCountLabel(saved.modelCount)} ready to pick.`
+                  : `${modelCountLabel(saved.modelCount)}. Turn it on to use them.`,
           });
           return { kind: "saved", provider: saved };
         } catch (error) {
@@ -210,14 +186,12 @@ export function useCustomServers(userId: string | null, providers: readonly Prov
         throw error;
       }
       setList((prev) => prev.filter((item) => item.id !== provider.id));
-      toast({ title: `${provider.name} removed`, description: "Its key is deleted and its models stop working." });
+      toast({ title: `${provider.name} removed`, description: PROVIDER_REMOVED_DESCRIPTION });
       void invalidate();
       return true;
     },
     [userId, providers, stepUp, setList, invalidate],
   );
-
-  const isBusy = useCallback((id: string) => busyIds.has(id), [busyIds]);
 
   return {
     create,

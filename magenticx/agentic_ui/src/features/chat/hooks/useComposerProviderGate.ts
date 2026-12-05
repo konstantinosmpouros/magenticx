@@ -5,32 +5,13 @@ import {
   useInvalidateProviderData,
   useProviderList,
 } from "@/shared/hooks/useProviderData";
-import { describeProviderBlock, providerOfSpec, speechCapability } from "@/shared/lib/providers";
+import { choiceProviderBlock, describeProviderBlock, speechCapability } from "@/shared/lib/providers";
 import { useProviderBlockStore } from "@/shared/stores/providerBlockStore";
-import type { AgentModelChoice, ProviderBlock, ProviderCapability } from "@/shared/lib/types";
-
-/** The block an agent's model choice implies before anything is sent, or null when it can run. */
-function blockFromChoice(choice: AgentModelChoice | undefined, agentId: string): ProviderBlock | null {
-  if (!choice || choice.runnable) return null;
-  const blocked = choice.slots.filter((slot) => !slot.available && slot.reason !== "model_unavailable");
-  const providers = [
-    ...new Set(
-      blocked
-        .map((slot) => slot.provider ?? (slot.effectiveSpec ? providerOfSpec(slot.effectiveSpec) : ""))
-        .filter(Boolean),
-    ),
-  ];
-  if (!providers.length) return null;
-  return {
-    code: blocked.some((slot) => slot.reason === "provider_broken") ? "provider_key_invalid" : "provider_inactive",
-    providers,
-    agentId,
-  };
-}
+import type { ProviderBlockCopy, ProviderCapability } from "@/shared/lib/types";
 
 export type ComposerProviderGate = {
   /** The banner's words when the next message cannot run, else null (send is then disabled). */
-  block: { title: string; description: string; provider: string | null } | null;
+  block: ProviderBlockCopy | null;
   /** Voice mode, dictation and read-aloud: OpenAI only today (plan 47 §3.6). */
   speech: ProviderCapability;
 };
@@ -60,7 +41,7 @@ export function useComposerProviderGate(userId: string | null, agentId: string |
   }, [agentId, choice.dataUpdatedAt, clearReported]);
 
   const block = useMemo(() => {
-    const known = agentId ? blockFromChoice(choice.data, agentId) : null;
+    const known = agentId ? choiceProviderBlock(choice.data, agentId) : null;
     const fromSend = reported && (!reported.agentId || reported.agentId === agentId) ? reported : null;
     const current = known ?? fromSend;
     return current ? describeProviderBlock(current, providers.data ?? []) : null;

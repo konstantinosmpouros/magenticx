@@ -9,6 +9,7 @@ import {
   CONTEXT_WINDOW_MAX,
   CONTEXT_WINDOW_MIN,
   contextSourceLabel,
+  modelsNeedingContext,
   parseContextWindow,
 } from "@/features/settings/lib/providerRows";
 
@@ -104,7 +105,7 @@ export function CustomServerModels({
   onSetContext: (model: string, contextWindow: number | null) => Promise<boolean>;
 }) {
   const models = provider.serverModels ?? [];
-  const missing = models.filter((model) => model.contextWindow === null);
+  const missing = modelsNeedingContext(provider);
   const known = models.filter((model) => model.contextWindow !== null);
   const [showAll, setShowAll] = useState(false);
   const shown = showAll ? known : known.slice(0, KNOWN_SHOWN);

@@ -1,8 +1,9 @@
 /**
  * Pure helpers for LLM providers (plan 47): the words a provider's state is
- * shown with, the reading of a "provider is not usable" refusal, the chips a
- * model slot or an agent wears when its provider is off, and which of the
- * OpenAI-only capabilities (voice, dictation, read-aloud) can run.
+ * shown with, the reading of a "provider is not usable" refusal and the block
+ * a composer or Try it shows before sending, the chips a model slot or an
+ * agent wears when its provider is off, and which of the OpenAI-only
+ * capabilities (voice, dictation, read-aloud) can run.
  *
  * Shared because Settings, the agents pages, the workflow builder and the
  * chat all show the same states in the same words.
@@ -16,6 +17,7 @@ import type {
   ModelSlotStatus,
   Provider,
   ProviderBlock,
+  ProviderBlockCopy,
   ProviderCapability,
   ProviderStateChip,
 } from "./types";
@@ -83,14 +85,18 @@ export const WORKSPACE_PROVIDER_ID = "anthropic";
 /** What the bridge accepts as an Anthropic workspace id. */
 export const WORKSPACE_ID_PATTERN = /^[A-Za-z0-9_-]{1,100}$/;
 
+/** Whether a key write was refused because the provider rejected the key (`422 provider_key_rejected`). */
+export function isProviderKeyRejected(error: unknown): error is ApiError {
+  return error instanceof ApiError && error.status === 422 && error.detailObject?.code === "provider_key_rejected";
+}
+
 /**
  * The provider's own words from a refused key (`422 provider_key_rejected`'s
  * `providerMessage`, at most 300 characters), or null when it sent none.
  */
 export function providerRejectionMessage(error: unknown): string | null {
-  if (!(error instanceof ApiError) || error.status !== 422) return null;
-  if (error.detailObject?.code !== "provider_key_rejected") return null;
-  const text = error.detailObject.providerMessage;
+  if (!isProviderKeyRejected(error)) return null;
+  const text = error.detailObject?.providerMessage;
   return typeof text === "string" && text.trim() ? text.trim().slice(0, 300) : null;
 }
 
@@ -136,6 +142,18 @@ export function modelName(groups: readonly ModelPickerGroup[], spec: string | nu
   return provider && spec.startsWith(`${provider}:`) ? spec.slice(provider.length + 1) : spec;
 }
 
+/**
+ * The name of the provider a model spec belongs to: its picker group's, else
+ * the provider list's (a saved model whose provider is off is in no group).
+ */
+export function modelProviderName(
+  groups: readonly ModelPickerGroup[],
+  providers: ReadonlyArray<{ id: string; name: string }>,
+  spec: string,
+): string {
+  return findModel(groups, spec)?.group.name || providerName(providers, providerOfSpec(spec));
+}
+
 /** "400K context", "1M context", "8,192 context": a context window as the picker shows it. */
 export function formatContextWindow(tokens: number | null): string | null {
   if (!tokens) return null;
@@ -173,7 +191,7 @@ function joinNames(names: readonly string[]): string {
 export function describeProviderBlock(
   block: ProviderBlock,
   providers: ReadonlyArray<{ id: string; name: string }>,
-): { title: string; description: string; provider: string | null } {
+): ProviderBlockCopy {
   const names = block.providers.map((id) => providerName(providers, id));
   // The banner leads with the mark of the one provider it names.
   const provider = block.providers.length === 1 ? block.providers[0] : null;
@@ -201,6 +219,58 @@ export function describeProviderBlock(
 }
 
 /**
+ * The block a set of unusable models runs into, naming every provider that is
+ * off (or whose key was rejected), or null when none is. A model its active
+ * provider no longer lists is not a provider block: turning a provider on
+ * would not help, so the model's own field says so instead.
+ */
+function providerBlockOf(
+  unusable: ReadonlyArray<{ provider: string; reason: ModelSlotStatus["reason"] | null }>,
+  agentId: string | null,
+): ProviderBlock | null {
+  const blocked = unusable.filter((entry) => entry.provider && entry.reason !== "model_unavailable");
+  if (!blocked.length) return null;
+  return {
+    code: blocked.some((entry) => entry.reason === "provider_broken") ? "provider_key_invalid" : "provider_inactive",
+    providers: [...new Set(blocked.map((entry) => entry.provider))],
+    agentId,
+  };
+}
+
+/** The provider a slot runs on: the bridge's word, else the provider part of its model. */
+function slotProvider(slot: Pick<AgentModelSlot, "provider" | "effectiveSpec">): string {
+  return slot.provider ?? (slot.effectiveSpec ? providerOfSpec(slot.effectiveSpec) : "");
+}
+
+/**
+ * The block an agent's model choice implies before anything is sent (the
+ * composer's banner), or null when it can run or is still loading.
+ */
+export function choiceProviderBlock(choice: AgentModelChoice | null | undefined, agentId: string): ProviderBlock | null {
+  if (!choice || choice.runnable) return null;
+  const unusable = choice.slots
+    .filter((slot) => !slot.available)
+    .map((slot) => ({ provider: slotProvider(slot), reason: slot.reason }));
+  return providerBlockOf(unusable, agentId);
+}
+
+/**
+ * The block a set of saved model specs runs into on this user's providers
+ * (Try it's draft), judged from the picker list and the provider list.
+ */
+export function specsProviderBlock(
+  specs: readonly string[],
+  groups: readonly ModelPickerGroup[],
+  providers: readonly Provider[],
+): ProviderBlock | null {
+  const unusable = specs.flatMap((spec) => {
+    const status = specStatus(spec, groups, providers);
+    return status ? [{ provider: providerOfSpec(spec), reason: status.reason }] : [];
+  });
+  return providerBlockOf(unusable, null);
+}
+
+/**
  * A slot's chip when its model cannot run: "Needs OpenAI · off", "Needs
  * OpenAI · key rejected", or "Model unavailable" when the provider no longer
  * lists it. Null when the slot is fine.
@@ -210,7 +280,7 @@ export function slotStatus(
   providers: ReadonlyArray<{ id: string; name: string }>,
 ): ModelSlotStatus | null {
   if (slot.available) return null;
-  const providerId = slot.provider ?? (slot.effectiveSpec ? providerOfSpec(slot.effectiveSpec) : "");
+  const providerId = slotProvider(slot);
   const name = providerId ? providerName(providers, providerId) : "a provider";
   if (slot.reason === "provider_broken") {
     return { reason: "provider_broken", label: `Needs ${name} · key rejected`, provider: providerId || null };

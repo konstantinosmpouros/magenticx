@@ -14,7 +14,7 @@ import type { ModelSlotStatus } from "@/shared/lib/types";
  */
 
 /** How long a read is reused before it is asked for again (they change only on the user's own writes). */
-const PROVIDER_STALE_MS = 60_000;
+export const PROVIDER_STALE_MS = 60_000;
 
 export const providersKey = (userId: string | null) => ["providers", "list", userId] as const;
 export const providerModelsKey = (userId: string | null) => ["providers", "models", userId] as const;

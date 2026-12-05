@@ -152,7 +152,7 @@ describe("the custom server contract", () => {
 
   it("offers Edit and Add key on a keyless server, and names an unknown one plainly", () => {
     expect(providerRowActions(server({ needsKey: false })).map((a) => a.label)).toEqual([
-      "Test",
+      "Test connection",
       "Edit",
       "Add key",
       "Remove",

@@ -236,7 +236,6 @@ export async function requestJson(
 
   if (import.meta.env.DEV) {
     // Loud in development/CI: a contract mismatch is a bug to fix now, not later.
-    // eslint-disable-next-line no-console
     console.error(
       `[api] response validation failed: ${opts.method ?? "GET"} ${path}`,
       parsed.error.issues,

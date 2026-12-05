@@ -25,9 +25,9 @@ export type AgentEffortState = {
  * model its main slot runs on, and the picker list (`GET /providers/{user}/
  * models`) says which levels that model takes. A model with no known levels,
  * one whose provider is off, or a failed or pending load all read as "no
- * levels": the picker hides and the message goes without an effort. The pick is remembered per agent in
- * this browser and falls back to the agent's default (else the middle level)
- * once the agent no longer lists it.
+ * levels": the picker hides and the message goes without an effort. The pick
+ * is remembered per agent in this browser and falls back to the model's
+ * default (else the middle level) once the model no longer lists it.
  */
 export function useAgentEffort({
   userId,

@@ -14,13 +14,17 @@ import { useCustomServers } from "@/features/settings/hooks/useCustomServers";
 import { CustomServerDialog } from "./CustomServerDialog";
 import { ProviderRow } from "./ProviderRow";
 
+/** The Plugins page's list card (PluginsList): rows split by hairlines. */
+const LIST_CARD = "divide-y divide-border/50 overflow-hidden rounded-[1.4rem] border border-border/60 bg-muted/20";
+
 /**
  * Settings → Providers (plan 47 §6): every model runs on the user's
  * own key. A row per provider with its state and the actions that state
  * allows; a rejected key gets a banner on top with Replace key. Key writes
  * start the fresh Microsoft sign-in when its window is closed, then carry on
  * in the same row. The embedding model conversation search runs on is not
- * chosen here: the bridge picks one when OpenAI or Google turns on.
+ * chosen here: the bridge picks one when OpenAI or Google turns on, and the
+ * user changes it in Personalization → Memory.
  *
  * Under them, the user's own custom servers (plan 47 §3.12): any
  * OpenAI-compatible server they add by its https address, in the same rows,
@@ -120,17 +124,17 @@ export default function ProvidersTab({ userId }: { userId: string | null }) {
       >
         {providers.loading ? (
           <div aria-busy="true" aria-label="Loading your providers">
-          <SoftPanel className="divide-y divide-border/40 overflow-hidden">
-            {[0, 1, 2].map((row) => (
-              <div key={row} className="flex items-center gap-3 px-5 py-4">
-                <Skeleton className="h-9 w-9 rounded-xl" />
-                <div className="flex-1 space-y-2">
-                  <Skeleton className="h-3.5 w-32" />
-                  <Skeleton className="h-3 w-48" />
+            <SoftPanel className="divide-y divide-border/40 overflow-hidden">
+              {[0, 1, 2].map((row) => (
+                <div key={row} className="flex items-center gap-3 px-5 py-4">
+                  <Skeleton className="h-9 w-9 rounded-xl" />
+                  <div className="flex-1 space-y-2">
+                    <Skeleton className="h-3.5 w-32" />
+                    <Skeleton className="h-3 w-48" />
+                  </div>
                 </div>
-              </div>
-            ))}
-          </SoftPanel>
+              ))}
+            </SoftPanel>
           </div>
         ) : providers.error ? (
           <SoftPanel className="flex flex-col items-start gap-3 px-5 py-4 sm:flex-row sm:items-center">
@@ -141,11 +145,7 @@ export default function ProvidersTab({ userId }: { userId: string | null }) {
           </SoftPanel>
         ) : (
           <div className="space-y-3">
-            {/* The Plugins page's list card (PluginsList): rows split by hairlines. */}
-            <ul
-              aria-label="Model providers"
-              className="divide-y divide-border/50 overflow-hidden rounded-[1.4rem] border border-border/60 bg-muted/20"
-            >
+            <ul aria-label="Model providers" className={LIST_CARD}>
               {list.map(row)}
             </ul>
             {!anyActive && all.length > 0 ? (
@@ -177,10 +177,7 @@ export default function ProvidersTab({ userId }: { userId: string | null }) {
           }
         >
           {custom.length ? (
-            <ul
-              aria-label="Custom servers"
-              className="divide-y divide-border/50 overflow-hidden rounded-[1.4rem] border border-border/60 bg-muted/20"
-            >
+            <ul aria-label="Custom servers" className={LIST_CARD}>
               {custom.map(row)}
             </ul>
           ) : (

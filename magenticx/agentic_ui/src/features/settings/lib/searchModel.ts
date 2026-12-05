@@ -17,7 +17,8 @@ export type SearchModelLine = {
   tail: string;
 };
 
-const PROVIDERS_LINK = "Settings → Providers";
+/** The words of the link a line carries. */
+export const PROVIDERS_LINK = "Settings → Providers";
 
 /**
  * The status line under the picker: indexing, paused (and why), or none to

@@ -13,10 +13,6 @@ export const LEGACY_TAB_MAP: Record<string, string> = {
   // Memories moved to each agent's page too (Agents → an agent → Memory); the
   // switches for memory stay in Personalization, so a stored tab opens there.
   memories: "personalization",
-  // Plan 47: the section was first called "Keys & providers"; its old id and
-  // a link that says "keys" still open Providers.
-  "keys-providers": "providers",
-  keys: "providers",
 };
 
 /**
