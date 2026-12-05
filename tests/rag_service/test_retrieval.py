@@ -46,13 +46,13 @@ class _FailingChroma:
         return _FailingRetriever()
 
 
-async def test_retrieve_returns_documents(client, rag_service, internal_headers, monkeypatch):
+async def test_retrieve_returns_documents(client, rag_service, retrieval_headers, monkeypatch):
     monkeypatch.setattr(rag_service.main.chromadb, "HttpClient", lambda **kwargs: object())
     monkeypatch.setattr(rag_service.main, "Chroma", _FakeChroma)
 
     response = await client.post(
         "/retrieve/hr_policies",
-        headers=internal_headers,
+        headers=retrieval_headers,
         json={"query": "benefits", "k": 2},
     )
 
@@ -67,13 +67,13 @@ async def test_retrieve_returns_documents(client, rag_service, internal_headers,
     }
 
 
-async def test_retrieve_returns_404_when_no_documents_found(client, rag_service, internal_headers, monkeypatch):
+async def test_retrieve_returns_404_when_no_documents_found(client, rag_service, retrieval_headers, monkeypatch):
     monkeypatch.setattr(rag_service.main.chromadb, "HttpClient", lambda **kwargs: object())
     monkeypatch.setattr(rag_service.main, "Chroma", _EmptyChroma)
 
     response = await client.post(
         "/retrieve/hr_policies",
-        headers=internal_headers,
+        headers=retrieval_headers,
         json={"query": "missing", "k": 2},
     )
 
@@ -81,13 +81,13 @@ async def test_retrieve_returns_404_when_no_documents_found(client, rag_service,
     assert response.json()["detail"] == "No documents found"
 
 
-async def test_retrieve_returns_503_when_vector_store_fails(client, rag_service, internal_headers, monkeypatch):
+async def test_retrieve_returns_503_when_vector_store_fails(client, rag_service, retrieval_headers, monkeypatch):
     monkeypatch.setattr(rag_service.main.chromadb, "HttpClient", lambda **kwargs: object())
     monkeypatch.setattr(rag_service.main, "Chroma", _FailingChroma)
 
     response = await client.post(
         "/retrieve/hr_policies",
-        headers=internal_headers,
+        headers=retrieval_headers,
         json={"query": "benefits", "k": 2},
     )
 
@@ -95,13 +95,13 @@ async def test_retrieve_returns_503_when_vector_store_fails(client, rag_service,
     assert response.json()["detail"] == "Document retrieval is temporarily unavailable. Please try again."
 
 
-async def test_an_invalid_body_is_a_422_not_a_500(client, internal_headers):
+async def test_an_invalid_body_is_a_422_not_a_500(client, retrieval_headers):
     """The validation handler used to call `exc.errors(include_input=False)` — a
     pydantic keyword FastAPI's RequestValidationError does not take — so every
     malformed request crashed the handler and surfaced as a 500."""
     response = await client.post(
         "/retrieve/hr_policies",
-        headers=internal_headers,
+        headers=retrieval_headers,
         json={"query": {"not": "a string"}, "k": "many"},
     )
 

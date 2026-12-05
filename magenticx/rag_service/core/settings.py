@@ -72,18 +72,6 @@ class RagSettings(BaseSettings):
     port: int = Field(8000, validation_alias="RAG_PORT")
 
 
-class ApiKeysSettings(BaseSettings):
-    model_config = _BASE_MODEL_CONFIG
-
-    openai: SecretStr | None = Field(None, validation_alias="OPENAI_API_KEY")
-
-    @field_validator("openai", mode="before")
-    @classmethod
-    def _resolve_openai(cls, v: Any) -> Any:
-        raw = _resolve_file_backed_secret("OPENAI_API_KEY_FILE", v)
-        return raw or None
-
-
 class ProxySettings(BaseSettings):
     model_config = _BASE_MODEL_CONFIG
 
@@ -108,7 +96,6 @@ class Settings(BaseSettings):
 
     app: AppSettings = Field(default_factory=AppSettings)
     rag: RagSettings = Field(default_factory=RagSettings)
-    api_keys: ApiKeysSettings = Field(default_factory=ApiKeysSettings)
     proxy: ProxySettings = Field(default_factory=ProxySettings)
     logging: LoggingSettings = Field(default_factory=LoggingSettings)
 
