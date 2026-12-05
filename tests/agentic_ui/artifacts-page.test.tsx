@@ -7,8 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  *
  * Pinned: the contract drops rows the blob routes could not open and defaults
  * an unknown type; the filters and the debounced search go to the bridge (not
- * a client-side filter over one page) — from the desktop bar (origin
- * segmented control, Type menu) and from the phone's Filter sheet; "Load more"
+ * a client-side filter over one page) — from one filter menu (the same filter
+ * icon at every width: origin and type, a dot while set, Clear filters); "Load more"
  * follows the cursor; the two empty states say different things and offer
  * different ways out; each file opens against its OWN conversation (not the
  * open chat), downloads with its own ids, and opens its chat. Files sit under
@@ -145,10 +145,8 @@ function renderPage(props: Partial<React.ComponentProps<typeof ArtifactsPage>> =
 const lastParams = () => api.listUserFiles.mock.calls.at(-1)?.[1];
 
 /** Radix opens a dropdown on Enter from its trigger. */
-function openTypeMenu() {
-  fireEvent.keyDown(screen.getByRole("button", { name: /^(Type|All types|Images|Documents|Sheets|Slides|PDFs|Text|Other)$/ }), {
-    key: "Enter",
-  });
+function openFilterMenu() {
+  fireEvent.keyDown(screen.getByRole("button", { name: /^Filter/ }), { key: "Enter" });
 }
 
 beforeEach(() => {
@@ -213,19 +211,18 @@ describe("the Artifacts page", () => {
     expect(screen.queryByText(/Your library/i)).toBeNull();
   });
 
-  it("sends the origin and type filters to the bridge", async () => {
+  it("sends the origin and type filters to the bridge from one filter menu", async () => {
     api.listUserFiles.mockResolvedValue(page([file()]));
     renderPage();
     await screen.findAllByTestId("artifact-item");
+    expect(screen.getByRole("button", { name: "Filter files" })).toBeInTheDocument();
 
-    const origin = within(screen.getByRole("group", { name: "Origin" }));
-    fireEvent.click(origin.getByRole("button", { name: "Made by agent" }));
-    await waitFor(() => expect(lastParams()).toMatchObject({ kind: "output", type: null }));
-    expect(origin.getByRole("button", { name: "Made by agent" })).toHaveAttribute("aria-pressed", "true");
-
-    openTypeMenu();
+    openFilterMenu();
     const items = await screen.findAllByRole("menuitemradio");
     expect(items.map((item) => item.textContent)).toEqual([
+      "All",
+      "Attached",
+      "Made by agent",
       "All types",
       "Images",
       "Documents",
@@ -235,55 +232,35 @@ describe("the Artifacts page", () => {
       "Text",
       "Other",
     ]);
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Made by agent" }));
+    await waitFor(() => expect(lastParams()).toMatchObject({ kind: "output", type: null }));
+
+    openFilterMenu();
+    expect(await screen.findByRole("menuitemradio", { name: "Made by agent" })).toHaveAttribute("aria-checked", "true");
     fireEvent.click(screen.getByRole("menuitemradio", { name: "Images" }));
     await waitFor(() => expect(lastParams()).toMatchObject({ kind: "output", type: "image" }));
-    // The trigger names the type in use.
-    expect(screen.getByRole("button", { name: "Images" })).toBeInTheDocument();
+    // The trigger names the filters in use.
+    expect(screen.getByRole("button", { name: "Filter: Made by agent, Images" })).toBeInTheDocument();
 
-    fireEvent.click(origin.getByRole("button", { name: "Attached" }));
+    openFilterMenu();
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "Attached" }));
     await waitFor(() => expect(lastParams()).toMatchObject({ kind: "input", type: "image" }));
   });
 
-  it("filters from the phone's sheet, counts the filters in use, and resets them", async () => {
+  it("clears both filters from the menu", async () => {
     api.listUserFiles.mockResolvedValue(page([file()]));
     renderPage();
     await screen.findAllByTestId("artifact-item");
 
-    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
-    const sheet = await screen.findByRole("dialog", { name: "Filter" });
-    fireEvent.click(within(sheet).getByRole("button", { name: "Made by agent" }));
-    await waitFor(() => expect(lastParams()).toMatchObject({ kind: "output" }));
-    fireEvent.click(within(sheet).getByRole("button", { name: "Sheets" }));
-    await waitFor(() => expect(lastParams()).toMatchObject({ kind: "output", type: "sheet" }));
-    expect(within(sheet).getByRole("button", { name: "Sheets" })).toHaveAttribute("aria-pressed", "true");
+    openFilterMenu();
+    expect(screen.queryByRole("menuitem", { name: "Clear filters" })).toBeNull();
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "Sheets" }));
+    await waitFor(() => expect(lastParams()).toMatchObject({ type: "sheet" }));
 
-    // The count is the files the new filters brought back; Show closes the sheet.
-    fireEvent.click(await within(sheet).findByRole("button", { name: "Show 1 file" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Filter" })).toBeNull());
-    expect(screen.getByRole("button", { name: "Filter, 2 active" })).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Filter, 2 active" }));
-    const again = await screen.findByRole("dialog", { name: "Filter" });
-    fireEvent.click(within(again).getByRole("button", { name: "Reset" }));
+    openFilterMenu();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Clear filters" }));
     await waitFor(() => expect(lastParams()).toMatchObject({ kind: null, type: null }));
-    expect(within(again).getByRole("button", { name: "All types" })).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(await within(again).findByRole("button", { name: "Show 1 file" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Filter" })).toBeInTheDocument());
-  });
-
-  it("says '30+' on the sheet while more pages remain", async () => {
-    api.listUserFiles.mockResolvedValue(
-      page(
-        Array.from({ length: 30 }, (_, i) => file({ attachmentId: `att-${i}` })),
-        "cursor-2",
-      ),
-    );
-    renderPage();
-    await screen.findAllByTestId("artifact-item");
-
-    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
-    const sheet = await screen.findByRole("dialog", { name: "Filter" });
-    expect(within(sheet).getByRole("button", { name: "Show 30+ files" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Filter files" })).toBeInTheDocument();
   });
 
   it("searches by name once typing pauses", async () => {
@@ -343,15 +320,14 @@ describe("the Artifacts page", () => {
     renderPage();
     await screen.findAllByTestId("artifact-item");
 
-    fireEvent.click(within(screen.getByRole("group", { name: "Origin" })).getByRole("button", { name: "Attached" }));
+    openFilterMenu();
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "Attached" }));
     const empty = await screen.findByTestId("artifacts-empty");
     expect(within(empty).getByText("No files match.")).toBeInTheDocument();
 
     fireEvent.click(within(empty).getByRole("button", { name: "Clear filters" }));
     await waitFor(() => expect(lastParams()).toMatchObject({ kind: null, type: null, q: null }));
-    expect(
-      within(screen.getByRole("group", { name: "Origin" })).getByRole("button", { name: "All" }),
-    ).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Filter files" })).toBeInTheDocument();
   });
 
   it("shows the error with a retry when the list cannot load", async () => {

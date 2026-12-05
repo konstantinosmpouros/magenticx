@@ -4,25 +4,24 @@
  *
  * - Search: "/" focuses it from anywhere on the page (the hint shows on a
  *   pointer device); Escape clears it, then leaves it.
- * - From `md` up: the origin as a segmented control (All / Attached / Made by
- *   agent) and a Type menu.
- * - Below `md`: a Filter button instead, with a count of the filters in use,
- *   that opens the bottom sheet (ArtifactsFilterSheet).
+ * - Filters: one filter icon (the same one as the Agents page and an agent's
+ *   Tools and Approvals tabs), at every width, opening a menu with the origin
+ *   (All / Attached / Made by agent) and the type; a dot marks it while a
+ *   filter is on, and "Clear filters" puts both back to All.
  */
-import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ChevronDown, Search, SlidersHorizontal, X } from "lucide-react";
+import { useEffect, useRef } from "react";
+import { Check, ListFilter, Search, X } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/shared/ui/dropdown-menu";
-import { ArtifactsFilterSheet } from "@/features/artifacts/components/artifacts_parts/ArtifactsFilterSheet";
-import { SegmentedToggle } from "@/features/artifacts/components/artifacts_parts/SegmentedToggle";
+import { ToolbarButton } from "@/shared/ui/toolbar-button";
 import {
   KIND_FILTERS,
   TYPE_FILTERS,
@@ -47,7 +46,6 @@ export function ArtifactsToolbar({
   type,
   onTypeChange,
   onResetFilters,
-  resultLabel,
 }: {
   query: string;
   onQueryChange: (query: string) => void;
@@ -57,14 +55,17 @@ export function ArtifactsToolbar({
   onTypeChange: (type: TypeFilter) => void;
   /** Origin and type back to All (the search stays). */
   onResetFilters: () => void;
-  /** The phone sheet's "Show N files". */
-  resultLabel: string;
 }) {
-  const reduceMotion = useReducedMotion();
   const searchRef = useRef<HTMLInputElement | null>(null);
-  const [sheetOpen, setSheetOpen] = useState(false);
-  const activeFilters = (kind !== "all" ? 1 : 0) + (type !== "all" ? 1 : 0);
-  const typeLabel = type === "all" ? "Type" : TYPE_FILTERS.find((option) => option.id === type)?.label ?? "Type";
+  const filtered = kind !== "all" || type !== "all";
+  const filterLabel = filtered
+    ? `Filter: ${[
+        kind !== "all" ? KIND_FILTERS.find((option) => option.id === kind)?.label : null,
+        type !== "all" ? TYPE_FILTERS.find((option) => option.id === type)?.label : null,
+      ]
+        .filter(Boolean)
+        .join(", ")}`
+    : "Filter files";
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -78,8 +79,8 @@ export function ArtifactsToolbar({
   }, []);
 
   return (
-    <div className="flex items-center gap-2 md:flex-wrap md:gap-2.5">
-      <div className="group/search relative min-w-0 flex-1 md:min-w-[14rem]">
+    <div className="flex items-center gap-1.5">
+      <div className="group/search relative min-w-0 flex-1">
         <Search
           size={16}
           aria-hidden
@@ -131,84 +132,62 @@ export function ArtifactsToolbar({
         )}
       </div>
 
-      <SegmentedToggle
-        ariaLabel="Origin"
-        options={KIND_FILTERS}
-        value={kind}
-        onChange={onKindChange}
-        className="max-md:hidden"
-      />
-
-      <DropdownMenu>
+      <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
-          <button
-            type="button"
-            className={cn(
-            CONTROL,
-            "group/type inline-flex flex-shrink-0 items-center gap-1.5 px-3.5 text-[13.5px] font-medium hover:bg-[hsl(var(--hover-surface))] focus-ring data-[state=open]:bg-[hsl(var(--hover-surface))] max-md:hidden",
-          )}
-          >
-            {typeLabel}
-            <ChevronDown
-              size={14}
-              aria-hidden
-              className="text-muted-foreground transition-transform duration-200 group-data-[state=open]/type:rotate-180 motion-reduce:transition-none"
-            />
-          </button>
+          <ToolbarButton label={filterLabel} marked={filtered} className="h-10 w-10">
+            <ListFilter className="h-[17px] w-[17px]" aria-hidden />
+          </ToolbarButton>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-[12rem]">
-          <DropdownMenuRadioGroup value={type} onValueChange={(value) => onTypeChange(value as TypeFilter)}>
-            {TYPE_FILTERS.map((option) => (
-              <DropdownMenuRadioItem
-                key={option.id}
-                value={option.id}
-                className="py-2 [@media(pointer:coarse)]:min-h-11"
-              >
-                {option.label}
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
+        <DropdownMenuContent align="end" className="w-52 rounded-xl p-1" onCloseAutoFocus={(event) => event.preventDefault()}>
+          <FilterGroup label="Show" options={KIND_FILTERS} value={kind} onChange={onKindChange} />
+          <DropdownMenuSeparator />
+          <FilterGroup label="Type" options={TYPE_FILTERS} value={type} onChange={onTypeChange} />
+          {filtered ? (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={onResetFilters} className="rounded-lg px-2.5 py-2 text-[13px] text-muted-foreground">
+                Clear filters
+              </DropdownMenuItem>
+            </>
+          ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
-
-      <button
-        type="button"
-        onClick={() => setSheetOpen(true)}
-        aria-label={activeFilters ? `Filter, ${activeFilters} active` : "Filter"}
-        className={cn(
-            CONTROL,
-            "relative inline-flex h-11 flex-shrink-0 items-center gap-1.5 px-3.5 text-sm font-medium active:bg-[hsl(var(--hover-surface))] focus-ring md:hidden",
-          )}
-      >
-        <SlidersHorizontal size={16} aria-hidden />
-        Filter
-        <AnimatePresence>
-          {activeFilters ? (
-            <motion.span
-              key="count"
-              aria-hidden
-              initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.6 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.6, transition: { duration: 0.12 } }}
-              transition={{ duration: 0.2, ease: "easeOut" }}
-              className="absolute -right-1.5 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-primary px-1 text-[11px] font-semibold text-primary-foreground"
-            >
-              {activeFilters}
-            </motion.span>
-          ) : null}
-        </AnimatePresence>
-      </button>
-
-      <ArtifactsFilterSheet
-        open={sheetOpen}
-        onOpenChange={setSheetOpen}
-        kind={kind}
-        onKindChange={onKindChange}
-        type={type}
-        onTypeChange={onTypeChange}
-        onReset={onResetFilters}
-        resultLabel={resultLabel}
-      />
     </div>
+  );
+}
+
+/** One labelled group of the filter menu: pick one, a check on the current one. */
+function FilterGroup<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: { id: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <>
+      <DropdownMenuLabel className="px-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+        {label}
+      </DropdownMenuLabel>
+      {options.map((option) => {
+        const on = value === option.id;
+        return (
+          <DropdownMenuItem
+            key={option.id}
+            role="menuitemradio"
+            aria-checked={on}
+            onSelect={() => onChange(option.id)}
+            className={cn("gap-2.5 rounded-lg px-2.5 py-2 text-[13px]", on && "font-medium text-foreground")}
+          >
+            <span className="flex-1">{option.label}</span>
+            <Check className={cn("text-primary", on ? "opacity-100" : "opacity-0")} aria-hidden />
+          </DropdownMenuItem>
+        );
+      })}
+    </>
   );
 }

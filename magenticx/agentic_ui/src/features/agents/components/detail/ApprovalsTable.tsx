@@ -57,6 +57,11 @@ type ApprovalsTableProps = {
   /** Extra controls under a row (the builder's "back to default"). */
   trailing?: (row: GateRow) => ReactNode;
   emptyHint?: string;
+  /**
+   * Fill the parent's height and scroll only the tool list (the agent page's
+   * Approvals tab, like its Tools tab); off, the table grows with its rows.
+   */
+  fill?: boolean;
 };
 
 export function ApprovalsTable({
@@ -66,6 +71,7 @@ export function ApprovalsTable({
   onToggle,
   trailing,
   emptyHint = "This agent has no tools to gate.",
+  fill = false,
 }: ApprovalsTableProps) {
   const [source, setSource] = useState(BUILT_IN);
   const [query, setQuery] = useState("");
@@ -132,8 +138,8 @@ export function ApprovalsTable({
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-start gap-3">
+    <div className={cn(fill ? "flex h-full min-h-0 flex-col gap-4" : "space-y-4")}>
+      <div className="flex shrink-0 items-start gap-3">
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-primary/10 text-primary">
           <Hand className="h-4 w-4" aria-hidden />
         </span>
@@ -146,7 +152,12 @@ export function ApprovalsTable({
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-[11rem_minmax(0,1fr)]">
+      <div
+        className={cn(
+          "grid gap-3 sm:grid-cols-[11rem_minmax(0,1fr)]",
+          fill && "min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] sm:grid-rows-1",
+        )}
+      >
         {/* Sources: a list on wide screens, a select on a phone. */}
         <div className="sm:hidden">
           <Select value={active?.id} onValueChange={setSource}>
@@ -165,7 +176,7 @@ export function ApprovalsTable({
             </SelectContent>
           </Select>
         </div>
-        <nav aria-label="Sources" className="hidden sm:block">
+        <nav aria-label="Sources" className={cn("hidden sm:block", fill && "scrollbar-muted min-h-0 overflow-y-auto")}>
           <ul className="space-y-0.5">
             {sources.map((entry) => {
               const selected = !q && entry.id === active?.id;
@@ -196,8 +207,8 @@ export function ApprovalsTable({
           </ul>
         </nav>
 
-        <div className="min-w-0 space-y-2">
-          <div className="flex items-center gap-1.5">
+        <div className={cn("min-w-0", fill ? "flex min-h-0 flex-col gap-2" : "space-y-2")}>
+          <div className="flex shrink-0 items-center gap-1.5">
             <div className="relative min-w-0 flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
               <input
@@ -248,9 +259,10 @@ export function ApprovalsTable({
             </p>
           ) : (
             <>
-              <p className="px-4 pt-1 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+              <p className="shrink-0 px-4 pt-1 text-right text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
                 Asks you
               </p>
+              <div className={cn(fill && "scrollbar-muted min-h-0 flex-1 overflow-y-auto overscroll-contain pb-4")}>
               <ul className="divide-y divide-border/40 overflow-hidden rounded-2xl border border-border/60 bg-background/50">
                 {shown.map((row) => (
                   <GateItem
@@ -262,6 +274,7 @@ export function ApprovalsTable({
                   />
                 ))}
               </ul>
+              </div>
             </>
           )}
         </div>

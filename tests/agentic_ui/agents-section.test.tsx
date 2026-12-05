@@ -225,16 +225,22 @@ describe("agents gallery", () => {
     expect(screen.getByText("My Researcher")).toBeInTheDocument();
     expect(screen.getByText("3 tools")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /^Mine/ }));
+    // The scope is in the filter menu (the same filter icon as the tool lists).
+    const pickScope = async (name: RegExp) => {
+      fireEvent.keyDown(screen.getByRole("button", { name: /^Filter/ }), { key: "Enter" });
+      fireEvent.click(await screen.findByRole("menuitemradio", { name }));
+    };
+    await pickScope(/^Mine/);
     expect(screen.queryByText("Platform Analyst")).toBeNull();
     expect(screen.getByText("My Researcher")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Filter: Mine" })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /^Platform/ }));
+    await pickScope(/^Platform/);
     expect(screen.getByText("Platform Analyst")).toBeInTheDocument();
     expect(screen.queryByText("My Researcher")).toBeNull();
 
     // Only your own agents carry the Edit / Duplicate / Export / Delete menu.
-    fireEvent.click(screen.getByRole("button", { name: /^All/ }));
+    await pickScope(/^All/);
     expect(screen.getByRole("button", { name: "Actions for My Researcher" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Actions for Platform Analyst" })).toBeNull();
 
@@ -257,7 +263,8 @@ describe("agents gallery", () => {
 
   it("invites a first agent when Mine is empty", async () => {
     renderAt("/agents", context({ agents: [platform] }));
-    fireEvent.click(await screen.findByRole("button", { name: /^Mine/ }));
+    fireEvent.keyDown(await screen.findByRole("button", { name: "Filter agents" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: /^Mine/ }));
     expect(screen.getByText("Build your first agent")).toBeInTheDocument();
     const region = screen.getByRole("region", { name: "Agents" });
     fireEvent.click(within(region).getByRole("button", { name: /New agent/ }));

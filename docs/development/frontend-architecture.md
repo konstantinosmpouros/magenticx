@@ -146,7 +146,7 @@ src/
                    #   ArtifactCard, ArtifactRow, ArtifactThumbnail (an image's bridge thumbnail, lazy),
                    #   ArtifactPageSnippet (a text file's first lines as a page),
                    #   ArtifactActions (a row's Open / Download + the ⋯ menu), ArtifactsToolbar,
-                   #   ArtifactsFilterSheet (the filters on a phone), SegmentedToggle, ArtifactsStates),
+                   #   SegmentedToggle (Grid / List), ArtifactsStates),
                    #   hooks (useUserFiles — keyset pages of GET /v1/attachments/files;
                    #   useArtifactActions — preview/download through features/attachments' panel +
                    #   ImageLightbox, which always fetches the full file; useArtifactsView — Grid /

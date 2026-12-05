@@ -1,7 +1,7 @@
 /**
  * A small segmented control of toggle buttons for the Artifacts page: the
- * header's Grid / List switch and the toolbar's origin (All / Attached / Made
- * by agent). The chosen segment's fill appears in place (SelectedIndicator).
+ * header's Grid / List switch. The chosen segment's fill appears in place
+ * (SelectedIndicator).
  *
  * Custom rather than the shared `Segmented`: that one is a radiogroup that
  * stretches to fill its row; these sit sized to their labels inside a bar,

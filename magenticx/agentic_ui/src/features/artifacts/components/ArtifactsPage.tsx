@@ -135,11 +135,6 @@ export default function ArtifactsPage({
   // A filter change keeps the previous files on screen (dimmed) until the new
   // page lands, instead of flashing the skeleton on every keystroke.
   const refreshing = files.loading && files.loaded;
-  const count = files.items.length;
-  // The bridge pages without a total, so "30+" while more pages remain.
-  const resultLabel = files.loading
-    ? "Show files"
-    : `Show ${count}${files.hasMore ? "+" : ""} ${count === 1 && !files.hasMore ? "file" : "files"}`;
 
   return (
     <div className="relative flex h-full flex-col">
@@ -176,7 +171,6 @@ export default function ArtifactsPage({
             type={type}
             onTypeChange={setType}
             onResetFilters={resetFilters}
-            resultLabel={resultLabel}
           />
         </StickyBar>
 

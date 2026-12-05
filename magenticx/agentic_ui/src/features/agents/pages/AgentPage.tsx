@@ -129,7 +129,8 @@ export default function AgentPage() {
   }
 
   const Icon = agent.icon ?? Bot;
-  const toolsFill = section === "tools" && configurable;
+  // The Tools and Approvals tabs scroll only their tool list (AgentDetail).
+  const toolsFill = (section === "tools" || section === "approvals") && configurable;
   const exporting = exportingId === agent.id;
 
   return (

@@ -130,9 +130,9 @@ export function AgentDetail({
     ...(mine ? [{ id: "history" as const, label: "History" }] : []),
   ];
 
-  // The Tools tab takes the page's height so only its tool list scrolls (AgentPage
-  // stops the page scrolling for it).
-  const fill = section === "tools" && configurable;
+  // The Tools and Approvals tabs take the page's height so only their tool list
+  // scrolls (AgentPage stops the page scrolling for them).
+  const fill = (section === "tools" || section === "approvals") && configurable;
 
   return (
     <section className={cn(fill ? "flex h-full min-h-0 flex-col gap-5" : "space-y-5")}>
@@ -269,8 +269,10 @@ export function AgentDetail({
 
           {section === "approvals" ? (
             configurable ? (
-              <div className="space-y-2">
+              <div className="flex h-full min-h-0 flex-col gap-2">
+                <div className="min-h-0 flex-1">
                 <ApprovalsTable
+                  fill
                   rows={gateRows}
                   loading={loading && tools.length === 0}
                   togglingKey={togglingKey}
@@ -280,7 +282,8 @@ export function AgentDetail({
                   }}
                   emptyHint="This agent has no tools on to gate. Turn some on in Tools."
                 />
-                <p className="px-1 text-xs leading-relaxed text-muted-foreground">
+                </div>
+                <p className="shrink-0 px-1 text-xs leading-relaxed text-muted-foreground">
                   A selected tool pauses the run every time it is called, so selecting one the agent
                   uses constantly will interrupt you a lot. Switch the mode from the chip in the
                   composer (Shift+Tab). Scheduled runs use the mode set on the task.

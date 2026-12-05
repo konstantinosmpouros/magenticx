@@ -2,8 +2,10 @@ import { useMemo, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   Bot,
+  Check,
   Copy,
   Download,
+  ListFilter,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -17,10 +19,12 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/shared/ui/dropdown-menu";
 import { SoftPanel } from "@/shared/ui/surfaces";
+import { ToolbarButton } from "@/shared/ui/toolbar-button";
 import {
   GALLERY_SCOPES,
   cardFacts,
@@ -84,8 +88,8 @@ export function AgentsIndex({
 
   return (
     <section className="space-y-5" aria-label="Agents">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-[12rem] flex-1">
+      <div className="flex items-center gap-1.5">
+        <div className="relative min-w-0 flex-1">
           <Search
             size={14}
             aria-hidden
@@ -100,30 +104,38 @@ export function AgentsIndex({
             className="h-9 w-full rounded-xl border border-border/60 bg-background/60 pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus-ring"
           />
         </div>
-        <div
-          role="group"
-          aria-label="Show"
-          className="inline-flex items-center gap-0.5 rounded-xl bg-muted/40 p-0.5"
-        >
-          {GALLERY_SCOPES.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              onClick={() => setScope(s.id)}
-              aria-pressed={scope === s.id}
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-[0.6rem] px-2.5 py-1.5 text-xs font-medium transition-all active:scale-[0.97] [@media(pointer:coarse)]:min-h-11",
-                "focus-ring",
-                scope === s.id
-                  ? "bg-background text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
+        {/* The same filter icon and menu as the agent's Tools and Approvals tabs. */}
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild>
+            <ToolbarButton
+              label={scope === "all" ? "Filter agents" : `Filter: ${GALLERY_SCOPES.find((s) => s.id === scope)?.label}`}
+              marked={scope !== "all"}
             >
-              {s.label}
-              <span className="tabular-nums text-muted-foreground">{counts[s.id]}</span>
-            </button>
-          ))}
-        </div>
+              <ListFilter className="h-[17px] w-[17px]" aria-hidden />
+            </ToolbarButton>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-48 rounded-xl p-1" onCloseAutoFocus={(event) => event.preventDefault()}>
+            <DropdownMenuLabel className="px-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+              Show
+            </DropdownMenuLabel>
+            {GALLERY_SCOPES.map((s) => {
+              const on = scope === s.id;
+              return (
+                <DropdownMenuItem
+                  key={s.id}
+                  role="menuitemradio"
+                  aria-checked={on}
+                  onSelect={() => setScope(s.id)}
+                  className={cn("gap-2.5 rounded-lg px-2.5 py-2 text-[13px]", on && "font-medium text-foreground")}
+                >
+                  <span className="flex-1">{s.label}</span>
+                  <span className="text-xs tabular-nums text-muted-foreground">{counts[s.id]}</span>
+                  <Check className={cn("text-primary", on ? "opacity-100" : "opacity-0")} aria-hidden />
+                </DropdownMenuItem>
+              );
+            })}
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
       {visible.length === 0 ? (
