@@ -6,8 +6,9 @@ user's agents spent, how fast they answered, how well the prompt cache worked,
 and where the tokens went. The data starts in the **agents** service: every
 model call reports one `TOKEN_USAGE` event with its tokens, model, model time
 and context fill. Deep agents report through `UsageMetricsMiddleware` and the
-normalizer; LangGraph agents report through a LangChain callback. When an
-answer finishes, the bridge writes that usage four ways in one transaction:
+normalizer; a LangGraph agent reports through a LangChain callback (none ships
+today: plan 47 removed the three, and the `LangGraphAgent` base keeps the
+path for the next one). When an answer finishes, the bridge writes that usage four ways in one transaction:
 
 1. on the answer itself;
 2. as a per-agent and per-model split (`message_usage`);
@@ -33,7 +34,7 @@ tables, `tool_usage` and `tool_usage_daily` (migration `0041`).
 
 ```mermaid
 flowchart LR
-    A["agents<br/>UsageMetricsMiddleware + FirstTokenCallback<br/>ToolMetricsMiddleware (deep)<br/>UsageMetricsCallback (LangGraph)"] -->|"TOKEN_USAGE per model call<br/>TOOL_USAGE per tool call"| B["dialogue_bridge<br/>run accumulator → _finish_run<br/>utils/pricing"]
+    A["agents<br/>UsageMetricsMiddleware + FirstTokenCallback<br/>ToolMetricsMiddleware (deep)<br/>UsageMetricsCallback (LangGraph base)"] -->|"TOKEN_USAGE per model call<br/>TOOL_USAGE per tool call"| B["dialogue_bridge<br/>run accumulator → _finish_run<br/>utils/pricing"]
     B -->|"one transaction"| C[("chat_db<br/>messages · message_usage · tool_usage<br/>conversations.usage_*<br/>usage_daily · usage_daily_groups · tool_usage_daily")]
     D["agentic_ui<br/>Settings → Usage"] -->|"GET /v1/usage/{userId}/…"| B
     B -->|"reads the pre-aggregated forms"| C
@@ -73,8 +74,8 @@ The time range is chosen once and shared, so drilling in keeps the period.
 Usage is measured where the call happens, because the bridge only ever sees
 events. Deep agents carry `UsageMetricsMiddleware`, which stamps each reply
 with its model, model time and context fill; the normalizer folds that into the
-`TOKEN_USAGE` it already emits from `usage_metadata`. LangGraph agents stream in
-`custom` mode, and their chains' replies never reach the normalizer. For them,
+`TOKEN_USAGE` it already emits from `usage_metadata`. LangGraph agents (none
+ship today; the base class keeps the path) stream in `custom` mode, and their chains' replies never reach the normalizer. For them,
 `LangGraphAgent` adds `UsageMetricsCallback` to the run config. LangChain
 carries the callback into every chain a node invokes, even one called without
 its config. The callback times each chat-model call and reads the provider's
@@ -84,8 +85,8 @@ usage when the call ends. The stream loop then drains those calls as
 | Key fact | Value / detail |
 | --- | --- |
 | Call identity | the AIMessage id (deep agents) or `lg-<callback run id>` (LangGraph); the bridge dedupes on it |
-| Context fill | deep agents only: provider prompt tokens over the model profile's `max_input_tokens`. A LangGraph pipeline has no single growing context, so it reports none. |
-| Streamed calls | `ChatOpenAI` reports usage on streams by default (langchain-openai ≥ 0.3.35, default base URL) |
+| Context fill | deep agents only: provider prompt tokens over the model profile's `max_input_tokens` (the profile comes from the model catalogue's facts, set by `common_kwargs`). A LangGraph pipeline has no single growing context, so it reports none. |
+| Streamed calls | `ChatOpenAI` on OpenAI's own base URL, `ChatAnthropic` and `ChatXAI` turn streamed usage on by default; `ChatGoogleGenerativeAI` reads it from the response. An endpoint model (admin `LLM_ENDPOINTS`, a user's custom server) is a `ChatOpenAI` on its own `base_url`, where langchain-openai leaves `stream_usage` off; `harness/models/providers/endpoint.py` turns it on (`stream_options.include_usage`), so its streamed calls report usage too |
 
 Plan 41 adds three things to what each call reports (field reference:
 [agui-protocol](../development/agui-protocol.md)):
@@ -107,8 +108,9 @@ Plan 41 adds three things to what each call reports (field reference:
   normalizer emits the event after `TOOL_CALL_END`. LangGraph agents:
   `UsageMetricsCallback.on_tool_*`, drained with `drain_tools()`.
 
-`build_deep_agent` guarantees the platform stack on the main agent and every
-declared sub-agent (`_ensure_platform_middleware`): `RetryOnRateLimitMiddleware`
+`build_deep_agent` guarantees the platform stack on the main agent and on every
+background-task node, the general-purpose sub-agent included
+(`_run_middleware` → `_ensure_platform_middleware`): `RetryOnRateLimitMiddleware`
 outermost, then `ToolMetricsMiddleware` directly outside `ToolErrorMiddleware`
 (so a tool that raised counts as an error), and `UsageMetricsMiddleware`
 innermost. Because the rate-limit retry sits outside, `latency_ms` and `ttft_ms`
@@ -116,7 +118,7 @@ time only the attempt that answered, never a 429 wait.
 
 | Key fact | Value / detail |
 | --- | --- |
-| Tools with no `TOOL_USAGE` | `write_todos`, `task`, `present_artifact`, `render_chart` — the normalizer consumes their results silently |
+| Tools with no `TOOL_USAGE` | `write_todos`, `present_artifact`, `render_chart`, `ask_user`, `start_async_task`, `update_async_task` — the normalizer turns them into their own events and emits no tool card, so no `TOOL_USAGE` |
 | `output_chars` | text length of the result; text blocks only for a list; `0` for a `Command` result |
 | `status: error` | `ToolMessage(status="error")`, `ToolErrorMiddleware` conversions included; LangGraph: `on_tool_error` (a `GraphBubbleUp` pause is not reported) |
 | LangGraph TTFT | only for the calls a node streams (usually its answer generation) |
@@ -203,7 +205,9 @@ that replaces all three for a call whose own input exceeds it.
   272,000 input tokens 0.20 / 0.02 / 0.75), `gpt-5` 1.25 / 0.125 / 10.00,
   `gpt-4.1` 2.00 / 0.50 / 8.00, `gpt-4.1-mini` 0.40 / 0.10 / 1.60, `gpt-4o`
   2.50 / 1.25 / 10.00, `gpt-4o-mini` 0.15 / 0.075 / 0.60, `o4-mini`
-  1.10 / 0.275 / 4.40, `o3-mini` 1.10 / 0.55 / 4.40.
+  1.10 / 0.275 / 4.40, `o3-mini` 1.10 / 0.55 / 4.40. Only OpenAI models have a
+  default price: a call on an Anthropic, Google, xAI or custom-server model is
+  unpriced until `MODEL_PRICES_JSON` adds it.
 - **Override:** `MODEL_PRICES_JSON` or `MODEL_PRICES_JSON_FILE` (see
   [configuration](../architecture/configuration.md)). An entry replaces a
   model's whole default, adds a model, or — with `null` — removes a price.
@@ -266,7 +270,7 @@ from before pricing) also shows "—".
 
 ## Billing note (plan 47)
 
-Since plan 47 every model call runs on the user's **own** provider keys, so the spend lands on the user's own provider accounts. The Usage tab's cost stays an **estimate** of runs and compactions only (prices from the model catalogue, decision 7): titles, suggestions, speech and embeddings are not booked. The UI shows "Estimated; billed to your own provider accounts" under the cost figures. See [keys-and-providers](keys-and-providers.md).
+Since plan 47 every model call runs on the user's **own** provider keys, so the spend lands on the user's own provider accounts. The Usage tab's cost stays an **estimate** of runs, background sub-agent tasks and compactions only (decision 7), priced by the bridge's own table (`utils/pricing.py`, see **Pricing** above): titles, suggestions, speech and embeddings are not booked. The Overview shows "Estimated; billed to your own provider accounts" under its windows. See [keys-and-providers](keys-and-providers.md).
 
 ## Sharp Edges and Behavioral Notes
 
@@ -284,7 +288,6 @@ Since plan 47 every model call runs on the user's **own** provider keys, so the 
 - **The truncation rate reads low across the rollout.** It divides `truncatedCalls` by all model calls in range, including calls recorded between plan 33 and plan 41, before truncation was counted. Over a range that spans the change the rate is understated, never overstated.
 - **Cost is a floor while anything is unpriced.** A call on a model with no price adds to `unpriced_calls`, not to cost; the pages say "partly unpriced". Cost is fixed when the answer finishes: changing `MODEL_PRICES_JSON` never re-prices stored answers.
 - **First token is `NULL` after a HITL approval.** An interrupt registered before the answer's first text settles `first_token_ms` as unmeasured, and the averages skip it (`first_token_answers` is not incremented). It is measured from the run task's start, so it includes everything before the first text: attachment seeding, every model and tool call, sub-agents.
-- **deepagents' built-in `general-purpose` sub-agent is not measured.** It is not in the `subagents` list `build_deep_agent` augments, so it gets none of the platform middleware: no `TOOL_USAGE`, no `finish_reason` / `truncated` / `ttft_ms`, no rate-limit retry (a pre-existing gap). Its tokens still arrive through `usage_metadata`.
 - **Speed figures cover streamed calls only.** A call that did not stream reports no `ttft_ms`, so it adds nothing to `ttft_calls`, `gen_ms` or `gen_output_tokens`. A LangGraph agent typically streams only its answer generation.
 - **The tool rollup keys on the main agent.** `tool_usage_daily` has no scope: on Overview and one agent, a sub-agent's tool calls count under the agent that delegated them. Only `tool_usage` (one conversation, the export) keeps the split.
 - **Manual compactions are priced too.** `_book_compaction_usage` prices the summary call like any other and adds it to the `Compaction` group, the conversation total and the day (with 0 answers). The one-conversation page's tiles sum its answers, so a manual compaction's cost shows in its group row and the list / Overview totals, not in the Cost tile.

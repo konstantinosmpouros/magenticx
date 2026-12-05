@@ -98,7 +98,7 @@ flowchart TD
 
 **Bridge endpoint:** `POST /v1/speech/dictation/{user_id}` — reads multipart audio, proxies with a 120 s read timeout (Whisper can be slow for longer recordings), returns `DictationResponse { text }`.
 
-**Agents endpoint:** `POST /dictate/transcribe` (requires `require_internal_caller()`) — reads the file bytes, calls `OpenAI().audio.transcriptions.create(model=settings.runtime_models.dictation)`, returns `TranscriptionResponse { text }`.
+**Agents endpoint:** `POST /dictate/transcribe` (requires `require_internal_caller()`) — reads the file bytes, calls `sdk_client(key).audio.transcriptions.create(model=settings.runtime_models.dictation)` (`harness/models/providers/openai.py`, one client per request on the caller's `openai` key from `X-Provider-Credentials`), returns `TranscriptionResponse { text }`.
 
 **Frontend:** `handleDictationSubmit(audioBlob)` calls `transcribeDictation(userId, audioBlob, filename)`, trims the transcript, then calls the normal `handleSendMessage()` flow. Dictation is therefore a voice-entry shortcut for the text composer — it does not bypass the inference pipeline.
 
@@ -128,7 +128,7 @@ flowchart TD
 
 **Bridge endpoint (preview):** `POST /v1/speech/read-aloud-preview/{user_id}` — accepts `{ voice, text }` (text max 120 chars, default `"Hey! I am your AI speaker."`). Used by the voice selector UI to play a short sample without a real conversation.
 
-**Agents endpoint:** `POST /speech/read-aloud` — strips and normalizes the voice string, calls `OpenAI().audio.speech.create()` with the model from `settings.runtime_models.read_aloud_model`, returns a `StreamingResponse` with audio bytes.
+**Agents endpoint:** `POST /speech/read-aloud` — strips and normalizes the voice string, calls `sdk_client(key).audio.speech.create()` on the caller's `openai` key with the model from `settings.runtime_models.read_aloud` (`READ_ALOUD_MODEL`), returns a `StreamingResponse` with audio bytes.
 
 **Frontend:** `generateMessageReadAloudAudio(userId, conversationId, messageId)` returns a `Blob`. `generateReadAloudPreviewAudio(userId, voice, text?)` also returns a `Blob`. Both are played via a temporary `Audio` element created by the UI.
 

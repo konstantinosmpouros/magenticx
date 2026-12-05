@@ -211,7 +211,7 @@ A user can build their own agent (the agent builder under `/agents`), and the po
 
 ```mermaid
 flowchart LR
-    SPEC["user's agent.yaml<br/>tools: [mcp refs, native names]"] --> VAL["validate_definition()<br/>allowlisted model · known natives · no r-… MCP refs<br/>gate keys · quotas · path confinement"]
+    SPEC["user's agent.yaml<br/>tools: [mcp refs, native names]"] --> VAL["validate_definition()<br/>offered model · known natives · no r-… MCP refs<br/>gate keys · quotas · path confinement"]
     VAL --> RES["resolve_agent_definition(slug, owner_user_id)"]
     RES --> BUILD["YamlDeepAgent → build_deep_agent<br/>identical to a platform agent"]
     BUILD --> OVR["(declared ∪ enabled) − disabled<br/>from the run config"]
@@ -221,7 +221,7 @@ flowchart LR
 | --- | --- |
 | No user-supplied tool code | `tools:` entries are *references* — an MCP `server/tool` pair (checked when the agent runs, against the run owner's servers; a user's own `r-…` server is refused at save), or a native name validated against the in-code registry. There is no path by which a spec contributes executable code. |
 | `execute` always asks | `locked_gates()` is merged last at run time and `resolve_interrupt_on` then forces `execute` by name, at every depth (sub-agents and Try-it trials resolve through it too); `validate_definition` and the spec loader (`AgentSpec.reference_errors`) reject `hitl: {execute: false}`. `GET /builtin-tools` lists `execute` only where sandboxed execution is active. The other default gates are the user's choice per agent (their approval preferences, set from the builder or the agent's Approvals tab), not a floor in the spec. |
-| Models are allowlisted | `settings.registry.allowed_agent_models`, not free text — a user cannot select something nonexistent or costly. |
+| Models come from the user's offered list | A model is a `provider:model` spec, not free text: the bridge refuses a save whose models are not offered by one of the user's **active** providers (`422 model_provider_inactive`, [keys-and-providers](../flows/keys-and-providers.md#phase-2--the-picker-rule)), and a run on a provider that is off or broken is refused before it starts. |
 | Definitions are config, never code | `extra="forbid"` on every spec model; the agent folder accepts `.md/.txt/.yaml/.yml` only, ≤20 files, ≤256 KiB each, ≤1 MiB total, depth ≤3; a user agent's prompt (main or sub-agent) ≤64 KiB. No cap on how many agents a user has or how many versions an agent keeps. |
 | Overrides work identically | The rows are keyed on `(user_id, agent_slug, tool_key)`, so a user agent and a platform one are handled the same way and two users' same-named agents cannot alias. |
 | Sub-agents can only narrow | A sub-agent's `tools:` must be a **subset of the tools of the agent above it** (the agent's own declared tools for a top-level one) — `AgentSpec` refuses anything else at parse time, for platform and user agents alike, so delegating is never a route to a tool the agent was not given. At run time the sub-agent's MCP tools are picked from the parent's **already-filtered** set, so a tool the user switched off for the agent is absent for its sub-agents too. |

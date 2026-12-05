@@ -371,7 +371,7 @@ This is the only point in the pipeline where blob storage is accessed for infere
 | Special tool handling | [magenticx/agents/harness/agui/normalizer.py](../../magenticx/agents/harness/agui/normalizer.py) | `write_todos` branch, `task` branch, `__interrupt__` priority check |
 | HITL, plan, sub-agent event models | [magenticx/agents/harness/agui/events.py](../../magenticx/agents/harness/agui/events.py) | `HITLInterruptEvent`, `PlanSnapshot`, `TaskSubAgentEvent`, `SubAgentEvent` |
 | Agent stream endpoint | [magenticx/agents/main.py](../../magenticx/agents/main.py) | `POST /agents/{agent_slug}/stream` |
-| Agent catalog endpoints | [magenticx/agents/router/catalog.py](../../magenticx/agents/router/catalog.py) | `GET /agents`, `GET /models`, `GET /builtin-tools` |
+| Agent catalog endpoints | [magenticx/agents/router/catalog.py](../../magenticx/agents/router/catalog.py) | `GET /agents`, `GET /catalog/models`, `POST /catalog/models/refresh`, `GET /builtin-tools` |
 | Inference runs (bridge) | [magenticx/dialogue_bridge/router/inference/runs.py](../../magenticx/dialogue_bridge/router/inference/runs.py) | `startInferenceFlow()`, `stream_inference_run_events()`, `cancelInferenceRun()` |
 | Message history serialization | [magenticx/dialogue_bridge/engine/inference/history.py](../../magenticx/dialogue_bridge/engine/inference/history.py) | `prepare_inference_history()`, `serialise_message_with_images_for_agent()` |
 | Internal caller auth | [magenticx/agents/core/security/internal_trust.py](../../magenticx/agents/core/security/internal_trust.py) | `require_internal_caller()` |

@@ -110,8 +110,8 @@ The catalogue (`agent_runtime.model_catalog`) gives every model a `kind` — `ch
 
 | Where | Route |
 | --- | --- |
-| Settings, the agent page | `GET /v1/providers/{uid}/models` — `{providers: [{id, name, models: [{spec, name, contextWindow, maxOutput, reasoning, effortLevels, defaultEffort, inputs, releaseDate}]}]}` |
-| The builder's `ModelSelect` | `GET /v1/catalog/models` — the same list flattened to `{id, label, default, provider}` |
+| Settings, the agent page, the builder's `ModelSelect`, workflow LLM steps | `GET /v1/providers/{uid}/models` — `{providers: [{id, name, models: [{spec, name, contextWindow, maxOutput, reasoning, effortLevels, defaultEffort, inputs, releaseDate}]}]}` |
+| `GET /v1/catalog/models` | The same list flattened to `{id, label, default, provider}` (`builder_model_choices`); no UI screen reads it |
 | Saving a custom agent (create, update) or a workflow (create, update) | A model outside the offered set → `422 {code: "model_provider_inactive", specs, providers}` before anything is written upstream |
 
 ---
@@ -132,7 +132,7 @@ A run sends the overrides as `model_overrides` in the run context (next to `effo
 
 ## Phase 4 — Blocking, never a fallback
 
-Before a run row exists, `check_run_models` (`engine/inference/start.py`, through `engine/agents/model_availability.py::resolve_run_models`) names the provider of every effective slot and refuses unless all are active. The same check guards the run worker (a provider may go off while a run is queued), manual compaction (before the compaction lock), workflow runs (the LLM nodes) and dictation, read-aloud and realtime voice (OpenAI only).
+Before a run row exists, `engine/agents/model_availability.py::require_run_models` (called by `engine/inference/start.py`; it wraps `resolve_run_models` and turns a `ProviderAccessError` into the HTTP refusal) names the provider of every effective slot and refuses unless all are active. The same check guards the run worker (a provider may go off while a run is queued), manual compaction (before the compaction lock), workflow runs (the LLM nodes) and dictation, read-aloud and realtime voice (OpenAI only).
 
 ```mermaid
 flowchart TD
@@ -264,7 +264,7 @@ sequenceDiagram
 
 `models` holds only the models the call runs (the run's effective slots, the compaction's, a workflow's LLM nodes, the embedding model), so the header stays well under the agents service's 16 KiB header limit; only offered models are ever sent. Async tasks get the same object as `endpoints` in the `POST /v1/internal/credentials` answer (every offered model: a body, not a header). Admin `LLM_ENDPOINTS` need no header (their definition is the env's, reached directly, `egress: false`).
 
-**In the agents service** the endpoints ride on the request's `ProviderCredentials` (one contextvar). The header is refused with `422 provider_endpoints_invalid` (content never echoed) unless every id is `endpoint:custom-<16 hex>` and also in `X-Provider-Credentials`, `egress` is exactly `true`, the base URL is https on 443 with no userinfo, query or fragment, and the bounds hold (16 servers, 200 models each, facts of `LlmEndpointModel`). `provider_adapter` finds a custom server only in the call's credentials; its `ChatOpenAI` / `OpenAIEmbeddings` get an async **and** a sync httpx client through `mcp_gateway` (`core/security/mcp_egress.py`: `proxy=MCP_GATEWAY_URL`, `trust_env=False`, no redirects, the https / 443 / no-userinfo hook on every request), and the validate list call uses the same client. No proxy configured → no direct connection: validate answers `unreachable`, a model call fails with `endpoint_egress_unavailable` (`503` on `/embed`, a run error, a failed workflow step). `model_facts(spec)` for a custom spec merges the call's header facts with the models.dev match on every read, never cached and never stored, so context windows, compaction and efforts honour them.
+**In the agents service** the endpoints ride on the request's `ProviderCredentials` (one contextvar). The header is refused with `422 provider_endpoints_invalid` (content never echoed) unless every id is `endpoint:custom-<16 hex>` and also in `X-Provider-Credentials`, `egress` is exactly `true`, the base URL is https on 443 with no userinfo, query or fragment, and the bounds hold (16 servers, 200 models each, facts of `LlmEndpointModel`). `provider_adapter` finds a custom server only in the call's credentials; its `ChatOpenAI` / `OpenAIEmbeddings` get an async **and** a sync httpx client through `mcp_gateway` (`core/security/mcp_egress.py`: `proxy=MCP_GATEWAY_URL`, `trust_env=False`, no redirects, the https / 443 / no-userinfo hook on every request), and the validate list call uses the same client. Every endpoint model, admin or custom, is built with `stream_usage=True` (langchain-openai leaves it off for a custom base URL), so a streamed call reports its tokens. No proxy configured → no direct connection: validate answers `unreachable`, a model call fails with `endpoint_egress_unavailable` (`503` on `/embed`, a run error, a failed workflow step). `model_facts(spec)` for a custom spec merges the call's header facts with the models.dev match on every read, never cached and never stored, so context windows, compaction and efforts honour them.
 
 ---
 
@@ -294,8 +294,9 @@ sequenceDiagram
 | Schemas | `schema/account/providers.py` |
 | Tables | `core/database/models.py` (`UserProviderTable`, `UserAgentModelOverrideTable`, `UserModelServerTable`), migrations `0065_user_providers`, `0066_user_agent_model_overrides`, `0068_user_embedding_model`, `0069_user_model_servers` |
 | Custom servers in agents: the header, the adapter, egress, per-call facts | `magenticx/agents/harness/models/credentials.py` (`X-Provider-Endpoints`, `CustomEndpoint`), `providers/__init__.py`, `providers/endpoint.py`, `catalog.py` (`dev_match`, `custom_validation_facts`), `core/security/mcp_egress.py` |
-| Embedding endpoint, adapters, catalogue (agents) | `magenticx/agents/router/embeddings.py` (`POST /embed`), `harness/models/factory.py` (`build_embeddings`), `harness/models/providers/`, `harness/models/catalog.py` (`kind`, `dimensions`) |
+| Key test, embedding endpoint, adapters, catalogue (agents) | `magenticx/agents/router/providers.py` → `utils/providers.py` (`check_provider_key`), `router/embeddings.py` (`POST /embed`) → `utils/embeddings.py` (`embed_texts`), `harness/models/factory.py` (`build_embeddings`), `harness/models/providers/`, `harness/models/catalog.py` (`kind`, `dimensions`) |
 | Settings | `core/settings.py` (`ProviderSettings`: `LLM_ENDPOINTS`, `PROVIDER_*`, `MODEL_CATALOG_CACHE_SECONDS`; the `PROVIDER_*` / `MODEL_SLOTS_*` rate limits) |
 | Background credentials | `engine/inference/credentials.py`, `router/internal/credentials.py` |
+| Side calls (titles, suggestions) in agents | `magenticx/agents/harness/models/side_calls.py` (`side_call_model_or_none`, `invoke_side_call`) |
 | Search model (UI) | `features/settings/components/profile_parts/SearchModelRow.tsx`, `features/settings/hooks/useEmbeddingModel.ts`, `features/settings/lib/searchModel.ts`, `shared/lib/api/providers.ts` (`getEmbeddingModel`, `setEmbeddingModel`) |
 | Tests | `tests/agentic_ui/personalization-search-model.test.tsx`, `tests/dialogue_bridge/account/test_custom_servers.py`, `tests/agents/test_custom_model_servers.py`, `tests/agentic_ui/custom-servers.test.tsx`, `tests/dialogue_bridge/account/test_providers.py`, `tests/dialogue_bridge/agents/test_model_availability.py`, `tests/dialogue_bridge/inference/test_provider_credentials.py` |

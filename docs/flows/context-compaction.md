@@ -5,7 +5,7 @@ context is nearly full. Then it **compacts**: it summarizes the older messages,
 offloads the full history to `/conversation_history/<thread>.md` (still readable
 to the agent), and works from `summary + recent messages`. deepagents stores a
 compaction as one private key in the branch's LangGraph checkpoint,
-`_summarization_event = {cutoff_index, summary_message, file_path}`.
+`_summarization_event = {cutoff_index, cutoff_message_id, summary_message, file_path, created_at_index}`.
 
 Plan 34 makes compaction something the user can trigger and see:
 
@@ -53,8 +53,9 @@ sequenceDiagram
     participant Agents
     UI->>Bridge: POST …/compact {messageId}
     Bridge->>Bridge: finished, committed leaf answer? deep agent? user may run it?
+    Bridge->>Bridge: require_run_models · provider keys (409 / 428)
     Bridge->>Bridge: SET NX compaction:{conv} · no active run
-    Bridge->>Agents: /compact {thread, expected head = answer.checkpoint_id}
+    Bridge->>Agents: /compact {thread, expected head = answer.checkpoint_id} + X-Provider-Credentials
     Agents->>Agents: head == expected? → cut at the latest question → summary + offload
     Agents->>Agents: head still == expected? → write _summarization_event
     Agents-->>Bridge: {status, checkpoint_id, before/after, summary, usage}
@@ -64,10 +65,10 @@ sequenceDiagram
 
 | Key fact | Value / detail |
 | --- | --- |
-| When | Once the context is past **5%** of the window — the ring's own reading (the last reply's prompt over the window). The ring's click is disabled until then, and the agents service enforces the same floor (`SUMMARIZATION_MANUAL_MIN_FRACTION`). |
-| What can be compacted | Always the branch on screen: its latest message, if it is the agent's finished answer (`completed`, not an error) with a committed checkpoint and no children, on a **deep agent** the user may run. Anything else gets a 404, 409 or 422 with the reason. The ring's card shows the same reasons beforehand. |
+| When | Once the context is past **5%** of the window — the ring's own reading (the last reply's prompt over the window). The panel's Compact button stays disabled until then, and the agents service enforces the same floor (`SUMMARIZATION_MANUAL_MIN_FRACTION`). |
+| What can be compacted | Always the branch on screen: its latest message, if it is the agent's finished answer (`completed`, not an error) with a committed checkpoint and no children, on a **deep agent** the user may run. Anything else gets a 404, 409 or 422 with the reason. The panel shows the same reasons beforehand. |
 | How much is kept | The **latest exchange**, whole: the cut is made at its question, so its tool calls and answer stay with it. Everything before it is summarized — on a second compaction, that is the previous summary plus everything after it. Automatic compaction cuts at the same place. The counts shown ("N messages summarized · M kept") count only what the person sees: questions and the answer closing each turn, never tool calls, tool results or an earlier summary. |
-| What the summary reads | All of what is folded. deepagents trims it to the newest 4000 tokens by default, which left nothing to read once a single answer exceeded that and saved "Previous conversation was too long to summarize." as the summary; that and LangChain's other stand-in texts are refused as a failure. |
+| What the summary reads | All of what is folded (`trim_tokens_to_summarize=None`), without the `<context>` line (the user's local time) each run puts on its new user message. deepagents would trim it to the newest 4000 tokens, which left nothing to read once a single answer exceeded that. A summary call that raises, and LangChain's stand-in texts, are refused as a failure (502; `401 provider_key_invalid` when the provider refused the key). |
 | Nothing to compact | Under the 5% floor, or when there is nothing older than the latest exchange (an earlier summary alone is not summarized again): the reply is `{status: "nothing_to_compact"}` and nothing is written. |
 | Figures | `tokens_before` is the last reply's provider-reported `total_tokens` (or the previous manual compaction's `tokens_after`). `freed` is the summarizer's approximate count of the summarized messages minus the summary. `tokens_after = before − freed` is an estimate; the next answer reports the real prompt. |
 | Spend | One `message_usage` row (`scope=compaction`, `agent_name=Compaction`) on the compacted answer. Conversation totals and daily rollups are incremented by tokens, one model call and model time, but **0 answers**. |
@@ -84,7 +85,7 @@ A compaction rewrites the state a run would build on, so each side refuses the o
 | Redis lock `compaction:{conversation_id}` (`SET NX EX 300`), held for the whole request | `engine/conversations/compaction_lock.py`. `create_inference_run_record` refuses a run with a 409 while it is held. A Redis error on the probe lets the run through, because the next guard still holds. |
 | No active run (`queued` / `running` / `cancelling`) in the conversation | `engine/conversations/compaction.py` (409) |
 | The branch's head must equal the answer's `checkpoint_id`, checked **before summarizing and again right before writing** | `harness/checkpointer/compaction.py`, which raises `CompactionConflict` (409) |
-| The composer holds sends while compacting | `useConversationCompaction` adds to the send handler's `isSendingMessage` |
+| The composer holds sends while compacting | `useChatWorkspace` adds `useConversationCompaction`'s `compacting` status to the send handler's `isSendingMessage` |
 
 ---
 
@@ -115,18 +116,26 @@ stays booked, because it happened.
 
 ## Provider keys (plan 47)
 
-A manual compaction is a model call on the **user's own keys**. Before the compaction lock is taken, the bridge resolves the agent's model slots with the user's overrides and requires every provider to be active (`409 provider_inactive` / `provider_key_invalid`, `428 provider_key_missing`); then it sends the keys in `X-Provider-Credentials` and the overrides as `model_overrides` in the context, so the summarizer is the model the user runs. A `401 provider_key_invalid` marks that provider `broken` and answers the same `409`. Automatic compaction runs inside the run and uses the run's own keys. See [keys-and-providers](keys-and-providers.md).
+Compact and undo both run on the **user's own keys**: undo calls no model, but the agents service rebuilds the agent's graph to rewind its checkpoint, and that graph's models are built on the user's keys.
+
+| Step | Detail |
+| --- | --- |
+| Check | Before the compaction lock is taken, `model_availability.require_run_models` resolves the agent's model slots with the user's overrides and requires every provider to be active: `409 provider_inactive` / `provider_key_invalid`, `428 provider_key_missing` |
+| Keys | `providers.required_headers(..., kind="compaction")` sends them in `X-Provider-Credentials` (plus `X-Provider-Endpoints` for a custom server, `X-Provider-Options` for provider settings); the overrides go as `model_overrides` in the context, so the summarizer is the model the user runs |
+| A rejected key | `providers.raise_if_key_rejected` turns an agents `401 provider_key_invalid` into the provider's `broken` state and the same `409`. The compaction endpoint answers that `401` when the provider refused the key for the summary call (`auth_failure_provider` over the summary error's chain, `key_invalid_error`); any other failed summary call is a `502` |
+| Automatic compaction | Runs inside the run, on the run's own keys |
+
+See [keys-and-providers](keys-and-providers.md).
 
 ## Sharp Edges and Behavioral Notes
 
 - **The compaction lives on the answer, not on a message of its own.** The tree, branch threads and `nearest_committed_ai` need no change. Children of the compacted answer resume from (or fork from) the compacted head. Retrying the compacted answer forks from the answer before it, correctly without this compaction.
-- **Edit/retry forks keep compactions.** `seed_thread_from_checkpoint` copies the source checkpoint's `_summarization_event` with a second write attributed to the `model` node (`carry_compaction`). A write through the graph's input drops private channels, and before plan 34 every fork of a compacted branch started from the full raw history again.
+- **Edit/retry forks keep compactions.** `seed_thread_from_checkpoint` copies the source checkpoint's `_summarization_event` with a second write attributed to the `model` node (`carry_compaction`). A write through the graph's input drops private channels, so without it every fork of a compacted branch would start from the full raw history.
 - **State is read through the graph, never the raw checkpoint.** Deep agents keep `messages` in a delta channel: one saved checkpoint holds only the latest change, and the full history exists only once `aget_state` replays it. Reading the raw checkpoint saw an empty conversation, so every manual compaction answered "nothing to compact". The tests run against a real deep-agent graph for this reason.
 - **LangChain answers some failures with a stand-in text** instead of raising: `"Error generating summary: …"`, `"Previous conversation was too long to summarize."`, `"No previous conversation history."`. The manual path treats each as a failure (502) and writes nothing; saving one would replace the history with that sentence.
-- **Sub-agents** run deepagents' stock summarizer. Their summary calls are booked to the sub-agent, and no divider is shown: their contexts are short-lived.
+- **Sub-agents** (background tasks) run the same summarizer on their own thread. Its events go to the task's own stream, not the conversation's timeline, and the summary call is booked with the task's usage (scope `subagent`). A task cannot be compacted by hand.
 - **Shared links never carry the summary.** Share snapshots copy an explicit field list without `compaction`. Clones (fork, shared-continue) do not copy it either, because a clone starts a fresh thread. The data export does include it.
-- **Agents without a summarizer** (every LangGraph agent, or a deep agent whose stack drops it) have no compaction point, so the panel explains it cannot compact.
-- **No `/compact` command yet.** All composer slash commands will come in one dedicated plan.
+- **Agents without a summarizer** have no compaction point: the bridge answers 422 for an agent that is not a deep agent, and the agents service answers `unsupported` (also 422) for a deep agent whose stack drops it. The panel explains it cannot compact.
 
 ---
 

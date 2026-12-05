@@ -10,7 +10,7 @@ Typing `/` at the start of the composer opens a menu of commands (plan 35). Ther
 flowchart LR
     UI["agentic_ui<br/>/ menu"] -->|"catalog · message + command {name, args}"| B["dialogue_bridge<br/>validates, records"]
     B -->|"GET /commands/{user}/{slug}<br/>/stream with context.command"| A["agents<br/>harness/commands"]
-    A -->|"rendered turn + narrowed permissions"| G["the deep agent / LangGraph agent"]
+    A -->|"rendered turn + narrowed permissions"| G["the agent"]
 ```
 
 ---
@@ -95,7 +95,7 @@ A command lives **in the text**. A `/word` the caret is in or right after — at
 
 The draft's command is **the first runnable `/name` in it** (`findCommand`), one per message; the hook keeps `composer.pendingCommand` equal to it, so what is highlighted is what is sent — deleting the `/name` deletes the command. **The `/name` is a UI affordance only, never part of the prompt:** on send, `message.content` is the draft *without* it and the command travels as `message.command = {name}` in the `new`, `send` and `shared_continue` payloads (and on the optimistic bubble); a command alone sends no text. The draft itself is kept whole, so a failed start restores it — highlight included. The agent never looks for commands in the text. An action command (`/rename Quarterly plan`) runs with the text around it instead of sending. An edit keeps the message's command. The bubble shows the command highlighted in front of the text (`markCommand` in `Content.tsx`).
 
-**`/rename`'s title is optional.** With text it is a manual rename (`PATCH …/title`). With none, it **retitles the conversation from the branch on screen**: the UI posts `POST /v1/conversations/{user_id}/{conversation_id}/title/generate {"leafMessageId"}` with the tip of the visible branch (its last saved message), shows a loading toast, then "Renamed to “…”" and updates the sidebar row and the open view through the same path as a manual rename. The bridge writes the title with the conversation agent's own main model ([conversation-management § Retitle from the branch](conversation-management.md#retitle-from-the-branch)); a provider that is off comes back as the plan 47 `409 provider_inactive` and goes to the composer's provider banner. With no saved message yet, the action only says "Nothing to title yet".
+**`/rename`'s title is optional.** With text it is a manual rename (`PATCH …/title`). With none, it **retitles the conversation from the branch on screen**: the UI posts `POST /v1/conversations/{user_id}/{conversation_id}/title/generate {"leafMessageId"}` with the tip of the visible branch (its last saved message), shows a loading toast ("Writing a title…"), then "Renamed to “…”" and updates the sidebar row and the open view through the same path as a manual rename. The bridge writes the title with the conversation agent's own main model ([conversation-management § Retitle from the branch](conversation-management.md#retitle-from-the-branch)); a provider that is off comes back as the plan 47 `409 provider_inactive` and goes to the composer's provider banner. With no saved message yet, the action only says "Nothing to title yet".
 
 ---
 
@@ -104,7 +104,7 @@ The draft's command is **the first runnable `/name` in it** (`findCommand`), one
 - **A HITL resume carries the command too.** A resume rebuilds the agent from the context the bridge sends; without `context.command`, a paused `/code-review` would continue without its read-only rule. The command rides the request block shared by `/stream` and `/resume`.
 - **`full_seed` re-sends older turns plain.** A turn that rebuilds the whole history (new branch without a committed checkpoint) sends earlier command messages as their typed text only; only the current turn is rendered.
 - **Actions never reach a run.** The agents service refuses one in a run context (`runs in the app`); the UI calls the action's own endpoint.
-- **A LangGraph agent gets the rendered message too** — `apply_command` runs before either kind of agent; only `read-only` is deep-agent specific (LangGraph agents have no filesystem to deny).
+- **The rewrite happens before the agent is built.** `apply_command` runs in `/stream` whatever the agent's kind; only `read-only` is deep-agent specific (it narrows the deep agent's filesystem).
 
 ---
 

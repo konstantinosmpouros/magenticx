@@ -220,7 +220,7 @@ The release that ships plan 46 adds the `mcp_gateway` service (a new image), the
 
 ## Plan 47 release — model providers and per-user keys
 
-The release that ships plan 47 removes the platform's OpenAI key: every model, embedding and retrieval call runs on the user's own provider key ([keys-and-providers](../flows/keys-and-providers.md)). The compose no longer mounts `openai_api_key` in `agents` or `rag_service`, the `agents` entrypoint loses its secret-to-env wrapper, and the bridge runs migrations `0067` (`message_embeddings` of any dimension, the model stored as the full spec) and `0068` (the user's embedding model) at start. See [conversation-embeddings](../flows/conversation-embeddings.md).
+The release that ships plan 47 removes the platform's OpenAI key: every model, embedding and retrieval call runs on the user's own provider key ([keys-and-providers](../flows/keys-and-providers.md)). The compose no longer mounts `openai_api_key` in `agents` or `rag_service`, the `agents` entrypoint loses its secret-to-env wrapper, and the bridge runs migrations `0065`–`0071` at start: `user_providers` and `user_agent_model_overrides`, `message_embeddings` of any dimension (the model stored as the full spec), the user's embedding model, `user_model_servers` (custom servers), `user_providers.options` (Anthropic workspace id) and `users.time_zone` / `locale`. The agents service creates `agent_runtime.model_catalog` on boot and fills it from models.dev at once. See [conversation-embeddings](../flows/conversation-embeddings.md).
 
 **Before the release:** nothing to create in Portainer. `MODEL_OVERRIDES` and `LLM_ENDPOINTS` are optional and not in the compose; their defaults (none) apply.
 

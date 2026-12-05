@@ -179,8 +179,10 @@ The language controls the text injected by the voice instruction builder, not an
 
 Not set in Settings and not on `user_preferences`: the browser sends its IANA
 time zone and language tag with every run start, and the bridge keeps the last
-valid pair on the user's row (`users.time_zone`, `users.locale`). The agent
-states the current date and time in that zone. Details:
+valid pair on the user's row (`users.time_zone`, `users.locale`). Each new
+user message then carries the local date, time, zone and locale in a
+`<context>` line stored in the checkpoint, never in the system prompt, so the
+prompt cache holds. Details:
 [inference-streaming § Local time](inference-streaming.md).
 
 ---

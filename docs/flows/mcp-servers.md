@@ -99,7 +99,7 @@ The custom-server form asks for exactly the Claude API connector's fields, in it
 | **Custom header** (Advanced) | — | One header name (`^[A-Za-z0-9-]{1,64}$`) + a write-only value, for servers that want their key in another header (`X-Api-Key`) |
 | **Searches the web** | — | A switch (off by default): "Its results get source citations in answers." Sent as `web_search: true` only when on; a strict bool on the bridge (`"true"` or `1` is a 422) |
 
-A catalogue pick sends `{catalogue_id}` only — `web_search` with it is a 422, since the entry's flag is the catalogue's (plan 39's `PUT …/mcp-servers/{id}` shortcut does the same for an entry that needs no key, and now returns the full list). A new server arrives **enabled, untrusted, with every tool off on every agent and Ask first on**. A catalogue server that runs with nothing (no key, or an optional key not given) is **tested at once** on add, like a custom server, so it joins runs without the user pressing Test; one that still needs a key or a sign-in is tested when that arrives (the key's `PATCH`, the OAuth callback). In the UI the catalogue is a grid of **cards** (two to a row in the wide dialog, one on a phone): the vendor's logo, name and kind, two lines of description, and at the card's foot what adding it asks for ("Free, no key", "Free · key optional", "Needs your key", "Sign in with <vendor>") beside the same **Add** every card has. The next step follows: added at once, the key step (a required key cannot be skipped, an optional one can), or the vendor's sign-in. Above the cards, a search (name, id, description, tool names) and the shared toolbar **filter** button (`shared/ui/toolbar-button`, the `ListFilter` icon Automations uses), opening a menu of what a server needs, its kind (`category`: Web search, Code & docs, Work apps) and Hide added; the choices on show as removable pills.
+A catalogue pick sends `{catalogue_id}` only — `web_search` with it is a 422, since the entry's flag is the catalogue's (plan 39's `PUT …/mcp-servers/{id}` shortcut does the same for an entry that needs no key, and now returns the full list). A new server arrives **enabled, untrusted, with every tool off on every agent and Ask first on**. A catalogue server that runs with nothing (no key, or an optional key not given) is **tested at once** on add, like a custom server, so it joins runs without the user pressing Test; one that still needs a key or a sign-in is tested when that arrives (the key's `PATCH`, the OAuth callback). In the UI the catalogue is a grid of **cards** (two to a row in the wide dialog, one on a phone): the vendor's logo, name and kind, two lines of description, and at the card's foot what adding it asks for ("Free, no key", "Free · key optional", "Needs your key", "Sign in with Notion") beside the same **Add** every card has. The next step follows: added at once, the key step (a required key cannot be skipped, an optional one can), or the vendor's sign-in. Above the cards, a search (name, id, description, tool names) and the shared toolbar **filter** button (`shared/ui/toolbar-button`, the `ListFilter` icon Automations uses), opening a menu of what a server needs, its kind (`category`: Web search, Code & docs, Work apps) and Hide added; the choices on show as removable pills.
 
 **Logos (migration 0063).** A server's logo is the icon of its vendor's site, served by the bridge's own icon proxy (`engine/conversations/favicons.py`, the source chips' proxy: fetched from fixed icon services by hostname only, raster only, cached in Redis), so the browser only ever asks our origin. Both views carry `logo_host`: a catalogue entry's `site`; a user's server takes its entry's `site`, else the registrable domain of its own URL (`mcp_registry.brand_host`: `https://mcp.figma.com/mcp` → `figma.com`). The tile shows the name's initial when there is no host, no icon, or no signed-in user; the approval card in the chat uses the same `logo_host`.
 
@@ -289,18 +289,18 @@ The retired **Docker MCP Gateway** sibling (dind, `--servers`, SSE at `mcp_gatew
 
 ## Phase 7 — In the Run: Sessions, Naming, Hygiene, Approvals
 
-`open_mcp_sessions(bundle)` (`agents/utils/mcp_sessions.py`) replaces the single shared gateway session: one MCP session per server, opened in parallel, each with its own deadline (`MCP_CONNECT_TIMEOUT_SECONDS`, 10 s: connect + handshake + tool listing) and `MCP_READ_TIMEOUT_SECONDS` (300 s) per response, over streamable HTTP or SSE as the bundle says, through the proxy with only that server's headers. A server that fails, times out, serves a bad list or changed since approval costs **only its own tools**, never the run. No bundle = no MCP server; MCP off on `agents` = no MCP connection at all. The same loader serves stream and resume legs, async tasks and the workflow Tool node.
+`open_mcp_sessions(bundle)` (`agents/utils/mcp_sessions.py`) opens one MCP session per server, opened in parallel, each with its own deadline (`MCP_CONNECT_TIMEOUT_SECONDS`, 10 s: connect + handshake + tool listing) and `MCP_READ_TIMEOUT_SECONDS` (300 s) per response, over streamable HTTP or SSE as the bundle says, through the proxy with only that server's headers. A server that fails, times out, serves a bad list or changed since approval costs **only its own tools**, never the run. No bundle = no MCP server; MCP off on `agents` = no MCP connection at all. The same loader serves stream and resume legs, async tasks and the workflow Tool node.
 
 ```mermaid
 flowchart TD
     A[bundle entry] --> D["URL check (https, 443)<br/>refused → mcp_server_skipped"]
     D --> E[open session, list tools]
     E -->|failed / timed out| X1[mcp_session_unavailable: its tools only]
-    E --> F{"tools_hash = approved?"}
-    F -->|no| X2[mcp_tools_changed: server dropped for this run]
-    F -->|yes| G{"> 100 tools?"}
+    E --> G{"> 100 tools?"}
     G -->|yes| X3[mcp_server_too_many_tools]
-    G -->|no| H["hygiene per tool<br/>(bad name or schema → mcp_tool_dropped)"]
+    G -->|no| F{"tools_hash = approved?"}
+    F -->|no| X2[mcp_tools_changed: server dropped for this run]
+    F -->|yes| H["hygiene per tool<br/>(bad name or schema → mcp_tool_dropped)"]
     H --> I{"run total > 300?"}
     I -->|yes| X4[mcp_run_too_many_tools: this server's dropped]
     I -->|no| J[name, tag, bind]
@@ -341,16 +341,16 @@ One failure costs one server (`mcp_sweep_refresh_skipped`, `mcp_sweep_recheck_sk
 
 ## Phase 9 — Background Work
 
-Async sub-agent tasks (plan 41) and workflow runs (plan 38) outlive the request that started them, so no request body can carry their bundle. Their runner asks the bridge over the internal hop.
+Async sub-agent tasks (plan 41) and workflow runs (plan 38) outlive the request that started them, so no request body can carry their bundle. Their runner asks the bridge over the internal hop. The same route also hands a task its owner's provider keys (plan 47): see [keys-and-providers](keys-and-providers.md).
 
 | Key fact | Value / detail |
 | --- | --- |
 | Route | `POST /v1/internal/credentials` — `require_internal_caller` + mTLS, denied at the nginx edge (`/api/v1/internal/`). Body `{user_id, task_id}` or `{user_id, workflow_run_id}` |
-| Callers | `task_mcp_tools` in `harness/async_tasks/runner.py` (once per task run) and the workflow Tool node (`_call_mcp`, per call), both through `fetch_background_mcp_access` (`BRIDGE_CREDENTIALS_PATH`) |
+| Callers | `task_mcp_tools` in `harness/async_tasks/runner.py` (once per task run) and the workflow Tool node (`_call_mcp`, per call), both through `fetch_background_mcp_access` (`BRIDGE_CREDENTIALS_PATH`), which makes no call at all when MCP is off on `agents`. A task's model keys come from the same route through `fetch_background_provider_credentials` (`task_provider_credentials`) |
 | Live task | Its mirror row (`conversation_tasks`) belongs to that user and is not settled. The mirror is written from the `tasks:status` Redis stream, so an unknown task id is looked up again for up to `MCP_CREDENTIALS_TASK_WAIT_SECONDS` (3 s) |
 | Live workflow run | `workflow_runs.status` is `queued`, `running` or `waiting`, and the run is that user's |
 | Anything else | 404 — the same for an unknown, settled or foreign id, so the route cannot probe ids (`mcp_credentials_refused`) |
-| Answer | `{"mcp_access": {...}}`, or `{"mcp_access": null}` when MCP is off on the bridge; `Cache-Control: no-store`, built by hand (a response model would mask the header values), logged only as counts (`mcp_credentials_issued`) |
+| Answer | `{"mcp_access", "providers", "endpoints", "options"}`: the bundle (`null` when MCP is off on the bridge), the keys of the owner's active providers the run's models need, their custom model servers among them and the providers' non-secret options. `Cache-Control: no-store`, built by hand (a response model would mask the header values), logged only as counts and provider ids (`mcp_credentials_issued`) |
 | On the agents side | A 404 or an unreachable bridge → no MCP server (`mcp_credentials_unavailable`). The bundle lives in memory for that run, never on the task row, in its context or in Redis |
 
 ---
@@ -395,7 +395,7 @@ Async sub-agent tasks (plan 41) and workflow runs (plan 38) outlive the request 
 | Bridge egress client | [magenticx/dialogue_bridge/core/security/mcp_egress.py](../../magenticx/dialogue_bridge/core/security/mcp_egress.py) | `mcp_http_client`, `check_mcp_url` |
 | Settings and limits | [magenticx/dialogue_bridge/core/settings.py](../../magenticx/dialogue_bridge/core/settings.py), [core/security/rate_limit.py](../../magenticx/dialogue_bridge/core/security/rate_limit.py) | `McpSettings` (`MCP_*`), the `mcp_*_rate_limit` dependencies |
 | Schemas | [magenticx/dialogue_bridge/schema/agents/mcp_servers.py](../../magenticx/dialogue_bridge/schema/agents/mcp_servers.py) | `McpAddBody`, `McpPatchBody`, `McpServerOut`, `McpTestResult`, `McpConfigView`, `McpConfigPreview`, `CredentialsRequest` |
-| Migrations | [0058_user_mcp_registry.py](../../magenticx/dialogue_bridge/core/database/migrations/versions/0058_user_mcp_registry.py), [0059_mcp_vendor_catalogue.py](../../magenticx/dialogue_bridge/core/database/migrations/versions/0059_mcp_vendor_catalogue.py), [0060_mcp_web_search_flag.py](../../magenticx/dialogue_bridge/core/database/migrations/versions/0060_mcp_web_search_flag.py) | catalogue table (vendor entries only), registry columns, the Tavily and arXiv clean-up, vendor entries, the web search flag |
+| Migrations | [0058_user_mcp_registry.py](../../magenticx/dialogue_bridge/core/database/migrations/versions/0058_user_mcp_registry.py), [0059_mcp_vendor_catalogue.py](../../magenticx/dialogue_bridge/core/database/migrations/versions/0059_mcp_vendor_catalogue.py), [0060_mcp_web_search_flag.py](../../magenticx/dialogue_bridge/core/database/migrations/versions/0060_mcp_web_search_flag.py), [0062_mcp_more_catalogue.py](../../magenticx/dialogue_bridge/core/database/migrations/versions/0062_mcp_more_catalogue.py), [0063_mcp_catalogue_cards.py](../../magenticx/dialogue_bridge/core/database/migrations/versions/0063_mcp_catalogue_cards.py) | catalogue table (vendor entries only), registry columns, the Tavily and arXiv clean-up, vendor entries, the web search flag, the keyed entries (`key_header`, `key_optional`, `key_url`), the cards' logos and categories |
 | Agents: sessions | [magenticx/agents/utils/mcp_sessions.py](../../magenticx/agents/utils/mcp_sessions.py) | `open_mcp_sessions`, `resolve_servers`, `build_run_tools`, `_model_names`, `META_*` |
 | Agents: hygiene | [magenticx/agents/utils/mcp_hygiene.py](../../magenticx/agents/utils/mcp_hygiene.py) | `tools_hash`, `prefixed_name`, `MAX_TOOLS_PER_SERVER`, `MAX_TOOLS_PER_RUN` |
 | Agents: bundle intake | [magenticx/agents/schema/mcp_access.py](../../magenticx/agents/schema/mcp_access.py), [utils/mcp_access.py](../../magenticx/agents/utils/mcp_access.py) | `McpAccessBundle`, `take_mcp_access`, `fetch_background_mcp_access` |

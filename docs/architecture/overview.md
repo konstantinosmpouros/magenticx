@@ -144,7 +144,7 @@ All routes are mounted under the `/v1/` prefix by FastAPI's app router.
 | `inference_router` | `/v1/inference` | streaming run management, run status, cancellation |
 | `speech_router` | `/v1/speech` | TTS streaming, dictation transcription |
 | `voice_router` | `/v1/voice` | WebRTC SDP exchange for realtime voice |
-| `catalog_router` | `/v1/catalog` | `GET /agents`, `GET /models` (the builder's picker, plan 47's rule), `GET /builtin-tools`, suggestions |
+| `catalog_router` | `/v1/catalog` | `GET /agents`, `GET /models` (the offered models, flattened, plan 47's rule), `GET /builtin-tools`, suggestions |
 | `providers_router` | `/v1/providers` | Settings → Providers: list, save key, test, on/off, remove; `GET /{uid}/models` (the picker) |
 | `model_choice_router` | `/v1/agents` | `GET` / `PUT /{uid}/{agent}/model` — model slots and the per-user choice (+ the composer's effort fields) |
 | `preferences_router` | `/v1/preferences` | user voice/model/language preferences |
@@ -196,14 +196,14 @@ In production this application-layer credential is backed by **transport-layer m
 
 ### Agent Registry
 
-On startup, `_discover_agents()` scans two Python modules:
+On startup, `_discover_python_agents()` scans two Python modules:
 
 ```text
 magenticx/agents/langgraph_agents/   ← LangGraphAgent subclasses
 magenticx/agents/deep_agents/        ← DeepAgent subclasses
 ```
 
-Each discovered agent class is registered by its `agent_id` slug. The `DISABLED_AGENT_SLUGS` env var (comma-separated list) prevents specific agents from loading. Duplicate slugs raise an error at startup.
+Each discovered agent class is registered by its `name` slug (`langgraph_agents/` holds none today; `omni-agent-v1` is the one Python deep agent). The `DISABLED_AGENT_SLUGS` env var (comma-separated list) prevents specific agents from loading. A duplicate slug silently replaces the earlier class.
 
 ### Inference Endpoint
 
@@ -503,7 +503,7 @@ Only `agentic_ui` (port 8050) is bound to the host. All other services are inter
 | dialogue_bridge settings | [magenticx/dialogue_bridge/core/settings.py](../../magenticx/dialogue_bridge/core/settings.py) | all env vars consumed by the bridge |
 | Agents FastAPI app | [magenticx/agents/main.py](../../magenticx/agents/main.py) | router registrations, startup agent discovery |
 | Agents settings | [magenticx/agents/core/settings.py](../../magenticx/agents/core/settings.py) | LLM API keys, RAG URL, MCP URL, disabled slugs |
-| Agent discovery | [magenticx/agents/utils/agents.py](../../magenticx/agents/utils/agents.py) | `_discover_agents()`, `DISABLED_AGENT_SLUGS` |
+| Agent discovery | [magenticx/agents/utils/agents.py](../../magenticx/agents/utils/agents.py) | `_discover_python_agents()`, `DISABLED_AGENT_SLUGS` |
 | RAG service app | [magenticx/rag_service/main.py](../../magenticx/rag_service/main.py) | endpoint definitions, DuckDB table loading |
 | RAG settings | [magenticx/rag_service/core/settings.py](../../magenticx/rag_service/core/settings.py) | Chroma host/port, proxy secret |
 | Internal proxy trust | [magenticx/dialogue_bridge/core/security/internal_trust.py](../../magenticx/dialogue_bridge/core/security/internal_trust.py) | `require_internal_caller` dependency |

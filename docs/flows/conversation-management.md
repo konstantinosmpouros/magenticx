@@ -37,12 +37,13 @@ flowchart LR
     Browser["Browser"]
     Bridge["dialogue_bridge<br/>(:8002)"]
     PG["Postgres"]
-    Agents["agents service<br/>(:8001)<br/>(title generation only)"]
+    Agents["agents service<br/>(:8001)"]
 
     Browser -->|"REST + CSRF"| Bridge
     Bridge -->|"SQLAlchemy async"| PG
     Bridge -->|"POST /titles/generate"| Agents
     Bridge -->|"POST /suggestions/generate"| Agents
+    Bridge -->|"reap · files/copy · sources/copy"| Agents
 ```
 
 ---
@@ -74,8 +75,9 @@ Normal chat starts are owned by the inference endpoint. For `mode: "new"`, the b
 flowchart TD
     A["handleSendMessage()<br/>messages.length === 0"] --> B["POST /api/v1/inference/runs/{userId}/start<br/>mode=new"]
     B --> C["Bridge: fetch agent by agentId"]
-    C --> D{title in payload?}
-    D -->|No| E["generate_conversation_title()<br/>from agents service"]
+    C --> C2["require_run_models()<br/>a provider not active → 409 / 428, nothing written"]
+    C2 --> D{title in payload?}
+    D -->|No| E["generate_conversation_title()<br/>agents POST /titles/generate"]
     D -->|Yes| F["use provided title"]
     E --> G{Title generated?}
     G -->|No| H["fallback: message preview or agent name"]
@@ -103,7 +105,9 @@ flowchart TD
 }
 ```
 
-**Title generation** — `generate_conversation_title()` calls the agents service `POST /titles/generate` with the first message content, on the agent's **own effective main model** (the user's `main` override, else the default) and that provider's key alone (plan 47 §3.6); the provider being off skips the call. If the agents service is unavailable or returns no title, the bridge falls back to: first 200 chars of the message content → agent name → `"New conversation"`.
+**Models first** — before anything is written (and before the title call spends anything), `model_availability.require_run_models` checks that every model the agent tree uses is on an active provider of the user's; otherwise the start is refused with the plan 47 `409 provider_inactive` / `provider_key_invalid` or `428 provider_key_missing`.
+
+**Title generation** — `resolve_conversation_title()` (`engine/conversations/titles.py`) keeps a title given in the payload; otherwise `generate_conversation_title()` calls the agents service `POST /titles/generate` with the first message content, on the agent's **own effective main model** (the user's `main` override, else the default) and that provider's key alone (plan 47 §3.6). The agents service runs it at the lowest effort the model lists (`harness/models/side_calls.py`) and answers `204` when it has no key for the model's provider. A side call: any miss (no main model, the provider not active, the agents service unavailable, too few usable candidates) falls back to the first 40 characters of the message (whitespace collapsed) → agent name → `"New conversation"`; it never fails the start.
 
 **`agent_name` denormalization** — the agent's label is stored directly on the `ConversationTable` row (and on each AI message). This survives agent renames/deactivation: messages always show the name the user saw at the time.
 
@@ -175,12 +179,16 @@ The **Compact** button in the sidebar context panel (or `/compact`) compacts the
 
 A run lives on a specific path through the message tree — `MessageTable.streaming_message_path` records the root-to-running-AI-message lineage, exposed to the frontend as `InferenceRun.messagePath`. When the user re-enters a conversation that has an active run, the run's branch may not be the default branch (e.g., they retried an AI message, putting the streaming reply on a sibling), so the default `branchSelections` (index 0 at every fork) would hide the running message.
 
-`useInferenceRuns.deriveBranchSelectionsForActiveRun(detail)` walks `run.messagePath` against the fetched `messages` list and returns the `{parentId → childIndex}` map that puts the running message on the visible path. It's called in two spots in [`useActiveRunBranchSnap.ts`](../../magenticx/agentic_ui/src/features/chat/hooks/useActiveRunBranchSnap.ts):
+`useInferenceRuns.deriveBranchSelectionsForActiveRun(detail)` walks `run.messagePath` against the fetched `messages` list and returns the `{parentId → childIndex}` map that puts the running message on the visible path. One effect in [`useActiveRunBranchSnap.ts`](../../magenticx/agentic_ui/src/features/chat/hooks/useActiveRunBranchSnap.ts) owns both the reset on a conversation change and every snap, so a reset can never clobber a fresh snap. On entering a conversation, once its messages are in, the branch is chosen in this order:
 
-1. **The URL-driven load effect** — when the route's `:conversationId` resolves to a fetched detail, right before `setCurrentConversation`. Combined with `hydrateConversationDetailFromLiveRun` (which overlays in-memory `rawEvents`/`content`/`plan`/`subagents`) the conversation opens on the running branch with the live state already populated. This single effect covers both clicking a sidebar row and a fresh page load / refresh on `/c/:id` (the old separate "session restore on mount" path is gone).
-2. **`snappedRunIdRef`-guarded effect** — fires when `runsByConversation` populates *after* the conversation is already mounted (the race condition: on a refresh the conversation detail can arrive before `getActiveInferenceRuns` does, so the first snap runs with an empty map). The ref ensures the snap fires exactly once per run id — the user can then navigate branches manually without being snapped back.
+| Priority | Branch shown | Source |
+| --- | --- | --- |
+| 1 | A reload of the tab: the branch the user was reading before it (first conversation after the reload only) | `loadBranchSelections` (sessionStorage `mx.branch.<conversationId>`), reconciled against the current tree |
+| 2 | An active run: that run's branch | `deriveBranchSelectionsForActiveRun` |
+| 3 | Background tasks still working: the branch of the answer that started the latest of them | `branchSelectionsForMessage(activeTaskMessageId)` |
+| 4 | The branch last read in this tab, else the default (index 0 at every fork) | `loadBranchSelections`, else `{}` |
 
-After the initial snap there is no further branch override, so a brand-new run (e.g., next user turn) gets its own one-time snap when its run id first appears in `runsByConversation`.
+On a refresh the detail can arrive before `getActiveInferenceRuns` has filled `runsByConversation`; a later pass then snaps once the run appears (2 outranks 3 and 4, never a restored reload branch). `snappedRunIdRef` makes the snap fire exactly once per run id, so the user can navigate branches manually without being snapped back, and a brand-new run (the next user turn) gets its own one-time snap. Every change of `branchSelections` is saved per conversation (`saveBranchSelections`; never for a shared view), and storage that is missing or throws just falls back to the default branch (`features/chat/lib/branchMemory.ts`).
 
 ---
 
@@ -216,10 +224,10 @@ Archiving is a soft-delete — the conversation is hidden from the default list 
 
 `POST /{user_id}/{conversation_id}/title/generate { leafMessageId }` (CSRF, `title_generate_rate_limit` — 10/min per user, owner only: someone else's conversation, a share or a trial is a 404) — `/rename` with no text. `engine/conversations/titles.py::retitle_conversation`:
 
-1. **The branch.** From `leafMessageId` (the tip of the branch the user is viewing) up the `parent_message_id` links to the root, then reversed (`branch_messages`). Sibling branches are never read. An unknown leaf is a 404.
+1. **The branch.** From `leafMessageId` (the tip of the branch the user is viewing) up the `parent_message_id` links to the root, then reversed (`branch_messages`). Sibling branches are never read. An unknown leaf is a 404; a broken or cyclic chain is a 422.
 2. **A bounded excerpt** (`branch_excerpt`): the first user message (what the conversation set out to do) plus the last `GENERATION_TITLE_BRANCH_TAIL_MESSAGES` (6) messages, each as `User: …` / `Assistant: …`, whitespace collapsed and capped at `GENERATION_TITLE_BRANCH_MESSAGE_MAX_CHARS` (1500); the oldest of the tail are dropped until the whole fits `GENERATION_TITLE_BRANCH_MAX_CHARS` (8000), and `[…]` marks a gap. Task notifications are left out; a files-only message names its files. Nothing to read → `422 nothing_to_title`.
 3. **The model.** The conversation agent's effective main model for this user (`model_availability.main_model_spec`: their `main` override, else the default). Its provider must be active — otherwise the plan 47 `409 provider_inactive` / `provider_key_invalid` (or `428 provider_key_missing`), the shape the composer's provider banner reads; no other provider is ever tried. No main model → `422 model_unavailable`.
-4. **The call.** The same `POST /titles/generate` as the first title (same prompt, same candidate cleaning), with the excerpt as the user input, `model` in the body and only that provider's key. A key the provider rejects marks it `broken` and answers `409 provider_key_invalid`; any other failure is `502`.
+4. **The call.** The same `POST /titles/generate` as the first title (same prompt, same candidate cleaning, one candidate picked at random), with the excerpt as the user input, `model` in the body and only that provider's key. A key the provider rejects marks it `broken` and answers `409 provider_key_invalid`; any other failure is `502`.
 5. **Saved like a rename.** The `title` column (`updated_at` moves with it) and the `conversation_renamed` log event (`source="generated"`); the response is the `ConversationSummary`, as for `PATCH …/title`.
 
 ### Delete
@@ -350,7 +358,14 @@ flowchart TD
 
 ## Phase 7 — Suggestions
 
-When a conversation reaches its first AI response, the bridge calls the agents service to generate suggested follow-up questions. `POST /suggestions/generate { user_input: [messages] }` returns `ConversationSuggestions { suggestions: [str] }`. These are rendered as clickable chips below the AI message. The feature can be disabled per-user via `UserPreferences.suggestions_enabled`.
+Suggestions are **starter prompts for a new chat**, not follow-ups to an answer. While the view is the empty new-chat state (no conversation, empty draft), the UI asks `GET /v1/catalog/{user_id}/suggestions?agentId=…` (`getSuggestions`, `suggestions_rate_limit`) for the agent the next message goes to. The bridge builds the context from the user's recent non-private conversations (title, last message preview, agent name) plus the agent's name and description, and calls the agents service `POST /suggestions/generate {user_input, model}`, which returns `ConversationSuggestions {suggestions: [str]}`. Picking one fills the composer's draft (`composer.applyDraft`).
+
+| Key fact | Value / detail |
+| --- | --- |
+| Model | The selected agent's effective main model for this user (`model_availability.side_call_model`), only that provider's key, lowest listed effort (plan 47 §3.6) |
+| Skipped (empty list, never an error) | No agent, no main model, its provider not active, or the agents service's `204` |
+| Off switch | `user_preferences.suggestions_enabled` (`suggestionsEnabled`, default on) |
+| Agent check | `get_usable_agent`: someone else's private agent never reaches the prompt |
 
 ---
 
@@ -372,11 +387,11 @@ When a conversation reaches its first AI response, the bridge calls the agents s
 
 - **Share snapshots grow without bound.** `snapshot_json` is stored as a Postgres JSON column with no size cap. A conversation with 200 messages and large image attachments (base64-encoded inline) can produce a snapshot of tens of megabytes. There is no compression or external blob storage for snapshots.
 
-- **Title generation is best-effort.** If the agents service is down or the main model's provider is off, the conversation is created with a fallback title. There is no retry or deferred title generation — the title stays as the fallback until the user renames it, or types `/rename` with no text to have the main model write one from the branch on screen.
+- **Title generation is best-effort.** If the agents service is down or returns no usable title, the conversation is created with a fallback title (a provider that is off never gets this far: the start itself is refused). There is no retry or deferred title generation — the title stays as the fallback until the user renames it, or types `/rename` with no text to have the main model write one from the branch on screen.
 
 - **Fork deep-copies attachment blobs.** Each forked message's attachments and their binary blob data are fully duplicated in `chat_db`: two forks of a conversation with a 25 MB image attachment consume 3× the blob storage. (The agent's own files are not duplicated — see Fork above.)
 
-- **`branchSelections` is in-memory UI state only.** The selected branch index per parent is not persisted. On page reload the UI defaults to the most recently created sibling (last `created_at ASC`). If the user was viewing an older branch, the view resets to the latest one. **Exception:** if the conversation has an active inference run, `deriveBranchSelectionsForActiveRun` pins the visible branch to the run's `messagePath` regardless of recency, so a HITL-paused run is always visible on entry.
+- **`branchSelections` lives in the tab, not the server.** The selected sibling per fork is kept in sessionStorage per conversation, so a reload of the tab lands on the branch the user was reading and a new tab starts on the default (index 0 at every fork) or on an active run's branch, which `deriveBranchSelectionsForActiveRun` pins to the run's `messagePath` (see Branch Selection vs Active Runs).
 
 - **Shared continuation always creates a new conversation through inference start.** Even if the authenticated user already has the original conversation, `mode: "shared_continue"` clones the shared snapshot into a separate owned copy, appends the continuation user message, creates the AI placeholder/run, and starts inference. The source share and copied conversation are not linked.
 
@@ -386,19 +401,21 @@ When a conversation reaches its first AI response, the bridge calls the agents s
 
 | Concept | File | What to look for |
 | --- | --- | --- |
-| Conversation CRUD endpoints | [magenticx/dialogue_bridge/router/conversations/conversations.py](../../magenticx/dialogue_bridge/router/conversations/conversations.py) | All route handlers, `init_conv()`, `validate_convId_full()` |
+| Conversation CRUD endpoints | [magenticx/dialogue_bridge/router/conversations/conversations.py](../../magenticx/dialogue_bridge/router/conversations/conversations.py) | All route handlers |
+| Conversation logic | [magenticx/dialogue_bridge/engine/conversations/conversations.py](../../magenticx/dialogue_bridge/engine/conversations/conversations.py), [utils/validators.py](../../magenticx/dialogue_bridge/utils/validators.py) | `init_conv()`, `init_message()`, `copy_uploads()`, `save_private_conversation()`; `validate_convId_full()` |
 | Message CRUD endpoints | [magenticx/dialogue_bridge/router/conversations/messages.py](../../magenticx/dialogue_bridge/router/conversations/messages.py) | `addMessage`, `updateMessage`, `likeMessage`, `dislikeMessage` |
-| Share snapshot builder | [magenticx/dialogue_bridge/engine/conversations/share_pdf.py](../../magenticx/dialogue_bridge/engine/conversations/share_pdf.py) | `build_share_snapshot()`, `select_scoped_messages()`, `render_conversation_pdf()` |
-| Message lineage builder | [magenticx/dialogue_bridge/router/conversations/conversations.py](../../magenticx/dialogue_bridge/router/conversations/conversations.py) | `build_message_lineage()`, `clone_branch_to_conversation()` |
-| Title generation proxy | [magenticx/dialogue_bridge/router/conversations/conversations.py](../../magenticx/dialogue_bridge/router/conversations/conversations.py) | `generate_conversation_title()` call to agents service |
-| Titles + retitle from the branch | [magenticx/dialogue_bridge/engine/conversations/titles.py](../../magenticx/dialogue_bridge/engine/conversations/titles.py) | first title on the main model; `branch_messages`, `branch_excerpt`, `retitle_conversation` (`POST …/title/generate`) |
+| Share snapshot, scope and PDF | [magenticx/dialogue_bridge/engine/conversations/conversations.py](../../magenticx/dialogue_bridge/engine/conversations/conversations.py), [engine/conversations/sharing.py](../../magenticx/dialogue_bridge/engine/conversations/sharing.py), [engine/conversations/share_pdf.py](../../magenticx/dialogue_bridge/engine/conversations/share_pdf.py) | `build_share_snapshot()`; the share row and token; `select_scoped_messages()`, `render_conversation_pdf()` |
+| Message lineage builder | [magenticx/dialogue_bridge/engine/conversations/conversations.py](../../magenticx/dialogue_bridge/engine/conversations/conversations.py) | `build_message_lineage()`, `clone_branch_to_conversation()` |
+| Titles + retitle from the branch | [magenticx/dialogue_bridge/engine/conversations/titles.py](../../magenticx/dialogue_bridge/engine/conversations/titles.py) | `resolve_conversation_title`, `generate_conversation_title` (first title on the main model); `branch_messages`, `branch_excerpt`, `retitle_conversation` (`POST …/title/generate`) |
+| Starter suggestions | [magenticx/dialogue_bridge/router/agents/catalog.py](../../magenticx/dialogue_bridge/router/agents/catalog.py), [engine/conversations/suggestions.py](../../magenticx/dialogue_bridge/engine/conversations/suggestions.py) | `GET /v1/catalog/{user_id}/suggestions`, `generate_conversation_suggestions` |
+| Side calls (agents) | [magenticx/agents/router/generation.py](../../magenticx/agents/router/generation.py), [harness/models/side_calls.py](../../magenticx/agents/harness/models/side_calls.py) | `POST /titles/generate`, `POST /suggestions/generate`; lowest listed effort, `204` without a key |
 | Pydantic schemas | [magenticx/dialogue_bridge/schema/](../../magenticx/dialogue_bridge/schema/) | `ConversationIn`, `ConversationDetail`, `ConversationSummary`, `MessageIn`, `MessageOut`, `ConversationShareResponse` |
 | Conversation ORM models | [magenticx/dialogue_bridge/core/database/models.py](../../magenticx/dialogue_bridge/core/database/models.py) | `ConversationTable`, `MessageTable` (incl. `checkpoint_thread_id` / `checkpoint_id`), `ConversationShareTable`, `ConversationReportTable` |
-| Checkpoint-thread allocation per mode | [magenticx/dialogue_bridge/engine/inference/runs/records.py](../../magenticx/dialogue_bridge/engine/inference/runs/records.py) | `create_inference_run_record(mode=...)`, `nearest_committed_ai()` |
+| Checkpoint-thread allocation per mode | [magenticx/dialogue_bridge/engine/inference/runs/records.py](../../magenticx/dialogue_bridge/engine/inference/runs/records.py), [engine/inference/history.py](../../magenticx/dialogue_bridge/engine/inference/history.py) | `create_inference_run_record(mode=...)`; `nearest_committed_ai()` |
 | Runtime reap outbox (bridge) | [magenticx/dialogue_bridge/engine/conversations/runtime_reaps.py](../../magenticx/dialogue_bridge/engine/conversations/runtime_reaps.py) | `enqueue_runtime_reap()`, `drain_runtime_reaps()` |
 | Conversation reap / fork copy (agents) | [magenticx/agents/router/conversation_files.py](../../magenticx/agents/router/conversation_files.py) | `POST /users/{uid}/conversations/{cid}/reap`, `POST …/files/copy` |
 | Citation sources: read, fork copy, delete (bridge → agents, plan 42) | [magenticx/dialogue_bridge/engine/conversations/sources.py](../../magenticx/dialogue_bridge/engine/conversations/sources.py), [engine/conversations/runtime_reaps.py](../../magenticx/dialogue_bridge/engine/conversations/runtime_reaps.py) | `fetch_conversation_sources`, `copy_conversation_sources`; the reap's `DELETE …/sources` |
-| Conversation API calls (frontend) | [magenticx/agentic_ui/src/shared/lib/api/](../../magenticx/agentic_ui/src/shared/lib/api/) | `createConversation`, `getConversations`, `deleteConversation`, `forkConversation`, `shareConversation`, `addMessageToConversation` |
+| Conversation API calls (frontend) | [magenticx/agentic_ui/src/shared/lib/api/](../../magenticx/agentic_ui/src/shared/lib/api/) | `startInference` (new / send / edit / retry / shared continue), `getSidebarConversations`, `getConversations`, `getConversationDetail`, `deleteConversation`, `renameConversation`, `generateConversationTitle`, `forkConversation`, `shareConversation`, `getSuggestions` |
 | Conversation action handlers | [magenticx/agentic_ui/src/features/chat/handlers/conversations.ts](../../magenticx/agentic_ui/src/features/chat/handlers/conversations.ts) | `handleConversationSelect`, `handleForkConversation`, `handleDeleteConversation`, `clearChatAndStopThinking` |
 | Send message flow | [magenticx/agentic_ui/src/features/inference/inference.ts](../../magenticx/agentic_ui/src/features/inference/inference.ts) | `handleSendMessage()` — new, existing, edit, retry, shared continuation start modes |
 | Sidebar rendering | [magenticx/agentic_ui/src/features/chat/components/ChatSidebar.tsx](../../magenticx/agentic_ui/src/features/chat/components/ChatSidebar.tsx) | Pinned + Chats sections, scroll trigger, auto-load, rename inline edit, row actions (`⋯` menu + right-click menu, one shared item list) |

@@ -90,7 +90,7 @@ The canvas draws the draft as a tree (`@xyflow/react`). Clicking a node opens it
 | How many agents / versions | No cap on either |
 | Icon | A Lucide icon name, ≤ 64 characters of letters, digits and hyphens (see the icon note below) |
 
-The server checks what only it can know (the model catalogue and, on the bridge, plan 47's picker rule, the built-in MCP servers' catalogue, the user's skill pool, reserved slugs; a tool of a server the user added themselves — an `r-…` key — is refused outright, since a definition can be shared or imported and must never point at someone's private server) when the user saves, not on a timer. Its issues are placed on the nodes of the draft that was sent (by `uid`), and a node's server issues are dropped as soon as that node is edited.
+The server checks what only it can know (the model catalogue, the user's skill pool, reserved slugs; a tool of a server the user added themselves — an `r-…` key — is refused outright, since a definition can be shared or imported and must never point at someone's private server; any other MCP tool is checked when the agent runs, against its owner's servers) when the user saves, not on a timer. On Create or Commit the bridge also applies plan 47's picker rule to every model the draft names (see [Models](#models-the-picker-rule-plan-47)). Its issues are placed on the nodes of the draft that was sent (by `uid`), and a node's server issues are dropped as soon as that node is edited.
 
 ---
 
@@ -141,7 +141,7 @@ sequenceDiagram
 
     UI->>B: POST /v1/agents/{uid}/custom/try {agentId?, conversationId?, message, draft, approvals}
     B->>A: POST /users/{uid}/custom-agents/validate (422 → issues)
-    B->>B: trial conversation (is_trial, is_private) + run record
+    B->>B: trial conversation (is_trial, is_private), the draft's models (require_run_models), run record
     B->>R: trial:draft:{run_id} (TTL 2 h)
     B-->>UI: InferenceStartResponse (observed over the run SSE stream)
     B->>A: POST /agents/{slug}/stream {definition, config} (and every /resume leg)
@@ -163,7 +163,18 @@ The bridge reuses the whole run pipeline (event log, SSE frames, approvals and a
 
 ## Models: the picker rule (plan 47)
 
-The builder's `ModelSelect` (main agent, each sub-agent, the summarizer when it has its own model) reads `GET /v1/catalog/models`, which now follows plan 47's **picker rule**: only the models of the user's **active** providers that their key listed and the agents service's catalogue offers, grouped by provider (`{id, label, default, provider}`; the first is preselected). With no active provider the list is empty ("Turn on a provider to choose a model"). **Commit** (create or update) refuses a definition that names a model outside that set with `422 {code: "model_provider_inactive", specs, providers}`, before anything reaches the agents service. **Try it** checks the draft's own models before the trial run exists (`409 provider_inactive` / `provider_key_invalid`, `428 provider_key_missing`) and runs on the owner's keys; the Redis draft never carries a key. See [keys-and-providers](keys-and-providers.md).
+The builder's `ModelSelect` (the main agent and each sub-agent; a sub-agent can also take "Same as above") wraps the shared `ModelPicker` (`shared/ui/model-picker.tsx`). It reads the **picker list**, `GET /v1/providers/{uid}/models` (`useProviderModels`, one TanStack query shared with every other picker), which follows plan 47's **picker rule**: only the models of the user's **active** providers that their key listed and the catalogue offers, grouped by provider, newest first (`{providers: [{id, name, models: [{spec, name, contextWindow, reasoning, effortLevels, …}]}]}`).
+
+| Key fact | Value / detail |
+| --- | --- |
+| Preselected on a new draft | The first model of the first active provider (`useAgentCatalogs` → `defaultModel`) |
+| No active provider | The list is empty; the picker says "Turn on a provider to choose a model" |
+| Saved model whose provider is off | Stays shown, with the chip that says why ("Needs OpenAI · off") |
+| Commit (create or update) | `check_definition_models`: a model outside the offered set → `422 {code: "model_provider_inactive", specs, providers, message}`, before anything reaches the agents service |
+| Try it | The draft's own models are checked before the run row (`require_run_models`: `409 provider_inactive` / `provider_key_invalid`, `428 provider_key_missing`); the run uses the owner's keys, and the Redis draft never carries a key |
+| Flat form | `GET /v1/catalog/models` (`builder_model_choices`) answers the same list flattened to `{id, label, default, provider}`; the builder does not read it |
+
+See [keys-and-providers](keys-and-providers.md).
 
 ## Sharp Edges and Behavioral Notes
 
@@ -173,7 +184,7 @@ The builder's `ModelSelect` (main agent, each sub-agent, the summarizer when it 
 - **A save rewrites the whole folder.** `draftFromDetail` must account for every file: generated prompt files fold back into their nodes, and everything else becomes a reference file. A file it dropped would be deleted by the next save.
 - **Replace skips the approval step.** Replacing directly from the import screen updates the definition only. The user's approval preferences stay as they were. "Open in the builder" then Commit applies them as usual.
 - **The icon is a Lucide name, picked from all of them.** The Identity tab's Icon field (`IconPicker`) opens a searchable grid of every Lucide icon (~1,500): search by name and by Lucide's tags and old names ("money" finds `banknote`), group chips, a Recent row (last 8 picks, `localStorage`, best effort), keyboard navigation. The grid renders only the rows in view; the catalog of names and tags (`iconCatalog.ts`, generated by `agentic_ui/scripts/lucide-icon-catalog.mjs` — rerun it after a lucide-react bump) loads when the picker opens, and each icon is fetched on first draw (`shared/lib/lucideIcons.ts`), so neither joins the first download. New picks store the kebab name (`brain-circuit`); agents saved earlier carry the PascalCase export name (`BrainCircuit`), which `mapIcon()` still reads. **Validation:** the bridge refuses (422) a write whose `spec.icon` is not `^[A-Za-z0-9-]{1,64}$` after trimming (`schema/agents/icons.py`); reads coerce such a stored value to `"bot"` (the bridge's agent schemas, and `AgentSpec`'s `coerce_icon` in the agents service, so an old agent with an emoji icon still loads); `draftFromDetail` opens it as `bot`.
-- **The model list comes only from the server.** `GET /v1/catalog/models` drives the pickers and the labels (`useAgentCatalogs` in the builder, `useModelOptions` in the gallery and on an agent's page). The UI keeps no list of its own: when the read fails, the Model field says so with **Try again**, a new draft has no model ("Choose a model."), and labels fall back to the id without its provider prefix.
+- **The model list comes only from the server.** `GET /v1/providers/{uid}/models` drives the pickers and the labels (`useAgentCatalogs` in the builder, `useModelOptions` in the gallery and on an agent's page, both over `useProviderModels`). The UI keeps no list of its own: when the read fails, the Model field says so with **Try again**, a new draft has no model ("Choose a model."), and labels fall back to the id without its provider prefix.
 
 ---
 
@@ -201,4 +212,6 @@ The builder's `ModelSelect` (main agent, each sub-agent, the summarizer when it 
 | Try it (agents) | [magenticx/agents/router/inference.py](../../magenticx/agents/router/inference.py), [utils/agents.py](../../magenticx/agents/utils/agents.py) | `_run_definition`, `build_trial_definition`, `DraftDefinitionStore` |
 | Icon picker | [magenticx/agentic_ui/src/features/agents/components/builder/inspector/IconPicker.tsx](../../magenticx/agentic_ui/src/features/agents/components/builder/inspector/IconPicker.tsx), [lib/iconSearch.ts](../../magenticx/agentic_ui/src/features/agents/lib/iconSearch.ts), [lib/iconCatalog.ts](../../magenticx/agentic_ui/src/features/agents/lib/iconCatalog.ts) | `IconPicker`, `searchIcons`, `ICON_GROUPS`, the generated catalog |
 | Icon checks | [magenticx/dialogue_bridge/schema/agents/icons.py](../../magenticx/dialogue_bridge/schema/agents/icons.py), [agent_spec.py](../../magenticx/agents/harness/abstractions/agent_spec.py) | `check_agent_icon` (write, 422), `coerce_agent_icon` / `coerce_icon` (read) |
+| Model field and picker list | [magenticx/agentic_ui/src/features/agents/components/builder/inspector/controls.tsx](../../magenticx/agentic_ui/src/features/agents/components/builder/inspector/controls.tsx), [shared/ui/model-picker.tsx](../../magenticx/agentic_ui/src/shared/ui/model-picker.tsx), [hooks/useAgentCatalogs.ts](../../magenticx/agentic_ui/src/features/agents/hooks/useAgentCatalogs.ts) | `ModelSelect`, `ModelPicker`, `defaultModel`, `modelsFailed` |
+| Model checks (bridge) | [magenticx/dialogue_bridge/engine/agents/model_availability.py](../../magenticx/dialogue_bridge/engine/agents/model_availability.py) | `picker`, `check_definition_models` (`422 model_provider_inactive`), `require_run_models`, `builder_model_choices` |
 | Spec models | [magenticx/agents/harness/abstractions/agent_spec.py](../../magenticx/agents/harness/abstractions/agent_spec.py) | `AgentSpec`, `SubAgentSpec` (`extra="forbid"`) |
