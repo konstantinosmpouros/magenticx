@@ -22,6 +22,7 @@ apart by the host it was sent to.
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -78,21 +79,38 @@ class UnknownProvider(LookupError):
         self.provider = provider
 
 
+class ProviderKeyInvalid(PermissionError):
+    """The provider refused the key (401/403); carries which provider it was."""
+
+    code = "provider_key_invalid"
+
+    def __init__(self, provider: str) -> None:
+        super().__init__(f"Provider {provider!r} rejected the key.")
+        self.provider = provider
+
+
+def _hostname(url: Any) -> str | None:
+    """``url``'s host, lower-cased (``None`` when it has none or is not a URL)."""
+    try:
+        return (urlsplit(str(url)).hostname or "").lower() or None
+    except ValueError:
+        return None
+
+
 def _host_provider(url: Any) -> str | None:
     """The provider an OpenAI-SDK request went to, by its host."""
-    try:
-        host = (urlsplit(str(url)).hostname or "").lower()
-    except ValueError:
+    host = _hostname(url)
+    if host is None:
         return None
     # A user's custom server first (it may even proxy api.openai.com): its 401
     # must never mark their built-in key broken.
     for provider_id, custom in current_credentials().endpoints.items():
-        if (urlsplit(custom.base_url).hostname or "").lower() == host:
+        if _hostname(custom.base_url) == host:
             return provider_id
     if host in _OPENAI_HOSTS:
         return _OPENAI_HOSTS[host]
     for endpoint in settings.model_catalog.endpoints:
-        if (urlsplit(endpoint.base_url).hostname or "").lower() == host:
+        if _hostname(endpoint.base_url) == host:
             return f"{ENDPOINT_PREFIX}{endpoint.id}"
     return None
 
@@ -115,27 +133,19 @@ def _one(exc: BaseException) -> str | None:
     return None
 
 
-def auth_failure_provider(exc: BaseException) -> str | None:
-    """The provider whose 401/403 caused ``exc`` (walking ``__cause__`` / ``__context__``), or ``None``."""
+def _chain(exc: BaseException) -> Iterator[BaseException]:
+    """``exc`` and what caused it (``__cause__``, else ``__context__``), each once — a cycle ends the walk."""
     seen: set[int] = set()
     current: BaseException | None = exc
     while current is not None and id(current) not in seen:
         seen.add(id(current))
-        provider = _one(current)
-        if provider is not None:
-            return provider
+        yield current
         current = current.__cause__ or current.__context__
-    return None
 
 
-class ProviderKeyInvalid(PermissionError):
-    """The provider refused the key (401/403); carries which provider it was."""
-
-    code = "provider_key_invalid"
-
-    def __init__(self, provider: str) -> None:
-        super().__init__(f"Provider {provider!r} rejected the key.")
-        self.provider = provider
+def auth_failure_provider(exc: BaseException) -> str | None:
+    """The provider whose 401/403 caused ``exc`` (anywhere in its chain), or ``None``."""
+    return next((provider for link in _chain(exc) if (provider := _one(link)) is not None), None)
 
 
 def key_invalid_error(provider: str) -> HTTPException:
@@ -151,15 +161,9 @@ def provider_error_code(exc: BaseException) -> tuple[str, str] | None:
 
     Used by the run-error encoder so a stream ends with the code the bridge acts on.
     """
-    seen: set[int] = set()
-    current: BaseException | None = exc
-    while current is not None and id(current) not in seen:
-        seen.add(id(current))
-        if isinstance(current, ProviderKeyMissing):
-            return ProviderKeyMissing.code, current.provider
-        if isinstance(current, EndpointEgressUnavailable):
-            return EndpointEgressUnavailable.code, current.provider
-        current = current.__cause__ or current.__context__
+    for link in _chain(exc):
+        if isinstance(link, (ProviderKeyMissing, EndpointEgressUnavailable)):
+            return link.code, link.provider
     provider = auth_failure_provider(exc)
     return (ProviderKeyInvalid.code, provider) if provider is not None else None
 

@@ -1,7 +1,8 @@
 """Native-tool registry — the in-code catalog of platform (native) tools.
 
 Native tools are Python tools that ship in the image (as opposed to MCP tools,
-which arrive as a live manifest from the gateway). This registry is their single
+which come from the remote MCP servers a user adds, reached through the
+``mcp_gateway`` egress proxy). This registry is their single
 source of truth: each tool registers its **metadata** (description, the AG-UI
 events it emits, whether it is HITL-gated by default) plus a **builder** that
 produces the per-run, context-bound LangChain tool. It exists so that
@@ -15,8 +16,8 @@ produces the per-run, context-bound LangChain tool. It exists so that
 * ``DeepAgent._builtin_tools`` can attach the always-on builtins from one place
   (:func:`build_auto_attach_tools`).
 
-See ``docs/draft/platform-restructure-change-plan.md`` §5. Native tools are
-platform-owned: adding one is a code change here, never a user upload.
+Native tools are platform-owned: adding one is a code change here, never a
+user upload (``docs/development/tool-harness.md``).
 """
 from __future__ import annotations
 

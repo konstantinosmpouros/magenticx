@@ -1,10 +1,12 @@
 """The agents service's part of a user's data export (plan 27).
 
-The bridge builds the export archive, but a user's custom agents and skills live
-here, in ``agent_runtime``. This module streams them to the bridge as a framed
-NDJSON sequence the bridge copies straight into the zip — so the agents service
-decides the layout under ``agents/``, ``skills/`` and ``workflows/``, and neither side ever holds
-more than one small piece of it.
+The bridge builds the export archive, but a user's custom agents, skills and
+workflow definitions (each workflow with its draft, and every saved version)
+live here, in ``agent_runtime``. This module streams them to the bridge as a
+framed NDJSON sequence the bridge copies straight into the zip — so the agents
+service decides the layout under ``agents/``, ``skills/`` and
+``workflows/definitions/``, and neither side ever holds more than one small
+piece of it.
 
 Frames, one JSON object per line:
 
@@ -101,7 +103,7 @@ def _skill_record(entry: dict[str, Any]) -> dict[str, Any]:
 
 
 async def stream_user_export(user_id: str) -> AsyncIterator[bytes]:
-    """Every framed piece of this user's agents and skills, in archive order."""
+    """Every framed piece of this user's agents, skills and workflow definitions, in archive order."""
     pool = get_memory_pool()
     definitions = AgentDefinitionStore(pool)
     skills = SkillStore(pool)

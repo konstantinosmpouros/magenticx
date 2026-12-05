@@ -104,6 +104,9 @@ def test_a_custom_chat_model_uses_the_header_base_url_and_the_egress_proxy(agent
     assert str(model.openai_api_base) == BASE
     assert model.openai_api_key.get_secret_value() == "sk-custom"
     assert model.profile["max_input_tokens"] == 32768
+    # LangChain turns streamed usage off for any custom base URL; usage
+    # analytics and the context ring need it on (`stream_options.include_usage`).
+    assert model.stream_usage is True
     gateway = agents_service.settings_module.settings.mcp.mcp_gateway_url
     for client in (model.http_async_client, model.http_client):
         assert client is not None and client._trust_env is False and client.follow_redirects is False
@@ -150,6 +153,7 @@ def test_an_admin_endpoint_still_connects_directly(monkeypatch):
     model = factory.build_chat_model("endpoint:vllm:llama", credentials.ProviderCredentials({"endpoint:vllm": ""}))
     assert str(model.openai_api_base) == "http://vllm:8000/v1"
     assert model.http_async_client is None and model.http_client is None
+    assert model.stream_usage is True
     assert not any(getattr(adapter, "egress", False) for adapter in providers.all_adapters())
 
 
@@ -195,7 +199,7 @@ async def test_validate_goes_through_the_egress_client_and_reports_facts(
     agents_service, client, internal_headers, monkeypatch,
 ):
     endpoint_module = importlib.import_module("harness.models.providers.endpoint")
-    router = importlib.import_module("router.providers")
+    providers_util = importlib.import_module("utils.providers")
     calls: list[httpx.Request] = []
     made: list[dict] = []
 
@@ -213,7 +217,7 @@ async def test_validate_goes_through_the_egress_client_and_reports_facts(
         raise AssertionError("a custom server's list must never reach the platform catalogue")
 
     monkeypatch.setattr(endpoint_module, "mcp_http_client", egress_client)
-    monkeypatch.setattr(router, "record_provider_facts", never)
+    monkeypatch.setattr(providers_util, "record_provider_facts", never)
     headers = _headers(internal_headers, {CUSTOM: "sk-custom"}, {CUSTOM: _endpoint()})
     response = await client.post(f"/providers/{CUSTOM}/validate", headers=headers)
     assert response.status_code == 200, response.text

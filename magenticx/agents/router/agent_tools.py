@@ -1,9 +1,10 @@
 """Per-agent tool endpoints (Agents tab).
 
 Thin handlers over ``utils.agent_tools``: list the tools an agent can use with
-their baseline state, its main model's efforts and its model slots. Internal-caller only (the bridge proxies these). The MCP
-servers a user can switch on are the bridge's (each user's own registry); this
-service lists only what the agent declares.
+their baseline state, its main model's efforts and its model slots.
+Internal-caller only (the bridge proxies these). The MCP servers a user can
+switch on are the bridge's (each user's own registry); this service lists only
+what the agent declares.
 """
 from typing import List
 
@@ -71,4 +72,3 @@ async def get_agent_model_slots(user_id: str, agent_slug: str) -> List[ModelSlot
     if slots is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Unknown agent.")
     return [ModelSlotOut(**slot.to_wire()) for slot in slots]
-

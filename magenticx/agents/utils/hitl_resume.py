@@ -118,13 +118,11 @@ def approval_resume(item: Any, interrupt_value: Any, agent_logger: Any) -> dict[
     decision_count = max(1, len(action_requests))
 
     def _to_lc_decision(decision: str, reason: str | None) -> dict[str, Any]:
-        # LangChain's RejectDecision requires `message`. Falling back to a
-        # generic string when the user didn't type a reason avoids a KeyError
-        # in HumanInTheLoopMiddleware.after_model when it does
-        # `decision["message"]` to build the ToolMessage. Reject is non-
-        # terminal in LangChain — the rejection becomes a ToolMessage and the
-        # agent loop continues, which is exactly the "rehydrate after reject"
-        # behavior the bridge expects.
+        # A reject always carries a `message` (the user's reason, else a generic
+        # one); LangChain puts it in the ToolMessage the model reads in place
+        # of the tool's result. Reject is non-terminal in LangChain — the
+        # rejection becomes a ToolMessage and the agent loop continues, which
+        # is exactly the "rehydrate after reject" behavior the bridge expects.
         if decision == "approve":
             return {"type": "approve"}
         return {"type": "reject", "message": reason or "User rejected this action."}

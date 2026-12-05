@@ -1,23 +1,16 @@
 """Conversation titles: candidates written by the conversation agent's own main model (plan 47 §3.6).
 
 The first title of a new conversation, and ``/rename`` with no text (a title
-for the branch on screen, from an excerpt the bridge builds). No separate
-utility model: the bridge sends the effective main model and only its
-provider's key.
+for the branch on screen, from an excerpt the bridge builds). The bridge
+sends the effective main model and only its provider's key.
 """
-import asyncio
-
 from fastapi import HTTPException, status
 from langchain_core.prompts import ChatPromptTemplate
 
 from core.settings import settings
-from core.error_handling import provider_error_handler
 from core.logging import get_logger
 from harness.models.credentials import ProviderCredentials
-from harness.models.errors import ProviderKeyMissing, UnknownProvider, auth_failure_provider, key_invalid_error
-from harness.models.side_calls import SideCallModel, build_side_call_model
-from harness.models.spec import InvalidModelSpec
-from harness.observability import trace_run_config
+from harness.models.side_calls import SideCallKind, SideCallModel, invoke_side_call, side_call_model_or_none
 from utils import make_merge_with_template
 from schema import TitleRequest, ConversationTitle
 
@@ -37,27 +30,21 @@ TITLE_PROMPT_TEMPLATE = ChatPromptTemplate.from_messages([
 
 _title_prompt_merge = make_merge_with_template(TITLE_PROMPT_TEMPLATE)
 
+#: How this side call names itself in its trace, logs and public errors.
+_KIND = SideCallKind(
+    trace="title", operation="generate_title", event="title_generation",
+    noun="Title", what="conversation title", outputs="titles",
+)
+
 
 def _side_call_model(model: str, credentials: ProviderCredentials) -> SideCallModel | None:
-    """This request's model for the title call — the conversation's own main model — or ``None`` to skip.
-
-    Built per request (plan 47 §3.7): a module-level chain would serve every
-    user on one key. ``None`` when the call carries no key for the model's
-    provider (the bridge sends only that one, and only when it is active);
-    a spec that is malformed or names no known provider is the caller's
-    mistake → 422.
-    """
-    try:
-        return build_side_call_model(
-            model,
-            credentials,
-            temperature=settings.generation.title_temperature,
-            max_tokens=settings.generation.title_max_tokens,
-        )
-    except ProviderKeyMissing:
-        return None
-    except (InvalidModelSpec, UnknownProvider) as exc:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Unknown model.") from exc
+    """This request's model for the title call (the conversation's own main model), or ``None`` to skip."""
+    return side_call_model_or_none(
+        model,
+        credentials,
+        temperature=settings.generation.title_temperature,
+        max_tokens=settings.generation.title_max_tokens,
+    )
 
 
 def _normalize_title_candidates(raw_titles: list[str]) -> list[str]:
@@ -80,6 +67,7 @@ def _normalize_title_candidates(raw_titles: list[str]) -> list[str]:
 
     return cleaned
 
+
 async def generate_title(req: TitleRequest, credentials: ProviderCredentials) -> ConversationTitle | None:
     """Generate multiple short, descriptive title options for a new conversation.
 
@@ -95,44 +83,7 @@ async def generate_title(req: TitleRequest, credentials: ProviderCredentials) ->
         return None
     logger.info("title_generation_started", "Title generation started", prompt_messages=len(req.user_input),
                 model=side.spec, effort=side.effort)
-    structured = side.model.with_structured_output(ConversationTitle)
-    try:
-        messages = _title_prompt_merge(req.user_input)
-        async with asyncio.timeout(settings.generation.side_call_timeout_seconds):
-            # The effort travels with the call (the sequence hands these to its
-            # model step), the way a run's EffortMiddleware sends it. Traced to
-            # Langfuse when it is on (no session: it precedes the conversation).
-            result = await structured.ainvoke(
-                messages,
-                config=trace_run_config({}, kind="title", name="title"),
-                **side.call_settings,
-            )
-    except Exception as exc:
-        provider = auth_failure_provider(exc)
-        if provider is not None:
-            raise key_invalid_error(provider) from exc
-        provider_error_handler.raise_provider_error(
-            logger,
-            exc,
-            event="title_generation_failed",
-            message="Failed to generate conversation title",
-            public_detail="Title generation is temporarily unavailable. Please try again.",
-            provider="model",
-            operation="generate_title",
-            model=side.spec,
-        )
-
-    if result is None:
-        # No parsable answer (a refusal, or the output cap reached mid-answer).
-        provider_error_handler.raise_invalid_response(
-            logger,
-            event="title_generation_invalid_payload",
-            message="The model returned no structured titles",
-            public_detail="Title generation returned an invalid response. Please try again.",
-            provider="model",
-            operation="generate_title",
-            model=side.spec,
-        )
+    result = await invoke_side_call(side, ConversationTitle, _title_prompt_merge, req.user_input, _KIND, logger)
     titles = _normalize_title_candidates(result.titles)
     if len(titles) < settings.generation.title_min_candidates:
         logger.warning(

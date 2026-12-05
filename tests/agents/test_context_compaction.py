@@ -18,6 +18,9 @@ Pinned:
   a summary, and the summary call reads everything it folds, not 4000 tokens;
 * nothing old enough → nothing written; a moved head → a conflict; a failed
   summary → nothing written;
+* a summary call the provider refused the key for answers ``401
+  provider_key_invalid`` with that provider (so the bridge marks it broken);
+  any other failure stays a 502;
 * undo restores the state from before, only while the compaction is the head;
 * an automatic compaction is stamped on the reply it ran in front of, and the
   normalizer turns it into ``CONTEXT_COMPACTION`` started/done plus a
@@ -27,7 +30,10 @@ from __future__ import annotations
 
 import json
 
+import anthropic
+import httpx
 import pytest
+from fastapi import HTTPException
 from deepagents import create_deep_agent
 from deepagents._models import get_model_provider
 from deepagents.backends import FilesystemBackend
@@ -43,6 +49,8 @@ from harness.models.catalog import model_facts
 from harness.checkpointer import CompactionConflict, CompactionFailed, compact_thread, undo_compaction
 from harness.checkpointer.fork import seed_thread_from_checkpoint
 from harness.middlewares.usage_metrics import context_window
+import utils.compaction as compaction_utils
+from schema import CompactRequest
 from harness.middlewares import (
     COMPACTION_KEY,
     EVENT_KEY,
@@ -349,3 +357,43 @@ def test_a_model_newer_than_langchain_gets_its_catalogue_window():
     # catalogue's window, compaction and the context ring would have none.
     model = build_chat_model("openai:gpt-6-luna", ProviderCredentials({"openai": "k"}))
     assert context_window(model) == model_facts("openai:gpt-6-luna").context_window == 922_000
+
+
+def _failing_compaction(monkeypatch, cause: BaseException) -> None:
+    """Route ``compact_agent_thread`` to a built agent whose summary call failed with ``cause``."""
+
+    class _Agent:
+        summarizer = object()
+        compiled = object()
+        context = {"conversation_id": "c-1", "user_id": "u-1"}
+
+    async def build(*_args, **_kwargs):
+        return _Agent()
+
+    async def compact(**_kwargs):
+        raise CompactionFailed() from cause
+
+    monkeypatch.setattr(compaction_utils, "_build_bound_agent", build)
+    monkeypatch.setattr(compaction_utils, "compact_thread", compact)
+
+
+def _request() -> CompactRequest:
+    return CompactRequest(thread_id="t-1", expected_checkpoint_id="cp-1", config={})
+
+
+async def test_a_rejected_key_during_compaction_is_provider_key_invalid(monkeypatch):
+    response = httpx.Response(401, request=httpx.Request("POST", "https://api.anthropic.com/v1/messages"))
+    _failing_compaction(monkeypatch, anthropic.AuthenticationError("invalid x-api-key", response=response, body=None))
+
+    with pytest.raises(HTTPException) as caught:
+        await compaction_utils.compact_agent_thread("omni", _request())
+    assert caught.value.status_code == 401
+    assert caught.value.detail == {"code": "provider_key_invalid", "provider": "anthropic"}
+
+
+async def test_any_other_summary_failure_stays_a_502(monkeypatch):
+    _failing_compaction(monkeypatch, RuntimeError("provider down"))
+
+    with pytest.raises(HTTPException) as caught:
+        await compaction_utils.compact_agent_thread("omni", _request())
+    assert caught.value.status_code == 502

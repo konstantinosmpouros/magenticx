@@ -7,7 +7,7 @@ call (``GET /models`` and the like, :data:`settings.model_catalog.validate_timeo
 reads the facts that list carries about each model, and says how one effort
 level is spelled in that provider's call settings. A provider that offers
 embedding models also builds its LangChain embeddings client on the caller's
-key (:meth:`ProviderAdapter.build_embeddings`; plan 47 phase 4). Adding a
+key (:meth:`ProviderAdapter.build_embeddings`). Adding a
 provider is one more module and one more entry in ``providers/__init__.py``.
 
 **A refusal is not an outage.** The list call's answer is sorted three ways:
@@ -58,6 +58,8 @@ _MIN_SECRET_CHARS = 8
 
 #: A provider's model list is small; a response over this is refused.
 MAX_LIST_BYTES = 8 * 1024 * 1024
+#: How much of a refusal's body is read for the provider's message.
+MAX_ERROR_BYTES = 64 * 1024
 #: Pages of a paginated model list followed at most (Anthropic, Google).
 MAX_LIST_PAGES = 20
 
@@ -83,22 +85,25 @@ class ListUnreachable(Exception):
     """The provider could not be asked (network, timeout, 429, 5xx, a body we cannot read)."""
 
 
-class ListUnauthorized(Exception):
-    """The provider refused the key (401/403). ``message`` is its own words, scrubbed."""
+class _ListAnswered(Exception):
+    """The provider answered the list call with a refusal; ``message`` is its own words, scrubbed."""
+
+    summary = "provider refused the request"
 
     def __init__(self, message: str | None = None, status_code: int | None = None) -> None:
-        super().__init__("provider refused the key")
+        super().__init__(self.summary)
         self.message = message
         self.status_code = status_code
 
 
-class ListRefused(Exception):
+class ListUnauthorized(_ListAnswered):
+    """The provider refused the key (401/403)."""
+
+    summary = "provider refused the key"
+
+
+class ListRefused(_ListAnswered):
     """The provider refused the request for a reason it states (400/402/404/409/422)."""
-
-    def __init__(self, message: str | None = None, status_code: int | None = None) -> None:
-        super().__init__("provider refused the request")
-        self.message = message
-        self.status_code = status_code
 
 
 #: The headers and query parameters that carry a key in some provider's list call.
@@ -179,9 +184,9 @@ async def get_json(
                     raw = bytearray()
                     async for chunk in response.aiter_bytes():
                         raw.extend(chunk)
-                        if len(raw) > 64 * 1024:
+                        if len(raw) > MAX_ERROR_BYTES:
                             break
-                    message = provider_message(bytes(raw[:64 * 1024]), secrets)
+                    message = provider_message(bytes(raw[:MAX_ERROR_BYTES]), secrets)
                     if status_code in (401, 403):
                         raise ListUnauthorized(message, status_code)
                     raise ListRefused(message, status_code)
@@ -198,6 +203,19 @@ async def get_json(
         return json.loads(bytes(body))
     except ValueError:
         raise ListUnreachable("model list is not JSON") from None
+
+
+def secret_value(api_key: SecretStr | None) -> str:
+    """The key as the list call sends it (``""`` for none: the provider then answers 401)."""
+    return api_key.get_secret_value() if api_key else ""
+
+
+def list_items(payload: Any, field_name: str) -> list[Any]:
+    """The entries of a model list's ``field_name`` array; :class:`ListUnreachable` for any other shape."""
+    items = payload.get(field_name) if isinstance(payload, Mapping) else None
+    if not isinstance(items, list):
+        raise ListUnreachable("unexpected model list shape")
+    return items
 
 
 class ProviderAdapter(ABC):
@@ -289,5 +307,7 @@ __all__ = [
     "ListUnreachable",
     "ProviderAdapter",
     "get_json",
+    "list_items",
     "provider_message",
+    "secret_value",
 ]

@@ -66,20 +66,17 @@ def check_mcp_url(url: str | httpx.URL) -> httpx.URL:
     return parsed
 
 
-async def _refuse_disallowed(request: httpx.Request) -> None:
-    """httpx request hook: the URL rules, on every request the client sends."""
-    try:
-        check_mcp_url(request.url)
-    except McpEgressRefused as exc:
-        raise McpEgressRefused(str(exc), request=request) from None
-
-
 def _refuse_disallowed_sync(request: httpx.Request) -> None:
-    """The sync client's request hook: the same URL rules as :func:`_refuse_disallowed`."""
+    """The sync client's request hook: the URL rules, on every request the client sends."""
     try:
         check_mcp_url(request.url)
     except McpEgressRefused as exc:
         raise McpEgressRefused(str(exc), request=request) from None
+
+
+async def _refuse_disallowed(request: httpx.Request) -> None:
+    """The async client's request hook: the same URL rules as :func:`_refuse_disallowed_sync`."""
+    _refuse_disallowed_sync(request)
 
 
 def _proxy_url() -> str:
@@ -91,6 +88,7 @@ def _proxy_url() -> str:
 
 
 def _default_timeout() -> httpx.Timeout:
+    """The MCP connect and read timeouts, for a client the caller gave none."""
     return httpx.Timeout(settings.mcp.read_timeout_seconds, connect=settings.mcp.connect_timeout_seconds)
 
 

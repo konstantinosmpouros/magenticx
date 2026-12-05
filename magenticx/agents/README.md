@@ -34,6 +34,7 @@ flowchart LR
     BFF --> AGENTS[agents service]
     AGENTS -.->|memory search, MCP credentials, steering| BFF
     AGENTS --> LLM[model providers on the user's key: OpenAI, Anthropic, Google, xAI, admin endpoints]
+    GW --> CS[the user's own OpenAI-compatible servers]
     AGENTS --> PG[(agent_runtime: Postgres pgvector pg16)]
     AGENTS --> REDIS[(Redis: task streams)]
     AGENTS -.->|optional, per run| GW[mcp_gateway egress proxy]
@@ -227,8 +228,9 @@ One router file per resource under `router/`; the full per-endpoint table is in 
 | Router | Main paths | Purpose |
 | --- | --- | --- |
 | `inference.py` | `/agents/{slug}/stream`, `/resume`, `/compact`, `/compact/undo` | Runs, HITL resume, manual compaction |
-| `catalog.py` | `/agents`, `/models`, `/builtin-tools` | Agent manifests, model list, built-in tool roster |
-| `agent_tools.py`, `commands.py` | `/agents/{user_id}/{slug}/tools`, `/model`, `/commands/{user_id}/{slug}` | Per-user tool / model / slash-command views |
+| `catalog.py` | `/agents`, `/catalog/models`, `/catalog/models/refresh`, `/builtin-tools` | Agent manifests, the model catalogue (and its on-demand refresh), built-in tool roster |
+| `agent_tools.py`, `commands.py` | `/agents/{user_id}/{slug}/tools`, `/model`, `/model-slots`, `/commands/{user_id}/{slug}` | Per-user tool / model / model-slot / slash-command views |
+| `providers.py` | `/providers/{provider_id}/validate` | Test a user's key with the provider's own model list (`utils/providers.py::check_provider_key`) |
 | `user_agents.py` | `/users/{user_id}/custom-agents/...` | Agent builder CRUD, validate, import/export, render, versions |
 | `skills.py` | `/skills/catalogue/...`, `/skills/platform`, `/users/{user_id}/skills/...`, `/agents/{slug}/users/{user_id}/skills/...` | Remote catalogue search, user pool, per-agent assignment |
 | `memories.py` | `/agents/{slug}/users/{user_id}/memories/...` | List / read / delete memory entries |
@@ -238,7 +240,7 @@ One router file per resource under `router/`; the full per-endpoint table is in 
 | `tasks.py` | `/tasks/...` | The bridge's background-task API (get, list, cancel, resume, notified) |
 | `workflows.py` | `/workflows/...` | Workflow catalogue, validate, CRUD, versions, run stream |
 | `voice.py` | `/dictate/transcribe`, `/speech/read-aloud`, `/realtime/session` | STT, TTS, OpenAI Realtime WebRTC session |
-| `generation.py`, `embeddings.py` | `/titles/generate`, `/suggestions/generate`, `/embed` | Titles, starter suggestions, embeddings for the bridge (`{texts, model}` on the caller's key → `{embeddings, model, dimensions}`) |
+| `generation.py`, `embeddings.py` | `/titles/generate`, `/suggestions/generate`, `/embed` | Titles and starter suggestions on the conversation's main model (`harness/models/side_calls.py`), embeddings for the bridge (`utils/embeddings.py::embed_texts`: `{texts, model}` on the caller's key → `{embeddings, model, dimensions}`) |
 | `account.py`, `export.py` | `/users/{user_id}`, `/users/{user_id}/purge/threads`, `/users/{user_id}/export` | Account deletion and data export |
 
 `/health` (in `main.py`) is unauthenticated and exists only for the container healthcheck.
@@ -440,7 +442,7 @@ There is no model key here: each user saves their own provider keys in Settings 
 
 Locally every key comes from `magenticx/.env`. On Dennis the three keys above are KMS-wrapped (`LANGGRAPH_AES_KEY_WRAPPED`, `ASYNC_TASKS_LAUNCH_SECRET_WRAPPED`, `LOG_REDACTION_SECRET_WRAPPED`) and unwrapped at boot with OCI KMS (`core/security/kms.py`, plan 48). There is no `secrets/` folder and no Vault. See [secrets](../../docs/architecture/secrets.md).
 
-### 11.3 Utility model settings
+### 11.3 Default and speech model settings
 
 | Variable | Default |
 | --- | --- |
@@ -493,7 +495,8 @@ magenticx/agents/
 │   ├── checkpointer/       Durable saver bootstrap, fork, compaction
 │   ├── agui/               AG-UI emitter, events, normalizer
 │   ├── observability/      Langfuse traces
-│   ├── models/             build_chat_model / build_embeddings, X-Provider-Credentials, model catalogue, providers/ (plan 47)
+│   ├── models/             Every model on the user's key (plan 47): factory, credentials, catalog, facts, spec, slots,
+│   │                       side_calls, effort, errors, providers/ (openai, anthropic, google, xai, endpoint + base)
 │   └── canvas/ conversions/ personalization/
 ├── core/
 │   ├── settings.py         Every env var this service reads
@@ -501,6 +504,7 @@ magenticx/agents/
 │   ├── security/           Internal trust gate, outbound mTLS, KMS unwrap, MCP egress
 │   └── error_handling.py   Provider and stream error handling
 ├── utils/                  Registry discovery, MCP sessions/hygiene/access, endpoint helpers
+│                           (embeddings.py: /embed, providers.py: key validation, title.py, suggestions.py)
 ├── langgraph_agents/       Discovery namespace for LangGraph agents (none today)
 ├── deep_agents/            omni_agent
 ├── requirements.txt

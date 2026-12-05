@@ -128,14 +128,14 @@ class DeepAgent(BaseAgent, ABC):
     """
     Blueprint for deep/autonomous agents.
 
-    Extends ``BaseAgent`` with a structured build lifecycle and convention-based
-    asset discovery.  Subclasses only need to implement ``register_agent()``;
+    Extends ``BaseAgent`` with a structured build lifecycle and a fixed set of
+    virtual mounts.  Subclasses only need to implement ``register_agent()``;
     every other hook has a sensible default so the constructor never needs to be
     touched.
 
     Build lifecycle (invoked automatically by ``astream()`` on first run):
 
-        load_skills()        → self.skills_paths   (auto-discovered: ["./skills/"])
+        load_skills()        → self.skills_paths   (virtual routes: /platform_skills/, /skills/, /default_skills/)
         load_agent_md()      → self.agent_md_paths  (per-(user,agent): ["/memories/AGENTS.md"])
         register_subagents() → self.sub_agents       (nested agents, if any)
         register_agent()  ★  → self.agent            (the final runnable)
@@ -145,27 +145,23 @@ class DeepAgent(BaseAgent, ABC):
     conversation)'s tree:
 
         /memories/AGENTS.md      — per-(user, agent) memory index (→ self.agent_md_paths)
+        /platform_skills/        — the platform's document skills (plan 44)
         /skills/                 — skills the user enabled       (→ self.skills_paths)
         /default_skills/         — skills the agent ships with   (when declared)
 
-    Skills follow the ``skills/<name>/SKILL.md`` convention expected by
-    ``create_deep_agent(skills=[...])``.  Each skill is a subdirectory
-    containing at least a ``SKILL.md`` file (frontmatter + instructions).
+    Each skill source holds ``<name>/SKILL.md`` folders (frontmatter +
+    instructions), the convention ``create_deep_agent(skills=[...])`` expects.
 
-    Pass the discovered paths to ``create_deep_agent`` inside ``register_agent()``:
-
-        create_deep_agent(
-            memory=self.agent_md_paths,   # MemoryMiddleware — always-on context
-            skills=self.skills_paths,     # SkillsMiddleware — progressive disclosure
-            backend=...,                  # your choice: FilesystemBackend, StoreBackend, …
-            ...
-        )
+    ``register_agent()`` calls ``self.build_deep_agent(...)``, which hands
+    these routes, the workspace backend, its write-deny rules and the
+    checkpointer to ``create_deep_agent`` — never ``create_deep_agent``
+    directly.
 
     Checkpointing:
-        ``self.checkpointer`` is a fresh ephemeral ``InMemorySaver`` created at
-        build time.  Pass it to ``create_deep_agent`` inside ``register_agent()``
-        when HITL is needed.  It lives only as long as the agent object (one
-        per request) and is garbage-collected automatically at request end.
+        ``self.checkpointer`` is bound in ``ensure_built()``: the process-wide
+        durable saver when the run has a ``thread_id`` (so a HITL resume or a
+        later turn picks up the thread), else an ephemeral ``MemorySaver`` that
+        lives only as long as this agent object (one per request).
     """
 
     # Default streaming mode: token chunks and settled node outputs. Every
@@ -182,6 +178,15 @@ class DeepAgent(BaseAgent, ABC):
     # Concrete subclasses set this to their system prompt (passed to
     # create_deep_agent(system_prompt=...)). Skills come from the user's pool.
     instructions: str = ""
+
+    # The agent's own approval gates (tool name → ask before each call), the
+    # code twin of a YAML spec's ``hitl:`` — used when ``register_agent()``
+    # passes no ``interrupt_on=``. Empty by default, like ``spec.hitl``: an
+    # agent that declares none still gets the platform's baseline and locked
+    # gates (``harness.tools.gates``). Declared on the class, as Omni does, so
+    # the Agents tab can read the gates without building the agent. Read-only
+    # everywhere, so the shared empty default is never mutated.
+    hitl_gates: Mapping[str, bool] = {}
 
     # Middleware exposed on the instance so a subclass composes its stack via self
     # (no imports). build_summarization_middleware is the configured factory.
@@ -303,7 +308,9 @@ class DeepAgent(BaseAgent, ABC):
         target the mount routes and must stay in sync. The agent only decides
         *policy* here: the resolved ``self.use_memory`` toggle (drops the
         ``/memories/`` mount when off). Permissions are applied in
-        ``build_deep_agent`` via ``WORKSPACE_WRITE_DENY``.
+        ``build_deep_agent`` via ``workspace_write_deny(...)`` (the
+        ``WORKSPACE_WRITE_DENY`` ladder plus the rules for the optional
+        mounts this run has).
 
         deepagents 0.7 takes a backend instance only (factories were removed),
         so the builder's factory is called once here, per build — each request
@@ -388,8 +395,10 @@ class DeepAgent(BaseAgent, ABC):
         """The middleware stack a deep agent gets unless it overrides this.
 
         Override to add/drop/reconfigure middleware. ``ToolErrorMiddleware``,
-        ``ToolMetricsMiddleware``, ``RetryOnRateLimitMiddleware`` and
-        ``UsageMetricsMiddleware`` are force-guaranteed by ``build_deep_agent``
+        ``ToolMetricsMiddleware``, ``RetryOnRateLimitMiddleware``,
+        ``UsageMetricsMiddleware``, ``SourcesMiddleware`` and
+        ``ToolImagesMiddleware`` (plus ``EffortMiddleware`` when the user
+        picked an effort) are force-guaranteed by ``build_deep_agent``
         regardless, so it's safe to omit them here. The summarizer replaces
         deepagents' stock one with env-tuned thresholds and offloads to
         ``backend`` (the shared per-conversation disk).
@@ -622,8 +631,9 @@ class DeepAgent(BaseAgent, ABC):
         sub-agent — reports its model, latency and context occupancy.
 
         Its "compacts at" marker is set only when the stack really carries our
-        summarizer (a sub-agent runs deepagents' stock one, a custom stack may
-        run none), so the UI never shows a threshold that is not there.
+        summarizer (the main agent and every background task's node do; a
+        custom stack may run none), so the UI never shows a threshold that is
+        not there.
         """
         items = list(stack or [])
         if any(isinstance(m, UsageMetricsMiddleware) for m in items):
@@ -1279,9 +1289,9 @@ class DeepAgent(BaseAgent, ABC):
         All lifecycle state is populated before this is called:
             self.skills_paths    — paths for create_deep_agent(skills=[...])
             self.agent_md_paths  — paths for create_deep_agent(memory=[...])
-            self.checkpointer    — ephemeral InMemorySaver for HITL
+            self.checkpointer    — the thread's durable saver (MemorySaver without a thread)
             self.sub_agents      — nested agents (or None)
-            self.tools           — filtered live MCP tools
+            self.tools           — this run's selected tools (native and MCP)
 
         Call ``self.build_deep_agent(...)`` rather than ``create_deep_agent``
         directly — it injects the workspace backend, its permission ladder, the

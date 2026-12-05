@@ -32,6 +32,10 @@ FACT_KEYS: tuple[str, ...] = (
 
 _MAX_TOKENS = 100_000_000
 _INPUTS: tuple[str, ...] = get_args(ModelInput)
+#: Our input kinds and the LangChain ``ModelProfile`` flag that states each.
+_PROFILE_INPUT_FLAGS: tuple[tuple[str, str], ...] = (
+    ("text", "text_inputs"), ("image", "image_inputs"), ("pdf", "pdf_inputs"),
+)
 
 
 class Price(BaseModel):
@@ -66,8 +70,6 @@ class FactLayer(BaseModel):
     @classmethod
     def _known_levels(cls, value: Any) -> Any:
         """Keep the vocabulary's levels, weakest first; never invent one."""
-        if value is None:
-            return None
         if not isinstance(value, (list, tuple)):
             return None
         return [level for level in EFFORT_LEVELS if level in value]
@@ -102,8 +104,7 @@ def layer_from_langchain_profile(profile: Mapping[str, Any] | None) -> dict[str,
     """A LangChain ``ModelProfile`` (the installed package's table) as a layer."""
     if not profile:
         return {}
-    inputs = [kind for kind, key in (("text", "text_inputs"), ("image", "image_inputs"), ("pdf", "pdf_inputs"))
-              if profile.get(key)]
+    inputs = [kind for kind, flag in _PROFILE_INPUT_FLAGS if profile.get(flag)]
     return clean_layer({
         "name": profile.get("name"),
         "context_window": profile.get("max_input_tokens"),
@@ -256,9 +257,7 @@ def model_profile(facts: ModelFacts | None) -> dict[str, Any] | None:
     if facts.tool_calling is not None:
         profile["tool_calling"] = facts.tool_calling
     if facts.inputs:
-        profile["text_inputs"] = "text" in facts.inputs
-        profile["image_inputs"] = "image" in facts.inputs
-        profile["pdf_inputs"] = "pdf" in facts.inputs
+        profile.update({flag: kind in facts.inputs for kind, flag in _PROFILE_INPUT_FLAGS})
     return profile or None
 
 

@@ -214,4 +214,3 @@ async def agent_model_slots(user_id: str, agent_slug: str) -> list[ModelSlot] | 
     if definition is None:
         return None
     return definition.build(config=None).model_slots()
-

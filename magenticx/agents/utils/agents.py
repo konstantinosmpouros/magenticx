@@ -56,7 +56,8 @@ def _is_known_model(model_id: str) -> bool:
 
 
 def _discover_python_agents() -> Dict[str, AgentDefinition]:
-    """Legacy path: register Python-class agent templates."""
+    """Register the Python-class agents (Omni, and any future LangGraph agent) found in
+    the ``deep_agents`` and ``langgraph_agents`` packages."""
     registry: Dict[str, AgentDefinition] = {}
     sources = [
         (langgraph_agents, LangGraphAgent),
@@ -372,4 +373,3 @@ async def definition_candidates(
             continue
         files = {path: content for path, (content, _enc) in (version.get("files") or {}).items()}
         yield _user_definition(spec, owner_user_id, files)
-

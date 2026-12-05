@@ -68,8 +68,9 @@ class LangGraphAgent(BaseAgent, ABC):
     # Graph/Workflow lifecycle
     # ---------------------------------------------------------------------
     @abstractmethod
-    def register_agents(self) -> None:
-        """Instantiate LLM chains/helpers and store them on ``self.agents``.
+    def register_agents(self) -> Any:
+        """Instantiate the LLM chains/helpers and **return** them;
+        ``register_agents_and_nodes`` stores the returned value on ``self.agents``.
 
         Build every model with ``self.chat_model(spec)`` so it runs on this
         run's keys."""
@@ -77,8 +78,9 @@ class LangGraphAgent(BaseAgent, ABC):
 
 
     @abstractmethod
-    def register_nodes(self) -> None:
-        """Create node callables (usually closing over ``self.agents``/``self.agui``)."""
+    def register_nodes(self) -> Any:
+        """Create the node callables (usually closing over ``self.agents``/``self.agui``)
+        and **return** them; the base stores the returned value on ``self.nodes``."""
         return
 
 

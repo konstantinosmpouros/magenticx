@@ -13,9 +13,12 @@ provider keys (plan 47 §3.7) come from, and the rules for holding them.
 
 * **Provider keys of background work**: a task outlives the request that
   started it, so its runner asks the same endpoint for the owner's keys of
-  their active providers (:func:`fetch_background_provider_credentials`,
-  ``{"providers": {"<id>": "<key>"}}``). Chat runs get theirs in the
-  ``X-Provider-Credentials`` header instead (``harness.models.credentials``).
+  their active providers (:func:`fetch_background_provider_credentials`).
+  One answer serves both: ``{"mcp_access", "providers", "endpoints",
+  "options"}`` — the bundle, the keys (``{"<id>": "<key>"}``), the custom
+  servers among them and the per-provider options. Chat runs get the last
+  three in the ``X-Provider-Credentials`` / ``-Endpoints`` / ``-Options``
+  headers instead (``harness.models.credentials``).
 
 Either way the bundle and the keys live in memory for the run only: never in
 the run config, Redis, a task row, a log line or a trace. A bundle that is invalid is

@@ -28,8 +28,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from langchain_core.language_models import BaseChatModel
 from langchain_core.embeddings import Embeddings
+from langchain_core.language_models import BaseChatModel
 from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 from langchain_openai.data._profiles import _PROFILES as OPENAI_PROFILES
 from openai import OpenAI
@@ -37,7 +37,7 @@ from pydantic import SecretStr
 
 from core.settings import EffortLevel, settings
 from harness.models.facts import ModelFacts
-from harness.models.providers.base import KeyCheck, ListUnreachable, ProviderAdapter, get_json
+from harness.models.providers.base import KeyCheck, ProviderAdapter, get_json, list_items, secret_value
 
 API_BASE = "https://api.openai.com/v1"
 
@@ -52,10 +52,16 @@ def reasoning_summary_kwargs(facts: ModelFacts | None) -> dict[str, Any]:
 
 def model_ids(payload: Any) -> list[str]:
     """The ids of an OpenAI-shaped ``{"data": [{"id": …}, …]}`` list (also xAI and vLLM)."""
-    data = payload.get("data") if isinstance(payload, Mapping) else None
-    if not isinstance(data, list):
-        raise ListUnreachable("unexpected model list shape")
-    return sorted({str(item["id"]) for item in data if isinstance(item, Mapping) and isinstance(item.get("id"), str)})
+    return sorted({
+        str(item["id"]) for item in list_items(payload, "data")
+        if isinstance(item, Mapping) and isinstance(item.get("id"), str)
+    })
+
+
+async def check_bearer_key(api_base: str, api_key: SecretStr | None) -> KeyCheck:
+    """An OpenAI-shaped key check (OpenAI, xAI): ``GET {api_base}/models`` with a bearer key; the ids it lists."""
+    payload = await get_json(f"{api_base}/models", headers={"Authorization": f"Bearer {secret_value(api_key)}"})
+    return KeyCheck(valid=True, reason="ok", models=model_ids(payload))
 
 
 def sdk_client(api_key: SecretStr) -> OpenAI:
@@ -96,11 +102,7 @@ class OpenAIProvider(ProviderAdapter):
         )
 
     async def check_key(self, api_key: SecretStr | None, options: Mapping[str, str] | None = None) -> KeyCheck:
-        payload = await get_json(
-            f"{API_BASE}/models",
-            headers={"Authorization": f"Bearer {api_key.get_secret_value() if api_key else ''}"},
-        )
-        return KeyCheck(valid=True, reason="ok", models=model_ids(payload))
+        return await check_bearer_key(API_BASE, api_key)
 
     def effort_settings(self, model: Any, current: Mapping[str, Any], effort: EffortLevel) -> dict[str, Any]:
         """``reasoning.effort``, keeping whatever else ``reasoning`` carried (the summary)."""
@@ -109,4 +111,4 @@ class OpenAIProvider(ProviderAdapter):
         return {"reasoning": {**reasoning, "effort": effort}}
 
 
-__all__ = ["OpenAIProvider", "model_ids", "reasoning_summary_kwargs", "sdk_client"]
+__all__ = ["OpenAIProvider", "check_bearer_key", "model_ids", "reasoning_summary_kwargs", "sdk_client"]

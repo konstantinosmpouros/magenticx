@@ -1,8 +1,8 @@
 """``build_chat_model(spec, credentials)``: every chat model this service runs is built here (plan 47 §3.7).
 
 ``build_embeddings(spec, credentials)`` is its twin for the user's embedding
-model (plan 47 phase 4): only a spec the catalogue knows as ``kind = embedding``,
-on a provider that embeds, on the caller's key.
+model: only a spec the catalogue knows as ``kind = embedding``, on a provider
+that embeds, on the caller's key.
 
 A spec (``anthropic:claude-sonnet-5-5``, ``endpoint:vllm:llama``) becomes that
 provider's LangChain chat model on the caller's key, from the request's
@@ -11,8 +11,8 @@ shared or cached client. A spec whose provider has no key in the credentials
 raises :class:`ProviderKeyMissing` (fail closed, no other provider is tried).
 
 **The spec stays next to the instance.** Context windows, the stock-summarizer
-exclusion, the blocking general-purpose switch, effort and usage used to be
-keyed on the string spec deepagents resolved; with an instance they read:
+exclusion, the blocking general-purpose switch, effort and usage need to know
+which model an instance is; they read:
 
 * the window from the instance's ``profile`` (set here from the catalogue);
 * the spec from ``metadata["model_spec"]`` (:func:`model_spec_of`), so
@@ -28,15 +28,37 @@ from typing import Any
 from deepagents._models import get_model_identifier, get_model_provider
 from langchain_core.embeddings import Embeddings
 from langchain_core.language_models import BaseChatModel
+from pydantic import SecretStr
 
 from harness.models.catalog import model_facts
 from harness.models.credentials import ProviderCredentials
 from harness.models.errors import EmbeddingsUnsupported, ProviderKeyMissing
-from harness.models.providers import provider_adapter
-from harness.models.spec import is_custom_provider_id, parse_spec
+from harness.models.providers import ProviderAdapter, provider_adapter
+from harness.models.spec import ModelSpec, is_custom_provider_id, parse_spec
 
 #: The metadata key a built model carries its spec under.
 MODEL_SPEC_KEY = "model_spec"
+
+
+def _adapter(parsed: ModelSpec, credentials: ProviderCredentials) -> ProviderAdapter:
+    """The adapter for ``parsed``'s provider; a custom server exists only in its call's credentials."""
+    if is_custom_provider_id(parsed.provider) and parsed.provider not in credentials:
+        raise ProviderKeyMissing(parsed.provider)
+    return provider_adapter(parsed.provider, credentials)
+
+
+def _api_key(parsed: ModelSpec, credentials: ProviderCredentials, adapter: ProviderAdapter) -> SecretStr | None:
+    """The call's key for ``parsed``'s provider; :class:`ProviderKeyMissing` (fail closed) when it has none.
+
+    Only active providers are sent, so a provider missing from the call is
+    never replaced by another one; an endpoint that needs no key may have none.
+    """
+    if parsed.provider not in credentials:
+        raise ProviderKeyMissing(parsed.provider)
+    api_key = credentials.get(parsed.provider)
+    if api_key is None and adapter.needs_key:
+        raise ProviderKeyMissing(parsed.provider)
+    return api_key
 
 
 def build_chat_model(spec: str, credentials: ProviderCredentials, **kwargs: Any) -> BaseChatModel:
@@ -48,15 +70,8 @@ def build_chat_model(spec: str, credentials: ProviderCredentials, **kwargs: Any)
     not configured, :class:`ProviderKeyMissing` when the call has no key for it.
     """
     parsed = parse_spec(spec)
-    if is_custom_provider_id(parsed.provider) and parsed.provider not in credentials:
-        raise ProviderKeyMissing(parsed.provider)  # a custom server exists only in its call's credentials
-    adapter = provider_adapter(parsed.provider, credentials)
-    if parsed.provider not in credentials:
-        # Not one of this call's providers (only active ones are sent): fail closed.
-        raise ProviderKeyMissing(parsed.provider)
-    api_key = credentials.get(parsed.provider)
-    if api_key is None and adapter.needs_key:
-        raise ProviderKeyMissing(parsed.provider)
+    adapter = _adapter(parsed, credentials)
+    api_key = _api_key(parsed, credentials, adapter)
     return adapter.build_with_options(
         parsed.model, api_key, model_facts(parsed.spec, credentials), credentials.options(parsed.provider),
         metadata={MODEL_SPEC_KEY: parsed.spec}, **kwargs,
@@ -72,18 +87,11 @@ def build_embeddings(spec: str, credentials: ProviderCredentials) -> Embeddings:
     cached: one client per request, like every model.
     """
     parsed = parse_spec(spec)
-    if is_custom_provider_id(parsed.provider) and parsed.provider not in credentials:
-        raise ProviderKeyMissing(parsed.provider)  # a custom server exists only in its call's credentials
-    adapter = provider_adapter(parsed.provider, credentials)
+    adapter = _adapter(parsed, credentials)
     facts = model_facts(parsed.spec, credentials)
     if facts is None or facts.kind != "embedding" or facts.hidden:
         raise EmbeddingsUnsupported(parsed.spec)
-    if parsed.provider not in credentials:
-        raise ProviderKeyMissing(parsed.provider)
-    api_key = credentials.get(parsed.provider)
-    if api_key is None and adapter.needs_key:
-        raise ProviderKeyMissing(parsed.provider)
-    return adapter.build_embeddings(parsed.model, api_key, facts)
+    return adapter.build_embeddings(parsed.model, _api_key(parsed, credentials, adapter), facts)
 
 
 def model_spec_of(model: Any) -> str | None:

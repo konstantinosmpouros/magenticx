@@ -18,7 +18,7 @@ LangChain profiles. ``offered`` = a known context window + tool calling + not
 hidden (``ModelFacts.offered``). Embedding models are collected too, as
 ``kind = embedding`` (models.dev's ``type``; Google's list says which models
 only embed), with their ``dimensions`` when a source states them: they feed the
-bridge's embedding-model choice only (plan 47 phase 4).
+bridge's embedding-model choice only.
 
 **Storage.** One row per spec in ``agent_runtime.model_catalog`` with the
 provider and models.dev layers as fetched, the merged facts, each fact's
@@ -64,6 +64,7 @@ from harness.models.providers import KeyCheck, all_adapters, provider_adapter
 from harness.models.spec import (
     BUILTIN_PROVIDERS,
     InvalidModelSpec,
+    ModelSpec,
     base_model,
     is_custom_provider_id,
     is_model_id,
@@ -277,19 +278,21 @@ class ModelCatalog:
                 self._fetched[spec] = row["fetched_at"]
         self._cache.clear()
 
-    def merge_dev(self, layers: Mapping[str, dict[str, Any]], fetched_at: datetime) -> None:
-        """Take a refresh's models.dev layers; specs it skipped keep their last good layer."""
+    def _merge(self, target: dict[str, dict[str, Any]], layers: Mapping[str, dict[str, Any]],
+               fetched_at: datetime) -> None:
+        """Store ``layers`` into one stored layer (``target``), stamped ``fetched_at``; forget the merged facts."""
         for spec, layer in layers.items():
-            self._dev[spec] = layer
+            target[spec] = layer
             self._fetched[spec] = fetched_at
         self._cache.clear()
 
+    def merge_dev(self, layers: Mapping[str, dict[str, Any]], fetched_at: datetime) -> None:
+        """Take a refresh's models.dev layers; specs it skipped keep their last good layer."""
+        self._merge(self._dev, layers, fetched_at)
+
     def merge_provider(self, layers: Mapping[str, dict[str, Any]], fetched_at: datetime) -> None:
         """Take what a provider's list said (the ids it listed, with whatever facts it gave)."""
-        for spec, layer in layers.items():
-            self._provider[spec] = layer
-            self._fetched[spec] = fetched_at
-        self._cache.clear()
+        self._merge(self._provider, layers, fetched_at)
 
     def invalidate(self) -> None:
         """Forget the merged facts, so the next read merges again (after an override changed)."""
@@ -308,6 +311,7 @@ class ModelCatalog:
         return self._dev.get(spec), self._provider.get(spec)
 
     def fetched_at(self, spec: str) -> datetime | None:
+        """When ``spec``'s stored layers were last collected."""
         return self._fetched.get(spec)
 
     def dev_match(self, model_id: str) -> tuple[str, dict[str, Any]] | None:
@@ -345,34 +349,32 @@ class ModelCatalog:
 
     @staticmethod
     def _langchain_layer(provider: str, model: str) -> dict[str, Any]:
+        """What the installed LangChain package knows about ``model`` (``{}`` for an unknown provider)."""
         try:
             return provider_adapter(provider).langchain_layer(model)
         except UnknownProvider:
             return {}
 
-    def _layers(self, spec: str) -> tuple[list[tuple[FactSource, Mapping[str, Any]]], bool]:
-        parsed = parse_spec(spec)
-        own_override, hidden = self._override_layer(spec)
-        layers: list[tuple[FactSource, Mapping[str, Any]]] = [
-            ("override", own_override),
-            ("provider", self._provider.get(spec) or {}),
-            ("models.dev", self._dev.get(spec) or {}),
-        ]
+    def _layers(self, parsed: ModelSpec) -> tuple[list[tuple[FactSource, Mapping[str, Any]]], bool]:
+        """``parsed``'s layers, strongest first (its own, then its dated snapshot's base), and ``hidden``."""
+        def own_layers(spec: str) -> tuple[list[tuple[FactSource, Mapping[str, Any]]], bool]:
+            override, hidden = self._override_layer(spec)
+            return [
+                ("override", override),
+                ("provider", self._provider.get(spec) or {}),
+                ("models.dev", self._dev.get(spec) or {}),
+            ], hidden
+
+        layers, hidden = own_layers(parsed.spec)
         base = base_model(parsed.model)
-        base_spec = f"{parsed.provider}:{base}" if base else None
-        if base_spec is not None:
-            base_override, _ = self._override_layer(base_spec)
-            layers += [
-                ("override", base_override),
-                ("provider", self._provider.get(base_spec) or {}),
-                ("models.dev", self._dev.get(base_spec) or {}),
-            ]
+        if base is not None:
+            layers += own_layers(f"{parsed.provider}:{base}")[0]
         layers.append(("langchain", self._langchain_layer(parsed.provider, parsed.model)))
         if base is not None:
             layers.append(("langchain", self._langchain_layer(parsed.provider, base)))
         return layers, hidden
 
-    def _custom_facts(self, parsed: Any, credentials: ProviderCredentials) -> ModelFacts:
+    def _custom_facts(self, parsed: ModelSpec, credentials: ProviderCredentials) -> ModelFacts:
         """A custom server model's facts: the call's own (as an override), then a models.dev match. Never cached."""
         custom = credentials.endpoint(parsed.provider)
         declared = custom.models.get(parsed.model) if custom is not None else None
@@ -394,19 +396,15 @@ class ModelCatalog:
         ones bound for this request) on every read, never cached or stored.
         """
         try:
-            parsed_custom = parse_spec(spec)
+            parsed = parse_spec(spec)
         except InvalidModelSpec:
             return None
-        if is_custom_provider_id(parsed_custom.provider):
-            return self._custom_facts(parsed_custom, credentials if credentials is not None else current_credentials())
+        if is_custom_provider_id(parsed.provider):
+            return self._custom_facts(parsed, credentials if credentials is not None else current_credentials())
         cached = self._cache.get(spec)
         if cached is not None:
             return cached
-        try:
-            parsed = parse_spec(spec)
-            layers, hidden = self._layers(spec)
-        except InvalidModelSpec:
-            return None
+        layers, hidden = self._layers(parsed)
         merged = merge_layers(spec, parsed.provider, parsed.model, layers, hidden=hidden,
                               fetched_at=self._fetched.get(spec))
         self._cache[spec] = merged

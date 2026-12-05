@@ -19,8 +19,6 @@ BUILTIN_PROVIDERS: tuple[str, ...] = ("openai", "anthropic", "google", "xai")
 ENDPOINT_PREFIX = "endpoint:"
 _ENDPOINT_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,39}$")
 
-#: The reserved prefix of a user's custom server id (``custom-<hex>``).
-CUSTOM_ENDPOINT_PREFIX = "custom-"
 #: ``endpoint:custom-<16 hex>`` — a custom server's whole provider id.
 _CUSTOM_PROVIDER_ID = re.compile(r"^endpoint:custom-[0-9a-f]{16}$")
 
@@ -98,7 +96,6 @@ def base_model(model: str) -> str | None:
 
 __all__ = [
     "BUILTIN_PROVIDERS",
-    "CUSTOM_ENDPOINT_PREFIX",
     "ENDPOINT_PREFIX",
     "InvalidModelSpec",
     "ModelSpec",

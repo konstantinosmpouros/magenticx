@@ -62,7 +62,13 @@ from core.logging import get_logger
 from harness.abstractions.user_agents import agent_model_options, is_offered_model
 from harness.agui.emitter import send
 from harness.models.credentials import current_credentials
-from harness.models.errors import EndpointEgressUnavailable, ProviderKeyMissing, UnknownProvider, auth_failure_provider
+from harness.models.errors import (
+    EndpointEgressUnavailable,
+    ProviderKeyInvalid,
+    ProviderKeyMissing,
+    UnknownProvider,
+    auth_failure_provider,
+)
 from harness.models.factory import build_chat_model
 from harness.workflows import nodes as node_catalog
 from harness.workflows.context import (
@@ -320,7 +326,7 @@ class LlmNode(WorkflowNode):
                                      code=ProviderKeyMissing.code) from exc
         except Exception as exc:
             if auth_failure_provider(exc) is not None:
-                outcome = "provider_key_invalid"
+                outcome = ProviderKeyInvalid.code
                 raise NodeExecutionError("The model provider rejected the key.", code=outcome) from exc
             # Providers raise their own error types (auth, rate limit, bad
             # request…); the run gets one safe reason, never the provider text,

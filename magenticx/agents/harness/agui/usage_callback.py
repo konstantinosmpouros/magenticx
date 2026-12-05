@@ -4,7 +4,7 @@ chat-model call into a ``TOKEN_USAGE`` event.
 Deep agents report usage through the AG-UI normalizer, which reads
 ``usage_metadata`` off the AIMessages their graph streams (and the model, time
 and context that ``UsageMetricsMiddleware`` stamps on them). LangGraph agents
-(HR, Retail, …) stream nothing of the kind: they run in ``custom`` mode, their
+stream nothing of the kind: they run in ``custom`` mode, their
 nodes write AG-UI events by hand, and their chains' AIMessages never reach the
 normalizer. So their spend was invisible — the Usage tab would have shown zeros
 next to Omni.

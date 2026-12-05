@@ -1,8 +1,12 @@
 """How the agents' chat models are built (plan 47 §3.11).
 
-``factory`` builds a spec's model on the request's key (``credentials``),
-``catalog`` says what each model can do, ``providers/`` holds one module per
-provider, ``effort`` sends the user's reasoning effort per call.
+``factory`` builds a spec's model on the request's key (``credentials``);
+``spec`` parses ``provider:model`` specs; ``catalog`` (with ``facts``) says
+what each model can do; ``providers/`` holds one module per provider;
+``slots`` resolves an agent's model slots and the user's overrides;
+``side_calls`` runs titles and suggestions on the conversation's main model;
+``effort`` sends the user's reasoning effort per call; ``errors`` maps a
+provider's refusals to the codes the bridge understands.
 """
 
 from harness.models.credentials import ProviderCredentials, current_credentials

@@ -1,14 +1,17 @@
-"""Standard scaffold seeded into every (user, agent) ``AGENTS.md`` on first contact.
+"""The standard scaffold every (user, agent) ``AGENTS.md`` is built from.
 
 ``AGENTS.md`` is this agent's **memory index** for one user. The deepagents
 MemoryMiddleware loads it into the system prompt at the start of every
 conversation, so it must stay compact: each saved memory contributes one short
 summary line plus a pointer to a detail file under ``entries/<name>.yml`` that
 the agent reads on demand (the skills progressive-disclosure pattern). The
-``remember`` tool maintains both the index line and the yml — the user never
-edits this directly. Memory is per-(user, agent), so it never bleeds across
-agents. Once seeded the template is never overwritten — only the agent's own
-``remember`` calls (and edits) modify it.
+``remember`` tool writes the entry, and its summary becomes the index line.
+Memory is per-(user, agent), so it never bleeds across agents.
+
+Nothing is seeded or stored: ``harness.memory.store.build_index`` derives
+``AGENTS.md`` on every read as this template plus one index line per
+``agent_memories`` row, so a ``write_file`` to it changes nothing and the
+index can never drift from its entries.
 """
 from __future__ import annotations
 

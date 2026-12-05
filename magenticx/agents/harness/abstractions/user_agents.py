@@ -36,7 +36,8 @@ untrusted user data, but the capability surface must stay platform-governed:
 * **Platform slugs are reserved** so a user agent can never be mistaken for a
   built-in (the runtime keeps the namespaces separate anyway, but a colliding
   slug would make the per-user tools endpoint ambiguous).
-* **Quotas** cap agents per user, files, bytes and text lengths.
+* **Quotas** cap an agent's files, bytes, path depth, sub-agent depth and text
+  lengths (there is no cap on how many agents a user has).
 
 Problems come back as :class:`~schema.AgentIssue` — each pinned to a path in the
 spec (``subagents.0.subagents.1.name``) or a file (``files[AGENT.md]``) — so the

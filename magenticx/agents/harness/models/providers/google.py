@@ -20,7 +20,14 @@ from pydantic import SecretStr
 
 from core.settings import EffortLevel, settings
 from harness.models.facts import ModelFacts, clean_layer
-from harness.models.providers.base import MAX_LIST_PAGES, KeyCheck, ListUnreachable, ProviderAdapter, get_json
+from harness.models.providers.base import (
+    MAX_LIST_PAGES,
+    KeyCheck,
+    ProviderAdapter,
+    get_json,
+    list_items,
+    secret_value,
+)
 
 API_BASE = "https://generativelanguage.googleapis.com/v1beta"
 
@@ -81,16 +88,13 @@ class GoogleProvider(ProviderAdapter):
         )
 
     async def check_key(self, api_key: SecretStr | None, options: Mapping[str, str] | None = None) -> KeyCheck:
-        headers = {"x-goog-api-key": api_key.get_secret_value() if api_key else ""}
+        headers = {"x-goog-api-key": secret_value(api_key)}
         models: list[str] = []
         facts: dict[str, dict[str, Any]] = {}
         params: dict[str, str] = {"pageSize": "1000"}
         for _ in range(MAX_LIST_PAGES):
             payload = await get_json(f"{API_BASE}/models", headers=headers, params=params)
-            data = payload.get("models") if isinstance(payload, Mapping) else None
-            if not isinstance(data, list):
-                raise ListUnreachable("unexpected model list shape")
-            for item in data:
+            for item in list_items(payload, "models"):
                 name = item.get("name") if isinstance(item, Mapping) else None
                 if isinstance(name, str) and name.startswith("models/"):
                     model_id = name[len("models/"):]

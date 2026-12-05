@@ -19,6 +19,7 @@ from harness.checkpointer import (
     has_checkpointer_initialized,
     undo_compaction,
 )
+from harness.models.errors import auth_failure_provider, key_invalid_error
 from schema import (
     CompactionUsageOut,
     CompactRequest,
@@ -71,8 +72,10 @@ async def _build_bound_agent(agent_slug: str, config: dict[str, Any], thread_id:
 
 async def compact_agent_thread(agent_slug: str, req: CompactRequest) -> CompactResponse:
     """Compact the branch now. ``unsupported`` for an agent without a summarizer
-    (LangGraph agents, or a deep agent whose stack carries none); 409 when the
-    branch's head is not the one expected; 502 when the summary call failed."""
+    (a deep agent whose stack carries none); 409 when the branch's head is not
+    the one expected; ``401 provider_key_invalid`` when the provider rejected
+    the user's key for the summary call (the bridge then marks that provider
+    broken); 502 when the summary call failed otherwise."""
     agent = await _build_bound_agent(agent_slug, req.config, req.thread_id)
     summarizer = getattr(agent, "summarizer", None)
     if summarizer is None:
@@ -89,6 +92,13 @@ async def compact_agent_thread(agent_slug: str, req: CompactRequest) -> CompactR
     except CompactionConflict as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=_CONFLICT_DETAIL) from exc
     except CompactionFailed as exc:
+        # The summary model's own error rides the chain: a rejected key is the
+        # same 401 the other routes answer, so the bridge can mark it broken.
+        provider = auth_failure_provider(exc)
+        if provider is not None:
+            logger.warning("compaction_provider_key_invalid", "The provider rejected the user's key for a compaction",
+                           provider=provider)
+            raise key_invalid_error(provider) from exc
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="The summary could not be written; nothing was compacted.",

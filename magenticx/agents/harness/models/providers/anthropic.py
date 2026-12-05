@@ -24,7 +24,14 @@ from pydantic import SecretStr
 
 from core.settings import EFFORT_LEVELS, EffortLevel
 from harness.models.facts import ModelFacts, clean_layer
-from harness.models.providers.base import MAX_LIST_PAGES, KeyCheck, ListUnreachable, ProviderAdapter, get_json
+from harness.models.providers.base import (
+    MAX_LIST_PAGES,
+    KeyCheck,
+    ProviderAdapter,
+    get_json,
+    list_items,
+    secret_value,
+)
 
 API_BASE = "https://api.anthropic.com/v1"
 API_VERSION = "2023-06-01"
@@ -33,11 +40,13 @@ WORKSPACE_HEADER = "anthropic-workspace-id"
 
 
 def _workspace_headers(options: Mapping[str, str] | None) -> dict[str, str]:
+    """The workspace header for the user's ``workspace_id`` option, when one is set."""
     workspace = (options or {}).get("workspace_id")
     return {WORKSPACE_HEADER: workspace} if workspace else {}
 
 
 def _supported(node: Any) -> bool:
+    """Whether a ``ModelInfo`` capability node says ``supported: true``."""
     return isinstance(node, Mapping) and node.get("supported") is True
 
 
@@ -88,7 +97,7 @@ class AnthropicProvider(ProviderAdapter):
 
     async def check_key(self, api_key: SecretStr | None, options: Mapping[str, str] | None = None) -> KeyCheck:
         headers = {
-            "x-api-key": api_key.get_secret_value() if api_key else "",
+            "x-api-key": secret_value(api_key),
             "anthropic-version": API_VERSION,
             **_workspace_headers(options),
         }
@@ -97,10 +106,7 @@ class AnthropicProvider(ProviderAdapter):
         params: dict[str, str] = {"limit": "1000"}
         for _ in range(MAX_LIST_PAGES):
             payload = await get_json(f"{API_BASE}/models", headers=headers, params=params)
-            data = payload.get("data") if isinstance(payload, Mapping) else None
-            if not isinstance(data, list):
-                raise ListUnreachable("unexpected model list shape")
-            for item in data:
+            for item in list_items(payload, "data"):
                 if isinstance(item, Mapping) and isinstance(item.get("id"), str):
                     models.append(item["id"])
                     facts[item["id"]] = model_layer(item)
