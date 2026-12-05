@@ -27,6 +27,7 @@ from engine.inference.runs.finish import mark_run_launch_failed
 from engine.inference.runs.stream import stream_run_sse
 from engine.inference.hitl import ResumeOutcome
 from engine.inference.composer_queue import queue_if_busy
+from engine.inference.local_time import remember_client_clock
 from engine.inference.start import start_inference_flow
 
 
@@ -59,6 +60,8 @@ async def startInferenceFlow(
     run ends; without it, that case stays a 409.
     """
     set_context(user_id=user_id, conversation_id=payload.conversationId)
+    # First, so a queued send and the run it starts both read the zone it brings.
+    await remember_client_clock(db, user_id, payload.timeZone, payload.locale)
     queued = await queue_if_busy(db, current_user, payload)
     if queued is not None:
         response.status_code = status.HTTP_202_ACCEPTED

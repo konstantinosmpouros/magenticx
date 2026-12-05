@@ -3,7 +3,7 @@ from typing import Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from schema.agents.icons import check_agent_icon, coerce_agent_icon
-from schema.base import UTCDateTime
+from schema.base import ClientLocale, ClientTimeZone, UTCDateTime
 
 
 class AgentFile(BaseModel):
@@ -61,6 +61,10 @@ class AgentTrialStart(BaseModel):
     message: str = Field(..., min_length=1, max_length=TRIAL_MESSAGE_MAX_CHARS)
     draft: CustomAgentWrite
     approvals: dict[str, Optional[bool]] = Field(default_factory=dict, max_length=TRIAL_MAX_APPROVALS)
+    # The browser's time zone and language tag, as on a chat run start
+    # (``InferenceStartPayload``): hints, dropped to None when invalid.
+    timeZone: ClientTimeZone = None
+    locale: ClientLocale = None
 
     @field_validator("message")
     @classmethod

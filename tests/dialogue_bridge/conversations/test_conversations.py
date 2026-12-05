@@ -99,7 +99,7 @@ async def test_create_conversation_persists_first_message_and_fallback_title(
     monkeypatch,
 ):
     # The agent resolves for real: seeded_agent is a platform agent in the test DB.
-    async def fake_generate_title(_first_message):
+    async def fake_generate_title(_first_message, **_):
         return None
 
     monkeypatch.setattr(engine.conversations.titles, "generate_conversation_title", fake_generate_title)

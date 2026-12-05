@@ -8,8 +8,11 @@ title pin ``random.randrange`` to a fixed index.
 """
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import httpx
 import pytest
+from fastapi import HTTPException
 
 import engine.conversations.titles as titles_mod
 import engine.conversations.suggestions as suggestions_mod
@@ -70,6 +73,10 @@ def install_fake_client(module, monkeypatch, handler):
     monkeypatch.setattr(module.httpx, "AsyncClient", factory)
 
 
+#: The conversation agent's main model the side calls run on (plan 47 §3.6).
+MODEL = "openai:gpt-test"
+
+
 def _text_message(content: str | None = "Hello world") -> MessageIn:
     return MessageIn(sender="user", type="text", content=content)
 
@@ -120,7 +127,7 @@ async def test_generate_title_picks_from_candidates(monkeypatch):
         lambda url, k: FakeResponse(json_data={"titles": ["Alpha", "Beta", "Gamma"]}),
     )
     monkeypatch.setattr(titles_mod.random, "randrange", lambda n: 1)
-    title = await generate_conversation_title(_text_message())
+    title = await generate_conversation_title(_text_message(), user_id="u1", model=MODEL)
     assert title == "Beta"
 
 
@@ -134,7 +141,7 @@ async def test_generate_title_dedupes_and_truncates(monkeypatch):
         ),
     )
     monkeypatch.setattr(titles_mod.random, "randrange", lambda n: n - 1)
-    title = await generate_conversation_title(_text_message())
+    title = await generate_conversation_title(_text_message(), user_id="u1", model=MODEL)
     # "Same"/"same" collapse to one, so the candidates are [Same, Other, <trunc>]
     assert len(title) == titles_mod.settings.generation.title_max_len
 
@@ -151,56 +158,56 @@ async def test_generate_title_dedupes_and_truncates(monkeypatch):
 )
 async def test_generate_title_failure_returns_none(monkeypatch, make_reply):
     install_fake_client(titles_mod, monkeypatch, lambda url, k: make_reply())
-    assert await generate_conversation_title(_text_message()) is None
+    assert await generate_conversation_title(_text_message(), user_id="u1", model=MODEL) is None
 
 
 # ---------------------------------------------------------------------------
 # titles.resolve_conversation_title
 # ---------------------------------------------------------------------------
 async def test_resolve_title_uses_explicit_title():
-    title = await resolve_conversation_title(_text_message(), "  My Title  ", "Agent", "a1")
+    title = await resolve_conversation_title(_text_message(), "  My Title  ", "Agent", "a1", user_id="u1", model=MODEL)
     assert title == "My Title"
 
 
 async def test_resolve_title_uses_generated_when_no_explicit(monkeypatch):
-    async def fake_generate(message):
+    async def fake_generate(message, **_):
         return "Generated Title"
 
     monkeypatch.setattr(titles_mod, "generate_conversation_title", fake_generate)
-    title = await resolve_conversation_title(_text_message(), None, "Agent", "a1")
+    title = await resolve_conversation_title(_text_message(), None, "Agent", "a1", user_id="u1", model=MODEL)
     assert title == "Generated Title"
 
 
 async def test_resolve_title_falls_back_to_preview(monkeypatch):
-    async def fake_generate(message):
+    async def fake_generate(message, **_):
         return None
 
     monkeypatch.setattr(titles_mod, "generate_conversation_title", fake_generate)
     title = await resolve_conversation_title(
-        _text_message("This is the opening user message"), None, "Agent", "a1"
+        _text_message("This is the opening user message"), None, "Agent", "a1", user_id="u1", model=MODEL
     )
     assert title  # the _preview of the content
     assert title != "Agent"
 
 
 async def test_resolve_title_falls_back_to_agent_name(monkeypatch):
-    async def fake_generate(message):
+    async def fake_generate(message, **_):
         return None
 
     monkeypatch.setattr(titles_mod, "generate_conversation_title", fake_generate)
     # Empty content -> no preview -> agent name fallback
     empty = MessageIn(sender="ai", type="text", content=None)
-    title = await resolve_conversation_title(empty, None, "My Agent", "a1")
+    title = await resolve_conversation_title(empty, None, "My Agent", "a1", user_id="u1", model=MODEL)
     assert title == "My Agent"
 
 
 async def test_resolve_title_falls_back_to_default(monkeypatch):
-    async def fake_generate(message):
+    async def fake_generate(message, **_):
         return None
 
     monkeypatch.setattr(titles_mod, "generate_conversation_title", fake_generate)
     empty = MessageIn(sender="ai", type="text", content=None)
-    title = await resolve_conversation_title(empty, None, None, None)
+    title = await resolve_conversation_title(empty, None, None, None, user_id="u1", model=MODEL)
     assert title == "New conversation"
 
 
@@ -250,7 +257,7 @@ async def test_generate_suggestions_success(monkeypatch):
         lambda url, k: FakeResponse(json_data={"suggestions": _six_suggestions()}),
     )
     result = await generate_conversation_suggestions(
-        agent_name="A", agent_description="d", recent_conversations=[]
+        user_id="u1", model=MODEL, agent_name="A", agent_description="d", recent_conversations=[]
     )
     assert result == _six_suggestions()
 
@@ -264,7 +271,7 @@ async def test_generate_suggestions_dedupes_and_truncates_and_caps_at_10(monkeyp
         lambda url, k: FakeResponse(json_data={"suggestions": raw}),
     )
     result = await generate_conversation_suggestions(
-        agent_name=None, agent_description=None, recent_conversations=[]
+        user_id="u1", model=MODEL, agent_name=None, agent_description=None, recent_conversations=[]
     )
     assert len(result) == 10
     assert len(set(result)) == 10
@@ -283,6 +290,51 @@ async def test_generate_suggestions_dedupes_and_truncates_and_caps_at_10(monkeyp
 async def test_generate_suggestions_failure_returns_empty(monkeypatch, make_reply):
     install_fake_client(suggestions_mod, monkeypatch, lambda url, k: make_reply())
     result = await generate_conversation_suggestions(
-        agent_name=None, agent_description=None, recent_conversations=[]
+        user_id="u1", model=MODEL, agent_name=None, agent_description=None, recent_conversations=[]
     )
     assert result == []
+
+
+# ---------------------------------------------------------------------------
+# titles.branch_messages / branch_excerpt (/rename with no text)
+# ---------------------------------------------------------------------------
+def _row(id_: str, sender: str, content: str | None, parent: str | None = None, **extra):
+    """A message row stand-in: what the branch walk and the excerpt read."""
+    return SimpleNamespace(id=id_, sender=sender, content=content, parent_message_id=parent,
+                           kind=extra.get("kind"), attachments=extra.get("attachments", []))
+
+
+def test_branch_messages_follow_parent_links_from_the_leaf():
+    rows = [_row("q", "user", "Q"), _row("a1", "ai", "A1", "q"), _row("a2", "ai", "A2", "q"),
+            _row("f2", "user", "F2", "a2")]
+    assert [m.id for m in titles_mod.branch_messages(rows, "f2")] == ["q", "a2", "f2"]
+
+
+def test_branch_messages_unknown_leaf_is_404():
+    with pytest.raises(HTTPException) as exc:
+        titles_mod.branch_messages([_row("q", "user", "Q")], "nope")
+    assert exc.value.status_code == 404
+
+
+def test_branch_excerpt_keeps_the_first_user_message_and_the_last_turns(monkeypatch):
+    monkeypatch.setattr(titles_mod.settings.generation, "title_branch_tail_messages", 2)
+    rows = [_row(f"m{i}", "user" if i % 2 == 0 else "ai", f"message {i}") for i in range(8)]
+    excerpt = titles_mod.branch_excerpt(rows)
+    assert excerpt == "User: message 0\n\n[…]\n\nUser: message 6\n\nAssistant: message 7"
+
+
+def test_branch_excerpt_is_bounded(monkeypatch):
+    monkeypatch.setattr(titles_mod.settings.generation, "title_branch_message_max_chars", 100)
+    monkeypatch.setattr(titles_mod.settings.generation, "title_branch_max_chars", 500)
+    rows = [_row(f"m{i}", "user" if i % 2 == 0 else "ai", "word " * 500) for i in range(10)]
+    excerpt = titles_mod.branch_excerpt(rows)
+    assert excerpt is not None and len(excerpt) <= 500
+    assert excerpt.startswith("User: word")
+
+
+def test_branch_excerpt_skips_notifications_and_names_files():
+    attachment = SimpleNamespace(file_name="plan.pdf")
+    rows = [_row("n", "user", "task done", kind="task_notification"),
+            _row("q", "user", None, attachments=[attachment]), _row("a", "ai", "")]
+    assert titles_mod.branch_excerpt(rows) == "User: (attached: plan.pdf)"
+    assert titles_mod.branch_excerpt([_row("a", "ai", "  ")]) is None

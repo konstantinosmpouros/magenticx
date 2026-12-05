@@ -69,6 +69,7 @@ from engine.automation.schedule_fires import (
     execute_claim,
     insert_claimed_fire,
 )
+from engine.account.providers import PROVIDER_BLOCK_CODES
 from engine.automation.workflow_runs import launch_or_fail, start_workflow_run
 from engine.automation.workflows import get_workflow
 
@@ -452,13 +453,18 @@ async def fire_workflow_schedule(workflow_id: str) -> FireOutcome:
         except HTTPException as exc:
             await db.rollback()
             # 409: the workflow already has a live run; 429: the user's cap on
-            # runs in progress. Both wait for the next slot.
-            outcome = "skipped" if exc.status_code in (status.HTTP_409_CONFLICT, 429) else "failed"
+            # runs in progress. Both wait for the next slot. A provider an LLM
+            # node needs being off (plan 47) is a failed fire, with its code.
+            provider_code = exc.detail.get("code") if isinstance(exc.detail, dict) else None
+            blocked = provider_code in PROVIDER_BLOCK_CODES
+            outcome = "skipped" if exc.status_code in (status.HTTP_409_CONFLICT, 429) and not blocked else "failed"
             await record_fire_outcome(workflow_id, outcome)
             logger.info("workflow_schedule_fire_not_started", "A scheduled workflow fire did not start a run",
-                        workflow_id=workflow_id, outcome=outcome, status_code=exc.status_code)
+                        workflow_id=workflow_id, outcome=outcome, status_code=exc.status_code, code=provider_code)
             if outcome == "skipped":
                 return FireOutcome.done(note=f"Skipped: {exc.detail}")
+            if blocked:
+                return FireOutcome.failed(f"{provider_code}: {exc.detail.get('message') or ''}".rstrip(": "))
             return FireOutcome.failed(str(exc.detail))
         run_id = run.id
         await db.execute(

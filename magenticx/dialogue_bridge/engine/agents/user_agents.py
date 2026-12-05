@@ -57,6 +57,7 @@ from core.security.tls import get_httpx_verify
 from core.settings import settings
 from core.logging import get_context, get_logger
 from schema import CustomAgentVersion, CustomAgentVersionDetail
+from engine.agents import model_availability
 from engine.agents.agent_import import build_import_payload
 
 logger = get_logger(__name__)
@@ -454,7 +455,11 @@ async def create_custom_agent(
     deleted upstream again before the error is re-raised. Without that, the
     agents service would hold a definition no row points at: invisible in the
     UI, and the slug blocked by a 409 on every retry.
+
+    Every model it names must be one the user's active providers offer
+    (plan 47: ``422 model_provider_inactive`` before anything is written).
     """
+    await model_availability.check_definition_models(db, user_id, payload)
     summary = await _proxy(
         "POST", _base_url(user_id),
         operation="custom_agent_create",
@@ -513,8 +518,12 @@ async def _compensate_create(user_id: str, slug: str) -> None:
 async def update_custom_agent(
     db: AsyncSession, user_id: str, agent_id: str, payload: Dict[str, Any]
 ) -> dict[str, Any]:
-    """Replace an owned definition and refresh its catalog row. Returns the public row."""
+    """Replace an owned definition and refresh its catalog row. Returns the public row.
+
+    Its models are checked like a create's (plan 47).
+    """
     row = await _require_owned_row(db, user_id, agent_id)
+    await model_availability.check_definition_models(db, user_id, payload)
     summary = await _proxy(
         "PUT", f"{_base_url(user_id)}/{row.slug}",
         operation="custom_agent_update",

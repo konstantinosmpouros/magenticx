@@ -56,7 +56,7 @@ def test_no_address_is_ever_read_out():
 async def test_the_route_speaks_the_cleaned_answer(client, seeded_user, conversation_factory, monkeypatch):
     spoken: list[str] = []
 
-    async def fake(text, voice):
+    async def fake(text, voice, **_):
         spoken.append(text)
         return b"audio", "audio/mpeg"
 

@@ -59,12 +59,9 @@ async def test_get_available_agents_syncs_when_cache_is_empty(app, client, seede
 
 
 # ---------------------------------------------------------------------------
-# Builder catalogs: the model allowlist and the built-in tools (plan 37)
+# Builder catalogs: the built-in tools (plan 37). The model list follows plan
+# 47's picker rule now (tests/dialogue_bridge/agents/test_model_availability.py).
 # ---------------------------------------------------------------------------
-MODELS = [
-    {"id": "openai:gpt-5", "label": "GPT-5", "default": True},
-    {"id": "openai:gpt-5-mini", "label": "GPT-5 mini", "default": False},
-]
 BUILTINS = [
     {"name": "write_file", "description": "Write a file", "group": "Filesystem",
      "hitlDefault": True, "locked": False, "gateable": True, "mainOnly": False},
@@ -82,7 +79,6 @@ def signed_in(app, seeded_user):
 
 
 @pytest.mark.parametrize(("route", "upstream", "payload"), [
-    ("/v1/catalog/models", "/models", MODELS),
     ("/v1/catalog/builtin-tools", "/builtin-tools", BUILTINS),
 ])
 async def test_builder_catalogs_proxy_the_agents_service_in_order(
@@ -103,7 +99,6 @@ async def test_builder_catalogs_require_a_session(client, route):
 
 
 @pytest.mark.parametrize(("route", "upstream"), [
-    ("/v1/catalog/models", "/models"),
     ("/v1/catalog/builtin-tools", "/builtin-tools"),
 ])
 async def test_builder_catalogs_are_a_clean_404_until_upstream_serves_them(
@@ -123,7 +118,7 @@ async def test_builder_catalogs_are_a_clean_404_until_upstream_serves_them(
 async def test_builder_catalog_upstream_failures_use_the_house_errors(
     client, signed_in, agents_service, reply, status_code
 ):
-    agents_service.on("GET", "/models", reply)
-    response = await client.get("/v1/catalog/models")
+    agents_service.on("GET", "/builtin-tools", reply)
+    response = await client.get("/v1/catalog/builtin-tools")
     assert response.status_code == status_code
     assert "boom" not in response.text

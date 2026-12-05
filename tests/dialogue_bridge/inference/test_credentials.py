@@ -136,4 +136,4 @@ async def test_mcp_off_answers_no_bundle(client, registry, session_factory, seed
     monkeypatch.setattr(settings.mcp, "gateway_url", "")
     await _run(session_factory, seeded_user.id, "wr-1", "running")
     response = await client.post(URL, json={"user_id": seeded_user.id, "workflow_run_id": "wr-1"}, headers=INTERNAL)
-    assert response.status_code == 200 and response.json() == {"mcp_access": None}
+    assert response.status_code == 200 and response.json() == {"mcp_access": None, "providers": {}, "endpoints": {}, "options": {}}

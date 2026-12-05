@@ -45,12 +45,6 @@ def _nullable_jsonb() -> JSON:
     return JSON(none_as_null=True).with_variant(JSONB(none_as_null=True), "postgresql")
 
 
-# Embedding vector size. Must match the agents service EMBEDDING_DIMENSIONS and
-# the dimension baked into migration 0010 (the pgvector column type is fixed at
-# DDL time — changing this requires a new migration + a full re-embed).
-EMBEDDING_DIMENSIONS = 1536
-
-
 # -------------------------------------------------------------------------------
 # Database tables
 # -------------------------------------------------------------------------------
@@ -151,6 +145,13 @@ class UserTable(Base):
     # in the order picked. NULL = never answered; [] = answered with nothing.
     # Stored only — nothing reads it yet. Written by engine/account/profile.py.
     interests = Column(JSON, nullable=True)
+    # The browser's IANA time zone and BCP-47 language tag from the user's last
+    # run start (engine/inference/local_time.py), each written only when valid.
+    # They ride every run's context so the agent knows the user's local time —
+    # including headless runs (scheduled tasks, task wake-ups) with no browser.
+    # NULL = never seen; the agent then states the time in UTC only.
+    time_zone = Column(String(64), nullable=True)
+    locale = Column(String(35), nullable=True)
     last_login_at = Column(DateTime, nullable=True)
     # "Log out of all devices" watermark: every session token issued before this
     # instant is rejected. Auth is stateless, so there is no session row to
@@ -510,7 +511,7 @@ class MessageTable(Base):
     # service. Retry re-runs it from here; the bubble shows it as a chip.
     command = Column(JSON, nullable=True)
     # The reasoning effort a USER message asked for (migration 0048): one of
-    # "minimal" | "low" | "medium" | "high" | "xhigh", validated by
+    # "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max", validated by
     # schema.base.EffortLevel. NULL = the model's default. Retry re-reads it from
     # here, so a retried turn thinks as hard as the original. On an AI row it is
     # the effort that answer ran with in place of its prompt's: set only by a
@@ -1519,6 +1520,146 @@ class UserSecretUsageTable(Base):
     uses = Column(Integer, nullable=False, server_default="0")
 
 
+#: ``user_providers.validation``: no test passed yet, the last test passed, or
+#: the provider refused the key (401/403) at a test or during a call.
+PROVIDER_VALIDATION_STATES = ("unchecked", "passed", "failed_auth")
+
+
+class UserProviderTable(Base):
+    """One model provider a user configured (plan 47 §4): OpenAI, Anthropic, … or an admin endpoint.
+
+    No row means ``not_configured``. The provider's **state is derived, never
+    stored twice** (``engine.account.providers.provider_state``): ``unchecked``
+    → ``configured``; ``passed`` + ``enabled`` → ``active``; ``passed`` without
+    ``enabled`` → ``validated`` (never turned on) or ``inactive``
+    (``disabled_at`` set); ``failed_auth`` → ``broken`` whatever ``enabled``
+    says — the flag is kept, so a replaced key returns to ``active`` if it was
+    on. Only ``passed`` + ``enabled`` is ever treated as active, and the CHECK
+    forbids switching on a provider whose key was never tested.
+
+    The key itself is a plan 46 ``user_secrets`` row (``purpose =
+    llm_provider:<provider_id>:api_key``); ``secret_id`` points at it and is
+    null for a keyless admin endpoint. An endpoint's base URL is never stored
+    here: it is read from the admin's list in the agents service, so a row
+    cannot point anywhere else. ``models`` holds the model ids the provider
+    listed for this key at the last check (their facts come from the catalogue);
+    ``broken_reason`` is coarse (``provider_401``, ``provider_403``,
+    ``revoked``), never provider text. Times are naive UTC.
+
+    ``embedding_model`` is the user's embedding model (plan 47 phase 4), a spec
+    of this provider (``openai:text-embedding-3-small``): conversation search
+    and ``search_past_conversations`` run on it. At most one row per user holds
+    one (partial unique index), and removing the provider removes the choice.
+
+    ``options`` holds non-secret settings of the provider for this user, sent
+    with every call in ``X-Provider-Options``: Anthropic's ``workspace_id``
+    (the ``anthropic-workspace-id`` header) for a key not scoped to a workspace.
+    """
+
+    __tablename__ = "user_providers"
+    __table_args__ = (
+        UniqueConstraint("user_id", "provider_id", name="uq_user_providers_user_provider"),
+        CheckConstraint(
+            "validation IN ('unchecked', 'passed', 'failed_auth')",
+            name="ck_user_providers_validation",
+        ),
+        # Turning on needs a passed test; a key never tested is never on.
+        CheckConstraint(
+            "NOT (enabled AND validation = 'unchecked')",
+            name="ck_user_providers_enabled_needs_test",
+        ),
+        # The daily check reads the active rows by these two columns.
+        Index("ix_user_providers_active_check", "enabled", "validation"),
+        # One embedding model per user (migration 0068).
+        Index(
+            "uq_user_providers_embedding_choice",
+            "user_id",
+            unique=True,
+            postgresql_where=text("embedding_model IS NOT NULL"),
+            sqlite_where=text("embedding_model IS NOT NULL"),
+        ),
+    )
+
+    id = Column(String, primary_key=True, default=gen_uuid)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    provider_id = Column(String(48), nullable=False)
+    secret_id = Column(String, ForeignKey("user_secrets.id", ondelete="SET NULL"), nullable=True)
+    enabled = Column(Boolean, nullable=False, server_default="false")
+    validation = Column(String(16), nullable=False, server_default="unchecked")
+    validated_at = Column(DateTime, nullable=True)
+    last_checked_at = Column(DateTime, nullable=True)
+    broken_at = Column(DateTime, nullable=True)
+    disabled_at = Column(DateTime, nullable=True)
+    broken_reason = Column(String(32), nullable=True)
+    models = Column(_nullable_jsonb(), nullable=True)
+    models_fetched_at = Column(DateTime, nullable=True)
+    embedding_model = Column(String(256), nullable=True)
+    # Non-secret per-provider settings sent with every call (migration 0070):
+    # today only Anthropic's ``{"workspace_id": …}`` for a key not scoped to a workspace.
+    options = Column(_nullable_jsonb(), nullable=True)
+    created_at = Column(DateTime, server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime, server_default=func.now(), nullable=False)
+
+
+class UserModelServerTable(Base):
+    """A custom OpenAI-compatible model server one user added (plan 47 §3.12, decision 1).
+
+    Settings → Providers → Add a custom server: a name, an ``https://``
+    base URL and an optional key. It is one more provider of that user only,
+    ``endpoint:<id>`` with ``id = custom-<16 hex>``, never visible to anyone
+    else; its lifecycle state is its ``user_providers`` row and its key a plan
+    46 ``user_secrets`` row (``purpose = llm_provider:endpoint:<id>:api_key``),
+    exactly like a built-in provider's.
+
+    ``base_url`` passed the bridge's shape check before it was saved (https,
+    port 443, no credentials, no private or local address); every call to it
+    still leaves through the stack's egress proxy, which is the real guard.
+    ``needs_key`` says whether the user gave the server a key. ``models`` is
+    ``{model id: facts}`` from the last test: what the server's own
+    ``/models`` said (vLLM's ``max_model_len``) or a models.dev match, plus a
+    ``user_context_window`` the user typed for a model nothing describes —
+    kept across tests. Times are naive UTC; the row goes with its user.
+    """
+
+    __tablename__ = "user_model_servers"
+    __table_args__ = (
+        UniqueConstraint("user_id", "name", name="uq_user_model_servers_user_name"),
+    )
+
+    id = Column(String(32), primary_key=True)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = Column(String(48), nullable=False)
+    base_url = Column(String(300), nullable=False)
+    needs_key = Column(Boolean, nullable=False, server_default="false")
+    models = Column(_nullable_jsonb(), nullable=True)
+    created_at = Column(DateTime, server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime, server_default=func.now(), nullable=False)
+
+
+class UserAgentModelOverrideTable(Base):
+    """A user's own model for one model slot of one agent (plan 47 §3.5).
+
+    ``slot`` is ``main``, a sub-agent path, or ``summarizer`` (the names the
+    agents service lists in ``GET /agents/{user_id}/{slug}/model-slots``);
+    ``model_spec`` is ``<provider>:<model>`` (``endpoint:<id>:<model>``). Per
+    user only: it never changes the agent for anyone else. No row = the agent's
+    default for that slot. Written only with a model the user's active
+    providers offer (``422 model_provider_inactive`` otherwise); a row whose
+    provider is later turned off stays, and the agent is shown as needing it.
+    """
+
+    __tablename__ = "user_agent_model_overrides"
+    __table_args__ = (
+        PrimaryKeyConstraint("user_id", "agent_slug", "slot", name="pk_user_agent_model_overrides"),
+    )
+
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    agent_slug = Column(String(128), nullable=False)
+    slot = Column(String(256), nullable=False)
+    model_spec = Column(String(256), nullable=False)
+    updated_at = Column(DateTime, server_default=func.now(), nullable=False)
+
+
 class MessageEmbeddingTable(Base):
     """One semantic embedding per message (pgvector), used to find the most
     relevant past conversations for a query — the foundation for cross-chat
@@ -1527,12 +1668,18 @@ class MessageEmbeddingTable(Base):
     Kept in its own table (not a column on ``messages``) so the hot message
     table stays lean and embeddings can be regenerated/versioned independently.
     Populated asynchronously by the embedding sweeper (``engine/conversations/embeddings.py``),
-    never on the request path. Rows are created only for finalized, non-error
-    messages with non-empty content whose conversation is **not** private;
-    deleting a message cascades to its embedding.
+    never on the request path, with the **message owner's** embedding model on
+    their own key (plan 47 phase 4). Rows are created only for finalized,
+    non-error messages with non-empty content whose conversation is **not**
+    private; deleting a message cascades to its embedding.
 
-    The HNSW cosine index lives in migration 0010 (hand-written — autogenerate
-    cannot represent the ``vector_cosine_ops`` opclass).
+    Dimension-agnostic: ``embedding`` is a ``vector`` of any length, recorded in
+    ``dimensions``; ``model`` is the producing model's spec, and a search only
+    compares vectors of the searcher's own model. The HNSW cosine indexes are
+    partial, one per common dimension, on an expression cast
+    (``(embedding::vector(N)) vector_cosine_ops WHERE dimensions = N``; 3072 as
+    ``halfvec``) — hand-written in migration 0067, since autogenerate cannot
+    represent them (and SQLite, the tests' database, has no such index).
     """
     __tablename__ = "message_embeddings"
 
@@ -1541,10 +1688,12 @@ class MessageEmbeddingTable(Base):
         ForeignKey("messages.id", ondelete="CASCADE"),
         primary_key=True,
     )
-    embedding = Column(Vector(EMBEDDING_DIMENSIONS), nullable=False)
-    # The model that produced this vector, so a future model swap can re-embed
-    # selectively rather than wiping the whole table.
-    model = Column(String, nullable=False)
+    embedding = Column(Vector(), nullable=False)
+    # The vector's length (the producing model's), which picks the search index.
+    dimensions = Column(Integer, nullable=False)
+    # The producing model's spec (``openai:text-embedding-3-small``): a model
+    # change re-embeds only the vectors of another model.
+    model = Column(String, nullable=False, index=True)
     created_at = Column(DateTime, server_default=func.now(), nullable=False)
 
 

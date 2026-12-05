@@ -64,6 +64,7 @@ async def transcribe_dictation(
 
     return await transcribe_dictation_audio(
         audio_bytes,
+        user_id=user_id,
         filename=audio.filename,
         content_type=audio.content_type,
     )
@@ -97,7 +98,7 @@ async def readMessageAloud(
     # The answer as the chat shows it (not the notes folded into "Worked for …"),
     # with no URL read out.
     spoken = speakable(answer_text(msg.raw_events, msg.content))
-    audio, content_type = await generate_read_aloud_audio(spoken, voice)
+    audio, content_type = await generate_read_aloud_audio(spoken, voice, user_id=user_id)
     logger.info(
         "message_read_aloud_generated",
         "Read-aloud audio generated for message",
@@ -123,7 +124,7 @@ async def previewReadAloudVoice(
 ):
     set_context(user_id=user_id)
     voice = normalize_realtime_voice(payload.voice)
-    audio, content_type = await generate_read_aloud_audio(payload.text, voice)
+    audio, content_type = await generate_read_aloud_audio(payload.text, voice, user_id=user_id)
     logger.info(
         "read_aloud_preview_generated",
         "Read-aloud preview audio generated",

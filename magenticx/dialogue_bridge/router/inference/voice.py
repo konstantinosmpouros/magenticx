@@ -64,6 +64,7 @@ async def createRealtimeVoiceSession(
     language = await preferred_voice_mode_language(db, user_id, payload.language)
     model = settings.voice.realtime_model
     upstream = await create_realtime_session_with_agents(
+        user_id=user_id,
         sdp=payload.sdp,
         model=model,
         voice=voice,

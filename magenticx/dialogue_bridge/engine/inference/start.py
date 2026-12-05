@@ -20,6 +20,8 @@ from schema import (
     MessageIn,
     MessageOut,
 )
+from engine.account import providers
+from engine.agents import model_availability
 from engine.agents.catalog import get_agent_by_id
 from engine.conversations.sources import insert_conversation_sources
 from engine.conversations.file_branches import resolve_file_branch
@@ -126,6 +128,23 @@ async def _check_stored_command(
     await check_invocation(db, user_id, agent, invocation)
 
 
+async def check_run_models(
+    db: AsyncSession, user_id: str, agent: Any, *, definition: dict[str, Any] | None = None
+) -> model_availability.RunModels:
+    """Refuse a run whose agent tree needs a provider that is not active (plan 47 §3.4).
+
+    Runs before any run row (or, for a new conversation, any row and the title
+    call) exists: ``409 provider_inactive`` / ``provider_key_invalid``, ``428
+    provider_key_missing``. ``definition`` is a Try it draft, checked on its own
+    models. Never a fallback: the user turns the provider on or picks a model.
+    Returns the run's models (a new conversation's title runs on its ``main``).
+    """
+    try:
+        return await model_availability.resolve_run_models(db, user_id, agent, definition=definition)
+    except providers.ProviderAccessError as exc:
+        raise exc.to_http(agent_id=getattr(agent, "id", None)) from exc
+
+
 async def start_inference_flow(
     *,
     db: AsyncSession,
@@ -199,6 +218,7 @@ async def start_inference_flow(
         mode=mode,
         scheduled_task_id=scheduled_task_id,
         before_commit=carry_into_retry if retried_answer_id else None,
+        models_checked=mode == "new",
     )
     if shared_sources:
         # After the commit, so a start that failed leaves no sources behind;
@@ -220,6 +240,8 @@ async def create_run_and_respond(
     scheduled_task_id: str | None = None,
     trial: bool = False,
     before_commit: Callable[[MessageTable], Awaitable[None]] | None = None,
+    model_definition: dict[str, Any] | None = None,
+    models_checked: bool = False,
 ) -> InferenceStartResponse:
     """The shared tail of every start: create the run, commit, answer.
 
@@ -228,7 +250,15 @@ async def create_run_and_respond(
     before anything is committed — a trial stashes its draft there, so a run
     whose draft could not be kept is never created. ``trial`` reloads the
     conversation through the trial lookup (every other route cannot see it).
+
+    Every model the run's agent tree uses must be on an active provider of
+    the user's (``check_run_models``) — checked here, before the run row, for
+    every kind of start; ``model_definition`` is a trial's draft, and
+    ``models_checked`` says the caller already checked (a new conversation,
+    before its title call).
     """
+    if not models_checked:
+        await check_run_models(db, user_id, agent, definition=model_definition)
     assistant_message = await create_inference_run_record(
         db=db,
         user_id=user_id,
@@ -270,12 +300,16 @@ async def _create_new_conversation_start(
     agent = await get_agent_by_id(payload.agentId)
     if agent is None:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Unknown or inactive agent.")
+    # Blocked runs are refused before the title call spends anything (plan 47).
+    run_models = await check_run_models(db, user.id, agent)
 
     title = await resolve_conversation_title(
         first_message=first_message,
         explicit_title=payload.title,
         agent_name=agent.name,
         agent_id=agent.id,
+        user_id=user.id,
+        model=run_models.effective.get("main"),
     )
     conversation = await init_conv(
         db=db,

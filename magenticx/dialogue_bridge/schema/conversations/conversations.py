@@ -170,6 +170,15 @@ class ApprovalModeOut(BaseModel):
     mode: ApprovalModeName
 
 
+class ConversationTitleGenerateIn(BaseModel):
+    """Payload to retitle a conversation from a branch (``/rename`` with no text).
+
+    ``leafMessageId`` is the message at the tip of the branch the user is
+    viewing; the title is written from that branch alone.
+    """
+    leafMessageId: str = Field(min_length=1, max_length=64)
+
+
 class ConversationTitleUpdate(BaseModel):
     """Payload to update the title of an existing conversation."""
     title: str

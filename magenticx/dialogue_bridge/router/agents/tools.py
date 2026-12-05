@@ -1,4 +1,4 @@
-"""Per-agent endpoints (Agents tab tools, the composer's effort picker) — thin proxy to the agents service.
+"""Per-agent tool endpoints (Agents tab tools) — thin proxy to the agents service.
 
 Lists the tools an agent can use with their per-(user, agent) state, switches
 MCP tools on or off (one tool, or several at once for the Tools tab's per-server
@@ -13,9 +13,8 @@ it can see which tools exist), while the user's on/off choices are owned by
 ``set_agent_tool_enabled`` / ``set_agent_tools_enabled``, the approval setters)
 over ``engine.agents.tool_prefs``.
 
-``GET …/model`` is a pure proxy: the agent's model and the reasoning efforts it
-accepts (``engine.agents.catalog.fetch_agent_model``), so the composer offers only levels
-the model supports.
+``GET …/model`` (the composer's effort picker and, since plan 47, the
+per-slot model choice) lives in ``router.agents.model_choice``.
 """
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -23,10 +22,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.database import get_db
 from core.logging import get_logger, set_context
 from core.auth.session import AuthUser, require_csrf_protection
-from schema import AgentModelResponse, AgentToolsResponse, ToolApprovalRequest, ToolApprovalsRequest, ToolEnabledRequest, ToolsEnabledRequest
+from schema import AgentToolsResponse, ToolApprovalRequest, ToolApprovalsRequest, ToolEnabledRequest, ToolsEnabledRequest
 from engine.agents.approval_modes import publish_gates_to_running
 from engine.agents.tools import (
-    fetch_agent_model,
     fetch_agent_tools,
     set_agent_tool_approval,
     set_agent_tool_approvals,
@@ -54,22 +52,6 @@ async def get_agent_tools(
     set_context(user_id=user_id)
     payload = await fetch_agent_tools(db, user_id, agent_id)
     return AgentToolsResponse.model_validate(payload)
-
-
-@router.get(
-    "/{user_id}/{agent_id}/model",
-    response_model=AgentModelResponse,
-    status_code=status.HTTP_200_OK,
-)
-async def get_agent_model(
-    user_id: str,
-    agent_id: str,
-    _: AuthUser = Depends(validate_userId),
-    db: AsyncSession = Depends(get_db),
-) -> AgentModelResponse:
-    """The agent's model and the reasoning efforts it accepts (composer picker)."""
-    set_context(user_id=user_id)
-    return await fetch_agent_model(db, user_id, agent_id)
 
 
 @router.post(

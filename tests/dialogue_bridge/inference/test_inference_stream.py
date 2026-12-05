@@ -7,7 +7,7 @@ from engine.inference.speech import MAX_READ_ALOUD_TEXT_CHARS, READ_ALOUD_TEXT_T
 
 
 async def test_dictation_route_returns_transcript(client, seeded_user, monkeypatch):
-    async def fake_transcribe(audio_bytes, *, filename, content_type):
+    async def fake_transcribe(audio_bytes, *, filename, content_type, **_):
         assert audio_bytes == b"wave-data"
         assert filename == "memo.wav"
         assert content_type == "audio/wav"
@@ -28,7 +28,7 @@ async def test_read_aloud_preview_route_streams_sample_audio(client, seeded_user
     # `shimmer` has to be a voice in settings.voice.supported_realtime_voices —
     # the route clamps anything else to the default, so an unsupported value here
     # would assert the fallback rather than the pass-through this test is about.
-    async def fake_generate_read_aloud_audio(text, voice):
+    async def fake_generate_read_aloud_audio(text, voice, **_):
         assert text == "Hey! I am your AI speaker."
         assert voice == "shimmer"
         return b"preview-audio", "audio/mpeg"

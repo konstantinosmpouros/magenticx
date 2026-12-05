@@ -23,7 +23,6 @@ logger = get_logger(__name__)
 
 
 _AGENTS_DISCOVERY_ENDPOINT = f"{AGENTS_SERVICE_URL.rstrip('/')}/agents"
-_AGENTS_MODELS_ENDPOINT = f"{AGENTS_SERVICE_URL.rstrip('/')}/models"
 _AGENTS_BUILTIN_TOOLS_ENDPOINT = f"{AGENTS_SERVICE_URL.rstrip('/')}/builtin-tools"
 _AGENT_CACHE: Dict[str, AgentTable] = {}
 
@@ -363,16 +362,6 @@ async def _fetch_catalog_list(
         )
 
     return payload
-
-
-async def fetch_models_from_agents_service() -> list[dict[str, Any]]:
-    """The models a user agent may run on, in the agents service's order."""
-    return await _fetch_catalog_list(
-        _AGENTS_MODELS_ENDPOINT,
-        operation="models_fetch",
-        noun="Model list",
-        not_found_detail="The model list is not available yet.",
-    )
 
 
 async def fetch_builtin_tools_from_agents_service() -> list[dict[str, Any]]:

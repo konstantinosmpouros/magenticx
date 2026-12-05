@@ -40,6 +40,7 @@ from utils.validators import validate_userId
 from engine.agents.trials import delete_agent_trial, start_agent_trial
 from engine.inference.runs.manager import inference_run_manager
 from engine.inference.runs.finish import mark_run_launch_failed
+from engine.inference.local_time import remember_client_clock
 from engine.agents.user_agents import (
     create_custom_agent,
     delete_custom_agent,
@@ -166,6 +167,7 @@ async def try_my_agent(
     the same stream, resume and cancel endpoints.
     """
     set_context(user_id=user_id, conversation_id=payload.conversationId)
+    await remember_client_clock(db, user_id, payload.timeZone, payload.locale)
     response = await start_agent_trial(db, current_user, payload)
     try:
         inference_run_manager.launch(response.run.id)

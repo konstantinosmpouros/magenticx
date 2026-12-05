@@ -8,6 +8,7 @@ import time
 from copy import deepcopy
 from typing import Any
 import httpx
+from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from core.database import (
@@ -18,6 +19,8 @@ from core.database import (
 )
 from core.security.internal_trust import internal_service_headers
 from core.settings import settings
+from engine.account import providers
+from engine.agents import model_availability
 from engine.agents import tool_prefs as agent_tool_prefs
 from engine.agents.approval_modes import live_policy, run_mode
 from engine.agents.mcp_access import build_bundle, default_ask_first, user_server_tool_keys
@@ -29,6 +32,7 @@ from engine.agents.catalog import get_agent_by_id
 from engine.documents.canvas_edit import canvas_edit_context
 from engine.agents.commands import command_context
 from engine.inference.effort import effort_context
+from engine.inference.local_time import local_time_context
 from engine.inference.event_log import event_log
 from engine.inference.hitl import (
     EXPIRED_DECISION,
@@ -125,6 +129,37 @@ async def _mcp_access_field(run_id: str, run_meta: dict[str, Any]) -> dict[str, 
     return {"mcp_access": bundle.wire()} if bundle is not None else {}
 
 
+#: What a run says when the user's keys could not be opened for a leg.
+_KEYS_UNAVAILABLE = "Your provider keys could not be opened right now. Please try again shortly."
+
+
+async def _provider_failure(user_id: str, response: httpx.Response) -> str | None:
+    """A leg the agents service refused for the user's keys: the run's failure message, or None.
+
+    ``401 provider_key_invalid`` marks that provider broken (plan 47 §3.2);
+    ``428 provider_key_missing`` means no key reached it.
+    """
+    if response.status_code not in (401, 428):
+        return None
+    await response.aread()
+    broken = await providers.broken_from_response(user_id, response, source="run")
+    if broken:
+        return providers.ProviderAccessError(providers.CODE_INVALID, [broken]).message
+    if response.status_code == 428:
+        return providers.ProviderAccessError(providers.CODE_MISSING).message
+    return None
+
+
+async def _note_run_error(user_id: str, event: dict[str, Any]) -> None:
+    """A run error event that says the provider refused the key marks it broken."""
+    if event.get("code") != providers.CODE_INVALID:
+        return
+    value = event.get("value") if isinstance(event.get("value"), dict) else {}
+    provider_id = event.get("provider") or value.get("provider")
+    if isinstance(provider_id, str):
+        await providers.mark_broken(user_id, provider_id, source="run")
+
+
 class InferenceRunManager:
     def __init__(self) -> None:
         self._tasks: dict[str, asyncio.Task[None]] = {}
@@ -143,6 +178,12 @@ class InferenceRunManager:
         # run's task: the done callback drops them however the run ends.
         self._resume_events: dict[str, asyncio.Event] = {}
         self._resume_queues: dict[str, HitlDecisionQueue] = {}
+        # The providers each live run's agent tree needs (plan 47) — ids only,
+        # never keys: the keys are opened again for every leg, from the run's
+        # owner, and live only in that leg's request headers.
+        self._run_providers: dict[str, tuple[str, ...]] = {}
+        # The models of each run's slots: a custom server's facts are sent for these only.
+        self._run_specs: dict[str, tuple[str, ...]] = {}
 
     def launch(self, run_id: str) -> None:
         if run_id in self._tasks and not self._tasks[run_id].done():
@@ -160,6 +201,8 @@ class InferenceRunManager:
             self._run_metas.pop(run_id, None),
             self._resume_events.pop(run_id, None),
             self._resume_queues.pop(run_id, None),
+            self._run_providers.pop(run_id, None),
+            self._run_specs.pop(run_id, None),
         ))
 
     def request_cancel(self, run_id: str) -> bool:
@@ -323,6 +366,26 @@ class InferenceRunManager:
                 # and the input/ path references in serialised attachments.
                 is_deep_agent = getattr(agent, "type", "") == "deep agent"
 
+                # Plan 47: the providers of every effective model slot (the
+                # agent's defaults + the user's overrides; a trial's own draft)
+                # must be active. Checked at start too; checked again here, as
+                # a provider may have gone off while the run was queued.
+                try:
+                    run_models = await model_availability.resolve_run_models(
+                        db, str(user_id), agent,
+                        definition=trial_draft.definition if trial_draft is not None else None,
+                    )
+                except providers.ProviderAccessError as exc:
+                    await _mark_run_failed(run_id, runtime, exc.message)
+                    await self._publish_snapshot(run_id, "terminal")
+                    return
+                except HTTPException:
+                    await _mark_run_failed(run_id, runtime, "The agent's models could not be checked. Try again.")
+                    await self._publish_snapshot(run_id, "terminal")
+                    return
+                self._run_providers[run_id] = run_models.providers
+                self._run_specs[run_id] = tuple(spec for spec in run_models.effective.values() if spec)
+
                 # Decide how to feed the agent this turn against its durable
                 # checkpoint thread (re-derived from the message tree):
                 #   delta_resume — the branch thread already has committed state
@@ -444,6 +507,10 @@ class InferenceRunManager:
                 # its agent prompt is byte-identical to the pre-feature one. The
                 # agents service re-validates the payload fail-closed on its side.
                 personalization = _effective_personalization(prefs_row)
+                # The user's time zone and locale (a scheduled task's own zone
+                # wins), so the agent states the date in the user's local time.
+                # The time itself is the agents service's clock, never the browser's.
+                local_time = await local_time_context(db, str(user_id), run.scheduled_task_id)
                 if isinstance(agent, TrialAgent):
                     # No saved rows belong to a draft that was never created.
                     tool_config = {"enabled": [], "disabled": [], "approvals": {}}
@@ -518,6 +585,17 @@ class InferenceRunManager:
                         # retry handed to another agent carries its own on
                         # the answer row, which wins.
                         **effort_context(parent_user_message, answer=run),
+                        # The user's IANA time zone and locale (engine/inference/
+                        # local_time.py), each only when known: the agent's
+                        # ``<context>`` line on the new message reads the clock in that zone.
+                        **local_time,
+                        # The user's own model per slot (plan 47 §3.5); a trial
+                        # runs its draft as written. Absent = the defaults.
+                        **(
+                            {"model_overrides": dict(run_models.overrides)}
+                            if run_models.overrides and trial_draft is None
+                            else {}
+                        ),
                         # Ask agent on a canvas selection (plan 44 4.3): the
                         # passage and the instruction, only on the turn whose
                         # user message carries one. Same shared block, so the
@@ -706,19 +784,30 @@ class InferenceRunManager:
     ) -> str:
         sse_buffer = ""
         timeout = settings.http.inference_timeout
+        provider_headers = await self._leg_credentials(run_id, run_meta, runtime)
+        if provider_headers is None:
+            return "failed"
         # The leg's MCP access bundle rides this one request body only (never
         # request_payload, the run config, Redis or the event log).
         body = {**request_payload, **(await _mcp_access_field(run_id, run_meta))}
         async with httpx.AsyncClient(timeout=timeout, verify=get_httpx_verify()) as client:
             headers = internal_service_headers(get_context().get("request_id"))
             headers["Accept"] = "text/event-stream"
+            # The user's keys ride this one request's headers only (plan 47).
+            headers.update(provider_headers)
             async with client.stream("POST", agent_url, json=body, headers=headers) as response:
+                refused = await _provider_failure(str(run_meta.get("userId")), response)
+                if refused is not None:
+                    await _mark_run_failed(run_id, runtime, refused)
+                    await self._publish_snapshot(run_id, "terminal")
+                    return "failed"
                 response.raise_for_status()
                 async for chunk in response.aiter_bytes():
                     sse_buffer, events = parse_sse_bytes(sse_buffer, chunk)
                     new_events: list[dict[str, Any]] = []
                     for event in events:
                         if event.get("type") == "RUN_ERROR":
+                            await _note_run_error(str(run_meta.get("userId")), event)
                             runtime.apply_event(event)
                             await _mark_run_failed(run_id, runtime, str(event.get("message") or "Agent stream failed."))
                             await self._publish_snapshot(run_id, "terminal")
@@ -765,12 +854,22 @@ class InferenceRunManager:
             body["definition"] = definition
         # Built again for every leg, so an OAuth token is fresh after a long pause.
         body.update(await _mcp_access_field(run_id, run_meta))
+        # The provider keys too, from the run's owner, checked active again.
+        provider_headers = await self._leg_credentials(run_id, run_meta, runtime)
+        if provider_headers is None:
+            return "failed"
         timeout = settings.http.inference_timeout
         async with httpx.AsyncClient(timeout=timeout, verify=get_httpx_verify()) as client:
             headers = internal_service_headers(get_context().get("request_id"))
             headers["Accept"] = "text/event-stream"
+            headers.update(provider_headers)
             try:
                 async with client.stream("POST", resume_url, json=body, headers=headers) as response:
+                    refused = await _provider_failure(str(run_meta.get("userId")), response)
+                    if refused is not None:
+                        await _mark_run_failed(run_id, runtime, refused)
+                        await self._publish_snapshot(run_id, "terminal")
+                        return "failed"
                     if response.status_code == 409:
                         # Stale interrupts (listed) are recoverable; any other
                         # 409 is "no paused checkpoint" and fails the run below.
@@ -787,6 +886,7 @@ class InferenceRunManager:
                         new_events: list[dict[str, Any]] = []
                         for event in events:
                             if event.get("type") == "RUN_ERROR":
+                                await _note_run_error(str(run_meta.get("userId")), event)
                                 runtime.apply_event(event)
                                 await _mark_run_failed(run_id, runtime, str(event.get("message") or "Agent resume failed."))
                                 await self._publish_snapshot(run_id, "terminal")
@@ -808,6 +908,31 @@ class InferenceRunManager:
                 await self._publish_snapshot(run_id, "terminal")
                 return "failed"
         return "completed"
+
+    async def _leg_credentials(
+        self, run_id: str, run_meta: dict[str, Any], runtime: InferenceRunRuntime
+    ) -> dict[str, str] | None:
+        """This leg's ``X-Provider-Credentials`` from the run's owner, or None after failing the run.
+
+        Opened at send time for every leg (stream, each resume), never from
+        client input. A provider that is no longer active fails the leg with
+        the reason; the store being unreachable fails it too — never a cached
+        or shared key.
+        """
+        user_id = str(run_meta.get("userId") or "")
+        needed = self._run_providers.get(run_id, ())
+        try:
+            keys = await providers.credentials_for(user_id, needed, run_id=run_id, kind="run",
+                                                   specs=self._run_specs.get(run_id))
+        except providers.ProviderAccessError as exc:
+            await _mark_run_failed(run_id, runtime, exc.message)
+            await self._publish_snapshot(run_id, "terminal")
+            return None
+        except HTTPException:
+            await _mark_run_failed(run_id, runtime, _KEYS_UNAVAILABLE)
+            await self._publish_snapshot(run_id, "terminal")
+            return None
+        return providers.credentials_header(keys)
 
     async def _recover_from_stale(
         self,

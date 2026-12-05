@@ -216,7 +216,7 @@ Groups (env alias → default):
 
 ## 5. Database schema (every table)
 
-Async engine (`core/database/engine.py`): `create_async_engine(url, connect_args={"ssl": ctx})` where `ctx` is a `verify-full` context (`check_hostname=True`, `CERT_REQUIRED`, CA from `INTERNAL_CA_CERT_PATH`) or `None` (dev). SQLite (tests) uses `NullPool` (no pool sizing). `SessionLocal = async_sessionmaker(expire_on_commit=False)`; `get_db()` yields a session. `Base = declarative_base()`; `gen_uuid()` = `str(uuid4())` is every PK default. `EMBEDDING_DIMENSIONS = 1536`.
+Async engine (`core/database/engine.py`): `create_async_engine(url, connect_args={"ssl": ctx})` where `ctx` is a `verify-full` context (`check_hostname=True`, `CERT_REQUIRED`, CA from `INTERNAL_CA_CERT_PATH`) or `None` (dev). SQLite (tests) uses `NullPool` (no pool sizing). `SessionLocal = async_sessionmaker(expire_on_commit=False)`; `get_db()` yields a session. `Base = declarative_base()`; `gen_uuid()` = `str(uuid4())` is every PK default. `message_embeddings.embedding` is a `vector` with no fixed dimension (migration 0067; the vector's size is in `dimensions`, its model spec in `model`) — see [conversation-embeddings](../flows/conversation-embeddings.md).
 
 | Table | Key columns / notes |
 | --- | --- |
@@ -338,7 +338,7 @@ nginx strips `/api/`, so the browser calls `/api/v1/...` and FastAPI sees `/v1/.
 
 **Inference** `/v1/inference` — see §10–§12: `POST /runs/{user_id}/start`, `GET /runs/{user_id}` (`?status=active`), `GET /runs/{user_id}/{run_id}/events` (SSE), `POST …/cancel`, `POST …/resume`.
 
-**Conversations** `/v1/conversations`: `POST /{uid}` (create), `POST /{uid}/{cid}/fork`, `POST …/share`, `POST …/share/export-pdf`, `DELETE …/share/{share_id}`, `GET /{uid}` + `/pinned` + `/archived` + `/shares`, `GET /{uid}/{cid}` (detail), `GET /{uid}/{cid}/sources` (citation sources, plan 42 — see §13), canvas documents `GET /{uid}/{cid}/documents` · `…/documents/latest?path=` · `…/documents/versions?path=` · `…/documents/versions/{n}?path=` and `POST …/documents/versions` (plan 44, `router/documents/documents.py` — see §13), canvas comments `GET …/documents/comments?path=` · `POST …/documents/comments` · `PATCH …/documents/comments/{id}` · `DELETE …/documents/comments/{id}` (plan 44 4.4, `router/documents/comments.py`), canvas suggestions `GET …/documents/suggestion?path=` · `PUT …/documents/suggestion` · `DELETE …/documents/suggestion?path=` (plan 44 4.6, `router/documents/suggestions.py`), canvas export `POST …/documents/export` (plan 44 4.5, `router/documents/documents.py`), `DELETE /{uid}/{cid}`, `PATCH …/title` · `…/archive` · `…/unarchive` · `…/pin` · `…/unpin`, `POST …/report`.
+**Conversations** `/v1/conversations`: `POST /{uid}` (create), `POST /{uid}/{cid}/fork`, `POST …/share`, `POST …/share/export-pdf`, `DELETE …/share/{share_id}`, `GET /{uid}` + `/pinned` + `/archived` + `/shares`, `GET /{uid}/{cid}` (detail), `GET /{uid}/{cid}/sources` (citation sources, plan 42 — see §13), canvas documents `GET /{uid}/{cid}/documents` · `…/documents/latest?path=` · `…/documents/versions?path=` · `…/documents/versions/{n}?path=` and `POST …/documents/versions` (plan 44, `router/documents/documents.py` — see §13), canvas comments `GET …/documents/comments?path=` · `POST …/documents/comments` · `PATCH …/documents/comments/{id}` · `DELETE …/documents/comments/{id}` (plan 44 4.4, `router/documents/comments.py`), canvas suggestions `GET …/documents/suggestion?path=` · `PUT …/documents/suggestion` · `DELETE …/documents/suggestion?path=` (plan 44 4.6, `router/documents/suggestions.py`), canvas export `POST …/documents/export` (plan 44 4.5, `router/documents/documents.py`), `DELETE /{uid}/{cid}`, `PATCH …/title` · `POST …/title/generate` (`/rename` with no text: the branch to `leafMessageId` titled by the agent's main model) · `…/archive` · `…/unarchive` · `…/pin` · `…/unpin`, `POST …/report`.
 
 **Messages** `/v1/messages`: `POST /{uid}/{cid}` (append), `PATCH …/{mid}` (finalize AI placeholder), `POST …/{mid}/like` · `…/dislike`.
 
@@ -574,6 +574,21 @@ terminal → _finish_run writes content+raw_events+checkpoint_id; event_log.mark
 
 ---
 
+## 17a. Model providers & user keys (plan 47)
+
+| Piece | Where | What |
+| --- | --- | --- |
+| Tables | `user_providers`, `user_agent_model_overrides` (migrations `0065`, `0066`) | Provider state (derived: `configured` / `validated` / `active` / `inactive` / `broken`) and the per-user model per agent slot; the key is a `user_secrets` row, `purpose = llm_provider:<id>:api_key` |
+| Lifecycle | `engine/account/providers.py` | `save_key` (seal → `POST /providers/{id}/validate` → commit or roll back), `retest_provider`, `set_enabled`, `remove_provider`, `mark_broken`, `broken_from_response`, the daily check loop `run_provider_daily_check` |
+| Delivery | `engine/account/providers.py` | `credentials_for(user, providers, run_id=…)` (each checked active, opened with reason `model_call`), `credentials_header` → `X-Provider-Credentials`, `required_headers` (voice, compaction), `side_call_credentials(user, spec)` (titles, suggestions: the provider of the agent's main model alone; `None` → skipped), `all_active_credentials` (internal credentials) |
+| Picker, slots, checks | `engine/agents/model_availability.py` | The catalogue cache (`GET /catalog/models`), `picker`, `check_specs_offered` (422 `model_provider_inactive`), `fetch_model_slots` (`GET /agents/{uid}/{slug}/model-slots`), `resolve_run_models` (providers + `model_overrides`, raises `ProviderAccessError`), `get_model_choice` / `put_model_choice` |
+| Run start | `engine/inference/start.py::check_run_models`, called by `create_run_and_respond` (every start) | 409 / 428 before any run row |
+| Run legs | `engine/inference/runs/manager.py` | `_run_providers[run_id]` (ids only); `_leg_credentials` per `/stream` and `/resume` leg; `_provider_failure` (401 / 428 on a leg), `_note_run_error` (`RUN_ERROR` with the code) |
+| Routes | `router/account/providers.py` (`/v1/providers`), `router/agents/model_choice.py` (`/v1/agents/{uid}/{agent}/model`), `router/agents/catalog.py` (`GET /v1/catalog/models`) | See [keys-and-providers](../flows/keys-and-providers.md) for every shape |
+| Other call sites | `engine/conversations/{titles,suggestions,compaction}.py`, `engine/inference/{speech,voice}.py`, `engine/automation/{workflow_runs,scheduled_tasks,workflow_schedules}.py`, `engine/inference/credentials.py` | The header on every model-backed call except embeddings (phase 4); scheduled fires record `provider_*` codes |
+
+Tests stub the six choke points with the autouse `_providers_open` fixture (`tests/dialogue_bridge/conftest.py`); a test that pins the real behaviour requests `real_providers` (or `providers_on`, which also seeds active providers).
+
 ## 18. Skills, memories, catalog (agents-service proxies)
 
 - **Catalog** — `GET /v1/catalog/agents` returns the in-memory agent cache; on miss, `sync_agents_with_service` calls the agents `/agents`, upserts manifests into `AgentTable` by id, deactivates any missing, and primes the cache. `engine/agents/catalog.py` holds the **lazy `_AGENT_CACHE`** (refresh-when-empty; adding/removing an agent needs a bridge restart to propagate — an architecture constraint). There is no MCP tool catalog: the agents service keeps none, and `GET /v1/catalog/tools` was removed.
@@ -592,7 +607,7 @@ Queue-based structured logging (mirrors the agents service): a non-blocking `Que
 
 ## 20. Deployment
 
-- **Dockerfile** — `python:3.12-slim`, installs deps, copies app, uvicorn on **8002**. Runs as `1000:1000`; TLS + secret-loading are prod-only compose overrides (the same `load-secrets-and-exec.sh` + `entrypoint-tls.sh` pattern as the other services; `REQUIRE_TLS`/`REQUIRE_MTLS` fail-closed). Local compose runs plain uvicorn (HTTP).
+- **Dockerfile** — `python:3.12-slim`, installs deps, copies app, uvicorn on **8002**. Runs as `1000:1000`; TLS is a prod-only compose override (`entrypoint-tls.sh`, like agents and rag_service; `REQUIRE_TLS`/`REQUIRE_MTLS` fail-closed). Every secret is read through its `*_FILE` env — no secret-to-env shim. Local compose runs plain uvicorn (HTTP).
 - **Dependencies (plan 46)** — `mcp==1.30.0` (the connection test's MCP client SDK, same pin as the agents), `httpx==0.28.1` (from 0.27.0; mcp 1.30 needs it), `idna==3.20` (IDNA host normalisation in the URL rules).
 - **Compose** — depends on `agents`, `chat_postgres`, `redis`; on the `backend`/`frontend` networks (+ `bridge_egress` on Dennis for Entra and KMS, + `mcp_net` for the `mcp_gateway` proxy, plan 46); env adds `USER_SECRETS_KMS_KEY_ID` / `USER_SECRETS_KMS_KEY_VERSION` and `MCP_GATEWAY_URL=http://mcp_gateway:4750`; env includes `DATABASE_URL`, `SESSION_TOKEN_SECRET`, `TRUSTED_PROXY_SECRET`, `INTERNAL_SERVICE_SECRET`, `REDIS_URL`(+password), the `ENTRA_*` sign-in config, and the session-signing config (`SESSION_SIGNING_*`: `file` backend locally with a mounted dev key).
 - **Postgres image must be `pgvector/pgvector:pg16`** (migration 0010 needs the `vector` extension). Migrations run automatically on startup (`alembic upgrade head` in the lifespan).

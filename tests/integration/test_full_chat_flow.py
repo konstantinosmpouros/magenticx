@@ -9,7 +9,7 @@ async def test_create_run_and_finalize_chat_flow(client, seeded_user, seeded_age
     async def fake_get_agent_by_id(_agent_id):
         return seeded_agent
 
-    async def fake_generate_title(_first_message):
+    async def fake_generate_title(_first_message, **_):
         return "Planned onboarding"
 
     monkeypatch.setattr(inference_start_utils, "get_agent_by_id", fake_get_agent_by_id)

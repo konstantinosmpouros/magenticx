@@ -6,12 +6,12 @@ from core.database import get_db
 from schema import AgentPublic, BuiltinToolInfo, ModelChoice
 from engine.agents.catalog import (
     fetch_builtin_tools_from_agents_service,
-    fetch_models_from_agents_service,
     get_cached_agents,
     get_usable_agent,
     list_user_agents,
     sync_agents_with_service,
 )
+from engine.agents import model_availability
 from engine.conversations.suggestions import (
     generate_conversation_suggestions,
     recent_conversations_for_suggestions,
@@ -51,10 +51,11 @@ async def get_available_agents(user: AuthUser = Depends(require_current_user), d
 
 
 @router.get("/models", response_model=list[ModelChoice], status_code=status.HTTP_200_OK)
-async def get_available_models(_: AuthUser = Depends(require_current_user)):
-    """The models a user agent may run on (the builder's model picker), in order."""
-    payload = await fetch_models_from_agents_service()
-    logger.info("models_fetched", "Fetched the agent model list from agents service", count=len(payload))
+async def get_available_models(user: AuthUser = Depends(require_current_user), db: AsyncSession = Depends(get_db)):
+    """The models a user agent may run on (the builder's model picker): plan 47's picker
+    rule — the offered models of the caller's active providers, newest first per provider."""
+    payload = await model_availability.builder_model_choices(db, user.id)
+    logger.info("models_fetched", "Listed the caller's offered models", count=len(payload))
     return [ModelChoice.model_validate(item) for item in payload]
 
 
@@ -93,6 +94,9 @@ async def getSuggestions(
 
     recent_conversations = await recent_conversations_for_suggestions(db, current_user.id)
     suggestions = await generate_conversation_suggestions(
+        user_id=current_user.id,
+        # Written by the agent's own main model (plan 47 §3.6); no agent → none.
+        model=await model_availability.side_call_model(db, current_user.id, agent),
         agent_name=agent.name if agent else None,
         agent_description=agent.description if agent else None,
         recent_conversations=recent_conversations,

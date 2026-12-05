@@ -129,7 +129,7 @@ async def _seed_user_data(session_factory, user, agent, *, conversations=3, mess
                 ids["messages"].append(msg.id)
                 if m % 2:
                     ids["threads"].add(thread)
-                    s.add(MessageEmbeddingTable(message_id=msg.id, embedding=[0.0] * 1536, model="m"))
+                    s.add(MessageEmbeddingTable(message_id=msg.id, embedding=[0.0] * 1536, dimensions=1536, model="m"))
                     s.add(MessageUsageTable(message_id=msg.id, conversation_id=conv.id, user_id=user.id,
                                             agent_id=agent.id, scope="main", agent_name="A",
                                             created_at=datetime(2026, 10, 8)))

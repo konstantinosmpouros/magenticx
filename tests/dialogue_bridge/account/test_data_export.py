@@ -196,6 +196,21 @@ async def test_a_text_only_export_carries_no_attachment_bytes(
 
 
 @pytest.mark.asyncio
+async def test_the_profile_carries_the_users_time_zone_and_locale(
+    session_factory, seeded_user, seeded_agent, agents_upstream
+):
+    await _seed(session_factory, seeded_user, seeded_agent)
+    async with session_factory() as session:
+        user = await session.get(UserTable, seeded_user.id)
+        user.time_zone, user.locale = "Europe/Athens", "el-GR"
+        await session.commit()
+    archive = await _collect(seeded_user.id, include_attachments=False)
+    with zipfile.ZipFile(io.BytesIO(archive)) as zf:
+        profile = json.loads(zf.read("account/profile.json"))
+    assert (profile["time_zone"], profile["locale"]) == ("Europe/Athens", "el-GR")
+
+
+@pytest.mark.asyncio
 async def test_without_the_agents_service_the_export_says_so(
     session_factory, seeded_user, seeded_agent, agents_upstream
 ):

@@ -19,6 +19,7 @@ from engine.automation.scheduled_tasks import scheduler
 from engine.account.deletion import run_account_purger
 from engine.account.user_secrets import drain_usage_writes, run_user_secrets_maintenance
 from engine.agents.mcp_sweep import run_mcp_sweep
+from engine.account.providers import run_provider_daily_check
 from engine.agents.trials import run_trial_sweeper
 from engine.conversations.embeddings import run_embedding_sweeper
 from engine.conversations.runtime_reaps import drain_runtime_reaps
@@ -40,6 +41,8 @@ from router import (
     commands_router,
     user_agents_router,
     agent_tools_router,
+    model_choice_router,
+    providers_router,
     mcp_oauth_router,
     mcp_servers_router,
     auth_router,
@@ -193,6 +196,10 @@ async def lifespan(app: FastAPI):
     # and re-list each enabled server's tools daily (the rug-pull check).
     mcp_stop_event = asyncio.Event()
     mcp_task = asyncio.create_task(run_mcp_sweep(mcp_stop_event))
+    # Model providers (plan 47): re-test every active provider once a day —
+    # refresh its model list, mark it broken when the key was revoked.
+    provider_stop_event = asyncio.Event()
+    provider_task = asyncio.create_task(run_provider_daily_check(provider_stop_event))
     yield
     embedding_stop_event.set()
     purger_stop_event.set()
@@ -200,9 +207,11 @@ async def lifespan(app: FastAPI):
     workflow_stop_event.set()
     secrets_stop_event.set()
     mcp_stop_event.set()
+    provider_stop_event.set()
     await scheduler.stop()
     await task_consumers.stop()
-    for task in (embedding_task, purger_task, reap_task, trial_task, workflow_task, secrets_task, mcp_task):
+    for task in (embedding_task, purger_task, reap_task, trial_task, workflow_task, secrets_task, mcp_task,
+                 provider_task):
         try:
             await asyncio.wait_for(task, timeout=10)
         except asyncio.TimeoutError:
@@ -299,6 +308,18 @@ app.include_router(
     agent_tools_router,
     prefix="/v1/agents",
     tags=["Agent Tools"],
+)
+# Plan 47: an agent's model slots and the user's per-slot choice (also the
+# composer's effort fields), and Settings → Providers.
+app.include_router(
+    model_choice_router,
+    prefix="/v1/agents",
+    tags=["Agent Models"],
+)
+app.include_router(
+    providers_router,
+    prefix="/v1/providers",
+    tags=["Providers"],
 )
 # Plugins → MCP servers (plan 39 B3, plan 46 Part D): the user's MCP servers,
 # and the two public OAuth routes (the callback and our client metadata).

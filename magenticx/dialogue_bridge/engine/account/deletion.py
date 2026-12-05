@@ -58,6 +58,7 @@ from core.database import (
     UsageDailyGroupTable,
     UsageDailyTable,
     UserAgentToolPrefTable,
+    UserAgentModelOverrideTable,
     UserMcpServerTable,
     UserPreferencesTable,
     UserTable,
@@ -71,6 +72,7 @@ from core.security.tls import get_httpx_verify
 from core.settings import settings
 from engine.account.status import open_deletion
 from engine.account.auth import revoke_all_sessions
+from engine.account.providers import purge_user as purge_user_providers
 from engine.account.user_secrets import purge_user as purge_user_secrets
 from engine.agents.mcp_oauth import revoke_all_for_user as revoke_mcp_oauth
 
@@ -381,6 +383,8 @@ async def _step_user_secrets(user_id: str, deletion_id: str, counts: dict[str, A
     """
     async with SessionLocal() as session:
         counts["mcp_oauth_revoked"] = counts.get("mcp_oauth_revoked", 0) + await revoke_mcp_oauth(session, user_id)
+        # Plan 47: the provider rows go with their keys, so no call can use one.
+        counts["user_providers"] = counts.get("user_providers", 0) + await purge_user_providers(session, user_id)
         removed = await purge_user_secrets(session, user_id=user_id)
         await session.commit()
     counts["user_secrets"] = counts.get("user_secrets", 0) + removed
@@ -657,8 +661,11 @@ async def _step_user(user_id: str, deletion_id: str, counts: dict[str, Any]) -> 
             raise CrossUserReferenceError(f"{foreign} conversation(s) of other users use this user's agents")
         # Secrets have their own step; this catches a deletion that resumed past
         # it (recorded before the step existed) and any secret saved since.
+        await purge_user_providers(session, user_id)
         await purge_user_secrets(session, user_id=user_id)
         for table, column in (
+            # Plan 47: the per-agent model choices cascade with the user too.
+            (UserAgentModelOverrideTable, UserAgentModelOverrideTable.user_id),
             (UserPreferencesTable, UserPreferencesTable.user_id),
             (UserAgentToolPrefTable, UserAgentToolPrefTable.user_id),
             # The MCP servers installed on the Plugins page (plan 39 B3).

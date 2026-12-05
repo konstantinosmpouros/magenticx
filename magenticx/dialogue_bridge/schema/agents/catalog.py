@@ -56,12 +56,14 @@ class AgentPublic(BaseModel):
 
 
 class ModelChoice(BaseModel):
-    """One entry of the user-agent model allowlist, in the agents service's order."""
+    """One model the builder may pick (plan 47's picker rule): ``id`` is the spec,
+    ``provider`` its provider; grouped by provider, newest first."""
     model_config = ConfigDict(populate_by_name=True)
 
     id: str
     label: str = ""
     default: bool = False
+    provider: str | None = None
 
 
 class BuiltinToolInfo(BaseModel):
