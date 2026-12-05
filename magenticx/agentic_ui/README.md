@@ -1,21 +1,22 @@
 # Agentic UI
 
-`agentic_ui` is the browser-facing frontend for mAgenticX. It is a React 18 + Vite single-page application that renders the chat workspace, authenticates through the dialogue bridge, streams AG-UI events over a WebSocket per active run (with cursor-based reconnect backed by Redis Streams), and exposes agent-specific interaction features such as planning traces, sub-agent activity, branching, file attachments, voice dictation, archive flows, and conversation reporting.
+`agentic_ui` is the browser-facing frontend for mAgenticX. It is a React 18 + Vite single-page application, built into static files and served by nginx. It renders the chat workspace and the pages around it (agents, automations, workflows, artifacts, plugins), signs users in through the dialogue bridge, and follows each run's AG-UI events over a resumable Server-Sent Events (SSE) stream, folding them into a timeline of thinking, tool calls, plans, sub-agents and approvals.
 
-The UI does not call the agents service, the RAG service, Chroma, or Postgres directly. Every backend request goes through the dialogue bridge under `/api/v1/*`, with nginx acting as the production reverse proxy inside the UI container.
+The UI does not call the agents service, the RAG service, Chroma, Redis or Postgres directly. Every backend request goes through the dialogue bridge under `/api/v1/*`, with nginx inside the UI container acting as the reverse proxy.
+
+The authoritative reference for the code layout is [docs/development/frontend-architecture.md](../../docs/development/frontend-architecture.md). This README is the overview; where a doc covers a topic in depth, it links there.
 
 ## Responsibilities
 
-- Authenticate users against the bridge and keep bridge-issued session cookies fresh.
-- Render the main chat experience, including agent selection, conversation history, message editing, branching, and private-mode state.
-- Stream AG-UI inference events and normalize them into visible assistant output, thinking timelines, tool activity, plan snapshots, and sub-agent traces.
+- Sign users in with Microsoft Entra ID through the bridge and keep the bridge-issued session cookies fresh (silent refresh, account switching).
+- Render the chat: agent selection, conversation history, message editing, branching, private mode, slash commands, queued messages.
+- Fold AG-UI run events into visible answers, thinking, tool activity, plan snapshots, sub-agent traces, approvals (HITL), citations, charts and artifacts.
+- Follow server-owned runs that survive navigation and refresh: hydrate active runs on load and resume each SSE stream from the last seen event (`since=<seq>`) without restarting the run.
+- Follow async sub-agent tasks (plan 41) on the conversation's own event channel.
+- Host the pages around the chat: the agents gallery, agent page and builder, Automations (schedules + workflows), the workflow builder, Artifacts, Plugins (skills + MCP servers).
+- Host the document canvas, voice mode, dictation, sharing, reporting, search and the settings panel (usage, data export, account deletion).
 - Validate files before upload and hand attachment persistence to the bridge.
-- Support voice dictation and drop the resulting transcript back into the message composer.
-- Support conversation archive and unarchive flows across the sidebar, header actions, and profile panel.
-- Support conversation-level reporting, with optional targeting of a specific assistant message from the AI action bar.
-- Provide a registry-driven keyboard shortcut system for global chat actions, composer send flows, and dismissible overlays.
-- Manage server-owned detached inference runs that survive navigation and browser refresh — hydrating active runs on page load and reconnecting the WebSocket observer (with `since=<lastSeenSeq>` cursor-based replay from Redis) without restarting the run.
-- Cache lightweight UI state locally so reloads feel faster without storing the entire conversation transcript in the browser.
+- Cache lightweight UI state locally so reloads feel faster, without storing whole transcripts in the browser.
 
 ## System Position
 
@@ -29,91 +30,100 @@ flowchart LR
     RAG["RAG Service"]
     Entra["Microsoft Entra ID"]
     PG["Postgres"]
+    Redis["Redis\nrun event log"]
 
     User --> UI
     UI --> Nginx
     Nginx --> Bridge
     Bridge --> Entra
     Bridge --> PG
+    Bridge --> Redis
     Bridge --> Agents
     Agents --> RAG
 ```
 
 ## Runtime Architecture
 
-At runtime, the UI is mostly a state orchestration layer around the chat page. `App.tsx` wires global providers, the router selects the active page, and `ChatPage.tsx` coordinates session rehydration, data fetching, WebSocket streaming, persistence, and the main interaction state.
+`App.tsx` wires the global providers (TanStack Query, themes, tooltips, toasts) and the routes. `app/WorkspaceShell.tsx` is a layout route: the persistent shell (sidebar, search, settings and dialog modals, the welcome tour) that never unmounts while the URL picks the view in its `<Outlet/>`. `app/useChatWorkspace.tsx` builds the workspace bundle once per render, and the route views read it through `app/workspaceContext.ts`.
 
 ```mermaid
 flowchart TD
     Main["main.tsx"]
-    App["App.tsx"]
-    Router["react-router-dom"]
-    Login["pages/Login.tsx"]
-    Chat["pages/ChatPage.tsx"]
-    Arch["pages/Architecture.tsx"]
-    Test["pages/Test.tsx"]
-    API["lib/api.ts"]
-    AGUI["lib/agui.ts + hooks/useInferenceRuns.ts"]
-    Storage["authStorage.ts + uiStateStorage.ts"]
-    UI["chat/* components"]
+    App["App.tsx\nproviders + routes"]
+    Shell["app/WorkspaceShell\n(layout route)"]
+    Workspace["app/useChatWorkspace\n+ workspaceContext"]
+    Views["pages/*View\n(in the shell's Outlet)"]
+    Public["Login / SharedConvPage /\nlegal pages"]
+    Features["features/*"]
+    Shared["shared/\nui, lib/api, lib/types, stores"]
 
     Main --> App
-    App --> Router
-    Router --> Login
-    Router --> Chat
-    Router --> Arch
-    Router --> Test
-    Chat --> API
-    Chat --> AGUI
-    Chat --> Storage
-    Chat --> UI
+    App --> Shell
+    App --> Public
+    Shell --> Workspace
+    Shell --> Views
+    Views --> Features
+    Workspace --> Features
+    Features --> Shared
 ```
+
+Dependencies run one way: `app`/`pages` → `features` → `shared`. `shared/` never imports from a feature.
 
 ## Routes
 
-The app defines a small set of browser routes:
+| Route | View | Notes |
+| --- | --- | --- |
+| `/`, `/c/:conversationId` | `ChatView` | Inside `WorkspaceShell` |
+| `/agents`, `/agents/:agentId` | `AgentsView` → gallery, agent page | Agent page tabs: Overview, Tools, Skills, Approvals, Memory, History |
+| `/agents/new`, `/agents/:agentId/edit` | `AgentsView` → agent builder | |
+| `/automations` | `AutomationsView` | Schedules and workflows; `/tasks` redirects here, query kept |
+| `/workflows/new`, `/workflows/:id/edit` | `WorkflowBuilderView` | |
+| `/workflows/:id`, `/workflows/:id/runs/:runId` | `WorkflowView` | A workflow's latest run, or one run |
+| `/artifacts` | `ArtifactsView` | Every file of the user's, across conversations |
+| `/plugins` | `PluginsView` | `?tab=skills\|mcp` |
+| `/login` | `Login` | "Sign in with Microsoft" |
+| `/share/:token` | `SharedConvPage` | Public read-only snapshot, optional signed-in continuation |
+| `/terms`, `/privacy`, `/cookies` | Legal pages | Reachable before cookie consent |
+| anything else | `NotFound` | |
 
-- `/` and `/c/:conversationId` render `ChatView` inside the persistent `ChatShell` (a layout route whose shell never unmounts across chat navigations).
-- `/automations` renders `AutomationsView` (the Automations page) in that same shell; the old `/tasks` redirects there with its query string kept.
-- `/login` renders the credential-based login flow.
-- `/share/:token` renders a public shared conversation snapshot with optional authenticated continuation.
-- `/terms` and `/privacy` render legal pages.
-- Any unknown route falls back to `NotFound`.
+Every page except the chat is lazy-loaded and prefetched once someone is signed in (`app/routeLoaders.ts`).
 
-## Main UI Logic
+## Features
 
-`src/pages/ChatPage.tsx` is the operational center of the frontend. It owns the current conversation, draft message text, attachments, selected agent, preferences, active plan snapshots, dictation state, sidebar state, conversation pagination state, archived conversation pagination state, report-dialog state, and the currently streamed assistant response.
+Each feature owns its `components/`, `hooks/`, `handlers/` and `lib/` under `src/features/<feature>/`.
 
-The page delegates behavior to modular handlers instead of placing all business logic inline:
+| Feature | What it does | Flow doc |
+| --- | --- | --- |
+| `chat` | Transcript, composer, sidebar, header, approval cards, slash command menu, message parts | [conversation-management](../../docs/flows/conversation-management.md), [slash-commands](../../docs/flows/slash-commands.md) |
+| `inference` | The AG-UI run engine: run start/observe, the timeline fold, HITL, async sub-agent task tree | [inference-streaming](../../docs/flows/inference-streaming.md), [async-subagents](../../docs/flows/async-subagents.md), [agui-protocol](../../docs/development/agui-protocol.md) |
+| `agents` | Agents gallery, agent page, agent builder | [agent-builder](../../docs/flows/agent-builder.md), [agent-memory](../../docs/flows/agent-memory.md), [agent-version-history](../../docs/flows/agent-version-history.md) |
+| `automations` | The Automations page: schedules and workflow rows | [scheduled-tasks](../../docs/flows/scheduled-tasks.md) |
+| `workflows` | Workflow builder and run view | [workflows](../../docs/flows/workflows.md) |
+| `artifacts` | The Artifacts page: every file, grid or list | [attachments](../../docs/flows/attachments.md) |
+| `canvas` | The document canvas for `.md` files: edit, comments, suggestions, versions, export, Ask agent | [canvas](../../docs/flows/canvas.md) |
+| `plugins` | The Plugins page: your skills and your MCP servers | [remote-skills](../../docs/flows/remote-skills.md), [mcp-servers](../../docs/flows/mcp-servers.md) |
+| `settings` | Settings panel (General, Personalization, Voice, Usage, Security, Data controls, Account), shortcuts and help panels | [usage-analytics](../../docs/flows/usage-analytics.md), [data-export](../../docs/flows/data-export.md), [account-deletion](../../docs/flows/account-deletion.md), [user-preferences](../../docs/flows/user-preferences.md) |
+| `voice` | Voice mode (realtime, over WebRTC) | [voice-mode](../../docs/flows/voice-mode.md) |
+| `sharing` | Share panel | [conversation-sharing](../../docs/flows/conversation-sharing.md) |
+| `auth` | Session effects, account switching, sign-in sky, the first-visit welcome story (plan 49) | [authentication-and-session](../../docs/flows/authentication-and-session.md) |
+| `onboarding` | The pet-led tour after the welcome (plan 49) | |
+| `attachments` | Attachment preview panel and attachment handler | [attachments](../../docs/flows/attachments.md) |
+| `reporting`, `search`, `catalog` | Report panel, search panel, agent and tool discovery | [catalog](../../docs/flows/catalog.md) |
 
-- `handlers/auth.ts` handles login/logout side effects and post-auth bootstrap.
-- `runtime/inference.ts` prepares send, edit, retry, and shared-continuation start requests for the backend-owned inference API.
-- `hooks/useInferenceRuns.ts` observes active runs, applies AG-UI run events, and hydrates detached runs after navigation or refresh.
-- `lib/agui.ts` defines client-side AG-UI schemas for plan, sub-agent, and HITL custom events.
-- `handlers/preferences.ts` computes enabled tool state and saves user preferences.
-- `handlers/attachments.ts` manages file picking, paste flows, validation, and download behavior.
-- `handlers/shortcuts.ts` maps shared shortcut IDs onto page-owned actions, while `hooks/useKeyboardShortcuts.ts` attaches the global listener.
-- `handlers/messages.tsx`, `handlers/agents.ts`, and branching/retry/edit handlers cover conversation-level user actions.
+### MCP servers
+
+There are no built-in MCP tools and no tool catalogue picker in the settings. Each user adds their own remote MCP servers on **Plugins → MCP servers** (a catalogue vendor server or a custom URL), connects OAuth where needed, and switches servers and tools on per agent. Writing a secret asks for a fresh Microsoft sign-in in a popup (step-up). The stack's own `mcp_gateway` is only an egress proxy the backend uses; the UI never talks to it. See [mcp-servers.md](../../docs/flows/mcp-servers.md) and [frontend-architecture § The Plugins page](../../docs/development/frontend-architecture.md#the-plugins-page-plan-39).
 
 ## Authentication and Session Model
 
-The UI uses the dialogue bridge as the sole auth surface. It does not store backend tokens directly. Instead:
+Microsoft Entra ID is the only way in (plan 29): there is no username/password login. The bridge is the sole auth surface and the UI never holds a token.
 
-- the bridge sets session and refresh cookies
-- the UI calls `/api/v1/auth/session` to restore browser state
-- the UI periodically refreshes the server session via `/api/v1/auth/session/refresh`
-- local storage keeps only a lightweight session snapshot for UX continuity
-
-`src/shared/lib/authStorage.ts` stores:
-
-- `userId`
-- `expiresAt`
-- serialized `user`
-- `lastConversationId`
-- `selectedAgent`
-- `isPrivateMode`
-
-That local snapshot is a UX cache, not the source of truth. The bridge session remains authoritative.
+- "Sign in with Microsoft" navigates to `/api/v1/auth/oidc/login`; the bridge runs the OIDC round trip and sets HttpOnly session and refresh cookies plus a readable CSRF cookie (double-submit).
+- `GET /api/v1/auth/session` restores browser state; `POST /api/v1/auth/session/refresh` renews it, both before expiry (a timer in `useSessionEffects`) and on the first 401 (`shared/lib/http.ts` → `shared/lib/sessionRefresh.ts`, single-flight across tabs).
+- Several accounts can be signed in on one browser: the others are parked server-side and the account menu switches between them (`features/auth/hooks/useAccountSwitching.ts`).
+- Writing a secret (an MCP server key) can require a fresh sign-in popup (`shared/hooks/useStepUp.ts`).
+- An account awaiting deletion signs in to a frozen session that shows `PendingDeletionScreen`.
+- `localStorage` keeps only a lightweight session snapshot for UX continuity (`shared/lib/authStorage.ts`, key `mx_auth_session`); the bridge session is authoritative.
 
 ```mermaid
 sequenceDiagram
@@ -127,212 +137,129 @@ sequenceDiagram
     B-->>U: 302 to Microsoft
     U->>E: sign in (password, MFA — at Microsoft)
     E-->>B: 302 to /api/v1/auth/oidc/callback
-    B-->>UI: Set session + refresh cookies, 302 to /
-    UI->>UI: Save lightweight session snapshot
+    B-->>UI: Set session, refresh and CSRF cookies, 302 to /
     UI->>B: GET /api/v1/auth/session
     B-->>UI: Authenticated user payload
+    UI->>UI: Save lightweight session snapshot
 ```
+
+Full flow, cookies, refresh and account switching: [authentication-and-session.md](../../docs/flows/authentication-and-session.md).
 
 ## Bootstrap and Rehydration
 
-`useAuthRehydrateEffect(...)` is the startup path for an already-open browser session. It:
+`useAuthRehydrateEffect(...)` (`features/auth/hooks/useSessionEffects.ts`) is the startup path for an already-open browser session. It:
 
-1. Calls `restoreSession()` against the bridge.
-2. Clears local browser state if the server session is gone.
-3. Loads the IndexedDB UI snapshot when available.
-4. Fetches agents, tools, preferences, and conversation summaries.
-5. Rehydrates the last opened conversation if an ID is known.
+1. Starts reading the IndexedDB UI snapshot for the stored user while it restores the session against the bridge (retrying while the bridge is unreachable, with the loader up).
+2. Clears local browser state and shows the sign-in page if the bridge says there is no session.
+3. Paints from the snapshot when it belongs to the same user.
+4. Raises `sessionReady` so a deep-linked conversation starts loading, then fetches agents, skills, preferences and conversation summaries.
 
-The hook uses the local and IndexedDB caches as accelerators, but server responses still win.
+The local and IndexedDB caches are accelerators; server responses win.
 
 ```mermaid
 flowchart TD
     Start["App opens"]
-    Restore["GET /api/v1/auth/session"]
-    NoSession["Clear local session and show logged-out state"]
-    Snapshot["Load IndexedDB UI snapshot"]
-    Fetch["Fetch agents, tools, preferences, conversations"]
-    Detail{"Known last conversation?"}
-    LoadConv["Fetch conversation detail"]
-    Ready["Chat page ready"]
+    Restore["GET /api/v1/auth/session\n(+ IndexedDB snapshot read in parallel)"]
+    NoSession["Clear local session, show sign-in"]
+    Snapshot["Paint from the snapshot (same user only)"]
+    Ready["sessionReady: route loads its conversation"]
+    Fetch["Fetch agents, skills, preferences, conversations"]
 
     Start --> Restore
     Restore -->|Unauthenticated| NoSession
     Restore -->|Authenticated| Snapshot
-    Snapshot --> Fetch
-    Fetch --> Detail
-    Detail -->|Yes| LoadConv
-    Detail -->|No| Ready
-    LoadConv --> Ready
+    Snapshot --> Ready
+    Ready --> Fetch
 ```
 
 ## Data Access Layer
 
-`src/shared/lib/api/` centralizes all network traffic and uses `withSessionRequest(...)` from `src/shared/lib/utils.ts` to include credentials and CSRF protection. The UI expects the backend to be exposed under `/api/v1`.
+All network traffic goes through `src/shared/lib/api/` (one module per domain, re-exported from `index.ts`), built on `src/shared/lib/http.ts`. `http.ts` adds credentials, the CSRF token and a correlation id (`withSessionRequest` in `shared/lib/utils.ts`), refreshes the session once on a 401, and validates each response against a Zod schema from `shared/lib/schemas.ts` (strict in development, fail-open in production). A component or hook that calls `fetch()` itself is wrong.
 
-Main endpoint groups:
+The UI expects the backend under `/api/v1`. Main groups:
 
-- Auth
-  - `/auth/oidc/login` (full-page redirect to Microsoft — the only sign-in)
-  - `/auth/session`
-  - `/auth/session/refresh`
-  - `/auth/logout`
-- Catalog
-  - `/catalog/agents`
-- Preferences
-  - `/preferences/{userId}`
-- Conversations
-  - `/conversations/{userId}`
-  - `/conversations/{userId}/archived`
-  - `/conversations/{userId}/{conversationId}`
-  - `/conversations/{userId}/{conversationId}/title`
-  - `/conversations/{userId}/{conversationId}/archive`
-  - `/conversations/{userId}/{conversationId}/unarchive`
-  - `/conversations/{userId}/{conversationId}/report`
-- Messages
-  - `/messages/{userId}/{conversationId}`
-  - `/messages/{userId}/{conversationId}/{messageId}`
-  - like/dislike endpoints
-- Attachments
-  - `/attachments/download/{userId}/{conversationId}/{messageId}/{blobId}`
-- Inference
-  - `/inference/runs/{userId}/start` — backend-owned start for new, send, edit, retry, and shared continuation
-  - `/inference/runs/{userId}?status=active` — list active runs for hydration
-  - `/inference/runs/{userId}/{runId}/ws` — WebSocket observer with `since=<seq>` resume (Redis-backed replay)
-  - `/inference/runs/{userId}/{runId}/stream` — **Deprecated** legacy SSE observer; kept one release cycle for fallback
-  - `/inference/runs/{userId}/{runId}/cancel` — cancel a run
-- Shared conversations
-  - `/shared-conversations/{token}` — fetch a public read-only shared snapshot
-- Search
-  - `/search/{userId}` — workspace conversation search
-- Speech
-  - `/speech/dictation/{userId}`
-  - `/speech/read-aloud/{userId}/{conversationId}/{messageId}`
-- Voice
-  - `/voice/realtime/{userId}/session`
-  - `/voice/realtime/{userId}/conversation-event`
-  - `/voice/realtime/{userId}/end`
+| Group | Prefix | Module |
+| --- | --- | --- |
+| Auth, accounts, sessions | `/auth` | `auth.ts` |
+| Account (profile, avatar, deletion) | `/account` | `account.ts` |
+| Catalog (agents, models, built-in tools, suggestions) | `/catalog` | `catalog.ts` |
+| Agents (custom agents, tools, approvals, model) | `/agents` | `agents.ts`, `approvalModes.ts` |
+| Conversations (list, archive, share, fork, compact, documents, sources, queue) | `/conversations`, `/shared-conversations` | `conversations.ts`, `sharing.ts`, `documents.ts`, `citations.ts` |
+| Messages | `/messages` | `messages.ts` |
+| Attachments, artifacts, thumbnails, remote images | `/attachments`, `/remote-images` | `attachments.ts`, `remoteImages.ts` |
+| Inference runs (start, list active, cancel, resume, events) | `/inference/runs` | `inference.ts`, `inference-stream.ts` |
+| Async sub-agent tasks (SSE via `reconnecting-stream.ts`) | `/tasks`, `/conversations/{user}/{conv}/events` | `asyncTasks.ts` |
+| Skills, plugins (MCP servers), memories, slash commands | `/skills`, `/plugins`, `/memories`, `/commands` | `skills.ts`, `plugins.ts`, `memories.ts`, `commands.ts` |
+| Schedules, workflows | `/scheduled-tasks`, `/workflows`, `/workflow-runs` | `tasks.ts`, `workflows.ts` |
+| Preferences, usage, export | `/preferences`, `/usage`, `/export` | `preferences.ts`, `usage.ts`, `export.ts` |
+| Search, speech, voice, favicons | `/search`, `/speech`, `/voice`, `/favicons` | `search.ts`, `voice.ts`, `favicons.ts` |
+
+The bridge side of every route: [dialogue-bridge-reference.md](../../docs/development/dialogue-bridge-reference.md).
 
 ## AG-UI Streaming Model
 
-The most important runtime path is the detached inference run. Instead of opening a direct stream proxy or persisting messages itself, the UI calls `beginRun(request)` on the globally-instantiated `useInferenceRuns` hook. This:
+The most important runtime path is the detached inference run. The UI never proxies a model stream or persists messages itself. `useInferenceRuns` (`features/inference/useInferenceRuns.ts`, one instance in the workspace) handles it:
 
-1. calls `POST /api/v1/inference/runs/{userId}/start` on the bridge
-2. receives the latest conversation detail, sidebar summary, run, and AI placeholder message
-3. opens a WebSocket observer via `connectInferenceWebSocket(userId, runId, applyRunEvent, controller.signal)` that targets `/api/v1/inference/runs/{userId}/{runId}/ws`, sends `{"type":"subscribe","since":<lastSeenSeq>|null}`, and consumes server frames as they arrive
+1. `POST /api/v1/inference/runs/{userId}/start` starts the run on the bridge and returns the conversation detail, sidebar summary, run and AI placeholder message. If the conversation is busy, the message can be queued instead (up to five).
+2. `connectInferenceStream(...)` (`shared/lib/api/inference-stream.ts`) opens `GET /api/v1/inference/runs/{userId}/{runId}/events` as SSE. Frames are a `snapshot` on a fresh subscribe, one `event` per Redis stream entry (its `seq` is the SSE event id), then `terminal`.
+3. The client keeps the last `seq` per run. After any drop it reconnects with `?since=<seq>` and the bridge replays what was missed from Redis. Backoff is `[250 ms … 30 s]` and never gives up (a run paused at an approval may wait for minutes); an offline tab waits for the browser's `online` event. A 400/401/403/404 is permanent.
+4. Each event goes through `applyRunEvent(...)`, which updates the run state, the conversation list and the timeline, at most once per animation frame.
 
-If the run is already terminal, the server returns a one-shot snapshot from Postgres and closes; otherwise it `XREAD BLOCK`s the per-run Redis stream and forwards events as `{"type":"event","seq":"<stream-id>","payload":...}`. The client tracks `lastSeenInferenceSeq[runId]` in a module-level map. On any non-user-initiated close the client reconnects with exponential backoff `[250, 500, 1000, 2000, 5000]` ms and resends `subscribe` with the latest cursor — missed events are replayed from Redis up to the 1 h post-terminal TTL. Close codes `4401` / `4403` / `4404` surface as `PermanentInferenceWebSocketError` with no retry; the "stream observer lost" toast only fires after 5 sustained transient failures.
+If the browser navigates away or refreshes, the run continues on the server. On remount, `getActiveInferenceRuns()` (`?status=active`) hydrates runs still in progress and reopens a stream for each. Cancel and approval resume are `POST …/{runId}/cancel` and `POST …/{runId}/resume`.
 
-Every incoming frame is normalized and routed through `applyRunEvent(event)`, which updates `runsByConversation`, the conversation list, and UI state in a single handler.
-
-If the browser navigates away or refreshes, the run continues on the server. On remount, `useInferenceRuns` calls `getActiveInferenceRuns()` to hydrate any runs still in progress and reopens the WebSocket per active run.
-
-Supported event categories include standard AG-UI events and app-specific custom events:
-
-- run lifecycle
-  - `RUN_STARTED`
-  - `RUN_ERROR`
-- thinking lifecycle
-  - `THINKING_START`
-  - `THINKING_TEXT_MESSAGE_CONTENT`
-  - `THINKING_END`
-- tool activity
-  - `TOOL_CALL_START`
-  - `TOOL_CALL_ARGS`
-  - `TOOL_CALL_RESULT`
-- text streaming
-  - `TEXT_MESSAGE_START`
-  - `TEXT_MESSAGE_CHUNK`
-  - `TEXT_MESSAGE_CONTENT`
-  - `TEXT_MESSAGE_END`
-- custom agentic extensions from `src/features/inference/agui.ts`
-  - `PLAN_SNAPSHOT`
-  - `TASK_SUBAGENT`
-  - `SUBAGENT_EVENT`
-  - `BEFORE_AGENT_EVENT`
-  - `HITL_INTERRUPT`
+Async sub-agent tasks (plan 41) use the same SSE pattern on the conversation channel (`/conversations/{user}/{conv}/events`) and per-task streams (`/tasks/{user}/{task}/events`), through `useBackgroundTasks`.
 
 ```mermaid
 sequenceDiagram
-    participant UI as Chat Page
+    participant UI as Chat view
     participant Hook as useInferenceRuns
     participant B as Dialogue Bridge
+    participant R as Redis
     participant A as Agents Service
 
     UI->>Hook: beginRun(request)
     Hook->>B: POST /api/v1/inference/runs/{userId}/start
-    B->>B: persist user action + AI placeholder (streaming_status='queued')
     B-->>Hook: detail + summary + run + placeholder
-    B->>B: launch detached asyncio task
-    Hook->>B: WS /api/v1/inference/runs/{userId}/{run_id}/ws
-    Hook->>B: {"type":"subscribe","since":<lastSeq>|null}
-    B->>A: POST /agents/{slug}/stream (inside background task)
-    A-->>B: AG-UI SSE frames
-    B->>B: XADD inference:run:{id}:events
-    B-->>Hook: {"type":"event","seq":"...","payload":...}
-    Hook->>Hook: applyRunEvent(...) — updates conversations, messages, thinking
-    Note over B: No per-chunk DB writes; per-chunk durability lives in Redis
-    B-->>Hook: {"type":"terminal"} → close 1000
+    B->>A: stream the agent (detached task)
+    A-->>B: AG-UI events
+    B->>R: XADD the run's event log
+    Hook->>B: GET .../{runId}/events?since=<seq> (SSE)
+    B-->>Hook: snapshot, then event frames (id = seq)
+    Hook->>Hook: applyRunEvent(...) folds into the timeline
+    B-->>Hook: terminal
 ```
 
-## Plan and Sub-Agent Rendering
+Full flow: [inference-streaming.md § Phase 4 - Observation (SSE)](../../docs/flows/inference-streaming.md).
 
-The UI is explicitly designed to show agentic traces, not just plain chat output. Two custom event families matter here:
+## Run Timeline
 
-- `PLAN_SNAPSHOT` updates the visible task plan cards shown above the transcript.
-- `TASK_SUBAGENT`, `SUBAGENT_EVENT`, `BEFORE_AGENT_EVENT`, and `HITL_INTERRUPT` build a structured sub-agent model that the UI can render after or during the run.
+The UI shows agentic traces, not just text. `features/inference/timeline.ts` folds the run's AG-UI events into a timeline client-side: standard events (run lifecycle, thinking, text messages, tool calls) plus the app's custom events declared in `features/inference/agui.ts`:
 
-This means the frontend is not merely rendering raw SSE lines. It is normalizing multiple event types into stable UI concepts.
+| Event | Renders as |
+| --- | --- |
+| `PLAN_SNAPSHOT` | The task plan |
+| `TASK_SUBAGENT`, `SUBAGENT_EVENT`, `SUBAGENT_COMPLETED`, `BEFORE_AGENT_EVENT` | Sub-agent cards and their nested timelines |
+| `TASK_LAUNCHED`, `TASK_SETTLED_INLINE`, `TASK_INPUT` | Async sub-agent task tree (plan 41) |
+| `HITL_INTERRUPT` | The approval card or an `ask_user` question in the composer's slot |
+| `SOURCES` | Search step chips and inline citations |
+| `PRESENT_ARTIFACT`, `RENDER_CHART` | File cards (a `.md` opens in the canvas) and charts |
+| `TOKEN_USAGE`, `CONTEXT_COMPACTION`, `USER_INTERJECTION` | Usage, compaction marker, a message queued during the answer |
 
-```mermaid
-flowchart TD
-    Frame["Incoming SSE frame"]
-    Parse["AG-UI schema parse"]
-    Custom{"Custom event?"}
-    Plan["Update latest plan snapshot"]
-    Task["Register sub-agent task"]
-    Sub["Append wrapped sub-agent event"]
-    Interrupt["Store HITL interrupt"]
-    Text["Append assistant text"]
-    Tool["Append tool call activity"]
-    Persist["Persist final message metadata"]
-
-    Frame --> Parse
-    Parse --> Custom
-    Custom -->|PLAN_SNAPSHOT| Plan
-    Custom -->|TASK_SUBAGENT| Task
-    Custom -->|SUBAGENT_EVENT / BEFORE_AGENT_EVENT| Sub
-    Custom -->|HITL_INTERRUPT| Interrupt
-    Custom -->|No| Text
-    Text --> Tool
-    Plan --> Persist
-    Task --> Persist
-    Sub --> Persist
-    Interrupt --> Persist
-    Tool --> Persist
-```
+The protocol itself: [agui-protocol.md](../../docs/development/agui-protocol.md).
 
 ## Conversation and Branching Model
 
-The UI supports branch-aware conversations rather than a single linear transcript. `useBranchingHandlers(...)` computes:
-
-- the currently active message path
-- child-message alternatives
-- the visible message set for the current branch
-
-This allows retries, edits, and alternate continuations without flattening everything into one timeline. `ChatBody` renders the active branch while `ChatHeader` and action handlers expose branch-sensitive controls.
+Conversations are branch-aware rather than one linear transcript. `useBranchingHandlers(...)` (`features/chat/handlers/messages.tsx`) computes the active message path, child-message alternatives and the visible message set, so retries, edits and alternate continuations keep their branches. `ChatBody` renders the active branch; `BranchControls` switches between alternatives.
 
 ## File Attachments
 
-Attachment validation happens on the client before the UI sends any payload to the bridge. The limits are defined in `src/shared/lib/uploadGuards.ts`:
+Attachment validation happens in the browser before the UI sends anything to the bridge. The limits are in `src/shared/lib/uploadGuards.ts`:
 
 - `MAX_SINGLE_FILE_MB = 25`
 - `MAX_TOTAL_FILES_MB = 25`
-- `PROXY_LIMIT_MB = 50`
+- `PROXY_LIMIT_MB = 50` (must match nginx `client_max_body_size 50M`)
 
-The final check accounts for base64 expansion so browser-side validation stays aligned with the nginx body limit.
-
-The current production proxy limit is `50M`, not `600M`.
+The final check accounts for base64 expansion, so browser-side validation stays inside the nginx body limit.
 
 ```mermaid
 flowchart LR
@@ -354,159 +281,77 @@ flowchart LR
     Inflated -->|No| Send
 ```
 
-## Dictation Flow
+## Dictation and Voice Mode
 
-The composer includes voice dictation support through `react-voice-visualizer`. The UI captures audio locally, posts it to the bridge’s dictation endpoint, and inserts the returned transcript into the draft input.
+- **Dictation**: the composer records audio with `react-voice-visualizer`, posts it to the bridge's `/speech/dictation/{userId}` endpoint and inserts the returned transcript into the draft.
+- **Voice mode**: a realtime voice conversation. The UI asks the bridge for a session (`/voice/realtime/{userId}/session`) and connects over WebRTC (`features/voice/hooks/useRealtimeVoiceSession.ts`); the pet shows the voice state. See [voice-mode.md](../../docs/flows/voice-mode.md).
 
-The browser never sends audio directly to the agents service.
+The browser never sends audio to the agents service.
 
 ## Keyboard Shortcuts
 
-Keyboard shortcuts are defined centrally in `src/shared/lib/shortcuts.ts`. The runtime splits them into:
+Shortcuts are defined once in `src/shared/lib/shortcuts.ts`. The global listener is `features/chat/hooks/useKeyboardShortcuts.ts`, the mapping onto page actions is `features/chat/handlers/shortcuts.ts`, and composer-local keys are handled in the composer and inline edit textareas. The Shortcuts panel renders from the same registry.
 
-- global shortcuts handled by `src/features/chat/hooks/useKeyboardShortcuts.ts`
-- page-level action mapping handled by `src/features/chat/handlers/shortcuts.ts`
-- composer-local keys handled directly inside `ChatInputBar` and inline edit textareas
+Global shortcuts use `Alt` (`Option` on macOS), which browsers do not reserve:
 
-The current shortcut set covers:
-
-- sidebar toggle
-- new chat
-- search
-- profile panel and shortcuts help
-- composer focus
-- attachment picker
-- voice dictation start
-- agent picker
-- private-mode toggle when allowed
-- `Esc` dismissal of active overlays, dictation, and inline edit state
-- `Enter` or `Ctrl/Cmd+Enter` to send from the composer or inline edit textarea
-- `Shift+Enter` for newline
-
-Current global shortcuts:
-
-- `Ctrl/Cmd+B` toggle sidebar
-- `Ctrl/Cmd+Shift+X` new chat, with `Ctrl/Cmd+N` kept as an opportunistic browser-dependent alias
-- `Ctrl/Cmd+K` open search
-- `Ctrl/Cmd+L` focus composer
-- `Ctrl/Cmd+U` open the attach files and photos picker
-- `Ctrl/Cmd+M` start dictation
-- `Ctrl/Cmd+Shift+A` open the agent picker
-- `Ctrl/Cmd+Shift+P` toggle private mode when the current chat allows it
-- `Ctrl/Cmd+,` or `Ctrl/Cmd+.` open the profile panel
-- `Ctrl/Cmd+/` open the profile panel directly on the Shortcuts tab
-- `Esc` close active overlays, cancel dictation, close menus/dropdowns, or cancel inline edit state
-
-The profile panel includes a `Shortcuts` tab that renders from the same shared shortcut registry used by the runtime listener.
-
-Browser caveats matter here:
-
-- some browser shortcuts cannot be reliably overridden from a web app, especially `Ctrl/Cmd+N`
-- because of that, the web UI exposes a browser-safe fallback for new chat: `Ctrl/Cmd+Shift+X`
-- the profile panel shortcut also supports `Ctrl/Cmd+.` as a safer fallback alongside `Ctrl/Cmd+,`
+| Keys | Action |
+| --- | --- |
+| `Alt+B` | Toggle sidebar |
+| `Alt+N` | New chat |
+| `Alt+K` | Open search |
+| `Alt+,` or `Alt+.` | Open settings |
+| `Alt+/` | Open shortcuts help |
+| `Alt+L` | Focus composer |
+| `Alt+A` | Open file picker |
+| `Alt+J` | Start dictation |
+| `Alt+M` | Voice mode |
+| `Alt+G` | Open agent picker |
+| `Alt+P` | Toggle private mode (when the chat allows it) |
+| `Esc` | Close overlays, cancel dictation or inline edit |
+| `Enter` or `Ctrl/Cmd+Enter` | Send |
+| `Shift+Enter` | Newline |
+| `Shift+Tab` | Switch approval mode |
 
 ## Local Persistence Model
 
-The frontend uses two different browser storage layers:
+| Store | Key | Holds |
+| --- | --- | --- |
+| `localStorage` | `mx_auth_session` (`authStorage.ts`) | `userId`, `expiresAt`, the user, `lastConversationId`, `selectedAgent`, `isPrivateMode` |
+| IndexedDB | `mx_ui_state` (`uiStateStorage.ts`) | Selected agent, private mode, active settings tab, sidebar state, last conversation id, the agent catalog, conversation summaries, preferences, the user's skills |
+| TanStack Query cache | in memory | Conversation details per user (cleared on logout and account switch) |
 
-- `localStorage`
-  - session-shaped metadata in `authStorage.ts`
-- `IndexedDB`
-  - UI snapshot metadata in `uiStateStorage.ts`
-
-The IndexedDB snapshot intentionally stores lightweight metadata instead of full conversation bodies:
-
-- selected agent
-- private mode
-- active profile tab
-- sidebar open state
-- last conversation ID
-- available tools
-- agent catalog
-- conversation summaries
-- user preferences
-
-Images and full transcripts are not used as the durable local source of truth.
-
-```mermaid
-flowchart TD
-    Session["localStorage\nmx_auth_session"]
-    UIState["IndexedDB\nmx_ui_state"]
-    Chat["Live React state"]
-    Bridge["Dialogue Bridge"]
-
-    Bridge --> Chat
-    Chat --> Session
-    Chat --> UIState
-    Session --> Chat
-    UIState --> Chat
-```
-
-## Presentational Composition
-
-The chat experience is split into focused surfaces under `src/features/chat/components`:
-
-- `ChatHeader`
-  - agent selector
-  - private-mode toggle
-  - conversation actions for archive, unarchive, report, and delete
-- `ChatSidebar`
-  - conversation list
-  - pagination plus archive, report, rename, and delete affordances
-  - profile entry point
-  - shows a `Loader` spinner in place of the 3-dot dropdown for conversations with an active streaming run
-- `ProfilePanel`
-  - user profile
-  - theme selection
-  - MCP tool preference toggles
-  - archived conversations tab with paginated lazy loading and unarchive support
-  - shortcuts reference tab rendered from the shared shortcut registry
-  - links to auxiliary views
-- `ChatBody`
-  - transcript rendering
-  - loading states
-  - branch-aware message display
-  - AI message action bar with conversation-aware report affordance
-  - pin-to-bottom scroll behavior with wheel-event unpinning during streaming
-  - animated "jump to bottom" button when scrolled away from the latest message
-  - `scrollResetKey` prop resets scroll position on conversation switch
-- `ChatInputBar`
-  - composer
-  - attachment strip
-  - dictation controls
-  - send/stop actions
+The IndexedDB snapshot is versioned and validated on read. Images and full transcripts are never the durable local source of truth; the bridge is.
 
 ## Styling and UI Stack
 
-The UI stack is based on:
+| Area | Choice |
+| --- | --- |
+| Framework | React 18, Vite 6, TypeScript (`strict`) |
+| Components | shadcn/ui on Radix primitives, plus AI Elements and other adapted components, all in `src/shared/ui/` |
+| Styling | Tailwind CSS with semantic tokens; themes in `src/styles/theme/`; CSS split by domain in `src/styles/` (`index.css` is only an ordered `@import` list) |
+| Motion, icons | Framer Motion, Lucide |
+| Data and state | TanStack Query, Zustand (`shared/stores/`), Zod contracts (`shared/lib/schemas.ts`) |
+| Markdown | `streamdown` / `react-markdown` + `remark-gfm`; KaTeX and `rehype-raw` load on demand; `shiki` is the one syntax highlighter |
+| Other | Plate (the canvas editor), `@xyflow/react` (agent map, workflow builder), `recharts` (charts, lazy) |
 
-- React 18
-- Vite
-- TypeScript
-- Tailwind CSS
-- Radix UI primitives
-- `@tanstack/react-query`
-- `next-themes`
-- `lucide-react`
-- `react-markdown`, `remark-gfm`, `streamdown` (KaTeX and rehype-raw load on demand), and `shiki` (the one syntax highlighter)
-
-The app also includes additional motion, markdown, and playground-oriented dependencies, but the core production path remains the chat runtime described above.
+New UI starts from a ready-made component (`npx shadcn@latest add <component>` writes to `shared/ui/`) and is adapted to the project's tokens, fonts and both themes. No raw hex colours in components. Rules: [frontend-architecture.md](../../docs/development/frontend-architecture.md).
 
 ## Production Proxy and Container Behavior
 
 The Docker image is a two-stage build:
 
-1. `node:20-alpine` builds the Vite bundle.
-2. `nginx:1.25-alpine` serves the static assets and proxies `/api/` traffic.
+1. `node:22-alpine` runs `npm ci` and `vite build`, then writes a `.gz` beside every text asset.
+2. `nginx:1.30-alpine` serves the static files and proxies `/api/` traffic to the bridge. The release tag is written to `/version.txt`, which the deploy job polls.
 
-`nginx.conf.template` is the operational boundary between the browser and the bridge:
+`nginx.conf.template` is the boundary between the browser and the bridge:
 
-- rewrites `/api/...` before proxying to `${BFF_BASE_URL}`
-- overwrites client IP headers with nginx `$remote_addr` before forwarding to the bridge
+- strips `/api/` and proxies to `${BFF_BASE_URL}`
+- overwrites client IP headers with nginx `$remote_addr`
 - injects `X-Internal-Proxy-Secret ${TRUSTED_PROXY_SECRET}` (edge-proxy marker only)
-- disables request and response buffering for large uploads and SSE
-- dedicated `^~ /api/v1/inference/runs/` location handles the WebSocket upgrade (`Upgrade` / `Connection: $connection_upgrade` headers + 3600s `proxy_read_timeout` / `proxy_send_timeout`) so long-lived run observers stay alive
+- `^~ /api/v1/inference/runs/` and the `…/(conversations|tasks)/…/events` location carry the SSE streams: no buffering, no gzip, 3600 s timeouts, and the bridge's `X-Accel-Buffering: no` passed through so the proxy in front (NPM on Dennis) streams instead of buffering
+- denies `/api/v1/internal/` and the bridge's API docs at the edge
 - sets `client_max_body_size 50M`
+- serves `.gz` files with `gzip_static`, caches hashed `/assets/` for a year, and includes `security-headers.conf` (CSP, HSTS and the rest) in every location that sets its own headers
 
 ```mermaid
 flowchart LR
@@ -521,92 +366,75 @@ flowchart LR
 
 ## Configuration
 
-Important runtime values:
+| Variable | Meaning |
+| --- | --- |
+| `BFF_BASE_URL` | Upstream for proxied API traffic. Default `http://dialogue_bridge:8002` |
+| `TRUSTED_PROXY_SECRET` | Edge-proxy marker added to proxied requests. The bridge uses it only to trust the forwarded client IP; it authorizes nothing |
+| `APP_VERSION` (build arg) | The release tag served as `/version.txt` |
 
-- `BFF_BASE_URL`
-  - upstream base URL for proxied API traffic
-  - Docker default: `http://dialogue_bridge:8002`
-- `TRUSTED_PROXY_SECRET`
-  - edge-proxy marker added to proxied requests; the bridge uses it only to trust the forwarded client IP, and it authorizes nothing
-  - the UI never holds `INTERNAL_SERVICE_SECRET`, the credential between services
-
-Development settings of note:
-
-- Vite dev server listens on port `8080`
-- `vite.config.ts` binds host `::`
-- production nginx listens on port `80`
+The UI never holds `INTERNAL_SERVICE_SECRET`, the credential between services. Locally every value comes from `magenticx/.env`; on Dennis from Portainer and OCI KMS. nginx listens on port `80` inside the container.
 
 ## Directory Map
 
-Key files and folders:
+```text
+src/
+  main.tsx  App.tsx  error_boundary.tsx   composition root (routes + providers)
+  app/        WorkspaceShell, useChatWorkspace, workspaceContext, routeLoaders, WelcomeOverlay
+  pages/      one file per route (thin)
+  features/   agents, artifacts, attachments, auth, automations, canvas, catalog, chat,
+              inference, onboarding, plugins, reporting, search, settings, sharing, voice, workflows
+  shared/
+    ui/       design system (shadcn base, ai-elements, ...)
+    lib/      http.ts, schemas.ts, utils.ts, *Storage.ts, shortcuts.ts, uploadGuards.ts,
+              api/ (endpoints), types/ (contracts), consts/
+    stores/   workspaceStore, welcomeStore (Zustand)
+    hooks/    framework-generic hooks
+  index.css   ordered @import list only
+  styles/     the CSS, split by domain; theme/ holds the design tokens
+nginx.conf.template, security-headers.conf, Dockerfile
+```
 
-- `src/main.tsx`
-  - bootstraps the app, router, and root error boundary
-- `src/App.tsx`
-  - registers providers and browser routes
-- `src/pages/ChatPage.tsx`
-  - main orchestration page
-- `src/pages/Login.tsx`
-  - login and session-restore entry point
-- `src/features/chat/components/`
-  - presentational chat surfaces
-- `src/features/<feature>/handlers/`
-  - stateful domain logic for auth, inference, preferences, attachments, retries, and branching
-- `src/features/<feature>/hooks/`
-  - session effects, scrolling behavior, thinking progress, and layout helpers
-- `src/features/inference/useInferenceRuns.ts`
-  - global detached run manager — hydration on mount, beginRun, stopRun, observeRunId, applyRunEvent
-- `src/features/chat/hooks/useKeyboardShortcuts.ts`
-  - global shortcut listener and chat shortcut bridge
-- `src/shared/lib/api/`
-  - bridge API wrapper and inference WebSocket transport (`connectInferenceWebSocket`, `lastSeenInferenceSeq`, `PermanentInferenceWebSocketError`)
-- `src/features/inference/agui.ts`
-  - AG-UI event schemas plus custom event definitions
-- `src/shared/lib/shortcuts.ts`
-  - shortcut registry, labels, and platform-aware key definitions
-- `src/shared/lib/authStorage.ts`
-  - browser session snapshot persistence
-- `src/shared/lib/uiStateStorage.ts`
-  - IndexedDB UI snapshot persistence
-- `src/shared/lib/uploadGuards.ts`
-  - browser-side file limit enforcement
-- `src/features/chat/handlers/shortcuts.ts`
-  - runtime mapping from shortcut IDs to page-owned UI actions
-- `nginx.conf.template`
-  - production reverse proxy behavior
-- `Dockerfile`
-  - production build and serving image
+Tests live outside the package, in `tests/agentic_ui/` at the repo root. The full, per-file layout is in [frontend-architecture.md](../../docs/development/frontend-architecture.md).
 
-## Development
+## Running Locally
+
+The app runs only through the Docker stack, at `http://localhost:8050`. The image runs `vite build` inside, so the Vite dev server is never used to run or view the app.
+
+From the repository root, after a change, rebuild just this service and hard-refresh the browser:
+
+```bash
+docker-compose -p magenticx -f magenticx/docker-compose.yaml up -d --build --no-deps agentic_ui
+```
+
+`--no-deps` is mandatory: without it Compose also rebuilds and recreates the bridge, agents and Redis, which cuts in-flight runs. Starting the whole stack, `.env` and Entra setup: [CLAUDE.md § Local Development Setup](../../CLAUDE.md#local-development-setup).
+
+## Checks
+
+These run on the host (Node 22) and in CI:
 
 ```bash
 cd magenticx/agentic_ui
-npm install
-npm run dev
+npm ci
+npm run typecheck      # tsc over src + tests/agentic_ui; vite build does not type-check
+npm run lint:ceiling   # ESLint under a warning ceiling that only goes down
+npm run test           # vitest over tests/agentic_ui
 ```
 
-The UI expects `/api/v1/*` to resolve to the dialogue bridge. In Docker Compose this is handled by nginx inside the UI container. In standalone local development you need an equivalent proxy arrangement.
+## Releases
 
-## Build and Verification
-
-```bash
-npm run build
-npm run preview
-npm run lint
-```
+Releases go through GitHub CI/CD: the pipeline tests, builds and scans the image, pushes it to GHCR (private), and a Portainer webhook redeploys Dennis. The `agentic_ui` image tag in `magenticx/docker-compose-denis.yaml` is the release: bump it (patch only) in the same change as the code. Images are never built or pushed by hand. See [deployment.md](../../docs/architecture/deployment.md).
 
 ## Extension Points
 
-When extending the UI, the existing seams are:
-
-- add new backend endpoints in `src/shared/lib/api/`
-- add new AG-UI event schemas in `src/features/inference/agui.ts`
-- normalize run observation behavior in `hooks/useInferenceRuns.ts`
-- expose new controls via `ProfilePanel`, `ChatHeader`, or `ChatInputBar`
-- persist only lightweight metadata to IndexedDB unless there is a strong reason to widen the browser cache
+- New backend endpoint: a function in `src/shared/lib/api/<domain>.ts`, its Zod schema in `shared/lib/schemas.ts`, its type in `shared/lib/types/`.
+- New AG-UI event: its schema in `features/inference/agui.ts`, its fold in `features/inference/timeline.ts`, its view in `features/chat/components/message_parts/`.
+- New page: a thin view in `pages/`, a lazy loader in `app/routeLoaders.ts`, the route in `App.tsx`, the logic in its own `features/<feature>/`.
+- A long-lived bridge stream needs its own nginx location: the generic `/api/` block times out at 300 s and does not pass `X-Accel-Buffering` on to the proxy in front.
+- Persist only lightweight metadata to IndexedDB unless there is a strong reason to widen the browser cache.
 
 ## Operational Notes
 
-- The UI assumes the dialogue bridge owns authentication, conversation persistence, and attachment persistence.
-- WebSocket observation depends on nginx's WebSocket upgrade location at `/api/v1/inference/runs/` (with `$connection_upgrade` map) being intact end-to-end (browser → NPM/Cloudflare → agentic_ui nginx → dialogue_bridge). Buffering must remain disabled in the proxy path for live event delivery.
-- Attachment validation is intentionally stricter in the browser than the raw proxy ceiling when base64 inflation is considered.
+- The dialogue bridge owns authentication, conversation persistence and attachment persistence.
+- Live run and task updates depend on the SSE locations in `nginx.conf.template` staying unbuffered end to end (browser → Cloudflare/NPM → agentic_ui nginx → dialogue_bridge).
+- Attachment validation is deliberately stricter in the browser than the raw proxy ceiling once base64 inflation is counted.
+- `/version.txt` and `/healthz` are served by nginx itself.

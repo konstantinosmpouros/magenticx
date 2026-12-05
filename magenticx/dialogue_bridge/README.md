@@ -1,26 +1,32 @@
 # Dialogue Bridge Service
 
-The `dialogue_bridge` service is the backend-for-frontend layer for the Agentic UI. It sits between the browser and the downstream services and owns:
+The `dialogue_bridge` service is the backend-for-frontend layer for the Agentic UI. The browser talks only to the bridge; the bridge talks to the `agents` service, Postgres, Redis, Microsoft Entra ID and OCI KMS. It owns:
 
 - user sign-in through Microsoft Entra ID (OIDC) — the only way in
-- stateless, KMS-signed session cookies and CSRF protection
-- Postgres persistence for users, conversations, messages, attachments, blobs, and user preferences
-- agent catalog caching and tool catalog proxying
-- detached inference run lifecycle — server-owned asyncio tasks with Server-Sent Events observers backed by per-run Redis Streams
+- stateless, KMS-signed session cookies, parked sessions (other signed-in accounts) and CSRF protection
+- Postgres persistence for users, conversations, messages, attachments, blobs, preferences, usage and the per-user MCP registry
+- the agent catalog cache, custom agents and the agents-service proxies (tools, skills, memories, commands)
+- detached inference runs — server-owned asyncio tasks whose events go to per-run Redis Streams and reach the browser over resumable Server-Sent Events
 
-This README documents the current implementation under `magenticx/dialogue_bridge`.
+This README is an overview of the current implementation under `magenticx/dialogue_bridge`. The exhaustive reference is [docs/development/dialogue-bridge-reference.md](../../docs/development/dialogue-bridge-reference.md); each flow has its own doc under [docs/flows/](../../docs/flows/).
 
 ## 1. What This Service Owns
 
-The bridge is the main application-facing API. It owns seven major areas:
-
-1. Authentication and session lifecycle.
-2. User-scoped validation and authorization.
-3. Persistence of chat state and binary attachments.
-4. Proxying agent capabilities from the `agents` service.
-5. Browser-facing safety concerns such as CSRF, CORS, rate limiting, and proxy-aware client IP handling.
-6. Detached inference run lifecycle — spawning server-owned asyncio tasks, appending AG-UI events to per-run Redis Streams, serving SSE observers with cursor-based replay, and writing the terminal snapshot to Postgres on completion.
-7. Workflow runs (plan 38) — starting, resuming and cancelling runs of the user's workflows, persisting every engine event to `workflow_run_events`, and serving history + live tail over SSE (definitions themselves are proxied to the agents service).
+| Area | What the bridge does | Doc |
+| --- | --- | --- |
+| Authentication and sessions | Entra sign-in, KMS-signed JWTs, parked accounts, logout denylist, CSRF | [authentication-and-session.md](../../docs/flows/authentication-and-session.md) |
+| Authorization | User-scoped validation of every path `user_id` and owned resource | — |
+| Chat persistence | Conversations, the message tree, attachments and blobs in `chat_db` | [conversation-management.md](../../docs/flows/conversation-management.md), [attachments.md](../../docs/flows/attachments.md) |
+| Inference runs | Detached runs, Redis Streams event log, SSE observers, cancel, HITL resume, composer queue and steering | [inference-streaming.md](../../docs/flows/inference-streaming.md) |
+| Background sub-agent tasks | Task tree per conversation, the conversation channel, task SSE, wake-ups | [async-subagents.md](../../docs/flows/async-subagents.md) |
+| Catalog and custom agents | Agent cache and sync, agent builder, import / export, tool approvals | [catalog.md](../../docs/flows/catalog.md), [agent-builder.md](../../docs/flows/agent-builder.md) |
+| MCP servers (plan 46) | Per-user server registry, catalogue, OAuth, per-user secrets store, per-run MCP access bundle | [mcp-servers.md](../../docs/flows/mcp-servers.md) |
+| Automation | Scheduled tasks and workflow runs | [scheduled-tasks.md](../../docs/flows/scheduled-tasks.md), [workflows.md](../../docs/flows/workflows.md) |
+| Canvas documents | Documents, comments and suggestions on a conversation | [canvas.md](../../docs/flows/canvas.md) |
+| Account | Profile, preferences, data export, account deletion, usage analytics | [data-export.md](../../docs/flows/data-export.md), [account-deletion.md](../../docs/flows/account-deletion.md), [usage-analytics.md](../../docs/flows/usage-analytics.md) |
+| Conversation features | Sharing, search, embeddings (pgvector), compaction, slash commands | [conversation-sharing.md](../../docs/flows/conversation-sharing.md), [conversation-embeddings.md](../../docs/flows/conversation-embeddings.md), [context-compaction.md](../../docs/flows/context-compaction.md), [slash-commands.md](../../docs/flows/slash-commands.md) |
+| Speech and voice | Dictation and read-aloud proxies, realtime voice sessions | [voice-mode.md](../../docs/flows/voice-mode.md) |
+| Browser-facing safety | CSRF, CORS, rate limiting, proxy-aware client IP | — |
 
 It does not:
 
@@ -34,38 +40,44 @@ It does not:
 flowchart LR
     UI[agentic_ui] --> BRIDGE[dialogue_bridge]
     BRIDGE --> ENTRA[Microsoft Entra ID]
-    BRIDGE --> KMS[OCI KMS signing key]
-    BRIDGE --> PG[(Postgres)]
+    BRIDGE --> KMS[OCI KMS]
+    BRIDGE --> PG[(Postgres chat_db)]
+    BRIDGE --> REDIS[(Redis)]
     BRIDGE --> AGENTS[agents service]
+    BRIDGE -->|MCP test + OAuth| EGRESS[mcp_gateway egress proxy]
     AGENTS --> RAG[rag_service]
-    AGENTS -.->|optional| MCP[MCP Gateway]
+    AGENTS -->|per-run MCP sessions| EGRESS
+    EGRESS --> REMOTE[Users' remote MCP servers]
 ```
+
+`mcp_gateway` is the stack's own Smokescreen egress proxy (`MCP_GATEWAY_URL`, `http://mcp_gateway:4750` locally). The old dind Docker MCP Gateway sibling is retired; there are no built-in MCP servers.
 
 ## 3. Service Responsibilities
 
 ### 3.1 Authentication
 
-- runs the Microsoft Entra ID sign-in (OIDC auth-code + PKCE) — there is no username/password login
+- runs the Microsoft Entra ID sign-in (MSAL auth-code + PKCE) — there is no username/password login and no Vault
 - resolves the user row by the Entra `oid`, never by email
-- mints stateless access + refresh JWTs, signed by an HSM-held key in OCI KMS
+- mints stateless access + refresh JWTs (RS256): on Dennis signed by the OCI KMS HSM key `DenisSessionSigningKey`, locally by `SESSION_SIGNING_PRIVATE_KEY` from `.env`
 - issues HTTP-only cookies plus a CSRF cookie
+- keeps parked sessions so one browser can switch between several signed-in accounts
 
 ### 3.2 Conversation persistence
 
 - stores conversations, messages, reactions, plans, subagent state, attachments, and blobs
 - keeps per-conversation `last_message_preview` and timestamps for fast sidebar rendering
-- supports message branching through `parent_message_id`
+- supports message branching through `parent_message_id` (edits and retries create sibling rows)
 
 ### 3.3 Capability proxying
 
-- caches active agent manifests from the `agents` service
-- proxies MCP tool catalog requests through the bridge (an empty list when MCP is off on the agents service)
+- caches active platform agent manifests from the `agents` service
+- proxies models, built-in tools, skills, memories and slash commands from the `agents` service
 - proxies dictation uploads to the `agents` speech-to-text endpoint
-- owns detached inference runs and exposes Server-Sent Events observer streams to the browser
+- owns detached inference runs and exposes SSE observer streams to the browser
 
 ### 3.4 User preferences
 
-- persists disabled tool preferences
+- persists the preferences listed in [§13](#13-preferences-model) and the per-(user, agent) tool choices in `user_agent_tool_prefs`
 
 ## 4. High-Level Architecture
 
@@ -77,42 +89,57 @@ flowchart TD
     B -->|conversations/messages| E[Postgres via SQLAlchemy]
     B -->|inference| F[Start run + AI placeholder]
     F --> G[Detached task posts to agents stream]
-    G --> H[SSE observer fan-out via Redis Stream]
-    B -->|attachments| I[Blob streaming / image pagination]
+    G --> H[Redis Stream per run]
+    H --> I[SSE observers, resumable by cursor]
+    B -->|plugins| J[MCP registry + secrets + OAuth]
+    B -->|attachments| K[Blob streaming / image pagination]
 ```
 
 ## 5. Runtime and App Setup
 
-`main.py` wires the service as a FastAPI app with:
+`main.py` wires the service as a FastAPI app. The lifespan hook, in order:
 
-- lifespan hook that creates database tables on startup and calls `cleanup_orphaned_inference_runs()` to mark any stuck queued/running/cancelling run rows as failed before accepting new traffic
-- CORS middleware
-- SlowAPI middleware for rate limiting
-- request logging middleware
-- pagination support
-- router registration under `/v1/*`
+1. builds the session-signing keyring (`get_keyring()`) — a missing or malformed key stops the container before anything else
+2. runs `alembic upgrade head` as an isolated subprocess (unless `RUN_MIGRATIONS_ON_STARTUP=false`, see [§7.3](#73-schema-migrations-alembic))
+3. calls `cleanup_orphaned_inference_runs()` and `cleanup_orphaned_workflow_runs()` to fail runs a restart interrupted
+4. starts the background loops: scheduled-tasks scheduler, sub-agent task consumers, embedding sweeper, account purger, runtime reaps, agent-trial sweeper, workflow watchdog, user-secrets maintenance and the MCP sweep (OAuth refresh + daily tool re-check)
+
+Middleware: CORS, the fastapi-redis-sdk integration (global per-identity rate-limit budget, pool, DI cache), request logging, pagination. `GET /health` returns `{"status": "ok", "version": <APP_VERSION>}`; CD polls it to confirm a release. The OpenAPI docs exist only when `APP_ENV` is `development` or `test`.
 
 ### Included routers
 
 | Router | Prefix |
 | --- | --- |
 | auth | `/v1/auth` |
+| account | `/v1/account` |
+| preferences | `/v1/preferences` |
+| usage | `/v1/usage` |
+| export | `/v1/export` |
 | inference | `/v1/inference` |
+| tasks (background sub-agents) | `/v1/tasks`, plus conversation routes under `/v1/conversations` |
 | speech | `/v1/speech` |
 | voice | `/v1/voice` |
 | catalog | `/v1/catalog` |
-| preferences | `/v1/preferences` |
-| conversations | `/v1/conversations` |
+| custom agents, agent tools | `/v1/agents` |
+| plugins (MCP servers, MCP OAuth) | `/v1/plugins` |
+| conversations, documents, comments, suggestions | `/v1/conversations` |
 | messages | `/v1/messages` |
 | attachments | `/v1/attachments` |
 | shared conversations | `/v1/shared-conversations` |
 | search | `/v1/search` |
+| commands | `/v1/commands` |
+| skills | `/v1/skills` |
+| memories | `/v1/memories` |
+| scheduled tasks | `/v1/scheduled-tasks` |
 | workflows | `/v1/workflows` |
 | workflow runs | `/v1/workflow-runs` |
+| favicons | `/v1/favicons` |
+| remote images | `/v1/remote-images` |
+| internal (agents service only) | `/v1/internal` |
 
 ## 6. Authentication and Session Model
 
-Microsoft Entra ID proves who the user is; the bridge then mints its own session JWTs, signed by an HSM-held key in OCI KMS. Username/password login and HashiCorp Vault were removed in plan 29. The full flow is in [docs/flows/authentication-and-session.md](../../docs/flows/authentication-and-session.md).
+Microsoft Entra ID proves who the user is; the bridge then mints its own session JWTs. Username/password login and HashiCorp Vault were removed in plan 29. The full flow is in [docs/flows/authentication-and-session.md](../../docs/flows/authentication-and-session.md).
 
 ### 6.1 Login flow
 
@@ -135,14 +162,18 @@ sequenceDiagram
     Bridge-->>Browser: access cookie + refresh cookie + csrf cookie, 302 to /
 ```
 
+Locally the KMS step is replaced by the file key from `.env` (`SESSION_SIGNING_BACKEND=file`, refused outside `development` / `test`).
+
 ### 6.2 Session model
 
-Sessions are **stateless** — there is no session table. Once Microsoft Entra has proven identity, the bridge issues two RS256 JWTs **signed by an HSM-protected key in OCI KMS** (the private key never leaves the HSM; only a SHA-256 digest is sent). Local dev signs with a file key instead — see `core/auth/signing.py`:
+Sessions are **stateless** — there is no session table. The bridge issues two RS256 JWTs. On Dennis they are signed by an HSM-protected key in OCI KMS (the private key never leaves the HSM; only a SHA-256 digest is sent). See `core/auth/signing.py`.
 
-- access token (8 h) — verified by signature on every request; no DB or KMS call on the hot path
-- refresh token (10 d absolute cap) — rotates the pair, reusing the original login session id (`sid`)
+| Token | Lifetime (defaults) |
+| --- | --- |
+| access | 8 h (`JWT_ACCESS_TTL_SECONDS`); verified by signature on every request, no DB or KMS call on the hot path |
+| refresh | rolling: 12 days idle (`JWT_REFRESH_IDLE_TTL_SECONDS`), 20 days absolute from login (`JWT_REFRESH_ABSOLUTE_TTL_SECONDS`); rotates the pair and keeps the login session id (`sid`) |
 
-Per-request verification is signature-only against public keys loaded from files at boot. The only shared state is a fail-open Redis logout denylist keyed by `sid`.
+Verification uses public keys only: on Dennis PEM files loaded at boot (`SESSION_SIGNING_PUBLIC_KEYS_DIR`), locally derived from the private key. The shared state is a fail-open Redis logout denylist keyed by `sid` and the refresh-token reuse guard.
 
 ### 6.3 Cookie and CSRF behavior
 
@@ -151,6 +182,7 @@ Cookies issued by the bridge:
 - access cookie
 - refresh cookie
 - CSRF cookie
+- device cookie (`mx_device`) indexing this browser's parked sessions, when multi-account is on
 
 State-changing requests require CSRF validation unless the client is using bearer authentication without an access cookie. The bridge compares:
 
@@ -161,26 +193,36 @@ State-changing requests require CSRF validation unless the client is using beare
 
 | Endpoint | Method | Purpose |
 | --- | --- | --- |
-| `/v1/auth/oidc/login` | `GET` | start Microsoft sign-in (302 to Entra; `?park=true` adds an account) |
+| `/v1/auth/config` | `GET` | public sign-in configuration for the login page |
+| `/v1/auth/oidc/login` | `GET` | start Microsoft sign-in (302 to Entra; `?park=true` adds an account, `?reauth=true` re-authenticates) |
 | `/v1/auth/oidc/callback` | `GET` | finish Microsoft sign-in and set the session cookies |
 | `/v1/auth/session` | `GET` | inspect current authenticated session |
 | `/v1/auth/session/refresh` | `POST` | rotate session tokens |
 | `/v1/auth/logout` | `POST` | revoke session and clear cookies |
+| `/v1/auth/sessions/revoke-all` | `POST` | revoke every session of the user |
+| `/v1/auth/accounts` | `GET` | list the parked accounts of this browser |
+| `/v1/auth/accounts/switch` | `POST` | switch to a parked account |
+| `/v1/auth/accounts/{target_user_id}/logout` | `POST` | sign one parked account out |
+| `/v1/auth/accounts/logout-all` | `POST` | sign every account on this browser out |
 
-### 6.5 Revocation
+### 6.5 Revocation and parked sessions
 
-Logout clears the device's cookies and denylists its session id in Redis, so a copy of the token stolen before logout is rejected instantly on the next request. There is no per-user session cap — stateless tokens carry no server-side session roster.
+Logout clears the device's cookies and denylists its session id in Redis, so a copy of the token stolen before logout is rejected on the next request. There is no per-user session cap — stateless tokens carry no server-side session roster.
+
+Parked sessions live server-side in Redis (`auth:parked:<device_id>`). Each parked refresh token is sealed with its own KMS data key (`PARKED_TOKEN_KMS_KEY_ID`); locally the `file` KMS backend on `KMS_DEV_KEY` stands in for OCI KMS.
 
 ### 6.6 Authorization model
 
 User-scoped routes are protected in two layers:
 
 1. `require_current_user` validates the session.
-2. `require_bound_user_id` ensures the path `user_id` matches the authenticated user.
+2. `require_bound_user_id` (via `validate_userId` in `utils/validators.py`) ensures the path `user_id` matches the authenticated user.
+
+Owned resources (conversations, agents, runs) are then loaded scoped by `user_id` and return 404 when not owned.
 
 ## 7. Database Model
 
-The bridge persists its own application state in Postgres through SQLAlchemy async ORM.
+The bridge persists its own application state in Postgres (`chat_db`, image `pgvector/pgvector:pg16`) through the SQLAlchemy async ORM. The agents service uses the separate `agent_runtime` database on the same server. Every table, column and index: [docs/architecture/database-schema.md](../../docs/architecture/database-schema.md).
 
 ```mermaid
 erDiagram
@@ -199,14 +241,23 @@ erDiagram
 | Table | Purpose |
 | --- | --- |
 | `users` | user records, resolved on sign-in by the Entra `oid` (`oidc_subject`) |
-| `user_preferences` | disabled tools and agentic-chat preference |
-| `agents` | cached agent manifests from the agents service |
-| `conversations` | conversation shell and sidebar metadata; `active_assistant_message_id` FK points to the AI message currently being streamed |
-| `messages` | user and AI messages, reactions, reasoning, plan, subagent state, plus `streaming_*` columns (status / message_path / started_at / completed_at / cancel_requested_at) that drive the inference-run lifecycle. A partial unique index on `conversation_id WHERE streaming_status IN ('queued','running','cancelling')` ensures at most one active stream per conversation. |
-| `attachments` | metadata for uploaded files |
-| `blobs` | raw binary payload storage |
-| `workflow_runs` | one run of a user's workflow (status, inputs, pinned version, engine thread); one live run per workflow per user (unique partial index) |
-| `workflow_run_events` | every AG-UI event of a run, keyed `(run_id, seq)`, with the envelope's node / execution ids lifted into columns |
+| `user_preferences` | the user's preferences ([§13](#13-preferences-model)) |
+| `user_avatars` | the uploaded profile photo |
+| `agents` | platform agent manifests synced from the agents service, plus user-authored agents (`owner_user_id`) |
+| `user_agent_tool_prefs` | per-(user, agent) tool on/off and approval choices |
+| `conversations` | conversation shell and sidebar metadata; `active_assistant_message_id` points to the AI message currently being streamed; `queued_messages` holds the composer queue |
+| `messages` | user and AI messages, reactions, reasoning, plan, subagent state, plus `streaming_*` columns that drive the inference-run lifecycle. A partial unique index on `conversation_id WHERE streaming_status IN ('queued','running','cancelling')` ensures at most one active run per conversation. |
+| `attachments`, `blobs`, `attachment_pdf_previews` | uploaded file metadata, raw bytes, rendered previews |
+| `conversation_shares`, `conversation_reports` | public share snapshots, reported conversations |
+| `conversation_tasks` | background sub-agent tasks of a conversation (plan 41) |
+| `message_embeddings` | pgvector embeddings for semantic conversation search |
+| `message_usage`, `tool_usage`, `usage_daily`, `usage_daily_groups`, `tool_usage_daily` | usage analytics and daily rollups |
+| `scheduled_tasks`, `schedule_fires` | scheduled tasks and their fires |
+| `workflow_runs`, `workflow_run_events`, `workflow_schedules` | workflow runs, their AG-UI events `(run_id, seq)`, schedules (plan 38) |
+| `user_mcp_servers`, `mcp_catalogue_entries` | the per-user MCP server registry and the catalogue (plan 46) |
+| `user_secrets`, `user_secret_usage` | KMS-envelope-encrypted per-user secrets (MCP tokens) and their use counts |
+| `account_deletions` | pending account deletions and purge progress |
+| `pending_runtime_reaps` | conversations whose agents-service data still has to be deleted |
 
 ### 7.2 Important message fields
 
@@ -226,27 +277,27 @@ That means the bridge is also the persistence layer for agent telemetry needed b
 
 Schema is versioned with Alembic. Source of truth:
 
-- ORM models in [`core/database.py`](core/database.py) — the canonical declaration.
-- Migration files in [`migrations/versions/`](migrations/versions/) — the ordered set of changes applied over time.
-- [`alembic.ini`](alembic.ini) — minimal config; the DB URL is **not** stored here, it is read from `core.settings.settings.database.url` at runtime by [`migrations/env.py`](migrations/env.py).
+- ORM models in [`core/database/models.py`](core/database/models.py) — the canonical declaration.
+- Migration files in [`core/database/migrations/versions/`](core/database/migrations/versions/) — the ordered set of changes applied over time.
+- [`alembic.ini`](alembic.ini) — `script_location = core/database/migrations`; the DB URL is **not** stored here, it is read from settings at runtime by [`core/database/migrations/env.py`](core/database/migrations/env.py).
 
-The baseline migration ([`0001_baseline.py`](migrations/versions/0001_baseline.py)) reproduces the schema previously created by `Base.metadata.create_all`. **It is the floor of the migration history — never edit it.** All future schema changes go in new migrations on top.
+The baseline migration ([`0001_baseline.py`](core/database/migrations/versions/0001_baseline.py)) reproduces the schema previously created by `Base.metadata.create_all`. **It is the floor of the migration history — never edit it, or any merged migration.** All schema changes go in new migrations on top.
 
-**Startup wiring:** the lifespan handler in [`main.py`](main.py) runs `alembic upgrade head` before the app accepts traffic. The upgrade runs in a worker thread (via `asyncio.to_thread`) so alembic's env.py — which opens its own async engine — doesn't collide with FastAPI's event loop. `script_location` is anchored to an absolute path so the call works regardless of the process CWD.
+**Startup wiring:** the lifespan handler in [`main.py`](main.py) runs `alembic upgrade head` before the app accepts traffic. It runs as a **subprocess** (via `asyncio.to_thread(subprocess.run, ...)`), because running alembic in-process deadlocked; its output is logged, and a failure stops the startup with the tail of alembic's stderr.
 
 **Emergency opt-out:** `RUN_MIGRATIONS_ON_STARTUP=false` skips the upgrade entirely. Use this if a buggy migration is taking the API down and you need to boot the container to apply a fix manually. Default is `True`; never set it to `False` in normal operation.
 
-**Authoring a new migration** after changing a model in `core/database.py`:
+**Authoring a new migration** after changing a model in `core/database/models.py` (full workflow: `magenticx/CLAUDE.md` § Schema Changes):
 
 ```bash
-docker compose -f magenticx/docker-compose.yaml exec dialogue_bridge \
+docker-compose -p magenticx -f magenticx/docker-compose.yaml exec dialogue_bridge \
     alembic revision --autogenerate -m "add_foo_column_to_conversations"
 ```
 
-Review the generated file under `magenticx/dialogue_bridge/migrations/versions/`. Autogenerate is good but not perfect — hand-tune for server-side defaults, partial indexes, enum changes, and any data backfill (`op.execute("UPDATE ...")`). Then apply:
+Review the generated file under `magenticx/dialogue_bridge/core/database/migrations/versions/`. Autogenerate is good but not perfect — hand-tune for server-side defaults, partial indexes, enum changes, and any data backfill (`op.execute("UPDATE ...")`). Then apply:
 
 ```bash
-docker compose -f magenticx/docker-compose.yaml exec dialogue_bridge alembic upgrade head
+docker-compose -p magenticx -f magenticx/docker-compose.yaml exec dialogue_bridge alembic upgrade head
 ```
 
 **Useful commands**:
@@ -258,23 +309,19 @@ docker compose -f magenticx/docker-compose.yaml exec dialogue_bridge alembic upg
 | `alembic upgrade head` | Apply all pending migrations. |
 | `alembic upgrade head --sql` | Print the SQL without executing (offline mode, for review). |
 | `alembic downgrade -1` | Roll back one revision (only for migrations that implement `downgrade()`). |
-| `alembic stamp <revision>` | Mark the DB at a specific revision without running any migration. Used during the production cutover (Phase 3). |
-| `alembic check` | Fail if `core/database.py` has model changes that are not yet captured by a migration. Suitable for CI. |
+| `alembic stamp <revision>` | Mark the DB at a specific revision without running any migration. |
+| `alembic check` | Fail if `core/database/models.py` has model changes that are not yet captured by a migration. Suitable for CI. |
 
-**Production cutover (one-off):** Dennis already has every table from earlier `create_all` runs but no `alembic_version` row. **Before** deploying the image that runs `alembic upgrade head` on startup, run **once** on Dennis to mark the DB as already at baseline:
+**Adopting alembic on an existing DB (one-off per environment).** A DB created by the old `create_all` path has every table but no `alembic_version` row; the first `alembic upgrade head` would then try to `CREATE TABLE` on tables that exist and the startup fails. Mark it as already at baseline **once**, before the first image that runs migrations on startup:
 
-```bash
-sudo docker exec -it $(sudo docker ps -qf name=magenticx_dialogue_bridge) \
-    alembic stamp 0001_baseline
-```
+- **Local:** `docker-compose -p magenticx -f magenticx/docker-compose.yaml run --rm dialogue_bridge alembic stamp 0001_baseline`
+- **Dennis:** SSH to Dennis is inspection only, so this is done in Portainer: **Containers** → the running `magenticx_dialogue_bridge.1.<task-id>` container → **Console** → connect (`/bin/sh`) → `alembic stamp 0001_baseline`. If the container is crash-looping on the failed upgrade, first boot it with `RUN_MIGRATIONS_ON_STARTUP=false`, stamp, then remove the override.
 
-This inserts the version row only — no data is touched. From then on every container start runs `alembic upgrade head`, which is a no-op until a real migration is added on top of the baseline.
-
-If you forget to stamp first, the baseline migration will try to `CREATE TABLE` on tables that already exist and the startup will fail. Recovery is to drop the failed transaction state (the partial migration won't have committed) and run `alembic stamp 0001_baseline` before restarting.
+This inserts the version row only — no data is touched. From then on every container start runs `alembic upgrade head`. Dennis was stamped when alembic was adopted; this is only needed for a fresh environment restored from a pre-alembic dump.
 
 ## 8. Agent Catalog and Tool Catalog
 
-The bridge does not hardcode the agent list. It synchronizes from the `agents` service.
+The bridge does not hardcode the agent list. It synchronizes from the `agents` service. Full flow: [docs/flows/catalog.md](../../docs/flows/catalog.md).
 
 ### 8.1 Agent sync flow
 
@@ -291,7 +338,7 @@ flowchart TD
 
 ### 8.2 Catalog behavior
 
-- Active agent cache is in-memory.
+- Active platform agent cache is in-memory and refreshes only when empty (restart or first call), so platform agent changes need a bridge restart.
 - On cache miss, the bridge synchronizes against `agents`.
 - Manifests are upserted by `id`.
 - Any DB agent missing from the latest upstream list is marked inactive. User-authored agents are never touched by the sync.
@@ -299,8 +346,9 @@ flowchart TD
 
 ### 8.3 Tool catalog behavior
 
-- `GET /v1/catalog/models` (the user-agent model allowlist, in order) and `GET /v1/catalog/builtin-tools` (built-in tools with `group`, `hitlDefault`, `locked`, `gateable`, `mainOnly`) proxy `/models` and `/builtin-tools` the same way, for the agent builder. An upstream 404 is returned as a 404, so the bridge can be deployed before an agents service that serves them.
-- No separate tool cache exists in the bridge.
+- `GET /v1/catalog/models` (the user-agent model allowlist, in order) and `GET /v1/catalog/builtin-tools` (built-in tools with `group`, `hitlDefault`, `locked`, `gateable`, `mainOnly`) proxy `/models` and `/builtin-tools` for the agent builder. An upstream 404 is returned as a 404.
+- One agent's tools for one user come from `GET /v1/agents/{user_id}/{agent_id}/tools`; there is no separate tool cache in the bridge.
+- MCP tools come from the user's own MCP servers ([§8.5](#85-mcp-servers-plan-46)).
 
 ### 8.4 Custom agents (the agent builder)
 
@@ -311,11 +359,25 @@ Routes under `/v1/agents/{user_id}/custom` (`router/agents/user_agents.py`, logi
 - **Errors** from the agents service keep their status for 400, 404, 409, 413, 422 and 429. A 422 for an invalid definition carries an object, `{"detail": {"message", "errors", "issues"}}`; 409 (duplicate slug) and 429 (cap) carry a string. Validate returns `issues[{path, message, severity}]` next to `errors`.
 - **Import** (`POST …/custom/import`, multipart) accepts a `yaml` text field plus `files` (`.md`, `.txt`, `.yaml`, `.yml`), or one `.zip` in `files`. The zip is unpacked in memory (≤ 20 files plus the manifest, ≤ 256 KiB each, ≤ 1.25 MiB in total, sizes checked as declared and while reading, no absolute paths, `..` or symlinks, depth ≤ 4; one shared top folder is stripped; `__MACOSX/` and dotfiles are ignored). `{yaml, files}` is forwarded to the agents service, which parses and validates it. Nothing is saved. Rate-limited per user (`AGENT_IMPORT_RATE_LIMIT_*`).
 - **Export** (`GET …/custom/{agent_id}/export`) checks ownership, then returns the agents service's `.zip` with its `Content-Type` and `Content-Disposition`.
+- **Try it** (plan 40) runs a draft in a trial conversation; a background sweeper deletes trial chats nobody reset.
 - **Approvals in one batch** (`PUT /v1/agents/{user_id}/{agent_id}/tools/approvals`, body `{"approvals": {"<toolKey>": true | false | null}}`) writes every choice to `user_agent_tool_prefs` in one transaction. `null` drops the choice. An unknown key is a 404 and a change to a locked gate a 409, as on the single-row route; any refusal writes nothing.
 
 Every user-facing path that takes an agent id (conversations, scheduled tasks, suggestions, skills, memories, agent tools) resolves it through `engine.agents.catalog.get_usable_agent`: a platform agent or the caller's own, otherwise 404.
 
+### 8.5 MCP servers (plan 46)
+
+The bridge is the MCP client-side owner: users add their own remote MCP servers, and the bridge keeps them. Full flow: [docs/flows/mcp-servers.md](../../docs/flows/mcp-servers.md).
+
+- **Registry** — `user_mcp_servers` (per user, capped by `MCP_MAX_SERVERS_PER_USER`) plus the `mcp_catalogue_entries` catalogue; routes under `/v1/plugins/{user_id}/mcp-servers` (list, add, edit, delete, test connection, `mcp.json` view / preview / replace).
+- **OAuth** — `POST …/mcp-servers/{server_id}/oauth/start`, the public callback `/v1/plugins/oauth/callback` and the client metadata document `/v1/plugins/oauth/client-metadata.json`.
+- **Secrets** — tokens and keys go to `user_secrets`, each sealed with a KMS data key (`USER_SECRETS_KMS_KEY_ID`); reading secret routes needs a fresh sign-in window (step-up, `?reauth=true&purpose=secrets`).
+- **Per-run access bundle** — at run start the bridge sends the agents service the run's MCP servers and credentials; background tasks and workflow runs fetch theirs from `/v1/internal`.
+- **Egress** — test connection and OAuth go out only through the `mcp_gateway` egress proxy (`MCP_GATEWAY_URL`) on the internal `mcp_net`.
+- **Sweep** — a background loop refreshes OAuth tokens before they expire and re-lists each enabled server's tools daily (rug-pull check).
+
 ## 9. Conversation and Message Lifecycle
+
+Full flow: [docs/flows/conversation-management.md](../../docs/flows/conversation-management.md).
 
 ### 9.1 Conversation creation
 
@@ -328,6 +390,8 @@ Behavior:
 - generates multiple title candidates through the `agents` title endpoint when none is provided and picks one at random
 - falls back to message preview, agent name, or `"New conversation"` if title generation fails
 - creates the conversation and first message atomically
+
+Normal chat starts go through `POST /v1/inference/runs/{user_id}/start` with mode `new`, which creates the conversation and launches the run in one call ([§11](#11-detached-inference-runs)).
 
 ### 9.2 Message creation
 
@@ -343,7 +407,7 @@ Behavior:
 
 `PATCH /v1/messages/{user_id}/{conversation_id}/{message_id}`
 
-Used to finalize an existing AI placeholder after streaming completes. Only AI messages can be updated through this route.
+Updates an existing AI message. Only AI messages can be updated through this route.
 
 ### 9.4 Reactions
 
@@ -359,9 +423,13 @@ Behavior:
 - `False` means dislike
 - `None` means cleared reaction
 
+### 9.5 Other conversation operations
+
+Fork, archive / unarchive, pin / unpin, visibility, approval mode, title, sources, report, share (+ PDF export) and compact / undo all live under `/v1/conversations/{user_id}/{conversation_id}/…` (`router/conversations/conversations.py`).
+
 ## 10. Inference Run Flow
 
-The bridge constructs the upstream agent request from stored conversation data instead of blindly forwarding browser payloads.
+The bridge builds the upstream agent request from stored conversation data instead of forwarding browser payloads. Full flow: [docs/flows/inference-streaming.md](../../docs/flows/inference-streaming.md).
 
 ```mermaid
 sequenceDiagram
@@ -369,6 +437,7 @@ sequenceDiagram
     participant Bridge
     participant DB as Postgres
     participant Task as Inference task
+    participant Redis
     participant Agents
 
     UI->>Bridge: POST /v1/inference/runs/{user}/start
@@ -376,55 +445,38 @@ sequenceDiagram
     Bridge->>Task: launch(message.id)
     Bridge->>UI: detail + summary + run + assistant message
     UI->>Bridge: GET /v1/inference/runs/{user}/{run}/events (SSE, no cursor)
-    Bridge-->>UI: DB snapshot if already terminal, otherwise live tail
+    Bridge-->>UI: event: snapshot
     Task->>DB: load conversation + messages + attachments
-    Task->>Task: validate messagePath
-    Task->>Task: remove trailing empty AI placeholder
-    Task->>Task: serialize text + inline image data URLs
-    Task->>Agents: POST /agents/{slug}/stream
+    Task->>Agents: POST /agents/{slug}/stream (delta or full seed)
     Agents-->>Task: SSE AG-UI frames
-    Task->>Bridge: XADD inference:run:{id}:events
-    Bridge-->>UI: {"type":"event","seq":"...","payload":...}
+    Task->>Redis: XADD inference:run:{id}:events
+    Bridge-->>UI: event: event (id: stream entry id)
     Task->>DB: terminal AI message + conversation write
-    Task->>Bridge: XADD terminal + EXPIRE 3600s
-    Bridge-->>UI: {"type":"terminal"} → close
+    Task->>Redis: terminal entry + EXPIRE 3600s
+    Bridge-->>UI: event: terminal → stream ends
 ```
 
-### 10.1 Upstream payload shape
+### 10.1 Upstream payload
 
-The bridge sends this shape to the `agents` service:
+The agents service keeps a durable LangGraph checkpoint per branch (`AsyncPostgresSaver` over `agent_runtime`), so the bridge usually sends only the new turn:
 
-```json
-{
-  "messages": [...],
-  "config": {
-    "run_config": {
-      "configurable": {
-        "thread_id": "<conversation_id>"
-      }
-    },
-    "context": {
-      "user_id": "<user_id>",
-      "conversation_id": "<conversation_id>"
-    },
-    "tools": [
-      {
-        "tool_name": "...",
-        "server_id": "..."
-      }
-    ]
-  }
-}
-```
+| Payload mode | When | What is sent |
+| --- | --- | --- |
+| `delta_resume` | `send` on a branch whose last AI answer committed a checkpoint | only the new user turn, on the branch's checkpoint thread |
+| `delta_fork` | `edit` / `retry` where the parent branch has a committed checkpoint | the new message + `fork_from` the parent checkpoint |
+| `full_seed` | nothing to resume or fork from (new conversation, `shared_continue`, …) | the full reconstructed history (`prepare_inference_history`) |
+
+The run config also carries the user and conversation ids, the per-agent tool choices, the reasoning effort and the run's MCP access bundle. Details: [inference-streaming.md § Delta-Payload Inference](../../docs/flows/inference-streaming.md#delta-payload-inference--durable-checkpoint-resume).
 
 ### 10.2 Branch selection
 
-The inference payload accepts:
+The start payload accepts:
 
-- `mode`
+- `mode` — `new`, `send`, `edit`, `retry` or `shared_continue`
 - `message`
 - `conversationId`, `parentMessageId`, or `targetMessageId` depending on mode
 - `messagePath`
+- `queue_if_busy` — queue a `send` behind an active run instead of a 409 ([§11.8](#118-composer-queue-and-steering))
 
 `messagePath` is validated to ensure:
 
@@ -434,7 +486,7 @@ The inference payload accepts:
 
 ### 10.3 Message serialization rules
 
-The bridge serializes stored messages for the agent runtime as:
+When the full history is sent, the bridge serializes stored messages as:
 
 - text content first
 - image attachments as inline base64 data URLs
@@ -444,14 +496,14 @@ Trailing empty AI placeholder messages are removed from the upstream history so 
 
 ### 10.4 Streaming behavior
 
-- The bridge owns a detached run task and the browser observes it over `text/event-stream`.
-- `Cache-Control: no-cache`, `Connection: keep-alive`, and `X-Accel-Buffering: no` are set on observer responses.
-- Upstream AG-UI frames are parsed into in-memory run state and emitted to observers as run snapshots.
-- Upstream failures transition the run to `failed` and publish a terminal snapshot.
+- The bridge owns a detached run task; the browser observes it over `text/event-stream`.
+- Observer responses set `Cache-Control: no-cache, no-transform` and `X-Accel-Buffering: no` (`utils/sse.py`).
+- Upstream AG-UI frames are applied to an in-memory run accumulator and appended to the run's Redis Stream.
+- Upstream failures transition the run to `failed` and publish a terminal event.
 
 ## 11. Detached Inference Runs
 
-Detached runs are the primary inference path. The run lifecycle is fully owned by the server; the browser is a passive observer.
+Detached runs are the only inference path. The run lifecycle is fully owned by the server; the browser is a passive observer and can drop and reconnect at any time.
 
 ### 11.1 Run creation
 
@@ -461,47 +513,44 @@ Detached runs are the primary inference path. The run lifecycle is fully owned b
 2. creates an AI placeholder `MessageTable` row with `streaming_status='queued'`, `streaming_started_at=now()`, and snapshots of the message path and tool preferences in the `streaming_*` columns
 3. sets `conversation.active_assistant_message_id` to the new message id
 
-The endpoint returns the latest conversation detail/summary, the run shape (built from the message row), and the placeholder message after the transaction commits. There is no longer a separate `inference_runs` table — the assistant message *is* the run.
+The endpoint returns the latest conversation detail/summary, the run shape (built from the message row), and the placeholder message after the transaction commits. There is no separate `inference_runs` table — the assistant message *is* the run.
 
 ### 11.2 Background task execution
 
-`InferenceRunManager` is a process-level singleton. `launch(run_id)` spawns an asyncio `Task` that calls `_run(...)`, which prepares history and then calls `_do_stream(...)`. That path:
+`InferenceRunManager` (`engine/inference/runs/manager.py`) is a process-level singleton. `launch(run_id)` spawns an asyncio `Task` running `_run(...)`, which picks the payload mode and calls `_do_stream(...)`. That path:
 
 - marks the run `running` in Postgres
 - calls the `agents` service SSE endpoint
-- reads each AG-UI chunk and applies it to an `InferenceRunRuntime` accumulator (in-memory only — no DB writes during streaming)
-- builds a lightweight runtime event dict in `_publish_runtime_event(...)` and appends it to the run's **Redis Stream** at `inference:run:{run_id}:events` via `RedisEventLog.append(...)`
+- applies each AG-UI chunk to an `InferenceRunRuntime` accumulator (in memory — no DB writes during streaming)
+- appends the new events to the run's **Redis Stream** `inference:run:{run_id}:events` via `RedisEventLog.append(...)` (`engine/inference/event_log.py`, capped by `REDIS_STREAM_MAXLEN`)
 
-### 11.3 Observer subscription
+### 11.3 Observer subscription (SSE)
 
-Browsers read `GET /v1/inference/runs/{user_id}/{run_id}/events` as Server-Sent Events. The normal HTTP dependencies check the session (`401`), the per-user connect limit (`429`), the run's owner (`404`) and the cursor (`?since=` or `Last-Event-ID`, `400` unless a Redis entry id), then `stream_run_events(run_id, since=since)` drives the response:
+Browsers read `GET /v1/inference/runs/{user_id}/{run_id}/events` as Server-Sent Events. The normal HTTP dependencies check the session (`401`), the per-user connect limit (`429`, shared by all live streams), the run's owner (`404`) and the cursor (`?since=` or `Last-Event-ID`, `400` unless a Redis entry id). `stream_run_sse(run_id, since=...)` (`engine/inference/runs/stream.py`) then drives the response:
 
 1. on a fresh subscribe (no cursor), one `event: snapshot` — the Postgres state of a terminal run, or a synthesized live snapshot of an in-flight one
-2. then `event: event` with `id: <stream-id>` per Redis stream entry (the new AG-UI events of one upstream chunk), read with `XREAD BLOCK` from the cursor
+2. then `event: event` with `id: <stream-id>` per Redis stream entry, read with `XREAD BLOCK` from the cursor
 3. `event: terminal` with the DB-built final state, after which the stream ends; `: ping` comments every `INFERENCE_SSE_HEARTBEAT_SECONDS` keep a quiet stream open
-4. on a drop the client reconnects with `since=<last-seen-seq>`; missed events are replayed from Redis up to the TTL window (1 h after terminal)
+4. on a drop the client reconnects with `since=<last-seen-id>`; missed events are replayed from Redis up to the TTL window (1 h after terminal)
 
-Multiple browsers can observe the same run simultaneously — Redis Streams support fan-out natively (each stream response is an independent `XREAD` consumer).
+Multiple browsers can observe the same run simultaneously — each stream response is an independent `XREAD` reader. There are no WebSocket observers; run and task WebSockets were replaced by these resumable SSE streams.
 
 ### 11.4 Cancellation
 
-`POST /v1/inference/runs/{user_id}/{run_id}/cancel` sets an asyncio `Event` that `_do_stream` checks at each await point. The run aborts immediately at the current suspension point, transitions to `cancelling`, then `cancelled`, and the final DB write reflects the cancellation.
+`POST /v1/inference/runs/{user_id}/{run_id}/cancel` sets an asyncio `Event` that the run task checks at each await point. The run transitions to `cancelling`, then `cancelled`, and the final DB write reflects the cancellation.
 
 ### 11.5 HITL pause & resume
 
-When the agent emits `__interrupt__`, the agents-service normalizer turns it into an AG-UI `HITL_INTERRUPT` event — and when the interrupt fires inside a subagent namespace, the **same interrupt is delivered twice**: top-level (namespace in metadata) and wrapped as `SUBAGENT_EVENT(HITL_INTERRUPT)`. The bridge `InferenceRunRuntime` therefore tracks pending interrupts as a set of **identities** (`pending_interrupt_ids`, keyed by `interrupt.id`) — never a bare counter, which would count a subagent pause twice, drift upward across resume legs, and leave the run waiting forever after its real completion. When the upstream `/stream` HTTP body ends, the manager's `_run` task inspects the set:
+When the agent pauses on an interrupt (a gated tool call or `ask_user`), the run tracks pending interrupts as a set of **identities** (`pending_interrupt_ids`, keyed by interrupt id) — never a counter, because a subagent's interrupt is delivered twice (top level and wrapped as `SUBAGENT_EVENT`). When the upstream `/stream` body ends with interrupts pending, `_run` keeps the task alive and waits for a decision or a cancel.
 
-- **empty** → genuine completion → terminal write + Redis EXPIRE.
-- **non-empty** → the run is paused on a checkpoint. `_run` keeps the task alive and races `cancel_event` against a per-run `resume_event`.
-
-`POST /v1/inference/runs/{user_id}/{run_id}/resume` carries the user's decision (`approve` / `reject`, plus optional `reason` / `value`) into `InferenceRunManager.request_resume(run_id, payload)`, which stores the payload and flips the event. `_run` wakes, removes the payload's `interrupt_id` from the pending set (falling back to the oldest entry when absent), and spawns `_do_resume(...)` — a parallel to `_do_stream` that POSTs to the agents service's `/agents/{slug}/resume` endpoint. The agents service rehydrates the cached `InMemorySaver` for the same `thread_id` and feeds `Command(resume=...)` into `graph.astream(...)`. New events flow back through the same Redis stream the original run wrote to, so the stream observers transparently see the resumed activity. A 409 from the agents service (no cached checkpoint — e.g., process restart between interrupt and resume) is translated into a failed terminal status with a user-readable error message.
+`POST /v1/inference/runs/{user_id}/{run_id}/resume` carries the user's decision (`approve` / `reject`, plus optional `reason` / `value`) to `InferenceRunManager.request_resume(...)`. Decisions are queued and, with `INFERENCE_BATCH_HITL_RESUME`, sent together once every pending interrupt is answered. `_do_resume(...)` POSTs to the agents service's `/agents/{slug}/resume`, which resumes the same thread from its durable checkpoint; new events flow into the same Redis stream, so observers see the resumed activity transparently. A 409 from the agents service (the interrupt is no longer pending) becomes a failed terminal status with a user-readable message. Details: [inference-streaming.md § Phase 6.5](../../docs/flows/inference-streaming.md#phase-65---hitl-approval-resume-flow).
 
 ### 11.6 DB write policy
 
 For the normal success path, DB writes happen at run start and terminal finalization:
 
 - **at creation** (`create_inference_run_record`) — the user action, run row, and AI placeholder are written together
-- **at completion** (`_finish_run`) — content, thinking, raw events, plan, subagents, status, and timestamps are written in a single update
+- **at completion** (`_finish_run`, `engine/inference/runs/finish.py`) — content, thinking, raw events, plan, subagents, status, and timestamps are written in a single update
 
 There are zero DB writes per stream chunk. Cancellation, launch failure, and stale queued-run cleanup can add small terminal/cleanup writes outside the happy path.
 
@@ -520,13 +569,31 @@ stateDiagram-v2
     failed --> [*]
 ```
 
+### 11.8 Composer queue and steering
+
+- **Composer queue** (plan 41) — a `send` with `queue_if_busy: true` to a conversation that already has an active run answers **202** and appends the message to `conversations.queued_messages` (at most `INFERENCE_QUEUE_MAX_MESSAGES`, default 5). When the run ends, the bridge sends the queued batch as the next turn (`engine/inference/composer_queue.py`). Without the flag the 409 stays.
+- **Steering** (`engine/inference/steering.py`) — queuing a message behind run `R` also sets the Redis doorbell `run:{R}:steer`. Before each model call the agent checks it and claims plain-text messages through an internal route, so the run reads them at its next step; each claimed message is saved once as its own `messages` row (`kind = 'interjection'`).
+
+### 11.9 Background sub-agent tasks
+
+Async sub-agents run as background tasks in the agents service (plan 41). The bridge consumes their status and outbox streams (`engine/inference/tasks/consumers.py`), wakes the parent conversation when a task settles, and serves:
+
+- `GET /v1/conversations/{user_id}/{conversation_id}/tasks` — the conversation's task tree
+- `GET /v1/conversations/{user_id}/{conversation_id}/events` — the conversation channel over SSE (queue state, `task`, `run_started` and `queue` frames)
+- `GET /v1/tasks/{user_id}/{task_id}/events` — one task's events over SSE
+- `POST /v1/tasks/{user_id}/{task_id}/cancel` and `…/resume`, `GET /v1/tasks/{user_id}/active-conversations`
+
+Full flow: [docs/flows/async-subagents.md](../../docs/flows/async-subagents.md).
+
 ## 12. Attachments and Blob Delivery
+
+Full flow: [docs/flows/attachments.md](../../docs/flows/attachments.md).
 
 ### 12.1 Attachment ingestion
 
 Attachments are sent as base64 payloads in `MessageIn.attachments`.
 
-Current constraints from the schemas:
+Default limits (`ATTACHMENT_*` settings):
 
 - max attachment size: `25 MB`
 - max total attachment payload per message: `25 MB`
@@ -534,7 +601,7 @@ Current constraints from the schemas:
 
 ### 12.2 Stored representation
 
-- raw bytes are decoded from base64
+- raw bytes are decoded from base64 (`validate=True`)
 - a `BlobTable` row stores the binary content
 - an `AttachmentTable` row stores metadata and links to the blob
 
@@ -543,7 +610,12 @@ Current constraints from the schemas:
 | Endpoint | Purpose |
 | --- | --- |
 | `/v1/attachments/download/{user_id}/{conversation_id}/{message_id}/{blob_id}` | stream non-image blobs with byte-range support |
+| `/v1/attachments/preview/{user_id}/{conversation_id}/{message_id}/{blob_id}` | inline preview |
+| `/v1/attachments/{user_id}/{attachment_id}/preview.pdf` | rendered PDF preview |
+| `/v1/attachments/thumbnail/{user_id}/{attachment_id}` | image thumbnail |
+| `/v1/attachments/preview-token/…` and `/v1/attachments/public/{token}` | short-lived HMAC token for the Office Online viewer |
 | `/v1/attachments/images/{user_id}` | paginated base64 image retrieval |
+| `/v1/attachments/files/{user_id}` | the user's files (Artifacts view) |
 
 ### 12.4 Blob download behavior
 
@@ -558,12 +630,11 @@ The preferences surface is:
 
 - `GET /v1/preferences/{user_id}`
 - `PUT /v1/preferences/{user_id}`
+- `GET` / `PUT /v1/preferences/{user_id}/approval-mode`
 
 Current payload fields: `suggestionsEnabled`, `showMessageTokenUsage`, `searchPastConvs`, `useMemory`, `improveModel`, `personality`, `customInstructions`, `voiceModeVoice`, `voiceModeLanguage`.
 
-`prefersAgenticChat` was removed — it was persisted and returned but never consumed by inference routing or the UI.
-
-Tool control is no longer a global preference. It moved to a per-(user, agent) disabled set on the agents service (Settings → Agents); the old `user_preferences.tools` column was dropped in migration `0016_retire_enabled_tools`.
+Tool control is not a global preference. It is a per-(user, agent) choice in `user_agent_tool_prefs` (Settings → Agents); the old `user_preferences.tools` column was dropped in migration `0016_retire_enabled_tools`. Full flow: [docs/flows/user-preferences.md](../../docs/flows/user-preferences.md).
 
 ## 14. Request Models and Limits
 
@@ -571,9 +642,16 @@ Tool control is no longer a global preference. It moved to a per-(user, agent) d
 
 ```json
 {
-  "messagePath": ["msg-1", "msg-2"]
+  "mode": "send",
+  "conversationId": "conv-id",
+  "parentMessageId": "msg-2",
+  "messagePath": ["msg-1", "msg-2"],
+  "message": { "content": "…" },
+  "queue_if_busy": false
 }
 ```
+
+The exact schema is `InferenceStartPayload` in `schema/inference/runs.py`.
 
 ### 14.2 Conversation creation payload
 
@@ -603,15 +681,11 @@ Either `content` or at least one attachment must be present for non-placeholder 
 
 ## 15. API Surface
 
+nginx strips `/api/`, so the browser calls `/api/v1/...` and FastAPI sees `/v1/...`. Below are the core routes; every router and endpoint is listed in [dialogue-bridge-reference.md § 9](../../docs/development/dialogue-bridge-reference.md#9-http-api--all-routers).
+
 ### 15.1 Auth
 
-| Endpoint | Method |
-| --- | --- |
-| `/v1/auth/oidc/login` | `GET` |
-| `/v1/auth/oidc/callback` | `GET` |
-| `/v1/auth/session` | `GET` |
-| `/v1/auth/session/refresh` | `POST` |
-| `/v1/auth/logout` | `POST` |
+See [§6.4](#64-session-lifecycle-endpoints).
 
 ### 15.2 Catalog
 
@@ -620,23 +694,25 @@ Either `content` or at least one attachment must be present for non-placeholder 
 | `/v1/catalog/agents` | `GET` |
 | `/v1/catalog/models` | `GET` |
 | `/v1/catalog/builtin-tools` | `GET` |
+| `/v1/catalog/{user_id}/suggestions` | `GET` |
 
 ### 15.3 Preferences
 
-| Endpoint | Method |
-| --- | --- |
-| `/v1/preferences/{user_id}` | `GET` |
-| `/v1/preferences/{user_id}` | `PUT` |
+See [§13](#13-preferences-model).
 
 ### 15.4 Conversations
 
 | Endpoint | Method |
 | --- | --- |
-| `/v1/conversations/{user_id}` | `POST` |
-| `/v1/conversations/{user_id}` | `GET` |
-| `/v1/conversations/{user_id}/{conversation_id}` | `GET` |
-| `/v1/conversations/{user_id}/{conversation_id}` | `DELETE` |
+| `/v1/conversations/{user_id}` | `POST` / `GET` |
+| `/v1/conversations/{user_id}/archived`, `/pinned`, `/shares` | `GET` |
+| `/v1/conversations/{user_id}/{conversation_id}` | `GET` / `DELETE` |
 | `/v1/conversations/{user_id}/{conversation_id}/title` | `PATCH` |
+| `/v1/conversations/{user_id}/{conversation_id}/fork` | `POST` |
+| `/v1/conversations/{user_id}/{conversation_id}/share` | `POST` |
+| `/v1/conversations/{user_id}/{conversation_id}/compact`, `/compact/undo` | `POST` |
+
+Other per-conversation operations: [§9.5](#95-other-conversation-operations). Canvas documents, comments and suggestions also live under `/v1/conversations/{user_id}/{conversation_id}/…` ([canvas.md](../../docs/flows/canvas.md)).
 
 ### 15.5 Messages
 
@@ -651,12 +727,13 @@ Either `content` or at least one attachment must be present for non-placeholder 
 
 | Endpoint | Method | Notes |
 | --- | --- | --- |
-| `/v1/inference/runs/{user_id}/start` | `POST` | Backend-owned start for new, send, edit, retry, and shared continuation |
+| `/v1/inference/runs/{user_id}/start` | `POST` | Backend-owned start for new, send, edit, retry, and shared continuation; 202 when queued |
 | `/v1/inference/runs/{user_id}` | `GET` | List runs (`?status=active` for hydration) |
-| `/v1/inference/runs/{user_id}/{run_id}/events` | `GET` | SSE observer with `since=<seq>` / `Last-Event-ID` resume — replays from Redis Stream |
-| `/v1/inference/runs/{user_id}/{run_id}/stream` | `GET` | **Deprecated** legacy SSE observer; kept for one release cycle |
+| `/v1/inference/runs/{user_id}/{run_id}/events` | `GET` | SSE observer; resume with `?since=<id>` / `Last-Event-ID`, replayed from the Redis Stream |
 | `/v1/inference/runs/{user_id}/{run_id}/cancel` | `POST` | Signal asyncio cancel |
-| `/v1/inference/runs/{user_id}/{run_id}/resume` | `POST` | Approve / reject a HITL `__interrupt__` paused on the agents-service checkpoint and resume the run |
+| `/v1/inference/runs/{user_id}/{run_id}/resume` | `POST` | Approve / reject a HITL interrupt and resume the run |
+
+Background tasks: [§11.9](#119-background-sub-agent-tasks).
 
 ### 15.7 Speech
 
@@ -664,6 +741,7 @@ Either `content` or at least one attachment must be present for non-placeholder 
 | --- | --- |
 | `/v1/speech/dictation/{user_id}` | `POST` |
 | `/v1/speech/read-aloud/{user_id}/{conversation_id}/{message_id}` | `POST` |
+| `/v1/speech/read-aloud-preview/{user_id}` | `POST` |
 
 ### 15.8 Voice
 
@@ -677,7 +755,7 @@ Either `content` or at least one attachment must be present for non-placeholder 
 
 | Endpoint | Method |
 | --- | --- |
-| `/v1/shared-conversations/{token}` | `GET` |
+| `/v1/shared-conversations/{token}` | `GET` (public) |
 
 ### 15.10 Search
 
@@ -687,13 +765,7 @@ Either `content` or at least one attachment must be present for non-placeholder 
 
 ### 15.11 Attachments
 
-| Endpoint | Method |
-| --- | --- |
-| `/v1/attachments/download/{user_id}/{conversation_id}/{message_id}/{blob_id}` | `GET` |
-| `/v1/attachments/preview/{user_id}/{conversation_id}/{message_id}/{blob_id}` | `GET` |
-| `/v1/attachments/preview-token/{user_id}/{conversation_id}/{message_id}/{blob_id}` | `GET` |
-| `/v1/attachments/public/{token}` | `GET` |
-| `/v1/attachments/images/{user_id}` | `GET` |
+See [§12.3](#123-download-endpoints).
 
 ### 15.12 Custom Agents and Agent Tools
 
@@ -726,11 +798,24 @@ Definitions are proxied to the agents service as the session's user; runs are th
 | `/v1/workflow-runs/{user_id}/{run_id}/resume` | `POST` | `{decision: approve\|reject, comment?}`; 409 unless `waiting` |
 | `/v1/workflow-runs/{user_id}/{run_id}/cancel` | `POST` | Cancel a live run |
 
+### 15.14 Account, usage and export
+
+| Endpoint | Method | Notes |
+| --- | --- | --- |
+| `/v1/account/{user_id}/profile` | `PATCH` | Display name |
+| `/v1/account/{user_id}/avatar` | `GET` / `PUT` / `DELETE` | Profile photo |
+| `/v1/account/{user_id}/interests` | `PUT` | |
+| `/v1/account/{user_id}/deletion` | `GET` / `POST` / `DELETE` | Status / request (re-auth) / cancel during the grace period |
+| `/v1/export/{user_id}/status`, `/token`, `/download` | `GET` / `POST` / `GET` | Streamed zip of the user's data |
+| `/v1/usage/{user_id}/summary`, `/conversations`, `/agents` | `GET` | Usage analytics and drill-downs |
+
+Plugins (MCP): [§8.5](#85-mcp-servers-plan-46). Scheduled tasks (`/v1/scheduled-tasks`), skills, memories and commands are listed in the reference.
+
 ## 16. Observability, Security, and Edge Behavior
 
 ### 16.1 Observability
 
-The service has a queue-based structured logging stack similar to `agents`.
+`core/logging/` is a queue-based structured logging package (config, events, context, filters, formatters, middleware, redaction, operations, stream metrics). `LOG_FORMAT=json` feeds the `../monitoring` log panels. Details: [docs/development/observability.md](../../docs/development/observability.md).
 
 It logs:
 
@@ -740,6 +825,8 @@ It logs:
 - agent sync and tool fetch outcomes
 - inference stream metrics
 - blob download metrics
+
+Secrets, tokens and user content are redacted; log fields named like content (`output`, `text`, `input`) are dropped.
 
 ### 16.2 Stream metrics
 
@@ -753,41 +840,46 @@ Inference and blob streaming are instrumented with:
 
 ### 16.3 Proxy awareness
 
-Client IP resolution trusts forwarded headers only when the request comes from:
-
-- the edge-proxy header (`TRUSTED_PROXY_SECRET`, injected by nginx), or
-- a trusted proxy CIDR
+Client IP resolution (`core/security/internal_trust.py`) trusts forwarded headers only when the request carries the edge-proxy marker `TRUSTED_PROXY_SECRET` (injected by nginx). That marker authorizes nothing. Service-to-service calls use the separate `INTERNAL_SERVICE_SECRET`, checked by `require_internal_caller`; `/v1/internal/*` is also denied at the nginx edge.
 
 ### 16.4 Rate limiting
 
-Authentication is rate-limited per resolved client IP using SlowAPI. Inference starts are rate-limited per user id.
+One engine (fastapi-redis-sdk, policies in `core/security/rate_limit.py`) with two layers: a global per-identity budget middleware, and strict per-route limits — sign-in per client IP, run starts per user (`INFERENCE_RATE_LIMIT_*`), the live streams per user (`STREAM_CONNECT_RATE_LIMIT_*`), and the paid or storage-heavy routes. Limits fail open on a Redis outage.
 
 ### 16.5 CORS
 
-CORS settings are configurable through env vars, with defaults aimed at local Agentic UI development.
+CORS settings are configurable through `CORS_*` env vars, with defaults aimed at local development. Outside `development` / `test` the bridge refuses to start unless every allowed origin is `https` on a public host.
+
+### 16.6 Internal TLS
+
+On Dennis every internal hop is TLS, and `agentic_ui → dialogue_bridge` and `dialogue_bridge → agents` are mutual TLS (`core/security/tls.py`). Local runs are plain HTTP. See `magenticx/CLAUDE.md` § Internal mTLS.
 
 ## 17. Configuration
 
-Configuration is loaded from `core/settings.py` (pydantic-settings; secrets use `SecretStr`).
+Configuration is loaded from `core/settings.py` (pydantic-settings; secrets use `SecretStr`, and every secret can also be read from a `<NAME>_FILE` path). Every variable with its default: [docs/architecture/configuration.md](../../docs/architecture/configuration.md#dialogue_bridge). Boot requirements: [docs/architecture/service-startup.md](../../docs/architecture/service-startup.md).
 
-### 17.1 Required variables
+### 17.1 Required to start
+
+The bridge refuses to start without:
 
 | Variable | Purpose |
 | --- | --- |
 | `DATABASE_URL` | async SQLAlchemy database URL |
-| `SESSION_TOKEN_SECRET` | HMAC secret for session token hashing and log redaction fallback |
-
-The bridge also refuses to start without the Microsoft Entra app registration (`ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`) and a session-signing key (`SESSION_SIGNING_*` — see [configuration.md](../../docs/architecture/configuration.md#session-signing-signingsettings)).
+| `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET` | the Entra app registration — the only way in, no dev bypass |
+| a session-signing key | `SESSION_SIGNING_BACKEND=kms` + the OCI KMS settings on Dennis; `file` + `SESSION_SIGNING_PRIVATE_KEY` locally ([configuration.md](../../docs/architecture/configuration.md#session-signing-signingsettings)) |
+| `TRUSTED_PROXY_SECRET` | edge-proxy marker; trusts the forwarded client IP only |
+| `INTERNAL_SERVICE_SECRET` | the credential between services; must differ from `TRUSTED_PROXY_SECRET` |
+| `SESSION_TOKEN_SECRET` | general-purpose HMAC key (e.g. preview tokens), not the session signer; required outside `development` / `test` |
 
 ### 17.2 Upstream and auth variables
 
 | Variable | Default |
 | --- | --- |
-| `AGENTS_SERVICE_URL` | `http://agents:8003` |
-| `ENTRA_TENANT_ID` / `ENTRA_CLIENT_ID` / `ENTRA_CLIENT_SECRET` | required |
-| `ENTRA_REDIRECT_URI` | the registered callback URL |
+| `AGENTS_SERVICE_URL` | `https://agents:8003` (the local compose sets `http://agents:8003`) |
+| `ENTRA_REDIRECT_URI` | the registered callback URL (`http://localhost:8050/api/v1/auth/oidc/callback` locally) |
 | `ENTRA_ALLOWED_GROUP_IDS` | empty = no group restriction |
 | `SESSION_SIGNING_BACKEND` | `kms` (`file` for local dev only) |
+| `MCP_GATEWAY_URL` | empty; `http://mcp_gateway:4750` in the local compose |
 
 ### 17.3 Session variables
 
@@ -795,11 +887,13 @@ The bridge also refuses to start without the Microsoft Entra app registration (`
 | --- | --- |
 | `SESSION_COOKIE_SECURE` | `true` |
 | `SESSION_COOKIE_SAMESITE` | `lax` |
-| `SESSION_ACCESS_TTL_SECONDS` | `900` |
-| `SESSION_REFRESH_TTL_SECONDS` | `604800` |
-| `SESSION_MAX_PER_USER` | `3` |
+| `JWT_ACCESS_TTL_SECONDS` | `28800` (8 h) |
+| `JWT_REFRESH_IDLE_TTL_SECONDS` | `1036800` (12 days) |
+| `JWT_REFRESH_ABSOLUTE_TTL_SECONDS` | `1728000` (20 days) |
+| `MULTI_ACCOUNT_ENABLED` | `true` |
+| `MAX_PARKED_ACCOUNTS` | `2` |
 
-### 17.4 Rate limit and proxy variables
+### 17.4 Rate limit variables
 
 | Variable | Default |
 | --- | --- |
@@ -808,22 +902,16 @@ The bridge also refuses to start without the Microsoft Entra app registration (`
 | `INFERENCE_RATE_LIMIT_MAX_ATTEMPTS` | `10` |
 | `INFERENCE_RATE_LIMIT_WINDOW_SECONDS` | `60` |
 | `INFERENCE_MAX_ACTIVE_RUNS_PER_USER` | `5` |
-| `WORKFLOW_READ_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `60` / `60` |
-| `WORKFLOW_MUTATE_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `20` / `60` |
-| `WORKFLOW_BUILDER_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `120` / `60` |
-| `WORKFLOW_RUN_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `6` / `60` |
+| `WORKFLOW_*_RATE_LIMIT_*` | see configuration.md |
 | `TRUSTED_PROXY_HEADER_NAME` | `X-Internal-Proxy-Secret` |
-| `TRUSTED_PROXY_SECRET` | required (service refuses to start if unset) — edge-proxy marker; trusts the forwarded client IP only |
-| `INTERNAL_SERVICE_SECRET` | required (service refuses to start if unset or equal to `TRUSTED_PROXY_SECRET`) — the credential between services |
 
-### 17.5 Redis (inference event log + skills cache) variables
+### 17.5 Redis (inference event log, denylist, rate limits) variables
 
 | Variable | Default |
 | --- | --- |
 | `REDIS_URL` | `redis://redis:6379/0` |
-| `REDIS_PASSWORD_FILE` | unset locally; `/run/secrets/redis_password` in prod |
-| `REDIS_PASSWORD` | unset (used only when `REDIS_PASSWORD_FILE` is not provided) |
-| `REDIS_STREAM_MAXLEN` | `5000` (approximate cap on per-run event stream) |
+| `REDIS_PASSWORD` / `REDIS_PASSWORD_FILE` | `.env` value locally; `/run/secrets/redis_password` on Dennis |
+| `REDIS_STREAM_MAXLEN` | `20000` (approximate cap on a run's event stream) |
 | `REDIS_STREAM_TERMINAL_TTL_SECONDS` | `3600` (replay window after a run ends) |
 | `REDIS_STREAM_READ_BLOCK_MS` | `30000` (`XREAD BLOCK` timeout) |
 
@@ -831,96 +919,87 @@ The bridge also refuses to start without the Microsoft Entra app registration (`
 
 `WORKFLOW_*` (`WorkflowSettings`): approval TTL (24 h), leg idle timeout (900 s) and wall clock (3600 s), watchdog interval, runs kept per workflow, active runs per user (5), event count / size caps, input and spec size caps, persist batching, run-list page size, stream heartbeat. Every variable with its default: [docs/architecture/configuration.md](../../docs/architecture/configuration.md#workflow-runs-workflowsettings).
 
-### 17.6 CORS variables
+### 17.6 Encryption keys (plan 48)
 
-Defaults allow local origins around ports `8080` and `8050`. See `core/settings.py` for the authoritative list and override behavior.
+The bridge's encryption and MAC keys go through `core/security/kms.py`:
+
+| Where | How |
+| --- | --- |
+| Dennis | `KMS_BACKEND=oci`. Keys such as `SESSION_TOKEN_SECRET` and `LOG_REDACTION_SECRET` exist only as KMS ciphertext (`<NAME>_WRAPPED` + `<NAME>_KMS_KEY_ID`) and are unwrapped once at boot. Parked refresh tokens and user secrets get a KMS data key each. |
+| Local | `KMS_BACKEND=file` with `KMS_DEV_KEY` from `magenticx/.env`; plain values in `.env` work too. There is no `magenticx/secrets/` folder. |
+
+Keys, principals, policies and rotation: [docs/architecture/secrets.md](../../docs/architecture/secrets.md).
+
+### 17.7 CORS variables
+
+Defaults allow local origins around ports `8080` and `8050`. See `core/settings.py` (`CorsSettings`) for the authoritative list and override behavior.
 
 ## 18. Directory Map
 
 ```text
 magenticx/dialogue_bridge/
-├── main.py                        FastAPI app bootstrap and router wiring
+├── main.py                        FastAPI app, lifespan (keyring, migrations, background loops), router wiring
+├── alembic.ini                    script_location = core/database/migrations
 ├── core/
 │   ├── settings.py                Environment-driven settings (pydantic-settings)
-│   ├── database/                  ORM models, engine, alembic migrations
-│   ├── auth/                      sign-in (oidc.py), JWTs (tokens.py), signing keys
-│   │                              (signing.py), cookies/CSRF/deps (session.py)
-│   ├── proxy.py                   Trusted proxy IP resolution
-│   └── rate_limit.py              SlowAPI setup
-├── router/                        Thin HTTP layer, one folder per domain; calls engine/
-│   ├── account/                   auth (login/session/logout), account, preferences, usage, export
-│   ├── agents/                    catalog (agents and tools), user_agents, tools, skills, memories, commands
-│   ├── conversations/             conversations (CRUD), messages, attachments (blob streaming, image
-│   │                              pagination), search, sharing (public shared snapshot), favicons
+│   ├── error_handling.py          Exception handlers + upstream-retry helper
+│   ├── auth/                      oidc.py (Entra, MSAL + PKCE), tokens.py (RS256 JWTs), signing.py (KMS / file keys),
+│   │                              session.py (cookies, CSRF, denylist, auth deps), parked.py, providers.py
+│   ├── security/                  internal_trust.py (internal caller, client IP), rate_limit.py, tls.py (mTLS),
+│   │                              kms.py (boot unwrap of *_WRAPPED keys, data keys), mcp_egress.py
+│   ├── database/                  engine.py, models.py (ORM), migrations/ (env.py + versions/)
+│   ├── cache/                     client.py (Redis client), integration.py (fastapi-redis-sdk)
+│   └── logging/                   Structured logging, redaction, request middleware, stream metrics
+├── router/                        Thin HTTP layer, router/<domain>/<resource>.py; calls engine/
+│   ├── account/                   auth, account, preferences, usage, export
+│   ├── agents/                    catalog, user_agents, tools, skills, memories, commands, mcp_servers, mcp_oauth
+│   ├── conversations/             conversations, messages, attachments, search, sharing, favicons, remote_images
 │   ├── documents/                 documents, comments, suggestions (canvas)
-│   ├── inference/                 runs (inference start, observe, cancel, list), tasks, voice, speech
+│   ├── inference/                 runs, tasks, voice, speech
 │   ├── automation/                scheduled_tasks, workflows
-│   └── internal/                  conversations, memory (service-to-service)
-├── schema/                        Pydantic request/response models, same domain folders as router/ + base.py
+│   └── internal/                  conversations, credentials, memory (agents service only)
+├── schema/                        Pydantic request/response models, schema/<domain>/ + base.py
 ├── engine/                        The logic: DB queries, flows, agents-service calls, background loops
-│   ├── account/                   auth, profile, status, deletion, data_export, usage, usage_rollups
-│   ├── agents/
-│   │   ├── catalog.py             Agent cache and sync with the agents service, get_usable_agent
-│   │   ├── tools.py               One agent's tools and model for one user
-│   │   ├── service_urls.py        URLs of the agents-service endpoints the bridge calls
-│   │   └── …                      user_agents, agent_import, trials, trial_drafts, tool_prefs, skills, memories, commands
-│   ├── conversations/
-│   │   ├── conversations.py       Conversation/message/blob persistence helpers
-│   │   ├── sharing.py             Shared conversation clone/snapshot helpers
-│   │   ├── share_pdf.py           Shared conversation PDF renderer
-│   │   ├── search.py              Workspace search helper
-│   │   ├── titles.py              Upstream title generation helper and random candidate selector
-│   │   ├── suggestions.py         Starter suggestion helper
-│   │   └── …                      messages, attachments, inputs, user_files, workspace_names, sources, embeddings,
-│   │                              favicons, compaction, compaction_lock, runtime_reaps
-│   ├── documents/                 documents, comments, suggestions, export, canvas_edit (canvas)
+│   ├── account/                   auth, profile, status, step_up, deletion, data_export, usage, usage_rollups,
+│   │                              preferences, user_secrets
+│   ├── agents/                    catalog (cache, sync, get_usable_agent), tools, tool_prefs, service_urls,
+│   │                              user_agents, agent_import, trials, trial_drafts, approval_modes, skills,
+│   │                              memories, commands, mcp_* (registry, servers, oauth, access, probe, sweep, …)
+│   ├── conversations/             conversations, messages, attachments, sharing, share_pdf, search, titles,
+│   │                              suggestions, embeddings, compaction, sources, user_files, thumbnails, …
+│   ├── documents/                 documents, comments, suggestions, export, canvas_edit
 │   ├── inference/
-│   │   ├── history.py             Branch resolution and agent payload serialization
 │   │   ├── start.py               Backend-owned inference start orchestration
-│   │   ├── runs/                  Detached run lifecycle, one module per concern: state, runtime (InferenceRunRuntime),
-│   │   │                          decisions (HITL), payloads, finish, manager (InferenceRunManager), stream, records
-│   │   ├── event_log.py           Redis-Streams-backed per-run AG-UI event log (RedisEventLog: append / read_since / mark_terminal)
-│   │   ├── speech.py              Speech proxy helpers
-│   │   ├── voice.py               Realtime voice helper logic
-│   │   ├── tasks/                 Background sub-agent tasks: tasks, consumers, streams, sockets, wakeups
-│   │   └── …                      channel, composer_queue, hitl, effort, activity, output_capture
-│   └── automation/                scheduled_tasks, workflows, workflow_runs, workflow_schedules
-├── utils/                         Generic helpers only, no feature knowledge
-│   ├── validators.py              Ownership validators
-│   ├── citations.py               Citation markers → numbered references
-│   ├── zip_stream.py              Streamed zip archives
-│   ├── pricing.py                 Model price table, call_cost_micros
-│   ├── sse.py                     parse_sse_bytes — SSE byte stream → JSON events
-│   └── http.py                    Content-Disposition builders
-├── observability/                 Logging, metrics, middleware, redaction
+│   │   ├── history.py             Branch resolution and agent payload serialization
+│   │   ├── event_log.py           RedisEventLog: append / read_since / mark_terminal
+│   │   ├── runs/                  The run engine: state, runtime, decisions, payloads, finish,
+│   │   │                          manager (InferenceRunManager), stream (SSE), records
+│   │   ├── tasks/                 Background sub-agent tasks: tasks, consumers, streams, wakeups
+│   │   └── …                      composer_queue, steering, channel, hitl, effort, credentials,
+│   │                              activity, output_capture, speech, voice, spoken_answer
+│   └── automation/                scheduled_tasks, schedule_fires, workflows, workflow_runs, workflow_schedules
+├── utils/                         Generic helpers only, no feature knowledge:
+│                                  validators, citations, pricing, zip_stream, sse, json_lines, http
 ├── requirements.txt
 └── Dockerfile
 ```
 
-**Layering:** `router → engine → utils → core`. Routers stay thin and call `engine/`; `engine/` holds the logic (DB queries, flows, agents-service calls, background loops); `utils/` holds only generic helpers with no knowledge of a feature. `utils/` never imports `engine/`, and `engine/` never imports `router/`.
+**Layering:** `router → engine → utils → core`. Routers stay thin and call `engine/`; `engine/` holds the logic; `utils/` holds only generic helpers. `utils/` never imports `engine/`, and `engine/` never imports `router/`. Packages under `engine/` and `utils/` re-export nothing. Full rules: `magenticx/CLAUDE.md` § Service Structure.
 
 ## 19. Local Development
 
-```bash
-cd magenticx/dialogue_bridge
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
+The bridge runs only inside the Docker stack. From the repo root (`magenticx/`):
 
-export DATABASE_URL=postgresql+asyncpg://admin:admin@localhost:5432/chat_db
-export AGENTS_SERVICE_URL=http://localhost:8003
-export ENTRA_TENANT_ID=... ENTRA_CLIENT_ID=... ENTRA_CLIENT_SECRET=...
-export SESSION_SIGNING_BACKEND=file SESSION_SIGNING_PRIVATE_KEY_FILE=/path/to/a/dev_signing_key.pem   # or SESSION_SIGNING_PRIVATE_KEY as a one-line PEM, as in .env.example
-export SESSION_TOKEN_SECRET=change-me
+1. Copy `magenticx/.env.example` to `magenticx/.env` and fill it in. Every local key lives there: `ENTRA_*`, `SESSION_SIGNING_PRIVATE_KEY` (one-line PEM), `KMS_DEV_KEY`, `TRUSTED_PROXY_SECRET`, `INTERNAL_SERVICE_SECRET`, `SESSION_TOKEN_SECRET`, `REDIS_PASSWORD`.
+2. Register `http://localhost:8050/api/v1/auth/oidc/callback` as a redirect URI on the Entra app; your account must be in the allowed group.
+3. Start the stack: `docker-compose -p magenticx up --build`. The app is at `http://localhost:8050`; the bridge is also published on host port `8002` for debugging.
+4. After a bridge change, rebuild just this service (`--no-deps` is mandatory):
 
-uvicorn main:app --host 0.0.0.0 --port 8002 --reload
-```
+   ```bash
+   docker-compose -p magenticx -f magenticx/docker-compose.yaml up -d --build --no-deps dialogue_bridge
+   ```
 
-For meaningful local use, you also need:
-
-- Postgres
-- the `agents` service
-- the Entra app registration, with this instance's callback URL among its redirect URIs
+Host tests run in the per-service venv `.venv/dialogue_bridge`, as CI does; tests live in `tests/dialogue_bridge/<domain>/`, and `tests/integration/` imports bridge modules too. Full setup: `magenticx/CLAUDE.md` § Local Development Setup.
 
 ## 20. Docker and Compose
 
@@ -929,55 +1008,48 @@ For meaningful local use, you also need:
 The image:
 
 - uses `python:3.12-slim`
-- installs `build-essential`
+- installs `fonts-dejavu-core` (Unicode font for the conversation PDF export)
 - installs dependencies from `requirements.txt`
 - copies the app into `/app`
+- bakes the release tag in as `APP_VERSION` (reported by `/health`)
 - starts Uvicorn on port `8002`
 
-### Compose wiring
+### Local compose (`magenticx/docker-compose.yaml`)
 
-From `magenticx/docker-compose.yaml`:
+- runs as `1000:1000` with `no-new-privileges`
+- depends on `agents`, `chat_postgres` (`pgvector/pgvector:pg16`) and `redis` (`redis:7.4-alpine`)
+- publishes `8002:8002` (debugging only)
+- networks: `backend`, `frontend`, `mcp_net`
+- environment: `DATABASE_URL=postgresql+asyncpg://admin:admin@chat_postgres:5432/chat_db`, `AGENTS_SERVICE_URL=http://agents:8003`, the `ENTRA_*` values, `SESSION_SIGNING_BACKEND=file` + `SESSION_SIGNING_PRIVATE_KEY`, `KMS_BACKEND=file` + `KMS_DEV_KEY`, the shared secrets from `.env`, `REDIS_URL` + `REDIS_PASSWORD`, `MCP_GATEWAY_URL=http://mcp_gateway:4750`
 
-- `dialogue_bridge` depends on:
-  - `agents`
-  - `chat_postgres`
-  - `redis`
-- exposed port:
-  - `8002:8002`
-- networks:
-  - `backend`
-  - `frontend`
+### Dennis
 
-Configured environment there includes:
-
-- `DATABASE_URL=postgresql+asyncpg://admin:admin@chat_postgres:5432/chat_db`
-- the `ENTRA_*` sign-in config, and `SESSION_SIGNING_BACKEND=file` with a mounted dev key (production signs with OCI KMS)
-- `SESSION_TOKEN_SECRET=${SESSION_TOKEN_SECRET}`
-- `TRUSTED_PROXY_SECRET=${TRUSTED_PROXY_SECRET}`
-- `INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET}`
-- `REDIS_URL=redis://redis:6379/0`
-- `REDIS_PASSWORD_FILE=/run/secrets/redis_password` (prod) or `REDIS_PASSWORD=${REDIS_PASSWORD}` (local dev)
+Releases go through GitHub CI/CD → GHCR (private images) → the Portainer webhook of the Git-based `magenticx` Swarm stack. The image tag in `magenticx/docker-compose-denis.yaml` **is** the release (patch bumps only); never build or push images by hand, and Docker Hub is retired. On Dennis the bridge uses internal TLS / mTLS, Swarm secrets under `/run/secrets/`, OCI KMS for signing and key unwrap, and the `bridge_egress` network for Entra and KMS. Details: [docs/architecture/deployment.md](../../docs/architecture/deployment.md) and `magenticx/CLAUDE.md` § Deployment.
 
 ## 21. Known Behavioral Notes
 
-- Database schema migrations run automatically on startup via `alembic upgrade head` in the FastAPI lifespan handler (see §7.3). The legacy `Base.metadata.create_all` path was removed when alembic became the source of truth.
-- Agent manifests are synchronized on demand, not during startup.
+- Database schema migrations run automatically on startup via `alembic upgrade head` (see [§7.3](#73-schema-migrations-alembic)). There is no `Base.metadata.create_all` path.
+- Platform agent manifests are synchronized on demand, not during startup.
 - `get_agent_by_id` reads the in-memory cache (platform agents only) and falls back to the database, so user-authored agents and agents added since boot resolve too. It does not check ownership; user-facing paths use `get_usable_agent` instead.
 - Microsoft Entra ID is the only way to sign in; there is no password route.
 - The bridge stores raw binary blobs in Postgres, not in external object storage.
 - Image attachments are returned as base64 in the image pagination endpoint.
-- Inference runs survive browser disconnects. The asyncio background task continues regardless of whether any stream observer is connected. A reconnecting observer resends `{"type":"subscribe","since":<lastSeq>}`; the handler replays missed events from the per-run Redis stream and then continues live-tailing. If the run already terminated, the handler emits a single Postgres-backed snapshot frame and closes.
-- On startup, `cleanup_orphaned_inference_runs()` marks any rows still in `queued`, `running`, or `cancelling` status as `failed`. This covers runs that were interrupted by a process restart and prevents stale active-run locks from blocking new inference on those conversations.
+- Inference runs survive browser disconnects. The background task continues whether or not any observer is connected. A reconnecting SSE client sends its last event id (`?since=` or `Last-Event-ID`); the bridge replays missed events from the run's Redis Stream and then live-tails. A fresh subscribe to a run that already ended gets a Postgres-backed snapshot and the terminal event.
+- `redis` has no persistence: recreating it drops every run's event log and the logout denylist.
+- On startup, `cleanup_orphaned_inference_runs()` marks any rows still in `queued`, `running`, or `cancelling` status as `failed`, so a restart never leaves a stale active-run lock on a conversation. Workflow legs that were streaming are failed the same way; runs paused on an approval are left alone.
 
 ## 22. Quick File References
 
-- `main.py`: app setup and route prefixes
+- `main.py`: app setup, lifespan and route prefixes
 - `core/auth/session.py`: cookies, CSRF, and auth dependencies
 - `core/auth/oidc.py`: Microsoft Entra sign-in
 - `core/auth/signing.py`: session signing keys (OCI KMS / dev file key)
+- `core/auth/parked.py`: parked sessions
+- `core/security/kms.py`: KMS-wrapped keys and data keys
 - `core/database/models.py`: ORM schema
-- `router/inference/runs.py`: backend-owned inference start, SSE observation (`stream_inference_run_events`), cancellation, and active-run listing
-- `router/inference/speech.py`: speech and dictation endpoints
+- `router/inference/runs.py`: run start, SSE observation (`stream_inference_run_events`), cancel, resume, run listing
+- `router/inference/tasks.py`: background tasks, the conversation channel and task SSE
+- `router/agents/mcp_servers.py`, `router/agents/mcp_oauth.py`: the MCP registry and OAuth
 - `engine/inference/history.py`: branch resolution and multimodal serialization
-- `engine/inference/runs/`: detached run lifecycle — InferenceRunManager, InferenceRunRuntime, create/observe/cleanup
-- `engine/agents/catalog.py`: agent cache and catalog sync; `engine/agents/tools.py`: per-agent tools proxy helpers
+- `engine/inference/runs/`: detached run lifecycle — InferenceRunManager, InferenceRunRuntime, records, SSE stream
+- `engine/agents/catalog.py`: agent cache and catalog sync; `engine/agents/tools.py`: per-agent tools

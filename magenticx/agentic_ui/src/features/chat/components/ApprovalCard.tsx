@@ -382,7 +382,21 @@ export function ApprovalCard({
               ))}
             </span>
             <span aria-live="polite" className="truncate text-xs tabular-nums text-muted-foreground">
-              {left ? `${decided} of ${total} decided` : denied ? `${total - denied} allowed · ${denied} denied` : "All allowed"}
+              {left ? (
+                <>
+                  {/* A narrow card (a phone) has Deny all and Decide N more beside it, so the
+                      count is "0/3" there; the dots already show which rows are decided. */}
+                  <span className="sr-only">{`${decided} of ${total} decided`}</span>
+                  <span aria-hidden className="[@container(min-width:30rem)]:hidden">{`${decided}/${total}`}</span>
+                  <span aria-hidden className="hidden [@container(min-width:30rem)]:inline">
+                    {`${decided} of ${total} decided`}
+                  </span>
+                </>
+              ) : denied ? (
+                `${total - denied} allowed · ${denied} denied`
+              ) : (
+                "All allowed"
+              )}
             </span>
           </div>
           {autopilot && decided === 0 ? (

@@ -144,7 +144,7 @@ describe("HitlInputTakeover", () => {
     expect(screen.getAllByRole("group", { name: /^Decision for / })).toHaveLength(2);
     // The command's panel is open: read whole before running.
     expect(screen.getByText("rm -rf build")).toBeInTheDocument();
-    expect(screen.getByText("0 of 2 decided")).toBeInTheDocument();
+    expect(screen.getAllByText("0 of 2 decided").length).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: "Decide 2 more" })).toBeDisabled();
   });
 
@@ -295,7 +295,7 @@ describe("ApprovalCard inline in a sub-agent task", () => {
     render(<ApprovalCard interrupt={batchInterrupt} asker={{ name: "Researcher" }} onResolve={onResolve} />);
     const rows = screen.getAllByRole("group", { name: /^Decision for / });
     await userEvent.click(within(rows[0]).getByRole("button", { name: "Allow" }));
-    expect(screen.getByText("1 of 2 decided")).toBeInTheDocument();
+    expect(screen.getAllByText("1 of 2 decided").length).toBeGreaterThan(0);
     await userEvent.click(within(rows[1]).getByRole("button", { name: "Allow" }));
     await userEvent.click(screen.getByRole("button", { name: "Send" }));
     expect(onResolve).toHaveBeenCalledWith([

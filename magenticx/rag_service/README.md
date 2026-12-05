@@ -1,12 +1,12 @@
 # RAG Service
 
-The `rag_service` is the project's retrieval and tabular analytics backend. It exposes a small FastAPI API used mainly by the `agents` service for:
+The `rag_service` is the project's retrieval and tabular analytics backend. It exposes a small internal FastAPI API used by the `agents` service (the LangGraph agents' retrieval nodes) for:
 
 - semantic retrieval from Chroma collections
 - schema inspection for Excel-backed tables
 - SQL execution against Excel data loaded into DuckDB
 
-This README documents the current implementation under `magenticx/rag_service`.
+This README documents the current implementation under `magenticx/rag_service`. The authoritative cross-service reference is [docs/development/retrieval-and-tools.md](../../docs/development/retrieval-and-tools.md); configuration and secrets are in [docs/architecture/configuration.md § rag_service](../../docs/architecture/configuration.md#rag_service) and [docs/architecture/secrets.md](../../docs/architecture/secrets.md).
 
 ## 1. What This Service Owns
 
@@ -19,24 +19,28 @@ It does not:
 
 - ingest documents into Chroma
 - persist SQL query history
-- manage user sessions or authentication
-- orchestrate agent logic directly
+- manage user sessions or end-user authentication (it only checks that the caller is an internal service, see [§ 10.2](#102-inter-service-auth-and-tls))
+- hold agent-specific logic or orchestrate agents
 
 ## 2. System Position
 
 ```mermaid
 flowchart LR
-    Agents[agents service] --> RAG[rag_service]
-    RAG --> Chroma[Chroma REST server]
+    Agents[agents service] -->|"X-Internal-Proxy-Secret<br/>(mTLS on Dennis)"| RAG[rag_service :8001]
+    RAG --> Chroma[vectordb<br/>Chroma REST :8000]
     RAG --> DuckDB[In-memory DuckDB]
+    RAG --> OpenAI[OpenAI embeddings API]
     Excel[data/*.xlsx] --> DuckDB
 ```
+
+- `rag_service` and `vectordb` are internal only: no host port is published locally, and neither is reachable from the internet on Dennis.
+- `rag_service` makes no outbound mTLS calls; it only terminates mTLS from `agents`.
 
 ## 3. Service Responsibilities
 
 ### 3.1 Vector retrieval
 
-- accepts a natural-language query and `k`
+- accepts a natural-language query and `k` (default `10`)
 - connects to Chroma over HTTP
 - performs retrieval using LangChain's `Chroma` wrapper
 - returns matched documents as `{content, metadata}`
@@ -50,14 +54,16 @@ flowchart LR
 ### 3.3 SQL execution
 
 - accepts a single read-only `SELECT` or `WITH` SQL statement as request body
-- executes it against the in-memory DuckDB database
+- executes it against the locked-down in-memory DuckDB database
 - returns JSON rows and row count
 
 ## 4. Runtime Architecture
 
 ```mermaid
 flowchart TD
-    A[FastAPI request] --> B{Endpoint}
+    A[FastAPI request] --> Z{require_internal_caller}
+    Z -->|bad or missing secret| Y[403 Forbidden]
+    Z -->|ok| B{Endpoint}
     B -->|/retrieve/{collection}| C[Create Chroma HTTP client]
     C --> D[Wrap with LangChain Chroma]
     D --> E[Retriever ainvoke]
@@ -66,29 +72,37 @@ flowchart TD
     B -->|/excel/{table}/schema| G[Read DuckDB DESCRIBE output]
     G --> H[Return column/type list]
 
-    B -->|/excel/{table}/query/sql| I[Execute SQL in DuckDB]
+    B -->|/excel/{table}/query/sql| V[_validate_read_only_sql]
+    V --> I[Execute SQL in DuckDB]
     I --> J[Convert DataFrame to records]
     J --> K[Return row_count + data]
 ```
+
+`GET /health` is not behind `require_internal_caller`; it is used by the container healthcheck.
 
 ### 4.1 Core modules
 
 | Module | Responsibility |
 | --- | --- |
-| `main.py` | FastAPI app, routes, and request lifecycle |
+| `main.py` | FastAPI app, endpoints, and the read-only SQL validation (`_validate_read_only_sql`, `_validate_sql_references_table`) |
 | `core/settings.py` | Environment-driven settings (pydantic-settings) |
-| `core/chroma.py` | Chroma HTTP client and embeddings setup |
-| `core/database/duck_db.py` | Excel loading and in-memory DuckDB registration |
-| `schemas.py` | Request schemas for retrieval and SQL |
-| `observability/*` | logging, request context, and exception handling |
+| `core/clients/chroma.py` | Chroma REST client settings (`chroma_settings`) |
+| `core/clients/openai.py` | OpenAI embeddings model (`embeddings_model`) |
+| `core/database/duck_db.py` | Excel loading, locked-down in-memory DuckDB, `TABLES` allowlist |
+| `core/security/internal_trust.py` | `require_internal_caller` (internal-caller shared-secret check) |
+| `core/security/kms.py` | Boot unwrap of the KMS-wrapped log-redaction key (plan 48) |
+| `core/error_handling.py` | Exception handlers and `rag_operation_error_handler` (public-safe 400/503 details) |
+| `core/logging/` | Structured logging, redaction, request context middleware |
+| `schema/retrieval.py` | Request models `Query` and `ExcelSQLQuery` |
 
 ## 5. Startup and Data Loading
 
-The Excel side of the service is initialized at startup from `core/database/duck_db.py`.
+The Excel side of the service is initialized at import time in `core/database/duck_db.py`.
 
 ```mermaid
 flowchart TD
-    A[Import core/database/duck_db.py] --> B[Resolve DATA_DIR = data/]
+    A[Import core/database/duck_db.py] --> L0[Open :memory: DuckDB, lock it down]
+    L0 --> B[Resolve DATA_DIR = data/]
     B --> C{Directory exists?}
     C -->|No| D[Raise FileNotFoundError]
     C -->|Yes| E[Iterate files]
@@ -125,19 +139,34 @@ Financial Sample.xlsx -> financial_sample
 
 ### 5.2 In-memory table registry
 
-Loaded tables are tracked in `TABLES`, keyed by sanitized table name.
+Loaded tables are tracked in `TABLES`, keyed by sanitized table name. It is the allowlist the Excel endpoints check the path `{table}` against.
 
 Each entry currently stores:
 
 - `table_name`
 - `schema` as `{column_name: pandas_dtype}`
 
-### 5.3 Failure model
+### 5.3 DuckDB lock-down
+
+The connection is hardened once, at creation, so the read-only posture cannot be relaxed at runtime:
+
+| Setting | Effect |
+| --- | --- |
+| `enable_external_access=false` | no external files, URLs or extensions |
+| `allow_unsigned_extensions=false` | no unsigned extensions |
+| `disabled_filesystems='LocalFileSystem'` | no local filesystem access |
+| `lock_configuration=true` | no further `SET` is allowed |
+
+This engine lock is the load-bearing control; the text validation in `main.py` is defense-in-depth on top of it.
+
+### 5.4 Failure model
 
 Startup fails immediately when:
 
 - `data/` does not exist
 - no workbook can be loaded successfully
+- `INTERNAL_SERVICE_SECRET` is not set
+- a KMS-wrapped key is configured but cannot be unwrapped (fail closed, after retries)
 
 Individual unreadable workbooks do not fail startup on their own. They are skipped with a warning.
 
@@ -177,13 +206,14 @@ Successful response shape:
 
 ```mermaid
 sequenceDiagram
-    participant Client
+    participant Client as agents
     participant API as FastAPI
-    participant Config as core/chroma.py
+    participant Config as core/clients
     participant Chroma as Chroma REST
 
-    Client->>API: POST /retrieve/{collection}
-    API->>Config: read RAG_HOST / RAG_PORT / embeddings_model
+    Client->>API: POST /retrieve/{collection} + X-Internal-Proxy-Secret
+    API->>API: require_internal_caller
+    API->>Config: read RAG_HOST / RAG_PORT / chroma_settings / embeddings_model
     API->>Chroma: create HttpClient
     API->>Chroma: create LangChain Chroma wrapper
     API->>Chroma: retriever.ainvoke(query)
@@ -194,10 +224,11 @@ sequenceDiagram
 ### 6.2 Implementation details
 
 - The Chroma client is created per request in `main.py`.
-- The embeddings model is initialized once in `core/chroma.py` as:
+- The embeddings model is initialized once in `core/clients/openai.py` as:
   - `OpenAIEmbeddings(model="text-embedding-3-large")`
 - Retrieval uses `vectordb.as_retriever(search_kwargs={"k": request.k})`.
 - If no documents are found, the endpoint returns `404`.
+- If Chroma or the embeddings call fails, the endpoint returns `503` with a generic message; the cause is logged, not returned.
 
 ## 7. Excel and SQL API Surface
 
@@ -250,27 +281,29 @@ Successful response:
 }
 ```
 
-Behavior:
+Behavior (`_validate_read_only_sql` and `_validate_sql_references_table` in `main.py`):
 
-- validates that `{table}` exists in `TABLES`
+- validates that `{table}` exists in `TABLES` (`404` otherwise)
 - strips a single trailing semicolon
-- rejects empty SQL, multiple statements, non-`SELECT`/`WITH` first tokens, and a small blacklist of mutation/DDL tokens
-- checks that the requested table name appears in the SQL text
-- executes the submitted SQL in DuckDB
-- converts the result DataFrame to `orient="records"`
-- returns `400` on SQL execution failure
+- rejects with `400`:
+  - empty SQL
+  - SQL comments (`--`, `/*`, `*/`), so tokens cannot be split to slip past the denylist
+  - multiple statements
+  - a first token other than `SELECT` / `WITH`
+  - write/admin tokens (`INSERT`, `UPDATE`, `DELETE`, `DROP`, `CREATE`, `ALTER`, `TRUNCATE`, `COPY`, `ATTACH`, `DETACH`, `PRAGMA`, `VACUUM`, `CALL`, `EXECUTE`) and file/extension tokens (`read_csv`, `read_parquet`, `read_json`, `read_text`, `read_blob`, `glob`, `httpfs`, `install`, `load`, ...)
+  - SQL that does not mention the path table name
+- executes the SQL in DuckDB and converts the result DataFrame to `orient="records"`
+- returns `400` with a generic message on SQL execution failure
+
+The full validation table is in [retrieval-and-tools.md](../../docs/development/retrieval-and-tools.md).
 
 ## 8. Important Behavioral Notes
 
 These points matter if you are extending or depending on this service.
 
-### 8.1 SQL validation is partial
+### 8.1 SQL text validation is defense-in-depth
 
-The endpoint checks that the path table exists:
-
-- `/excel/{table}/query/sql`
-
-It also requires the SQL text to start with `SELECT` or `WITH`, rejects obvious mutation/DDL tokens, and checks that the path table name appears in the submitted SQL. This is still regex/text validation, not an AST whitelist, so it should not be treated as a complete SQL sandbox.
+The text checks are regex-based, not an AST allowlist, and checking that the path table name appears in the SQL does not stop a query from also reading another loaded table. What makes the endpoint safe is the DuckDB engine lock ([§ 5.3](#53-duckdb-lock-down)) plus the fact that every table is an in-memory copy of a workbook. Never loosen either.
 
 ### 8.2 DuckDB is in-memory only
 
@@ -280,7 +313,7 @@ It also requires the SQL text to start with `SELECT` or `WITH`, rejects obvious 
 
 ### 8.3 Excel refresh requires restart
 
-The service does not watch `data/` dynamically. If you add, remove, or replace workbooks, you need to restart the service to refresh the registered tables.
+The service does not watch `data/` dynamically. To add, remove, or replace a workbook, change `data/` and restart (locally: rebuild, see [§ 13](#13-local-development)). No code change is needed.
 
 ### 8.4 First worksheet only
 
@@ -288,15 +321,19 @@ Even if a workbook contains multiple sheets, only `sheet_name=0` is loaded.
 
 ### 8.5 Retrieval assumes Chroma is already populated
 
-This service queries Chroma collections but does not create or ingest them. Population of the vector database happens elsewhere.
+This service queries Chroma collections but does not create or ingest them. Collections are populated externally and referenced by name in the agent settings.
+
+### 8.6 The OpenAI key is not checked at startup
+
+A missing or invalid `OPENAI_API_KEY` only shows up on the first retrieval call (as a `503`).
 
 ## 9. Observability
 
-The service includes a lightweight observability layer under `magenticx/rag_service/observability`.
+Logging lives in `core/logging/` (structured events, redaction, middleware, exception handlers). Cross-service conventions: [docs/development/observability.md](../../docs/development/observability.md).
 
 ### What it logs
 
-- request start and completion
+- request start and completion (`/health` is answered but not logged)
 - HTTP and validation exceptions
 - retrieval activity
 - SQL execution activity
@@ -306,95 +343,122 @@ The service includes a lightweight observability layer under `magenticx/rag_serv
 
 The middleware attaches:
 
-- `request_id`
+- `request_id` (taken from the incoming `X-Request-ID` header, sanitized)
+- `session_id` and `user_id` (from `X-Session-Id` / `X-User-Id`, if sent)
 - `http_method`
 - `http_path`
 
 The request ID is also returned in the `X-Request-ID` response header.
 
+### Redaction
+
+Fields are masked by name and credential-shaped values are masked inside logged strings; identifiers such as `client_ip` are HMAC-pseudonymized with the log-redaction key. Details: [secrets.md](../../docs/architecture/secrets.md).
+
 ### Error handling
 
 The registered exception handlers provide:
 
-- FastAPI HTTP exception passthrough with logging
-- validation error logging
+- FastAPI HTTP exception passthrough with logging (5xx details are not returned)
+- validation error logging (`422`)
 - a generic `500` JSON response for unhandled exceptions
 
 ## 10. Configuration
 
-Configuration is split between environment variables and local files under `data/`.
+Configuration comes from environment variables (`core/settings.py`, plus `core/security/kms.py` for the KMS variables) and the workbooks under `data/`. Full table: [configuration.md § rag_service](../../docs/architecture/configuration.md#rag_service).
 
-### 10.1 Required environment variables
-
-| Variable | Purpose |
-| --- | --- |
-| `OPENAI_API_KEY` | Required by `OpenAIEmbeddings` |
-| `RAG_HOST` | Chroma host |
-| `RAG_PORT` | Chroma port |
-
-### 10.2 Logging variables
+### 10.1 Environment variables
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
+| `INTERNAL_SERVICE_SECRET` / `_FILE` | (secret) | **Required**, the service refuses to start without it. Expected in the `X-Internal-Proxy-Secret` header. |
+| `TRUSTED_PROXY_HEADER_NAME` | `X-Internal-Proxy-Secret` | Internal-caller header name |
+| `OPENAI_API_KEY` / `_FILE` | (secret) | Key for `OpenAIEmbeddings` |
+| `RAG_HOST` | `vectordb` | Chroma host |
+| `RAG_PORT` | `8000` | Chroma port |
+| `ENVIRONMENT` | `development` | Environment name |
 | `LOG_LEVEL` | `INFO` | Root log level |
+| `LOG_FORMAT` | `console` | `console` / `json` (Dennis sets `json`) |
+| `LOG_REDACTION_SECRET` / `_FILE` / `_WRAPPED` | (secret) | Log-redaction HMAC key; a random per-process key if unset |
+| `KMS_BACKEND` and `OCI_*` / `KMS_DEV_KEY` | | Key provider for unwrapping `*_WRAPPED` values, see [secrets.md § Encryption keys in OCI KMS](../../docs/architecture/secrets.md#encryption-keys-in-oci-kms-plan-48) |
 
-Formatting is handled by the observability formatter builder. The current logging setup is simpler than the `agents` service and does not use the same queue-based logger configuration.
+### 10.2 Inter-service auth and TLS
 
-### 10.3 Local filesystem requirements
+- Every endpoint except `/health` depends on `require_internal_caller` (`core/security/internal_trust.py`), which compares the `X-Internal-Proxy-Secret` header with `INTERNAL_SERVICE_SECRET` in constant time and answers `403` otherwise.
+- On Dennis, uvicorn is started through a TLS entrypoint and the `agents` → `rag_service` hop is mTLS: `REQUIRE_MTLS` defaults to `true`, so a CA-signed client certificate is required. See [configuration.md § Deploy-time safety toggles](../../docs/architecture/configuration.md#deploy-time-safety-toggles-cross-service).
+- Locally the hop is plain HTTP on the Docker network; the shared secret still applies.
+
+### 10.3 Where the secrets come from
+
+| Secret | Local | Dennis |
+| --- | --- | --- |
+| `OPENAI_API_KEY` | `magenticx/.env` | Swarm secret (`OPENAI_API_KEY_FILE`) |
+| `INTERNAL_SERVICE_SECRET` | `magenticx/.env` | Swarm secret (`INTERNAL_SERVICE_SECRET_FILE`) |
+| Log-redaction key | `magenticx/.env` (`KMS_BACKEND=file`) | KMS-wrapped in `LOG_REDACTION_SECRET_WRAPPED`, unwrapped at boot with OCI KMS (`KMS_BACKEND=oci`) using the service's own API key (principal `DenisRagKeyUser`, Decrypt only) |
+
+There is no `secrets/` folder and no Vault. Since plan 48 the boot depends on OCI KMS and on Dennis's egress IP; see [secrets.md](../../docs/architecture/secrets.md).
+
+### 10.4 Local filesystem requirements
 
 - `data/` must exist before startup
 - `data/` must contain at least one readable Excel workbook
 
 ## 11. API Reference
 
+All endpoints except `/health` return `403` without a valid `X-Internal-Proxy-Secret`.
+
 | Endpoint | Method | Request body | Success | Failure cases |
 | --- | --- | --- | --- | --- |
-| `/retrieve/{collection_name}` | `POST` | `{"query": str, "k": int}` | matched documents | `404` if no docs found |
-| `/excel/{table}/schema` | `GET` | none | column/type list | `404` if table unknown |
-| `/excel/{table}/query/sql` | `POST` | `{"sql": str}` | `row_count` + `data` | `404` if table unknown, `400` on SQL error |
+| `/health` | `GET` | none | `{"status": "ok"}` | none |
+| `/retrieve/{collection_name}` | `POST` | `{"query": str, "k": int = 10}` | matched documents | `404` no docs found, `503` Chroma/embeddings failure |
+| `/excel/{table}/schema` | `GET` | none | column/type list | `404` table unknown |
+| `/excel/{table}/query/sql` | `POST` | `{"sql": str}` | `row_count` + `data` | `404` table unknown, `400` rejected SQL or execution error |
+
+Malformed request bodies return `422`.
 
 ## 12. Directory Map
 
 ```text
 magenticx/rag_service/
-├── main.py                 FastAPI routes and runtime entrypoint
-├── schemas.py              Request models
+├── main.py                 FastAPI app, endpoints, read-only SQL validation
+├── schema/
+│   ├── __init__.py         Re-exports (one module per domain)
+│   └── retrieval.py        Query + ExcelSQLQuery request models
 ├── core/
 │   ├── settings.py         Environment-driven settings (pydantic-settings)
-│   ├── error_handling.py   Provider error handling helpers
+│   ├── error_handling.py   Exception handlers + public-safe 400/503 helpers
 │   ├── clients/            Outbound API clients
-│   │   ├── chroma.py       Chroma HTTP client settings
-│   │   └── openai.py       Embeddings model factory
+│   │   ├── chroma.py       Chroma REST client settings
+│   │   └── openai.py       Embeddings model
 │   ├── database/           Tabular data layer
-│   │   └── duck_db.py      Excel loading and in-memory DuckDB registration
+│   │   └── duck_db.py      Excel loading, locked-down DuckDB, TABLES allowlist
 │   ├── logging/            Structured logging, redaction, middleware, handlers
 │   └── security/
-│       └── internal_trust.py  Trusted-proxy gate and client-IP resolution
-├── data/                   Excel files loaded into DuckDB at startup
+│       ├── internal_trust.py  Internal-caller shared-secret gate
+│       └── kms.py             Boot unwrap of KMS-wrapped keys (plan 48)
+├── data/                   Excel workbooks loaded into DuckDB at startup
 ├── requirements.txt        Python dependencies
 └── Dockerfile              Container image definition
 ```
 
+No `router/` or `utils/` yet; split them out of `main.py` as it grows.
+
 ## 13. Local Development
 
+The service runs locally only in Docker, as part of the mAgenticX stack. After a change, rebuild it from the repo root:
+
 ```bash
-cd magenticx/rag_service
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-
-export OPENAI_API_KEY=sk-...
-export RAG_HOST=localhost
-export RAG_PORT=8000
-
-uvicorn main:app --host 0.0.0.0 --port 8001 --reload
+docker-compose -p magenticx -f magenticx/docker-compose.yaml up -d --build --no-deps rag_service
 ```
 
-Before starting the service locally:
+- Secrets come from `magenticx/.env` (see `.env.example`).
+- The service listens on `:8001` inside the Docker network only; no host port is published. Reach it from another container (e.g. `agents`) or through the tests.
+- `data/` is baked into the image, so a workbook change needs the rebuild above.
 
-- make sure a Chroma server is running on `RAG_HOST:RAG_PORT`
-- make sure `data/` exists
-- make sure at least one workbook in `data/` can be read by `pandas.read_excel`
+Host tests live in `tests/rag_service/` and run in the per-service venv `.venv/rag_service` (Python 3.12), like CI:
+
+```bash
+.venv/rag_service/Scripts/python -m pytest tests/rag_service -q
+```
 
 ## 14. Docker and Compose
 
@@ -404,36 +468,38 @@ The current image:
 
 - uses `python:3.12-slim`
 - installs Python dependencies from `requirements.txt`
-- installs `build-essential`
-- copies the service source into `/app`
+- copies the service source (including `data/`) into `/app`
+- records the release tag in `APP_VERSION` (build arg set by CD, `dev` locally)
 - starts Uvicorn on port `8001`
 
 ### Compose wiring
 
-From `magenticx/docker-compose.yaml`:
+| | Local (`magenticx/docker-compose.yaml`) | Dennis (`magenticx/docker-compose-denis.yaml`) |
+| --- | --- | --- |
+| Image | built from `./rag_service` | private GHCR image, tag pinned in the compose |
+| User | `1000:1000`, `no-new-privileges` | same |
+| Transport | plain HTTP | TLS entrypoint, mTLS (certs mounted read-only) |
+| Secrets | `magenticx/.env` | Swarm secrets + KMS-wrapped log-redaction key |
+| Depends on | `vectordb` | `vectordb` |
+| Networks | `backend`, `frontend` | `backend`, `frontend` |
 
-- service name: `rag_service`
-- container port: `8001`
-- depends on `vectordb`
-- environment:
-  - `OPENAI_API_KEY=${OPENAI_API_KEY}`
-  - `RAG_HOST=vectordb`
-  - `RAG_PORT=8000`
-- networks:
-  - `backend`
-  - `frontend`
+The sibling `vectordb` service runs `chromadb/chroma:0.6.3` (internal only, on `backend`) and persists data through the `vectorstore` volume.
 
-The sibling `vectordb` service runs `chromadb/chroma:0.6.3` and persists data through the `vectorstore` volume.
+### Releases
+
+GitHub CI/CD builds the image and pushes it to GHCR (private); the CD job then calls the Portainer webhook and Swarm redeploys. The image tag in `magenticx/docker-compose-denis.yaml` is the release (patch bumps only). Docker Hub is no longer used. `rag_service` is internal, so the rollout is guarded by its Swarm healthcheck and automatic rollback. Details: [docs/architecture/deployment.md](../../docs/architecture/deployment.md).
 
 ## 15. Dependency Summary
 
 Key runtime dependencies from `requirements.txt`:
 
-- `fastapi`, `uvicorn`
-- `langchain`, `langchain-chroma`, `chromadb`
+- `fastapi`, `uvicorn`, `starlette`
+- `pydantic`, `pydantic-settings`
+- `langchain-chroma`, `chromadb`, `langchain-core`
 - `langchain-openai`
 - `duckdb`
 - `pandas`, `openpyxl`
+- `oci`, `cryptography`, `requests` (KMS unwrap in `core/security/kms.py`)
 
 ## 16. Extension Guide
 
@@ -442,8 +508,10 @@ Key runtime dependencies from `requirements.txt`:
 You would need to change:
 
 - client creation in `main.py`
-- settings and connection configuration in `core/settings.py` and `core/chroma.py`
+- settings and connection configuration in `core/settings.py` and `core/clients/`
 - possibly the response mapping from retrieved documents
+
+Keep it generic: no agent-specific logic belongs in this service.
 
 ### To support multiple workbook sheets
 
@@ -453,22 +521,24 @@ You would need to change:
 - table naming logic to include sheet identity
 - any assumptions in downstream agents about one workbook -> one table
 
-### To harden SQL execution
+### To harden SQL execution further
 
-Current implementation executes text-validated read-only SQL against DuckDB. If you want stronger guarantees, likely changes include:
+The engine is already locked down ([§ 5.3](#53-duckdb-lock-down)) and the text validation rejects comments, multiple statements and write/file tokens. Further steps could be:
 
-- parse and validate the SQL with an AST whitelist before execution
-- enforce read-only statements
+- parse and validate the SQL with an AST allowlist before execution
 - enforce that the SQL references only the path table
-- disable DuckDB external access at the engine level
 - apply result row limits centrally
+
+Never loosen the existing checks.
 
 ## 17. Quick File References
 
-- `main.py`: routes for retrieval, schema, and SQL
-- `core/chroma.py`: Chroma HTTP client and embeddings initialization
-- `core/database/duck_db.py`: startup-time Excel loading and DuckDB table registration
+- `main.py`: endpoints for health, retrieval, schema, and SQL; SQL validation
+- `core/clients/chroma.py`, `core/clients/openai.py`: Chroma client settings and embeddings
+- `core/database/duck_db.py`: startup-time Excel loading, DuckDB lock-down, `TABLES`
 - `core/settings.py`: authoritative environment variable map
-- `schemas.py`: request contracts
-- `observability/middleware.py`: request ID propagation
-- `observability/exception_handlers.py`: API error behavior
+- `core/security/internal_trust.py`: `require_internal_caller`
+- `core/security/kms.py`: KMS unwrap at boot
+- `core/error_handling.py`: API error behavior
+- `core/logging/middleware.py`: request ID propagation
+- `schema/retrieval.py`: request contracts

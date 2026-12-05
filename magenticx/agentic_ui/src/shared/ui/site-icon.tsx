@@ -58,13 +58,16 @@ export function SiteIcon({ site, size = 16, className }: SiteIconProps) {
   return (
     // The initial is drawn by CSS (`content: attr(…)`), not as text, so it never
     // joins the text around it — a copied sentence, a link's accessible name.
+    // `text-box` trims its line box to the capital's own height (cap height to
+    // baseline): otherwise the font's ascent and descent decide where it lands,
+    // and the letter sat low in the tile while a logo sat exactly in the middle.
     <span
       aria-hidden="true"
       data-testid="site-icon-fallback"
       data-initial={siteInitial(host)}
       className={cn(
         box,
-        "inline-grid shrink-0 select-none place-items-center rounded-sm bg-muted font-semibold leading-none text-muted-foreground before:content-[attr(data-initial)]",
+        "inline-grid shrink-0 select-none place-items-center rounded-sm bg-muted font-semibold leading-none text-muted-foreground before:content-[attr(data-initial)] before:[text-box:trim-both_cap_alphabetic]",
         size === 14 ? "text-[8px]" : size === 20 ? "text-[11px]" : "text-[9px]",
         className,
       )}
