@@ -18,7 +18,14 @@ _MAX_HEADER_BYTES = 16 * 1024
 _MAX_KEY_CHARS = 1024
 
 
+def _missing(provider: str) -> HTTPException:
+    """``428 provider_key_missing`` for ``provider``."""
+    return HTTPException(status_code=status.HTTP_428_PRECONDITION_REQUIRED,
+                         detail={"code": "provider_key_missing", "providers": [provider]})
+
+
 def _invalid() -> HTTPException:
+    """``422 provider_credentials_invalid``, never quoting the header."""
     return HTTPException(
         status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
         detail={"code": "provider_credentials_invalid", "message": "The provider credentials header is malformed."},
@@ -29,8 +36,7 @@ def provider_key(request: Request, provider: str) -> SecretStr:
     """The caller's key for ``provider``: 428 when absent, 422 (without the content) when malformed."""
     raw = request.headers.get(PROVIDER_CREDENTIALS_HEADER)
     if raw is None or not raw.strip():
-        raise HTTPException(status_code=status.HTTP_428_PRECONDITION_REQUIRED,
-                            detail={"code": "provider_key_missing", "providers": [provider]})
+        raise _missing(provider)
     if len(raw.encode("utf-8")) > _MAX_HEADER_BYTES:
         raise _invalid()
     try:
@@ -41,8 +47,7 @@ def provider_key(request: Request, provider: str) -> SecretStr:
         raise _invalid()
     value = data.get(provider)
     if value is None:
-        raise HTTPException(status_code=status.HTTP_428_PRECONDITION_REQUIRED,
-                            detail={"code": "provider_key_missing", "providers": [provider]})
+        raise _missing(provider)
     if (
         not isinstance(value, str)
         or not value
