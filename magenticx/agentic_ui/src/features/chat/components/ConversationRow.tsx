@@ -353,7 +353,13 @@ function ConversationRowImpl({
                 </button>
               </div>
             ) : (
-              <SidebarListRowTitle>{resolvedTitle}</SidebarListRowTitle>
+              <>
+                {/* A pinned chat (the Pinned section) wears the pin in front. */}
+                {conversation.isPinned ? (
+                  <Pin aria-hidden className="relative z-[1] !size-3 shrink-0 text-muted-foreground/80" />
+                ) : null}
+                <SidebarListRowTitle>{resolvedTitle}</SidebarListRowTitle>
+              </>
             )}
           </SidebarListRow>
           {!isRenaming &&

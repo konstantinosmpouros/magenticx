@@ -225,7 +225,7 @@ function VirtualChatRows({
 
 // The top actions' icons grow a little on hover (the row is `group/nav`).
 const NAV_ICON_MOTION =
-  "transition-transform duration-300 ease-out motion-safe:supports-[hover:hover]:group-hover/nav:scale-110";
+  "transition-transform duration-300 ease-out motion-safe:[@media(hover:hover)]:group-hover/nav:scale-110";
 // What the open rail adds beside the icons (labels, the chat list) fades in
 // once the width transition is under way rather than being squeezed into the
 // narrow rail; on collapse it goes at once, before the width closes. Labels are
@@ -249,7 +249,7 @@ const renderContextRow: RenderContextTrigger = ({ icon, title, detail, ariaLabel
       aria-label={ariaLabel}
       aria-busy={busy || undefined}
       aria-haspopup="dialog"
-      className={`group/nav !flex !h-10 gap-1 items-center rounded-xl bg-transparent px-1.5 py-0 text-sm text-foreground/90 transition-colors supports-[hover:hover]:${INTERACTIVE_SURFACE}`}
+      className={`group/nav !flex !h-10 gap-1 items-center rounded-xl bg-transparent px-1.5 py-0 text-sm text-foreground/90 transition-colors [@media(hover:hover)]:${INTERACTIVE_SURFACE}`}
       tooltip={ariaLabel}
     >
       <span className={`flex shrink-0 ${NAV_ICON_MOTION}`}>{icon}</span>
@@ -272,7 +272,9 @@ const PAGE_ENTRY_ACTIVE =
 const PAGE_ICON_ACTIVE = "group-data-[active=true]/nav:text-[hsl(var(--primary))]";
 
 /**
- * A sidebar section heading that folds its list ("Pinned", "Chats").
+ * A sidebar section heading that folds its list ("Workflows", "Pinned",
+ * "Chats"): bold and bright with its arrow beside the name, so it reads
+ * apart from the (indented, greyer) rows under it.
  *
  * A plain disclosure button rather than Radix Collapsible: its Content hides
  * itself the instant `open` flips, which would cut the list's exit fade.
@@ -296,13 +298,13 @@ function SectionToggle({
         aria-expanded={open}
         aria-controls={controlsId}
         onClick={onToggle}
-        className="group/section mr-5 h-8 gap-1 px-2.5 text-left text-[13px] font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:text-foreground"
+        className="group/section mr-2 h-8 gap-1 px-2.5 text-left text-[13px] font-semibold text-foreground transition-colors duration-150 hover:text-foreground focus-visible:text-foreground"
       >
         <span>{label}</span>
         <ChevronRight
           aria-hidden="true"
           className={cn(
-            "!size-3.5 opacity-60 transition-[transform,opacity] duration-200 ease-out group-hover/section:opacity-100 group-focus-visible/section:opacity-100 motion-reduce:transition-none",
+            "!size-3.5 text-muted-foreground opacity-70 transition-[transform,opacity] duration-200 ease-out group-hover/section:opacity-100 group-focus-visible/section:opacity-100 motion-reduce:transition-none",
             open && "rotate-90",
           )}
         />
@@ -344,7 +346,7 @@ function SidebarSection({
 }) {
   const reduceMotion = useReducedMotion();
   return (
-    <SidebarGroup className={cn("gap-2 pb-0 pr-0", groupClassName)}>
+    <SidebarGroup className={cn("gap-2 pb-0 pl-0 pr-0", groupClassName)}>
       <SectionToggle label={label} open={open} controlsId={listId} onToggle={onToggle} />
       <AnimatePresence initial={false}>
         {open && (
@@ -356,12 +358,18 @@ function SidebarSection({
             // The chat lists' scrollbar styling (scrollbars.css).
             data-sidebar="chats-list"
             data-motion="section-list"
-            className={cn("overflow-y-auto pr-5", listClassName)}
+            className={cn("overflow-y-auto overflow-x-hidden pr-2", listClassName)}
             // Lets the rows' layout animations account for this list's scroll.
             layoutScroll
             {...sectionListMotion(reduceMotion)}
           >
-            <SidebarGroupContent className={contentClassName}>{children}</SidebarGroupContent>
+            {/* The rows hang under the heading like files under a folder:
+                indented, along a faint guide line. */}
+            <SidebarGroupContent
+              className={cn("ml-3.5 w-auto border-l border-[hsl(var(--sidebar-border))] pl-1.5", contentClassName)}
+            >
+              {children}
+            </SidebarGroupContent>
           </motion.div>
         )}
       </AnimatePresence>
@@ -1019,7 +1027,7 @@ function ChatSidebar({
                 // The same px-1.5 lead in both states (and h-12): the logo sits at
                 // the same x and y as every icon below it whether the rail is open
                 // or collapsed, so toggling never moves it.
-                `group items-center gap-2 rounded-xl bg-transparent px-1.5 py-0 text-left transition supports-[hover:hover]:${INTERACTIVE_SURFACE}`,
+                `group items-center gap-2 rounded-xl bg-transparent px-1.5 py-0 text-left transition [@media(hover:hover)]:${INTERACTIVE_SURFACE}`,
               )}
             >
               <div className="relative flex h-9 w-9 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg transition bg-transparent">
@@ -1049,7 +1057,7 @@ function ChatSidebar({
               className={cn("right-2 top-1.5 -translate-y-0.5", RAIL_LABEL)}
             >
               <SidebarTrigger
-                className={`size-9 [&_svg]:h-5 [&_svg]:w-5 supports-[hover:hover]:${INTERACTIVE_SURFACE}`}
+                className={`size-9 [&_svg]:h-5 [&_svg]:w-5 [@media(hover:hover)]:${INTERACTIVE_SURFACE}`}
               />
             </SidebarMenuAction>
           </SidebarMenuItem>
@@ -1064,7 +1072,7 @@ function ChatSidebar({
                 // A card when the rail is open; the plain icon row when collapsed.
                 // Its 1px border + px-[5px] make the same 6px lead as the px-1.5
                 // rows below, so the icon never moves.
-                "group/nav !flex !h-10 items-center gap-1 rounded-xl border border-border/70 bg-background px-[5px] py-0 text-sm font-medium text-foreground shadow-sm transition-colors supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))]",
+                "group/nav !flex !h-10 items-center gap-1 rounded-xl border border-border/70 bg-background px-[5px] py-0 text-sm font-medium text-foreground shadow-sm transition-colors [@media(hover:hover)]:hover:bg-[hsl(var(--hover-surface))]",
                 "group-data-[collapsible=icon]:border-transparent group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:shadow-none",
               )}
               tooltip="New chat"
@@ -1073,7 +1081,7 @@ function ChatSidebar({
                 {/* 20px, not the 18px of the rows below: an outlined square reads
                     smaller than a magnifier or a waveform at the same box size. */}
                 <NewChatIcon
-                  className={`!h-5 !w-5 ${NAV_ICON_MOTION} motion-safe:supports-[hover:hover]:group-hover/nav:-rotate-12`}
+                  className={`!h-5 !w-5 ${NAV_ICON_MOTION} motion-safe:[@media(hover:hover)]:group-hover/nav:-rotate-12`}
                 />
               </div>
               <span className={RAIL_LABEL}>New chat</span>
@@ -1093,7 +1101,7 @@ function ChatSidebar({
                 // Frozen by construction: a constant px-1.5 lead + full width in both
                 // states keeps the icon pinned at the same x (centered when collapsed,
                 // see SIDEBAR_WIDTH_ICON), so only the rail width animates around it.
-                `group/nav !flex !h-9 gap-1 items-center rounded-xl bg-transparent px-1.5 py-0 text-sm text-foreground/90 transition-colors supports-[hover:hover]:${INTERACTIVE_SURFACE}`,
+                `group/nav !flex !h-9 gap-1 items-center rounded-xl bg-transparent px-1.5 py-0 text-sm text-foreground/90 transition-colors [@media(hover:hover)]:${INTERACTIVE_SURFACE}`,
               )}
               tooltip="Search"
             >
@@ -1111,7 +1119,7 @@ function ChatSidebar({
               isActive={activePage === "artifacts"}
               aria-current={activePage === "artifacts" ? "page" : undefined}
               className={cn(
-                `group/nav relative !flex !h-9 gap-1 items-center !overflow-visible rounded-xl bg-transparent px-1.5 py-0 text-sm text-foreground/90 transition-colors supports-[hover:hover]:${INTERACTIVE_SURFACE}`,
+                `group/nav relative !flex !h-9 gap-1 items-center !overflow-visible rounded-xl bg-transparent px-1.5 py-0 text-sm text-foreground/90 transition-colors [@media(hover:hover)]:${INTERACTIVE_SURFACE}`,
                 PAGE_ENTRY_ACTIVE,
               )}
               tooltip="Artifacts"
@@ -1137,7 +1145,7 @@ function ChatSidebar({
               isActive={activePage === "plugins"}
               aria-current={activePage === "plugins" ? "page" : undefined}
               className={cn(
-                `group/nav relative !flex !h-9 gap-1 items-center !overflow-visible rounded-xl bg-transparent px-1.5 py-0 text-sm text-foreground/90 transition-colors supports-[hover:hover]:${INTERACTIVE_SURFACE}`,
+                `group/nav relative !flex !h-9 gap-1 items-center !overflow-visible rounded-xl bg-transparent px-1.5 py-0 text-sm text-foreground/90 transition-colors [@media(hover:hover)]:${INTERACTIVE_SURFACE}`,
                 PAGE_ENTRY_ACTIVE,
               )}
               tooltip="Plugins"
@@ -1162,7 +1170,7 @@ function ChatSidebar({
               isActive={activePage === "automations"}
               aria-current={activePage === "automations" ? "page" : undefined}
               className={cn(
-                `group/nav relative !flex !h-9 gap-1 items-center !overflow-visible rounded-xl bg-transparent px-1.5 py-0 text-sm text-foreground/90 transition-colors supports-[hover:hover]:${INTERACTIVE_SURFACE}`,
+                `group/nav relative !flex !h-9 gap-1 items-center !overflow-visible rounded-xl bg-transparent px-1.5 py-0 text-sm text-foreground/90 transition-colors [@media(hover:hover)]:${INTERACTIVE_SURFACE}`,
                 PAGE_ENTRY_ACTIVE,
               )}
               tooltip="Automations"
@@ -1195,7 +1203,7 @@ function ChatSidebar({
               isActive={activePage === "agents"}
               aria-current={activePage === "agents" ? "page" : undefined}
               className={cn(
-                `group/nav relative !flex !h-9 gap-1 items-center !overflow-visible rounded-xl bg-transparent px-1.5 py-0 text-sm text-foreground/90 transition-colors supports-[hover:hover]:${INTERACTIVE_SURFACE}`,
+                `group/nav relative !flex !h-9 gap-1 items-center !overflow-visible rounded-xl bg-transparent px-1.5 py-0 text-sm text-foreground/90 transition-colors [@media(hover:hover)]:${INTERACTIVE_SURFACE}`,
                 PAGE_ENTRY_ACTIVE,
               )}
               tooltip="Agents"
@@ -1281,7 +1289,7 @@ function ChatSidebar({
               listId={chatsListId}
               groupClassName="min-h-0 flex-1"
               // Flush with the sidebar's right edge so the scrollbar sits
-              // there; pr-5 keeps the rows where they were before.
+              // there; pr-2 leaves the scrollbar its room.
               listClassName="min-h-0 flex-1 pb-4"
               contentClassName="min-h-0 flex-1 space-y-2"
               listRef={contentRef}
@@ -1343,9 +1351,9 @@ function ChatSidebar({
                         // the same h-14 and the same 6px lead (1px border + px-[5px]) in both
                         // states keep the avatar pinned at the same x and y (centered when
                         // collapsed, see SIDEBAR_WIDTH_ICON), so toggling never shifts it.
-                        "!flex !h-14 items-center gap-2 rounded-2xl border border-border/60 bg-background px-[5px] py-2 shadow-sm transition-colors supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))]",
+                        "!flex !h-14 items-center gap-2 rounded-2xl border border-border/60 bg-background px-[5px] py-2 shadow-sm transition-colors [@media(hover:hover)]:hover:bg-[hsl(var(--hover-surface))]",
                         "group-data-[collapsible=icon]:border-transparent group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:shadow-none",
-                        "group-data-[collapsible=icon]:supports-[hover:hover]:hover:bg-transparent group-data-[collapsible=icon]:focus-visible:bg-transparent group-data-[collapsible=icon]:active:bg-transparent",
+                        "group-data-[collapsible=icon]:[@media(hover:hover)]:hover:bg-transparent group-data-[collapsible=icon]:focus-visible:bg-transparent group-data-[collapsible=icon]:active:bg-transparent",
                         profileMenuOpen && "bg-[hsl(var(--hover-surface))]",
                       )}
                     >
