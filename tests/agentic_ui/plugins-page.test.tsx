@@ -361,7 +361,7 @@ describe("MCP servers", () => {
   const rowOf = async (name: string) =>
     (await screen.findByText(name, { selector: "span" })).closest("li") as HTMLElement;
 
-  it("lists your servers with a status chip, the host and a tool count", async () => {
+  it("lists your servers with a status dot, the host and a tool count", async () => {
     withMcp(<McpServersTab userId="u1" addOpen={false} onAddOpenChange={vi.fn()} />);
     const tavilyRow = await rowOf("Tavily");
     expect(within(tavilyRow).getByText("mcp.tavily.com · 2 tools")).toBeTruthy();
