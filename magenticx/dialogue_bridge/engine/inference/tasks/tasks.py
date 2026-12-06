@@ -437,8 +437,12 @@ async def book_task_usage(db: AsyncSession, row: ConversationTaskTable, task: Ta
         agent_id=message.agent_id,
         agent_name=message.agent_name,
         # Spend only: a task is part of an answer already counted, never an answer.
+        # Its input joins ``detailed_input_tokens`` too: the cache-hit share
+        # divides the cached input by it, so cached input booked without its
+        # input read above 100% for agents with sub-agents.
         answer={
             "input_tokens": delta["input_tokens"],
+            "detailed_input_tokens": delta["input_tokens"],
             "cached_input_tokens": delta["cached_input_tokens"],
             "output_tokens": delta["output_tokens"],
             "reasoning_tokens": delta["reasoning_tokens"],

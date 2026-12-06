@@ -150,7 +150,7 @@ describe("the Usage tab", () => {
     fireEvent.click(screen.getByRole("button", { name: /Agents/ }));
 
     await waitFor(() => expect(screen.getByText("Pricing analyst")).toBeTruthy());
-    expect(screen.getByText("Your custom agents")).toBeTruthy();
+    expect(screen.getByText("Your agents")).toBeTruthy();
     expect(headers.at(-1)).toMatchObject({ title: "Agents", backLabel: "Usage" });
 
     fireEvent.click(screen.getByRole("button", { name: /Compare/ }));

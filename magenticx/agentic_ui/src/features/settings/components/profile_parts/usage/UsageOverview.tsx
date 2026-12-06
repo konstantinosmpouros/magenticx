@@ -21,7 +21,7 @@ import {
 } from "@/features/settings/lib/usageMetrics";
 import { providerOfUsageModel } from "@/features/settings/lib/usageModels";
 import { SoftPanel } from "@/shared/ui/surfaces";
-import { ToolTable, TruncatedMark, TruncationNote, UsageEmpty, UsageError } from "./UsageParts";
+import { Segmented, ToolTable, TruncatedMark, TruncationNote, UsageEmpty, UsageError } from "./UsageParts";
 
 // Level 0 of the Usage tab, kept minimal like the rest of Settings: one
 // period switch and four numbers for it (tokens, answers, time per answer,
@@ -65,43 +65,6 @@ const tokenChart = {
 const timeChart = {
   seconds: { label: "Model time (s)", color: "hsl(var(--primary))" },
 } satisfies ChartConfig;
-
-/** A small two-option switch (period, chart metric): the chosen one on a raised chip. */
-function Segmented<T extends string>({
-  label,
-  options,
-  value,
-  onChange,
-  size = "md",
-}: {
-  label: string;
-  options: { value: T; label: string }[];
-  value: T;
-  onChange: (value: T) => void;
-  size?: "sm" | "md";
-}) {
-  return (
-    <div className="inline-flex rounded-xl bg-muted/40 p-1" role="group" aria-label={label}>
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          aria-pressed={value === option.value}
-          onClick={() => onChange(option.value)}
-          className={cn(
-            "rounded-lg font-medium transition-colors focus-ring",
-            size === "sm" ? "px-2.5 py-1 text-xs" : "px-3 py-1.5 text-[13px]",
-            value === option.value
-              ? "bg-background text-foreground shadow-sm"
-              : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 /**
  * One of the four numbers. Its change vs the week before shows only for the

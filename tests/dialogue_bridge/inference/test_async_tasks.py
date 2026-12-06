@@ -55,6 +55,7 @@ from core.database import (
     MessageUsageTable,
     ScheduledTaskTable,
     UsageDailyGroupTable,
+    UsageDailyTable,
     UserTable,
 )
 from core.settings import settings
@@ -216,6 +217,10 @@ async def test_a_settle_captures_coalesced_events_and_books_usage_once(session_f
         assert conv.usage_input_tokens == 100 and conv.usage_answers == 0
         group = (await s.execute(select(UsageDailyGroupTable))).scalar_one()
         assert (group.scope, group.group_name, group.input_tokens) == ("subagent", "researcher", 100)
+        # The task's input counts as detailed input, or its cached input would
+        # push the cache-hit share above 100%.
+        day = (await s.execute(select(UsageDailyTable))).scalar_one()
+        assert (day.answers, day.input_tokens, day.detailed_input_tokens) == (0, 100, 100)
 
     # Re-opened and settled again with more spend: only the delta is added.
     more = {**settled, "usage": {"input_tokens": 150, "output_tokens": 30, "calls": 3}}

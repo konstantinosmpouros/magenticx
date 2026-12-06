@@ -68,6 +68,43 @@ export function KpiTile({
   );
 }
 
+/** A small two-option switch (a period, a chart metric): the chosen one on a raised chip. */
+export function Segmented<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+  size = "md",
+}: {
+  label: string;
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+  size?: "sm" | "md";
+}) {
+  return (
+    <div className="inline-flex rounded-xl bg-muted/40 p-1" role="group" aria-label={label}>
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          aria-pressed={value === option.value}
+          onClick={() => onChange(option.value)}
+          className={cn(
+            "rounded-lg font-medium transition-colors focus-ring",
+            size === "sm" ? "px-2.5 py-1 text-xs" : "px-3 py-1.5 text-[13px]",
+            value === option.value
+              ? "bg-background text-foreground shadow-sm"
+              : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function RangeSelect({ value, onChange }: { value: UsageRange; onChange: (range: UsageRange) => void }) {
   return (
     <Select value={value} onValueChange={(next) => onChange(next as UsageRange)}>
