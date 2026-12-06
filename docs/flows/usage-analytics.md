@@ -259,7 +259,7 @@ What each surface shows for plan 41:
 | Compare | a "Cut off at the limit" row |
 | One agent | a "Cut off" KPI tile (with the rate), its **Tools** in range |
 | Conversations | tokens per row, a cut-off mark |
-| One conversation | a "First token" tile (average over the shown branch's answers that measured one), truncation note, first token / cut-off mark per answer, **Tools** for every answer (replaced ones included) |
+| One conversation | Laid out like the Overview: "N answers · N replaced by a retry or an edit" and Open chat; four numbers with a ? each — Tokens (in · out), Input reused (cache share), Time per answer (model calls), First token (average over the shown branch's answers that measured one); a truncation note; **Context** (the main agent's fill per answer, window and summarise line, a dot where it was likely summarised; one quiet "Window · summarised at" line); **Who did the work** (agent, model, share bar, tokens, calls · time, cut-off mark; top 4, then all; the main agent opens its page); **Tools** for every answer, replaced ones included (calls and failure rate; top 5, then the full table); **Answers** on the open branch, newest first (tokens · time · first token, agent · model · when, context %, cut-off mark; top 4, then all). No cost |
 
 Money is formatted by `formatCost` (`shared/lib/utils.ts`): `$12.34`, up to four
 decimals below a dollar (`$0.0123`), `< $0.0001`, always USD. `describeCost`

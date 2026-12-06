@@ -1,15 +1,13 @@
 import { useMemo, useState } from "react";
 import { useReducedMotion } from "framer-motion";
-import { ArrowDownRight, ArrowUpRight, ChevronRight, Gauge, Minus } from "lucide-react";
+import { ChevronRight, Gauge } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/shared/ui/chart";
-import { HelpTip } from "@/shared/ui/help-tip";
-import { PREMIUM_MENU_CLASS } from "@/shared/ui/premium-modal-shell";
 import { ProviderLogo } from "@/shared/ui/provider-logo";
 import { Skeleton } from "@/shared/ui/skeleton";
-import { cn, formatCompactTokens, formatModelTime, formatSeconds } from "@/shared/lib/utils";
-import type { UsageSummary, UsageToolBreakdown, UsageWindow } from "@/shared/lib/types";
+import { formatCompactTokens, formatModelTime, formatSeconds } from "@/shared/lib/utils";
+import type { UsageSummary, UsageWindow } from "@/shared/lib/types";
 import {
   cacheHitRate,
   describeChange,
@@ -21,7 +19,19 @@ import {
 } from "@/features/settings/lib/usageMetrics";
 import { providerOfUsageModel } from "@/features/settings/lib/usageModels";
 import { SoftPanel } from "@/shared/ui/surfaces";
-import { Segmented, ToolTable, TruncatedMark, TruncationNote, UsageEmpty, UsageError } from "./UsageParts";
+import {
+  Help,
+  Segmented,
+  Share,
+  ShowAll,
+  Stat,
+  ToolRows,
+  ToolTable,
+  TruncatedMark,
+  TruncationNote,
+  UsageEmpty,
+  UsageError,
+} from "./UsageParts";
 
 // Level 0 of the Usage tab, kept minimal like the rest of Settings: one
 // period switch and four numbers for it (tokens, answers, time per answer,
@@ -40,9 +50,6 @@ const PERIODS: { value: Period; label: string }[] = [
 /** The chart's span per period: the summary carries the last 30 days per day. */
 const CHART_DAYS: Record<Period, number> = { "7d": 7, "30d": 30, all: 30 };
 const TOP_MODELS = 4;
-
-/** "vs last week", said once for every number that shows it. */
-const VS_LAST_WEEK = "vs last week: the last 7 days against the 7 days before, (this − before) ÷ before. Shown on 7 days only.";
 
 /** The ? beside each number and heading: what it counts, in two or three lines. */
 const HELP = {
@@ -65,81 +72,6 @@ const tokenChart = {
 const timeChart = {
   seconds: { label: "Model time (s)", color: "hsl(var(--primary))" },
 } satisfies ChartConfig;
-
-/**
- * One of the four numbers. Its change vs the week before shows only for the
- * 7-day period (the only one with a previous window). A slower answer is the
- * one change worth a warning colour; the others stay neutral.
- */
-function Stat({
-  label,
-  value,
-  change,
-  help,
-  slowerIsWorse = false,
-}: {
-  label: string;
-  value: string;
-  change: { label: string; direction: "up" | "down" | "flat" } | null;
-  help: string;
-  slowerIsWorse?: boolean;
-}) {
-  const Icon = change?.direction === "up" ? ArrowUpRight : change?.direction === "down" ? ArrowDownRight : Minus;
-  const warn = slowerIsWorse && change?.direction === "up";
-  return (
-    <SoftPanel className="flex min-w-0 flex-col px-4 py-3">
-      <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        {label}
-        <Help label={label} text={help} withChange={Boolean(change)} />
-      </span>
-      <span className="mt-1 truncate text-[22px] font-bold tabular-nums tracking-tight text-foreground">{value}</span>
-      <span className="mt-1 flex min-h-4 items-center gap-1 text-[11px] tabular-nums text-muted-foreground">
-        {change ? (
-          <>
-            <span className={cn("inline-flex items-center gap-0.5", warn ? "text-warning" : "text-foreground/70")}>
-              <Icon className="size-3" aria-hidden />
-              {change.label}
-            </span>
-            vs last week
-          </>
-        ) : null}
-      </span>
-    </SoftPanel>
-  );
-}
-
-/** The ? beside a number or heading, in the Settings shell's dark menu style. */
-function Help({ label, text, withChange = false }: { label: string; text: string; withChange?: boolean }) {
-  return (
-    <HelpTip label={label} contentClassName={PREMIUM_MENU_CLASS}>
-      <p>{text}</p>
-      {withChange ? <p className="mt-1.5">{VS_LAST_WEEK}</p> : null}
-    </HelpTip>
-  );
-}
-
-/** A thin bar under a row: its share of the largest one in the list. */
-function Share({ fraction }: { fraction: number }) {
-  return (
-    <span className="mt-1.5 block h-[3px] overflow-hidden rounded-full bg-muted/60" aria-hidden>
-      <span className="block h-full rounded-full bg-primary" style={{ width: `${Math.max(2, Math.round(fraction * 100))}%` }} />
-    </span>
-  );
-}
-
-/** The row at the foot of a short list that opens it in full (and closes it again). */
-function ShowAll({ open, total, noun, onToggle }: { open: boolean; total: number; noun: string; onToggle: () => void }) {
-  return (
-    <button
-      type="button"
-      aria-expanded={open}
-      onClick={onToggle}
-      className="w-full px-4 py-2.5 text-left text-[12.5px] font-medium text-primary transition-colors hover:bg-[hsl(var(--hover-surface))] focus-ring"
-    >
-      {open ? "Show fewer" : `Show all ${total} ${noun}`}
-    </button>
-  );
-}
 
 /** One way in (a conversation, Conversations, Agents): a row with its line and ›. */
 function DrillRow({ title, detail, onClick }: { title: string; detail: string; onClick: () => void }) {
@@ -169,31 +101,6 @@ function OverviewSkeleton() {
       </div>
       <Skeleton className="h-56 rounded-2xl" />
     </div>
-  );
-}
-
-function ToolRows({ tools }: { tools: UsageToolBreakdown[] }) {
-  const largest = Math.max(1, ...tools.map((tool) => tool.calls));
-  return (
-    <>
-      {tools.map((tool) => {
-        const failRate = ratio(tool.errors, tool.calls);
-        return (
-          <div key={tool.toolName} className="flex items-center gap-4 px-4 py-2.5">
-            <span className="min-w-0 flex-1">
-              <span className="block truncate font-mono text-[12.5px] text-foreground">{tool.toolName}</span>
-              <Share fraction={tool.calls / largest} />
-            </span>
-            <span className="shrink-0 text-right tabular-nums">
-              <span className="block text-[13px] font-semibold text-foreground">{tool.calls.toLocaleString()} calls</span>
-              <span className={cn("block text-[11.5px]", tool.errors > 0 ? "text-warning" : "text-muted-foreground")}>
-                {tool.errors > 0 ? `${formatPercent(failRate)} fail` : "no errors"}
-              </span>
-            </span>
-          </div>
-        );
-      })}
-    </>
   );
 }
 

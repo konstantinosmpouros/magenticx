@@ -30,14 +30,141 @@ import {
   truncationRate,
 } from "@/features/settings/lib/usageMetrics";
 import { SoftPanel } from "@/shared/ui/surfaces";
+import { HelpTip } from "@/shared/ui/help-tip";
 import { PREMIUM_MENU_CLASS } from "@/shared/ui/premium-modal-shell";
 
 // The pieces every page of the Usage tab is built from, so the Overview, the
 // lists and the two drill-downs read as one design: tiles, ranking bars, the
 // agent × model table, the context fill bar, and the loading / empty / error
 // states. Same surfaces as the rest of settings (SoftPanel, eyebrow labels).
+// The minimal set (Stat, Help, Share, ShowAll, ToolRows) was the Overview's
+// own; it lives here since one conversation's page shares it.
 
 const EYEBROW = "text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground";
+
+/** "vs last week", said once for every number that shows it. */
+const VS_LAST_WEEK = "vs last week: the last 7 days against the 7 days before, (this − before) ÷ before. Shown on 7 days only.";
+
+/** The ? beside a number or heading, in the Settings shell's dark menu style. */
+export function Help({ label, text, withChange = false }: { label: string; text: string; withChange?: boolean }) {
+  return (
+    <HelpTip label={label} contentClassName={PREMIUM_MENU_CLASS}>
+      <p>{text}</p>
+      {withChange ? <p className="mt-1.5">{VS_LAST_WEEK}</p> : null}
+    </HelpTip>
+  );
+}
+
+/** A section heading with its ?, as the Overview's Models and Tools have. */
+export function HelpHeading({ title, help, children }: { title: string; help: string; children?: ReactNode }) {
+  return (
+    <h3 className="flex items-center gap-2 text-base font-semibold text-foreground">
+      {title}
+      <Help label={title} text={help} />
+      {children}
+    </h3>
+  );
+}
+
+/**
+ * One big number with its ? and a small line under it: its change vs the week
+ * before (Overview, 7 days only) or a hint. A slower answer is the one change
+ * worth a warning colour; the others stay neutral. A missing value leaves the
+ * number out rather than printing a dash.
+ */
+export function Stat({
+  label,
+  value,
+  help,
+  change = null,
+  hint,
+  slowerIsWorse = false,
+}: {
+  label: string;
+  value: string | null;
+  help: string;
+  change?: { label: string; direction: "up" | "down" | "flat" } | null;
+  hint?: string;
+  slowerIsWorse?: boolean;
+}) {
+  const Icon = change?.direction === "up" ? ArrowUpRight : change?.direction === "down" ? ArrowDownRight : Minus;
+  const warn = slowerIsWorse && change?.direction === "up";
+  return (
+    <SoftPanel className="flex min-w-0 flex-col px-4 py-3">
+      <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <span className="truncate">{label}</span>
+        <Help label={label} text={help} withChange={Boolean(change)} />
+      </span>
+      {value === null ? (
+        <span className="mt-1 h-[33px]" aria-hidden />
+      ) : (
+        <span className="mt-1 truncate text-[22px] font-bold tabular-nums tracking-tight text-foreground">{value}</span>
+      )}
+      <span className="mt-1 flex min-h-4 min-w-0 items-center gap-1 text-[11px] tabular-nums text-muted-foreground">
+        {change ? (
+          <>
+            <span className={cn("inline-flex items-center gap-0.5", warn ? "text-warning" : "text-foreground/70")}>
+              <Icon className="size-3" aria-hidden />
+              {change.label}
+            </span>
+            vs last week
+          </>
+        ) : hint ? (
+          <span className="truncate">{hint}</span>
+        ) : null}
+      </span>
+    </SoftPanel>
+  );
+}
+
+/** A thin bar under a list row: its share of the largest one in the list. */
+export function Share({ fraction }: { fraction: number }) {
+  return (
+    <span className="mt-1.5 block h-[3px] overflow-hidden rounded-full bg-muted/60" aria-hidden>
+      <span className="block h-full rounded-full bg-primary" style={{ width: `${Math.max(2, Math.round(fraction * 100))}%` }} />
+    </span>
+  );
+}
+
+/** The row at the foot of a short list that opens it in full (and closes it again). */
+export function ShowAll({ open, total, noun, onToggle }: { open: boolean; total: number; noun: string; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      onClick={onToggle}
+      className="w-full px-4 py-2.5 text-left text-[12.5px] font-medium text-primary transition-colors hover:bg-[hsl(var(--hover-surface))] focus-ring"
+    >
+      {open ? "Show fewer" : `Show all ${total} ${noun}`}
+    </button>
+  );
+}
+
+/** The short tools list: name, share bar, calls and how often they failed. */
+export function ToolRows({ tools }: { tools: UsageToolBreakdown[] }) {
+  const largest = Math.max(1, ...tools.map((tool) => tool.calls));
+  return (
+    <>
+      {tools.map((tool) => {
+        const failRate = ratio(tool.errors, tool.calls);
+        return (
+          <div key={tool.toolName} className="flex items-center gap-4 px-4 py-2.5">
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-mono text-[12.5px] text-foreground">{tool.toolName}</span>
+              <Share fraction={tool.calls / largest} />
+            </span>
+            <span className="shrink-0 text-right tabular-nums">
+              <span className="block text-[13px] font-semibold text-foreground">{tool.calls.toLocaleString()} calls</span>
+              <span className={cn("block text-[11.5px]", tool.errors > 0 ? "text-warning" : "text-muted-foreground")}>
+                {tool.errors > 0 ? `${formatPercent(failRate)} fail` : "no errors"}
+              </span>
+            </span>
+          </div>
+        );
+      })}
+    </>
+  );
+}
 
 export function KpiTile({
   label,

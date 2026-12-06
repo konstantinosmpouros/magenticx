@@ -1,6 +1,6 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useReducedMotion } from "framer-motion";
-import { ArrowUpRight, Bot, Scissors } from "lucide-react";
+import { ArrowUpRight, Bot, Scissors, Shrink, Wrench } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ReferenceDot, ReferenceLine, XAxis, YAxis } from "recharts";
 
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/shared/ui/chart";
@@ -12,32 +12,56 @@ import { useUsageQuery } from "@/features/settings/hooks/useUsageQuery";
 import { cacheHitRate, contextFill, formatPercent, ratio, timePerAnswer } from "@/features/settings/lib/usageMetrics";
 import { SoftPanel } from "@/shared/ui/surfaces";
 import {
-  AgentGroupTable,
   CoverageNote,
-  KpiTile,
-  SectionTitle,
-  ToolsSection,
+  HelpHeading,
+  Share,
+  ShowAll,
+  Stat,
+  ToolRows,
+  ToolTable,
   TruncatedMark,
   TruncationNote,
   UsageEmpty,
   UsageError,
 } from "./UsageParts";
 
-// Level 2a of the Usage tab: one conversation, analysed. What it spent (every
-// answer, replaced ones included), how its main agent's context filled up
-// along the branch it opens on — with the window, where summarizing kicks in,
-// and the points where it likely compacted — who did the work (main agent vs
-// each sub-agent, by model), the tools it called, and every answer on that
-// branch with its tokens, first-token wait and whether it was cut off.
+// Level 2a of the Usage tab: one conversation, laid out like the Overview so
+// the two read as one design. Four numbers (tokens, input reused, time per
+// answer, first token — no cost), how full the main agent's context got along
+// the branch the chat opens on, who did the work (main agent, sub-agents and
+// compaction, by model), the tools it called, and the answers on that branch.
+// Each list shows its top rows and opens in full; each heading's ? says what
+// it counts instead of a paragraph under it. Spend covers every answer,
+// replaced ones included; context and answers follow the open branch.
 
 const contextChart = {
   tokens: { label: "Context", color: "hsl(var(--primary))" },
 } satisfies ChartConfig;
 
 // A drop of more than this between consecutive answers is read as compaction:
-// the summarizer replaced older messages with a summary. Inferred, so labelled
-// "likely".
+// the summarizer replaced older messages with a summary. Inferred, so the ?
+// says "where it was summarised" rather than claiming a logged event.
 const COMPACTION_DROP = 0.3;
+
+const TOP_GROUPS = 4;
+const TOP_TOOLS = 5;
+const TOP_ANSWERS = 4;
+
+/** The ? beside each number and heading: what it counts, in a line or two. */
+const HELP = {
+  tokens:
+    "Every token this conversation used: input (what the agents read, cached or not) plus output (what they wrote), sub-agents and replaced answers included.",
+  reused: "The share of the input the provider took from its cache instead of reading it again. Higher is cheaper and faster.",
+  time: "Average time the models worked on one answer: all its model calls, sub-agents included.",
+  firstToken: "Average wait from sending to the first words of the answer appearing, over the answers listed below.",
+  context:
+    "How full the main agent's memory was after each answer. Near the dashed line the oldest messages get summarised; a dot marks where it was summarised.",
+  work: "Who did the work: the main agent, the sub-agents it handed tasks to, and compaction (the summaries that shrink its memory), each by model.",
+  tools:
+    "Every tool this conversation called, replaced answers included, and how often each one failed. Show all opens time per call and output size too.",
+  answers:
+    "The answers on the branch the chat opens on, newest first. Context is how full the main agent's memory was after that answer.",
+} as const;
 
 type ContextPoint = { index: number; label: string; tokens: number; compacted: boolean };
 
@@ -65,31 +89,107 @@ function branchFirstToken(branch: UsageAnswerPoint[]): number | null {
   );
 }
 
+const plural = (count: number, one: string, many: string) => `${count.toLocaleString()} ${count === 1 ? one : many}`;
+
+/** One agent × model: name and model on the left with its share, tokens and calls · time on the right. */
+function WorkRow({
+  group,
+  largest,
+  onOpenAgent,
+}: {
+  group: UsageAgentGroup;
+  largest: number;
+  onOpenAgent: (group: UsageAgentGroup) => void;
+}) {
+  const tokens = group.inputTokens + group.outputTokens;
+  const canOpen = group.scope === "main" && Boolean(group.agentId);
+  const name = <span className="truncate text-[13.5px] font-medium text-foreground">{group.agentName}</span>;
+  return (
+    <div className="flex items-center gap-3 px-4 py-2.5">
+      <span className="min-w-0 flex-1">
+        <span className="flex min-w-0 items-center gap-2">
+          {group.scope === "subagent" ? (
+            <span className="shrink-0 text-muted-foreground" aria-hidden>↳</span>
+          ) : group.scope === "compaction" ? (
+            <Shrink className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+          ) : null}
+          {canOpen ? (
+            <button
+              type="button"
+              onClick={() => onOpenAgent(group)}
+              aria-label={`Open ${group.agentName}`}
+              className="min-w-0 truncate rounded-md text-left hover:underline focus-ring"
+            >
+              {name}
+            </button>
+          ) : (
+            name
+          )}
+          {group.model ? (
+            <span className="min-w-0 truncate font-mono text-[11.5px] text-muted-foreground">{group.model}</span>
+          ) : null}
+          {group.truncatedCalls > 0 ? <TruncatedMark count={group.truncatedCalls} /> : null}
+        </span>
+        <Share fraction={tokens / largest} />
+      </span>
+      <span className="shrink-0 text-right tabular-nums">
+        <span className="block text-[13px] font-semibold text-foreground">{formatCompactTokens(tokens)} tokens</span>
+        <span className="block text-[11.5px] text-muted-foreground">
+          {plural(group.calls, "call", "calls")}
+          {group.modelMs > 0 ? ` · ${formatModelTime(group.modelMs)}` : ""}
+        </span>
+      </span>
+    </div>
+  );
+}
+
+/** One answer: its spend and waits, who gave it and when, and how full the context was after it. */
 function AnswerRow({ answer, position }: { answer: UsageAnswerPoint; position: number }) {
   const fill = contextFill(answer.contextTokens, answer.contextWindow);
   const when = answer.createdAt ? new Date(answer.createdAt) : null;
-  const details = [
+  const figures = [
     `${formatCompactTokens(answer.inputTokens + answer.outputTokens)} tokens`,
-    answer.modelCalls !== null ? `${answer.modelCalls} ${answer.modelCalls === 1 ? "call" : "calls"}` : null,
-    answer.toolCalls ? `${answer.toolCalls} tools` : null,
     answer.modelMs !== null ? formatModelTime(answer.modelMs) : null,
     answer.firstTokenMs !== null ? `first token ${formatSeconds(answer.firstTokenMs)}` : null,
-    fill !== null ? `${Math.round(fill * 100)}% context` : null,
+  ].filter(Boolean);
+  const who = [
+    answer.agentName,
+    answer.model,
+    when?.toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }),
   ].filter(Boolean);
   return (
-    <div className="flex min-w-0 items-center gap-3 px-5 py-3">
+    <div className="flex min-w-0 items-center gap-3 px-4 py-2.5">
       <span className="w-8 shrink-0 text-xs tabular-nums text-muted-foreground">#{position}</span>
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-center gap-2">
-          <span className="truncate text-sm text-foreground tabular-nums">{details.join(" · ")}</span>
+          <span className="truncate text-[13px] text-foreground tabular-nums">{figures.join(" · ")}</span>
           {answer.truncatedCalls ? <TruncatedMark count={answer.truncatedCalls} /> : null}
         </span>
-        <span className="block truncate text-xs text-muted-foreground">
-          {[when?.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }), answer.agentName, answer.model]
-            .filter(Boolean)
-            .join(" · ")}
-        </span>
+        {who.length ? (
+          <span className="mt-0.5 block truncate text-[11.5px] text-muted-foreground">{who.join(" · ")}</span>
+        ) : null}
       </span>
+      {fill !== null ? (
+        <span className="shrink-0 text-right tabular-nums">
+          <span className="block text-[11px] text-muted-foreground">context</span>
+          <span className="block text-[13px] font-semibold text-foreground">{Math.round(fill * 100)}%</span>
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+function DetailSkeleton() {
+  return (
+    <div className="space-y-6" aria-hidden>
+      <Skeleton className="h-9 w-64 rounded-xl" />
+      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+        {Array.from({ length: 4 }, (_, index) => (
+          <Skeleton key={index} className="h-[5.75rem] rounded-2xl" />
+        ))}
+      </div>
+      <Skeleton className="h-60 rounded-2xl" />
+      <Skeleton className="h-40 rounded-2xl" />
     </div>
   );
 }
@@ -111,6 +211,9 @@ export function UsageConversationDetail({
   onOpenAgent: (group: UsageAgentGroup) => void;
 }) {
   const reduceMotion = useReducedMotion();
+  const [allGroups, setAllGroups] = useState(false);
+  const [allTools, setAllTools] = useState(false);
+  const [allAnswers, setAllAnswers] = useState(false);
   const query = useUsageQuery(userId ? `conversation:${conversationId}:${refreshToken}` : null, () =>
     getUsageConversation(userId ?? "", conversationId),
   );
@@ -119,79 +222,83 @@ export function UsageConversationDetail({
   const points = useMemo(() => (detail ? contextSeries(detail.branch) : []), [detail]);
 
   if (query.error && !detail) return <UsageError message={query.error} onRetry={query.refresh} />;
-  if (!detail) {
-    return (
-      <div className="space-y-6" aria-hidden>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {Array.from({ length: 5 }, (_, index) => (
-            <Skeleton key={index} className="h-[6.75rem] rounded-[1.4rem]" />
-          ))}
-        </div>
-        <Skeleton className="h-60 rounded-[1.4rem]" />
-        <Skeleton className="h-40 rounded-[1.4rem]" />
-      </div>
-    );
-  }
+  if (!detail) return <DetailSkeleton />;
 
   const window = detail.branch.reduce<number | null>((found, a) => a.contextWindow ?? found, null);
   const compaction = detail.branch.reduce<number | null>((found, a) => a.compactionPercent ?? found, null);
   const perAnswer = timePerAnswer(detail);
   const firstToken = branchFirstToken(detail.branch);
+  const reused = cacheHitRate(detail);
   const newestFirst = detail.branch.map((answer, index) => ({ answer, position: index + 1 })).reverse();
+  const answers = allAnswers ? newestFirst : newestFirst.slice(0, TOP_ANSWERS);
+  const groups = allGroups ? detail.groups : detail.groups.slice(0, TOP_GROUPS);
+  const largestGroup = Math.max(1, ...detail.groups.map((g) => g.inputTokens + g.outputTokens));
+  const tools = detail.tools.slice(0, TOP_TOOLS);
+  const chartNote = [
+    window ? `Window ${formatCompactTokens(window)}` : null,
+    window && compaction ? `summarised at ${compaction}%` : null,
+  ].filter(Boolean);
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground tabular-nums">
-          {detail.answers} {detail.answers === 1 ? "answer" : "answers"}
-          {detail.replaced ? ` (${detail.replaced} replaced by a retry or an edit)` : ""}
-        </p>
-        <button
-          type="button"
-          onClick={() => onOpenChat(detail.id)}
-          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-muted/40 px-3 text-xs font-semibold text-foreground transition-colors hover:bg-muted/60 focus-ring"
-        >
-          Open chat
-          <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
-        </button>
-      </div>
-
-      <div className="space-y-3">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <KpiTile label="Tokens" value={formatCompactTokens(detail.totalTokens)} hint={`${formatCompactTokens(detail.inputTokens)} in · ${formatCompactTokens(detail.outputTokens)} out`} />
-          <KpiTile label="Cache hit" value={formatPercent(cacheHitRate(detail))} hint="of input reused" />
-          <KpiTile
-            label="Model calls"
-            value={detail.modelCalls.toLocaleString()}
-            hint={`${detail.toolCalls.toLocaleString()} tool calls${detail.callsComplete ? "" : " · partial"}`}
+      <section className="space-y-3" aria-label="Totals">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-muted-foreground tabular-nums">
+            {plural(detail.answers, "answer", "answers")}
+            {detail.replaced ? ` · ${detail.replaced.toLocaleString()} replaced by a retry or an edit` : ""}
+          </p>
+          <button
+            type="button"
+            onClick={() => onOpenChat(detail.id)}
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-muted/40 px-3 text-xs font-semibold text-foreground transition-colors hover:bg-muted/60 focus-ring"
+          >
+            Open chat
+            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
+          </button>
+        </div>
+        <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+          <Stat
+            label="Tokens"
+            value={formatCompactTokens(detail.totalTokens)}
+            hint={`${formatCompactTokens(detail.inputTokens)} in · ${formatCompactTokens(detail.outputTokens)} out`}
+            help={HELP.tokens}
           />
-          <KpiTile label="Time per answer" value={perAnswer === null ? "—" : formatModelTime(perAnswer)} hint="model time" />
-          <KpiTile
+          <Stat
+            label="Input reused"
+            value={reused === null ? null : formatPercent(reused)}
+            hint="of the input, from cache"
+            help={HELP.reused}
+          />
+          <Stat
+            label="Time per answer"
+            value={perAnswer === null ? null : formatModelTime(perAnswer)}
+            hint={`${plural(detail.modelCalls, "model call", "model calls")}${detail.callsComplete ? "" : " · partial"}`}
+            help={HELP.time}
+          />
+          <Stat
             label="First token"
-            value={firstToken === null ? "—" : formatSeconds(firstToken)}
-            hint="avg wait, answers shown below"
+            value={firstToken === null ? null : formatSeconds(firstToken)}
+            hint="average wait"
+            help={HELP.firstToken}
           />
         </div>
         <TruncationNote truncatedCalls={detail.truncatedCalls} modelCalls={detail.modelCalls} scope="in this conversation" />
-      </div>
+      </section>
 
-      <section className="space-y-4">
-        <SectionTitle
-          title="Context over the conversation"
-          detail="How full the main agent's window was after each answer on the branch the chat opens on."
-        />
+      <section className="space-y-3">
+        <HelpHeading title="Context" help={HELP.context} />
         {points.length < 2 ? (
           <UsageEmpty icon={Scissors} title="Not enough answers yet">
             Context is recorded from Oct 8 onward; the chart appears once two answers on this branch have it.
           </UsageEmpty>
         ) : (
-          <SoftPanel className="space-y-3 px-5 py-4">
-            <ChartContainer config={contextChart} className="aspect-auto h-56 w-full">
+          <SoftPanel className="space-y-2 px-4 py-3">
+            <ChartContainer config={contextChart} className="aspect-auto h-52 w-full">
               <AreaChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: 4 }}>
                 <CartesianGrid vertical={false} strokeDasharray="3 3" />
                 <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} minTickGap={24} />
                 <YAxis
-                  width={48}
+                  width={44}
                   tickLine={false}
                   axisLine={false}
                   domain={[0, window ?? "auto"]}
@@ -218,39 +325,74 @@ export function UsageConversationDetail({
                   ))}
               </AreaChart>
             </ChartContainer>
-            <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-              {window ? <span>— — window {formatCompactTokens(window)}</span> : null}
-              {window && compaction ? <span className="text-warning">· · summarizing at {compaction}%</span> : null}
-              {points.some((point) => point.compacted) ? <span className="text-warning">● likely compacted</span> : null}
-            </div>
+            {chartNote.length ? (
+              <p className="text-xs text-muted-foreground tabular-nums">{chartNote.join(" · ")}</p>
+            ) : null}
           </SoftPanel>
         )}
       </section>
 
-      <section className="space-y-4">
-        <SectionTitle title="Agents" detail="Who did the work — the main agent and each sub-agent, by model." />
+      <section className="space-y-3">
+        <HelpHeading title="Who did the work" help={HELP.work} />
         {detail.groups.length === 0 ? (
           <UsageEmpty icon={Bot} title="No agent split yet">
             The split between the main agent and its sub-agents is recorded from Oct 8 onward.
           </UsageEmpty>
         ) : (
-          <AgentGroupTable groups={detail.groups} onOpenAgent={onOpenAgent} />
+          <SoftPanel className="divide-y divide-border/40 overflow-hidden">
+            {groups.map((group) => (
+              <WorkRow
+                key={`${group.scope}:${group.agentId ?? ""}:${group.agentName}:${group.model ?? ""}`}
+                group={group}
+                largest={largestGroup}
+                onOpenAgent={onOpenAgent}
+              />
+            ))}
+            {detail.groups.length > TOP_GROUPS ? (
+              <ShowAll open={allGroups} total={detail.groups.length} noun="agents" onToggle={() => setAllGroups((v) => !v)} />
+            ) : null}
+          </SoftPanel>
         )}
         <CoverageNote detailed={detail.detailedAnswers} total={detail.answers} />
       </section>
 
-      <ToolsSection tools={detail.tools} detail="Every tool this conversation called, replaced answers included." />
+      <section className="space-y-3">
+        <HelpHeading title="Tools" help={HELP.tools} />
+        {detail.tools.length === 0 ? (
+          <UsageEmpty icon={Wrench} title="No tool calls recorded">
+            Tool calls are timed from this update onward; answers that use a tool will fill this in.
+          </UsageEmpty>
+        ) : allTools ? (
+          // In full: the detailed table (calls, errors, time per call, output size), as on the Overview.
+          <div className="space-y-2">
+            <ToolTable tools={detail.tools} />
+            <SoftPanel className="overflow-hidden">
+              <ShowAll open total={detail.tools.length} noun="tools" onToggle={() => setAllTools(false)} />
+            </SoftPanel>
+          </div>
+        ) : (
+          <SoftPanel className="divide-y divide-border/40 overflow-hidden">
+            <ToolRows tools={tools} />
+            {detail.tools.length > TOP_TOOLS ? (
+              <ShowAll open={false} total={detail.tools.length} noun="tools" onToggle={() => setAllTools(true)} />
+            ) : null}
+          </SoftPanel>
+        )}
+      </section>
 
       {newestFirst.length > 0 ? (
-        <section className="space-y-4">
-          <SectionTitle
+        <section className="space-y-3">
+          <HelpHeading
             title="Answers"
-            detail={`The branch the chat opens on, newest first${detail.branchTruncated ? " — the latest 500" : ""}.`}
+            help={`${HELP.answers}${detail.branchTruncated ? " Only the latest 500 are listed." : ""}`}
           />
           <SoftPanel className="divide-y divide-border/40 overflow-hidden">
-            {newestFirst.map(({ answer, position }) => (
+            {answers.map(({ answer, position }) => (
               <AnswerRow key={answer.id} answer={answer} position={position} />
             ))}
+            {newestFirst.length > TOP_ANSWERS ? (
+              <ShowAll open={allAnswers} total={newestFirst.length} noun="answers" onToggle={() => setAllAnswers((v) => !v)} />
+            ) : null}
           </SoftPanel>
         </section>
       ) : null}
