@@ -1619,6 +1619,12 @@ class RateLimitSettings(BaseSettings):
     model_slots_read_window_seconds: int = Field(60, validation_alias="MODEL_SLOTS_READ_RATE_LIMIT_WINDOW_SECONDS")
     model_slots_write_max_attempts: int = Field(20, validation_alias="MODEL_SLOTS_WRITE_RATE_LIMIT_MAX_ATTEMPTS")
     model_slots_write_window_seconds: int = Field(60, validation_alias="MODEL_SLOTS_WRITE_RATE_LIMIT_WINDOW_SECONDS")
+    # The "Get started" checklist (GET/PATCH /v1/preferences/{uid}/onboarding):
+    # read on every app load, written once per finished lesson.
+    onboarding_read_max_attempts: int = Field(120, validation_alias="ONBOARDING_READ_RATE_LIMIT_MAX_ATTEMPTS")
+    onboarding_read_window_seconds: int = Field(60, validation_alias="ONBOARDING_READ_RATE_LIMIT_WINDOW_SECONDS")
+    onboarding_write_max_attempts: int = Field(60, validation_alias="ONBOARDING_WRITE_RATE_LIMIT_MAX_ATTEMPTS")
+    onboarding_write_window_seconds: int = Field(60, validation_alias="ONBOARDING_WRITE_RATE_LIMIT_WINDOW_SECONDS")
     thumbnail_max_attempts: int = Field(600, validation_alias="THUMBNAIL_RATE_LIMIT_MAX_ATTEMPTS")
     thumbnail_window_seconds: int = Field(60, validation_alias="THUMBNAIL_RATE_LIMIT_WINDOW_SECONDS")
 

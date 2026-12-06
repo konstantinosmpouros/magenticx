@@ -78,6 +78,7 @@ The `user_preferences` table has a one-to-one relationship with `users`. A row i
 | `custom_instructions` | JSON | `{}` | `{enabled, nickname, occupation, traits, about}` — user-authored instructions injected into deep-agent prompts while `enabled`. Migration `0015`. |
 | `voice_mode_voice` | String | `"alloy"` | OpenAI Realtime voice identity |
 | `voice_mode_language` | String | `"english"` | Language for realtime voice instructions |
+| `onboarding` | JSONB | `{}` | The "Get started" checklist: `{"lessons": {id: "done" \| "skipped"}, "hidden": bool}`. Kept **out** of the `PUT` payload; written only by the onboarding routes. Migration `0072`. See [Get started checklist](#get-started-checklist-onboarding). |
 | `updated_at` | DateTime | `func.now()` | Auto-updated on every write |
 
 All boolean columns use explicit `bool()` coercion on insert/update to guard against string values arriving from JSON.
@@ -117,7 +118,25 @@ Writes the complete preferences object for the user. If a row exists, all fields
 - **Auth required:** valid `user_id` (session-validated) + CSRF token
 - **Returns:** the normalized, persisted `UserPreferences` object
 
-The `PUT` is always a full replacement — there is no partial `PATCH`. The frontend always sends the full current state of preferences.
+The `PUT` is always a full replacement — there is no partial `PATCH`. The frontend always sends the full current state of preferences. Two columns sit outside this document and are never touched by the `PUT`: `last_approval_mode` (the `…/approval-mode` routes) and `onboarding` (the `…/onboarding` routes below).
+
+### Get started checklist (onboarding)
+
+A new user sees a "Get started" card of short lessons, in this order: `provider`, `chat`, `agent`, `automation`, `plugin`, `files`, `personalize` (`ONBOARDING_LESSON_IDS` in `schema/account/preferences.py`). Its state is `user_preferences.onboarding` (JSONB, NOT NULL, default `{}`), handled by `engine/account/onboarding.py`.
+
+| Route | Guards | Body | Returns |
+| --- | --- | --- | --- |
+| `GET /v1/preferences/{user_id}/onboarding` | owner (`validate_userId`), `onboarding_read_rate_limit` (120 / 60 s) | — | `OnboardingState` |
+| `PATCH /v1/preferences/{user_id}/onboarding` | owner, CSRF, `onboarding_write_rate_limit` (60 / 60 s) | `OnboardingPatch` | `OnboardingState` |
+
+```json
+{"lessons": {"provider": "done", "chat": "skipped"}, "hidden": false}
+```
+
+- **Read.** No row, or `{}`, reads `{"lessons": {}, "hidden": false}`: card shown, no lesson met. A `GET` writes nothing. The stored document is read leniently: an unknown lesson id or state is dropped, a non-object reads as the defaults, a non-bool `hidden` reads `false`.
+- **Patch.** `{"lessons"?: {id: "done" | "skipped"}, "hidden"?: bool}`, `extra="forbid"`, `hidden` strict. At least one of the two must carry a value (an empty patch is a 422). Lessons are merged key by key over what is stored; a lesson that is `done` stays `done` (a later `skipped` is ignored), `skipped` → `done` is allowed. `hidden` is set when sent; the UI no longer sends it (there is no Hide button and no way back): the card is simply gone once every lesson is done or skipped. `hidden` stays for the newcomers-only rule (existing accounts were set to `hidden: true` by migration `0072`). The row is created when missing (`INSERT … ON CONFLICT DO NOTHING`) and locked (`SELECT … FOR UPDATE`) for the read-modify-write, so two quick PATCHes never lose a lesson. One `onboarding_updated` log event per write, carrying only the lesson ids/states and the `hidden` flag.
+- **Newcomers only.** The welcome story and the tour already run only for brand-new accounts, and the checklist follows them. Migration `0072_user_onboarding` marks every user that exists when it runs `{"lessons": {}, "hidden": true}` (an existing row is updated only when its document is empty; a user without a row gets one, every other column at its default). Accounts created after the release read `{}` and see the card.
+- **Export and deletion.** `onboarding` is a column of `account/preferences.json` in the data export; the row goes with the user on account deletion.
 
 ---
 
@@ -363,7 +382,8 @@ On the agents side the main logic lives in [`harness/personalization/personaliza
 | --- | --- | --- |
 | DB table definition | [magenticx/dialogue_bridge/core/database/models.py](../../magenticx/dialogue_bridge/core/database/models.py) | `UserPreferencesTable` class, column defaults |
 | Pydantic schemas | [magenticx/dialogue_bridge/schema/account/preferences.py](../../magenticx/dialogue_bridge/schema/account/preferences.py) | `UserPreferences`, `CustomInstructions` (the `ToolsPreferences`/`ToolPreference` schemas were deleted) |
-| Preferences router | [magenticx/dialogue_bridge/router/account/preferences.py](../../magenticx/dialogue_bridge/router/account/preferences.py) | GET and PUT handlers, upsert logic |
+| Preferences router | [magenticx/dialogue_bridge/router/account/preferences.py](../../magenticx/dialogue_bridge/router/account/preferences.py) | GET and PUT handlers, upsert logic; the onboarding GET/PATCH |
+| Get started checklist | [magenticx/dialogue_bridge/engine/account/onboarding.py](../../magenticx/dialogue_bridge/engine/account/onboarding.py) | `load_onboarding()`, `apply_onboarding_patch()`, `read_stored()` (lenient read), `merge_patch()` (done never downgraded) |
 | Voice normalization | [magenticx/dialogue_bridge/engine/inference/voice.py](../../magenticx/dialogue_bridge/engine/inference/voice.py) | `preferred_realtime_voice()`, `preferred_voice_mode_language()`, `normalize_*` functions |
 | Voice router (preference lookup) | [magenticx/dialogue_bridge/router/inference/voice.py](../../magenticx/dialogue_bridge/router/inference/voice.py) | Session config construction, preference resolution |
 | Backend settings (voice) | [magenticx/dialogue_bridge/core/settings.py](../../magenticx/dialogue_bridge/core/settings.py) | `VoiceSettings`, `REALTIME_SUPPORTED_VOICES`, `REALTIME_DEFAULT_VOICE` |

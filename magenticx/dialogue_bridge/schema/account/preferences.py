@@ -1,6 +1,8 @@
-"""User preferences + personalization DTOs (personality presets, custom instructions)."""
-from typing import Any
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
+"""User preferences + personalization DTOs (personality presets, custom instructions)
+and the "Get started" checklist (onboarding: lesson states + the card's hidden flag)."""
+from typing import Any, Literal, get_args
+
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
 
 
 # Personality presets recognised by the agents service (its registry lives in
@@ -93,3 +95,51 @@ class UserPreferences(BaseModel):
         "default" (same stance as voice normalization) instead of erroring."""
         candidate = value.strip().lower() if isinstance(value, str) else ""
         return candidate if candidate in PERSONALITY_IDS else "default"
+
+
+# ---------------------------------------------------------------------------
+# The "Get started" checklist (onboarding)
+# ---------------------------------------------------------------------------
+#: The checklist's lessons, in the order the card shows them.
+OnboardingLessonId = Literal["provider", "chat", "agent", "automation", "plugin", "files", "personalize"]
+ONBOARDING_LESSON_IDS: tuple[str, ...] = get_args(OnboardingLessonId)
+
+#: How a lesson ended. Absent = not met yet.
+OnboardingLessonState = Literal["done", "skipped"]
+ONBOARDING_LESSON_STATES: tuple[str, ...] = get_args(OnboardingLessonState)
+
+
+class OnboardingState(BaseModel):
+    """The user's checklist: how each lesson ended, and whether the card is hidden.
+
+    Served by ``GET``/``PATCH /v1/preferences/{user_id}/onboarding`` as
+    ``{"lessons": {...}, "hidden": false}``. The defaults (no lesson, shown)
+    are a newcomer's; users who existed before the checklist shipped were
+    marked hidden by migration 0072.
+    """
+    model_config = ConfigDict(extra="forbid")
+
+    lessons: dict[OnboardingLessonId, OnboardingLessonState] = Field(default_factory=dict)
+    hidden: bool = False
+
+
+class OnboardingPatch(BaseModel):
+    """A change to the checklist: only what is sent changes.
+
+    ``lessons`` is merged key by key over what is stored (a ``done`` lesson is
+    never downgraded to ``skipped``); ``hidden`` is set when sent. A patch that
+    changes nothing is refused (422) rather than written.
+    """
+    model_config = ConfigDict(extra="forbid")
+
+    lessons: dict[OnboardingLessonId, OnboardingLessonState] | None = Field(
+        default=None, max_length=len(ONBOARDING_LESSON_IDS)
+    )
+    hidden: StrictBool | None = None
+
+    @model_validator(mode="after")
+    def _changes_something(self) -> "OnboardingPatch":
+        """Refuse an empty patch: no lesson and no ``hidden``."""
+        if not self.lessons and self.hidden is None:
+            raise ValueError("Send at least one lesson or the hidden flag.")
+        return self

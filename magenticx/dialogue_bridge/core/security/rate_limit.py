@@ -519,3 +519,8 @@ provider_toggle_rate_limit = _per_user("provider_toggle", "provider-toggle")
 provider_remove_rate_limit = _per_user("provider_remove", "provider-remove")
 model_slots_read_rate_limit = _per_user("model_slots_read", "model-slots-read")
 model_slots_write_rate_limit = _per_user("model_slots_write", "model-slots-write")
+
+# The "Get started" checklist: per user, read on every app load, written once
+# per finished lesson.
+onboarding_read_rate_limit = _per_user("onboarding_read", "onboarding-read")
+onboarding_write_rate_limit = _per_user("onboarding_write", "onboarding-write")

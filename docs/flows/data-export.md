@@ -105,7 +105,7 @@ README.md                            what each file is
 account/profile.json                 profile (allowlisted columns, incl. time_zone and locale — the browser's
                                      last IANA zone and language tag the agent reads the clock in)
 account/avatar.webp                  the profile photo, if set
-account/preferences.json             settings
+account/preferences.json             settings, incl. onboarding (the "Get started" checklist: lesson states + hidden)
 account/tool_preferences.ndjson
 account/mcp_servers.ndjson           the MCP servers added on the Plugins page (plan 46): server_id, kind, catalogue_id,
                                      display_name, url, auth_type, auth_header (the name only), enabled, trusted, web_search,

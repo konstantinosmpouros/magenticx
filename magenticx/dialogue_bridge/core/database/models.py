@@ -236,6 +236,13 @@ class UserPreferencesTable(Base):
     # full-replace preferences payload; written by the mode routes only
     # (engine/agents/approval_modes.py).
     last_approval_mode = Column(String, nullable=True)
+    # The "Get started" checklist (migration 0072): {"lessons": {id: "done" |
+    # "skipped"}, "hidden": bool}. `{}` = a newcomer, card shown. Kept out of
+    # the full-replace preferences payload; written by the onboarding routes
+    # only (engine/account/onboarding.py). JSONB on Postgres, JSON on sqlite.
+    onboarding = Column(
+        JSON().with_variant(JSONB(), "postgresql"), nullable=False, default=dict, server_default="{}"
+    )
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now(), nullable=False)
 
     user = relationship("UserTable", back_populates="preferences")
