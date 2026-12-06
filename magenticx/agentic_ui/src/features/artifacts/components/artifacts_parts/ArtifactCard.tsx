@@ -64,7 +64,7 @@ function ArtifactCardImpl({
       data-testid="artifact-item"
       initial={reduceMotion || introDelay === null ? false : { opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3, ease: EASE, delay: introDelay ?? 0 }}
+      transition={{ duration: 0.2, ease: EASE, delay: introDelay ?? 0 }}
       className="h-full"
     >
       <div

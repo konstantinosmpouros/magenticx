@@ -10,7 +10,7 @@
  * measured, so a row whose title wraps takes its real height. List rows sit
  * edge to edge (no gap) so a date section reads as one bordered list.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 
 import { cn } from "@/shared/lib/utils";
@@ -26,9 +26,12 @@ const CARD_ROW_ESTIMATE_PX = 280;
 const LIST_ROW_ESTIMATE_PX = 61;
 /** Space between grid entries (the virtualizer places them absolutely, so no `gap-*`). */
 const GRID_GAP_PX = 14;
-/** How many of the first files rise in one after another; the rest appear at once. */
-const STAGGERED = 12;
-const STAGGER_S = 0.04;
+/**
+ * The first files (about a screenful) fade in together when the list lands,
+ * right after the skeleton; one after another read as the page still loading.
+ * The rest appear as they scroll in, with no fade.
+ */
+const FADED_IN = 12;
 
 /** Cards per row for the grid's width: one on a phone, two on a tablet, three from there. */
 function columnsFor(width: number): number {
@@ -60,9 +63,14 @@ export function ArtifactList({
   const widthRef = useRef<HTMLDivElement | null>(null);
   const [columns, setColumns] = useState(1);
 
-  useEffect(() => {
+  // Measured before the first paint: measuring after it drew the grid as one
+  // full-width column for a frame, then snapped to three.
+  useLayoutEffect(() => {
     const element = widthRef.current;
-    if (!element || typeof ResizeObserver === "undefined") return;
+    if (!element) return;
+    const initial = element.getBoundingClientRect().width;
+    if (initial > 0) setColumns(columnsFor(initial));
+    if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(([entry]) => {
       const width = entry?.contentRect.width ?? 0;
       if (width > 0) setColumns(columnsFor(width));
@@ -115,8 +123,7 @@ export function ArtifactList({
       scrollContainerSelector: "[data-artifacts-scroll]",
     });
 
-  const introDelay = (index: number) =>
-    reduceMotion || index >= STAGGERED ? null : index * STAGGER_S;
+  const introDelay = (index: number) => (reduceMotion || index >= FADED_IN ? null : 0);
 
   return (
     <div ref={widthRef} data-tour="artifacts-list">
