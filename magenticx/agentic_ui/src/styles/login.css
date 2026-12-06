@@ -233,7 +233,7 @@
 }
 
 /* Night glass: dark and clear, the sky through it. It carries the
-   `dark` class, so it takes Midnight's tokens (light text, the light-faced
+   `dark` class, so it takes Obsidian's tokens (light text, the light-faced
    Microsoft button); on a light theme it then takes back the theme's own hues
    (`inherit` reads them from the page) and uses the theme's lighter swatch as
    its accent, which reads on the dark glass. */

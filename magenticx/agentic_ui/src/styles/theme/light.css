@@ -9,7 +9,7 @@
      --tint-line          "H S%" of borders and hover surfaces
      --orb-glow-1..3      the orb's halo (styles/orb.css), matched to its artwork
 
-   Midnight (the dark theme) defines its tokens in full: midnight.css.
+   Obsidian (the dark theme) defines its tokens in full: obsidian.css.
 
    Every token is an HSL triplet ("H S% L%"), used as `hsl(var(--token))`, so
    Tailwind's opacity modifiers work (`bg-primary/10`). The names follow
@@ -69,14 +69,14 @@
 
     /* A command about to run (the approval card's terminal): black with light
        text and a green prompt in EVERY theme, so it reads as a terminal at a
-       glance. Midnight repeats it unchanged. */
+       glance. Obsidian repeats it unchanged. */
     --terminal: 240 10% 4%;
     --terminal-foreground: 240 5% 96%;
     --terminal-prompt: 158 64% 52%;
 
     /* The plate under a third-party logo or site icon (an MCP server's mark on
        the approval card): white in EVERY theme, because brand marks are drawn
-       for a light page (GitHub's is black). Midnight repeats it unchanged. */
+       for a light page (GitHub's is black). Obsidian repeats it unchanged. */
     --logo-plate: 0 0% 100%;
 
     /* Model providers' marks on the logo plate (plan 47, shared/ui/provider-logo):

@@ -177,14 +177,14 @@ export const RADIX_MOTION = {
 /**
  * The look of the dimming layer behind a dialog, sheet or modal card: a plain
  * scrim from the theme (`--scrim` / `--scrim-alpha`: the ink at 45% in the
- * light themes, near-black navy at 72% in Midnight and `.dark` scopes). Never
+ * light themes, near-black at 72% in Obsidian and `.dark` scopes). Never
  * `backdrop-blur`: blurring a busy page re-filters every pixel behind it on
  * each frame of the open and close, which is what made panels stutter.
  */
 export const SCRIM = "bg-scrim";
 
 /**
- * The scrim of the always-dark premium cards (Share, Report): Midnight's deeper
+ * The scrim of the always-dark premium cards (Share, Report): Obsidian's deeper
  * scrim in every theme (the `dark` scope resolves the tokens), as
  * `PremiumModalShell` gets from its own `dark` layer.
  */

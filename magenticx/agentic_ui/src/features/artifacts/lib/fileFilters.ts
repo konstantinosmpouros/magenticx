@@ -85,7 +85,7 @@ function fileVisual(type: UserFileType, fileName: string): FileVisual {
 
 /**
  * Each family's icon colour, over the `--file-*` theme tokens
- * (styles/theme/light.css, midnight.css): whole literal class names, so the
+ * (styles/theme/light.css, obsidian.css): whole literal class names, so the
  * build keeps them. Only the icon carries the colour; tiles stay neutral.
  */
 const ICON_TONES: Record<FileVisual, string> = {

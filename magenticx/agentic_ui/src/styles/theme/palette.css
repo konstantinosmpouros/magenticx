@@ -19,11 +19,11 @@
     --daylight-3: 338 95% 84%; /* #fdb0cc pink */
     --daylight-4: 263 95% 78%; /* #ba91fc lilac */
 
-    /* Midnight: sophisticated, secure, powerful. */
-    --midnight-1: 225 96% 9%; /* #010c2e navy */
-    --midnight-2: 227 78% 44%; /* #1940c8 royal */
-    --midnight-3: 262 94% 60%; /* #7d37f9 violet */
-    --midnight-4: 305 98% 77%; /* #fe8af4 pink */
+    /* Obsidian: calm, focused, precise. Midnight's glows on black. */
+    --obsidian-1: 0 0% 4%; /* #0a0a0a black */
+    --obsidian-2: 227 78% 44%; /* #1940c8 royal */
+    --obsidian-3: 262 94% 60%; /* #7d37f9 violet */
+    --obsidian-4: 305 98% 77%; /* #fe8af4 pink */
 
     /* Aurora: bold, dynamic, inspiring. */
     --aurora-1: 187 98% 48%; /* #02d6f2 cyan */

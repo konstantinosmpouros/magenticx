@@ -29,15 +29,17 @@ const tokensIn = (css: string) => new Set([...css.matchAll(/^\s*(--[a-z0-9-]+)\s
 
 describe("theme registry", () => {
   it("has the six palette themes, Daylight first", () => {
-    expect(THEMES.map((t) => t.id)).toEqual(["daylight", "midnight", "aurora", "sunset", "sage", "citrus"]);
-    expect(THEMES.filter((t) => t.mode === "dark").map((t) => t.id)).toEqual(["midnight"]);
+    expect(THEMES.map((t) => t.id)).toEqual(["daylight", "obsidian", "aurora", "sunset", "sage", "citrus"]);
+    expect(THEMES.filter((t) => t.mode === "dark").map((t) => t.id)).toEqual(["obsidian"]);
   });
 
-  it("maps legacy names to Daylight and Midnight", () => {
+  it("maps legacy names to Daylight and Obsidian, and Midnight to Obsidian", () => {
     expect(themeFor("light").id).toBe("daylight");
-    expect(themeFor("dark").id).toBe("midnight");
+    expect(themeFor("dark").id).toBe("obsidian");
+    expect(themeFor("midnight").id).toBe("obsidian");
     expect(themeFor(undefined).id).toBe("daylight");
-    expect(THEME_ATTRIBUTE_VALUES.dark).toBe("midnight");
+    expect(THEME_ATTRIBUTE_VALUES.dark).toBe("obsidian");
+    expect(THEME_ATTRIBUTE_VALUES.midnight).toBe("obsidian");
     expect(THEME_ATTRIBUTE_VALUES.sage).toBe("sage");
     expect(THEME_ATTRIBUTE_VALUES.system).toBeUndefined();
   });
@@ -45,15 +47,16 @@ describe("theme registry", () => {
   it("has no System option: a missing or stored system resolves once from the device", () => {
     expect(THEME_IDS).not.toContain("system");
     expect(resolveStoredTheme("system", false)).toBe("daylight");
-    expect(resolveStoredTheme("system", true)).toBe("midnight");
-    expect(resolveStoredTheme(null, true)).toBe("midnight");
+    expect(resolveStoredTheme("system", true)).toBe("obsidian");
+    expect(resolveStoredTheme(null, true)).toBe("obsidian");
     expect(resolveStoredTheme(undefined, false)).toBe("daylight");
-    expect(resolveStoredTheme("nonsense", true)).toBe("midnight");
+    expect(resolveStoredTheme("nonsense", true)).toBe("obsidian");
     // An explicit choice (or a legacy name) wins over the device.
     expect(resolveStoredTheme("sage", true)).toBe("sage");
-    expect(resolveStoredTheme("midnight", false)).toBe("midnight");
+    expect(resolveStoredTheme("obsidian", false)).toBe("obsidian");
+    expect(resolveStoredTheme("midnight", false)).toBe("obsidian");
     expect(resolveStoredTheme("light", true)).toBe("daylight");
-    expect(resolveStoredTheme("dark", false)).toBe("midnight");
+    expect(resolveStoredTheme("dark", false)).toBe("obsidian");
   });
 
   it("theme-init.js migrates the same way before paint", () => {
@@ -79,24 +82,27 @@ describe("theme registry", () => {
       new Function("window", "document", init)(window, document);
       return { stored: store.get("theme"), attr: attrs["data-theme"], dark: classes.has("dark") };
     };
-    expect(run("system", true)).toEqual({ stored: "midnight", attr: "midnight", dark: true });
+    expect(run("system", true)).toEqual({ stored: "obsidian", attr: "obsidian", dark: true });
     expect(run(null, false)).toEqual({ stored: "daylight", attr: "daylight", dark: false });
-    expect(run("dark", false)).toEqual({ stored: "midnight", attr: "midnight", dark: true });
+    expect(run("dark", false)).toEqual({ stored: "obsidian", attr: "obsidian", dark: true });
+    expect(run("midnight", false)).toEqual({ stored: "obsidian", attr: "obsidian", dark: true });
     expect(run("citrus", true)).toEqual({ stored: "citrus", attr: "citrus", dark: false });
     for (const id of THEME_IDS) expect(run(id, false).stored).toBe(id);
   });
 
   it("gives every theme a logo and an orb", () => {
     // Each theme draws the mAgenticX cubes in its own colours.
+    // Obsidian keeps the artwork of Midnight, the theme it replaced.
+    const art = (id: string) => (id === "obsidian" ? "midnight" : id);
     for (const theme of THEMES) {
-      expect(logoFor(theme.id)).toBe(`/brand/logos/magenticx/${theme.id}-mark.webp`);
+      expect(logoFor(theme.id)).toBe(`/brand/logos/magenticx/${art(theme.id)}-mark.webp`);
     }
-    expect(logoFor("dark")).toBe(logoFor("midnight"));
+    expect(logoFor("dark")).toBe(logoFor("obsidian"));
     expect(DEFAULT_LOGOS.dark).toBe("/brand/logos/magenticx/midnight-mark.webp");
     expect(orbFor("daylight")).toBe("/brand/logos/fluid-orb/daylight-mark.webp");
     expect(orbFor("dark")).toBe("/brand/logos/fluid-orb/midnight-mark.webp");
     for (const theme of THEMES) {
-      expect(orbFor(theme.id)).toBe(`/brand/logos/fluid-orb/${theme.id}-mark.webp`);
+      expect(orbFor(theme.id)).toBe(`/brand/logos/fluid-orb/${art(theme.id)}-mark.webp`);
       expect(() => readFileSync(path.join(UI, "public", orbFor(theme.id)))).not.toThrow();
     }
   });
@@ -105,7 +111,7 @@ describe("theme registry", () => {
     // The glass reads on light and dark alike, so `on` never swaps a theme's own logo.
     expect(brandLogoFor("mark", "sage")).toBe(logoFor("sage"));
     expect(brandLogoFor("mark", "daylight", "dark")).toBe(logoFor("daylight"));
-    expect(brandLogoFor("full", "midnight", "light")).toBe(logoFor("midnight"));
+    expect(brandLogoFor("full", "obsidian", "light")).toBe(logoFor("obsidian"));
     // The sidebar's logo and the slot's mark are the same artwork.
     for (const theme of THEMES) expect(brandLogoFor("mark", theme.id)).toBe(logoFor(theme.id));
     // Every path it names — the themes' own and the fallbacks — ships in public/.
@@ -120,10 +126,11 @@ describe("theme registry", () => {
 
   it("splits every theme's logo into the layers the animated logo moves, shipped in public/", () => {
     expect(BRAND_LOGO_LAYERS).toEqual(["base", "cube1", "cube2", "cube3"]);
-    expect(brandLogoLayersFor("dark")).toEqual(brandLogoLayersFor("midnight"));
+    expect(brandLogoLayersFor("dark")).toEqual(brandLogoLayersFor("obsidian"));
     for (const theme of THEMES) {
       const layers = brandLogoLayersFor(theme.id)!;
-      expect(layers).toEqual(BRAND_LOGO_LAYERS.map((part) => `/brand/logos/magenticx/layers/${theme.id}-${part}.webp`));
+      const art = theme.id === "obsidian" ? "midnight" : theme.id;
+      expect(layers).toEqual(BRAND_LOGO_LAYERS.map((part) => `/brand/logos/magenticx/layers/${art}-${part}.webp`));
       for (const file of layers) expect(() => readFileSync(path.join(UI, "public", file))).not.toThrow();
     }
   });
@@ -133,7 +140,7 @@ describe("theme registry", () => {
     expect(markFor("dark")).toBe("/brand/logos/soft-node/midnight-mark.webp");
     expect(markFor("nope")).toBe("/brand/logos/soft-node/daylight-mark.webp");
     for (const theme of THEMES) {
-      expect(theme.mark).toBe(`/brand/logos/soft-node/${theme.id}-mark.webp`);
+      expect(theme.mark).toBe(`/brand/logos/soft-node/${theme.id === "obsidian" ? "midnight" : theme.id}-mark.webp`);
       expect(() => readFileSync(path.join(UI, "public", theme.mark!))).not.toThrow();
     }
   });
@@ -143,13 +150,13 @@ describe("theme registry", () => {
     const dark = THEMES.filter((t) => t.mode === "dark").map((t) => `"${t.id}"`);
     expect(init).toContain(`DARK_THEMES = [${dark.join(", ")}]`);
     expect(init).toContain(`THEMES = [${THEME_IDS.map((id) => `"${id}"`).join(", ")}]`);
-    expect(init).toContain('ALIASES = { light: "daylight", dark: "midnight" }');
+    expect(init).toContain('ALIASES = { light: "daylight", dark: "obsidian", midnight: "obsidian" }');
   });
 });
 
 describe("theme stylesheets", () => {
   const light = tokensIn(read("src/styles/theme/light.css"));
-  const midnight = tokensIn(read("src/styles/theme/midnight.css"));
+  const obsidian = tokensIn(read("src/styles/theme/obsidian.css"));
   const roles = ["--theme-primary", "--theme-primary-fg", "--theme-glow", "--theme-gradient", "--tint", "--tint-line"];
   const orbGlow = ["--orb-glow-1", "--orb-glow-2", "--orb-glow-3"];
 
@@ -168,14 +175,14 @@ describe("theme stylesheets", () => {
     }
   });
 
-  it("Midnight defines every token the light themes share", () => {
+  it("Obsidian defines every token the light themes share", () => {
     const inherited = new Set(["--radius", "--transition-smooth", "--transition-slow"]);
     for (const token of light) {
       if (inherited.has(token)) continue;
-      expect(midnight, token).toContain(token);
+      expect(obsidian, token).toContain(token);
     }
     for (const token of [...roles.slice(0, 4), ...orbGlow, "--subagent-active", "--subagent-active-glow"]) {
-      expect(midnight, token).toContain(token);
+      expect(obsidian, token).toContain(token);
     }
   });
 });

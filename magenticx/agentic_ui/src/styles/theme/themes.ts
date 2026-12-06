@@ -9,7 +9,7 @@
  * adding a theme.
  *
  * There is no "System" theme: a first visit (or a "system" stored before it was
- * removed) gets Daylight or Midnight from the device's preference at that
+ * removed) gets Daylight or Obsidian from the device's preference at that
  * moment, stored as an explicit choice.
  */
 export type ThemeMode = "light" | "dark";
@@ -95,11 +95,12 @@ export const THEMES: readonly ThemeDefinition[] = [
     mark: "/brand/logos/soft-node/daylight-mark.webp",
   },
   {
-    id: "midnight",
-    label: "Midnight",
-    description: "Sophisticated. Secure. Powerful.",
+    id: "obsidian",
+    label: "Obsidian",
+    description: "Calm. Focused. Precise.",
     mode: "dark",
-    preview: { background: "#081028", surface: "#111a36", accent: "#a576fa" },
+    preview: { background: "#0a0a0a", surface: "#161616", accent: "#a576fa" },
+    // Midnight's artwork, unchanged: Obsidian replaced Midnight's navy, not its orb, logo or mark.
     orb: "/brand/logos/fluid-orb/midnight-mark.webp",
     logo: "/brand/logos/magenticx/midnight-mark.webp",
     mark: "/brand/logos/soft-node/midnight-mark.webp",
@@ -147,18 +148,20 @@ export const THEMES: readonly ThemeDefinition[] = [
 ];
 
 export const DEFAULT_LIGHT_THEME = "daylight";
-export const DEFAULT_DARK_THEME = "midnight";
+export const DEFAULT_DARK_THEME = "obsidian";
 
 export const THEME_IDS: string[] = THEMES.map((theme) => theme.id);
 
 /**
- * Names stored before the palette themes existed, with the theme each one
- * means. `public/theme-init.js` rewrites a stored legacy name once; this map
+ * Names stored before the palette themes existed (and Midnight, which
+ * Obsidian replaced), with the theme each one means. `public/theme-init.js` rewrites a stored legacy name once; this map
  * covers the rest.
  */
 export const LEGACY_THEME_ALIASES: Record<string, string> = {
   light: DEFAULT_LIGHT_THEME,
   dark: DEFAULT_DARK_THEME,
+  // Obsidian replaced Midnight as the dark theme.
+  midnight: DEFAULT_DARK_THEME,
 };
 
 /**
@@ -196,8 +199,10 @@ export const BRAND_LOGO_LAYERS = ["base", "cube1", "cube2", "cube3"] as const;
  */
 export function brandLogoLayersFor(name: string | undefined | null): string[] | null {
   const theme = themeFor(name);
-  if (!theme.logo?.startsWith("/brand/logos/magenticx/")) return null;
-  return BRAND_LOGO_LAYERS.map((part) => `/brand/logos/magenticx/layers/${theme.id}-${part}.webp`);
+  // The layers are named after the logo's artwork (Obsidian draws Midnight's).
+  const artwork = /^\/brand\/logos\/magenticx\/([a-z]+)-mark\.webp$/.exec(theme.logo ?? "")?.[1];
+  if (!artwork) return null;
+  return BRAND_LOGO_LAYERS.map((part) => `/brand/logos/magenticx/layers/${artwork}-${part}.webp`);
 }
 
 /**
@@ -227,8 +232,8 @@ export function markFor(name: string | undefined | null): string {
 
 /**
  * The theme to store for what localStorage holds. A theme id stays; a legacy
- * "light" / "dark" becomes Daylight / Midnight; nothing stored, "system" (the
- * removed System option) or an unknown name becomes Daylight or Midnight from
+ * "light" / "dark" becomes Daylight / Obsidian (so does "midnight"); nothing stored, "system" (the
+ * removed System option) or an unknown name becomes Daylight or Obsidian from
  * the device's preference now. `public/theme-init.js` does the same before the
  * first paint; keep the two in step.
  */

@@ -3,7 +3,7 @@
  *
  * The modal card is a fixed neutral near-black (premium-modal-shell.tsx), but
  * its menus portal to <body> and would take the app theme's dark palette —
- * navy on Midnight — so they looked like a different surface. This scope
+ * near-black on Obsidian — so they looked like a different surface. This scope
  * gives them the card's neutral greys instead. Only colour tokens change; the
  * card itself is untouched. Applied with PREMIUM_MENU_CLASS.
  */

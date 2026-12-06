@@ -606,8 +606,8 @@ follow, each with its numbers in a comment where it applies:
 
 **Overlays.** Dialogs, sheets and modal cards dim the page with a plain scrim,
 `bg-scrim` (`SCRIM` / `DARK_SCRIM` in `shared/lib/motion/panels.ts`; tokens
-`--scrim` / `--scrim-alpha` in `styles/theme/light.css` and `midnight.css`:
-the ink at 45% on the light themes, near-black navy at 72% on Midnight and in
+`--scrim` / `--scrim-alpha` in `styles/theme/light.css` and `obsidian.css`:
+the ink at 45% on the light themes, near-black at 72% on Obsidian and in
 `.dark` scopes). Never `backdrop-blur` behind a panel: it re-filters the whole
 page on each frame of the open and close. The scrim fades in 200 ms and out in
 130 ms (`PANEL_TIMING.backdrop`); the card keeps its own transform-and-opacity
