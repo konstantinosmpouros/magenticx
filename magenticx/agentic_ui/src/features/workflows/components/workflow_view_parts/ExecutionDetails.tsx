@@ -218,7 +218,7 @@ export function ExecutionDetails({
                 className={cn(
                   "relative inline-flex min-h-[2.5rem] flex-shrink-0 items-center gap-1.5 whitespace-nowrap px-2.5 text-[13px] font-medium transition-colors duration-200",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/60",
-                  active ? "text-foreground" : "text-muted-foreground supports-[hover:hover]:hover:text-foreground",
+                  active ? "text-foreground" : "text-muted-foreground [@media(hover:hover)]:hover:text-foreground",
                 )}
               >
                 {entry.label}

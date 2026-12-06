@@ -50,7 +50,7 @@ export function Segmented<T extends string>({
               size === "sm" ? "px-2 py-1 text-xs" : "px-2.5 py-1.5 text-[13px]",
               active
                 ? "text-foreground"
-                : "text-muted-foreground supports-[hover:hover]:hover:text-foreground",
+                : "text-muted-foreground [@media(hover:hover)]:hover:text-foreground",
             )}
           >
             {active ? (

@@ -83,7 +83,7 @@ export function ExecutionTimeline({
           <button
             type="button"
             onClick={onFollow}
-            className="inline-flex min-h-[2rem] items-center gap-1 rounded-full px-2.5 text-xs font-medium text-primary transition-colors focus-ring supports-[hover:hover]:hover:bg-primary/10"
+            className="inline-flex min-h-[2rem] items-center gap-1 rounded-full px-2.5 text-xs font-medium text-primary transition-colors focus-ring [@media(hover:hover)]:hover:bg-primary/10"
           >
             <ArrowDownToLine className="h-3.5 w-3.5" aria-hidden />
             Follow live
@@ -137,7 +137,7 @@ export function ExecutionTimeline({
                   "focus-ring",
                   selected
                     ? "bg-primary/[0.07] shadow-[inset_0_0_0_1px_hsl(var(--primary)/0.16)]"
-                    : "supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))]",
+                    : "[@media(hover:hover)]:hover:bg-[hsl(var(--hover-surface))]",
                 )}
               >
                 {/* Lanes: a line per level down to this row's own, its dot on the last. */}

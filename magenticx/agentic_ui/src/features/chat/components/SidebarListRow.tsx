@@ -41,7 +41,7 @@ export const SidebarListRow = React.forwardRef<
       // Overflow stays visible so the highlight's ring is not clipped; titles
       // sit above it (z-[1]).
       className={cn(
-        "group/row relative !h-auto min-h-[2rem] items-center !overflow-visible rounded-xl bg-transparent px-2.5 py-1 text-left text-muted-foreground shadow-none transition-colors duration-150 supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))] supports-[hover:hover]:hover:text-foreground active:bg-[hsl(var(--hover-surface-strong))] focus-visible:bg-[hsl(var(--hover-surface))] focus-visible:text-foreground focus-visible:ring-2 data-[active=true]:font-medium data-[active=true]:text-foreground",
+        "group/row relative !h-auto min-h-[2rem] items-center !overflow-visible rounded-xl bg-transparent px-2.5 py-1 text-left text-muted-foreground shadow-none transition-colors duration-150 [@media(hover:hover)]:hover:bg-[hsl(var(--hover-surface))] [@media(hover:hover)]:hover:text-foreground active:bg-[hsl(var(--hover-surface-strong))] focus-visible:bg-[hsl(var(--hover-surface))] focus-visible:text-foreground focus-visible:ring-2 data-[active=true]:font-medium data-[active=true]:text-foreground",
         reserveActionSpace && "pr-8",
         className,
       )}
@@ -66,7 +66,7 @@ SidebarListRow.displayName = "SidebarListRow";
 /** A list row's title: truncated, above the highlight, nudged right on hover. */
 export function SidebarListRowTitle({ children }: { children: React.ReactNode }) {
   return (
-    <span className="relative z-[1] truncate text-[13px] transition-transform duration-200 ease-out motion-safe:supports-[hover:hover]:group-hover/row:translate-x-[3px]">
+    <span className="relative z-[1] truncate text-[13px] transition-transform duration-200 ease-out motion-safe:[@media(hover:hover)]:group-hover/row:translate-x-[3px]">
       {children}
     </span>
   );

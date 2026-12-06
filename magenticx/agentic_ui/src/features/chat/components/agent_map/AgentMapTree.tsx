@@ -283,7 +283,7 @@ export function AgentMapTree({
                     onFocusChange(id);
                     onToggle(id);
                   }}
-                  className="agent-map-row group/answer flex h-11 cursor-pointer items-center gap-2.5 rounded-xl px-2 transition-colors supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))]"
+                  className="agent-map-row group/answer flex h-11 cursor-pointer items-center gap-2.5 rounded-xl px-2 transition-colors [@media(hover:hover)]:hover:bg-[hsl(var(--hover-surface))]"
                 >
                   <ChevronRight
                     aria-hidden

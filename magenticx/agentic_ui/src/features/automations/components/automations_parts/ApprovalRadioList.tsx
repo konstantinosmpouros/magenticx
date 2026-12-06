@@ -46,8 +46,8 @@ export function ApprovalRadioList({
               selected
                 ? "border-primary/60"
                 : invalid
-                  ? "border-destructive/60 supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))]"
-                  : "border-border supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))]",
+                  ? "border-destructive/60 [@media(hover:hover)]:hover:bg-[hsl(var(--hover-surface))]"
+                  : "border-border [@media(hover:hover)]:hover:bg-[hsl(var(--hover-surface))]",
             )}
           >
             {selected ? <SelectedIndicator className="absolute inset-0 rounded-xl bg-primary/[0.06]" /> : null}

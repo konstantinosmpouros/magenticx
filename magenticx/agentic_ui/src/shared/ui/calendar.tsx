@@ -23,7 +23,7 @@ const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:rin
 
 const NAV_BUTTON = cn(
   buttonVariants({ variant: "ghost" }),
-  "size-[--cell-size] select-none rounded-xl p-0 text-picker-muted focus-visible:ring-picker-ring/60 focus-visible:ring-offset-0 supports-[hover:hover]:hover:bg-picker-hover supports-[hover:hover]:hover:text-picker-foreground aria-disabled:pointer-events-none aria-disabled:opacity-35",
+  "size-[--cell-size] select-none rounded-xl p-0 text-picker-muted focus-visible:ring-picker-ring/60 focus-visible:ring-offset-0 [@media(hover:hover)]:hover:bg-picker-hover [@media(hover:hover)]:hover:text-picker-foreground aria-disabled:pointer-events-none aria-disabled:opacity-35",
 );
 
 function Calendar({
@@ -121,10 +121,10 @@ function CalendarDayButton({ className, day: _day, modifiers, ...props }: React.
       className={cn(
         "flex size-[--cell-size] items-center justify-center rounded-xl border border-transparent text-sm tabular-nums text-picker-foreground transition-colors duration-150",
         FOCUS,
-        "supports-[hover:hover]:hover:bg-picker-hover",
+        "[@media(hover:hover)]:hover:bg-picker-hover",
         "data-[outside]:text-picker-muted/80",
         "data-[today]:border-picker-accent/60 data-[today]:font-semibold",
-        "data-[selected]:border-picker-accent data-[selected]:bg-picker-accent data-[selected]:font-semibold data-[selected]:text-picker-accent-foreground supports-[hover:hover]:data-[selected]:hover:bg-picker-accent/90",
+        "data-[selected]:border-picker-accent data-[selected]:bg-picker-accent data-[selected]:font-semibold data-[selected]:text-picker-accent-foreground [@media(hover:hover)]:data-[selected]:hover:bg-picker-accent/90",
         "disabled:pointer-events-none disabled:opacity-35",
         className,
       )}

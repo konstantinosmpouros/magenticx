@@ -55,7 +55,7 @@ export function AgentMapButton({ map, agentName, visible }: AgentMapButtonProps)
                   onClick={() => setOpen(true)}
                   className="group/map relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full transition-[background-color,transform] duration-150 hover:bg-[hsl(var(--hover-surface))] active:scale-[0.94] focus-visible:bg-[hsl(var(--hover-surface-strong))] focus-ring motion-reduce:active:scale-100"
                 >
-                  <AgentMapIcon className="text-muted-foreground transition-[color,transform] duration-300 ease-out group-hover/map:text-foreground motion-safe:supports-[hover:hover]:group-hover/map:scale-110" />
+                  <AgentMapIcon className="text-muted-foreground transition-[color,transform] duration-300 ease-out group-hover/map:text-foreground motion-safe:[@media(hover:hover)]:group-hover/map:scale-110" />
                   <AnimatePresence initial={false}>
                     {count ? (
                       <motion.span

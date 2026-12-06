@@ -175,7 +175,7 @@ function ShareConversationCard({
                 disabled={creating}
                 onChange={(value) => onExpiresAtChange(new Date(`${value}T23:59:59`))}
                 aria-label="Share expiration date"
-                className="h-11 border-white/[0.13] bg-black/25 font-medium text-white ring-offset-0 focus-visible:ring-white/35 focus-visible:ring-offset-0 supports-[hover:hover]:hover:border-white/25 data-[state=open]:border-white/40"
+                className="h-11 border-white/[0.13] bg-black/25 font-medium text-white ring-offset-0 focus-visible:ring-white/35 focus-visible:ring-offset-0 [@media(hover:hover)]:hover:border-white/25 data-[state=open]:border-white/40"
                 surface={SHARE_PICKER_SURFACE}
               />
             </div>

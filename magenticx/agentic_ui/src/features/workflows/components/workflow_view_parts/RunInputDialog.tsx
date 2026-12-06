@@ -217,7 +217,7 @@ export function RunInputDialog({
             <DialogPrimitive.Close
               aria-label="Close"
               disabled={submitting}
-              className="relative grid h-10 w-10 flex-shrink-0 place-items-center rounded-full text-muted-foreground transition-[background-color,color] focus-ring supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))] supports-[hover:hover]:hover:text-foreground"
+              className="relative grid h-10 w-10 flex-shrink-0 place-items-center rounded-full text-muted-foreground transition-[background-color,color] focus-ring [@media(hover:hover)]:hover:bg-[hsl(var(--hover-surface))] [@media(hover:hover)]:hover:text-foreground"
             >
               <X className="h-4 w-4" aria-hidden />
             </DialogPrimitive.Close>

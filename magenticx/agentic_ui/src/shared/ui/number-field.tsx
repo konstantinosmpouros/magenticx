@@ -70,7 +70,7 @@ export function NumberField({
 
   const stepper = cn(
     "flex shrink-0 items-center justify-center text-muted-foreground transition-colors duration-150",
-    "supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))] supports-[hover:hover]:hover:text-foreground",
+    "[@media(hover:hover)]:hover:bg-[hsl(var(--hover-surface))] [@media(hover:hover)]:hover:text-foreground",
     "disabled:pointer-events-none disabled:opacity-35 [@media(pointer:coarse)]:w-11",
     size === "md" ? "w-8" : "w-7",
   );
@@ -79,7 +79,7 @@ export function NumberField({
     <div
       className={cn(
         "flex w-full min-w-0 items-stretch overflow-hidden border border-input bg-background text-foreground ring-offset-background transition-[border-color,box-shadow] duration-150",
-        "focus-within:ring-2 focus-within:ring-primary/60 supports-[hover:hover]:hover:border-foreground/25",
+        "focus-within:ring-2 focus-within:ring-primary/60 [@media(hover:hover)]:hover:border-foreground/25",
         "has-[input[aria-invalid=true]]:border-destructive [@media(pointer:coarse)]:min-h-11",
         size === "md" ? "h-10 rounded-xl text-sm" : "h-8 rounded-lg text-[13px]",
         disabled && "opacity-50",

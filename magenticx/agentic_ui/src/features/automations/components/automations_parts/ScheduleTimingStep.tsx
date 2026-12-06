@@ -34,7 +34,7 @@ const FIELD =
   "w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground outline-none transition-[border-color,box-shadow] placeholder:text-muted-foreground/80 focus-visible:border-primary/60 focus-visible:ring-4 focus-visible:ring-primary/15 aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:ring-destructive/15 [@media(pointer:coarse)]:min-h-11";
 
 const LINK =
-  "rounded-md px-1 text-xs font-medium text-primary transition-colors focus-ring supports-[hover:hover]:hover:underline [@media(pointer:coarse)]:min-h-11";
+  "rounded-md px-1 text-xs font-medium text-primary transition-colors focus-ring [@media(hover:hover)]:hover:underline [@media(pointer:coarse)]:min-h-11";
 
 /** A labelled control with its error under it. */
 function Labelled({
@@ -122,7 +122,7 @@ export function ScheduleTimingStep({
                     "relative rounded-full border px-3 py-1.5 text-[13px] font-medium transition-colors duration-150 focus-ring [@media(pointer:coarse)]:min-h-11",
                     on
                       ? "border-primary/50 text-foreground"
-                      : "border-border text-muted-foreground supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))] supports-[hover:hover]:hover:text-foreground",
+                      : "border-border text-muted-foreground [@media(hover:hover)]:hover:bg-[hsl(var(--hover-surface))] [@media(hover:hover)]:hover:text-foreground",
                   )}
                 >
                   {on ? <SelectedIndicator className="absolute inset-0 rounded-full bg-primary/10" /> : null}
@@ -200,7 +200,7 @@ export function ScheduleTimingStep({
                             "relative h-9 min-w-[2.75rem] rounded-full px-2.5 text-xs font-semibold transition-colors duration-150 focus-ring [@media(pointer:coarse)]:min-h-11",
                             on
                               ? "text-primary-foreground"
-                              : "bg-muted text-muted-foreground supports-[hover:hover]:hover:text-foreground",
+                              : "bg-muted text-muted-foreground [@media(hover:hover)]:hover:text-foreground",
                           )}
                         >
                           {on ? <SelectedIndicator className="absolute inset-0 rounded-full bg-primary" /> : null}
@@ -260,7 +260,7 @@ export function ScheduleTimingStep({
         <button
           type="button"
           onClick={cronMode ? timing.showSimple : timing.showCron}
-          className={cn(LINK, "text-muted-foreground supports-[hover:hover]:hover:text-foreground")}
+          className={cn(LINK, "text-muted-foreground [@media(hover:hover)]:hover:text-foreground")}
         >
           {cronMode ? "Back to simple" : "Use a cron expression"}
         </button>

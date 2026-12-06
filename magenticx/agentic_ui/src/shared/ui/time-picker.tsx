@@ -304,10 +304,10 @@ const TimeColumn = React.forwardRef<HTMLDivElement, TimeColumnProps>(function Ti
                 }}
                 className={cn(
                   "flex h-9 cursor-pointer select-none items-center justify-center rounded-lg text-sm tabular-nums text-picker-foreground transition-colors duration-150 [@media(pointer:coarse)]:min-h-11",
-                  "supports-[hover:hover]:hover:bg-picker-hover",
+                  "[@media(hover:hover)]:hover:bg-picker-hover",
                   "data-[active]:bg-picker-hover-strong",
                   isSelected &&
-                    "bg-picker-accent/10 font-semibold text-picker-accent supports-[hover:hover]:hover:bg-picker-accent/15 data-[active]:bg-picker-accent/15 data-[active]:ring-1 data-[active]:ring-inset data-[active]:ring-picker-accent/50",
+                    "bg-picker-accent/10 font-semibold text-picker-accent [@media(hover:hover)]:hover:bg-picker-accent/15 data-[active]:bg-picker-accent/15 data-[active]:ring-1 data-[active]:ring-inset data-[active]:ring-picker-accent/50",
                 )}
               >
                 {twoDigits(option)}

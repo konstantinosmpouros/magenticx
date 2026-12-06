@@ -121,7 +121,7 @@ export const AutomationRowFrame = React.forwardRef<HTMLLIElement, AutomationRowF
       >
         <div
           ref={innerRef}
-          className="group/row relative flex items-center gap-3 px-3.5 py-3 transition-colors duration-150 supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))] sm:gap-3.5 sm:px-5"
+          className="group/row relative flex items-center gap-3 px-3.5 py-3 transition-colors duration-150 [@media(hover:hover)]:hover:bg-[hsl(var(--hover-surface))] sm:gap-3.5 sm:px-5"
         >
           {highlighted ? (
             // The "just created" pulse: one ring that fades in and out (opacity

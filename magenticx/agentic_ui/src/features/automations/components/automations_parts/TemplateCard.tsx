@@ -33,7 +33,7 @@ export function TemplateCard({
           : { duration: 0.3, ease: EASE_ENTER, delay: Math.min(0.12 + index * 0.04, 0.36) }
       }
       whileTap={reduceMotion ? undefined : { scale: 0.98 }}
-      className="flex h-full min-w-0 flex-col rounded-2xl border border-border bg-card px-3.5 py-3 text-left transition-colors duration-150 focus-ring supports-[hover:hover]:hover:border-primary/35 supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))] [@media(pointer:coarse)]:min-h-11"
+      className="flex h-full min-w-0 flex-col rounded-2xl border border-border bg-card px-3.5 py-3 text-left transition-colors duration-150 focus-ring [@media(hover:hover)]:hover:border-primary/35 [@media(hover:hover)]:hover:bg-[hsl(var(--hover-surface))] [@media(pointer:coarse)]:min-h-11"
     >
       <span className="truncate text-[13.5px] font-semibold text-foreground">{template.label}</span>
       <span className="mt-0.5 truncate text-xs text-muted-foreground">{template.scheduleLabel}</span>
