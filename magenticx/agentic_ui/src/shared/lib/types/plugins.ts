@@ -81,6 +81,8 @@ export type McpServer = {
   key: McpKeyInfo | null;
   /** The site whose icon is the server's logo, or null (its initial stands in). */
   logoHost: string | null;
+  /** Only on the answer to a replace: what happened to the server added by URL. */
+  replaced?: McpReplaced | null;
 };
 
 /** The catalogue filter's kinds: web search, code and docs, work apps. */
@@ -104,8 +106,34 @@ export type McpCatalogueEntry = {
   /** The vendor's site, whose icon is the logo; null when none is named. */
   logoHost: string | null;
   category: McpCatalogueCategory;
-  /** The user already has it. */
+  /** The user already has it (from the catalogue, or a server of theirs at its URL). */
   added: boolean;
+  /** The user's server at the entry's address, when added. */
+  addedServerId: string | null;
+  /** Added because a server the user added by URL lives at its address ("Added by URL"). */
+  addedByUrl: boolean;
+};
+
+/**
+ * The bridge's `409 mcp_server_duplicate`: the user already has this server
+ * (same scheme, host and path). `catalogueId` names the catalogue entry at
+ * that address, so a server added by URL can be replaced with it.
+ */
+export type McpDuplicate = {
+  message: string;
+  existingServerId: string;
+  existingKind: "catalogue" | "remote";
+  name: string;
+  catalogueId: string | null;
+};
+
+/** What a replace did with the server added by URL it removed. */
+export type McpReplaced = {
+  serverId: string;
+  /** Its key now belongs to the catalogue server. */
+  keyCarried: boolean;
+  /** Its key could not be moved: the user enters it again. */
+  keyRequired: boolean;
 };
 
 export type McpServersResponse = {
@@ -123,7 +151,11 @@ export type McpCustomHeader = { name: string; value: string };
  * with an update), or a custom server with the Claude API's fields.
  */
 export type McpAddServerBody =
-  | { catalogueId: string }
+  | {
+      catalogueId: string;
+      /** A server added by URL at the entry's address, replaced by it (key, trust and tool choices move). */
+      replaceServerId?: string;
+    }
   | {
       name: string;
       url: string;

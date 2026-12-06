@@ -78,6 +78,7 @@ export default function PluginsPage({
             <motion.div key="mcp-actions" {...actionsMotion} className="flex flex-shrink-0 items-center gap-2">
               <Button
                 type="button"
+                data-tour="plugins-mcp-add"
                 onClick={() => setMcpAddOpen(true)}
                 className="hidden h-9 gap-1.5 rounded-full px-4 text-[13.5px] font-semibold transition-[background-color,transform] active:scale-[0.97] sm:inline-flex"
               >
@@ -88,6 +89,7 @@ export default function PluginsPage({
                 type="button"
                 size="icon"
                 aria-label="New MCP server"
+                data-tour="plugins-mcp-add"
                 onClick={() => setMcpAddOpen(true)}
                 className="h-11 w-11 rounded-xl transition-[background-color,transform] active:scale-[0.94] sm:hidden"
               >
@@ -107,6 +109,7 @@ export default function PluginsPage({
               </Button>
               <Button
                 type="button"
+                data-tour="plugins-skills-add"
                 onClick={() => skills.onOpenView("create")}
                 className="hidden h-9 gap-1.5 rounded-full px-4 text-[13.5px] font-semibold transition-[background-color,transform] active:scale-[0.97] sm:inline-flex"
               >
@@ -117,6 +120,7 @@ export default function PluginsPage({
                 type="button"
                 size="icon"
                 aria-label="New skill"
+                data-tour="plugins-skills-add"
                 onClick={() => skills.onOpenView("create")}
                 className="h-11 w-11 rounded-xl transition-[background-color,transform] active:scale-[0.94] sm:hidden"
               >

@@ -98,7 +98,10 @@ _DEV_ENVS = frozenset({"development", "test"})
 #: Why a value is opened — every open names one, and it is audited.
 #: ``model_call`` (plan 47) is a provider key opened for one model call — a run
 #: leg, a compaction, a title, dictation …; the run id travels with it.
-REASONS = frozenset({"mcp_session", "side_call", "validate", "oauth_refresh", "revoke", "test", "model_call"})
+REASONS = frozenset({
+    "mcp_session", "side_call", "validate", "oauth_refresh", "revoke", "test", "model_call",
+    "move",   # an MCP key carried to the catalogue server that replaces its custom server
+})
 #: A secret's ``last_used_at`` moves at most this often.
 _LAST_USED_GRANULARITY = timedelta(minutes=1)
 #: Bounds on what ``list_meta`` returns for one user (20 MCP servers × a few

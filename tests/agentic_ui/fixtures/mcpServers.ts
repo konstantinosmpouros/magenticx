@@ -97,6 +97,8 @@ export const catalogueEntry = (over: Partial<McpCatalogueEntry> & { id: string }
   logoHost: null,
   category: "dev",
   added: false,
+  addedServerId: null,
+  addedByUrl: false,
   ...over,
 });
 

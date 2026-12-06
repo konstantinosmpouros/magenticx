@@ -83,7 +83,8 @@ Every 0062 entry was checked with the connection test through the egress proxy b
 | Secrets | In `user_secrets`, purpose `mcp_server:<server_id>:<name>`: `var:<VARIABLE>` (the token or header value, named by its `${VARIABLE}`), `oauth_access_token`, `oauth_refresh_token`, `oauth_client_id`, `oauth_client_secret` (DCR) |
 | Variables | `<SLUG>_TOKEN` for the authorization token, `<SLUG>_<HEADER>` for a custom header, upper snake case (`MY_TOOLS_TOKEN`, `MY_TOOLS_X_API_KEY`). One bearer token and at most one custom header per server |
 | Caps | 20 servers per user (`MCP_MAX_SERVERS_PER_USER`, 422 `too_many_servers`); names unique per user (409 `name_taken`) |
-| The list | `GET …/mcp-servers` → `{servers, catalogue (each with added), secrets_window}`. Every server's tools come from its stored snapshot; the agents service is not asked |
+| One server, one row | A server whose **address** is already one of the user's is refused (409 `mcp_server_duplicate`, [below](#one-server-one-row--duplicates-and-replace)) |
+| The list | `GET …/mcp-servers` → `{servers, catalogue (each with added), secrets_window}`. An entry is also `added` when a custom server lives at its URL: then `added_by_url: true` and `added_server_id` names that `r-…` server ("Added by URL" on the card). Every server's tools come from its stored snapshot; the agents service is not asked |
 
 ---
 
@@ -138,6 +139,28 @@ flowchart TD
 **The snapshot** (`engine/agents/mcp_snapshot.py`): only what passed the hygiene rules is stored and shown — names `^[A-Za-z0-9_-]{1,64}$` (else the tool is dropped), descriptions stripped of control, zero-width and bidi characters and markup and cut to 1,024 characters, input schemas ≤ 32 KB and ≤ 8 deep (else the tool is dropped). Each tool keeps `read_only` / `destructive` from the server's hints (MCP's defaults when absent). `tools_hash` is a SHA-256 over the list **as served** (name, description, inputSchema; order-independent) — the same function, verbatim, as in `agents`.
 
 **Editing** (`PATCH`): name, URL and `web_search` (custom servers only; a catalogue server's `web_search` is a 422 `invalid_request`), token, custom header, `enabled`, `trusted`, `accept_tool_change`. Only a key change needs the fresh sign-in. A new URL or new credentials are tested again server-side (a new URL takes the new list as approved). A URL change on an **OAuth** server revokes its tokens at the provider and forgets them (they are audience-bound to the old URL), so the server needs Connect again.
+
+### One server, one row — duplicates and replace
+
+Before the 2026-12 check a user could add Tavily by its URL (`r-tavily`) and again from the catalogue (`tavily`), and every agent got each Tavily tool twice. Now every add, and a custom server's URL change, compares the server's **address** with the user's other servers (`engine/agents/mcp_duplicates.py`): scheme + lower-case host + path without trailing slashes; query, fragment and port are dropped (`https://MCP.tavily.com/mcp/` = `https://mcp.tavily.com/mcp`; `/mcp` and `/sse` on one host are two servers). A catalogue server's address is its entry's URL. Only the user's own rows are compared. A match is refused before any test, key write or fresh sign-in:
+
+```json
+{"detail": {"code": "mcp_server_duplicate", "message": "You already have Tavily (added by URL): it is the same server.",
+            "existingServerId": "r-tavily", "existingKind": "remote", "name": "Tavily", "catalogueId": "tavily"}}
+```
+
+`catalogueId` is there when the address is a catalogue entry's; the message never echoes a URL. Adding the same catalogue entry twice stays idempotent (the row is returned).
+
+**Replace.** `POST …/mcp-servers {catalogue_id, replace_server_id}` (same CSRF, rate limit and owner checks as the add; `replace_server_id` without `catalogue_id` is a 422) adds the entry in place of the user's custom server at the same address, in one transaction: an `r-…` id that is not the user's is a 404, one at another address (or a catalogue server) a 422 `replace_mismatch`, and the fresh sign-in is needed when the custom server holds a secret.
+
+| Moves to the catalogue server | How |
+| --- | --- |
+| The key | Opened (reason `move`) and **sealed again** under `mcp_server:<catalogue_id>:var:<VAR>` — a value's AAD binds its row id and purpose, so it is never copied. Only when it reaches the server the same way: a Bearer token for an entry that takes `Authorization: Bearer`, or a custom header of the very name the entry wants. An OAuth sign-in or another header is not carried: the answer says `key_required` and the user adds the key again (⋯ → Add key) |
+| Tool list | The approved snapshot, `tools_hash` and health, when the key came along or none is needed: same server, same credentials, so nothing is called |
+| Trusted, on/off | Copied |
+| Per-agent tool choices | `r-x/<tool>` → `<catalogue_id>/<tool>` (same server, same tool names) |
+
+Then the custom server is removed like `DELETE` (its secrets purged, its OAuth tokens revoked). The answer is the new server with `replaced: {server_id, key_carried, key_required, prefs_moved}`. In the UI, a refused add turns the dialog into **Already added** ("You already have Tavily (added by URL)") with **Replace with the catalogue version** when the existing server was added by URL at an entry's address; a catalogue card **Added by URL** has a Replace button that opens the same step. Existing duplicates are not touched: the user removes one or replaces. The mcp.json Apply keeps its own URL matching ([Phase 3](#phase-3--the-mcpjson-view)).
 
 **Removing** (`DELETE`, 204, idempotent): OAuth tokens revoked at the provider (best effort), every `mcp_server:<id>:` secret deleted, the server's `<id>/…` per-agent tool choices deleted, then the row. Needs the fresh sign-in when the server holds a secret.
 
@@ -380,6 +403,7 @@ Async sub-agent tasks (plan 41) and workflow runs (plan 38) outlive the request 
 | Plugins routes | [magenticx/dialogue_bridge/router/agents/mcp_servers.py](../../magenticx/dialogue_bridge/router/agents/mcp_servers.py) | every `/v1/plugins/{user_id}/mcp-servers…` route, its rate limit, `require_secrets_window` on OAuth start |
 | Public OAuth routes | [magenticx/dialogue_bridge/router/agents/mcp_oauth.py](../../magenticx/dialogue_bridge/router/agents/mcp_oauth.py) | `mcp_oauth_callback`, `mcp_oauth_client_metadata` |
 | Registry CRUD, test, list | [magenticx/dialogue_bridge/engine/agents/mcp_servers.py](../../magenticx/dialogue_bridge/engine/agents/mcp_servers.py) | `add_server`, `update_server`, `remove_server`, `delete_server`, `test_new_server`, `test_saved_server`, `list_mcp_servers`, `start_server_oauth`, `filter_tool_config` |
+| Duplicates | [magenticx/dialogue_bridge/engine/agents/mcp_duplicates.py](../../magenticx/dialogue_bridge/engine/agents/mcp_duplicates.py), `_replace_remote` in `mcp_servers.py` | `address_key`, `find_duplicate`, `duplicate_error` |
 | Shared registry ground | [magenticx/dialogue_bridge/engine/agents/mcp_registry.py](../../magenticx/dialogue_bridge/engine/agents/mcp_registry.py) | `remote_server_id`, `token_variable`, `header_variable`, `var_purpose`, `record_probe`, `accept_pending`, `runnable` |
 | URL rules | [magenticx/dialogue_bridge/engine/agents/mcp_url_guard.py](../../magenticx/dialogue_bridge/engine/agents/mcp_url_guard.py) | `check_url_static`, `check_url`, `address_is_public` |
 | Connection test | [magenticx/dialogue_bridge/engine/agents/mcp_probe.py](../../magenticx/dialogue_bridge/engine/agents/mcp_probe.py) | `probe_server`, `ERROR_CODES` |
@@ -403,7 +427,7 @@ Async sub-agent tasks (plan 41) and workflow runs (plan 38) outlive the request 
 | Agents: approvals | [magenticx/agents/harness/tools/approval_policy.py](../../magenticx/agents/harness/tools/approval_policy.py) | `ApprovalPolicy.untrusted`, `untrusted_server` |
 | Agents: egress client | [magenticx/agents/core/security/mcp_egress.py](../../magenticx/agents/core/security/mcp_egress.py) | `mcp_http_client`, `mcp_sync_http_client` (custom model servers too), `check_mcp_url` |
 | Egress proxy | [magenticx/mcp_gateway/Dockerfile](../../magenticx/mcp_gateway/Dockerfile), [smokescreen.yaml](../../magenticx/mcp_gateway/smokescreen.yaml) | pinned commit, deny ranges, timeouts |
-| UI: MCP tab | [magenticx/agentic_ui/src/features/plugins/components/McpServersTab.tsx](../../magenticx/agentic_ui/src/features/plugins/components/McpServersTab.tsx), [mcp_parts/](../../magenticx/agentic_ui/src/features/plugins/components/mcp_parts/) | `AddMcpServerDialog`, `McpServerForm`, `McpTestResult`, `McpSecretField`, `McpHealthChip`, `McpWebSearchChip`, `McpConnectButton`, `McpToolChangeBanner`, `McpServerRow` (the ⋯ menu), `McpJsonView`, `McpJsonEditor`, `McpJsonReview` |
+| UI: MCP tab | [magenticx/agentic_ui/src/features/plugins/components/McpServersTab.tsx](../../magenticx/agentic_ui/src/features/plugins/components/McpServersTab.tsx), [mcp_parts/](../../magenticx/agentic_ui/src/features/plugins/components/mcp_parts/) | `AddMcpServerDialog`, `McpServerForm`, `McpTestResult`, `McpSecretField`, `McpHealthChip`, `McpWebSearchChip`, `McpConnectButton`, `McpDuplicateNotice`, `McpToolChangeBanner`, `McpServerRow` (the ⋯ menu), `McpJsonView`, `McpJsonEditor`, `McpJsonReview` |
 | UI: hooks | [magenticx/agentic_ui/src/features/plugins/hooks/](../../magenticx/agentic_ui/src/features/plugins/hooks/) | `useMcpServers`, `useMcpServerForm`, `useMcpOAuthConnect`, `useMcpConfigJson`, `useMcpCatalogueAdd` |
 | UI: popup end pages | [magenticx/agentic_ui/public/mcp-oauth-done.js](../../magenticx/agentic_ui/public/mcp-oauth-done.js) | `magenticx:mcp-oauth` message, opener + BroadcastChannel |
 | UI: API client | [magenticx/agentic_ui/src/shared/lib/api/plugins.ts](../../magenticx/agentic_ui/src/shared/lib/api/plugins.ts) | the MCP calls, `startMcpOAuth` |

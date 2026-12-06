@@ -3,19 +3,24 @@ import { Loader2 } from "lucide-react";
 
 import { Button } from "@/shared/ui/button";
 import { cn } from "@/shared/lib/utils";
-import type { McpCatalogueEntry, McpConnectRequest, McpServer } from "@/shared/lib/types";
+import type { McpCatalogueEntry, McpConnectRequest, McpDuplicate, McpServer } from "@/shared/lib/types";
 import { useMcpCatalogueAdd } from "@/features/plugins/hooks/useMcpCatalogueAdd";
 import { useMcpServerForm } from "@/features/plugins/hooks/useMcpServerForm";
 import { keyHint } from "@/features/plugins/lib/mcpServers";
 import { PILL_BUTTON, TOUCH_HIT } from "@/features/plugins/lib/styles";
 import { McpCataloguePicker } from "./McpCataloguePicker";
+import { McpDuplicateNotice } from "./McpDuplicateNotice";
 import { McpKeyLink } from "./McpKeyLink";
 import { ResponsiveModal } from "@/shared/ui/responsive-modal";
 import { McpSecretField } from "./McpSecretField";
 import { McpServerForm } from "./McpServerForm";
 import { StepUpNotice } from "@/shared/ui/step-up-notice";
 
-type Step = { kind: "pick" } | { kind: "custom" } | { kind: "key"; entry: McpCatalogueEntry };
+type Step =
+  | { kind: "pick" }
+  | { kind: "custom" }
+  | { kind: "key"; entry: McpCatalogueEntry }
+  | { kind: "duplicate"; duplicate: McpDuplicate };
 
 /**
  * "+ New MCP server" and Edit (plan 46 §4.4.1), replacing the old "Coming
@@ -28,6 +33,11 @@ type Step = { kind: "pick" } | { kind: "custom" } | { kind: "key"; entry: McpCat
  * free limits. Step 2 for a custom server is the Claude
  * API's fields (McpServerForm). Edit opens straight on the form, the server's
  * saved key described, never shown.
+ *
+ * An add refused as a duplicate (the user already has the server, by URL or
+ * from the catalogue) turns into the "already added" step, which can replace
+ * a server added by URL with its catalogue version; a catalogue card "Added
+ * by URL" opens that step directly.
  */
 export function AddMcpServerDialog({
   open,
@@ -64,9 +74,31 @@ export function AddMcpServerDialog({
     onSaved(server);
     close();
   };
-  const catalogueAdd = useMcpCatalogueAdd({ userId, secretsWindow, onAdded: saved });
+  const showDuplicate = (duplicate: McpDuplicate) => setStep({ kind: "duplicate", duplicate });
+  const catalogueAdd = useMcpCatalogueAdd({ userId, secretsWindow, onAdded: saved, onDuplicate: showDuplicate });
+  // The catalogue entry a duplicate can be replaced with: only a server added by URL at an entry's address.
+  const replacement =
+    step.kind === "duplicate" && step.duplicate.existingKind === "remote" && step.duplicate.catalogueId
+      ? (catalogue.find((entry) => entry.id === step.duplicate.catalogueId) ?? null)
+      : null;
+
+  /** A card "Added by URL": the same step the bridge's refusal opens. */
+  const pickAddedByUrl = (entry: McpCatalogueEntry) => {
+    if (!entry.addedServerId) return;
+    showDuplicate({
+      message: `You already have ${entry.name} (added by URL).`,
+      existingServerId: entry.addedServerId,
+      existingKind: "remote",
+      name: entry.name,
+      catalogueId: entry.id,
+    });
+  };
 
   const pick = (entry: McpCatalogueEntry) => {
+    if (entry.addedByUrl) {
+      pickAddedByUrl(entry);
+      return;
+    }
     if (entry.added) return;
     if (entry.authType === "oauth") {
       onConnect({ add: () => catalogueAdd.addOnly(entry) });
@@ -89,14 +121,18 @@ export function AddMcpServerDialog({
       ? "Custom server"
       : step.kind === "key"
         ? `Add ${step.entry.name}`
-        : "New MCP server";
+        : step.kind === "duplicate"
+          ? "Already added"
+          : "New MCP server";
   const description = editing
     ? editServer.key?.optional
       ? "Your own key lifts the server's free limits. Saved keys are never shown."
       : "Saved keys are never shown. Replace or clear them here."
     : step.kind === "custom"
       ? "The same fields as the Claude API's MCP connector. Test it before you save."
-      : step.kind === "key"
+      : step.kind === "duplicate"
+        ? "One server, one entry: its tools reach your agents once."
+        : step.kind === "key"
         ? step.entry.key?.optional
           ? "Free without a key. Add your own for higher limits: it's saved encrypted and never shown again."
           : "This server needs your own key. It's saved encrypted and never shown again."
@@ -132,8 +168,24 @@ export function AddMcpServerDialog({
             onConnect(request);
             close();
           }}
+          onDuplicate={showDuplicate}
           onCancel={close}
         />
+      ) : step.kind === "duplicate" ? (
+        <div className="flex min-h-0 flex-1 flex-col">
+          <McpDuplicateNotice
+            duplicate={step.duplicate}
+            entry={replacement}
+            busy={replacement !== null && catalogueAdd.addingId === replacement.id}
+            onReplace={() => {
+              if (replacement) void catalogueAdd.replace(replacement, step.duplicate.existingServerId);
+            }}
+            onCancel={close}
+          />
+          {catalogueAdd.stepUp.pending ? (
+            <StepUpNotice onCancel={catalogueAdd.stepUp.cancel} className="mx-4 mb-4" />
+          ) : null}
+        </div>
       ) : step.kind === "key" ? (
         <McpCatalogueKeyStep
           entry={step.entry}
@@ -166,6 +218,7 @@ function McpServerFormStep({
   secretsWindow,
   onSaved,
   onConnect,
+  onDuplicate,
   onCancel,
 }: {
   userId: string | null;
@@ -173,6 +226,8 @@ function McpServerFormStep({
   secretsWindow: boolean;
   onSaved: (server: McpServer) => void;
   onConnect: (request: McpConnectRequest) => void;
+  /** An add refused as a duplicate (adding only). */
+  onDuplicate?: (duplicate: McpDuplicate) => void;
   onCancel: () => void;
 }) {
   const form = useMcpServerForm({
@@ -181,6 +236,7 @@ function McpServerFormStep({
     secretsWindow,
     onSaved,
     onConnect: (add) => onConnect({ add }),
+    onDuplicate,
   });
   return <McpServerForm form={form} server={server} onCancel={onCancel} />;
 }

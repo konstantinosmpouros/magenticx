@@ -94,6 +94,13 @@ const toServer = (server: McpServerWire): McpServer => ({
     : null,
   key: toKey(server.key),
   logoHost: logoHost(server.logo_host),
+  replaced: server.replaced
+    ? {
+        serverId: server.replaced.server_id,
+        keyCarried: server.replaced.key_carried,
+        keyRequired: server.replaced.key_required,
+      }
+    : null,
 });
 
 // A logo is drawn as an <img>: only a same-origin path survives (the CSP
@@ -126,11 +133,18 @@ const toCatalogueEntry = (entry: McpCatalogueEntryWire): McpCatalogueEntry => ({
   logoHost: logoHost(entry.logo_host),
   category: entry.category,
   added: entry.added,
+  addedServerId: entry.added_server_id,
+  addedByUrl: entry.added_by_url,
 });
 
 /** The body of an add (and of a test of an unsaved server), in the wire's words. */
 const addBody = (body: McpAddServerBody): Record<string, unknown> => {
-  if ("catalogueId" in body) return { catalogue_id: body.catalogueId };
+  if ("catalogueId" in body) {
+    return {
+      catalogue_id: body.catalogueId,
+      ...(body.replaceServerId ? { replace_server_id: body.replaceServerId } : {}),
+    };
+  }
   return {
     name: body.name,
     url: body.url,

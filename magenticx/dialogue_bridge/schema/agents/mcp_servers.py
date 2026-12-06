@@ -75,6 +75,20 @@ class McpKeyOut(BaseModel):
     url: str | None = None
 
 
+class McpReplacedOut(BaseModel):
+    """What a catalogue add with ``replace_server_id`` did with the custom server it replaced.
+
+    ``key_carried``: its stored key now belongs to the catalogue server.
+    ``key_required``: it held a key that could not be carried (another header
+    than the entry's, or an OAuth sign-in), so the user enters the key again.
+    """
+
+    server_id: str
+    key_carried: bool = False
+    key_required: bool = False
+    prefs_moved: int = 0
+
+
 class McpServerOut(BaseModel):
     """One of the user's servers (contract §4 ``McpServer``).
 
@@ -108,6 +122,8 @@ class McpServerOut(BaseModel):
     pending_tool_change: McpPendingToolChange | None = None
     key: McpKeyOut | None = None
     logo_host: str | None = None
+    #: Set only on the answer to a catalogue add that replaced a custom server.
+    replaced: McpReplacedOut | None = None
 
 
 class McpCatalogueEntryOut(BaseModel):
@@ -130,6 +146,10 @@ class McpCatalogueEntryOut(BaseModel):
     #: The catalogue filter's kind: web search, code and docs, or work apps.
     category: Literal["search", "dev", "work"] = "dev"
     added: bool = False
+    #: The user's server at this entry's address: the entry itself, or a custom server added by URL.
+    added_server_id: str | None = None
+    #: ``added`` because a custom server lives at the entry's URL ("Added by URL").
+    added_by_url: bool = False
 
 
 class McpServersResponse(BaseModel):
@@ -168,9 +188,14 @@ class McpAddBody(BaseModel):
     authorization_token: SecretStr | None = Field(None, min_length=1, max_length=8192)
     custom_header: McpCustomHeader | None = None
     web_search: StrictBool = False
+    #: With ``catalogue_id``: the user's custom server at the same address that
+    #: the catalogue server replaces (its key and tool choices move over).
+    replace_server_id: str | None = Field(None, pattern=MCP_SERVER_ID_PATTERN, max_length=64)
 
     @model_validator(mode="after")
     def _one_shape(self) -> "McpAddBody":
+        if self.replace_server_id is not None and self.catalogue_id is None:
+            raise ValueError("Only a catalogue add can replace a server.")
         if self.catalogue_id is not None:
             # A catalogue entry's web search flag is the entry's, never the user's.
             if self.web_search or any(

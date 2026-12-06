@@ -8,12 +8,13 @@ import { toastError } from "@/shared/lib/toast";
 import type {
   McpAddServerBody,
   McpCustomHeader,
+  McpDuplicate,
   McpFormTest,
   McpSecretAction,
   McpServer,
   McpUpdateServerBody,
 } from "@/shared/lib/types";
-import { looksLikeHttpsUrl } from "@/features/plugins/lib/mcpServers";
+import { looksLikeHttpsUrl, mcpDuplicateOf } from "@/features/plugins/lib/mcpServers";
 
 const NAME_MAX = 80;
 
@@ -41,6 +42,7 @@ export function useMcpServerForm({
   secretsWindow,
   onSaved,
   onConnect,
+  onDuplicate,
 }: {
   userId: string | null;
   /** The server being edited; null to add a custom one. */
@@ -50,6 +52,8 @@ export function useMcpServerForm({
   onSaved: (server: McpServer) => void;
   /** Add the server and connect it with OAuth (opens the popup inside this click). */
   onConnect: (add: () => Promise<McpServer>) => void;
+  /** The add was refused: the user already has a server at this address. */
+  onDuplicate?: (duplicate: McpDuplicate) => void;
 }) {
   const editing = server !== null;
   const [name, setNameState] = useState(server?.name ?? "");
@@ -219,7 +223,9 @@ export function useMcpServerForm({
           onSaved(saved);
         })
         .catch((error: unknown) => {
-          if (!isQuietPopupOutcome(error)) toastError(toast, `Could not add ${trimmedName}`, error);
+          const duplicate = mcpDuplicateOf(error);
+          if (duplicate && onDuplicate) onDuplicate(duplicate);
+          else if (!isQuietPopupOutcome(error)) toastError(toast, `Could not add ${trimmedName}`, error);
         })
         .finally(() => setSaving(false));
       return;
@@ -268,6 +274,7 @@ export function useMcpServerForm({
     stepUp,
     onSaved,
     onConnect,
+    onDuplicate,
     clearSecrets,
   ]);
 

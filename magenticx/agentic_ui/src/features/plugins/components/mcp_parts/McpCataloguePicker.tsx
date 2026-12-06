@@ -1,5 +1,16 @@
 import { useMemo, useState } from "react";
-import { Check, ChevronRight, KeyRound, Loader2, LogIn, PenLine, Plus, Search, type LucideIcon } from "lucide-react";
+import {
+  Check,
+  ChevronRight,
+  KeyRound,
+  Link2,
+  Loader2,
+  LogIn,
+  PenLine,
+  Plus,
+  Search,
+  type LucideIcon,
+} from "lucide-react";
 
 import { Button } from "@/shared/ui/button";
 import type { McpCatalogueEntry } from "@/shared/lib/types";
@@ -14,6 +25,7 @@ import {
   type McpCatalogueNeed,
 } from "@/features/plugins/lib/mcpServers";
 import { McpCatalogueFilterMenu, McpCatalogueFilterPills } from "./McpCatalogueFilterMenu";
+import { TOUCH_HIT_SM } from "@/features/plugins/lib/styles";
 import { McpServerTile } from "./McpServerTile";
 
 /**
@@ -26,6 +38,10 @@ import { McpServerTile } from "./McpServerTile";
  * key, a sign-in at the vendor) beside the same "Add" every card has. The
  * filter lives behind one button (a small panel of choices), its choices shown
  * as removable pills while on, so the search bar stays quiet.
+ *
+ * A server the user added by URL at an entry's address marks the entry
+ * "Added by URL", with Replace: the dialog then offers the catalogue version
+ * in its place.
  *
  * Not shadcn's Command list any more: its one-column, arrow-key listbox does
  * not hold a card grid. The cards are plain buttons in tab order instead.
@@ -181,7 +197,25 @@ function CatalogueCard({
           <NeedIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
           <span className="truncate">{need.text}</span>
         </span>
-        {entry.added ? (
+        {entry.addedByUrl ? (
+          <span className="flex shrink-0 items-center gap-1.5">
+            <span className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
+              <Link2 className="h-3.5 w-3.5" aria-hidden /> Added by URL
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={onPick}
+              disabled={disabled || busy}
+              aria-label={`Replace ${entry.name} added by URL with the catalogue version`}
+              className={cn("h-8 shrink-0 rounded-full px-3 text-xs", TOUCH_HIT_SM)}
+            >
+              {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : null}
+              Replace
+            </Button>
+          </span>
+        ) : entry.added ? (
           <span className="flex shrink-0 items-center gap-1 px-1 text-xs font-medium text-muted-foreground">
             <Check className="h-3.5 w-3.5" aria-hidden /> Added
           </span>
