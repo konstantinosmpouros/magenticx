@@ -1,20 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Languages, Sparkles } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Check, ChevronsUpDown } from "lucide-react";
 
-import {
-  VoiceSelector,
-  VoiceSelectorAttributes,
-  VoiceSelectorContent,
-  VoiceSelectorDescription,
-  VoiceSelectorEmpty,
-  VoiceSelectorGroup,
-  VoiceSelectorInput,
-  VoiceSelectorItem,
-  VoiceSelectorList,
-  VoiceSelectorName,
-  VoiceSelectorPreview,
-  VoiceSelectorTrigger,
-} from "@/shared/ui/ai-elements/voice-selector";
+import { VoiceSelectorPreview } from "@/shared/ui/ai-elements/voice-selector";
+import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/shared/ui/command";
+import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 import { cn, normalizeRealtimeVoice, normalizeVoiceModeLanguage } from "@/shared/lib/utils";
 import {
   REALTIME_VOICES,
@@ -29,9 +18,10 @@ import { VoiceGenderIcon } from "./icons";
 import { PREMIUM_MENU_CLASS } from "@/shared/ui/premium-modal-shell";
 
 /**
- * VoiceTab — the dedicated "Voice" settings section (mirroring ChatGPT's).
- * Owns the realtime-voice picker with audio preview and the voice-mode
- * language default; both persist as user preferences.
+ * VoiceTab — how agents sound, kept minimal like the other tabs: the
+ * realtime voice (each previewed with ▶ before choosing) and the voice-mode
+ * language, both picked like the search model (an outlined field opening a
+ * searchable list); both persist as user preferences.
  */
 type VoiceTabProps = {
   user: UserProfile | null;
@@ -111,205 +101,161 @@ export default function VoiceTab({
 
   return (
     <div className="space-y-6">
-      <InfoCard
-        eyebrow="Voice mode"
-        title="Voice"
-        description="The voice used for live voice mode and read aloud, and the default spoken language."
-      >
+      <InfoCard title="Voice mode">
         <SoftPanel className="divide-y divide-border/40 overflow-hidden">
-          <div className="px-5 py-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-foreground">Voice</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Preview each voice before choosing the one agents speak with.
-                </p>
-              </div>
-              <VoiceSelector
-                value={voiceModeVoice}
-                open={voiceSelectorOpen}
-                onOpenChange={setVoiceSelectorOpen}
-              >
-                <VoiceSelectorTrigger asChild>
-                  <button
-                    type="button"
-                    disabled={preferencesSaving}
-                    className={cn(
-                      "flex h-11 w-full items-center justify-between gap-3 rounded-xl border border-border/60 bg-background/60 px-3 text-left text-sm transition-colors hover:bg-background/80 focus-ring disabled:cursor-not-allowed disabled:opacity-60 sm:w-56 sm:shrink-0",
-                      voiceSelectorOpen && "bg-background/80",
-                    )}
+          <SettingRow title="Voice" hint="Used in voice mode and read aloud">
+            <SearchPicker
+              label="Voice"
+              open={voiceSelectorOpen}
+              onOpenChange={(open) => {
+                setVoiceSelectorOpen(open);
+                if (!open) clearVoicePreview();
+              }}
+              disabled={preferencesSaving}
+              shown={selectedVoiceModeVoice.label}
+              shownMeta={selectedVoiceModeVoice.description}
+              placeholder="Search voices"
+              empty="No voice found."
+            >
+              {REALTIME_VOICES.map((voice) => {
+                const isSelected = voice.id === voiceModeVoice;
+                return (
+                  <CommandItem
+                    key={voice.id}
+                    value={`${voice.label} ${voice.description}`}
+                    onSelect={() => {
+                      setVoiceSelectorOpen(false);
+                      clearVoicePreview();
+                      onSelectVoiceModeVoice?.(normalizeRealtimeVoice(voice.id));
+                    }}
+                    className="gap-2.5 rounded-lg px-2.5 py-2"
                   >
-                    <span className="min-w-0">
-                      <span className="block truncate font-semibold text-foreground">
-                        {selectedVoiceModeVoice.label}
-                      </span>
-                      <span className="block truncate text-xs text-muted-foreground">
-                        {selectedVoiceModeVoice.description}
-                      </span>
+                    {/* Hear it before choosing: its own button, so it never picks the voice. */}
+                    <VoiceSelectorPreview
+                      loading={previewLoadingVoice === voice.id}
+                      playing={previewPlayingVoice === voice.id}
+                      onPlay={() => handlePreviewVoice(voice.id)}
+                      className="size-6 shrink-0 rounded-md border border-border/60 bg-muted/40 text-muted-foreground hover:bg-muted/60"
+                    />
+                    <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{voice.label}</span>
+                    <span className="shrink-0 text-xs text-muted-foreground">{voice.description}</span>
+                    <span title={voice.gender === "female" ? "Female voice" : "Male voice"} className="text-muted-foreground">
+                      <VoiceGenderIcon gender={voice.gender} className="h-3.5 w-3.5" />
                     </span>
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-                      <Sparkles size={13} />
-                    </span>
-                  </button>
-                </VoiceSelectorTrigger>
-                <VoiceSelectorContent
-                  title="Voice mode"
-                  className={`${PREMIUM_MENU_CLASS} z-[90] max-w-md overflow-hidden rounded-2xl border border-border/70 bg-popover p-0 text-foreground shadow-2xl`}
-                >
-                  <VoiceSelectorInput placeholder="Search voices..." />
-                  <VoiceSelectorList className="max-h-[22rem]">
-                    <VoiceSelectorEmpty>No voice found.</VoiceSelectorEmpty>
-                    <VoiceSelectorGroup heading="Voices">
-                      {REALTIME_VOICES.map((voice) => {
-                        const isSelected = voice.id === voiceModeVoice;
-
-                        return (
-                          <VoiceSelectorItem
-                            key={voice.id}
-                            value={`${voice.label} ${voice.description}`}
-                            onSelect={() => {
-                              setVoiceSelectorOpen(false);
-                              onSelectVoiceModeVoice?.(normalizeRealtimeVoice(voice.id));
-                            }}
-                            className={cn(
-                              "items-center gap-3 rounded-xl px-3 py-3",
-                              isSelected && "bg-primary/10",
-                            )}
-                          >
-                            <VoiceSelectorPreview
-                              loading={previewLoadingVoice === voice.id}
-                              playing={previewPlayingVoice === voice.id}
-                              onPlay={() => handlePreviewVoice(voice.id)}
-                              className={cn(
-                                "size-6 shrink-0 rounded-lg border",
-                                isSelected
-                                  ? "border-primary/40 bg-primary/15 text-primary hover:bg-primary/20"
-                                  : "border-border/60 bg-muted/40 text-muted-foreground hover:bg-muted/60",
-                              )}
-                            />
-                            <span className="min-w-0 flex-1">
-                              <span className="flex min-w-0 items-center gap-2">
-                                <VoiceSelectorName>{voice.label}</VoiceSelectorName>
-                                <VoiceSelectorAttributes className="ml-auto shrink-0 gap-2">
-                                  <VoiceSelectorDescription className="whitespace-nowrap">
-                                    {voice.description}
-                                  </VoiceSelectorDescription>
-                                </VoiceSelectorAttributes>
-                                <span
-                                  className={cn(
-                                    "flex h-6 w-6 shrink-0 items-center justify-center rounded-full",
-                                    isSelected
-                                      ? "bg-primary/20 text-primary"
-                                      : "bg-muted/60 text-muted-foreground",
-                                  )}
-                                  title={voice.gender === "female" ? "Female voice" : "Male voice"}
-                                >
-                                  <VoiceGenderIcon gender={voice.gender} className="h-3.5 w-3.5" />
-                                </span>
-                              </span>
-                            </span>
-                          </VoiceSelectorItem>
-                        );
-                      })}
-                    </VoiceSelectorGroup>
-                  </VoiceSelectorList>
-                </VoiceSelectorContent>
-              </VoiceSelector>
-            </div>
-          </div>
-          <div className="px-5 py-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-foreground">Starting language</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  The language voice mode opens in — it switches to match you as you speak.
-                </p>
-              </div>
-              {/* Language picker mirrors the voice picker above: a trigger
-                                showing the current selection + a searchable command dialog,
-                                rather than a plain dropdown. */}
-              <VoiceSelector
-                value={voiceModeLanguage}
-                open={languageSelectorOpen}
-                onOpenChange={setLanguageSelectorOpen}
-              >
-                <VoiceSelectorTrigger asChild>
-                  <button
-                    type="button"
-                    disabled={preferencesSaving}
-                    className={cn(
-                      "flex h-11 w-full items-center justify-between gap-3 rounded-xl border border-border/60 bg-background/60 px-3 text-left text-sm transition-colors hover:bg-background/80 focus-ring disabled:cursor-not-allowed disabled:opacity-60 sm:w-56 sm:shrink-0",
-                      languageSelectorOpen && "bg-background/80",
-                    )}
+                    <Check aria-hidden className={cn("size-4 shrink-0 text-primary", isSelected ? "opacity-100" : "opacity-0")} />
+                  </CommandItem>
+                );
+              })}
+            </SearchPicker>
+          </SettingRow>
+          <SettingRow title="Starting language" hint="Voice mode starts in it, then follows you">
+            <SearchPicker
+              label="Starting language"
+              open={languageSelectorOpen}
+              onOpenChange={setLanguageSelectorOpen}
+              disabled={preferencesSaving}
+              shown={selectedLanguage.label}
+              shownMeta={selectedLanguage.native !== selectedLanguage.label ? selectedLanguage.native : undefined}
+              placeholder="Search languages"
+              empty="No language found."
+            >
+              {VOICE_MODE_LANGUAGES.map((language) => {
+                const isSelected = language.id === voiceModeLanguage;
+                return (
+                  <CommandItem
+                    key={language.id}
+                    value={`${language.label} ${language.native}`}
+                    onSelect={() => {
+                      setLanguageSelectorOpen(false);
+                      onSelectVoiceModeLanguage?.(normalizeVoiceModeLanguage(language.id));
+                    }}
+                    className="gap-2.5 rounded-lg px-2.5 py-2"
                   >
-                    <span className="min-w-0">
-                      <span className="block truncate font-semibold text-foreground">
-                        {selectedLanguage.label}
-                      </span>
-                      <span className="block truncate text-xs text-muted-foreground">
-                        {selectedLanguage.native}
-                      </span>
-                    </span>
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-                      <Languages size={13} />
-                    </span>
-                  </button>
-                </VoiceSelectorTrigger>
-                <VoiceSelectorContent
-                  title="Spoken language"
-                  className={`${PREMIUM_MENU_CLASS} z-[90] max-w-md overflow-hidden rounded-2xl border border-border/70 bg-popover p-0 text-foreground shadow-2xl`}
-                >
-                  <VoiceSelectorInput placeholder="Search languages..." />
-                  <VoiceSelectorList className="max-h-[22rem]">
-                    <VoiceSelectorEmpty>No language found.</VoiceSelectorEmpty>
-                    <VoiceSelectorGroup heading="Languages">
-                      {VOICE_MODE_LANGUAGES.map((language) => {
-                        const isSelected = language.id === voiceModeLanguage;
-
-                        return (
-                          <VoiceSelectorItem
-                            key={language.id}
-                            value={`${language.label} ${language.native}`}
-                            onSelect={() => {
-                              setLanguageSelectorOpen(false);
-                              onSelectVoiceModeLanguage?.(normalizeVoiceModeLanguage(language.id));
-                            }}
-                            className={cn(
-                              "items-center gap-3 rounded-xl px-3 py-3",
-                              isSelected && "bg-primary/10",
-                            )}
-                          >
-                            <span
-                              className={cn(
-                                "flex size-7 shrink-0 items-center justify-center rounded-lg border",
-                                isSelected
-                                  ? "border-primary/40 bg-primary/15 text-primary"
-                                  : "border-border/60 bg-muted/40 text-muted-foreground",
-                              )}
-                            >
-                              <Languages className="h-3.5 w-3.5" />
-                            </span>
-                            <span className="min-w-0 flex-1">
-                              <span className="flex min-w-0 items-center gap-2">
-                                <VoiceSelectorName>{language.label}</VoiceSelectorName>
-                                <VoiceSelectorAttributes className="ml-auto shrink-0 gap-2">
-                                  <VoiceSelectorDescription className="whitespace-nowrap">
-                                    {language.native}
-                                  </VoiceSelectorDescription>
-                                </VoiceSelectorAttributes>
-                              </span>
-                            </span>
-                          </VoiceSelectorItem>
-                        );
-                      })}
-                    </VoiceSelectorGroup>
-                  </VoiceSelectorList>
-                </VoiceSelectorContent>
-              </VoiceSelector>
-            </div>
-          </div>
+                    <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{language.label}</span>
+                    <span className="shrink-0 text-xs text-muted-foreground">{language.native}</span>
+                    <Check aria-hidden className={cn("size-4 shrink-0 text-primary", isSelected ? "opacity-100" : "opacity-0")} />
+                  </CommandItem>
+                );
+              })}
+            </SearchPicker>
+          </SettingRow>
         </SoftPanel>
       </InfoCard>
     </div>
+  );
+}
+
+/** A row of the card: the setting's name and one-line hint, its control on the right (under it on a phone). */
+function SettingRow({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+      <div className="min-w-0">
+        <p className="text-[13.5px] font-medium text-foreground">{title}</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/**
+ * The Search model picker's look (shared/ui/model-picker): an outlined field
+ * with the choice and its line, ⇅ at the end, opening a searchable list under
+ * it (a Popover + Command). Its items are the caller's.
+ */
+function SearchPicker({
+  label,
+  open,
+  onOpenChange,
+  disabled,
+  shown,
+  shownMeta,
+  placeholder,
+  empty,
+  children,
+}: {
+  label: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  disabled?: boolean;
+  shown: string;
+  shownMeta?: string;
+  placeholder: string;
+  empty: string;
+  children: ReactNode;
+}) {
+  return (
+    <Popover open={open} onOpenChange={onOpenChange}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          role="combobox"
+          aria-expanded={open}
+          aria-label={`${label}: ${shown}`}
+          disabled={disabled}
+          className="flex min-h-10 w-full min-w-0 items-center gap-2.5 rounded-xl border border-border/70 bg-background/70 px-3 py-1.5 text-left text-sm text-foreground transition-[border-color,box-shadow] hover:border-foreground/25 focus-ring data-[state=open]:border-primary/50 disabled:cursor-not-allowed disabled:opacity-60 sm:w-64 sm:shrink-0 [@media(pointer:coarse)]:min-h-11"
+        >
+          <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
+            <span className="truncate font-medium">{shown}</span>
+            {shownMeta ? <span className="shrink-0 text-xs text-muted-foreground">{shownMeta}</span> : null}
+          </span>
+          <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-60" aria-hidden />
+        </button>
+      </PopoverTrigger>
+      {/* `dark` and above the panel: the Settings shell is dark in every theme. */}
+      <PopoverContent
+        align="end"
+        collisionPadding={12}
+        className={`${PREMIUM_MENU_CLASS} z-[93] w-[min(22rem,calc(100vw-2rem))] min-w-[var(--radix-popover-trigger-width)] overflow-hidden p-0`}
+      >
+        <Command className="bg-popover">
+          <CommandInput placeholder={placeholder} />
+          <CommandList className="max-h-[min(22rem,50vh)] p-1">
+            <CommandEmpty>{empty}</CommandEmpty>
+            {children}
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
   );
 }

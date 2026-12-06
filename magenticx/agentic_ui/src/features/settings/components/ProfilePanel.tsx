@@ -52,7 +52,7 @@ const SECTION_META: Record<string, { eyebrow?: string; title: string; descriptio
   },
   voice: {
     title: "Voice",
-    description: "The voice agents speak with and the default spoken language.",
+    description: "How agents sound when they speak to you.",
   },
   usage: {
     title: "Usage",
