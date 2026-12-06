@@ -3,17 +3,17 @@ import { Check } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
 import type { UserPreferences } from "@/shared/lib/types";
-import { THEMES, themeFor } from "@/styles/theme/themes";
-import { BrandLogo } from "@/shared/ui/brand-logo";
+import { THEMES, orbFor, themeFor, type ThemeDefinition } from "@/styles/theme/themes";
+import { Companion } from "@/shared/ui/companion";
 import { PrefToggleRow } from "./shared";
 import { InfoCard, SoftPanel } from "@/shared/ui/surfaces";
-import { ComingSoonRow } from "@/shared/ui/coming-soon";
 
 /**
- * GeneralTab — the workspace-wide basics, mirroring ChatGPT's "General"
- * section: appearance/theme first, then the chat-experience toggles, then the
- * fields we mirror from ChatGPT but have not built yet (stub rows). The theme
- * cards come from the theme registry (src/styles/theme/themes.ts).
+ * GeneralTab — how the app looks and how chats behave, kept minimal like
+ * Providers. The themes (from the theme registry, src/styles/theme/themes.ts)
+ * are tiny copies of the app in each theme: its background, sidebar with the
+ * pet where the logo sits, a message in its accent, the composer. Then the
+ * chat switches in one quiet card.
  */
 
 type ThemeChoice = {
@@ -21,6 +21,7 @@ type ThemeChoice = {
   label: string;
   description: string;
   dark: boolean;
+  preview: ThemeDefinition["preview"];
   /** The card's preview: the theme's background lit by two of its swatches. */
   background: string;
   swatches: string[];
@@ -34,6 +35,7 @@ const THEME_CHOICES: ThemeChoice[] = THEMES.map((theme) => ({
   label: theme.label,
   description: theme.description,
   dark: theme.mode === "dark",
+  preview: theme.preview,
   background: [
     `radial-gradient(circle at 78% 22%, ${swatch(theme.id, 3, 0.35)}, transparent 55%)`,
     `radial-gradient(circle at 18% 88%, ${swatch(theme.id, 1, 0.28)}, transparent 50%)`,
@@ -41,6 +43,81 @@ const THEME_CHOICES: ThemeChoice[] = THEMES.map((theme) => ({
   ].join(", "),
   swatches: [1, 2, 3, 4].map((n) => swatch(theme.id, n)),
 }));
+
+/**
+ * A theme as a tiny copy of the app: the sidebar (the pet where the logo
+ * sits, New chat, the list), and the chat (a message in the theme's accent,
+ * the answer, the composer). Decorative: the button around it is named.
+ */
+function ThemeWindow({ choice }: { choice: ThemeChoice }) {
+  const { preview, dark } = choice;
+  // The lines and outlines: the theme's ink, faint.
+  const ink = dark ? "rgba(255,255,255,0.16)" : "rgba(20,30,60,0.12)";
+  const card = dark ? "rgba(255,255,255,0.08)" : "#ffffff";
+  const line = (width: string) => (
+    <span className="block h-1 rounded-full" style={{ width, background: ink }} />
+  );
+  return (
+    <span
+      aria-hidden
+      className="flex h-full w-full overflow-hidden rounded-[inherit]"
+      style={{ background: choice.background }}
+    >
+      <span
+        className="flex w-[27%] shrink-0 flex-col gap-[5px] px-1.5 py-2"
+        style={{ background: dark ? "rgba(255,255,255,0.05)" : `${preview.surface}b3` }}
+      >
+        <span className="mb-0.5 flex items-center gap-1">
+          <Companion compact size={13} artwork={orbFor(choice.id)} className="shrink-0" />
+          {line("54%")}
+        </span>
+        <span
+          className="mb-0.5 flex h-[11px] items-center gap-[3px] rounded-[5px] px-1"
+          style={{ background: card, boxShadow: `0 0 0 1px ${ink}` }}
+        >
+          <span className="size-[5px] rounded-[2px]" style={{ background: preview.accent }} />
+          {line("50%")}
+        </span>
+        {line("62%")}
+        {line("48%")}
+        {line("56%")}
+        <span
+          className="mt-1 block h-1 w-[30%] rounded-full opacity-60"
+          style={{ background: ink }}
+        />
+        {line("70%")}
+        {line("52%")}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-1.5 px-2.5 py-2">
+        {line("30%")}
+        <span
+          className="mt-1 flex h-[13px] w-[44%] items-center self-end rounded-[7px] px-1.5"
+          style={{ background: `${preview.accent}33` }}
+        >
+          <span
+            className="block h-1 w-4/5 rounded-full opacity-60"
+            style={{ background: preview.accent }}
+          />
+        </span>
+        <span className="flex flex-col gap-1">
+          {line("92%")}
+          {line("80%")}
+          {line("60%")}
+        </span>
+        <span
+          className="mt-auto flex h-4 items-center rounded-[9px] pl-[7px] pr-[3px]"
+          style={{ background: card, boxShadow: `0 0 0 1px ${ink}` }}
+        >
+          {line("40%")}
+          <span
+            className="ml-auto size-2.5 rounded-[4px]"
+            style={{ background: dark ? "#ffffff" : "#0b0f19" }}
+          />
+        </span>
+      </span>
+    </span>
+  );
+}
 
 type GeneralTabProps = {
   userPreferences: UserPreferences;
@@ -64,12 +141,12 @@ export default function GeneralTab({
 
   return (
     <div className="space-y-8">
-      <InfoCard
-        eyebrow="Appearance"
-        title="Theme"
-        description="Choose the workspace theme. It applies immediately and is remembered on this device."
-      >
-        <div data-tour="settings-theme" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <InfoCard title="Theme">
+        {/* 3 × 2 on a wide screen, two per row on a phone. */}
+        <div
+          data-tour="settings-theme"
+          className="grid grid-cols-2 gap-x-2.5 gap-y-4 sm:grid-cols-3 sm:gap-x-3.5"
+        >
           {THEME_CHOICES.map((choice) => {
             const isActive = selected === choice.id;
             return (
@@ -78,96 +155,58 @@ export default function GeneralTab({
                 type="button"
                 onClick={() => setTheme(choice.id)}
                 aria-pressed={isActive}
-                className={cn(
-                  // A column, so the preview sits at the top whatever the tagline's length.
-                  "group flex flex-col rounded-[1.6rem] border p-2 text-left transition-[transform,box-shadow,border-color,background-color] duration-200 focus-ring",
-                  "motion-safe:supports-[hover:hover]:hover:-translate-y-0.5",
-                  isActive
-                    ? "border-primary/50 bg-primary/[0.06] shadow-lg shadow-primary/10"
-                    : "border-border/60 bg-card supports-[hover:hover]:hover:border-border supports-[hover:hover]:hover:shadow-md",
-                )}
+                aria-label={`${choice.label}: ${choice.description}`}
+                className="group flex min-w-0 flex-col gap-2 rounded-xl text-left focus-ring"
               >
-                {/* The theme's own background, lit by its palette, with the logo it gets. */}
-                <div
-                  className="relative flex h-36 items-center justify-center overflow-hidden rounded-[1.2rem]"
-                  style={{ background: choice.background }}
+                <span
+                  className={cn(
+                    "block h-[104px] w-full rounded-xl transition-[box-shadow,transform] duration-200 ease-out motion-safe:group-hover:-translate-y-0.5 motion-reduce:transition-none sm:h-[124px]",
+                    isActive
+                      ? "shadow-[0_0_0_2px_hsl(var(--primary)),0_0_0_6px_hsl(var(--primary)/0.22)]"
+                      : "shadow-[0_0_0_1px_hsl(var(--border)/0.6)] group-hover:shadow-[0_0_0_1px_hsl(var(--border)),0_10px_24px_rgb(0_0_0/0.35)]",
+                  )}
                 >
-                  <BrandLogo
-                    theme={choice.id}
-                    className="h-14 w-auto max-w-[60%] transition-transform duration-300 motion-safe:supports-[hover:hover]:group-hover:scale-105"
-                  />
-                  <div
-                    className={cn(
-                      "absolute bottom-3 right-3 flex gap-1 rounded-full p-1 shadow-sm backdrop-blur-sm",
-                      choice.dark ? "bg-white/10" : "bg-white/70",
-                    )}
-                  >
-                    {choice.swatches.map((color) => (
-                      <span
-                        key={color}
-                        className="size-3 rounded-full ring-1 ring-black/5"
-                        style={{ background: color }}
-                      />
-                    ))}
-                  </div>
-                </div>
-                <div className="flex items-start justify-between gap-3 px-2 pb-1.5 pt-3">
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-foreground">{choice.label}</p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">{choice.description}</p>
-                  </div>
-                  <span
-                    className={cn(
-                      "flex size-6 shrink-0 items-center justify-center rounded-full transition-all duration-200",
-                      isActive ? "scale-100 bg-primary text-primary-foreground" : "scale-75 opacity-0",
-                    )}
-                    aria-hidden
-                  >
-                    <Check size={14} />
-                  </span>
-                </div>
+                  <ThemeWindow choice={choice} />
+                </span>
+                <span
+                  className={cn(
+                    "flex min-w-0 items-center gap-1.5 px-0.5 text-[12.5px]",
+                    isActive
+                      ? "font-semibold text-foreground"
+                      : "text-muted-foreground group-hover:text-foreground",
+                  )}
+                >
+                  <span className="truncate">{choice.label}</span>
+                  {isActive ? (
+                    <span
+                      className="grid size-[15px] shrink-0 place-items-center rounded-full bg-primary text-primary-foreground"
+                      aria-hidden
+                    >
+                      <Check className="size-2.5" strokeWidth={3} />
+                    </span>
+                  ) : null}
+                </span>
               </button>
             );
           })}
         </div>
       </InfoCard>
 
-      <InfoCard
-        eyebrow="Chat"
-        title="Chat experience"
-        description="Defaults that shape every conversation in the workspace."
-      >
+      <InfoCard title="Chat">
         <SoftPanel className="divide-y divide-border/40 overflow-hidden">
           <PrefToggleRow
             title="Follow-up suggestions"
-            description="Show personalized starter prompts below the composer on new chats."
+            description="Starter prompts under the composer on a new chat"
             checked={suggestionsEnabled}
             disabled={preferencesSaving}
             onToggle={onToggleSuggestionsEnabled}
           />
           <PrefToggleRow
-            title="Per-message token usage"
-            description="Show how many input and output tokens each assistant message used, in its action bar."
+            title="Token usage per message"
+            description="Input and output tokens in each answer's action bar"
             checked={showMessageTokenUsage}
             disabled={preferencesSaving}
             onToggle={onToggleMessageTokenUsage}
-          />
-        </SoftPanel>
-      </InfoCard>
-
-      <InfoCard
-        eyebrow="Planned"
-        title="More general settings"
-        description="Mirrored from the target settings layout — these land here once implemented."
-      >
-        <SoftPanel className="divide-y divide-border/40 overflow-hidden">
-          <ComingSoonRow
-            title="Language"
-            description="Override the interface language instead of auto-detecting it."
-          />
-          <ComingSoonRow
-            title="Dictation preference"
-            description="Enable or disable the microphone dictation button in the composer."
           />
         </SoftPanel>
       </InfoCard>

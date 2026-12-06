@@ -40,7 +40,7 @@ import { useUsageSummary } from "@/features/settings/hooks/useUsageSummary";
 const SECTION_META: Record<string, { eyebrow?: string; title: string; description: string }> = {
   general: {
     title: "General",
-    description: "Theme, chat experience, and the workspace-wide basics.",
+    description: "How the app looks and how chats behave.",
   },
   notifications: {
     title: "Notifications",
