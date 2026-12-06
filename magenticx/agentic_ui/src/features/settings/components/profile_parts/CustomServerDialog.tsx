@@ -5,80 +5,54 @@ import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { ResponsiveModal } from "@/shared/ui/responsive-modal";
 import { StepUpNotice } from "@/shared/ui/step-up-notice";
-import { SECRET_INPUT_PROPS } from "@/shared/lib/consts";
 import { cn } from "@/shared/lib/utils";
-import type { CustomServerCreate, CustomServerUpdate, Provider } from "@/shared/lib/types";
+import type { CustomServerUpdate, Provider } from "@/shared/lib/types";
 import type { CustomServerField, CustomServerOutcome } from "@/features/settings/hooks/useCustomServers";
+import { customServerUrlProblem, SERVER_NAME_MAX, SERVER_URL_MAX } from "@/features/settings/lib/customServers";
 
 // The MCP tab's dialog buttons: compact pills, a 44px hit area without growing on screen.
 const PILL = "h-9 gap-1.5 rounded-full px-4 text-[13px] font-semibold relative after:absolute after:-inset-1 after:content-['']";
-const NAME_MAX = 48;
-const URL_MAX = 300;
-
-/** The client's first look at an address (the bridge decides; the egress proxy is the real guard). */
-function urlProblem(text: string): string | null {
-  const value = text.trim();
-  if (!value) return "Enter the server's address.";
-  if (!/^https:\/\//i.test(value)) return "Use an https:// address.";
-  try {
-    const url = new URL(value);
-    if (url.username || url.password) return "Leave the user name and password out of the address: put a key below.";
-    if (!url.hostname) return "Enter the server's address.";
-  } catch {
-    return "This is not a valid address.";
-  }
-  return value.length > URL_MAX ? `Keep the address under ${URL_MAX} characters.` : null;
-}
-
 /**
- * The form inside the dialog, its own component so its state — the typed key
- * above all — goes when the dialog closes. Add asks for a name, the base URL
- * and an optional key; Edit for the name and the URL (a key is replaced from
- * the row). The key is cleared from state the moment the form is sent.
+ * The form inside the dialog, its own component so its state goes when the
+ * dialog closes: the name and the URL (a key is replaced from the row; a
+ * server is added from the list's last row, `CustomServerAddRow`).
  */
 function CustomServerForm({
   server,
   busy,
   stepUp,
-  onCreate,
   onUpdate,
   onDone,
   onCancel,
 }: {
-  server: Provider | null;
+  server: Provider;
   busy: boolean;
   stepUp: { pending: boolean; cancel: () => void };
-  onCreate: (server: CustomServerCreate) => Promise<CustomServerOutcome>;
   onUpdate: (server: Provider, change: CustomServerUpdate) => Promise<CustomServerOutcome>;
   onDone: () => void;
   onCancel: () => void;
 }) {
-  const ids = { name: useId(), url: useId(), key: useId(), urlHint: useId(), keyHint: useId() };
-  const editing = server !== null;
-  const [name, setName] = useState(server?.name ?? "");
-  const [baseUrl, setBaseUrl] = useState(server?.baseUrl ?? "");
-  const [apiKey, setApiKey] = useState("");
+  const ids = { name: useId(), url: useId(), urlHint: useId() };
+  const [name, setName] = useState(server.name);
+  const [baseUrl, setBaseUrl] = useState(server.baseUrl ?? "");
   const [errors, setErrors] = useState<Partial<Record<CustomServerField, string>>>({});
   const [formError, setFormError] = useState<string | null>(null);
-  // What the server itself said when it refused the key, shown under our sentence.
-  const [serverSaid, setServerSaid] = useState<string | null>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const urlRef = useRef<HTMLInputElement>(null);
-  const keyRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     nameRef.current?.focus();
   }, []);
 
   const focusField = (field: CustomServerField) =>
-    (field === "name" ? nameRef : field === "baseUrl" ? urlRef : keyRef).current?.focus();
+    (field === "name" ? nameRef : urlRef).current?.focus();
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (busy) return;
     const trimmedName = name.trim();
     const nameError = trimmedName ? null : "Give the server a name.";
-    const urlError = urlProblem(baseUrl);
+    const urlError = customServerUrlProblem(baseUrl);
     if (nameError || urlError) {
       setErrors({ ...(nameError ? { name: nameError } : {}), ...(urlError ? { baseUrl: urlError } : {}) });
       focusField(nameError ? "name" : "baseUrl");
@@ -86,29 +60,19 @@ function CustomServerForm({
     }
     setErrors({});
     setFormError(null);
-    setServerSaid(null);
     const url = baseUrl.trim();
-    let outcome: CustomServerOutcome;
-    if (editing) {
-      const change: CustomServerUpdate = {};
-      if (trimmedName !== server.name) change.name = trimmedName;
-      if (url !== server.baseUrl) change.baseUrl = url;
-      if (!change.name && !change.baseUrl) {
-        onDone();
-        return;
-      }
-      outcome = await onUpdate(server, change);
-    } else {
-      const key = apiKey.trim();
-      // Cleared before the request goes: the key is never kept while it travels.
-      setApiKey("");
-      outcome = await onCreate({ name: trimmedName, baseUrl: url, ...(key ? { apiKey: key } : {}) });
+    const change: CustomServerUpdate = {};
+    if (trimmedName !== server.name) change.name = trimmedName;
+    if (url !== server.baseUrl) change.baseUrl = url;
+    if (!change.name && !change.baseUrl) {
+      onDone();
+      return;
     }
+    const outcome = await onUpdate(server, change);
     if (outcome.kind === "saved") onDone();
     else if (outcome.kind === "invalid") {
-      if (outcome.field) {
+      if (outcome.field && outcome.field !== "apiKey") {
         setErrors({ [outcome.field]: outcome.message });
-        setServerSaid(outcome.providerMessage ?? null);
         focusField(outcome.field);
       } else if (outcome.message) setFormError(outcome.message);
     }
@@ -132,7 +96,7 @@ function CustomServerForm({
             id={ids.name}
             ref={nameRef}
             value={name}
-            maxLength={NAME_MAX}
+            maxLength={SERVER_NAME_MAX}
             onChange={(event) => {
               setName(event.target.value);
               if (errors.name) setErrors((prev) => ({ ...prev, name: undefined }));
@@ -157,7 +121,7 @@ function CustomServerForm({
             type="url"
             inputMode="url"
             value={baseUrl}
-            maxLength={URL_MAX}
+            maxLength={SERVER_URL_MAX}
             onChange={(event) => {
               setBaseUrl(event.target.value);
               if (errors.baseUrl) setErrors((prev) => ({ ...prev, baseUrl: undefined }));
@@ -178,49 +142,10 @@ function CustomServerForm({
             <p id={ids.urlHint} className="text-xs text-muted-foreground">
               The address its OpenAI-style <span className="font-mono">/models</span> answers under. https only, and
               public addresses only: private and local ones are refused.
-              {editing && server.needsKey ? " A new address is tested again and switched off; it asks you to confirm it's you." : ""}
+              {server.needsKey ? " A new address is tested again and switched off; it asks you to confirm it's you." : ""}
             </p>
           )}
         </div>
-
-        {editing ? null : (
-          <div className="space-y-1.5">
-            <label htmlFor={ids.key} className="block text-[13px] font-medium text-foreground">
-              API key <span className="font-normal text-muted-foreground">· optional</span>
-            </label>
-            <Input
-              id={ids.key}
-              ref={keyRef}
-              type="password"
-              value={apiKey}
-              onChange={(event) => {
-                setApiKey(event.target.value);
-                if (errors.apiKey) setErrors((prev) => ({ ...prev, apiKey: undefined }));
-                if (serverSaid) setServerSaid(null);
-              }}
-              placeholder="Leave empty if the server needs none"
-              aria-invalid={Boolean(errors.apiKey) || undefined}
-              aria-describedby={errors.apiKey ? `${ids.key}-error` : ids.keyHint}
-              {...SECRET_INPUT_PROPS}
-              disabled={busy}
-              className="h-10 rounded-xl font-mono text-[13px] aria-[invalid=true]:border-destructive"
-            />
-            {errors.apiKey ? (
-              <div className="space-y-1">
-                {fieldError("apiKey", ids.key)}
-                {serverSaid ? (
-                  <p className="whitespace-pre-line break-words text-xs text-destructive/80">
-                    {name.trim() || "The server"} says: “{serverSaid}”
-                  </p>
-                ) : null}
-              </div>
-            ) : (
-              <p id={ids.keyHint} className="text-xs text-muted-foreground">
-                Stored encrypted, never shown again. A key asks you to confirm it's you with Microsoft.
-              </p>
-            )}
-          </div>
-        )}
 
         {formError ? (
           <p role="alert" className="rounded-xl border border-destructive/35 bg-destructive/[0.07] px-3 py-2 text-xs text-destructive">
@@ -235,7 +160,7 @@ function CustomServerForm({
         </Button>
         <Button type="submit" disabled={busy} aria-busy={busy || undefined} className={PILL}>
           {busy ? <Loader2 className="animate-spin" aria-hidden /> : null}
-          {busy ? "Testing…" : editing ? "Save" : "Add and test"}
+          {busy ? "Testing…" : "Save"}
         </Button>
       </div>
     </form>
@@ -243,11 +168,9 @@ function CustomServerForm({
 }
 
 /**
- * "Add a custom server" and Edit (plan 47 §3.12): a Dialog on a wide screen,
- * a bottom Sheet on a phone (the shared `ResponsiveModal`, as the MCP tab
- * adds its servers). The server is tested at once on Add — `GET {base}/models`
- * through the platform's egress proxy — and joins the list as validated, or
- * as saved-not-tested when it could not be reached.
+ * A custom server's Edit (plan 47 §3.12): a Dialog on a wide screen, a bottom
+ * Sheet on a phone (the shared `ResponsiveModal`). Adding one happens in the
+ * list itself (`CustomServerAddRow`).
  */
 export function CustomServerDialog({
   open,
@@ -256,41 +179,36 @@ export function CustomServerDialog({
   server,
   busy,
   stepUp,
-  onCreate,
   onUpdate,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   compact: boolean;
-  /** The server to edit; null to add one. */
+  /** The server to edit (null while closed). */
   server: Provider | null;
   busy: boolean;
   stepUp: { pending: boolean; cancel: () => void };
-  onCreate: (server: CustomServerCreate) => Promise<CustomServerOutcome>;
   onUpdate: (server: Provider, change: CustomServerUpdate) => Promise<CustomServerOutcome>;
 }) {
   const close = () => onOpenChange(false);
   return (
     <ResponsiveModal
-      open={open}
+      open={open && server !== null}
       onOpenChange={onOpenChange}
       compact={compact}
-      title={server ? `Edit ${server.name}` : "Add a custom server"}
-      description={
-        server
-          ? "Rename it, or point it at another address."
-          : "Any OpenAI-compatible server: vLLM, Ollama or LM Studio behind a public https address, OpenRouter, a company gateway. It's tested and turned on for you; its models join your pickers."
-      }
+      title={server ? `Edit ${server.name}` : "Edit server"}
+      description="Rename it, or point it at another address."
     >
-      <CustomServerForm
-        server={server}
-        busy={busy}
-        stepUp={stepUp}
-        onCreate={onCreate}
-        onUpdate={onUpdate}
-        onDone={close}
-        onCancel={close}
-      />
+      {server ? (
+        <CustomServerForm
+          server={server}
+          busy={busy}
+          stepUp={stepUp}
+          onUpdate={onUpdate}
+          onDone={close}
+          onCancel={close}
+        />
+      ) : null}
     </ResponsiveModal>
   );
 }

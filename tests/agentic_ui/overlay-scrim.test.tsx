@@ -79,7 +79,7 @@ describe("overlay scrim", () => {
   });
 
   it("every theme mode defines the scrim tokens, and Tailwind maps bg-scrim to them", () => {
-    for (const file of ["src/styles/theme/light.css", "src/styles/theme/midnight.css"]) {
+    for (const file of ["src/styles/theme/light.css", "src/styles/theme/obsidian.css"]) {
       const css = read(file);
       expect(css, file).toMatch(/--scrim:\s*[^;]+;/);
       expect(css, file).toMatch(/--scrim-alpha:\s*0?\.\d+;/);

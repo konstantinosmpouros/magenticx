@@ -9,15 +9,15 @@ colors, so changing a palette or adding a theme only touches these files.
 | `palette.css` | The six palettes, four swatches each (`--daylight-1` ... `--citrus-4`), and the shared ink. |
 | `light.css` | The tokens every light theme shares, written in terms of each theme's roles. |
 | `daylight.css`, `aurora.css`, `sunset.css`, `sage.css`, `citrus.css` | One light theme each: only its roles (primary, glow, gradient, surface tint, orb halo). Daylight is also the default (`:root`). |
-| `light.css` / `midnight.css` (file marks) | `--file-word`, `--file-pdf`, `--file-mark-fg`: the colours Word and PDF files are known by, for `FileTypeIcon`; the same in every light theme. |
-| `midnight.css` | The dark theme, in full; also the always-dark scope (`.dark`). |
+| `light.css` / `obsidian.css` (file marks) | `--file-word`, `--file-pdf`, `--file-mark-fg`: the colours Word and PDF files are known by, for `FileTypeIcon`; the same in every light theme. |
+| `obsidian.css` | The dark theme (Midnight's violet, glows, orb and logo on true black and grey surfaces; it replaced Midnight), in full; also the always-dark scope (`.dark`). |
 | `themes.ts` | The list of themes (id, label, tagline, light or dark, picker colors, optional `logo`, `orb` and `mark`), `themeFor`, `logoFor`, `orbFor`, `markFor`. |
 
 ## Swatches and the primary color
 
 A theme's swatches are for decoration (gradients, glows, the picker). Text,
 links and buttons use `--theme-primary`: one of the swatches, deepened until
-white text on it reaches 4.5:1 (on Midnight, lifted until it reads on navy).
+white text on it reaches 4.5:1 (on Obsidian, lifted until it reads on black).
 Each theme file says which swatch it uses and why. The orb's halo uses
 `--orb-glow-1..3` (`../orb.css`); sub-agent cards use `--subagent-active*`
 (the primary and the glow).
@@ -28,15 +28,15 @@ Each theme file says which swatch it uses and why. The orb's halo uses
   `<html>`; the theme's file sets its values under `:root[data-theme="<id>"]`.
   There is no System option: on a first visit (nothing stored, or a `system`
   stored before the option was removed) the device's preference picks Daylight
-  or Midnight once, and that is stored as an explicit choice
+  or Obsidian once, and that is stored as an explicit choice
   (`resolveStoredTheme` in `themes.ts`, mirrored in `theme-init.js`). Later
   changes to the device's preference do not change the theme.
 - A dark theme also gets the `dark` class, which Tailwind's `dark:` variant
   uses, and `color-scheme: dark`. Surfaces that carry `dark` themselves take
-  Midnight's tokens in every theme.
+  Obsidian's tokens in every theme.
 - `public/theme-init.js` applies the saved theme before the app renders (no
   flash of the default) and writes the migrated choice back once: a legacy
-  `light` / `dark` becomes `daylight` / `midnight`, a missing or `system` value
+  `light` / `dark` becomes `daylight` / `obsidian` (and `midnight`, the dark theme Obsidian replaced, becomes `obsidian`), a missing or `system` value
   the theme the device prefers. `App.tsx` runs the same migration
   (`migrateStoredTheme`) before next-themes mounts and passes its result as
   `defaultTheme` (`enableSystem` is off), so the two always agree; next-themes
@@ -50,8 +50,8 @@ Each theme file says which swatch it uses and why. The orb's halo uses
 1. Add its four swatches to `palette.css` (`--<id>-1` ... `--<id>-4`; the
    picker card reads them).
 2. A light theme: copy `aurora.css` to `<id>.css` and set its roles and its
-   `--orb-glow-*`. A dark theme: copy `midnight.css` and set its tokens.
-3. Import it in `src/index.css`, with the other themes (before `midnight.css`).
+   `--orb-glow-*`. A dark theme: copy `obsidian.css` and set its tokens.
+3. Import it in `src/index.css`, with the other themes (before `obsidian.css`).
 4. Add it to `THEMES` in `themes.ts` (label, tagline, mode, preview colors,
    and its `orb` and `mark` artwork — see below).
    Settings → General lists it from there.

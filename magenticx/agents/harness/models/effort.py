@@ -8,10 +8,11 @@ model keeps its own default.
 
 Which levels a model takes is the model catalogue's ``effort_levels``
 (``harness.models.catalog``, collected from the provider and models.dev, never
-guessed); only a model that lists the level gets it. A level is never
-"rounded" to a neighbour: the picker only offers what the agent's main model
-accepts, so a mismatch means a sub-agent on another model, which keeps its
-own default. How a level is spelled is each provider's own business
+guessed). The picker offers what the agent's main model accepts, so a level
+a model does not list means a sub-agent (or task) on another model: it gets
+the **nearest level that model lists** (:func:`nearest_effort`), so every
+model in the run stays as close as it can to what the user asked for. A model
+that takes no effort at all still gets nothing. How a level is spelled is each provider's own business
 (``ProviderAdapter.effort_settings``): OpenAI's ``reasoning.effort``,
 Anthropic's ``effort``, Gemini's ``thinking_level``, xAI's and an endpoint's
 ``reasoning_effort``.
@@ -39,6 +40,28 @@ def parse_effort(value: Any) -> EffortLevel | None:
     return None
 
 
+# The vocabulary in order, weakest first: what "nearest" is measured along.
+_ORDER: tuple[EffortLevel, ...] = get_args(EffortLevel)
+
+
+def nearest_effort(effort: EffortLevel, levels: tuple[EffortLevel, ...]) -> EffortLevel | None:
+    """The level of ``levels`` closest to ``effort``; ``None`` when ``levels`` is empty.
+
+    Exact when listed. Otherwise the nearest in the vocabulary's order, a tie
+    going to the lower (cheaper) one — XHigh on a model with high and max runs
+    on high, Max on one that stops at xhigh runs on xhigh. ``none`` (reasoning
+    off) is only ever the answer to ``none``: Minimal on a model with none and
+    low runs on low, while None on a model without it runs on its lowest level.
+    """
+    if not levels:
+        return None
+    if effort in levels:
+        return effort
+    candidates = [level for level in levels if level != "none"] or list(levels)
+    at = _ORDER.index(effort)
+    return min(candidates, key=lambda level: (abs(_ORDER.index(level) - at), _ORDER.index(level)))
+
+
 def supported_efforts(spec: str | None) -> tuple[EffortLevel, ...]:
     """The levels a model accepts, weakest first; empty when it takes none or is unknown."""
     facts = model_facts(spec)
@@ -52,9 +75,13 @@ def default_effort(spec: str | None) -> EffortLevel | None:
 
 
 def effort_model_settings(model: Any, current: Mapping[str, Any], effort: EffortLevel) -> dict[str, Any] | None:
-    """The call settings that apply ``effort`` to ``model``, or ``None`` to send nothing."""
+    """The call settings that apply ``effort`` (or the model's nearest level) to ``model``.
+
+    ``None`` sends nothing: a model that takes no effort, or an unknown one.
+    """
     spec = model_spec_of(model)
-    if effort not in supported_efforts(spec):
+    level = nearest_effort(effort, supported_efforts(spec))
+    if level is None:
         return None
     provider = provider_of(spec or "")
     if provider is None:
@@ -63,7 +90,7 @@ def effort_model_settings(model: Any, current: Mapping[str, Any], effort: Effort
         adapter = provider_adapter(provider)
     except UnknownProvider:
         return None
-    return adapter.effort_settings(model, current, effort)
+    return adapter.effort_settings(model, current, level)
 
 
 class EffortMiddleware(AgentMiddleware):
@@ -71,7 +98,8 @@ class EffortMiddleware(AgentMiddleware):
 
     One instance per agent build, which is per request: it holds the run's
     level and nothing else. On the main agent and every sub-agent and task
-    node, so a delegated sub-agent thinks as hard as the user asked.
+    node, so a delegated sub-agent thinks as hard as the user asked — or as
+    near to it as its own model goes.
     """
 
     def __init__(self, effort: EffortLevel) -> None:

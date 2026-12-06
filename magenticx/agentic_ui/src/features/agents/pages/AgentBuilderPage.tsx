@@ -52,7 +52,7 @@ export default function AgentBuilderPage({ mode }: { mode: "create" | "edit" }) 
   const { agentId: routeAgentId = "" } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { userId, agents, mySkills, userAgents } = useAgentsPage();
+  const { userId, agents, mySkills, userAgents, pluginsPath } = useAgentsPage();
   const isEdit = mode === "edit";
   const catalogs = useAgentCatalogs(userId);
   const { exportAgent, exportingId } = useExportAgent(userId);
@@ -223,6 +223,7 @@ export default function AgentBuilderPage({ mode }: { mode: "create" | "edit" }) 
       userAgents={userAgents}
       catalogs={catalogs}
       liveRows={isEdit ? live.tools : null}
+      pluginsHref={pluginsPath("mcp")}
       section={section}
       onSection={onSection}
       backLabel={isEdit ? (source?.name ?? "Agent") : "Agents"}

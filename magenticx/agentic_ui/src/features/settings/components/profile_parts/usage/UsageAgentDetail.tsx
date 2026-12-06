@@ -14,7 +14,6 @@ import {
   MIN_ANSWERS_FOR_RATIOS,
   cacheHitRate,
   callsPerAnswer,
-  costOf,
   fillDailySeries,
   formatPercent,
   formatRatio,
@@ -41,7 +40,7 @@ import {
 // Level 2b of the Usage tab: one agent as an entity — what it is (platform or
 // custom, its engine, version, when it was made) and how it behaves across
 // every conversation: what it spends per answer, how hard it works, how well
-// it caches, what it costs and how often it is cut off, where its tokens go
+// it caches and how often it is cut off, where its tokens go
 // (itself vs each sub-agent, by model), the tools it calls, its trend, and the
 // conversations it spent the most in.
 
@@ -88,7 +87,7 @@ export function UsageAgentDetail({
       <div className="space-y-6" aria-hidden>
         <Skeleton className="h-20 rounded-[1.4rem]" />
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {Array.from({ length: 6 }, (_, index) => (
+          {Array.from({ length: 5 }, (_, index) => (
             <Skeleton key={index} className="h-[6.75rem] rounded-[1.4rem]" />
           ))}
         </div>
@@ -109,12 +108,6 @@ export function UsageAgentDetail({
   const modelSum = [...modelTotals.values()].reduce((sum, value) => sum + value, 0);
   const models = [...modelTotals.entries()].sort((a, b) => b[1] - a[1]);
   const created = agent.createdAt ? new Date(agent.createdAt) : null;
-  // The agent entity carries its total cost; whether some of it went unpriced
-  // is only known per agent × model, so it is read from the groups.
-  const cost = costOf({
-    costMicros: agent.costMicros,
-    unpricedCalls: detail.groups.reduce((sum, group) => sum + group.unpricedCalls, 0),
-  });
   const cutOffRate = truncationRate(agent);
 
   return (
@@ -140,8 +133,7 @@ export function UsageAgentDetail({
           </div>
           <p className="text-xs text-muted-foreground tabular-nums">
             {agent.answers.toLocaleString()} answers · {agent.conversations.toLocaleString()} conversations ·{" "}
-            {formatCompactTokens(agent.totalTokens)} tokens
-            {cost.label !== "—" ? ` · ${cost.label}` : ""} in the {rangeLabel(range).toLowerCase()}
+            {formatCompactTokens(agent.totalTokens)} tokens in the {rangeLabel(range).toLowerCase()}
             {created && agent.kind === "custom" ? ` · created ${created.toLocaleDateString(undefined, { dateStyle: "medium" })}` : ""}
           </p>
         </div>
@@ -184,7 +176,6 @@ export function UsageAgentDetail({
                 hint="model time"
               />
               <KpiTile label="Cache hit" value={ratios ? formatPercent(cacheHitRate(agent)) : "—"} hint="of input reused" />
-              <KpiTile label="Cost" value={cost.label} hint={cost.note ?? "estimate at list prices"} />
               <KpiTile
                 label="Cut off"
                 value={agent.truncatedCalls.toLocaleString()}

@@ -29,9 +29,9 @@ const Checkbox = React.forwardRef<
     ref={ref}
     className={cn(
       "peer grid size-4 shrink-0 place-content-center rounded-[5px] border border-input bg-background text-primary-foreground shadow-[inset_0_1px_0_hsl(var(--foreground)/0.03)] ring-offset-background transition-[background-color,border-color] duration-150 focus-ring focus-visible:ring-offset-1",
-      "supports-[hover:hover]:hover:border-primary/60",
+      "[@media(hover:hover)]:hover:border-primary/60",
       "data-[state=checked]:border-primary data-[state=checked]:bg-primary",
-      "disabled:cursor-not-allowed disabled:opacity-50 supports-[hover:hover]:disabled:hover:border-input",
+      "disabled:cursor-not-allowed disabled:opacity-50 [@media(hover:hover)]:disabled:hover:border-input",
       className,
     )}
     {...props}

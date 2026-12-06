@@ -76,7 +76,7 @@ export function PluginsTabs({
               "focus-ring",
               selected
                 ? "text-foreground"
-                : "text-muted-foreground supports-[hover:hover]:hover:text-foreground",
+                : "text-muted-foreground [@media(hover:hover)]:hover:text-foreground",
             )}
           >
             {selected ? (

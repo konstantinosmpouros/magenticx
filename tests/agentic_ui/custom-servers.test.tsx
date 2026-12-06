@@ -175,9 +175,10 @@ describe("the custom server contract", () => {
 });
 
 describe("Custom servers in Settings → Providers", () => {
-  it("shows the server's row with its address, and an empty state without servers", async () => {
+  it("ends the list with an Add row, even without servers", async () => {
     renderTab([OPENAI]);
-    expect(await screen.findByText("No custom servers yet")).toBeInTheDocument();
+    const list = await screen.findByRole("list", { name: "Custom servers" });
+    expect(within(list).getByRole("button", { name: "Add a custom server" })).toBeInTheDocument();
   });
 
   it("enters a missing context window from the row", async () => {
@@ -216,14 +217,15 @@ describe("Custom servers in Settings → Providers", () => {
     expect(api.setCustomServerModelContext).not.toHaveBeenCalled();
   });
 
-  it("adds a server: checks the address first, shows the bridge's refusal, then saves", async () => {
+  it("adds a server in the row: checks the address first, shows the bridge's refusal, then saves", async () => {
     renderTab([OPENAI]);
-    fireEvent.click(await screen.findByRole("button", { name: /Add a custom server/ }));
-    const dialog = await screen.findByRole("dialog");
-    fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "Home Ollama" } });
-    fireEvent.change(within(dialog).getByLabelText("Base URL"), { target: { value: "http://10.0.0.5:11434/v1" } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Add and test" }));
-    expect(await within(dialog).findByText("Use an https:// address.")).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Add a custom server" }));
+    const form = await screen.findByRole("form", { name: "Add a custom server" });
+    fireEvent.click(within(form).getByRole("button", { name: "Name" }));
+    fireEvent.change(within(form).getByLabelText(/Name/), { target: { value: "Home Ollama" } });
+    fireEvent.change(within(form).getByLabelText("Base URL"), { target: { value: "http://10.0.0.5:11434/v1" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Save" }));
+    expect(await within(form).findByText("Use an https:// address.")).toBeInTheDocument();
     expect(api.createCustomServer).not.toHaveBeenCalled();
 
     api.createCustomServer.mockRejectedValueOnce(
@@ -232,43 +234,45 @@ describe("Custom servers in Settings → Providers", () => {
         detailObject: { code: "custom_server_url_invalid", message: "Private and local addresses can't be used." },
       }),
     );
-    fireEvent.change(within(dialog).getByLabelText("Base URL"), { target: { value: "https://ollama.local/v1" } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Add and test" }));
-    expect(await within(dialog).findByText("Private and local addresses can't be used.")).toBeInTheDocument();
+    fireEvent.change(within(form).getByLabelText("Base URL"), { target: { value: "https://ollama.local/v1" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Save" }));
+    expect(await within(form).findByText("Private and local addresses can't be used.")).toBeInTheDocument();
 
     const added = server({ name: "Home Ollama", needsKey: false, state: "validated", baseUrlHost: "ollama.example.org" });
     api.createCustomServer.mockResolvedValueOnce(added);
     api.getProviders.mockResolvedValue([OPENAI, added]);
-    fireEvent.change(within(dialog).getByLabelText("Base URL"), { target: { value: "https://ollama.example.org/v1" } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Add and test" }));
+    fireEvent.change(within(form).getByLabelText("Base URL"), { target: { value: "https://ollama.example.org/v1" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Save" }));
     await waitFor(() =>
       expect(api.createCustomServer).toHaveBeenLastCalledWith("u1", {
         name: "Home Ollama",
         baseUrl: "https://ollama.example.org/v1",
       }),
     );
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(within(row()).getByText("Home Ollama")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("form", { name: "Add a custom server" })).toBeNull());
+    await waitFor(() => expect(within(row()).getByText("Home Ollama")).toBeInTheDocument());
   });
 
-  it("sends the key with Add and clears it from the field", async () => {
+  it("names an unnamed server after its host, sends the key and clears it from the field", async () => {
     api.createCustomServer.mockResolvedValue(server());
     renderTab([]);
-    fireEvent.click(await screen.findByRole("button", { name: /Add a custom server/ }));
-    const dialog = await screen.findByRole("dialog");
-    fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "Team vLLM" } });
-    fireEvent.change(within(dialog).getByLabelText("Base URL"), { target: { value: "https://llm.example.com/v1" } });
-    const key = within(dialog).getByLabelText(/API key/) as HTMLInputElement;
+    fireEvent.click(await screen.findByRole("button", { name: "Add a custom server" }));
+    const form = await screen.findByRole("form", { name: "Add a custom server" });
+    fireEvent.change(within(form).getByLabelText("Base URL"), { target: { value: "https://llm.example.com/v1" } });
+    expect(within(form).queryByLabelText(/API key/)).toBeNull();
+    fireEvent.click(within(form).getByRole("button", { name: "API key" }));
+    const key = within(form).getByLabelText(/API key/) as HTMLInputElement;
     expect(key.type).toBe("password");
     fireEvent.change(key, { target: { value: "sk-secret" } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Add and test" }));
+    fireEvent.click(within(form).getByRole("button", { name: "Save" }));
     await waitFor(() =>
       expect(api.createCustomServer).toHaveBeenCalledWith("u1", {
-        name: "Team vLLM",
+        name: "llm.example.com",
         baseUrl: "https://llm.example.com/v1",
         apiKey: "sk-secret",
       }),
     );
+    expect(key.value).toBe("");
   });
 
   it("shows what the server said when it refused the key", async () => {
@@ -279,14 +283,16 @@ describe("Custom servers in Settings → Providers", () => {
       }),
     );
     renderTab([]);
-    fireEvent.click(await screen.findByRole("button", { name: /Add a custom server/ }));
-    const dialog = await screen.findByRole("dialog");
-    fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "Gateway" } });
-    fireEvent.change(within(dialog).getByLabelText("Base URL"), { target: { value: "https://gw.example.com/v1" } });
-    fireEvent.change(within(dialog).getByLabelText(/API key/), { target: { value: "bad" } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Add and test" }));
-    expect(await within(dialog).findByText(/The server rejected this key/)).toBeInTheDocument();
-    expect(within(dialog).getByText("Gateway says: “Invalid API key provided”")).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Add a custom server" }));
+    const form = await screen.findByRole("form", { name: "Add a custom server" });
+    fireEvent.change(within(form).getByLabelText("Base URL"), { target: { value: "https://gw.example.com/v1" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Name" }));
+    fireEvent.change(within(form).getByLabelText(/Name/), { target: { value: "Gateway" } });
+    fireEvent.click(within(form).getByRole("button", { name: "API key" }));
+    fireEvent.change(within(form).getByLabelText(/API key/), { target: { value: "bad" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Save" }));
+    expect(await within(form).findByText(/The server rejected this key/)).toBeInTheDocument();
+    expect(within(form).getByText("Gateway says: “Invalid API key provided”")).toBeInTheDocument();
   });
 
   it("edits only what changed", async () => {

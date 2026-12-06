@@ -145,12 +145,12 @@ describe("the Usage tab", () => {
     const headers: PanelHeader[] = [];
     renderTab(headers);
 
-    expect(screen.getByText("Tokens · 7 days")).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Period" })).toBeTruthy();
     expect(screen.getByText("+50%")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Agents/ }));
 
     await waitFor(() => expect(screen.getByText("Pricing analyst")).toBeTruthy());
-    expect(screen.getByText("Your custom agents")).toBeTruthy();
+    expect(screen.getByText("Your agents")).toBeTruthy();
     expect(headers.at(-1)).toMatchObject({ title: "Agents", backLabel: "Usage" });
 
     fireEvent.click(screen.getByRole("button", { name: /Compare/ }));

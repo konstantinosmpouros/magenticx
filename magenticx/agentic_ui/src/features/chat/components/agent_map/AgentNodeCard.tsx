@@ -41,14 +41,14 @@ export function AgentNodeCard({ node, now, expanded, onToggle, className }: Agen
         className={cn(
           "relative flex h-14 items-center gap-3 overflow-hidden rounded-2xl border px-3 transition-[border-color,box-shadow,background-color] duration-200",
           "bg-[linear-gradient(180deg,hsl(var(--background))_0%,hsl(var(--secondary)/0.5)_100%)]",
-          "supports-[hover:hover]:group-hover/node:border-primary/40 supports-[hover:hover]:group-hover/node:shadow-card",
+          "[@media(hover:hover)]:group-hover/node:border-primary/40 [@media(hover:hover)]:group-hover/node:shadow-card",
           active ? "border-transparent" : "border-border/70",
         )}
       >
         <span className="pointer-events-none absolute inset-x-0 top-0 h-8 bg-gradient-to-b from-primary/[0.05] to-transparent" />
         <span
           className={cn(
-            "relative flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full transition-transform duration-300 ease-out motion-safe:supports-[hover:hover]:group-hover/node:scale-110",
+            "relative flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full transition-transform duration-300 ease-out motion-safe:[@media(hover:hover)]:group-hover/node:scale-110",
             active
               ? "bg-[hsl(var(--subagent-active)/0.12)] text-[hsl(var(--subagent-active))]"
               : "bg-primary/[0.1] text-primary",
@@ -83,7 +83,7 @@ export function AgentNodeCard({ node, now, expanded, onToggle, className }: Agen
                 onToggle();
               }}
               aria-label={`${expanded ? "Hide" : "Show"} the ${childCount} sub-agent${childCount === 1 ? "" : "s"} it delegated to`}
-              className="relative flex h-7 flex-shrink-0 items-center gap-1 rounded-full border border-border/70 bg-background/70 px-2 text-xs font-medium tabular-nums text-muted-foreground transition-colors supports-[hover:hover]:hover:border-primary/40 supports-[hover:hover]:hover:text-foreground"
+              className="relative flex h-7 flex-shrink-0 items-center gap-1 rounded-full border border-border/70 bg-background/70 px-2 text-xs font-medium tabular-nums text-muted-foreground transition-colors [@media(hover:hover)]:hover:border-primary/40 [@media(hover:hover)]:hover:text-foreground"
             >
               <GitBranch className="h-3 w-3" aria-hidden />
               {childCount}
@@ -132,7 +132,7 @@ export function AgentNodeCard({ node, now, expanded, onToggle, className }: Agen
         ) : null}
         <ChevronRight
           aria-hidden
-          className="relative hidden h-4 w-4 flex-shrink-0 text-muted-foreground/70 transition-transform sm:block duration-200 motion-safe:supports-[hover:hover]:group-hover/node:translate-x-0.5"
+          className="relative hidden h-4 w-4 flex-shrink-0 text-muted-foreground/70 transition-transform sm:block duration-200 motion-safe:[@media(hover:hover)]:group-hover/node:translate-x-0.5"
         />
       </div>
     </div>

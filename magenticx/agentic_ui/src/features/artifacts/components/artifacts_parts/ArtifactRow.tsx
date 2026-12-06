@@ -63,7 +63,7 @@ function ArtifactRowImpl({
       data-testid="artifact-item"
       initial={reduceMotion || introDelay === null ? false : { opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3, ease: EASE, delay: introDelay ?? 0 }}
+      transition={{ duration: 0.2, ease: EASE, delay: introDelay ?? 0 }}
       className={cn(
         "group relative isolate flex min-h-[60px] items-center gap-3 border-x border-border bg-card py-2.5 pl-3.5 pr-1.5 transition-colors duration-150 hover:bg-[hsl(var(--hover-surface))] sm:gap-3.5 sm:pl-5 sm:pr-3",
         first ? "rounded-t-[1.25rem] border-t" : "border-t border-t-border/60",

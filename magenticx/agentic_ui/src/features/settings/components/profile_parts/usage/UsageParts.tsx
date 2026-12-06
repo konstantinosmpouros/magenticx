@@ -6,7 +6,6 @@ import {
   Archive,
   ArrowDownRight,
   ArrowUpRight,
-  ChevronRight,
   Info,
   Layers,
   Minus,
@@ -17,13 +16,12 @@ import {
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { Skeleton } from "@/shared/ui/skeleton";
-import { cn, formatCompactTokens, formatCost, formatModelTime, formatSeconds } from "@/shared/lib/utils";
+import { cn, formatCompactTokens, formatModelTime, formatSeconds } from "@/shared/lib/utils";
 import type { UsageRange } from "@/shared/lib/api";
 import type { UsageAgentGroup, UsageAgentKind, UsageToolBreakdown } from "@/shared/lib/types";
 import {
   RANGE_OPTIONS,
   contextFill,
-  costOf,
   formatPercent,
   ratio,
   toolAvgDuration,
@@ -32,14 +30,141 @@ import {
   truncationRate,
 } from "@/features/settings/lib/usageMetrics";
 import { SoftPanel } from "@/shared/ui/surfaces";
+import { HelpTip } from "@/shared/ui/help-tip";
 import { PREMIUM_MENU_CLASS } from "@/shared/ui/premium-modal-shell";
 
 // The pieces every page of the Usage tab is built from, so the Overview, the
 // lists and the two drill-downs read as one design: tiles, ranking bars, the
 // agent × model table, the context fill bar, and the loading / empty / error
 // states. Same surfaces as the rest of settings (SoftPanel, eyebrow labels).
+// The minimal set (Stat, Help, Share, ShowAll, ToolRows) was the Overview's
+// own; it lives here since one conversation's page shares it.
 
 const EYEBROW = "text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground";
+
+/** "vs last week", said once for every number that shows it. */
+const VS_LAST_WEEK = "vs last week: the last 7 days against the 7 days before, (this − before) ÷ before. Shown on 7 days only.";
+
+/** The ? beside a number or heading, in the Settings shell's dark menu style. */
+export function Help({ label, text, withChange = false }: { label: string; text: string; withChange?: boolean }) {
+  return (
+    <HelpTip label={label} contentClassName={PREMIUM_MENU_CLASS}>
+      <p>{text}</p>
+      {withChange ? <p className="mt-1.5">{VS_LAST_WEEK}</p> : null}
+    </HelpTip>
+  );
+}
+
+/** A section heading with its ?, as the Overview's Models and Tools have. */
+export function HelpHeading({ title, help, children }: { title: string; help: string; children?: ReactNode }) {
+  return (
+    <h3 className="flex items-center gap-2 text-base font-semibold text-foreground">
+      {title}
+      <Help label={title} text={help} />
+      {children}
+    </h3>
+  );
+}
+
+/**
+ * One big number with its ? and a small line under it: its change vs the week
+ * before (Overview, 7 days only) or a hint. A slower answer is the one change
+ * worth a warning colour; the others stay neutral. A missing value leaves the
+ * number out rather than printing a dash.
+ */
+export function Stat({
+  label,
+  value,
+  help,
+  change = null,
+  hint,
+  slowerIsWorse = false,
+}: {
+  label: string;
+  value: string | null;
+  help: string;
+  change?: { label: string; direction: "up" | "down" | "flat" } | null;
+  hint?: string;
+  slowerIsWorse?: boolean;
+}) {
+  const Icon = change?.direction === "up" ? ArrowUpRight : change?.direction === "down" ? ArrowDownRight : Minus;
+  const warn = slowerIsWorse && change?.direction === "up";
+  return (
+    <SoftPanel className="flex min-w-0 flex-col px-4 py-3">
+      <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <span className="truncate">{label}</span>
+        <Help label={label} text={help} withChange={Boolean(change)} />
+      </span>
+      {value === null ? (
+        <span className="mt-1 h-[33px]" aria-hidden />
+      ) : (
+        <span className="mt-1 truncate text-[22px] font-bold tabular-nums tracking-tight text-foreground">{value}</span>
+      )}
+      <span className="mt-1 flex min-h-4 min-w-0 items-center gap-1 text-[11px] tabular-nums text-muted-foreground">
+        {change ? (
+          <>
+            <span className={cn("inline-flex items-center gap-0.5", warn ? "text-warning" : "text-foreground/70")}>
+              <Icon className="size-3" aria-hidden />
+              {change.label}
+            </span>
+            vs last week
+          </>
+        ) : hint ? (
+          <span className="truncate">{hint}</span>
+        ) : null}
+      </span>
+    </SoftPanel>
+  );
+}
+
+/** A thin bar under a list row: its share of the largest one in the list. */
+export function Share({ fraction }: { fraction: number }) {
+  return (
+    <span className="mt-1.5 block h-[3px] overflow-hidden rounded-full bg-muted/60" aria-hidden>
+      <span className="block h-full rounded-full bg-primary" style={{ width: `${Math.max(2, Math.round(fraction * 100))}%` }} />
+    </span>
+  );
+}
+
+/** The row at the foot of a short list that opens it in full (and closes it again). */
+export function ShowAll({ open, total, noun, onToggle }: { open: boolean; total: number; noun: string; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      onClick={onToggle}
+      className="w-full px-4 py-2.5 text-left text-[12.5px] font-medium text-primary transition-colors hover:bg-[hsl(var(--hover-surface))] focus-ring"
+    >
+      {open ? "Show fewer" : `Show all ${total} ${noun}`}
+    </button>
+  );
+}
+
+/** The short tools list: name, share bar, calls and how often they failed. */
+export function ToolRows({ tools }: { tools: UsageToolBreakdown[] }) {
+  const largest = Math.max(1, ...tools.map((tool) => tool.calls));
+  return (
+    <>
+      {tools.map((tool) => {
+        const failRate = ratio(tool.errors, tool.calls);
+        return (
+          <div key={tool.toolName} className="flex items-center gap-4 px-4 py-2.5">
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-mono text-[12.5px] text-foreground">{tool.toolName}</span>
+              <Share fraction={tool.calls / largest} />
+            </span>
+            <span className="shrink-0 text-right tabular-nums">
+              <span className="block text-[13px] font-semibold text-foreground">{tool.calls.toLocaleString()} calls</span>
+              <span className={cn("block text-[11.5px]", tool.errors > 0 ? "text-warning" : "text-muted-foreground")}>
+                {tool.errors > 0 ? `${formatPercent(failRate)} fail` : "no errors"}
+              </span>
+            </span>
+          </div>
+        );
+      })}
+    </>
+  );
+}
 
 export function KpiTile({
   label,
@@ -70,6 +195,43 @@ export function KpiTile({
   );
 }
 
+/** A small two-option switch (a period, a chart metric): the chosen one on a raised chip. */
+export function Segmented<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+  size = "md",
+}: {
+  label: string;
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+  size?: "sm" | "md";
+}) {
+  return (
+    <div className="inline-flex rounded-xl bg-muted/40 p-1" role="group" aria-label={label}>
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          aria-pressed={value === option.value}
+          onClick={() => onChange(option.value)}
+          className={cn(
+            "rounded-lg font-medium transition-colors focus-ring",
+            size === "sm" ? "px-2.5 py-1 text-xs" : "px-3 py-1.5 text-[13px]",
+            value === option.value
+              ? "bg-background text-foreground shadow-sm"
+              : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function RangeSelect({ value, onChange }: { value: UsageRange; onChange: (range: UsageRange) => void }) {
   return (
     <Select value={value} onValueChange={(next) => onChange(next as UsageRange)}>
@@ -87,39 +249,6 @@ export function RangeSelect({ value, onChange }: { value: UsageRange; onChange: 
         ))}
       </SelectContent>
     </Select>
-  );
-}
-
-/** A row that opens a deeper page: icon, title, a one-line detail, a chevron. */
-export function DrillCard({
-  icon: Icon,
-  title,
-  detail,
-  onClick,
-}: {
-  icon: LucideIcon;
-  title: string;
-  detail: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="group flex w-full min-w-0 items-center gap-3 rounded-[1.4rem] bg-muted/30 px-4 py-4 text-left transition-[background-color,transform] duration-150 hover:bg-muted/50 active:scale-[0.99] focus-ring motion-reduce:transition-none"
-    >
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-        <Icon className="h-[18px] w-[18px]" aria-hidden />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold text-foreground">{title}</span>
-        <span className="block truncate text-xs text-muted-foreground">{detail}</span>
-      </span>
-      <ChevronRight
-        className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none"
-        aria-hidden
-      />
-    </button>
   );
 }
 
@@ -181,8 +310,8 @@ export function AgentGroupTable({
   const largest = Math.max(1, ...groups.map((g) => g.inputTokens + g.outputTokens));
   return (
     <SoftPanel className="divide-y divide-border/40 overflow-hidden">
-      <div className="hidden grid-cols-[minmax(0,1fr)_4rem_5rem_4.5rem_4.5rem_5rem] gap-3 px-5 py-2.5 sm:grid">
-        {["Agent · model", "Calls", "Tokens", "Cached", "Time", "Cost"].map((heading, index) => (
+      <div className="hidden grid-cols-[minmax(0,1fr)_4rem_5rem_4.5rem_4.5rem] gap-3 px-5 py-2.5 sm:grid">
+        {["Agent · model", "Calls", "Tokens", "Cached", "Time"].map((heading, index) => (
           <span key={heading} className={cn(EYEBROW, index > 0 && "text-right")}>
             {heading}
           </span>
@@ -190,7 +319,6 @@ export function AgentGroupTable({
       </div>
       {groups.map((group) => {
         const tokens = group.inputTokens + group.outputTokens;
-        const cost = costOf(group);
         const name = (
           <span className="flex min-w-0 items-center gap-2">
             {group.scope === "subagent" ? (
@@ -213,7 +341,7 @@ export function AgentGroupTable({
         const canOpen = Boolean(onOpenAgent && group.scope === "main" && group.agentId);
         return (
           <div key={`${group.scope}:${group.agentId ?? ""}:${group.agentName}:${group.model ?? ""}`} className="space-y-2 px-5 py-3">
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 text-sm tabular-nums sm:grid-cols-[minmax(0,1fr)_4rem_5rem_4.5rem_4.5rem_5rem]">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 text-sm tabular-nums sm:grid-cols-[minmax(0,1fr)_4rem_5rem_4.5rem_4.5rem]">
               {canOpen ? (
                 <button
                   type="button"
@@ -236,12 +364,6 @@ export function AgentGroupTable({
                 {formatPercent(ratio(group.cachedInputTokens, group.inputTokens))}
               </span>
               <span className="hidden text-right text-muted-foreground sm:block">{formatModelTime(group.modelMs)}</span>
-              <span
-                className="hidden text-right text-muted-foreground sm:block"
-                title={cost.note ? `Estimate (${cost.note})` : "Estimate at list prices"}
-              >
-                {cost.label}
-              </span>
             </div>
             <ShareBar fraction={tokens / largest} />
           </div>
@@ -251,20 +373,11 @@ export function AgentGroupTable({
   );
 }
 
-/**
- * A list row's total: tokens, with the estimated cost under it when there is
- * one. A row whose answers predate pricing (cost 0) shows tokens alone rather
- * than "$0.00".
- */
-export function TokensWithCost({ tokens, costMicros }: { tokens: number; costMicros: number }) {
+/** A list row's total tokens, right-aligned at the end of the row. */
+export function TokensCell({ tokens }: { tokens: number }) {
   return (
-    <span className="w-16 shrink-0 text-right tabular-nums">
-      <span className="block text-sm font-semibold text-foreground">{formatCompactTokens(tokens)}</span>
-      {costMicros > 0 ? (
-        <span className="block text-[11px] text-muted-foreground" title="Estimate at list prices">
-          {formatCost(costMicros)}
-        </span>
-      ) : null}
+    <span className="w-16 shrink-0 text-right text-sm font-semibold tabular-nums text-foreground">
+      {formatCompactTokens(tokens)}
     </span>
   );
 }

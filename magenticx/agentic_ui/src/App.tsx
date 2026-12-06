@@ -68,7 +68,7 @@ const CookiePolicy = lazy(loadCookiePolicy);
 const NotFound = lazy(loadNotFound);
 
 // The stored theme as an explicit choice (theme-init.js has normally done this
-// before paint): a missing or "system" value becomes Daylight or Midnight from
+// before paint): a missing or "system" value becomes Daylight or Obsidian from
 // the device's preference, once. Also next-themes' default, for blocked storage.
 const initialTheme = migrateStoredTheme();
 
@@ -78,7 +78,7 @@ const App = () => {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Themes are defined in src/styles/theme: `data-theme` picks one (the
-          legacy "light"/"dark" map to Daylight and Midnight; there is no
+          legacy "light"/"dark" map to Daylight and Obsidian (and "midnight", the dark theme Obsidian replaced, to Obsidian); there is no
           System option), and ThemeModeSync adds the `dark` class for the dark ones. */}
       <ThemeProvider
         attribute="data-theme"

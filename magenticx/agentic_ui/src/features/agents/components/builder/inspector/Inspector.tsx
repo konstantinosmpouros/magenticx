@@ -14,8 +14,8 @@ import {
   IdentitySection,
   InstructionsSection,
   SkillsSection,
-  ToolsSection,
 } from "./MainSections";
+import { ToolsSection } from "./ToolsSection";
 import { ApprovalsSection } from "./ApprovalsSection";
 import { SubagentForm } from "./SubagentForm";
 import { SelectedIndicator } from "@/shared/ui/selected-indicator";
@@ -50,13 +50,20 @@ export const Inspector = forwardRef<
   { selectedUid, section, onSection, issues, approvalsFailed, retryingApprovals, onRetryApprovals },
   ref,
 ) {
-  const { draft, select, draft: { name } } = useBuilder();
+  const { draft, select, mcp, draft: { name } } = useBuilder();
   const reduceMotion = useReducedMotion();
   const at = useMemo(
     () => (selectedUid === ROOT_UID ? null : locate(draft, selectedUid)),
     [draft, selectedUid],
   );
   const isRoot = selectedUid === ROOT_UID || !at;
+
+  // Tools counts the definition's own MCP tools and the user's servers' tools switched on, once each.
+  const toolCount = useMemo(() => {
+    const keys = new Set(draft.tools);
+    for (const entry of mcp.servers) for (const item of entry.tools) if (item.on) keys.add(item.key);
+    return keys.size;
+  }, [draft.tools, mcp.servers]);
 
   const tabs: InspectorTab[] = useMemo(() => {
     const flagged = new Set(
@@ -70,14 +77,14 @@ export const Inspector = forwardRef<
       flagged: flagged.has(id),
       count:
         id === "tools"
-          ? draft.tools.length || null
+          ? toolCount || null
           : id === "skills"
             ? draft.skills.length || null
             : id === "files"
               ? draft.files.length || null
               : null,
     }));
-  }, [issues, draft.tools.length, draft.skills.length, draft.files.length]);
+  }, [issues, toolCount, draft.skills.length, draft.files.length]);
 
   const Glyph = mapIcon(draft.icon || "bot");
   const trail = at

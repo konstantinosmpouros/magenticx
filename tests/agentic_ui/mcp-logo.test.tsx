@@ -2,7 +2,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { McpServerTile } from "@/features/plugins/components/mcp_parts/McpServerTile";
+import { McpServerTile } from "@/shared/ui/McpServerTile";
 import { resetSiteIconFailures } from "@/shared/lib/siteIcons";
 import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
 

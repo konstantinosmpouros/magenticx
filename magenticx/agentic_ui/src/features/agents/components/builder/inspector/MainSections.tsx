@@ -1,19 +1,9 @@
 import { useMemo, useRef, useState, type ChangeEvent, type DragEvent } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import {
-  ChevronDown,
-  FileText,
-  Lock,
-  Plus,
-  Sparkles,
-  Trash2,
-  Upload,
-  Wrench,
-} from "lucide-react";
+import { FileText, Lock, Plus, Sparkles, Trash2, Upload } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
 import { ToggleSwitch } from "@/shared/ui/surfaces";
-import type { AgentDraftFile, AgentDraftSubAgent } from "@/shared/lib/types";
+import type { AgentDraftFile } from "@/shared/lib/types";
 import {
   FILE_EXTENSIONS,
   MAX_DESCRIPTION_CHARS,
@@ -44,8 +34,8 @@ import {
 import { invalidProps } from "./fieldProps";
 
 /**
- * The main agent's tabs, but Approvals (ApprovalsSection): Identity,
- * Instructions, Tools, Skills and Files. Each edits the shared draft through
+ * The main agent's tabs, but Tools (ToolsSection) and Approvals
+ * (ApprovalsSection): Identity, Instructions, Skills and Files. Each edits the shared draft through
  * the builder's dispatch and shows the issues placed on its fields.
  */
 
@@ -221,143 +211,6 @@ export function InstructionsSection() {
     </div>
   );
 }
-
-export function ToolsSection() {
-  const { draft, dispatch, catalogs, issuesFor } = useBuilder();
-  const issues = issuesFor(ROOT_UID, "tools");
-  const reduceMotion = useReducedMotion();
-  const [builtinsOpen, setBuiltinsOpen] = useState(false);
-  // The agent's declared MCP tools grouped by server (`server/tool` keys).
-  const chosenGroups = useMemo(() => {
-    const byServer = new Map<string, string[]>();
-    for (const key of draft.tools) {
-      const server = key.slice(0, Math.max(0, key.indexOf("/"))) || "MCP";
-      byServer.set(server, [...(byServer.get(server) ?? []), key]);
-    }
-    return [...byServer.entries()];
-  }, [draft.tools]);
-  const usedBelow = (key: string) => countUsesBelow(draft.subagents, key);
-
-  return (
-    <div data-tour="agent-tools" className="flex flex-col gap-6">
-      <div className="flex flex-col gap-3">
-        {/* No picker here: MCP tools come from the servers a user adds to
-            their own registry and are switched on per agent in its Tools tab.
-            Tools an imported definition already declares stay listed, so they
-            can still be seen and removed. */}
-        <SectionHeading
-          title="MCP tools"
-          description="Switch on tools from your connected servers in the agent's Tools tab once it is saved."
-        />
-        <div id={fieldId(ROOT_UID, "tools")} tabIndex={-1} className="focus-visible:outline-none">
-          <FieldIssues issues={issues} />
-        </div>
-        {!draft.tools.length ? (
-          <EmptyNote>
-            None declared. It can still think, write, plan and use its built-in tools.
-          </EmptyNote>
-        ) : (
-          <div className="flex flex-col gap-3">
-            {chosenGroups.map(([server, keys]) => (
-              <div key={server}>
-                <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                  {server}
-                </p>
-                <ul className="flex flex-col gap-1.5">
-                  {keys.map((key) => {
-                    const below = usedBelow(key);
-                    return (
-                      <li
-                        key={key}
-                        className="group flex items-center gap-2.5 rounded-xl border border-border/60 bg-background/60 px-3 py-2"
-                      >
-                        <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                          <Wrench className="h-3.5 w-3.5" aria-hidden />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[13px] font-medium text-foreground">
-                            {key.slice(key.indexOf("/") + 1)}
-                          </span>
-                        </span>
-                        <button
-                          type="button"
-                          className={cn(ICON_BUTTON, "hover:text-destructive")}
-                          aria-label={`Remove ${key}${below ? ` (also from ${below} sub-agent${below === 1 ? "" : "s"})` : ""}`}
-                          title={below ? `Also removed from ${below} sub-agent${below === 1 ? "" : "s"}` : "Remove"}
-                          onClick={() => dispatch({ type: "remove-tool", key })}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" aria-hidden />
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <div className="rounded-2xl border border-border/60 bg-muted/20">
-        <button
-          type="button"
-          onClick={() => setBuiltinsOpen((open) => !open)}
-          aria-expanded={builtinsOpen}
-          className="flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left focus-ring"
-        >
-          <span className="min-w-0">
-            <span className="block text-[13px] font-semibold text-foreground">
-              Built-in tools · always available
-            </span>
-            <span className="mt-0.5 block text-xs text-muted-foreground">
-              {catalogs.builtins.length
-                ? `${catalogs.builtins.length} tools every agent has: files, planning, memory, delegation… Choose which ask first in Approvals.`
-                : "Files, planning, memory and delegation — every agent has them. Choose which ask first in Approvals."}
-            </span>
-          </span>
-          <ChevronDown
-            className={cn("h-4 w-4 flex-shrink-0 text-muted-foreground transition-transform", builtinsOpen && "rotate-180")}
-            aria-hidden
-          />
-        </button>
-        <AnimatePresence initial={false}>
-          {builtinsOpen && catalogs.builtins.length ? (
-            <motion.ul
-              initial={reduceMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
-              animate={reduceMotion ? { opacity: 1 } : { height: "auto", opacity: 1 }}
-              exit={reduceMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
-              transition={{ duration: 0.2, ease: "easeOut" }}
-              className="overflow-hidden px-4"
-            >
-              {catalogs.builtins.map((tool) => (
-                <li
-                  key={tool.name}
-                  className="flex items-start gap-2.5 border-t border-border/40 py-2 first:border-t-0"
-                >
-                  <code className="mt-px flex-shrink-0 rounded bg-muted/60 px-1.5 py-px font-mono text-[11px] text-foreground">
-                    {tool.name}
-                  </code>
-                  <span className="min-w-0 flex-1 text-xs leading-snug text-muted-foreground">
-                    {tool.description || tool.group}
-                    {tool.mainOnly ? " · main agent only" : ""}
-                  </span>
-                </li>
-              ))}
-              <li className="h-2" aria-hidden />
-            </motion.ul>
-          ) : null}
-        </AnimatePresence>
-      </div>
-    </div>
-  );
-}
-
-/** How many sub-agents, at any depth, list this tool themselves. */
-const countUsesBelow = (nodes: AgentDraftSubAgent[], key: string): number =>
-  nodes.reduce(
-    (sum, node) => sum + (node.tools.includes(key) ? 1 : 0) + countUsesBelow(node.subagents ?? [], key),
-    0,
-  );
 
 export function SkillsSection() {
   const { draft, dispatch, mySkills, issuesFor } = useBuilder();

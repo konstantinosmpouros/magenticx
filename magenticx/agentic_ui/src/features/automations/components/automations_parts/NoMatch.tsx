@@ -17,7 +17,7 @@ export function NoMatch({
       <button
         type="button"
         onClick={onClear}
-        className="rounded-full px-3 py-1.5 text-xs font-medium text-primary transition-colors focus-ring supports-[hover:hover]:hover:bg-primary/10 [@media(pointer:coarse)]:min-h-11"
+        className="rounded-full px-3 py-1.5 text-xs font-medium text-primary transition-colors focus-ring [@media(hover:hover)]:hover:bg-primary/10 [@media(pointer:coarse)]:min-h-11"
       >
         {actionLabel}
       </button>

@@ -1,8 +1,7 @@
 import { Fragment, useId, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ChevronDown, KeyRound, Loader2, MoreHorizontal, Pencil, Plug, Power, Trash2, type LucideIcon } from "lucide-react";
+import { ChevronDown, KeyRound, Loader2, MoreHorizontal, Pencil, Plug, Trash2, type LucideIcon } from "lucide-react";
 
-import { Button } from "@/shared/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,7 +10,6 @@ import {
   DropdownMenuTrigger,
 } from "@/shared/ui/dropdown-menu";
 import { ProviderLogo } from "@/shared/ui/provider-logo";
-import { StatusChip } from "@/shared/ui/status-chip";
 import { ToggleSwitch } from "@/shared/ui/surfaces";
 import { useTouchMenuTrigger } from "@/shared/hooks/useTouchMenuTrigger";
 import { providerStateChip } from "@/shared/lib/providers";
@@ -22,6 +20,7 @@ import {
   modelsNeedingContext,
   providerFactsLine,
   providerRowActions,
+  providerRowMeta,
   SWITCHABLE_PROVIDER_STATES,
   type ProviderRowAction,
 } from "@/features/settings/lib/providerRows";
@@ -38,7 +37,7 @@ const ACTION_ICONS: Record<ProviderRowAction["id"], LucideIcon> = {
   remove: Trash2,
 };
 
-/** What opens under a row (the key form, a server's models): it fades in, indented under the name. */
+/** What opens under a row (a server's models): it fades in, indented under the name. */
 function RowDrawer({ open, id, children }: { open: boolean; id?: string; children: ReactNode }) {
   const reduceMotion = useReducedMotion();
   return (
@@ -50,7 +49,7 @@ function RowDrawer({ open, id, children }: { open: boolean; id?: string; childre
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, transition: { duration: 0.12 } }}
           transition={{ duration: 0.2, ease: "easeOut" }}
-          className="pb-4 pl-[4.25rem] pr-5 max-[420px]:pl-4 max-[420px]:pr-4"
+          className="pb-4 pl-14 pr-5 max-[420px]:pl-4 max-[420px]:pr-4"
         >
           {children}
         </motion.div>
@@ -60,17 +59,19 @@ function RowDrawer({ open, id, children }: { open: boolean; id?: string; childre
 }
 
 /**
- * One provider in Settings → Providers, in the anatomy of an MCP
- * server's row on the Plugins page: the provider's logo on its plate, its
- * name and state chip, one line of facts (models found, when it was tested,
- * the key's hint inside the fresh-sign-in window); on the right the one
- * action its state needs (Set up, Replace key), the on/off switch, and a ⋯
- * menu with the rest (Test connection, Replace key, Remove). Only the actions
- * a state allows are offered (plan 47 §3.2; `providerRowActions`).
+ * One provider in Settings → Providers, kept minimal: the logo, the name and
+ * one short muted word for its state (the key's tail, a model count, "Off"…;
+ * the full facts line is the word's tooltip); on the right the one action its
+ * state needs (Connect, Replace key), the on/off switch, and a ⋯ menu with the
+ * rest (Test connection, Replace key, Remove). Only the actions a state allows
+ * are offered (plan 47 §3.2; `providerRowActions`).
+ *
+ * Connect and Replace key turn the row itself into the key field (Save inside,
+ * ✕ to cancel): nothing opens below, so the list does not move.
  *
  * A custom server (plan 47 §3.12) wears the same anatomy: the neutral server
- * plate, its address first in the facts line, Edit in the ⋯ menu, and — when
- * the server listed models without a known context window — a line saying how
+ * plate, its address as the muted word, Edit in the ⋯ menu, and — when the
+ * server listed models without a known context window — a line saying how
  * many, which opens the models under the row to enter them.
  */
 export function ProviderRow({
@@ -121,10 +122,11 @@ export function ProviderRow({
   const [modelsOpen, setModelsOpen] = useState(false);
   const missing = custom ? modelsNeedingContext(provider).length : 0;
   const listed = provider.serverModels?.length ?? 0;
+  const meta = providerRowMeta(provider);
   // The one action a state cannot do without sits on the row; the rest are in ⋯.
   const primary =
     state === "not_configured"
-      ? { label: "Set up", onClick: keyed ? onOpenForm : onTest }
+      ? { label: "Connect", onClick: keyed ? onOpenForm : onTest }
       : state === "broken"
         ? keyed
           ? { label: "Replace key", onClick: onOpenForm }
@@ -138,33 +140,47 @@ export function ProviderRow({
       data-provider={provider.id}
       className="group/row transition-colors duration-150 ease-out hover:bg-[hsl(var(--hover-surface))] focus-within:bg-[hsl(var(--hover-surface))]"
     >
-      <div className="flex items-center gap-1.5 py-1.5 pl-2 pr-3 max-[420px]:pr-2">
-        <div className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-3 py-2 max-[420px]:px-2">
-          <ProviderLogo providerId={provider.id} />
-          <div className="min-w-0 flex-1">
-            <div className="flex min-w-0 items-center gap-2">
-              {/* The name keeps its room; the chip gives way first on a phone. */}
-              <span
-                className={cn(
-                  "text-sm font-semibold text-foreground",
-                  // A user's own name can be long (48 characters): it truncates past
-                  // a share of the line, and the chip gives way before it does.
-                  custom ? "max-w-[60%] shrink-0 truncate" : "shrink-0",
-                )}
-              >
-                {provider.name || provider.id}
-              </span>
-              <StatusChip
-                tone={chip.tone}
-                label={chip.label}
-                icon={state === "inactive" ? Power : undefined}
-                className="min-w-0"
-              />
-            </div>
-            <p id={metaId} className="mt-1 truncate text-xs tabular-nums text-muted-foreground">
-              {provider.kind === "endpoint" ? "Endpoint · " : ""}
-              {providerFactsLine(provider)}
-            </p>
+      <div
+        className={cn(
+          "flex min-h-[3.25rem] items-center gap-3 py-2 pl-4 pr-2.5",
+          // A phone has no room beside the name: the key field takes its own line.
+          formOpen && "items-start max-[480px]:flex-wrap",
+        )}
+      >
+        <div className={cn("flex min-w-0 items-center gap-3", formOpen ? "h-9 w-36 shrink-0 max-[480px]:w-full" : "flex-1")}>
+          <ProviderLogo providerId={provider.id} size="row" />
+          <span
+            className={cn(
+              "text-[13.5px] font-medium text-foreground",
+              custom || formOpen ? "min-w-0 truncate" : "shrink-0",
+            )}
+          >
+            {provider.name || provider.id}
+          </span>
+          {formOpen ? null : (
+            <span
+              id={metaId}
+              title={state === "not_configured" ? undefined : providerFactsLine(provider)}
+              className={cn(
+                "flex min-w-0 items-center gap-1.5 truncate text-xs tabular-nums",
+                state === "broken" ? "text-destructive" : "text-muted-foreground/80",
+              )}
+            >
+              {state === "active" ? (
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-success" aria-hidden />
+              ) : null}
+              {/* The state's word stays for assistive tech when the row shows less. */}
+              {meta.word ? <span className="truncate">{meta.word}</span> : null}
+              {meta.srOnly ? <span className="sr-only">{chip.label}</span> : null}
+              {meta.detail ? <span className={cn("truncate", meta.mono && "font-mono")}>{meta.detail}</span> : null}
+            </span>
+          )}
+        </div>
+
+        {formOpen ? (
+          <ProviderKeyForm provider={provider} busy={busy} onSave={onSave} onCancel={onCloseForm} />
+        ) : (
+          <>
             {custom && listed > 0 && state !== "broken" ? (
               <button
                 type="button"
@@ -172,7 +188,7 @@ export function ProviderRow({
                 aria-expanded={modelsOpen}
                 aria-controls={modelsId}
                 className={cn(
-                  "relative -ml-1.5 mt-1 inline-flex max-w-full items-center gap-1 whitespace-nowrap rounded-full px-1.5 py-0.5 text-left text-xs font-medium transition-colors focus-ring after:absolute after:-inset-y-2.5 after:inset-x-0 after:content-['']",
+                  "relative inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-xs font-medium transition-colors focus-ring after:absolute after:-inset-y-2 after:inset-x-0 after:content-['']",
                   missing
                     ? "text-warning hover:bg-warning/10"
                     : "text-muted-foreground hover:bg-[hsl(var(--hover-surface-strong))] hover:text-foreground",
@@ -193,45 +209,26 @@ export function ProviderRow({
                 />
               </button>
             ) : null}
-            {primary && !formOpen ? (
-              // A phone has no room beside the name: the action moves under the facts.
+            {busy ? <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" aria-label="Working" /> : null}
+            {primary ? (
               <button
                 type="button"
                 data-tour={state === "not_configured" ? "provider-setup" : undefined}
                 onClick={primary.onClick}
                 disabled={busy}
                 className={cn(
-                  "relative -ml-2 mt-1 inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-medium transition-colors focus-ring after:absolute after:-inset-y-2.5 after:inset-x-0 after:content-[''] min-[481px]:hidden",
-                  state === "broken" ? "text-destructive hover:bg-destructive/10" : "text-primary hover:bg-primary/10",
+                  "relative h-7 shrink-0 rounded-full px-3 text-xs font-medium transition-colors focus-ring disabled:opacity-50 after:absolute after:-inset-y-2 after:-inset-x-1 after:content-['']",
+                  state === "broken"
+                    ? "bg-destructive/10 text-destructive hover:bg-destructive/15"
+                    : "bg-[hsl(var(--hover-surface-strong))] text-foreground/90 hover:bg-foreground/10",
                 )}
               >
-                <KeyRound className="h-3.5 w-3.5" aria-hidden /> {primary.label}
+                {primary.label}
               </button>
             ) : null}
-          </div>
-        </div>
-
-        {busy && !formOpen ? (
-          <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" aria-label="Working" />
-        ) : null}
-        {primary && !formOpen ? (
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            data-tour={state === "not_configured" ? "provider-setup" : undefined}
-            onClick={primary.onClick}
-            disabled={busy}
-            className={cn(
-              "h-8 shrink-0 rounded-full px-3 text-xs max-[480px]:hidden",
-              state === "broken" &&
-                "border-destructive/50 text-destructive hover:bg-destructive/10 hover:text-destructive",
-            )}
-          >
-            <KeyRound aria-hidden /> {primary.label}
-          </Button>
-        ) : null}
-        {switchable ? (
+          </>
+        )}
+        {!formOpen && switchable ? (
           <span className="px-1.5">
             <ToggleSwitch
               size="sm"
@@ -244,7 +241,7 @@ export function ProviderRow({
           </span>
         ) : null}
 
-        {actions.length ? (
+        {formOpen ? null : actions.length ? (
           <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
             <DropdownMenuTrigger asChild {...touchMenuTrigger(() => setMenuOpen((open) => !open))}>
               <button
@@ -294,9 +291,6 @@ export function ProviderRow({
           <span className="w-9 shrink-0 [@media(pointer:coarse)]:w-11" aria-hidden />
         )}
       </div>
-      <RowDrawer open={formOpen}>
-        <ProviderKeyForm provider={provider} busy={busy} onSave={onSave} onCancel={onCloseForm} />
-      </RowDrawer>
       <RowDrawer open={custom && modelsOpen && Boolean(onSetContext)} id={modelsId}>
         {onSetContext ? (
           <CustomServerModels

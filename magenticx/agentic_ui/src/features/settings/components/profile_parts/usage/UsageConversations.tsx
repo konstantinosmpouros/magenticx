@@ -9,7 +9,7 @@ import type { UsageConversationSort, UsageRange } from "@/shared/lib/api";
 import { useUsageConversationList } from "@/features/settings/hooks/useUsageConversationList";
 import { rangeLabel } from "@/features/settings/lib/usageMetrics";
 import { SoftPanel } from "@/shared/ui/surfaces";
-import { FillBar, RangeSelect, RowsSkeleton, TokensWithCost, TruncatedMark, UsageEmpty, UsageError } from "./UsageParts";
+import { FillBar, RangeSelect, RowsSkeleton, TokensCell, TruncatedMark, UsageEmpty, UsageError } from "./UsageParts";
 import { PREMIUM_MENU_CLASS } from "@/shared/ui/premium-modal-shell";
 
 // Level 1a of the Usage tab: every conversation ranked by what it spent (or by
@@ -147,7 +147,7 @@ export function UsageConversations({
                   <span className="hidden shrink-0 sm:block">
                     <FillBar tokens={row.contextTokens} window={row.contextWindow} />
                   </span>
-                  <TokensWithCost tokens={row.totalTokens} costMicros={row.costMicros} />
+                  <TokensCell tokens={row.totalTokens} />
                   <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
                 </button>
               );

@@ -157,7 +157,7 @@ function SubagentFlowNode({ data }: NodeProps<AgentFlowSubagentNode>) {
           className={cn(
             "agent-map-flow-card relative flex h-full flex-col justify-center gap-1 overflow-hidden rounded-2xl border px-3",
             "bg-[linear-gradient(180deg,hsl(var(--card))_0%,hsl(var(--secondary)/0.6)_100%)]",
-            "transition-[border-color,box-shadow] duration-200 supports-[hover:hover]:group-hover/node:border-primary/40",
+            "transition-[border-color,box-shadow] duration-200 [@media(hover:hover)]:group-hover/node:border-primary/40",
             active ? "border-transparent" : "border-border/70",
           )}
         >

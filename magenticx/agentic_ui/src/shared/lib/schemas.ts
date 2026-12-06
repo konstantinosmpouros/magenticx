@@ -815,7 +815,7 @@ export const ClientClockSchema = z.object({
 export type ClientClock = z.infer<typeof ClientClockSchema>;
 
 // ---------------------------------------------------------------------------
-// Reasoning-effort levels (the composer's effort picker). Which levels a model
+// Reasoning-effort levels (the composer's run settings). Which levels a model
 // takes is a fact of the model catalogue (plan 47 §3.10), read from the
 // picker list (`GET /v1/providers/{user}/models`).
 // ---------------------------------------------------------------------------
@@ -1505,7 +1505,7 @@ const toUsageSummary = (raw: Record<string, unknown>) => ({
     agentName: toText(record.agentName) ?? "Unknown agent",
   })),
   perModel: toUsageList(raw.perModel).map((record) => ({
-    model: toText(record.model) ?? "Unknown model",
+    model: toText(record.model) ?? "Model not recorded",
     calls: toCount(record.calls),
     inputTokens: toCount(record.inputTokens),
     cachedInputTokens: toCount(record.cachedInputTokens),

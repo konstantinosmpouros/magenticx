@@ -1,0 +1,142 @@
+/* Obsidian: calm, focused, precise. The dark theme: Midnight on black —
+   true black and neutral grey surfaces (no navy), with Midnight's violet
+   accent and its royal, violet and pink glows, orb and logo.
+
+   `.dark` uses the same values: surfaces that stay dark in every theme (the
+   sign-in page, anything else carrying the `dark` class) take Obsidian's
+   colors whatever theme is active.
+
+   Every token is an HSL triplet ("H S% L%"), used as `hsl(var(--token))`. */
+
+@layer base {
+  :root[data-theme="obsidian"],
+  .dark {
+    --background: 0 0% 4%;
+    --foreground: 0 0% 98%;
+
+    --card: 0 0% 8%;
+    --card-foreground: 0 0% 98%;
+
+    --popover: 0 0% 8%;
+    --popover-foreground: 0 0% 98%;
+
+    /* Midnight's violet, lifted to read on black; dark text on it. */
+    --primary: 262 94% 70%;
+    --primary-foreground: var(--obsidian-1);
+    --primary-glow: var(--obsidian-4);
+
+    --secondary: 0 0% 12%;
+    --secondary-foreground: 0 0% 98%;
+
+    --muted: 0 0% 12%;
+    --muted-foreground: 0 0% 64%;
+
+    /* shadcn's `accent` is the SUBTLE hover/selected surface, not a brand color. */
+    --accent: 0 0% 14%;
+    --accent-foreground: 0 0% 98%;
+
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 100%;
+
+    /* Status colors, lifted to stay legible on the dark surfaces. */
+    --success: 142 65% 55%;
+    --success-foreground: 0 0% 100%;
+    --warning: 38 95% 58%;
+    --warning-foreground: var(--obsidian-1);
+    --info: 211 100% 70%;
+    --info-foreground: var(--obsidian-1);
+
+    /* File-type marks: a touch lighter so they hold on black. */
+    --file-word: 214 80% 52%;
+    --file-pdf: 0 72% 55%;
+    --file-mark-fg: 0 0% 100%;
+    /* The other file families (light.css explains them), lifted for black. */
+    --file-sheet: 146 55% 52%;
+    --file-slides: 20 90% 62%;
+    --file-image: 326 80% 68%;
+    --file-text: 188 70% 58%;
+    --file-code: 252 88% 76%;
+
+    /* Fixed in every theme (see light.css): a terminal stays black, a logo
+       plate stays white. Obsidian repeats them because each theme defines the
+       full token set (tests/agentic_ui/themes.test.ts). */
+    --terminal: 240 10% 4%;
+    --terminal-foreground: 240 5% 96%;
+    --terminal-prompt: 158 64% 52%;
+    --logo-plate: 0 0% 100%;
+
+    /* Model providers' marks on the logo plate (plan 47, shared/ui/provider-logo):
+       the ink of a one-colour mark (OpenAI, xAI) and the two brand colours a
+       mark is known by (Claude's coral, Gemini's blue). The plate is white in
+       every theme, so these never change with it. */
+    --logo-ink: 0 0% 9%;
+    --brand-claude: 15 63% 60%;
+    --brand-gemini: 216 100% 60%;
+
+    /* The roles the light themes set (light.css), for anything reading them
+       directly. */
+    --theme-primary: 262 94% 70%;
+    --theme-primary-fg: var(--obsidian-1);
+    --theme-glow: var(--obsidian-4);
+    --theme-gradient: var(--gradient-primary);
+
+    /* A sub-agent at work (styles/subagent.css): the violet, and the pink. */
+    --subagent-active: 262 94% 70%;
+    --subagent-active-glow: var(--obsidian-4);
+
+    /* The orb's halo (styles/orb.css): Midnight's orb, its blue, violet and pink. */
+    --orb-glow-1: var(--obsidian-2);
+    --orb-glow-2: var(--obsidian-3);
+    --orb-glow-3: var(--obsidian-4);
+
+    /* The scrim behind dialogs, sheets and modal cards (`bg-scrim`): near
+       black, deeper than the light one, so the page's cards and text recede
+       behind a dialog that shares its background. */
+    --scrim: 0 0% 2%;
+    --scrim-alpha: 0.72;
+
+    --border: 0 0% 16%;
+    --input: 0 0% 16%;
+    /* The keyboard focus ring (`ring-ring`, shadcn's Button and the like): the brand
+       colour. It was `transparent`, which `hsl()` rejects, so those rings never showed. */
+    --ring: var(--theme-primary);
+
+    /* Chart series: the brand hues, lifted to read on black without glowing. */
+    --chart-1: 262 94% 70%;
+    --chart-2: 227 85% 68%;
+    --chart-3: 305 98% 77%;
+    --chart-4: 171 60% 55%;
+    --chart-5: 33 90% 62%;
+
+    /* Neutral hover surfaces. */
+    --hover-surface: 0 0% 13%;
+    --hover-surface-strong: 0 0% 10%;
+
+    --chat-user: 0 0% 12%;
+    --chat-user-foreground: 0 0% 98%;
+    --chat-agent: 0 0% 11%;
+    --chat-agent-foreground: 0 0% 98%;
+
+    --gradient-card: linear-gradient(135deg, hsl(0 0% 9%) 0%, hsl(0 0% 12%) 100%);
+    --gradient-primary: linear-gradient(
+      135deg,
+      hsl(var(--obsidian-2)) 0%,
+      hsl(var(--obsidian-3)) 55%,
+      hsl(var(--obsidian-4)) 100%
+    );
+
+    --shadow-elegant: 0 10px 40px -10px hsl(var(--obsidian-3) / 0.35);
+    --shadow-soft: 0 4px 20px -4px hsl(0 0% 0% / 0.5);
+    --shadow-card: 0 2px 8px -2px hsl(0 0% 0% / 0.4);
+
+    --sidebar-foreground: 0 0% 92%;
+    --sidebar-primary: 262 94% 70%;
+    --sidebar-primary-foreground: var(--obsidian-1);
+    --sidebar-accent: 0 0% 13%;
+    --sidebar-accent-foreground: 0 0% 98%;
+    --sidebar-border: 0 0% 16%;
+    --sidebar-ring: 262 94% 70%;
+    --sidebar-background: var(--background);
+    --sidebar-icon-bg: color-mix(in srgb, hsl(var(--primary)) 18%, hsl(var(--background)));
+  }
+}

@@ -1,4 +1,4 @@
-import { shortDate } from "@/shared/lib/providers";
+import { providerStateChip, shortDate } from "@/shared/lib/providers";
 import type { CustomServerModel, Provider } from "@/shared/lib/types";
 
 /**
@@ -79,6 +79,32 @@ export function providerFactsLine(provider: Provider): string {
   const added = shortDate(provider.createdAt);
   if (added) facts.push(`added ${added}`);
   return facts.join(" · ");
+}
+
+/**
+ * What the minimal row says beside the name: a state word only where the
+ * switch and the button do not already say it (validated, off, untested,
+ * rejected), and one detail — a custom server's address, else the key's tail
+ * (inside the fresh-sign-in window) or the model count once it works. Active
+ * and not set up keep their word for screen readers only (`srOnly`).
+ */
+export function providerRowMeta(provider: Provider): {
+  word: string | null;
+  srOnly: boolean;
+  detail: string | null;
+  mono: boolean;
+} {
+  const { state } = provider;
+  const quiet = state === "active" || state === "not_configured";
+  const word = quiet ? null : providerStateChip(provider).label;
+  if (state === "not_configured") return { word, srOnly: true, detail: null, mono: false };
+  if (provider.kind === "custom" && provider.baseUrlHost) {
+    return { word, srOnly: quiet, detail: provider.baseUrlHost, mono: false };
+  }
+  if (state !== "active") return { word, srOnly: false, detail: null, mono: false };
+  return provider.keyHint
+    ? { word, srOnly: true, detail: `…${provider.keyHint}`, mono: true }
+    : { word, srOnly: true, detail: modelCountLabel(provider.modelCount), mono: false };
 }
 
 /** The models of a custom server that cannot be offered yet: no context window is known. */

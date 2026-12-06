@@ -28,13 +28,15 @@ export function McpServerTile({
 }: {
   host?: string | null;
   name: string;
-  size?: "md" | "lg";
+  /** `sm`: a 20px chip in a list row (a filter's server list). */
+  size?: "sm" | "md" | "lg";
   className?: string;
 }) {
   const userId = useSessionUserId();
   const [failed, setFailed] = useState<string | null>(null);
   const showLogo = Boolean(userId && host && failed !== host && !siteIconFailed(host));
-  const box = size === "lg" ? "h-10 w-10 rounded-xl" : "h-9 w-9 rounded-[10px]";
+  const box =
+    size === "lg" ? "h-10 w-10 rounded-xl" : size === "sm" ? "h-5 w-5 rounded-md" : "h-9 w-9 rounded-[10px]";
 
   return (
     <span
@@ -50,7 +52,9 @@ export function McpServerTile({
         <img
           src={faviconUrl(userId, host)}
           alt=""
-          className={size === "lg" ? "h-6 w-6 object-contain" : "h-5 w-5 object-contain"}
+          className={
+            size === "lg" ? "h-6 w-6 object-contain" : size === "sm" ? "h-3.5 w-3.5 object-contain" : "h-5 w-5 object-contain"
+          }
           loading="lazy"
           decoding="async"
           referrerPolicy="no-referrer"
@@ -62,7 +66,7 @@ export function McpServerTile({
           }}
         />
       ) : (
-        <span className="text-sm font-semibold" data-testid="mcp-logo-fallback">
+        <span className={cn("font-semibold", size === "sm" ? "text-[10px]" : "text-sm")} data-testid="mcp-logo-fallback">
           {siteInitial(name)}
         </span>
       )}

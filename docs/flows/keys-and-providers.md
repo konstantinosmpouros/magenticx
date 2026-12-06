@@ -76,7 +76,7 @@ stateDiagram-v2
 
 | State | Row | The user can |
 | --- | --- | --- |
-| `not_configured` | none | Set up |
+| `not_configured` | none | Connect (the row itself becomes the key field: paste, Enter) |
 | `configured` | `validation = unchecked` (never `enabled`: a CHECK forbids it) | Test, Replace, Remove |
 | `validated` | `passed`, not `enabled`, `disabled_at` null | Turn on, Test, Replace, Remove |
 | `active` | `passed` + `enabled` | Turn off, Test, Replace, Remove |
@@ -205,7 +205,7 @@ A new model resets `messages.embedding_checked_at` for that user's messages whos
 
 ## Phase 7 — Custom model servers
 
-A user adds their own OpenAI-compatible server — vLLM, Ollama behind a public URL, LM Studio, OpenRouter, a company gateway — in **Settings → Providers → Custom servers → Add a custom server** (plan 47 §3.12, decision 1): a name, an `https://` base URL and an optional API key. It becomes one more provider of **that user alone**, `endpoint:custom-<16 hex>`, with the lifecycle of Phase 1 (saved → tested with `GET {base}/models` → on / off / broken / removed), and its models join that user's pickers, grouped under the server's name.
+A user adds their own OpenAI-compatible server — vLLM, Ollama behind a public URL, LM Studio, OpenRouter, a company gateway — in **Settings → Providers → Custom servers**, from the list's last row, **Add a custom server** (plan 47 §3.12, decision 1): an `https://` base URL, with an optional API key and name behind **+ API key** / **+ Name** (an unnamed server takes its URL's host as its name; Edit renames it). It becomes one more provider of **that user alone**, `endpoint:custom-<16 hex>`, with the lifecycle of Phase 1 (saved → tested with `GET {base}/models` → on / off / broken / removed), and its models join that user's pickers, grouped under the server's name.
 
 ```mermaid
 sequenceDiagram

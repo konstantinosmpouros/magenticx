@@ -35,7 +35,7 @@ function ToolCallRow({ call, defaultOpen }: { call: WorkflowToolCall; defaultOpe
         onClick={() => setOpen((current) => !current)}
         aria-expanded={open}
         aria-controls={bodyId}
-        className="flex min-h-[2.75rem] w-full items-center gap-2.5 px-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/60 supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))]"
+        className="flex min-h-[2.75rem] w-full items-center gap-2.5 px-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/60 [@media(hover:hover)]:hover:bg-[hsl(var(--hover-surface))]"
       >
         <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-primary/[0.1] text-primary">
           <Wrench className="h-3 w-3" aria-hidden />

@@ -19,17 +19,22 @@
  */
 import type { AgentDraft, AgentToolRow, BuiltinToolInfo } from "@/shared/lib/types";
 import { toolNameOf } from "./agentSpec";
+import type { PickedMcpTool } from "./builderMcpTools";
 
 export type ApprovalRow = {
   /** The tool's key in the agent's tool rows: a built-in's name, an MCP tool's `server/tool`. */
   key: string;
   name: string;
   description: string;
-  /** A built-in's family, or the MCP server id. */
+  /** A built-in's family, or the MCP server id — or, for a server you added, its name. */
   group: string;
+  /** A server you added in Plugins: its id (two of yours may share a name). */
+  serverId?: string;
   builtin: boolean;
-  /** `execute`: always asks, whatever anyone chooses. */
+  /** `execute`, or a tool of a server you have not marked Trusted: always asks, whatever anyone chooses. */
   locked: boolean;
+  /** A tool of a server you have not marked Trusted (why it is locked). */
+  untrusted?: boolean;
   /** False for a tool that is itself a question to the user (`ask_user`). */
   gateable: boolean;
   /** What the definition asks before anyone chooses. */
@@ -61,17 +66,26 @@ export const riskNote = (row: ApprovalRow): string | null =>
 
 /**
  * The rows the Approvals tab lists: every built-in, then the MCP tools the
- * agent declares, in their order. `liveRows` is the agent's current tool rows
- * when editing — the baselines — and null for a new agent.
+ * agent declares, in their order, then the tools of the user's own servers
+ * switched on in the builder's Tools tab (`mcpTools`; one already declared is
+ * listed once). `liveRows` is the agent's current tool rows when editing — the
+ * baselines — and null for a new agent.
+ *
+ * A tool of a server the user added asks first by default (the bridge's
+ * `default_ask_first`), so its default is on — which also makes a switch back
+ * to "asks" send `null` (follow the default) rather than pin it. While that
+ * server is not Trusted, its tools always ask: locked, like `execute`.
  */
 export function approvalRows({
   draft,
   builtins,
   liveRows,
+  mcpTools = [],
 }: {
   draft: AgentDraft;
   builtins: BuiltinToolInfo[];
   liveRows: AgentToolRow[] | null;
+  mcpTools?: PickedMcpTool[];
 }): ApprovalRow[] {
   const live = new Map((liveRows ?? []).map((row) => [row.key, row]));
   const hitl = draft.hitl ?? {};
@@ -115,7 +129,23 @@ export function approvalRows({
           defaultValue: hitl[row.name] ?? row.approval,
         }));
 
-  const mcpRows = draft.tools.map((key) => {
+  const picked = new Map(mcpTools.map((tool) => [tool.key, tool]));
+  const userServerRow = (tool: PickedMcpTool): Omit<ApprovalRow, "baseline" | "value" | "changed"> => ({
+    key: tool.key,
+    name: tool.name,
+    description: tool.description || live.get(tool.key)?.description || "",
+    group: tool.serverName || tool.serverId.replace(/^r-/, ""),
+    serverId: tool.serverId,
+    builtin: false,
+    locked: !tool.trusted,
+    ...(tool.trusted ? {} : { untrusted: true }),
+    gateable: true,
+    defaultValue: tool.trusted ? (hitl[tool.name] ?? true) : true,
+  });
+
+  const declaredRows = draft.tools.map((key) => {
+    const own = picked.get(key);
+    if (own) return userServerRow(own);
     const name = toolNameOf(key);
     return {
       key,
@@ -128,8 +158,10 @@ export function approvalRows({
       defaultValue: hitl[name] ?? false,
     };
   });
+  const declared = new Set(draft.tools);
+  const pickedRows = mcpTools.filter((tool) => !declared.has(tool.key)).map(userServerRow);
 
-  return [...builtinRows, ...mcpRows].map(make);
+  return [...builtinRows, ...declaredRows, ...pickedRows].map(make);
 }
 
 /**

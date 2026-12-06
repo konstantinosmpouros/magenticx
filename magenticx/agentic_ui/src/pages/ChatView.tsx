@@ -14,8 +14,7 @@ import { AskUserTakeover } from "@/features/chat/components/AskUserTakeover";
 import { isAskUserInterrupt } from "@/features/inference";
 import { AgentMapButton } from "@/features/chat/components/agent_map/AgentMapButton";
 import { PlanButton } from "@/features/chat/components/plan/PlanButton";
-import { EffortPicker } from "@/features/chat/components/EffortPicker";
-import { ApprovalModePicker } from "@/features/chat/components/ApprovalModePicker";
+import { RunSettingsPicker } from "@/features/chat/components/RunSettingsPicker";
 import { createCommandActions } from "@/features/chat/handlers/commandActions";
 import { Loader } from "@/shared/ui/shadcn-io/loader";
 import { CanvasDock } from "@/features/canvas/components/CanvasDock";
@@ -360,15 +359,14 @@ export default function ChatView() {
             isStreaming={isCurrentConversationBusy}
             slashOptions={slashOptions}
             slashEnabled={!voiceSession.isActive}
-            approvalControl={
-              <ApprovalModePicker mode={approvalMode.mode} onChange={approvalMode.setMode} />
-            }
             onCycleApprovalMode={approvalMode.cycle}
-            effortControl={
-              <EffortPicker
+            runSettingsControl={
+              <RunSettingsPicker
+                mode={approvalMode.mode}
+                onModeChange={approvalMode.setMode}
                 efforts={agentEffort.efforts}
                 effort={agentEffort.effort}
-                onChange={agentEffort.setEffort}
+                onEffortChange={agentEffort.setEffort}
               />
             }
             agentMapControl={

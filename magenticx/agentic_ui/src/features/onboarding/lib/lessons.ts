@@ -14,7 +14,7 @@ import type { OnboardingLessonId, TourStep } from "@/shared/lib/types";
  * value and names the page (`route`), the Settings section (`settings`) or
  * the control to press (`click`) it needs; a step whose target is not on
  * screen (a narrow window hides the agent inspector, a user with every
- * provider set up has no "Set up" button) is skipped, so no lesson strands.
+ * provider set up has no "Connect" button) is skipped, so no lesson strands.
  *
  * How a lesson counts as done:
  * - `data`: from the user's own data, which the app already loads (an active
@@ -68,8 +68,8 @@ export const LESSONS: Lesson[] = [
         id: "provider-setup",
         target: "provider-setup",
         first: true,
-        title: "Press Set up",
-        body: "Paste your key: it's tested, stored encrypted, and the provider is turned on for you.",
+        title: "Press Connect",
+        body: "Paste your key and press Enter: it's tested, stored encrypted, and the provider is turned on for you.",
         side: "left",
         pet: "happy",
         radius: 999,
@@ -111,7 +111,7 @@ export const LESSONS: Lesson[] = [
         route: "/",
         target: "approval",
         title: "Decide what needs your OK",
-        body: "Anything that changes things can wait for your approval — or let the agent run on autopilot.",
+        body: "What waits for your approval, and how hard the agent thinks — one button. Shift+Tab switches approvals.",
         side: "bottom",
         pet: "thinking",
         radius: 12,

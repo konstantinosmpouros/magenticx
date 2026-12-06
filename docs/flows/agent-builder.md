@@ -39,6 +39,7 @@ sequenceDiagram
     A-->>B: UserAgentSummary
     B->>B: upsert the catalog row (create: compensate upstream if this fails)
     B-->>UI: AgentPublic
+    UI->>B: PUT …/tools/enabled — the MCP tools picked in Tools (one batch on, one off)
     UI->>B: PUT the approval choices for the agent's tools (one batch)
     UI->>UI: navigate to /agents/{id} with a "Created" / "Saved" notice
 ```
@@ -92,6 +93,19 @@ The canvas draws the draft as a tree (`@xyflow/react`). Clicking a node opens it
 
 The server checks what only it can know (the model catalogue, the user's skill pool, reserved slugs; a tool of a server the user added themselves — an `r-…` key — is refused outright, since a definition can be shared or imported and must never point at someone's private server; any other MCP tool is checked when the agent runs, against its owner's servers) when the user saves, not on a timer. On Create or Commit the bridge also applies plan 47's picker rule to every model the draft names (see [Models](#models-the-picker-rule-plan-47)). Its issues are placed on the nodes of the draft that was sent (by `uid`), and a node's server issues are dropped as soon as that node is edited.
 
+### Tools: picking MCP tools while building
+
+The main agent's **Tools** tab lists the user's own MCP servers (Plugins → MCP servers, the shared `useMcpServerList` query) as cards: logo with a status dot, name, "host · 3 of 46 on", one switch for the whole server (half-filled when only some tools are on; switching a partial server turns every tool on) and an arrow that opens its tools, five at first, then "Show all N tools". A server that is off, needs a sign-in or a key, or can't be reached shows its status word and a link to Plugins, and can't be switched. A search across tool names and descriptions shows only the matching tools, grouped by server and opened, with the match marked; the filter inside the search bar keeps All / On / Off and chosen servers (its own "Find a server" list, about six rows tall). The built-ins sit below as one folded card, and MCP tools an imported definition declares in `tools:` stay listed under "In the definition", removable as before. Sub-agents keep their own form.
+
+Every MCP tool starts off, and the picks are **not part of the draft or its YAML**, for two reasons:
+
+| Why | Detail |
+| --- | --- |
+| They are per (user, agent) | Enablement lives in `chat_db.user_agent_tool_prefs`, keyed by the agent's id, so nothing can be written before the agent exists |
+| A definition must not name private servers | `tools:` can be shared, exported and imported; the bridge refuses a definition that names a user's own `r-…` server ([Phase 2](#phase-2--building-on-the-canvas)) |
+
+So the builder keeps the picks in its own state (`lib/builderMcpTools.ts`: `toolEnableChanges` against the agent's live rows, or all off for a new agent) and writes them after the agent is stored, with `PUT …/tools/enabled` (`setAgentToolsEnabled`): one batch for the tools switched on and one for those switched off, keys `server_id/tool_name`. A new agent sends only the ones switched on. The tools switched on also become rows in **Approvals** (`approvalRows(… mcpTools)`): a trusted server's tool asks first by default, an untrusted one's always asks. Unsaved picks count as unsaved changes for the leave guard, but they are not autosaved, and Try it does not see them until the agent is saved (the trial carries the draft and its approvals only).
+
 ---
 
 ## Phase 3 — Unsaved Work: Autosave and the Leave Guard
@@ -124,7 +138,7 @@ The import (`…/import`) takes pasted text, `agent.yaml` with its files, or one
 
 ## Phase 5 — Commit
 
-Create (a new agent) or Commit (a saved one) runs the client rules, then the server's validate, then the create or update, then the approval choices. The approvals are a separate call: they are the user's per-account preferences for the agent's tools, not part of the definition. If that last call fails, the agent already exists, so the builder stays on **Approvals** with **Retry**, and a later save is an update. A successful save clears the stored draft and lands on the agent's page with a notice. The agents service records a version only when the definition actually changed.
+Create (a new agent) or Commit (a saved one) runs the client rules, then the server's validate, then the create or update, then the MCP tools picked in Tools, then the approval choices. The tools go first because an MCP tool's approval needs its tool row on. Both are separate calls: they are the user's per-account preferences for the agent's tools, not part of the definition. If either fails, the agent already exists, so the builder stays on that tab (**Tools**: "The tool choices weren't saved"; **Approvals**) with **Retry**, which runs from the step that failed, and a later save is an update. A successful save clears the stored draft and lands on the agent's page with a notice. The agents service records a version only when the definition actually changed.
 
 ---
 
@@ -193,7 +207,8 @@ See [keys-and-providers](keys-and-providers.md).
 | Concept | File | What to look for |
 | --- | --- | --- |
 | Page: ways in, edit, replace | [magenticx/agentic_ui/src/features/agents/pages/AgentBuilderPage.tsx](../../magenticx/agentic_ui/src/features/agents/pages/AgentBuilderPage.tsx) | `via`, `template`, `resume`, `from`, `createImported`, `openImported` |
-| Builder: draft, checks, save, autosave | [magenticx/agentic_ui/src/features/agents/components/builder/BuilderWorkspace.tsx](../../magenticx/agentic_ui/src/features/agents/components/builder/BuilderWorkspace.tsx) | `save`, `applyApprovals`, `savedDraft`, `unsaved`, `offerRestore` |
+| Builder: draft, checks, save, autosave | [magenticx/agentic_ui/src/features/agents/components/builder/BuilderWorkspace.tsx](../../magenticx/agentic_ui/src/features/agents/components/builder/BuilderWorkspace.tsx) | `save`, `afterSave`, `applyTools`, `applyApprovals`, `savedDraft`, `unsaved`, `offerRestore` |
+| Tools tab: MCP picks | [magenticx/agentic_ui/src/features/agents/components/builder/inspector/ToolsSection.tsx](../../magenticx/agentic_ui/src/features/agents/components/builder/inspector/ToolsSection.tsx), [ToolsFilter.tsx](../../magenticx/agentic_ui/src/features/agents/components/builder/inspector/ToolsFilter.tsx), [lib/builderMcpTools.ts](../../magenticx/agentic_ui/src/features/agents/lib/builderMcpTools.ts) | `ServerCard`, `ServerSwitch`, `ToolsSearchBar`, `serverBlock`, `toolEnableChanges`, `visibleServers` |
 | Start screen | [magenticx/agentic_ui/src/features/agents/components/builder/StartScreen.tsx](../../magenticx/agentic_ui/src/features/agents/components/builder/StartScreen.tsx) | the cards, the leftover link, `TemplateCard` |
 | Import / replace view | [magenticx/agentic_ui/src/features/agents/components/builder/ImportView.tsx](../../magenticx/agentic_ui/src/features/agents/components/builder/ImportView.tsx) | `replacing`, `ImportResult`, the confirm |
 | YAML view | [magenticx/agentic_ui/src/features/agents/components/builder/YamlPanel.tsx](../../magenticx/agentic_ui/src/features/agents/components/builder/YamlPanel.tsx) | Copy, Download .zip, Replace from YAML… |

@@ -11,7 +11,7 @@
    overriding only those would change nothing here.
 
    Unlayered on purpose: it must beat the theme files (`@layer base`),
-   including `.dark` (Midnight's values) on the same element.
+   including `.dark` (Obsidian's values) on the same element.
 
    Hook: src/app/useIncognitoCard.ts. Values are HSL triplets ("H S% L%"). */
 

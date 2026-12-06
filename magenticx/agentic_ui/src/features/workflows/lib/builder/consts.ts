@@ -21,7 +21,7 @@ export const INPUT_SM =
  * `INPUT` (its border, fill, hover and primary focus), on the field's wrapper.
  */
 export const NUMBER_FIELD =
-  "border-border/70 bg-background/70 shadow-[inset_0_1px_0_hsl(var(--foreground)/0.02)] supports-[hover:hover]:hover:border-border focus-within:border-primary/50 focus-within:ring-primary/25 has-[input[aria-invalid=true]]:border-destructive/60";
+  "border-border/70 bg-background/70 shadow-[inset_0_1px_0_hsl(var(--foreground)/0.02)] [@media(hover:hover)]:hover:border-border focus-within:border-primary/50 focus-within:ring-primary/25 has-[input[aria-invalid=true]]:border-destructive/60";
 
 export const SMALL_BUTTON =
   "inline-flex items-center gap-1.5 rounded-lg border border-border/70 bg-background/70 px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring disabled:cursor-not-allowed disabled:opacity-50 [@media(pointer:coarse)]:min-h-11";

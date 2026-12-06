@@ -40,7 +40,7 @@ import { useUsageSummary } from "@/features/settings/hooks/useUsageSummary";
 const SECTION_META: Record<string, { eyebrow?: string; title: string; description: string }> = {
   general: {
     title: "General",
-    description: "Theme, chat experience, and the workspace-wide basics.",
+    description: "How the app looks and how chats behave.",
   },
   notifications: {
     title: "Notifications",
@@ -48,11 +48,11 @@ const SECTION_META: Record<string, { eyebrow?: string; title: string; descriptio
   },
   personalization: {
     title: "Personalization",
-    description: "Control what agents remember about you and how they adapt.",
+    description: "How agents talk to you and what they remember.",
   },
   voice: {
     title: "Voice",
-    description: "The voice agents speak with and the default spoken language.",
+    description: "How agents sound when they speak to you.",
   },
   usage: {
     title: "Usage",
@@ -60,7 +60,7 @@ const SECTION_META: Record<string, { eyebrow?: string; title: string; descriptio
   },
   "data-controls": {
     title: "Data controls",
-    description: "Manage archived conversations, shared links, and how history behaves.",
+    description: "Archived chats, shared links, your data and how it's used.",
   },
   storage: {
     title: "Storage",
@@ -72,7 +72,7 @@ const SECTION_META: Record<string, { eyebrow?: string; title: string; descriptio
   },
   security: {
     title: "Security",
-    description: "Session lifetime, sign-out, and account protection.",
+    description: "How you stay signed in, and how to sign out.",
   },
   providers: {
     title: "Providers",
@@ -80,7 +80,7 @@ const SECTION_META: Record<string, { eyebrow?: string; title: string; descriptio
   },
   account: {
     title: "Account",
-    description: "Review your identity, workspace role, and recent account activity.",
+    description: "Who you are signed in as, and your account.",
   },
 };
 
@@ -328,7 +328,7 @@ export default function ProfilePanel({
                     ) : null}
 
                     {normalizedActiveTab === "security" ? (
-                      <SecurityTab onLogout={onLogout} />
+                      <SecurityTab onLogout={onLogout} signedInAt={user?.lastLoginAt ?? null} />
                     ) : null}
 
                     {normalizedActiveTab === "providers" ? (

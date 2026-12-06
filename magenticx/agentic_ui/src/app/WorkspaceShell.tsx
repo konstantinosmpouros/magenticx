@@ -554,7 +554,10 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
                     <HelpPanel
                       open={settingsPanels.showHelpPanel}
                       onClose={settingsPanels.closeHelpPanel}
-                      archivedConversations={archivedConversations}
+                      onOpenShortcuts={() => {
+                        settingsPanels.closeHelpPanel();
+                        openShortcutsPanel();
+                      }}
                     />
 
                     <ReportConversationDialog

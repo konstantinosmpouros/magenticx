@@ -191,7 +191,7 @@ Who signs session JWTs and which public keys verify them. Production signs with 
 | `PROVIDER_TEST_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `20` / `3600` | Re-testing a provider (`POST …/{provider}/test`), per user. |
 | `PROVIDER_TOGGLE_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `60` / `3600` | Turning a provider on or off (`PATCH …/{provider}`), per user. |
 | `PROVIDER_REMOVE_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `10` / `3600` | Removing a provider and its key (`DELETE …/{provider}`), per user. |
-| `MODEL_SLOTS_READ_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `60` / `60` | An agent's model slots (`GET /v1/agents/{uid}/{agent}/model`, also the composer's effort picker), per user. |
+| `MODEL_SLOTS_READ_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `60` / `60` | An agent's model slots (`GET /v1/agents/{uid}/{agent}/model`, also the effort in the composer's run settings), per user. |
 | `MODEL_SLOTS_WRITE_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `20` / `60` | Changing an agent's model per slot (`PUT …/model`), per user. |
 | `ONBOARDING_READ_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `120` / `60` | Reading the "Get started" checklist (`GET /v1/preferences/{uid}/onboarding`), per user. |
 | `ONBOARDING_WRITE_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `60` / `60` | Changing the checklist (`PATCH /v1/preferences/{uid}/onboarding`), per user. |

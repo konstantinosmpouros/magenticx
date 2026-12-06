@@ -88,7 +88,7 @@ export function IconPicker({
           aria-describedby={[valueId, describedBy].filter(Boolean).join(" ")}
           className={cn(
             "group flex w-full min-w-0 items-center gap-3 rounded-xl border border-border/70 bg-background/70 py-1.5 pl-1.5 pr-3 text-left text-sm text-foreground transition-[border-color,box-shadow] focus-ring",
-            "supports-[hover:hover]:hover:border-border data-[state=open]:border-primary/50 aria-[invalid=true]:border-destructive/60",
+            "[@media(hover:hover)]:hover:border-border data-[state=open]:border-primary/50 aria-[invalid=true]:border-destructive/60",
           )}
         >
           <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-primary/[0.12] text-primary">
@@ -243,7 +243,7 @@ function IconPickerPanel({
                 setQuery("");
                 searchRef.current?.focus();
               }}
-              className="absolute right-1 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-picker-muted transition-colors focus-ring supports-[hover:hover]:hover:bg-picker-hover supports-[hover:hover]:hover:text-picker-foreground [@media(pointer:coarse)]:size-11 [@media(pointer:coarse)]:right-0"
+              className="absolute right-1 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-picker-muted transition-colors focus-ring [@media(hover:hover)]:hover:bg-picker-hover [@media(hover:hover)]:hover:text-picker-foreground [@media(pointer:coarse)]:size-11 [@media(pointer:coarse)]:right-0"
             >
               <X className="h-3.5 w-3.5" aria-hidden />
             </button>
@@ -281,7 +281,7 @@ function IconPickerPanel({
                   "relative flex-shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium transition-colors focus-ring [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:inset-x-0 [@media(pointer:coarse)]:after:-inset-y-2 [@media(pointer:coarse)]:after:content-['']",
                   on
                     ? "border-picker-accent/40 text-picker-accent"
-                    : "border-picker-border/70 text-picker-muted supports-[hover:hover]:hover:bg-picker-hover supports-[hover:hover]:hover:text-picker-foreground",
+                    : "border-picker-border/70 text-picker-muted [@media(hover:hover)]:hover:bg-picker-hover [@media(hover:hover)]:hover:text-picker-foreground",
                 )}
               >
                 {on ? (
@@ -342,7 +342,7 @@ function IconPickerPanel({
                   setGroup(null);
                   searchRef.current?.focus();
                 }}
-                className="mt-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-picker-accent focus-ring supports-[hover:hover]:hover:bg-picker-hover [@media(pointer:coarse)]:min-h-11"
+                className="mt-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-picker-accent focus-ring [@media(hover:hover)]:hover:bg-picker-hover [@media(pointer:coarse)]:min-h-11"
               >
                 Show all icons
               </button>
@@ -355,7 +355,7 @@ function IconPickerPanel({
           <button
             type="button"
             onClick={retry}
-            className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-picker-accent focus-ring supports-[hover:hover]:hover:bg-picker-hover [@media(pointer:coarse)]:min-h-11"
+            className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-picker-accent focus-ring [@media(hover:hover)]:hover:bg-picker-hover [@media(pointer:coarse)]:min-h-11"
           >
             Try again
           </button>
@@ -418,7 +418,7 @@ function IconCell({
         "relative flex items-center justify-center rounded-lg transition-colors focus-ring",
         selected
           ? "text-picker-accent ring-1 ring-inset ring-picker-accent/45"
-          : "text-picker-muted supports-[hover:hover]:hover:bg-picker-hover supports-[hover:hover]:hover:text-picker-foreground",
+          : "text-picker-muted [@media(hover:hover)]:hover:bg-picker-hover [@media(hover:hover)]:hover:text-picker-foreground",
       )}
     >
       {selected ? (

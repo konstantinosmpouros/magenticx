@@ -9,8 +9,7 @@ import { SoftPanel } from "./surfaces";
  *
  * The profile panel mirrors ChatGPT's full settings taxonomy; sections we have
  * not built yet still get a nav slot so the structure is complete, and this
- * component is what renders inside them. `ComingSoonRow` is the row-sized
- * variant used to stub individual fields inside otherwise-real sections.
+ * component is what renders inside them.
  */
 export default function ComingSoon({
   icon: Icon,
@@ -75,18 +74,3 @@ export default function ComingSoon({
     </div>
   );
 }
-
-/** Row-sized stub for a single not-yet-built field inside a real section. */
-export const ComingSoonRow = ({ title, description }: { title: string; description: string }) => (
-  <div className="px-5 py-4">
-    <div className="flex items-start justify-between gap-4 opacity-75">
-      <div className="min-w-0">
-        <p className="text-sm font-semibold text-foreground">{title}</p>
-        <p className="mt-1 text-sm text-muted-foreground">{description}</p>
-      </div>
-      <span className="mt-0.5 inline-flex shrink-0 items-center rounded-full border border-border/60 bg-background/60 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-        Soon
-      </span>
-    </div>
-  </div>
-);

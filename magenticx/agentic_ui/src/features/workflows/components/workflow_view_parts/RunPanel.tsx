@@ -121,7 +121,7 @@ export function RunPanel({
           <button
             type="button"
             onClick={onCloseStep}
-            className="group inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[13px] font-medium text-muted-foreground transition-colors focus-ring supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))] supports-[hover:hover]:hover:text-foreground [@media(pointer:coarse)]:min-h-11"
+            className="group inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[13px] font-medium text-muted-foreground transition-colors focus-ring [@media(hover:hover)]:hover:bg-[hsl(var(--hover-surface))] [@media(hover:hover)]:hover:text-foreground [@media(pointer:coarse)]:min-h-11"
           >
             <ArrowLeft
               className="h-4 w-4 transition-transform duration-200 group-hover:-translate-x-0.5"
@@ -212,7 +212,7 @@ export function RunPanel({
               className={cn(
                 "relative inline-flex min-h-[3rem] items-center gap-1.5 text-sm font-medium transition-colors duration-200",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/60",
-                active ? "text-foreground" : "text-muted-foreground supports-[hover:hover]:hover:text-foreground",
+                active ? "text-foreground" : "text-muted-foreground [@media(hover:hover)]:hover:text-foreground",
               )}
             >
               {entry.label}

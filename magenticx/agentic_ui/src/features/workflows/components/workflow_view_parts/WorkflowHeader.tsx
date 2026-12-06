@@ -142,7 +142,7 @@ export function WorkflowHeader({
                     type="button"
                     onClick={() => onSetSchedulePaused(!paused)}
                     disabled={scheduleBusy}
-                    className="inline-flex min-h-[1.75rem] items-center gap-1 rounded-full border border-border/60 px-2.5 py-0.5 text-[11px] font-medium text-foreground transition-colors focus-ring disabled:opacity-60 supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))] [@media(pointer:coarse)]:min-h-11"
+                    className="inline-flex min-h-[1.75rem] items-center gap-1 rounded-full border border-border/60 px-2.5 py-0.5 text-[11px] font-medium text-foreground transition-colors focus-ring disabled:opacity-60 [@media(hover:hover)]:hover:bg-[hsl(var(--hover-surface))] [@media(pointer:coarse)]:min-h-11"
                   >
                     {scheduleBusy ? (
                       <Loader2 className="h-3 w-3 motion-safe:animate-spin" aria-hidden />
@@ -170,7 +170,7 @@ export function WorkflowHeader({
               disabled={cancelling}
               className={cn(
                 SECONDARY_BUTTON,
-                "supports-[hover:hover]:hover:border-destructive/40 supports-[hover:hover]:hover:text-destructive",
+                "[@media(hover:hover)]:hover:border-destructive/40 [@media(hover:hover)]:hover:text-destructive",
               )}
             >
               {cancelling ? (

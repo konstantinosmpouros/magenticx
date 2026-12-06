@@ -14,21 +14,24 @@ import { ToggleSwitch } from "@/shared/ui/surfaces";
 import { useTouchMenuTrigger } from "@/shared/hooks/useTouchMenuTrigger";
 import { cn } from "@/shared/lib/utils";
 import type { McpServer } from "@/shared/lib/types";
-import { connectAction, serverHost, toolSummary } from "@/features/plugins/lib/mcpServers";
+import { connectAction, toolSummary } from "@/features/plugins/lib/mcpServers";
+import { serverHost, serverStatus } from "@/shared/lib/mcpStatus";
 import { ExpandPanel } from "../plugins_parts/ExpandPanel";
 import { RowChevron } from "../plugins_parts/RowChevron";
 import { McpConnectButton } from "./McpConnectButton";
-import { McpHealthChip } from "./McpHealthChip";
-import { McpServerTile } from "./McpServerTile";
+import { McpServerTile } from "@/shared/ui/McpServerTile";
+import { McpStatusDot } from "@/shared/ui/McpStatusDot";
 import { McpToolChangeBanner } from "./McpToolChangeBanner";
 import { McpToolList } from "./McpToolList";
-import { McpWebSearchChip } from "./McpWebSearchChip";
+import { McpWebSearchMark } from "./McpWebSearchMark";
 
 const MENU_ITEM = "min-h-9 gap-2.5 [@media(pointer:coarse)]:min-h-11";
 
 /**
- * One of the user's MCP servers on the Plugins page (plan 46): its name and
- * status chip, its host and tool count, Connect / Reconnect when it needs a
+ * One of the user's MCP servers on the Plugins page (plan 46): its logo with a
+ * status dot on its corner (a dot before the name on phones), its name with a
+ * globe when it searches the web, its host and tool count — led by the status
+ * in words when it needs attention — Connect / Reconnect when it needs a
  * sign-in, its on/off switch and a ⋯ menu (Test connection, Edit, Trusted,
  * Remove) — everything a server has, on its row, with no Details sheet.
  *
@@ -86,22 +89,46 @@ export function McpServerRow({
   // A catalogue server's only editable part is its key: Add key until one is saved, then Replace key.
   const addKey = server.kind === "catalogue" && server.secret?.state !== "saved";
   const toolsChanged = Boolean(server.pendingToolChange) || server.health === "changed";
+  const status = serverStatus(server);
 
   const summary = (
     <>
       {compact ? null : (
         <>
           <RowChevron open={expanded} className={canExpand ? undefined : "invisible"} />
-          <McpServerTile host={server.logoHost} name={server.name} />
+          <span className="relative shrink-0">
+            <McpServerTile host={server.logoHost} name={server.name} />
+            <McpStatusDot status={status} overlay />
+          </span>
         </>
       )}
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-center gap-2">
+          {compact ? <McpStatusDot status={status} /> : null}
           <span className="truncate text-sm font-semibold text-foreground">{server.name}</span>
-          <McpHealthChip server={server} />
-          {server.webSearch ? <McpWebSearchChip iconOnlyOnPhone /> : null}
+          {server.webSearch ? <McpWebSearchMark /> : null}
         </span>
         <span id={metaId} className="mt-1 block truncate text-xs tabular-nums text-muted-foreground">
+          {/* Working: the dot says it, the words are for screen readers. Anything
+              else is spelled out first, in its colour. */}
+          {status.tone === "ok" ? (
+            <span className="sr-only">
+              <span>{status.label}</span> ·{" "}
+            </span>
+          ) : (
+            <>
+              <span
+                className={cn(
+                  "font-medium",
+                  status.tone === "attention" && "text-warning",
+                  status.tone === "error" && "text-destructive",
+                )}
+              >
+                {status.label}
+              </span>
+              {" · "}
+            </>
+          )}
           {[host, toolSummary(server.tools)].filter(Boolean).join(" · ")}
         </span>
       </span>

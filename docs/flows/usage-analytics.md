@@ -46,7 +46,7 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-    O["Overview<br/>KPIs vs last week · windows · 30-day chart · by model"] --> L1["Conversations<br/>search · range · agent · sort · keyset pages"]
+    O["Overview<br/>period · 4 numbers · per-day chart · models · tools"] --> L1["Conversations<br/>search · range · agent · sort · keyset pages"]
     O --> A1["Agents<br/>platform · custom · deleted · per-answer measures"]
     L1 --> C1["One conversation<br/>context over time · main agent vs sub-agents · answers"]
     A1 --> CMP["Compare<br/>2–3 agents side by side"]
@@ -243,7 +243,7 @@ answers.
 | --- | --- |
 | Load test (local, 2026-10-08) | One user with 5,000 conversations, 200,000 answers and 600,000 usage rows. p95: Overview 8.8 ms, conversation list 2.9–7.1 ms, one conversation 3.3 ms, agents 4.3 ms, one agent 10.9 ms; 1.4 ms per list page. Before the rollups, the Overview, agents and one-agent pages took 0.55–0.8 s. |
 | Coverage | `detailed_answers` / `detailedInputTokens` count only answers with call counts and model time (plan 33 onward). Every ratio divides by them, so older answers never drag an average down. |
-| Ratios shown | cache hit = cached ÷ detailed input; time / answer = model ms ÷ detailed answers; calls / answer; tools / answer; time / call |
+| Ratios shown | cache hit ("input reused" on the Agents page) = cached ÷ detailed input — a background sub-agent's input is booked into both, so the share never passes 100% (migration `0073_usage_daily_task_input` corrected older rows); time / answer = model ms ÷ detailed answers; calls / answer; tools / answer; time / call |
 | Too few answers | an agent needs 5 detailed answers in range before per-answer measures are shown |
 | Rate limit | `usage_analytics_rate_limit`, per user, 60 / 60 s, applied after auth (it keys on the path's `{user_id}`) |
 | Plan 41 denominators | avg first token = `firstTokenMs ÷ firstTokenAnswers`; avg TTFT per call = `ttftMs ÷ ttftCalls`; tok/s = `genOutputTokens ÷ genMs × 1000`; tool error rate / avg time / avg output = `errors` / `durationMs` / `outputChars ÷ calls`. Each counts only what was measured, so older answers never drag an average down (`usageMetrics.ts`). |
@@ -254,11 +254,12 @@ What each surface shows for plan 41:
 | Surface | Shows |
 | --- | --- |
 | Reply usage card (`MessageUsage.tsx`) | "Est. cost" (with "partly unpriced" / "not priced"), "First token" (the answer's `firstTokenMs`), "Output speed" (tok/s) — each only when recorded; a "Cut off at the output limit" warning in the card and an amber mark beside the gauge. When token usage is hidden, `TruncatedMark` still flags a cut-off answer in the action bar (`ActionBars.tsx`). |
-| Overview | KPI tiles "Cost · 7 days" and "First token" (per-answer average) vs the week before; a truncation note for the last 30 days (count and % of model calls); per model: cost, avg first token per call, tok/s and a cut-off mark; a **Tools** section (calls, error rate, avg time, avg output), top 12 all time |
-| Agents / Compare | cost under each row's tokens, a "Highest cost" sort, a cut-off mark; Compare adds "Cost" and "Cut off at the limit" rows |
-| One agent | "Cost" and "Cut off" KPI tiles (with the rate), a Cost column in the agent · model table, its **Tools** in range |
-| Conversations | cost under each row's tokens, a cut-off mark |
-| One conversation | "Cost" and "First token" (average over the shown branch's answers that measured one) tiles, truncation note, Cost column per group, cost / first token / cut-off mark per answer, **Tools** for every answer (replaced ones included) |
+| Overview | A period switch (7 days · 30 days · All time) and four numbers for it — Tokens, Answers, Time per answer, First token (vs the week before on 7 days; slower answers in amber); cache hit and the 30-day / all-time token totals in one line; a truncation note for the last 30 days; the per-day chart (Tokens / Time); **Models** (provider logo, tokens, calls, time per call, cut-off mark; top 4, then all) and **Tools** (calls and failure rate; top 5, then the full table); Conversations and Agents as rows. **No cost** anywhere in Usage: the bridge still records it (below), but the hand-written price table covers few models, so it is not shown until prices come from the model catalogue |
+| Agents | A period switch (7 days · 30 days · All time), a sort menu (Most tokens, Tokens per answer, Slowest per answer, Most input reused) and Compare; Platform · Your agents · Deleted sections, each with a ? that explains it and the per-answer numbers. A row: answers · chats · sub-agents, the per-answer averages with units (tokens / answer, time / answer, input reused) or "Per-answer numbers after 5 answers", and the agent's tokens with their share of all tokens in range; a cut-off mark |
+| Compare | a "Cut off at the limit" row |
+| One agent | a "Cut off" KPI tile (with the rate), its **Tools** in range |
+| Conversations | tokens per row, a cut-off mark |
+| One conversation | Laid out like the Overview: "N answers · N replaced by a retry or an edit" and Open chat; four numbers with a ? each — Tokens (in · out), Input reused (cache share), Time per answer (model calls), First token (average over the shown branch's answers that measured one); a truncation note; **Context** (the main agent's fill per answer, window and summarise line, a dot where it was likely summarised; one quiet "Window · summarised at" line); **Who did the work** (agent, model, share bar, tokens, calls · time, cut-off mark; top 4, then all; the main agent opens its page); **Tools** for every answer, replaced ones included (calls and failure rate; top 5, then the full table); **Answers** on the open branch, newest first (tokens · time · first token, agent · model · when, context %, cut-off mark; top 4, then all). No cost |
 
 Money is formatted by `formatCost` (`shared/lib/utils.ts`): `$12.34`, up to four
 decimals below a dollar (`$0.0123`), `< $0.0001`, always USD. `describeCost`
@@ -270,7 +271,7 @@ from before pricing) also shows "—".
 
 ## Billing note (plan 47)
 
-Since plan 47 every model call runs on the user's **own** provider keys, so the spend lands on the user's own provider accounts. The Usage tab's cost stays an **estimate** of runs, background sub-agent tasks and compactions only (decision 7), priced by the bridge's own table (`utils/pricing.py`, see **Pricing** above): titles, suggestions, speech and embeddings are not booked. The Overview shows "Estimated; billed to your own provider accounts" under its windows. See [keys-and-providers](keys-and-providers.md).
+Since plan 47 every model call runs on the user's **own** provider keys, so the spend lands on the user's own provider accounts. The Usage tab's cost stays an **estimate** of runs, background sub-agent tasks and compactions only (decision 7), priced by the bridge's own table (`utils/pricing.py`, see **Pricing** above): titles, suggestions, speech and embeddings are not booked. The Usage pages show no cost for now (see the Overview row above). See [keys-and-providers](keys-and-providers.md).
 
 ## Sharp Edges and Behavioral Notes
 

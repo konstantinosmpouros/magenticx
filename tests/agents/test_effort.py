@@ -19,6 +19,7 @@ from harness.async_tasks.runner import task_context
 from harness.async_tasks.specs import TaskNode
 from harness.async_tasks.token import InheritedContext
 from harness.models.catalog import CATALOG
+from harness.models.effort import nearest_effort
 from harness.models import (
     EffortMiddleware,
     ProviderCredentials,
@@ -97,9 +98,25 @@ def test_the_effort_keeps_the_reasoning_summary():
     assert effort_model_settings(model, {}, "high") == {"reasoning": {"summary": "auto", "effort": "high"}}
 
 
-def test_a_level_the_model_does_not_list_sends_nothing():
-    assert effort_model_settings(_openai("gpt-6-luna"), {}, "minimal") is None
+def test_a_level_the_model_does_not_list_runs_on_its_nearest_one():
+    # gpt-6-luna lists none … max but not minimal: minimal never turns reasoning off.
+    assert effort_model_settings(_openai("gpt-6-luna"), {}, "minimal") == {"reasoning": {"effort": "low"}}
+    # A model that takes no effort still gets nothing.
     assert effort_model_settings(_openai("gpt-4o"), {}, "high") is None
+
+
+@pytest.mark.parametrize("effort, levels, expected", [
+    ("high", ("low", "medium", "high", "max"), "high"),
+    ("xhigh", ("low", "medium", "high", "max"), "high"),
+    ("max", ("low", "medium", "high", "xhigh"), "xhigh"),
+    ("none", ("low", "medium", "high", "max"), "low"),
+    ("minimal", ("none", "low", "medium"), "low"),
+    ("none", ("none", "low"), "none"),
+    ("low", ("none",), "none"),
+    ("medium", (), None),
+])
+def test_the_nearest_level_ties_go_lower_and_none_only_for_none(effort, levels, expected):
+    assert nearest_effort(effort, levels) == expected
 
 
 def test_the_request_carries_the_effort_and_the_summary(monkeypatch):

@@ -1,6 +1,6 @@
 import type { EffortLevel } from "../types/agents";
 
-/** The composer's effort picker: what each level is called. */
+/** What each effort level is called (the run-settings panel). */
 export const EFFORT_LABELS: Record<EffortLevel, string> = {
   none: "No reasoning",
   minimal: "Minimal",
@@ -11,8 +11,7 @@ export const EFFORT_LABELS: Record<EffortLevel, string> = {
   max: "Max",
 };
 
-/** The level as a phone-width composer shows it, where the full name would
- *  push the send button off screen. */
+/** The level in a word: the run-settings button and the effort scale's stops. */
 export const EFFORT_SHORT_LABELS: Record<EffortLevel, string> = {
   none: "Off",
   minimal: "Min",
@@ -23,7 +22,7 @@ export const EFFORT_SHORT_LABELS: Record<EffortLevel, string> = {
   max: "Max",
 };
 
-/** The one-line hint under each level in the picker's menu. */
+/** The one-line hint of each level, beside the chosen one's name in the panel. */
 export const EFFORT_HINTS: Record<EffortLevel, string> = {
   none: "Answers straight away",
   minimal: "Fastest",

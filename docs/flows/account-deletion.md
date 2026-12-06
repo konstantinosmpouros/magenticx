@@ -1,6 +1,6 @@
 # Delete Account
 
-A user can permanently delete their account — every conversation, message, attachment, embedding, share, scheduled task, workflow and workflow run, preference, custom agent, skill, memory and checkpoint, across `chat_db` and the agents service's `agent_runtime` database — from Settings → Data controls. The mental model is **request, grace, purge**. A request needs a fresh Microsoft sign-in and the account's email typed back; it signs every device out at once and freezes the account for 14 days, during which signing in can cancel it. When the grace period ends, a background job in the **dialogue_bridge** removes everything in small, resumable, rate-limited steps, asking the **agents** service to remove its part, and leaves only a non-identifying record that it happened. Nothing is deleted at request time; nothing about the user survives the purge. `ACCOUNT_DELETION_ENABLED` (on by default) is the kill switch.
+A user can permanently delete their account — every conversation, message, attachment, embedding, share, scheduled task, workflow and workflow run, preference, custom agent, skill, memory and checkpoint, across `chat_db` and the agents service's `agent_runtime` database — from Settings → Account (its Danger zone, at the end). The mental model is **request, grace, purge**. A request needs a fresh Microsoft sign-in and the account's email typed back; it signs every device out at once and freezes the account for 14 days, during which signing in can cancel it. When the grace period ends, a background job in the **dialogue_bridge** removes everything in small, resumable, rate-limited steps, asking the **agents** service to remove its part, and leaves only a non-identifying record that it happened. Nothing is deleted at request time; nothing about the user survives the purge. `ACCOUNT_DELETION_ENABLED` (on by default) is the kill switch.
 
 ---
 
@@ -8,7 +8,7 @@ A user can permanently delete their account — every conversation, message, att
 
 ```mermaid
 flowchart LR
-    UI["agentic_ui<br/>Data controls · pending screen"] -->|"request / cancel (CSRF)<br/>re-auth via Entra"| B["dialogue_bridge<br/>owns the deletion"]
+    UI["agentic_ui<br/>Account · pending screen"] -->|"request / cancel (CSRF)<br/>re-auth via Entra"| B["dialogue_bridge<br/>owns the deletion"]
     B -->|"account_deletions<br/>+ the user's rows"| PG[("chat_db")]
     B -->|"POST /users/{id}/purge/threads<br/>DELETE /users/{id}"| A["agents"]
     A --> AR[("agent_runtime<br/>rows + checkpoints")]

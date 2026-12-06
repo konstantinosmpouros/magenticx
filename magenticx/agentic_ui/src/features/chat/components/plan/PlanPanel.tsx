@@ -169,7 +169,7 @@ function PlanSection({
           aria-expanded={open}
           aria-controls={open ? listId : undefined}
           onClick={onToggle}
-          className="group/plan flex h-11 w-full cursor-pointer items-center gap-2.5 rounded-xl px-2 text-left transition-colors focus-ring supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))]"
+          className="group/plan flex h-11 w-full cursor-pointer items-center gap-2.5 rounded-xl px-2 text-left transition-colors focus-ring [@media(hover:hover)]:hover:bg-[hsl(var(--hover-surface))]"
         >
           <ChevronRight
             aria-hidden

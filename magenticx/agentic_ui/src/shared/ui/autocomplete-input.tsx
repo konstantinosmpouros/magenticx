@@ -166,7 +166,7 @@ export function AutocompleteInput({
                 // Keep focus (and the caret) in the field.
                 onMouseDown={(event) => event.preventDefault()}
                 className={cn(
-                  "cursor-pointer rounded-md text-[13px] text-picker-foreground supports-[hover:hover]:hover:bg-picker-hover [@media(pointer:coarse)]:min-h-11",
+                  "cursor-pointer rounded-md text-[13px] text-picker-foreground [@media(hover:hover)]:hover:bg-picker-hover [@media(pointer:coarse)]:min-h-11",
                   "data-[selected='true']:bg-transparent data-[selected=true]:text-picker-foreground",
                   navigated && "data-[selected='true']:bg-picker-hover-strong",
                   itemClassName,

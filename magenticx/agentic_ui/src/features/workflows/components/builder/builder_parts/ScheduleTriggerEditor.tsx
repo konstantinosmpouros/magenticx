@@ -47,7 +47,7 @@ const chipClass = (active: boolean) =>
     "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors focus-ring",
     active
       ? "border-primary/40 bg-primary/10 text-primary"
-      : "border-border/70 text-muted-foreground supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))] supports-[hover:hover]:hover:text-foreground",
+      : "border-border/70 text-muted-foreground [@media(hover:hover)]:hover:bg-[hsl(var(--hover-surface))] [@media(hover:hover)]:hover:text-foreground",
   );
 
 /** "Every …": an amount + a unit, kept as typed while the stored seconds still agree with it. */

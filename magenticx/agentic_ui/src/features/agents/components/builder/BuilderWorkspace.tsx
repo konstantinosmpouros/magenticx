@@ -1,5 +1,6 @@
 import * as React from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
   ChevronUp,
@@ -13,7 +14,7 @@ import {
 
 import { cn } from "@/shared/lib/utils";
 import { mapIcon } from "@/shared/lib/consts";
-import { setAgentToolApprovals } from "@/shared/lib/api";
+import { setAgentToolApprovals, setAgentToolsEnabled } from "@/shared/lib/api";
 import { toastError } from "@/shared/lib/toast";
 import { useToast } from "@/shared/hooks/use-toast";
 import { useIsMobile } from "@/shared/hooks/use-mobile";
@@ -27,6 +28,7 @@ import { depthOf, ensureUids, locate, useAgentDraft } from "@/features/agents/ho
 import { useDraftAutosave } from "@/features/agents/hooks/useDraftAutosave";
 import { useResizablePanel } from "@/shared/hooks/useResizablePanel";
 import { useLeaveGuard } from "@/shared/hooks/useLeaveGuard";
+import { useMcpServerList } from "@/shared/hooks/useMcpServerList";
 import { useServerValidation } from "@/features/agents/hooks/useServerValidation";
 import { useAgentTrial } from "@/features/agents/hooks/useAgentTrial";
 import {
@@ -50,6 +52,13 @@ import {
   approvalChanges,
   approvalRows as buildApprovalRows,
 } from "@/features/agents/lib/agentApprovals";
+import {
+  enabledBaseline,
+  pickedMcpTools,
+  serverPicks,
+  toolEnableChanges,
+  type McpPicks,
+} from "@/features/agents/lib/builderMcpTools";
 import { formatSavedAt } from "@/features/agents/lib/draftStorage";
 import { trialErrorMessage, trialRefusal } from "@/features/agents/lib/agentTrial";
 import { draftProviderBlock } from "@/features/agents/lib/modelAvailability";
@@ -95,9 +104,12 @@ export type BuilderSaved = { agentId: string; created: boolean };
  *
  * It owns the draft (`useAgentDraft`) and everything that watches it: the
  * builder's own checks on every change, the server's ~800 ms later, the
- * autosave and the leave guard. Save is: check, validate, create or update,
- * then the approval choices in one batch — and if that last step fails the
- * agent exists already, so the page stays on Approvals with Retry.
+ * autosave and the leave guard. It also owns the MCP tool picks of the Tools
+ * tab, which are not part of the draft (`lib/builderMcpTools.ts` says why).
+ * Save is: check, validate, create or update, then the MCP tools switched on
+ * or off, then the approval choices in one batch — tools first, because an
+ * MCP tool's approval needs its tool row on. If either of the last two steps
+ * fails the agent exists already, so the page stays on that tab with Retry.
  */
 export function BuilderWorkspace({
   mode,
@@ -113,6 +125,7 @@ export function BuilderWorkspace({
   userAgents,
   catalogs,
   liveRows,
+  pluginsHref,
   section,
   onSection,
   backLabel,
@@ -140,6 +153,8 @@ export function BuilderWorkspace({
   userAgents: UserAgentsHandlers;
   catalogs: AgentCatalogs;
   liveRows: AgentToolRow[] | null;
+  /** Plugins → MCP servers, where a server is added, connected or switched on. */
+  pluginsHref: string;
   section: BuilderSection;
   onSection: (section: BuilderSection) => void;
   backLabel: string;
@@ -151,6 +166,7 @@ export function BuilderWorkspace({
   downloading?: boolean;
 }) {
   const { toast } = useToast();
+  const navigate = useNavigate();
   const mobile = useIsMobile();
   const reduceMotion = useReducedMotion();
   const [savedAs] = React.useState(
@@ -171,8 +187,13 @@ export function BuilderWorkspace({
   const [trialBlockError, setTrialBlockError] = React.useState<ProviderBlock | null>(null);
   const [openFile, setOpenFile] = React.useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = React.useState<string | null>(null);
-  const [saving, setSaving] = React.useState<"checking" | "saving" | "approvals" | null>(null);
+  const [saving, setSaving] = React.useState<"checking" | "saving" | "tools" | "approvals" | null>(null);
   const [approvalsFailed, setApprovalsFailed] = React.useState(false);
+  const [toolsFailed, setToolsFailed] = React.useState(false);
+  // The Tools tab's MCP picks (builder state, never the draft: see builderMcpTools).
+  const [mcpPicks, setMcpPicks] = React.useState<McpPicks>({});
+  // What a save already switched, so a Retry (or a later Commit) sends only the rest.
+  const [appliedTools, setAppliedTools] = React.useState<McpPicks>({});
   const [sheetOpen, setSheetOpen] = React.useState(false);
   const panel = useResizablePanel(INSPECTOR_PANEL);
   // Too narrow to share the row: the inspector slides over the canvas on a pick.
@@ -250,10 +271,32 @@ export function BuilderWorkspace({
     });
   }, []);
 
+  // ---- MCP tools -------------------------------------------------------------
+  const mcpQuery = useMcpServerList(userId);
+  const toolBaseline = React.useMemo(() => {
+    const baseline = enabledBaseline(liveRows);
+    for (const [key, on] of Object.entries(appliedTools)) baseline.set(key, on);
+    return baseline;
+  }, [liveRows, appliedTools]);
+  const mcpServers = React.useMemo(
+    () => serverPicks(mcpQuery.data?.servers ?? [], mcpPicks, toolBaseline),
+    [mcpQuery.data, mcpPicks, toolBaseline],
+  );
+  const pickedTools = React.useMemo(() => pickedMcpTools(mcpServers), [mcpServers]);
+  const toolChanges = React.useMemo(() => toolEnableChanges(mcpPicks, toolBaseline), [mcpPicks, toolBaseline]);
+  const toolsDirty = toolChanges.on.length + toolChanges.off.length > 0;
+  const setToolsOn = React.useCallback((keys: string[], on: boolean) => {
+    setMcpPicks((prev) => {
+      const next = { ...prev };
+      for (const key of keys) next[key] = on;
+      return next;
+    });
+  }, []);
+
   const approvalRows = React.useMemo(
     () =>
-      buildApprovalRows({ draft, builtins: catalogs.builtins, liveRows }),
-    [draft, catalogs.builtins, liveRows],
+      buildApprovalRows({ draft, builtins: catalogs.builtins, liveRows, mcpTools: pickedTools }),
+    [draft, catalogs.builtins, liveRows, pickedTools],
   );
 
   // ---- autosave and leaving ------------------------------------------------
@@ -265,8 +308,13 @@ export function BuilderWorkspace({
     initial: savedAs,
     offerStored: offerRestore,
   });
-  const guard = useLeaveGuard(dirty && saving === null);
+  // Tool picks are unsaved work too (though not autosaved: they are not the draft).
+  const guard = useLeaveGuard((dirty || toolsDirty) && saving === null);
   const leave = () => guard.confirmLeave(onExit);
+  const openPlugins = React.useCallback(
+    () => guard.confirmLeave(() => navigate(pluginsHref)),
+    [guard, navigate, pluginsHref],
+  );
 
   // ---- selection and the tree ----------------------------------------------
   const focusField = React.useCallback(
@@ -366,6 +414,33 @@ export function BuilderWorkspace({
   );
 
   // ---- save ----------------------------------------------------------------
+  /**
+   * Switch the picked MCP tools on and off for the stored agent: they can only
+   * be written once it exists (its id keys them). A new agent's tools all start
+   * off, so only the ones switched on go; an edited one sends the differences
+   * from its live rows. Two batches, because each takes one `enabled` value.
+   */
+  const applyTools = React.useCallback(
+    async (id: string): Promise<boolean> => {
+      if (!userId || !toolsDirty) return true;
+      try {
+        if (toolChanges.on.length) await setAgentToolsEnabled(userId, id, toolChanges.on, true);
+        if (toolChanges.off.length) await setAgentToolsEnabled(userId, id, toolChanges.off, false);
+        const applied: Record<string, boolean> = {};
+        for (const key of toolChanges.on) applied[key] = true;
+        for (const key of toolChanges.off) applied[key] = false;
+        setAppliedTools((prev) => ({ ...prev, ...applied }));
+        return true;
+      } catch (error) {
+        toastError(toast, "The tool choices weren't saved", error, {
+          description: "The agent is saved. Retry from Tools.",
+        });
+        return false;
+      }
+    },
+    [toolChanges, toolsDirty, userId, toast],
+  );
+
   const applyApprovals = React.useCallback(
     async (id: string): Promise<boolean> => {
       const changes = approvalChanges(approvalRows);
@@ -421,28 +496,40 @@ export function BuilderWorkspace({
     const created = existing ? existing.created : mode === "create";
     savedRef.current = { id: agent.id, created };
     markSaved();
+    await afterSave(agent.id, created);
+  };
+
+  /**
+   * What follows a stored agent: its MCP tools, then its approvals. A failed
+   * step stops there (an approval of a tool not yet on would be refused) and
+   * leaves the user on that step's tab with Retry; Retry runs from that step.
+   */
+  const afterSave = async (id: string, created: boolean) => {
+    setSaving("tools");
+    const toolsOk = await applyTools(id);
+    setToolsFailed(!toolsOk);
+    if (!toolsOk) {
+      setSaving(null);
+      setSelectedUid(ROOT_UID);
+      onSection("tools");
+      return;
+    }
     setSaving("approvals");
-    const ok = await applyApprovals(agent.id);
+    const ok = await applyApprovals(id);
     setSaving(null);
+    setApprovalsFailed(!ok);
     if (!ok) {
-      setApprovalsFailed(true);
       setSelectedUid(ROOT_UID);
       onSection("approvals");
       return;
     }
-    finish(agent.id, created);
+    finish(id, created);
   };
 
-  const retryApprovals = async () => {
+  const retryAfterSave = async () => {
     const saved = savedRef.current;
     if (!saved || saving) return;
-    setSaving("approvals");
-    const ok = await applyApprovals(saved.id);
-    setSaving(null);
-    if (ok) {
-      setApprovalsFailed(false);
-      finish(saved.id, saved.created);
-    }
+    await afterSave(saved.id, saved.created);
   };
 
   // ---- try it ---------------------------------------------------------------
@@ -539,6 +626,19 @@ export function BuilderWorkspace({
     mySkills,
     liveRows,
     approvalRows,
+    mcp: {
+      servers: mcpServers,
+      loading: mcpQuery.isLoading,
+      failed: mcpQuery.isError,
+      retry: () => void mcpQuery.refetch(),
+      onCount: pickedTools.length,
+      setToolsOn,
+      pluginsHref,
+      openPlugins,
+      saveFailed: toolsFailed,
+      retrying: saving === "tools",
+      onRetry: () => void retryAfterSave(),
+    },
     issuesFor,
     touch,
     modelLabel,
@@ -559,7 +659,7 @@ export function BuilderWorkspace({
         ? isNew
           ? "Creating…"
           : "Committing…"
-        : saving === "approvals"
+        : saving === "approvals" || saving === "tools"
           ? "Saving choices…"
           : null;
 
@@ -602,7 +702,7 @@ export function BuilderWorkspace({
               className="min-w-0 flex-1 truncate rounded-lg border border-transparent bg-transparent px-1.5 py-1 text-[15px] font-semibold tracking-tight text-foreground transition-colors placeholder:font-medium placeholder:text-muted-foreground/70 hover:border-border/60 focus-visible:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 sm:max-w-[22rem]"
             />
             <AnimatePresence initial={false}>
-              {dirty ? (
+              {dirty || toolsDirty ? (
                 <motion.span
                   key="dirty"
                   initial={{ opacity: 0 }}
@@ -838,7 +938,7 @@ export function BuilderWorkspace({
                 issues={visibleIssues}
                 approvalsFailed={approvalsFailed}
                 retryingApprovals={saving === "approvals"}
-                onRetryApprovals={() => void retryApprovals()}
+                onRetryApprovals={() => void retryAfterSave()}
               />
             </div>
           </aside>

@@ -60,14 +60,12 @@ export type ChatInputBarProps = {
   isStreaming?: boolean;
   // Slash commands (plan 35): the menu, and the command highlighted in the draft.
   slash?: SlashComposer | null;
-  /** The reasoning-effort picker, placed left of the dictation button. */
-  effortControl?: React.ReactNode;
+  /** The run settings (approval mode + reasoning effort), placed left of the dictation button. */
+  runSettingsControl?: React.ReactNode;
   /** The agent-map button, placed right of the attach button. */
   agentMapControl?: React.ReactNode;
   /** The plan button, placed right of the agent-map button. */
   planControl?: React.ReactNode;
-  /** The approval-mode chip (plan 39), placed right of the plan button. */
-  approvalControl?: React.ReactNode;
   /** Shift+Tab in the draft: the next approval mode. */
   onCycleApprovalMode?: () => void;
   currentMessage: string;
@@ -170,10 +168,9 @@ export function ChatInputBar(props: ChatInputBarProps) {
     thinkingActive,
     isStreaming = false,
     slash = null,
-    effortControl = null,
+    runSettingsControl = null,
     agentMapControl = null,
     planControl = null,
-    approvalControl = null,
     onCycleApprovalMode,
     currentMessage,
     setCurrentMessage,
@@ -1104,12 +1101,11 @@ export function ChatInputBar(props: ChatInputBarProps) {
                           </Tooltip>
                           {agentMapControl}
                           {planControl}
-                          {approvalControl}
                         </div>
 
                         {dictationStatus === "idle" ? (
                           <div className="flex items-center gap-2">
-                            {effortControl}
+                            {runSettingsControl}
                             <Tooltip delayDuration={0}>
                               <TooltipTrigger asChild>
                                 <button
@@ -1302,7 +1298,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                   initial={rm ? { opacity: 0 } : { opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.3, delay: rm ? 0 : 0.04 * index, ease: [0.22, 1, 0.36, 1] }}
-                  className="inline-flex max-w-full items-center gap-2 rounded-full border border-border/70 bg-card/80 px-3.5 py-2 text-left text-sm text-muted-foreground shadow-sm transition-colors focus-ring supports-[hover:hover]:hover:border-primary/30 supports-[hover:hover]:hover:bg-[hsl(var(--hover-surface))] supports-[hover:hover]:hover:text-foreground"
+                  className="inline-flex max-w-full items-center gap-2 rounded-full border border-border/70 bg-card/80 px-3.5 py-2 text-left text-sm text-muted-foreground shadow-sm transition-colors focus-ring [@media(hover:hover)]:hover:border-primary/30 [@media(hover:hover)]:hover:bg-[hsl(var(--hover-surface))] [@media(hover:hover)]:hover:text-foreground"
                 >
                   <Sparkles className="size-4 shrink-0 text-primary" aria-hidden />
                   <span className="truncate">{suggestion}</span>

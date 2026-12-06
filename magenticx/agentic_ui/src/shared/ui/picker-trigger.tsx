@@ -49,7 +49,7 @@ export const PickerTrigger = React.forwardRef<HTMLButtonElement, PickerTriggerPr
       aria-describedby={[valueId, describedBy].filter(Boolean).join(" ")}
       className={cn(
         "flex h-10 w-full min-w-0 items-center gap-2 rounded-xl border border-input bg-background px-3 text-left text-sm text-foreground ring-offset-background transition-[border-color,box-shadow] duration-150 focus-ring focus-visible:ring-offset-2",
-        "supports-[hover:hover]:hover:border-foreground/25 data-[state=open]:border-primary/60",
+        "[@media(hover:hover)]:hover:border-foreground/25 data-[state=open]:border-primary/60",
         "disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-destructive [@media(pointer:coarse)]:min-h-11",
         className,
       )}
