@@ -1,24 +1,28 @@
-import { useState } from "react";
-import { LogOut, MonitorSmartphone, ShieldCheck } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { LogOut } from "lucide-react";
 
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { revokeAllSessions } from "@/shared/lib/api";
 import { toastError } from "@/shared/lib/toast";
+import { fmtDateTime } from "@/shared/lib/utils";
 import { useToast } from "@/shared/hooks/use-toast";
 
 import { DangerButton, InfoCard, SoftPanel } from "@/shared/ui/surfaces";
 
 /**
- * SecurityTab — "Security and login": per-device sign-out, revoke-everywhere,
- * and the session-lifetime facts of the stateless-JWT auth (silent refresh keeps
- * a session alive up to 20 days, 12 idle days sign you out), with the
- * not-yet-built controls mirrored as stubs.
+ * SecurityTab — how the person stays signed in and how to sign out, kept
+ * minimal like the other tabs: one Session card with the sign-in and its
+ * lifetime (silent refresh keeps a session up to 20 days, 12 idle days sign
+ * you out), Log out on this device (a calm button: nothing is lost), and Log
+ * out everywhere (red, behind a confirmation).
  */
 type SecurityTabProps = {
   onLogout: () => void;
+  /** When this session signed in (the account's last sign-in). */
+  signedInAt?: Date | string | null;
 };
 
-export default function SecurityTab({ onLogout }: SecurityTabProps) {
+export default function SecurityTab({ onLogout, signedInAt = null }: SecurityTabProps) {
   const { toast } = useToast();
   const [confirmOpen, setConfirmOpen] = useState(false);
 
@@ -38,57 +42,47 @@ export default function SecurityTab({ onLogout }: SecurityTabProps) {
     onLogout();
   };
 
+  const row = (title: string, hint: string, control: ReactNode) => (
+    <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+      <span className="min-w-0">
+        <span className="block text-[13.5px] font-medium text-foreground">{title}</span>
+        <span className="mt-0.5 block text-xs text-muted-foreground">{hint}</span>
+      </span>
+      {control}
+    </div>
+  );
+
   return (
     <div className="space-y-8">
-      <InfoCard
-        eyebrow="Session"
-        title="Signed-in session"
-        description="How long this session stays valid and how to end it now."
-      >
+      <InfoCard title="Session">
         <SoftPanel className="divide-y divide-border/40 overflow-hidden">
-          <div className="px-5 py-4">
-            <div className="flex items-start gap-3">
-              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                <ShieldCheck size={16} aria-hidden />
-              </span>
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-foreground">Session lifetime</p>
-                <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                  Sessions refresh silently in the background and stay signed in for up to 20 days.
-                  After 12 days without any activity you are signed out automatically.
-                </p>
-              </div>
-            </div>
-          </div>
-          <div className="px-5 py-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-foreground">Log out of this device</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Ends the current session immediately and returns you to the login screen.
-                </p>
-              </div>
-              <DangerButton onClick={onLogout}>
-                <LogOut size={16} aria-hidden />
-                Log out
-              </DangerButton>
-            </div>
-          </div>
-          <div className="px-5 py-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-foreground">Log out of all devices</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Ends every session for this account, on every browser and device — including this
-                  one. Use this if you think someone else has access.
-                </p>
-              </div>
-              <DangerButton onClick={() => setConfirmOpen(true)}>
-                <MonitorSmartphone size={16} aria-hidden />
-                Log out everywhere
-              </DangerButton>
-            </div>
-          </div>
+          {row(
+            "Signed in with Microsoft",
+            "Stays signed in for up to 20 days · signs you out after 12 days without use",
+            signedInAt ? (
+              <span className="shrink-0 text-[12.5px] text-foreground/70">Since {fmtDateTime(signedInAt)}</span>
+            ) : null,
+          )}
+          {row(
+            "Log out of this device",
+            "Ends this session and returns you to the sign-in screen",
+            <button
+              type="button"
+              onClick={onLogout}
+              className="relative inline-flex shrink-0 items-center gap-1.5 self-start rounded-full bg-muted px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-[hsl(var(--hover-surface-strong))] focus-ring sm:self-auto after:absolute after:-inset-1.5 after:content-['']"
+            >
+              <LogOut className="size-3.5" aria-hidden />
+              Log out
+            </button>,
+          )}
+          {row(
+            "Log out of all devices",
+            "Every browser and device, this one too. Use it if someone else may have access",
+            <DangerButton size="sm" onClick={() => setConfirmOpen(true)} className="shrink-0 self-start sm:self-auto">
+              <LogOut className="size-3.5" aria-hidden />
+              Log out everywhere
+            </DangerButton>,
+          )}
         </SoftPanel>
       </InfoCard>
 

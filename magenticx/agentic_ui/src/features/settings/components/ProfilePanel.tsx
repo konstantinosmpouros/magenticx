@@ -72,7 +72,7 @@ const SECTION_META: Record<string, { eyebrow?: string; title: string; descriptio
   },
   security: {
     title: "Security",
-    description: "Session lifetime, sign-out, and account protection.",
+    description: "How you stay signed in, and how to sign out.",
   },
   providers: {
     title: "Providers",
@@ -328,7 +328,7 @@ export default function ProfilePanel({
                     ) : null}
 
                     {normalizedActiveTab === "security" ? (
-                      <SecurityTab onLogout={onLogout} />
+                      <SecurityTab onLogout={onLogout} signedInAt={user?.lastLoginAt ?? null} />
                     ) : null}
 
                     {normalizedActiveTab === "providers" ? (
