@@ -1,322 +1,42 @@
-// The first-visit tour, led by the pet (plan 49, Phase D; decision 4).
-// Started from shadcn-tour (NiazMorshed2007/shadcn-tour, components/tour.tsx,
-// MIT): its SVG-mask spotlight and the floating step card placed beside the
-// target — no shadcn registry ships a tour. Made ours: the cut-out and the
-// ring glide between targets instead of jumping, the card picks the side with
-// room, the pet (the app's Companion) rides on the card and reacts, steps
-// prepare the UI (the sidebar), targets are `data-tour` attributes, a step
-// whose target is missing is skipped, and on a phone the card docks at the
-// bottom. Tokens only: scrim, primary, card, border.
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowLeft, ArrowRight, X } from "lucide-react";
+// The first-visit welcome's tour (plan 49, Phase D; decision 4): the welcome
+// steps on the one tour engine (GuidedTour), which the Get started lessons
+// share. Mounted by the shell while the welcome store says "tour".
+import { useCallback, useMemo } from "react";
 
 import { firstNameOf } from "@/features/auth/lib/welcome";
-import { useTourTarget } from "@/features/onboarding/hooks/useTourTarget";
-import { holeAround, placeCard, SCREEN_EDGE } from "@/features/onboarding/lib/tourGeometry";
+import { GuidedTour } from "@/features/onboarding/components/GuidedTour";
 import { goodbyeLine, stepsFor } from "@/features/onboarding/lib/tourSteps";
 import { useIsMobile } from "@/shared/hooks/use-mobile";
-import { useViewportWidth } from "@/shared/hooks/useViewportWidth";
-import { cn } from "@/shared/lib/utils";
+import { useProviderList } from "@/shared/hooks/useProviderData";
 import { useWelcomeStore } from "@/shared/stores/welcomeStore";
 import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
-import { Button } from "@/shared/ui/button";
-import { Companion } from "@/shared/ui/companion";
-
-/** Below this width the card docks at the bottom of the screen. */
-const PHONE_WIDTH = 640;
-/** The pause after the pet lands, before the first step lights up. */
-const START_DELAY_MS = 450;
-/** How often the tour looks for the chat's composer before it starts. */
-const READY_POLL_MS = 150;
-/** How long the goodbye stays before the tour is gone. */
-const GOODBYE_MS = 2600;
-/** The spotlight's and card's glide between steps. */
-const SPRING = { type: "spring", stiffness: 260, damping: 32, mass: 0.9 } as const;
-const INSTANT = { duration: 0 } as const;
 
 /**
- * The tour over the workspace. Mounted by the shell while the welcome store
- * says "tour" (after the story's pet has landed, or straight away for Help's
- * replay once the story ends); it ends the tour in the store when it is done,
- * closed (✕, Skip, Esc) or finished (the goodbye, then gone).
- *
- * The scrim swallows clicks, so the app can't be used mid-tour; the card is
- * a modal dialog with its own keys (→ next, ← back, Esc close).
+ * The welcome tour over the workspace, started once the story's pet has
+ * landed and the chat's composer is there. It ends the tour in the welcome
+ * store when it is closed (✕, Skip, Esc) or finished (the goodbye, then
+ * gone); the Get started card shows from then on.
  */
 export default function TourLayer() {
-  const reduce = Boolean(useReducedMotion());
   const finishTour = useWelcomeStore((s) => s.finishTour);
   const profile = useWorkspaceStore((s) => s.userProfile);
-  const phone = useViewportWidth() < PHONE_WIDTH;
   // The rail's steps need the desktop sidebar: below its breakpoint the menu step stands in.
   const isMobile = useIsMobile();
-  const steps = useMemo(() => stepsFor(isMobile), [isMobile]);
-  const [index, setIndex] = useState(-1);
-  const [direction, setDirection] = useState<1 | -1>(1);
-  const [finished, setFinished] = useState(false);
-  const [cardSize, setCardSize] = useState({ width: 340, height: 180 });
-  const cardRef = useRef<HTMLDivElement>(null);
-  const maskId = `tour-hole-${useId().replace(/:/g, "")}`;
-  const step = index >= 0 ? (steps[index] ?? null) : null;
-  const { rect, litStepId, missing } = useTourTarget(step);
-  // The card shows the step its light is on: the new step's words arrive with its glide.
-  const shownIndex = steps.findIndex((s) => s.id === litStepId);
-  const shown = shownIndex >= 0 ? steps[shownIndex] : null;
-
-  // The tour waits for the pet to settle and the chat to be there.
-  useEffect(() => {
-    let poll = 0;
-    const delay = window.setTimeout(
-      () => {
-        poll = window.setInterval(() => {
-          if (!document.querySelector('[data-tour="composer"]')) return;
-          window.clearInterval(poll);
-          setIndex(0);
-        }, READY_POLL_MS);
-      },
-      reduce ? 0 : START_DELAY_MS,
-    );
-    return () => {
-      window.clearTimeout(delay);
-      window.clearInterval(poll);
-    };
-  }, [reduce]);
-
-  const close = useCallback(() => {
-    setIndex(-1);
-    finishTour();
-  }, [finishTour]);
-
-  const done = useCallback(() => {
-    setIndex(-1);
-    useWorkspaceStore.getState().setSidebarOpen(false);
-    setFinished(true);
-  }, []);
-
-  useEffect(() => {
-    if (!finished) return;
-    const t = window.setTimeout(finishTour, GOODBYE_MS);
-    return () => window.clearTimeout(t);
-  }, [finished, finishTour]);
-
-  const next = useCallback(() => {
-    setDirection(1);
-    if (index >= steps.length - 1) done();
-    else setIndex(index + 1);
-  }, [index, steps.length, done]);
-  const back = useCallback(() => {
-    setDirection(-1);
-    setIndex((i) => Math.max(0, i - 1));
-  }, []);
-
-  // A step whose target isn't there (a button this account or screen doesn't
-  // have) is skipped the way the user was going; off either end, the tour ends.
-  useEffect(() => {
-    if (!missing) return;
-    const to = index + direction;
-    if (to >= steps.length) done();
-    else if (to < 0) {
-      setDirection(1);
-      setIndex(index + 1 < steps.length ? index + 1 : -1);
-    } else setIndex(to);
-  }, [missing, index, direction, steps.length, done]);
-
-  useEffect(() => {
-    if (index < 0) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
-      if (e.key === "ArrowRight") next();
-      if (e.key === "ArrowLeft") back();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [index, next, back, close]);
-
-  const hasCard = Boolean(shown && rect && index >= 0);
-  useLayoutEffect(() => {
-    const card = cardRef.current;
-    if (!card) return;
-    // The border box: contentRect leaves out the card's padding and border, and the card would overhang.
-    const ro = new ResizeObserver(() => {
-      const r = card.getBoundingClientRect();
-      setCardSize({ width: r.width, height: r.height });
-    });
-    ro.observe(card);
-    return () => ro.disconnect();
-  }, [hasCard]);
-
-  const viewport = { width: window.innerWidth, height: window.innerHeight };
-  const hole = rect && shown ? holeAround(rect, shown.padding ?? 8, viewport) : null;
-  const radius = Math.min(shown?.radius ?? 12, hole ? Math.min(hole.width, hole.height) / 2 : 12);
-  const spot = hole && shown ? placeCard(hole, cardSize, shown.side ?? "bottom", viewport) : null;
-  const cardAt = phone ? { top: viewport.height - cardSize.height - SCREEN_EDGE, left: SCREEN_EDGE } : spot;
-  const glide = reduce ? INSTANT : SPRING;
+  // The provider step is left out once the user has an active provider (it asks them to add one).
+  const userId = useWorkspaceStore((s) => s.userId);
+  const providers = useProviderList(userId);
+  const hasProvider = Boolean(providers.data?.some((provider) => provider.state === "active"));
+  const steps = useMemo(() => stepsFor(isMobile, hasProvider), [isMobile, hasProvider]);
+  // The last step leaves the rail as it was before the tour: closed.
+  const closeSidebar = useCallback(() => useWorkspaceStore.getState().setSidebarOpen(false), []);
 
   return (
-    <>
-      <AnimatePresence>
-        {hasCard && hole && cardAt && shown ? (
-          <motion.div
-            key="tour"
-            className="fixed inset-0 z-[110]"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-          >
-            {/* The scrim with the cut-out; clicks on it are swallowed, so the app can't be used mid-tour. */}
-            <svg className="absolute inset-0 h-full w-full" aria-hidden="true">
-              <defs>
-                <mask id={maskId}>
-                  <rect width="100%" height="100%" fill="white" />
-                  <motion.rect
-                    initial={false}
-                    animate={{ x: hole.left, y: hole.top, width: hole.width, height: hole.height, rx: radius }}
-                    transition={glide}
-                    fill="black"
-                  />
-                </mask>
-              </defs>
-              <rect width="100%" height="100%" className="fill-scrim" mask={`url(#${maskId})`} />
-            </svg>
-            {/* The ring: its box glides between targets of different sizes, so it
-                animates its size (one small element, composited with the mask). */}
-            <motion.div
-              aria-hidden="true"
-              className="pointer-events-none absolute left-0 top-0 ring-2 ring-primary shadow-[0_0_0_6px_hsl(var(--primary)/0.18),0_0_32px_hsl(var(--primary)/0.35)]"
-              initial={false}
-              animate={{ x: hole.left, y: hole.top, width: hole.width, height: hole.height, borderRadius: radius }}
-              transition={glide}
-            />
-
-            <motion.div
-              ref={cardRef}
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="tour-step-title"
-              initial={false}
-              animate={{ x: cardAt.left, y: cardAt.top }}
-              transition={glide}
-              className={cn(
-                "absolute left-0 top-0 rounded-2xl border border-border bg-card p-4 pt-3 text-card-foreground shadow-2xl",
-                phone ? "w-[calc(100vw-32px)]" : "w-[340px]",
-              )}
-            >
-              <div className="flex items-start gap-3">
-                <div className="-ml-1 -mt-0.5 shrink-0">
-                  <Companion state={shown.pet ?? "idle"} size={phone ? 52 : 60} glow={false} reactive label="Your companion" />
-                </div>
-                <div className="min-w-0 flex-1 pt-1">
-                  <div className="flex items-center gap-2">
-                    <AnimatePresence mode="popLayout" initial={false}>
-                      <motion.h3
-                        key={`t-${shown.id}`}
-                        id="tour-step-title"
-                        initial={{ opacity: 0, y: reduce ? 0 : 6 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: reduce ? 0 : -6 }}
-                        transition={{ duration: 0.18 }}
-                        className="flex-1 text-[15px] font-semibold leading-tight"
-                      >
-                        {shown.title}
-                      </motion.h3>
-                    </AnimatePresence>
-                    <button
-                      type="button"
-                      onClick={close}
-                      aria-label="Close tour"
-                      className="relative -mr-1.5 -mt-1 grid size-7 place-items-center rounded-full text-muted-foreground after:absolute after:-inset-2 hover:bg-muted hover:text-foreground focus-ring"
-                    >
-                      <X className="size-4" />
-                    </button>
-                  </div>
-                  <AnimatePresence mode="popLayout" initial={false}>
-                    <motion.div
-                      key={`b-${shown.id}`}
-                      initial={{ opacity: 0, filter: reduce ? "none" : "blur(3px)" }}
-                      animate={{ opacity: 1, filter: reduce ? "none" : "blur(0px)" }}
-                      exit={{ opacity: 0, filter: reduce ? "none" : "blur(3px)" }}
-                      transition={{ duration: 0.2 }}
-                      className="mt-1.5 text-sm leading-relaxed text-muted-foreground"
-                    >
-                      {typeof shown.body === "string" ? (
-                        shown.body
-                      ) : (
-                        <ul className="mt-1 space-y-1.5">
-                          {shown.body.map(({ icon: Icon, name, what }) => (
-                            <li key={name} className="flex items-center gap-2.5">
-                              <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
-                                <Icon className="size-4" aria-hidden="true" />
-                              </span>
-                              <span>
-                                <b className="font-medium text-foreground">{name}</b> — {what}
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </motion.div>
-                  </AnimatePresence>
-                </div>
-              </div>
-
-              <div className="mt-4 flex items-center gap-2">
-                <div
-                  className="flex flex-1 items-center gap-1"
-                  role="img"
-                  aria-label={`Step ${shownIndex + 1} of ${steps.length}`}
-                >
-                  {steps.map((s, i) => (
-                    <motion.span
-                      key={s.id}
-                      className={cn(
-                        "h-1.5 rounded-full",
-                        i === shownIndex ? "bg-primary" : i < shownIndex ? "bg-primary/40" : "bg-muted-foreground/25",
-                      )}
-                      initial={false}
-                      animate={{ width: i === shownIndex ? 18 : 6 }}
-                      transition={glide}
-                    />
-                  ))}
-                </div>
-                {index > 0 ? (
-                  <Button variant="ghost" size="sm" onClick={back} className="h-8 px-2.5 text-muted-foreground" aria-label="Back">
-                    <ArrowLeft className="size-4" />
-                  </Button>
-                ) : (
-                  <Button variant="ghost" size="sm" onClick={close} className="h-8 px-2.5 text-xs text-muted-foreground">
-                    Skip
-                  </Button>
-                )}
-                <Button size="sm" onClick={next} className="h-8 gap-1.5 rounded-full px-3.5">
-                  {index === steps.length - 1 ? "Let's go" : "Next"}
-                  {index === steps.length - 1 ? null : <ArrowRight className="size-3.5" />}
-                </Button>
-              </div>
-            </motion.div>
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
-
-      {/* The goodbye: the pet cheers once over the composer, then leaves. */}
-      <AnimatePresence>
-        {finished ? (
-          <motion.div
-            key="bye"
-            role="status"
-            className="pointer-events-none fixed inset-x-0 bottom-28 z-[110] flex justify-center"
-            initial={reduce ? { opacity: 0 } : { opacity: 0, y: 30, scale: 0.8 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={reduce ? { opacity: 0 } : { opacity: 0, y: -40, scale: 0.9 }}
-            transition={glide}
-          >
-            <div className="flex items-center gap-3 rounded-full border border-border bg-card py-2 pl-2 pr-5 text-card-foreground shadow-xl">
-              <Companion state="happy" size={44} glow={false} label="Your companion" />
-              <span className="text-sm font-medium">{goodbyeLine(firstNameOf(profile))}</span>
-            </div>
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
-    </>
+    <GuidedTour
+      steps={steps}
+      readyTarget="composer"
+      goodbye={goodbyeLine(firstNameOf(profile))}
+      onComplete={closeSidebar}
+      onExit={finishTour}
+    />
   );
 }

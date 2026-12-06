@@ -2,7 +2,7 @@ import * as React from "react";
 
 import { cn } from "@/shared/lib/utils";
 
-type PlanProgressRingProps = {
+type ProgressRingProps = {
   completed: number;
   total: number;
   /** Edge length in px. */
@@ -11,21 +11,30 @@ type PlanProgressRingProps = {
   className?: string;
   /** Drawn in the middle (an icon). */
   children?: React.ReactNode;
+  /**
+   * Fill the arc with the brand gradient (primary into the theme's glow)
+   * instead of the flat brand colour: the Get started ring around the pet.
+   */
+  gradient?: boolean;
 };
 
 /**
- * How much of a plan is done, as a ring that fills clockwise from the top —
- * the composer's context ring's shape, in the brand colour. Decorative: the
- * button or heading around it says the numbers.
+ * How much of something is done (a run's plan, the Get started checklist), as
+ * a ring that fills clockwise from the top — the composer's context ring's
+ * shape, in the brand colour. Decorative: the button or heading around it says
+ * the numbers. Shared since its second consumer (onboarding).
  */
-export function PlanProgressRing({
+export function ProgressRing({
   completed,
   total,
   size,
   strokeWidth = 2.5,
   className,
   children,
-}: PlanProgressRingProps) {
+  gradient = false,
+}: ProgressRingProps) {
+  // Unique per ring: two rings on screen must not share one gradient by id.
+  const gradientId = React.useId();
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const fraction = total > 0 ? Math.min(Math.max(completed / total, 0), 1) : 0;
@@ -41,6 +50,14 @@ export function PlanProgressRing({
         height={size}
         className="absolute inset-0 -rotate-90"
       >
+        {gradient ? (
+          <defs>
+            <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" className="[stop-color:hsl(var(--primary))]" />
+              <stop offset="1" className="[stop-color:hsl(var(--primary-glow))]" />
+            </linearGradient>
+          </defs>
+        ) : null}
         <circle
           cx={size / 2}
           cy={size / 2}
@@ -57,7 +74,11 @@ export function PlanProgressRing({
           strokeWidth={strokeWidth}
           // A round cap on an empty arc would still draw a dot.
           strokeLinecap={fraction > 0 ? "round" : "butt"}
-          className="stroke-primary transition-[stroke-dashoffset] duration-500 ease-out motion-reduce:transition-none"
+          stroke={gradient ? `url(#${gradientId})` : undefined}
+          className={cn(
+            "transition-[stroke-dashoffset] duration-500 ease-out motion-reduce:transition-none",
+            !gradient && "stroke-primary",
+          )}
           strokeDasharray={circumference}
           strokeDashoffset={circumference * (1 - fraction)}
         />

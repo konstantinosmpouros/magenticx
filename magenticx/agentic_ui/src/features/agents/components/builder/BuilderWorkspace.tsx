@@ -597,6 +597,7 @@ export function BuilderWorkspace({
               onBlur={() => touch(ROOT_UID, "name")}
               placeholder="Untitled agent"
               aria-label="Agent name"
+              data-tour="agent-name"
               maxLength={120}
               className="min-w-0 flex-1 truncate rounded-lg border border-transparent bg-transparent px-1.5 py-1 text-[15px] font-semibold tracking-tight text-foreground transition-colors placeholder:font-medium placeholder:text-muted-foreground/70 hover:border-border/60 focus-visible:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 sm:max-w-[22rem]"
             />
@@ -658,6 +659,7 @@ export function BuilderWorkspace({
             <TooltipTrigger asChild>
               <button
                 type="button"
+                data-tour="agent-save"
                 onClick={() => void save()}
                 disabled={saving !== null}
                 className={cn(PRIMARY_BUTTON, "px-3.5 py-1.5 text-[13px]")}

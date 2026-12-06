@@ -64,3 +64,12 @@
     opacity: 0;
   }
 }
+
+/* The last chapter's "for you" glow: the stars a picked interest leads to
+   glow cyan, whatever the theme (the approved mock-up), and their lines run
+   from the theme's violet into it. `-ink` is the lighter cyan for the small
+   "For you" mark's text, which needs the contrast on the night sky. */
+:root {
+  --welcome-for-you: var(--aurora-1);
+  --welcome-for-you-ink: 187 100% 76%;
+}

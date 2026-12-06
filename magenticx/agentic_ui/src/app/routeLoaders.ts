@@ -32,6 +32,8 @@ export const loadAttachmentPreviewPanel = () =>
 // the story as soon as the sign-in page lands with `?welcome=1`.
 export const loadWelcomeStory = () => import("@/features/auth/components/welcome/WelcomeStory");
 export const loadTourLayer = () => import("@/features/onboarding/components/TourLayer");
+// A Get started lesson's tour: fetched when the person starts one from the card.
+export const loadLessonTour = () => import("@/features/onboarding/components/LessonTour");
 
 /** What a signed-in person is likely to open next, warmed in this order. */
 const PREFETCH_ORDER = [

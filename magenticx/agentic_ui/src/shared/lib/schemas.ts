@@ -699,6 +699,15 @@ export const McpServerWireSchema = z.object({
   key: McpKeyWireSchema,
   // The site whose icon is the server's logo (fetched by the bridge's icon proxy).
   logo_host: nullableString,
+  // Only on the answer to a catalogue add that replaced a server added by URL.
+  replaced: z
+    .object({
+      server_id: z.string(),
+      key_carried: z.boolean().catch(false),
+      key_required: z.boolean().catch(false),
+    })
+    .nullable()
+    .catch(null),
 });
 export type McpServerWire = z.output<typeof McpServerWireSchema>;
 
@@ -717,6 +726,9 @@ export const McpCatalogueEntryWireSchema = z.object({
   // The catalogue filter's kind; an unknown one reads as code and docs.
   category: z.enum(["search", "dev", "work"]).catch("dev"),
   added: z.boolean().catch(false),
+  // The user's server at the entry's address, and whether it is one added by URL.
+  added_server_id: nullableString,
+  added_by_url: z.boolean().catch(false),
 });
 export type McpCatalogueEntryWire = z.output<typeof McpCatalogueEntryWireSchema>;
 
@@ -2474,4 +2486,41 @@ export const ConversationSourcesSchema = z
 // `{"mode": …}` from the approval-mode routes (plan 39).
 export const ApprovalModeResponseSchema = z.object({
   mode: z.enum(["always_ask", "ask_changes", "ask_selected", "autopilot"]),
+});
+
+// ------------------------------------------------------
+// Get started checklist (the onboarding section of the user's preferences)
+// ------------------------------------------------------
+/** The Get started lessons, in the card's order. The bridge holds the same allowlist. */
+export const OnboardingLessonIdSchema = z.enum([
+  "provider",
+  "chat",
+  "agent",
+  "automation",
+  "plugin",
+  "files",
+  "personalize",
+]);
+/** How a lesson ended; a lesson not yet met has no entry. */
+export const OnboardingLessonStateSchema = z.enum(["done", "skipped"]);
+
+// `{"lessons": {...}, "hidden": bool}` from GET/PATCH /preferences/{user}/onboarding.
+// Lenient on the lessons: an id or state this build does not know (a newer
+// bridge) is dropped rather than failing the whole card.
+export const OnboardingStateSchema = z.object({
+  lessons: z
+    .record(z.string(), z.unknown())
+    .catch({})
+    .transform((raw) => {
+      const lessons: Partial<
+        Record<z.infer<typeof OnboardingLessonIdSchema>, z.infer<typeof OnboardingLessonStateSchema>>
+      > = {};
+      for (const [id, state] of Object.entries(raw)) {
+        const lesson = OnboardingLessonIdSchema.safeParse(id);
+        const ended = OnboardingLessonStateSchema.safeParse(state);
+        if (lesson.success && ended.success) lessons[lesson.data] = ended.data;
+      }
+      return lessons;
+    }),
+  hidden: z.boolean().catch(false),
 });

@@ -11,9 +11,11 @@ import { MemoryRouter } from "react-router-dom";
  * Pinned: the store only moves forward (idle → story → flying → tour → idle)
  * and ignores out-of-order calls; the sign-in page with `?welcome=1` and a
  * restored session starts the story instead of hard-reloading into the app,
- * while every other sign-in still reloads; the team marks "For you" from the
- * catalogue's words, never agent ids; the tour skips a step whose target is
- * not on screen; under reduced motion the story draws no stars and no dust;
+ * while every other sign-in still reloads; the last chapter's five stars
+ * (Omni, your agents & knowledge, automations, plugins, voice) wear Omni's
+ * catalogue icon and light "For you" from the picked interests; the
+ * constellation keeps its labels apart down to 640px; the tour skips a step whose target is not on
+ * screen, and ends in Settings → Providers only while no provider is on; under reduced motion the story draws no stars and no dust;
  * and the "What brings you here?" answer is saved once the story moves on.
  */
 // The app's own copy of framer-motion (the tests folder would resolve another).
@@ -27,6 +29,8 @@ const api = vi.hoisted(() => ({
   restoreSessionWhenReachable: vi.fn(),
   beginEntraLogin: vi.fn(),
   getAgents: vi.fn(),
+  getAgentModelChoice: vi.fn(),
+  getProviders: vi.fn(),
   saveWelcomeInterests: vi.fn(),
 }));
 vi.mock("@/shared/lib/api", () => api);
@@ -35,8 +39,11 @@ vi.mock("@/shared/lib/api", () => api);
 vi.mock("@/features/auth/components/LoginSky", () => ({ LoginSky: () => <div data-testid="sky" /> }));
 
 import WelcomeStory from "@/features/auth/components/welcome/WelcomeStory";
-import { teamFor } from "@/features/auth/lib/welcome";
+import { constellationFor, INTERESTS } from "@/features/auth/lib/welcome";
+import { hubLayout, STAR_RADIUS } from "@/features/auth/lib/welcomeHub";
 import TourLayer from "@/features/onboarding/components/TourLayer";
+import { stepsFor } from "@/features/onboarding/lib/tourSteps";
+import { OPEN_SETTINGS_EVENT } from "@/shared/lib/consts";
 import Login from "@/pages/Login";
 import type { Agent } from "@/shared/lib/types";
 import { useWelcomeStore } from "@/shared/stores/welcomeStore";
@@ -68,6 +75,8 @@ beforeEach(() => {
   motionPrefs.reduce = false;
   Object.values(api).forEach((fn) => fn.mockReset());
   api.getAgents.mockResolvedValue([]);
+  api.getAgentModelChoice.mockResolvedValue({ slots: [], runnable: true });
+  api.getProviders.mockResolvedValue([]);
   api.saveWelcomeInterests.mockResolvedValue(undefined);
 });
 
@@ -88,7 +97,7 @@ describe("welcomeStore", () => {
     expect(store().phase).toBe("story");
     expect(store().dustFrom).toEqual({ top: 1, left: 2, width: 3, height: 4 });
     // A second start (a double click, a late timer) changes nothing.
-    store().replay();
+    store().start(null);
     expect(store().dustFrom).not.toBeNull();
 
     store().land();
@@ -102,9 +111,9 @@ describe("welcomeStore", () => {
     expect(store().phase).toBe("idle");
   });
 
-  it("replays without a card, collects interests, and skips from anywhere", () => {
+  it("starts without a card, collects interests, and skips from anywhere", () => {
     const store = useWelcomeStore.getState;
-    store().replay();
+    store().start();
     expect(store().phase).toBe("story");
     expect(store().dustFrom).toBeNull();
     store().toggleInterest("code");
@@ -120,23 +129,57 @@ describe("welcomeStore", () => {
 });
 
 describe("the team", () => {
+  const omniIcon = (() => null) as unknown as Agent["icon"];
   const catalogue = [
-    agent("a1", "Omni", "General-purpose agent for everyday asks"),
+    { ...agent("a1", "Omni", "General-purpose agent for everyday asks"), icon: omniIcon },
     agent("a2", "Senior Code Reviewer", "Code review with verified fixes"),
-    agent("a3", "Trip Planner", "Plans trips day by day"),
-    { ...agent("a4", "My helper", "Code everything"), kind: "custom" as const },
+    { ...agent("a4", "My helper", "Everyday assistant"), kind: "custom" as const },
   ];
 
-  it("marks For you by the catalogue's words, picked first, your own star last", () => {
-    const team = teamFor(catalogue, ["code"]);
-    expect(team.map((m) => m.name)).toEqual(["Senior Code Reviewer", "Omni", "Trip Planner", "Your own agent"]);
-    expect(team.filter((m) => m.forYou).map((m) => m.id)).toEqual(["a2"]);
-    expect(team.at(-1)?.own).toBe(true);
+  it("lands Omni, your agents & knowledge, automations, plugins and voice, in that order", () => {
+    const areas = constellationFor(catalogue, []);
+    expect(areas.map((a) => a.name)).toEqual(["Omni", "Your agents & knowledge", "Automations", "Plugins", "Voice"]);
+    expect(areas.some((a) => a.forYou)).toBe(false);
+    expect(areas.every((a) => a.lines.length === 2)).toBe(true);
+    // Omni wears the catalogue's everyday agent's icon (never the user's own agent's).
+    expect(areas[0].icon).toBe(omniIcon);
   });
 
-  it("points an interest no agent answers, and 'just look around', at the everyday agent", () => {
-    const team = teamFor(catalogue, ["data", "explore"]);
-    expect(team.filter((m) => m.forYou).map((m) => m.id)).toEqual(["a1"]);
+  it("lights Omni for every interest but code, with that interest's prompts", () => {
+    const areas = constellationFor(catalogue, ["research", "explore"]);
+    expect(areas.filter((a) => a.forYou).map((a) => a.id)).toEqual(["area:omni", "area:agents", "area:voice"]);
+    expect(areas[0].lines).toEqual(INTERESTS.find((i) => i.id === "research")?.examples);
+    expect(areas[0].quoted).toBe(true);
+  });
+
+  it("lights building agents and plugins for code, automations for plans and data", () => {
+    expect(constellationFor(catalogue, ["code"]).filter((a) => a.forYou).map((a) => a.id)).toEqual([
+      "area:agents",
+      "area:plugins",
+    ]);
+    expect(constellationFor([], ["plans"]).filter((a) => a.forYou).map((a) => a.id)).toEqual([
+      "area:omni",
+      "area:automations",
+    ]);
+  });
+
+  it("keeps the constellation's labels apart from 640px up", () => {
+    for (const width of [640, 720, 800, 920, 1280, 1440]) {
+      const { nodes } = hubLayout(width, 136, constellationFor([], []));
+      // The bottom row (automations, plugins, voice) sits side by side: no two labels overlap.
+      const bottom = nodes.slice(2).sort((a, b) => a.x - b.x);
+      for (let i = 1; i < bottom.length; i++) {
+        expect(bottom[i].x - bottom[i].width / 2).toBeGreaterThan(bottom[i - 1].x + bottom[i - 1].width / 2);
+      }
+      // A top star unfolded still ends above the bottom star on its side.
+      expect(nodes[0].y + 140).toBeLessThan(nodes[2].y - STAR_RADIUS);
+      expect(nodes[1].y + 140).toBeLessThan(nodes[3].y - STAR_RADIUS);
+      // Every star clears the pet, and stays on screen.
+      for (const n of nodes) {
+        expect(Math.hypot(n.x, n.y)).toBeGreaterThan(68 + STAR_RADIUS + 20);
+        expect(width / 2 - Math.abs(n.x) - n.width / 2).toBeGreaterThan(16);
+      }
+    }
   });
 });
 
@@ -181,6 +224,14 @@ describe("the sign-in page", () => {
 });
 
 describe("the tour", () => {
+  const renderTour = () =>
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <TourLayer />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
   /** A target on screen: a real element with a box (happy-dom lays nothing out). */
   const place = (tour: string, box: { top: number; left: number; width: number; height: number }) => {
     const el = document.createElement("div");
@@ -195,7 +246,7 @@ describe("the tour", () => {
     // No agent picker ("Pick who answers"); the approval mode is there.
     place("approval", { top: 20, left: 600, width: 40, height: 40 });
     useWelcomeStore.setState({ phase: "tour" });
-    render(<TourLayer />);
+    renderTour();
 
     await screen.findByText("Ask me anything", undefined, { timeout: 3000 });
     fireEvent.click(screen.getByRole("button", { name: /next/i }));
@@ -206,11 +257,43 @@ describe("the tour", () => {
   it("ends in the store when closed", async () => {
     place("composer", { top: 600, left: 200, width: 600, height: 80 });
     useWelcomeStore.setState({ phase: "tour" });
-    render(<TourLayer />);
+    renderTour();
     await screen.findByText("Ask me anything", undefined, { timeout: 3000 });
     fireEvent.click(screen.getByRole("button", { name: "Close tour" }));
     expect(useWelcomeStore.getState().phase).toBe("idle");
   });
+
+  it("ends in Settings → Providers only while no provider is on", () => {
+    expect(stepsFor(false).at(-1)?.id).toBe("providers");
+    expect(stepsFor(true).at(-1)?.id).toBe("providers");
+    expect(stepsFor(false, true).map((s) => s.id)).not.toContain("providers");
+    expect(stepsFor(false).map((s) => s.id)).not.toContain("menu");
+  });
+
+  it("opens Settings on Providers for its last step and finishes there", async () => {
+    place("composer", { top: 600, left: 200, width: 600, height: 80 });
+    const opened = vi.fn();
+    // Settings "opens": the providers list appears when the step asks for it.
+    const onOpen = (event: Event) => {
+      opened((event as CustomEvent<{ tab: string }>).detail.tab);
+      if (!document.querySelector('[data-tour="providers"]')) {
+        place("providers", { top: 200, left: 300, width: 500, height: 240 });
+      }
+    };
+    window.addEventListener(OPEN_SETTINGS_EVENT, onOpen);
+    useWelcomeStore.setState({ phase: "tour" });
+    renderTour();
+    await screen.findByText("Ask me anything", undefined, { timeout: 3000 });
+    fireEvent.click(screen.getByRole("button", { name: /next/i }));
+    // Every step between is missing here and skipped, half a second each.
+    await screen.findByText("Add your model provider", undefined, { timeout: 9000 });
+    expect(opened).toHaveBeenCalledWith("providers");
+    // No way back under the panel; the finish button says so.
+    expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Got it" }));
+    await waitFor(() => expect(screen.queryByText("Add your model provider")).toBeNull());
+    window.removeEventListener(OPEN_SETTINGS_EVENT, onOpen);
+  }, 15_000);
 });
 
 describe("the story", () => {

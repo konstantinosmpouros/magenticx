@@ -5,12 +5,12 @@ import type { ScreenRect, WelcomePhase } from "@/shared/lib/types";
 /**
  * Welcome store — the one flag the first-visit welcome (plan 49) runs on.
  *
- * The story is started by the sign-in page (or by Help → "Replay the welcome")
- * and drawn by an overlay mounted above the routes, so it survives the move
+ * The story is started by the sign-in page, once, for a new account
+ * (`/login?welcome=1`), and drawn by an overlay mounted above the routes, so it survives the move
  * from `/login` into the chat; the tour is drawn by the workspace shell. They
  * never pass props to each other: each reads `phase` here.
  *
- *   idle ──start()/replay()──▶ story ──fly()──▶ flying ──land()──▶ tour ──finishTour()──▶ idle
+ *   idle ──start()──▶ story ──fly()──▶ flying ──land()──▶ tour ──finishTour()──▶ idle
  *
  * `skip()` drops everything back to idle from any phase (the account went
  * away, or the welcome must not continue). Out-of-order calls are ignored, so
@@ -22,13 +22,11 @@ export type WelcomeState = {
   interests: string[];
   /**
    * Where the sign-in card was when it turned to stardust: the dust rises out
-   * of that box. Null on a replay (there is no card) or under reduced motion.
+   * of that box. Null under reduced motion.
    */
   dustFrom: ScreenRect | null;
   /** Starts the story from the sign-in page, the card dissolving at `dustFrom`. */
   start: (dustFrom?: ScreenRect | null) => void;
-  /** Starts the story again for someone already in the app (Help menu). */
-  replay: () => void;
   toggleInterest: (id: string) => void;
   /** The story is over ("Take me in", Skip intro, Esc): the pet flies to the chat. */
   fly: () => void;
@@ -47,10 +45,6 @@ export const useWelcomeStore = create<WelcomeState>()((set, get) => ({
   start: (dustFrom = null) => {
     if (get().phase !== "idle") return;
     set({ phase: "story", interests: [], dustFrom });
-  },
-  replay: () => {
-    if (get().phase !== "idle") return;
-    set({ phase: "story", interests: [], dustFrom: null });
   },
   toggleInterest: (id) =>
     set((s) => ({

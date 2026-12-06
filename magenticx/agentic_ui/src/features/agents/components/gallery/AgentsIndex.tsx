@@ -155,7 +155,7 @@ export function AgentsIndex({
           {/* The empty state carries its own action rather than pointing at a
               button somewhere else on the page. */}
           {firstAgent && canAuthor ? (
-            <button type="button" onClick={onCreate} className={cn(PRIMARY_BUTTON, "mt-5")}>
+            <button type="button" data-tour="agents-new" onClick={onCreate} className={cn(PRIMARY_BUTTON, "mt-5")}>
               <Plus className="h-4 w-4" aria-hidden /> New agent
             </button>
           ) : null}

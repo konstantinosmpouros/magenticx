@@ -21,6 +21,8 @@ import { ContextMeter } from "@/features/chat/components/ContextMeter";
 import { useSidebarInteractionEffect } from "@/features/chat/hooks/useChatEffects";
 import { useChatKeyboardShortcuts } from "@/features/chat/hooks/useKeyboardShortcuts";
 import { BackgroundTasksContext, HitlProvider } from "@/features/inference";
+import { GetStartedCard } from "@/features/onboarding/components/GetStartedCard";
+import { useLessonRun } from "@/features/onboarding/hooks/useLessonRun";
 import ReportConversationDialog from "@/features/reporting/components/ReportPanel";
 import SearchPanel from "@/features/search/components/SearchPanel";
 import EditProfileDialog from "@/features/settings/components/EditProfileDialog";
@@ -38,6 +40,7 @@ import { isWorkflowsPath, workflowIdFromPath, workflowPath } from "@/features/wo
 import ChatView from "@/pages/ChatView";
 import {
   loadAttachmentPreviewPanel,
+  loadLessonTour,
   loadProfilePanel,
   loadTourLayer,
   prefetchRouteChunks,
@@ -74,6 +77,8 @@ const ProfilePanel = lazy(loadProfilePanel);
 const AttachmentPreviewPanel = lazy(loadAttachmentPreviewPanel);
 // The first-visit tour (plan 49): its own chunk, mounted only while it runs.
 const TourLayer = lazy(loadTourLayer);
+// A Get started lesson's tour: its own chunk, mounted only while one runs.
+const LessonTour = lazy(loadLessonTour);
 
 /**
  * The persistent workspace shell — sidebar, search, profile/dialog modals, and
@@ -126,6 +131,7 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
     navigate,
     automations,
     workflows,
+    mySkills,
     userProfile,
     settingsPanels,
     attachmentPreview,
@@ -196,6 +202,18 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
   const isPrivateMode = useWorkspaceStore((s) => s.isPrivateMode);
   // The welcome's tour runs over the workspace once the story's pet has landed.
   const touring = useWelcomeStore((s) => s.phase === "tour");
+  // The Get started checklist (features/onboarding): the row at the
+  // sidebar's foot and the lesson it started. Its done-detection reads lists
+  // the shell already polls. Once every lesson is done or skipped it is gone
+  // for good: there is no way to bring it back.
+  const lessonRunning = useLessonRun((s) => s.run !== null);
+  const getStartedSignals = useMemo(
+    () => ({
+      hasAutomation: automations.items.length > 0 || workflows.workflows.length > 0,
+      hasSkill: mySkills.length > 0,
+    }),
+    [automations.items.length, workflows.workflows.length, mySkills.length],
+  );
   const { pathname } = useLocation();
   const outlet = useOutlet();
   const isAutomationsPage = isAutomationsPath(pathname);
@@ -403,6 +421,7 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
           onLogout={sidebarHandlers.onLogout}
           userProfile={userProfile}
           contextControl={sidebarContextControl}
+          getStarted={<GetStartedCard signals={getStartedSignals} />}
           dismissFloatingUiSignal={overlayMenus.sidebarDismissFloatingUiSignal}
           onFloatingUiStateChange={sidebarHandlers.onFloatingUiStateChange}
           isLoadingMore={convIsLoadingMore}
@@ -595,6 +614,10 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
       {touring ? (
         <Suspense fallback={null}>
           <TourLayer />
+        </Suspense>
+      ) : lessonRunning ? (
+        <Suspense fallback={null}>
+          <LessonTour />
         </Suspense>
       ) : null}
     </div>

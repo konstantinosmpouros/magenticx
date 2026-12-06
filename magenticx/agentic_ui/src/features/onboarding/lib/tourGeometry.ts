@@ -22,7 +22,27 @@ export function findTargets(step: TourStep): Element[] {
         .map((part) => `${root} ${part.trim()}`)
         .join(", ")
     : root;
-  return [...document.querySelectorAll(selector)];
+  const matches = [...document.querySelectorAll(selector)].filter(
+    (element) => !step.text || (element.textContent ?? "").includes(step.text),
+  );
+  if (!step.first) return matches;
+  // A phone copy and a desktop copy share a value: the first one that is drawn.
+  const drawn = matches.find((element) => {
+    const box = element.getBoundingClientRect();
+    return box.width > 0 && box.height > 0;
+  });
+  return drawn ? [drawn] : [];
+}
+
+/** The first drawn element carrying `value` (a control a step presses), or null. */
+export function findControl(value: string): HTMLElement | null {
+  const controls = [...document.querySelectorAll<HTMLElement>(`[data-tour="${value}"]`)];
+  return (
+    controls.find((element) => {
+      const box = element.getBoundingClientRect();
+      return box.width > 0 && box.height > 0;
+    }) ?? null
+  );
 }
 
 /** The joint box of the elements that are drawn (a hidden one has no size), or null. */

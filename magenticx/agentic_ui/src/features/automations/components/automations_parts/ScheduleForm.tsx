@@ -202,6 +202,7 @@ export default function ScheduleForm({
             <Select value={agentId} onValueChange={setAgentId}>
               <SelectTrigger
                 id="task-agent"
+                data-tour="schedule-agent"
                 aria-invalid={Boolean(shown.agent)}
                 className="h-10 rounded-xl border-border bg-background px-3 focus:ring-0 focus-visible:ring-4 focus-visible:ring-primary/15 focus-visible:ring-offset-0 aria-[invalid=true]:border-destructive"
               >
@@ -226,6 +227,7 @@ export default function ScheduleForm({
           <Field label="Instruction" htmlFor="task-prompt" error={shown.prompt}>
             <textarea
               id="task-prompt"
+              data-tour="schedule-prompt"
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               placeholder="What should the agent do each run?"
@@ -299,6 +301,7 @@ export default function ScheduleForm({
           </button>
           <button
             type="submit"
+            data-tour="schedule-save"
             disabled={submitting}
             className={cn(PRIMARY_BUTTON, "h-10 max-sm:flex-[2]")}
           >

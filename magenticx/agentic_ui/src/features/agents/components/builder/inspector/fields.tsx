@@ -54,6 +54,7 @@ export function Field({
   issuesId,
   children,
   className,
+  tour,
 }: {
   label: ReactNode;
   htmlFor?: string;
@@ -65,9 +66,11 @@ export function Field({
   issuesId?: string;
   children: ReactNode;
   className?: string;
+  /** The coach-mark tour's `data-tour` value for this field. */
+  tour?: string;
 }) {
   return (
-    <div className={cn("flex flex-col", className)}>
+    <div data-tour={tour} className={cn("flex flex-col", className)}>
       <div className="mb-1.5 flex min-h-[1.25rem] items-center justify-between gap-3">
         <label htmlFor={htmlFor} className="text-xs font-semibold text-foreground/85">
           {label}

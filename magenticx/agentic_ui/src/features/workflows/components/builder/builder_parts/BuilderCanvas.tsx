@@ -588,7 +588,7 @@ function Canvas({
           style={{ paddingLeft: Math.round(leftInset) + 24, paddingRight: Math.round(rightInset) + 24 }}
           data-testid="workflow-canvas-empty"
         >
-          <div className="pointer-events-auto max-w-[19rem] rounded-2xl border border-dashed border-border/80 bg-card/80 px-5 py-4 text-center shadow-sm backdrop-blur">
+          <div data-tour="workflow-trigger" className="pointer-events-auto max-w-[19rem] rounded-2xl border border-dashed border-border/80 bg-card/80 px-5 py-4 text-center shadow-sm backdrop-blur">
             <p className="text-sm font-semibold text-foreground">Start with a trigger</p>
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
               Add <span className="font-medium text-foreground">Manual trigger</span> or{" "}
