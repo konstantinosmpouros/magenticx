@@ -10,9 +10,3 @@ export type HelpCard = {
   external?: boolean;
 };
 
-// Profile panel — a single label/value row rendered inside InfoRowsCard.
-export type InfoRow = {
-  label: string;
-  value: string;
-  hint?: string;
-};

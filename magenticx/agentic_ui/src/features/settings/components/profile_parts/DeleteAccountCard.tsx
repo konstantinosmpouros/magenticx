@@ -5,9 +5,9 @@ import { beginReauthentication } from "@/shared/lib/api";
 import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
 import { useAccountDeletion } from "@/features/settings/hooks/useAccountDeletion";
 import { DeleteAccountDialog } from "./DeleteAccountDialog";
-import { DangerButton, InfoCard, SoftPanel } from "@/shared/ui/surfaces";
+import { DangerButton } from "@/shared/ui/surfaces";
 
-// Data controls → "Delete account" (plan 32): the danger zone row and its dialog.
+// Account → "Delete account" (plan 32): the danger zone row and its dialog.
 //
 // Coming back from "Sign in again" lands on the app root; the reauth-return
 // hook reopens Settings here and leaves the outcome in the store, which this
@@ -32,26 +32,24 @@ export function DeleteAccountCard({ userId }: { userId: string | null }) {
   const graceDays = deletion.status?.graceDays ?? 14;
 
   return (
-    <InfoCard
-      eyebrow="Danger zone"
-      title="Delete account"
-      description="Permanently delete your account and everything in it."
-    >
-      <SoftPanel className="px-5 py-4">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-muted-foreground sm:max-w-[26rem]">
+    <section className="space-y-4">
+      <h3 className="text-base font-semibold text-destructive">Danger zone</h3>
+      <div className="flex flex-col gap-3 rounded-2xl bg-destructive/[0.04] px-4 py-3 ring-1 ring-inset ring-destructive/25 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+        <span className="min-w-0">
+          <span className="block text-[13.5px] font-medium text-foreground">Delete account</span>
+          <span className="mt-0.5 block text-xs text-muted-foreground">
             {deletion.loading
               ? "Checking…"
               : enabled
-                ? `You have ${graceDays} days to change your mind — just sign in to cancel.`
+                ? `Removes your account and everything in it after ${graceDays} days — sign in to cancel. You'll confirm with Microsoft.`
                 : "Account deletion is turned off right now."}
-          </p>
-          <DangerButton onClick={() => handleOpenChange(true)} disabled={!enabled}>
-            <Trash2 className="h-4 w-4" aria-hidden />
-            Delete account
-          </DangerButton>
-        </div>
-      </SoftPanel>
+          </span>
+        </span>
+        <DangerButton onClick={() => handleOpenChange(true)} disabled={!enabled} className="shrink-0">
+          <Trash2 className="h-4 w-4" aria-hidden />
+          Delete account
+        </DangerButton>
+      </div>
       <DeleteAccountDialog
         open={open}
         onOpenChange={handleOpenChange}
@@ -62,6 +60,6 @@ export function DeleteAccountCard({ userId }: { userId: string | null }) {
         onReauthenticate={beginReauthentication}
         onConfirm={(typed) => void deletion.request(typed)}
       />
-    </InfoCard>
+    </section>
   );
 }

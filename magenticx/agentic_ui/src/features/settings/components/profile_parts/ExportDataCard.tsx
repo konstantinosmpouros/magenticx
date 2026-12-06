@@ -1,70 +1,53 @@
-import { ArrowDownToLine, Clock, FileText, FolderArchive, Loader2, type LucideIcon } from "lucide-react";
+import { ArrowDownToLine, Clock, Loader2 } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
 import { useDataExport } from "@/features/settings/hooks/useDataExport";
 import { describeCooldownWindow, formatAvailableAt } from "@/features/settings/lib/exportCooldown";
-import { InfoCard, SoftPanel } from "@/shared/ui/surfaces";
+import { SoftPanel } from "@/shared/ui/surfaces";
 
-// Data controls → "Export data" (plan 27).
-//
-// The two exports are offered as option tiles rather than a pair of plain
-// buttons: each one has to say what it contains, and a tile carries that line
-// where a button label cannot. Built on a native <button> because the shadcn
-// Button is a single-line, fixed-height control.
+// Data controls → "Export data" (plan 27): two rows, each with an Export
+// button that downloads the .zip in one click. While the weekly limit holds,
+// both buttons are plainly off and one amber line says when it frees up.
 
-type ExportOptionProps = {
-  icon: LucideIcon;
+type ExportRowProps = {
   title: string;
   detail: string;
-  /** The recommended option: accent-tinted, with a filled icon chip. */
-  emphasis?: boolean;
+  /** The recommended export: its button carries the accent. */
+  primary?: boolean;
   busy: boolean;
   disabled: boolean;
-  onClick: () => void;
+  onExport: () => void;
 };
 
-function ExportOption({ icon: Icon, title, detail, emphasis = false, busy, disabled, onClick }: ExportOptionProps) {
+function ExportRow({ title, detail, primary = false, busy, disabled, onExport }: ExportRowProps) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      aria-busy={busy}
-      className={cn(
-        "group flex min-h-[4.5rem] w-full items-center gap-3.5 rounded-[1.1rem] border px-4 py-3.5 text-left",
-        "transition-[background-color,border-color,box-shadow,transform] duration-200 ease-out",
-        "focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-        "enabled:active:scale-[0.99] motion-reduce:transition-none motion-reduce:enabled:active:scale-100",
-        "disabled:cursor-not-allowed disabled:opacity-50",
-        emphasis
-          ? "border-primary/35 bg-primary/[0.07] enabled:hover:border-primary/60 enabled:hover:bg-primary/[0.12] enabled:hover:shadow-[0_10px_28px_-14px_hsl(var(--primary)/0.55)]"
-          : "border-border/60 bg-background/40 enabled:hover:border-border enabled:hover:bg-[hsl(var(--hover-surface))]",
-      )}
-    >
-      <span
+    <div className="flex items-center gap-4 px-4 py-3">
+      <span className="min-w-0 flex-1">
+        <span className="block text-[13.5px] font-medium text-foreground">{title}</span>
+        <span className="mt-0.5 block text-xs text-muted-foreground">{detail}</span>
+      </span>
+      <button
+        type="button"
+        onClick={onExport}
+        disabled={disabled}
+        aria-busy={busy || undefined}
+        aria-label={`Export ${title.toLowerCase()}`}
         className={cn(
-          "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
-          emphasis ? "bg-primary text-primary-foreground shadow-sm" : "bg-muted text-foreground/80",
+          "relative inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors focus-ring after:absolute after:-inset-1.5 after:content-['']",
+          "disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:opacity-50",
+          primary
+            ? "bg-primary text-primary-foreground hover:bg-primary/90"
+            : "bg-muted text-foreground hover:bg-[hsl(var(--hover-surface-strong))]",
         )}
       >
         {busy ? (
-          <Loader2 className="h-[1.1rem] w-[1.1rem] animate-spin" aria-hidden />
+          <Loader2 className="size-3.5 animate-spin" aria-hidden />
         ) : (
-          <Icon className="h-[1.1rem] w-[1.1rem]" aria-hidden />
+          <ArrowDownToLine className="size-3.5" aria-hidden />
         )}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold text-foreground">{title}</span>
-        <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">{detail}</span>
-      </span>
-      <ArrowDownToLine
-        className={cn(
-          "h-4 w-4 shrink-0 text-muted-foreground transition-[color,transform] duration-200 ease-out",
-          "group-enabled:group-hover:translate-y-0.5 group-enabled:group-hover:text-foreground motion-reduce:transition-none",
-        )}
-        aria-hidden
-      />
-    </button>
+        Export
+      </button>
+    </div>
   );
 }
 
@@ -73,53 +56,45 @@ export function ExportDataCard({ userId }: { userId: string | null }) {
   const readyAt = dataExport.status?.availableAt ? new Date(dataExport.status.availableAt) : null;
   const blocked = !dataExport.status?.enabled || readyAt !== null || dataExport.preparing !== null;
 
-  const note = dataExport.loading
-    ? "Checking export availability…"
-    : !dataExport.status?.enabled
-      ? "Data export is turned off right now."
-      : `Large accounts can take a few minutes. One export per ${describeCooldownWindow(dataExport.status.cooldownMinutes)}, with or without attachments.`;
-
   return (
-    <InfoCard
-      eyebrow="Your data"
-      title="Export data"
-      description="Download a copy of your conversations, files, agents, skills and settings as one .zip."
-      headerAction={
-        readyAt ? (
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border/60 bg-muted/40 px-2.5 py-1 text-xs font-medium text-muted-foreground">
-            <Clock className="h-3.5 w-3.5" aria-hidden />
-            <span className="tabular-nums">Available {formatAvailableAt(readyAt)}</span>
-          </span>
-        ) : null
-      }
-    >
-      <SoftPanel className="p-3 sm:p-4">
-        <div className="grid gap-2.5 sm:grid-cols-2">
-          <ExportOption
-            icon={FolderArchive}
-            title="Everything"
-            detail="Conversations, files, agents, skills and settings"
-            emphasis
-            busy={dataExport.preparing === "full"}
-            disabled={blocked}
-            onClick={() => void dataExport.start(true)}
-          />
-          <ExportOption
-            icon={FileText}
-            title="Without attachments"
-            detail="Skips attached files — smaller and faster"
-            busy={dataExport.preparing === "text"}
-            disabled={blocked}
-            onClick={() => void dataExport.start(false)}
-          />
-        </div>
-        <p className="mt-3 px-1 text-xs text-muted-foreground">{note}</p>
-        {dataExport.error ? (
-          <p role="alert" className="mt-2 px-1 text-sm text-destructive">
-            {dataExport.error}
-          </p>
-        ) : null}
+    <section className="space-y-4">
+      <h3 className="text-base font-semibold text-foreground">Export data</h3>
+      <SoftPanel className="divide-y divide-border/40 overflow-hidden">
+        <ExportRow
+          title="Everything"
+          detail="Chats, files, agents, skills and settings"
+          primary
+          busy={dataExport.preparing === "full"}
+          disabled={blocked}
+          onExport={() => void dataExport.start(true)}
+        />
+        <ExportRow
+          title="Without attachments"
+          detail="Smaller and faster: skips attached files"
+          busy={dataExport.preparing === "text"}
+          disabled={blocked}
+          onExport={() => void dataExport.start(false)}
+        />
       </SoftPanel>
-    </InfoCard>
+      <p className="-mt-1 px-1 text-xs text-muted-foreground">
+        {dataExport.loading ? (
+          "Checking export availability…"
+        ) : !dataExport.status?.enabled ? (
+          "Data export is turned off right now."
+        ) : readyAt ? (
+          <span className="inline-flex items-center gap-1.5 text-warning">
+            <Clock className="size-3.5" aria-hidden />
+            <span className="tabular-nums">You can export again on {formatAvailableAt(readyAt)}</span>
+          </span>
+        ) : (
+          `One click downloads a .zip. One export per ${describeCooldownWindow(dataExport.status.cooldownMinutes)}.`
+        )}
+      </p>
+      {dataExport.error ? (
+        <p role="alert" className="px-1 text-sm text-destructive">
+          {dataExport.error}
+        </p>
+      ) : null}
+    </section>
   );
 }

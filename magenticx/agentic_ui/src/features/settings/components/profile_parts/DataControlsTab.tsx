@@ -1,13 +1,11 @@
 import { useMemo, useState, type UIEvent } from "react";
-import { Ban, Check, Copy, Link2 } from "lucide-react";
+import { Check, Copy, ExternalLink, X } from "lucide-react";
 
-import { Button } from "@/shared/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 import { cn, fmtDate } from "@/shared/lib/utils";
 import type { ConversationShareListItem, ConversationSummary } from "@/shared/lib/types";
-import { MetricCard, PrefToggleRow } from "./shared";
+import { PrefToggleRow } from "./shared";
 import { InfoCard, SoftPanel } from "@/shared/ui/surfaces";
-import { DeleteAccountCard } from "./DeleteAccountCard";
 import { ExportDataCard } from "./ExportDataCard";
 
 type DataControlsTabProps = {
@@ -29,22 +27,28 @@ type DataControlsTabProps = {
   userId?: string | null;
 };
 
-const sharedActionButtonClass = `
-    h-8 w-8 max-md:h-11 max-md:w-11 text-muted-foreground
-    hover:bg-[hsl(var(--hover-surface))] hover:text-muted-foreground
-    active:bg-[hsl(var(--hover-surface-strong))] active:text-muted-foreground
-    focus-visible:bg-[hsl(var(--hover-surface-strong))] focus-visible:text-muted-foreground focus:outline-none
-    focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-0 transition-colors
-    disabled:pointer-events-none disabled:opacity-45
-`;
+/** A shared link's icon actions (copy, open, revoke): quiet squares with a 44px hit area on touch. */
+const ICON_BUTTON =
+  "relative grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring disabled:pointer-events-none disabled:opacity-40 after:absolute after:-inset-1.5 after:content-[''] [@media(pointer:coarse)]:size-11";
 
 const sharedTooltipClass =
   "!opacity-100 bg-background text-foreground border border-border shadow-card px-2 py-1 rounded-md";
 
-const dataControlListClass = cn(
-  // The scrollbar is the app's one (styles/scrollbars.css).
-  "max-h-[22rem] overflow-y-auto rounded-[1.35rem]",
-);
+/** A list card: rows split by hairlines; a long list scrolls inside it (the app's scrollbar, styles/scrollbars.css). */
+const dataControlListClass =
+  "max-h-[22rem] divide-y divide-border/40 overflow-y-auto rounded-2xl bg-muted/25";
+
+/** A card's title with its count beside it (archived chats, active links). */
+function CountedTitle({ title, count }: { title: string; count: number }) {
+  return (
+    <h3 className="flex items-center gap-2 text-base font-semibold text-foreground">
+      {title}
+      <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold tabular-nums text-muted-foreground">
+        {count}
+      </span>
+    </h3>
+  );
+}
 
 export default function DataControlsTab({
   archivedConversations,
@@ -65,18 +69,6 @@ export default function DataControlsTab({
   userId = null,
 }: DataControlsTabProps) {
   const [copiedShareId, setCopiedShareId] = useState<string | null>(null);
-
-  const latestArchivedConversation = useMemo(() => {
-    if (archivedConversations.length === 0) return null;
-
-    return archivedConversations.reduce<ConversationSummary | null>((latest, conversation) => {
-      const latestStamp = latest
-        ? new Date(latest.archivedAt ?? latest.updated_at).getTime()
-        : Number.NEGATIVE_INFINITY;
-      const currentStamp = new Date(conversation.archivedAt ?? conversation.updated_at).getTime();
-      return currentStamp > latestStamp ? conversation : latest;
-    }, null);
-  }, [archivedConversations]);
 
   const activeSharedCount = useMemo(
     () => sharedConversations.filter((share) => share.status === "active").length,
@@ -116,279 +108,171 @@ export default function DataControlsTab({
   };
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      <div className="grid gap-4 lg:grid-cols-3">
-        <MetricCard
-          label="Archived Chats"
-          value={String(archivedConversations.length)}
-          hint="Hidden from the sidebar, still restorable"
-        />
-        <MetricCard
-          label="Latest Archive"
-          value={fmtDate(
-            latestArchivedConversation?.archivedAt ?? latestArchivedConversation?.updated_at,
-          )}
-          hint="Most recent archived conversation date"
-        />
-        <MetricCard
-          label="Shared Links"
-          value={String(activeSharedCount)}
-          hint="Active links visible to people with the URL"
-        />
-      </div>
-
-      <InfoCard
-        eyebrow="History"
-        title="Archived conversations"
-        description="Archive is a reversible history action. It removes clutter from the main sidebar without deleting the underlying conversation."
-      >
+    <div className="space-y-8 animate-fade-in">
+      <section className="space-y-4">
+        <CountedTitle title="Archived chats" count={archivedConversations.length} />
         <div className={dataControlListClass} onScroll={handleArchivedScroll}>
-          <div className="space-y-3 p-4">
-            {archivedConversations.length === 0 && !archivedConversationsLoading ? (
-              <SoftPanel className="px-6 py-10 text-center">
-                <p className="text-sm text-muted-foreground">No archived conversations yet.</p>
-              </SoftPanel>
-            ) : (
-              archivedConversations.map((conversation) => (
-                <SoftPanel key={conversation.id} className="px-5 py-4 transition hover:bg-muted/40">
-                  <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-                    <button
-                      type="button"
-                      onClick={() => onSelectArchivedConversation?.(conversation)}
-                      className="min-w-0 flex-1 rounded-2xl text-left focus-ring"
-                    >
-                      <div className="space-y-1.5">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="truncate text-sm font-semibold text-foreground">
-                            {conversation.title?.trim() || "Untitled conversation"}
-                          </p>
-                          <span className="inline-flex rounded-full bg-muted/70 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                            {conversation.agent.name}
-                          </span>
-                        </div>
-                        {conversation.lastMessage ? (
-                          <p className="line-clamp-2 text-sm text-muted-foreground">
-                            {conversation.lastMessage}
-                          </p>
-                        ) : null}
-                      </div>
-                    </button>
-
-                    <div className="flex items-center gap-3 md:flex-col md:items-end">
-                      <div className="text-left md:text-right">
-                        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-                          Archived
-                        </p>
-                        <p className="mt-1 text-sm text-muted-foreground">
-                          {fmtDate(conversation.archivedAt ?? conversation.updated_at)}
-                        </p>
-                      </div>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => onUnarchiveConversation?.(conversation)}
-                        className="h-9 max-md:h-11 rounded-xl border-0 bg-background/80 px-3 text-[11px] font-semibold uppercase tracking-[0.18em]"
-                      >
-                        Unarchive
-                      </Button>
-                    </div>
-                  </div>
-                </SoftPanel>
-              ))
-            )}
-
-            {archivedConversationsLoading ? (
-              <SoftPanel className="px-5 py-4 text-center">
-                <p className="text-sm text-muted-foreground">Loading archived conversations...</p>
-              </SoftPanel>
-            ) : null}
-          </div>
+          {archivedConversations.length === 0 && !archivedConversationsLoading ? (
+            <p className="px-4 py-4 text-[12.5px] text-muted-foreground">
+              No archived chats. Archive one from its ⋯ menu to hide it from the sidebar.
+            </p>
+          ) : (
+            archivedConversations.map((conversation) => (
+              <div key={conversation.id} className="flex items-center gap-3 px-4 py-2.5">
+                <button
+                  type="button"
+                  onClick={() => onSelectArchivedConversation?.(conversation)}
+                  className="min-w-0 flex-1 rounded-lg text-left focus-ring"
+                >
+                  <span className="block truncate text-[13.5px] font-medium text-foreground">
+                    {conversation.title?.trim() || "Untitled conversation"}
+                  </span>
+                  <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                    Archived {fmtDate(conversation.archivedAt ?? conversation.updated_at)} · {conversation.agent.name}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onUnarchiveConversation?.(conversation)}
+                  className="relative shrink-0 rounded-full bg-muted px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-[hsl(var(--hover-surface-strong))] focus-ring after:absolute after:-inset-1.5 after:content-['']"
+                >
+                  Unarchive
+                </button>
+              </div>
+            ))
+          )}
+          {archivedConversationsLoading ? (
+            <p className="px-4 py-3 text-xs text-muted-foreground">Loading archived chats…</p>
+          ) : null}
         </div>
-      </InfoCard>
+      </section>
 
-      <InfoCard
-        eyebrow="Sharing"
-        title="Shared conversations"
-        description="Review links created from your conversations. Revoking a link immediately blocks public access to that shared snapshot."
-      >
+      <section className="space-y-4">
+        <CountedTitle title="Shared links" count={activeSharedCount} />
         <div className={dataControlListClass} onScroll={handleSharedScroll}>
-          <div className="space-y-3 p-4">
-            {sharedConversations.length === 0 && !sharedConversationsLoading ? (
-              <SoftPanel className="px-6 py-10 text-center">
-                <p className="text-sm text-muted-foreground">No shared conversations yet.</p>
-              </SoftPanel>
-            ) : (
-              sharedConversations.map((share) => {
-                const statusClass =
-                  share.status === "active"
-                    ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                    : share.status === "expired"
-                      ? "bg-amber-500/10 text-amber-600 dark:text-amber-400"
-                      : "bg-muted text-muted-foreground";
-                const modeLabel =
-                  share.shareMode === "message"
-                    ? "Response"
-                    : share.shareMode === "branch"
-                      ? "Thread"
-                      : "Full";
-
-                return (
-                  <SoftPanel key={share.id} className="px-5 py-4 transition hover:bg-muted/40">
-                    <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+          {sharedConversations.length === 0 && !sharedConversationsLoading ? (
+            <p className="px-4 py-4 text-[12.5px] text-muted-foreground">
+              No shared links. Share a chat from its header to get a link.
+            </p>
+          ) : (
+            sharedConversations.map((share) => {
+              const what =
+                share.shareMode === "message" ? "One answer" : share.shareMode === "branch" ? "Thread" : "Full chat";
+              const state =
+                share.status === "active"
+                  ? `expires ${fmtDate(share.expiresAt)}`
+                  : share.status === "expired"
+                    ? "expired"
+                    : "revoked";
+              return (
+                <div key={share.id} className="flex items-center gap-1 px-4 py-2.5">
+                  <button
+                    type="button"
+                    onClick={() => onSelectSharedConversation?.(share)}
+                    className="mr-2 min-w-0 flex-1 rounded-lg text-left focus-ring"
+                  >
+                    <span
+                      className={cn(
+                        "block truncate text-[13.5px] font-medium",
+                        share.status === "active" ? "text-foreground" : "text-muted-foreground",
+                      )}
+                    >
+                      {share.title?.trim() || "Untitled conversation"}
+                    </span>
+                    <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                      Shared {fmtDate(share.createdAt)} · {what} · {state}
+                    </span>
+                  </button>
+                  <Tooltip delayDuration={0}>
+                    <TooltipTrigger asChild>
                       <button
                         type="button"
-                        onClick={() => onSelectSharedConversation?.(share)}
-                        className="min-w-0 flex-1 rounded-2xl text-left focus-ring"
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          handleCopyShareLink(share);
+                        }}
+                        className={ICON_BUTTON}
+                        aria-label={copiedShareId === share.id ? "Copied" : "Copy share link"}
                       >
-                        <div className="space-y-1.5">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p className="truncate text-sm font-semibold text-foreground">
-                              {share.title?.trim() || "Untitled conversation"}
-                            </p>
-                            <span className="inline-flex rounded-full bg-muted/70 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                              {modeLabel}
-                            </span>
-                            <span
-                              className={cn(
-                                "inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em]",
-                                statusClass,
-                              )}
-                            >
-                              {share.status}
-                            </span>
-                          </div>
-                          <p className="text-sm text-muted-foreground">
-                            Created {fmtDate(share.createdAt)} · Expires {fmtDate(share.expiresAt)}
-                          </p>
-                        </div>
+                        <span className="relative inline-block size-4">
+                          <Copy
+                            className={cn(
+                              "absolute inset-0 size-4 transition-all duration-200",
+                              copiedShareId === share.id ? "scale-75 opacity-0" : "scale-100 opacity-100",
+                            )}
+                          />
+                          <Check
+                            className={cn(
+                              "absolute inset-0 size-4 transition-all duration-200",
+                              copiedShareId === share.id ? "scale-100 opacity-100" : "scale-75 opacity-0",
+                            )}
+                          />
+                        </span>
                       </button>
-
-                      <div className="flex flex-wrap items-center gap-0.5 md:justify-end">
-                        <Tooltip delayDuration={0}>
-                          <TooltipTrigger asChild>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              onMouseDown={(event) => event.preventDefault()}
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                handleCopyShareLink(share);
-                              }}
-                              className={sharedActionButtonClass}
-                              aria-label={copiedShareId === share.id ? "Copied" : "Copy share link"}
-                            >
-                              <span className="relative inline-block h-4 w-4">
-                                <Copy
-                                  className={cn(
-                                    "absolute inset-0 h-4 w-4 transition-all duration-200",
-                                    copiedShareId === share.id
-                                      ? "scale-75 opacity-0"
-                                      : "scale-100 opacity-100",
-                                  )}
-                                />
-                                <Check
-                                  className={cn(
-                                    "absolute inset-0 h-4 w-4 transition-all duration-200",
-                                    copiedShareId === share.id
-                                      ? "scale-100 opacity-100"
-                                      : "scale-75 opacity-0",
-                                  )}
-                                />
-                              </span>
-                            </Button>
-                          </TooltipTrigger>
-                          <TooltipContent
-                            side="bottom"
-                            align="center"
-                            className={sharedTooltipClass}
-                          >
-                            <p>{copiedShareId === share.id ? "Copied" : "Copy"}</p>
-                          </TooltipContent>
-                        </Tooltip>
-
-                        <Tooltip delayDuration={0}>
-                          <TooltipTrigger asChild>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              onMouseDown={(event) => event.preventDefault()}
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                window.open(
-                                  new URL(share.shareUrl, window.location.origin).toString(),
-                                  "_blank",
-                                  "noopener,noreferrer",
-                                );
-                              }}
-                              className={sharedActionButtonClass}
-                              aria-label="Open share link"
-                            >
-                              <Link2 size={16} />
-                            </Button>
-                          </TooltipTrigger>
-                          <TooltipContent
-                            side="bottom"
-                            align="center"
-                            className={sharedTooltipClass}
-                          >
-                            <p>Open link</p>
-                          </TooltipContent>
-                        </Tooltip>
-
-                        <Tooltip delayDuration={0}>
-                          <TooltipTrigger asChild>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              disabled={share.status !== "active"}
-                              onMouseDown={(event) => event.preventDefault()}
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                onRevokeSharedConversation?.(share);
-                              }}
-                              className={sharedActionButtonClass}
-                              aria-label="Revoke share link"
-                            >
-                              <Ban size={16} />
-                            </Button>
-                          </TooltipTrigger>
-                          <TooltipContent
-                            side="bottom"
-                            align="center"
-                            className={sharedTooltipClass}
-                          >
-                            <p>Revoke</p>
-                          </TooltipContent>
-                        </Tooltip>
-                      </div>
-                    </div>
-                  </SoftPanel>
-                );
-              })
-            )}
-
-            {sharedConversationsLoading ? (
-              <SoftPanel className="px-5 py-4 text-center">
-                <p className="text-sm text-muted-foreground">Loading shared conversations...</p>
-              </SoftPanel>
-            ) : null}
-          </div>
+                    </TooltipTrigger>
+                    <TooltipContent side="bottom" className={sharedTooltipClass}>
+                      <p>{copiedShareId === share.id ? "Copied" : "Copy link"}</p>
+                    </TooltipContent>
+                  </Tooltip>
+                  <Tooltip delayDuration={0}>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          window.open(
+                            new URL(share.shareUrl, window.location.origin).toString(),
+                            "_blank",
+                            "noopener,noreferrer",
+                          );
+                        }}
+                        className={ICON_BUTTON}
+                        aria-label="Open share link"
+                      >
+                        <ExternalLink className="size-4" />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent side="bottom" className={sharedTooltipClass}>
+                      <p>Open link</p>
+                    </TooltipContent>
+                  </Tooltip>
+                  <Tooltip delayDuration={0}>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        disabled={share.status !== "active"}
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onRevokeSharedConversation?.(share);
+                        }}
+                        className={cn(ICON_BUTTON, "text-destructive/80 hover:text-destructive")}
+                        aria-label="Revoke share link"
+                      >
+                        <X className="size-4" />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent side="bottom" className={sharedTooltipClass}>
+                      <p>Revoke</p>
+                    </TooltipContent>
+                  </Tooltip>
+                </div>
+              );
+            })
+          )}
+          {sharedConversationsLoading ? (
+            <p className="px-4 py-3 text-xs text-muted-foreground">Loading shared links…</p>
+          ) : null}
         </div>
-      </InfoCard>
+      </section>
 
-      <InfoCard
-        eyebrow="Model improvement"
-        title="Your conversations"
-        description="Off unless you turn it on."
-      >
+      <InfoCard title="Privacy">
         <SoftPanel className="divide-y divide-border/40 overflow-hidden">
           <PrefToggleRow
             title="Improve the model for everyone"
-            description="Choose whether your conversations may be used to improve future models."
+            description="Let your chats be used to train future models"
             checked={improveModel}
             disabled={preferencesSaving}
             onToggle={onToggleImproveModel}
@@ -398,7 +282,6 @@ export default function DataControlsTab({
 
       <ExportDataCard userId={userId} />
 
-      <DeleteAccountCard userId={userId} />
     </div>
   );
 }

@@ -60,7 +60,7 @@ const SECTION_META: Record<string, { eyebrow?: string; title: string; descriptio
   },
   "data-controls": {
     title: "Data controls",
-    description: "Manage archived conversations, shared links, and how history behaves.",
+    description: "Archived chats, shared links, your data and how it's used.",
   },
   storage: {
     title: "Storage",
@@ -80,7 +80,7 @@ const SECTION_META: Record<string, { eyebrow?: string; title: string; descriptio
   },
   account: {
     title: "Account",
-    description: "Review your identity, workspace role, and recent account activity.",
+    description: "Who you are signed in as, and your account.",
   },
 };
 
