@@ -297,7 +297,7 @@ services:
 
   dialogue_bridge: # 8002
     container_name: dialogue_bridge
-    image: ghcr.io/konstantinosmpouros/magenticx_dialogue_bridge:v2.21.4
+    image: ghcr.io/konstantinosmpouros/magenticx_dialogue_bridge:v2.21.5
     entrypoint: ["/bin/sh", "/app/tls/entrypoint-tls.sh"]
     # --timeout-graceful-shutdown: on SIGTERM uvicorn otherwise waits for every
     # open stream (SSE run streams can last minutes) before it runs the app's
@@ -485,7 +485,7 @@ services:
 
   agentic_ui: # 8050
     container_name: agentic_ui
-    image: ghcr.io/konstantinosmpouros/magenticx_agentic_ui:v1.3.6
+    image: ghcr.io/konstantinosmpouros/magenticx_agentic_ui:v1.3.7
     entrypoint: ["/usr/local/bin/load-secrets-and-exec.sh", "/bin/sh", "/etc/nginx/tls/entrypoint-nginx-tls.sh"]
     command: ["nginx", "-g", "daemon off;"]
     security_opt:
