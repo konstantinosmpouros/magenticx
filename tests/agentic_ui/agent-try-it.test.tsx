@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * The builder's "Try it" (plan 40 P3): the panel opens from the bar, a message
  * sends the draft as it is now (with the approval choices and the saved
  * agent's id), a later message after an edit carries the new draft under a
- * "Draft changed" marker, the builder's own rules block a send, Reset deletes
+ * "Draft changed" marker, the builder's own rules block a send, New test deletes
  * the trial conversation, and the server's 422 shows in the panel. The bridge
  * is mocked; React Flow is swapped for a light stand-in as in the page test.
  */
@@ -253,7 +253,8 @@ describe("Try it", () => {
     renderAt("/agents/new?via=canvas");
     await screen.findByRole("textbox", { name: "Agent name" });
     const panel = await openTryIt();
-    expect(within(panel).getByText(/Runs the uncommitted draft/)).toBeInTheDocument();
+    expect(within(panel).getAllByText(/Runs the draft as it is now/).length).toBeGreaterThan(0);
+    expect(within(panel).getByRole("heading", { name: "Try Untitled agent" })).toBeInTheDocument();
     expect(within(panel).getByRole("textbox", { name: "Message the draft" })).toBeInTheDocument();
   });
 
@@ -334,7 +335,7 @@ describe("Try it", () => {
     expect(within(panel).getByRole("textbox", { name: "Message the draft" })).toHaveValue("Hi");
   });
 
-  it("Reset deletes the trial conversation and clears the chat", async () => {
+  it("New test deletes the trial conversation and clears the chat", async () => {
     api.startAgentTrial.mockResolvedValueOnce(started(1, "Hi", "First answer"));
     renderAt("/agents/new?via=canvas");
     await fill();
@@ -342,7 +343,7 @@ describe("Try it", () => {
     await sendFrom(panel, "Hi");
     await within(panel).findByText("First answer");
     await act(async () => {
-      fireEvent.click(within(panel).getByRole("button", { name: "Reset" }));
+      fireEvent.click(within(panel).getByRole("button", { name: "New test" }));
     });
     expect(api.resetAgentTrial).toHaveBeenCalledWith("u1", "t1");
     expect(within(panel).queryByText("First answer")).toBeNull();
@@ -402,7 +403,7 @@ describe("Try it", () => {
     );
     expect((await screen.findAllByText("That model isn't allowed.")).length).toBeGreaterThan(0);
     // The question did not stay in the transcript; it is still in the composer.
-    expect(within(panel).getByText(/Send a message to try/)).toBeInTheDocument();
+    expect(within(panel).getByRole("heading", { name: "Try Market Researcher" })).toBeInTheDocument();
     expect(within(panel).getByRole("textbox", { name: "Message the draft" })).toHaveValue("Hi");
   });
 
@@ -434,7 +435,7 @@ describe("Try it", () => {
     expect((opened.mock.calls[0][0] as CustomEvent).detail).toEqual({ tab: "providers" });
 
     fireEvent.change(within(panel).getByRole("textbox", { name: "Message the draft" }), { target: { value: "Hi" } });
-    expect(within(panel).getByRole("button", { name: "Send" })).toBeDisabled();
+    expect(within(panel).getByRole("button", { name: "Send message" })).toHaveAttribute("aria-disabled", "true");
     await sendFrom(panel, "Hi");
     expect(api.startAgentTrial).not.toHaveBeenCalled();
   });

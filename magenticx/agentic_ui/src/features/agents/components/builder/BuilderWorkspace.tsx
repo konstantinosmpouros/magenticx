@@ -974,6 +974,7 @@ export function BuilderWorkspace({
             trial={trial}
             existing={Boolean(savedRef.current)}
             agentName={draft.name.trim() || "Untitled agent"}
+            description={draft.description.trim() || undefined}
             AgentIcon={Glyph}
             note={trialNote}
             block={trialBlockCopy}

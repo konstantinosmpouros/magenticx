@@ -22,6 +22,9 @@ export function SidePanel({
   actions,
   children,
   footer,
+  header,
+  bodyClassName,
+  footerClassName,
   wide = false,
 }: {
   open: boolean;
@@ -33,6 +36,16 @@ export function SidePanel({
   children: ReactNode;
   /** Pinned under the scrolling body (a composer), outside its scroll. */
   footer?: ReactNode;
+  /**
+   * A header of the panel's own (Try it's agent name and pill) in place of the
+   * title block: one borderless row, the title and description kept for
+   * screen readers only, then `actions` and the close button.
+   */
+  header?: ReactNode;
+  /** Merged over the scrolling body's padding. */
+  bodyClassName?: string;
+  /** Merged over the footer's border and padding. */
+  footerClassName?: string;
   wide?: boolean;
 }) {
   const mobile = useIsMobile();
@@ -65,32 +78,47 @@ export function SidePanel({
           {mobile ? (
             <span className="mx-auto mt-2.5 h-1 w-10 flex-shrink-0 rounded-full bg-muted-foreground/25" aria-hidden />
           ) : null}
-          <div className="flex flex-shrink-0 items-start gap-3 border-b border-border/50 px-5 pb-3.5 pt-4">
-            <div className="min-w-0 flex-1">
-              <DialogPrimitive.Title className="text-[15px] font-semibold tracking-tight text-foreground">
-                {title}
-              </DialogPrimitive.Title>
-              {description ? (
-                <DialogPrimitive.Description className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-                  {description}
-                </DialogPrimitive.Description>
-              ) : (
-                <DialogPrimitive.Description className="sr-only">{title}</DialogPrimitive.Description>
-              )}
+          {header ? (
+            <div className="flex h-14 flex-shrink-0 items-center gap-2 px-4">
+              <DialogPrimitive.Title className="sr-only">{title}</DialogPrimitive.Title>
+              <DialogPrimitive.Description className="sr-only">{description ?? title}</DialogPrimitive.Description>
+              <div className="flex min-w-0 flex-1 items-center gap-2">{header}</div>
+              {actions ? <div className="flex flex-shrink-0 items-center gap-1">{actions}</div> : null}
+              <DialogPrimitive.Close
+                className="relative flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg text-foreground transition-colors after:absolute after:-inset-1 hover:bg-[hsl(var(--hover-surface))] focus-ring"
+                aria-label="Close"
+              >
+                <X className="h-[18px] w-[18px]" aria-hidden />
+              </DialogPrimitive.Close>
             </div>
-            {actions ? <div className="flex flex-shrink-0 items-center gap-1.5">{actions}</div> : null}
-            <DialogPrimitive.Close
-              className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring"
-              aria-label="Close"
-            >
-              <X className="h-4 w-4" aria-hidden />
-            </DialogPrimitive.Close>
-          </div>
-          <div className="scrollbar-muted min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">
+          ) : (
+            <div className="flex flex-shrink-0 items-start gap-3 border-b border-border/50 px-5 pb-3.5 pt-4">
+              <div className="min-w-0 flex-1">
+                <DialogPrimitive.Title className="text-[15px] font-semibold tracking-tight text-foreground">
+                  {title}
+                </DialogPrimitive.Title>
+                {description ? (
+                  <DialogPrimitive.Description className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                    {description}
+                  </DialogPrimitive.Description>
+                ) : (
+                  <DialogPrimitive.Description className="sr-only">{title}</DialogPrimitive.Description>
+                )}
+              </div>
+              {actions ? <div className="flex flex-shrink-0 items-center gap-1.5">{actions}</div> : null}
+              <DialogPrimitive.Close
+                className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring"
+                aria-label="Close"
+              >
+                <X className="h-4 w-4" aria-hidden />
+              </DialogPrimitive.Close>
+            </div>
+          )}
+          <div className={cn("scrollbar-muted min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4", bodyClassName)}>
             {children}
           </div>
           {footer ? (
-            <div className="flex-shrink-0 border-t border-border/50 px-5 pb-4 pt-3">{footer}</div>
+            <div className={cn("flex-shrink-0 border-t border-border/50 px-5 pb-4 pt-3", footerClassName)}>{footer}</div>
           ) : null}
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
