@@ -148,7 +148,7 @@ describe("the state of each provider", () => {
     expect(within(row("openai")).getByRole("switch", { name: "Use OpenAI" })).toHaveAttribute("aria-checked", "true");
     expect(within(row("anthropic")).getByText("Validated 3 Dec")).toBeInTheDocument();
     expect(within(row("anthropic")).getByRole("switch")).toHaveAttribute("aria-checked", "false");
-    expect(within(row("google")).getAllByRole("button", { name: /Set up/ }).length).toBeGreaterThan(0);
+    expect(within(row("google")).getAllByRole("button", { name: "Connect" }).length).toBeGreaterThan(0);
     expect(within(row("google")).queryByRole("switch")).toBeNull();
     // Not set up: nothing to test or remove, so no ⋯ menu.
     expect(within(row("google")).queryByRole("button", { name: "More for Google" })).toBeNull();
@@ -164,6 +164,9 @@ describe("the state of each provider", () => {
     expect(within(offMenu).getByRole("menuitem", { name: "Remove" })).toBeInTheDocument();
     fireEvent.keyDown(offMenu, { key: "Escape" });
     expect(within(row("endpoint:vllm")).getByText("Key rejected")).toBeInTheDocument();
+    // Minimal rows: an active provider says its model count, not a sentence of facts.
+    expect(within(row("openai")).getByText("42 models")).toBeInTheDocument();
+    expect(screen.queryByText("Add your API key to use its models.")).toBeNull();
     // Every provider wears its mark; an endpoint a neutral server.
     expect(row("openai").querySelector('[data-provider-logo="openai"]')).not.toBeNull();
     expect(row("anthropic").querySelector('[data-provider-logo="anthropic"]')).not.toBeNull();
@@ -184,13 +187,12 @@ describe("saving a key", () => {
     let resolveSave: (value: Provider) => void = () => undefined;
     api.saveProviderKey.mockReturnValue(new Promise<Provider>((resolve) => (resolveSave = resolve)));
     renderTab([provider("google", "Google", "not_configured")]);
-    // The row's button (a second one, for phones, sits under the facts).
-    fireEvent.click((await screen.findAllByRole("button", { name: /Set up/ }))[0]);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Connect" }))[0]);
     const field = screen.getByLabelText("API key") as HTMLInputElement;
     expect(field.type).toBe("password");
     expect(field).toHaveAttribute("autocomplete", "new-password");
     fireEvent.change(field, { target: { value: "  AIza-secret  " } });
-    fireEvent.click(screen.getByRole("button", { name: "Save and test" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(api.saveProviderKey).toHaveBeenCalledWith("u1", "google", "AIza-secret"));
     // Cleared before the answer: the key is never held while it travels.
     expect(field.value).toBe("");
@@ -204,10 +206,9 @@ describe("saving a key", () => {
       new ApiError("rejected", { status: 422, detailObject: { code: "provider_key_rejected" } }),
     );
     renderTab([provider("google", "Google", "not_configured")]);
-    // The row's button (a second one, for phones, sits under the facts).
-    fireEvent.click((await screen.findAllByRole("button", { name: /Set up/ }))[0]);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Connect" }))[0]);
     fireEvent.change(screen.getByLabelText("API key"), { target: { value: "wrong" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save and test" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Google rejected this key. Nothing was saved");
     expect(screen.getByLabelText("API key")).toHaveValue("");
   });
@@ -215,10 +216,10 @@ describe("saving a key", () => {
   it("turns a key that passes on, and says so", async () => {
     api.saveProviderKey.mockResolvedValue(provider("google", "Google", "active"));
     renderTab([provider("google", "Google", "not_configured")]);
-    fireEvent.click((await screen.findAllByRole("button", { name: /Set up/ }))[0]);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Connect" }))[0]);
     api.getProviders.mockResolvedValue([provider("google", "Google", "active")]);
     fireEvent.change(screen.getByLabelText("API key"), { target: { value: "AIza" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save and test" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
       expect(toast).toHaveBeenCalledWith(
         expect.objectContaining({ title: "Google key saved", description: expect.stringMatching(/^Tested and turned on/) }),
@@ -239,9 +240,9 @@ describe("saving a key", () => {
       }),
     );
     renderTab([provider("google", "Google", "not_configured")]);
-    fireEvent.click((await screen.findAllByRole("button", { name: /Set up/ }))[0]);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Connect" }))[0]);
     fireEvent.change(screen.getByLabelText("API key"), { target: { value: "wrong" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save and test" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Google rejected this key. Nothing was saved");
     expect(alert).toHaveTextContent("Google says: “API key not valid. Please pass a valid API key.”");
@@ -254,7 +255,7 @@ describe("saving a key", () => {
       provider("anthropic", "Anthropic", "broken", { workspaceId: "wrkspc_old", keyHint: "abcd" }),
       provider("google", "Google", "not_configured"),
     ]);
-    fireEvent.click((await screen.findAllByRole("button", { name: /Set up/ }))[0]);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Connect" }))[0]);
     expect(within(row("google")).queryByLabelText(/Workspace ID/)).toBeNull();
     fireEvent.click(within(row("google")).getByRole("button", { name: "Cancel" }));
 
@@ -265,21 +266,24 @@ describe("saving a key", () => {
     fireEvent.change(within(row("anthropic")).getByLabelText("New API key"), { target: { value: "sk-ant" } });
 
     fireEvent.change(workspace, { target: { value: "not valid!" } });
-    fireEvent.click(within(row("anthropic")).getByRole("button", { name: "Save and test" }));
+    fireEvent.click(within(row("anthropic")).getByRole("button", { name: "Save" }));
     expect(await within(row("anthropic")).findByText(/A workspace ID has only letters/)).toBeInTheDocument();
     expect(api.saveProviderKey).not.toHaveBeenCalled();
 
     fireEvent.change(workspace, { target: { value: "wrkspc_01ab" } });
-    fireEvent.click(within(row("anthropic")).getByRole("button", { name: "Save and test" }));
+    fireEvent.click(within(row("anthropic")).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(api.saveProviderKey).toHaveBeenCalledWith("u1", "anthropic", "sk-ant", "wrkspc_01ab"));
   });
 
-  it("sends an emptied workspace id as null (cleared)", async () => {
+  it("folds the workspace id under + Workspace ID until asked for, and sends an empty one as null", async () => {
     api.saveProviderKey.mockResolvedValue(provider("anthropic", "Anthropic", "active"));
     renderTab([provider("anthropic", "Anthropic", "not_configured")]);
-    fireEvent.click((await screen.findAllByRole("button", { name: /Set up/ }))[0]);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Connect" }))[0]);
+    expect(screen.queryByLabelText(/Workspace ID/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Workspace ID" }));
+    expect(screen.getByLabelText(/Workspace ID/)).toHaveValue("");
     fireEvent.change(screen.getByLabelText("API key"), { target: { value: "sk-ant" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save and test" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(api.saveProviderKey).toHaveBeenCalledWith("u1", "anthropic", "sk-ant", null));
   });
 
@@ -296,10 +300,9 @@ describe("saving a key", () => {
       .mockRejectedValueOnce(STEP_UP)
       .mockResolvedValueOnce(provider("google", "Google", "validated"));
     renderTab([provider("google", "Google", "not_configured")]);
-    // The row's button (a second one, for phones, sits under the facts).
-    fireEvent.click((await screen.findAllByRole("button", { name: /Set up/ }))[0]);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Connect" }))[0]);
     fireEvent.change(screen.getByLabelText("API key"), { target: { value: "k" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save and test" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(open).toHaveBeenCalled());
     expect(await screen.findByText(/Confirm it's you in the Microsoft window/)).toBeInTheDocument();
     act(() => {

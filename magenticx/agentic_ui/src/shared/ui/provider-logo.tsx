@@ -45,6 +45,7 @@ const markOf = (providerId: string): Mark | null => MARKS[providerOfSpec(provide
 const PLATES = {
   xs: { plate: "h-4 w-4 rounded-[4px]", mark: "h-3 w-3", server: "h-2.5 w-2.5" },
   sm: { plate: "h-5 w-5 rounded-md", mark: "h-3.5 w-3.5", server: "h-3 w-3" },
+  row: { plate: "h-7 w-7 rounded-lg", mark: "h-4 w-4", server: "h-3.5 w-3.5" },
   md: { plate: "h-9 w-9 rounded-[10px]", mark: "h-5 w-5", server: "h-4 w-4" },
 } as const;
 
