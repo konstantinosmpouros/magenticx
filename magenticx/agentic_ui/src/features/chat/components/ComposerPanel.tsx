@@ -15,11 +15,13 @@ import { returnFocusOnlyForKeyboard } from "@/shared/lib/focus-return";
 
 const PANEL_GAP = 12;
 const PANEL_MIN_HEIGHT = 300;
-const PANEL_MAX_HEIGHT = 640;
+/** As tall as fits, up to this share of the window (and never past MAX_PX). */
+const PANEL_MAX_SHARE = 0.85;
+const PANEL_MAX_PX = 1000;
 /** A panel with nothing to show yet: a calm, shorter card. */
 const COMPACT_HEIGHT = 380;
 // Room left above the panel for the header bar.
-const HEADER_ROOM = 76;
+const HEADER_ROOM = 64;
 
 type Placement = { left: number; width: number; bottom: number; height: number };
 
@@ -35,7 +37,8 @@ function placeAbove(anchor: HTMLElement | null): Placement | null {
     viewport - width - 16,
   );
   const room = rect.top - PANEL_GAP - HEADER_ROOM;
-  const height = Math.min(Math.max(room, PANEL_MIN_HEIGHT), PANEL_MAX_HEIGHT);
+  const cap = Math.min(Math.round(window.innerHeight * PANEL_MAX_SHARE), PANEL_MAX_PX);
+  const height = Math.min(Math.max(room, PANEL_MIN_HEIGHT), cap);
   return { left, width, bottom: window.innerHeight - rect.top + PANEL_GAP, height };
 }
 

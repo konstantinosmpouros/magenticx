@@ -27,6 +27,7 @@ import {
 } from "@/features/settings/lib/providerRows";
 import { CustomServerModels } from "./CustomServerModels";
 import { ProviderKeyForm } from "./ProviderKeyForm";
+import { PREMIUM_MENU_CLASS } from "@/shared/ui/premium-modal-shell";
 
 const MENU_ITEM = "min-h-9 gap-2.5 [@media(pointer:coarse)]:min-h-11";
 
@@ -196,6 +197,7 @@ export function ProviderRow({
               // A phone has no room beside the name: the action moves under the facts.
               <button
                 type="button"
+                data-tour={state === "not_configured" ? "provider-setup" : undefined}
                 onClick={primary.onClick}
                 disabled={busy}
                 className={cn(
@@ -217,6 +219,7 @@ export function ProviderRow({
             type="button"
             size="sm"
             variant="outline"
+            data-tour={state === "not_configured" ? "provider-setup" : undefined}
             onClick={primary.onClick}
             disabled={busy}
             className={cn(
@@ -258,7 +261,7 @@ export function ProviderRow({
             </DropdownMenuTrigger>
             {/* `dark` and above the panel: the Settings shell is dark in every
                 theme and sits over the page, and the menu portals out of it. */}
-            <DropdownMenuContent align="end" className="dark z-[93] min-w-[13rem]">
+            <DropdownMenuContent align="end" className={`${PREMIUM_MENU_CLASS} z-[93] min-w-[13rem]`}>
               {actions.map((action) => {
                 const Icon = ACTION_ICONS[action.id];
                 const item = (

@@ -69,7 +69,7 @@ export default function GeneralTab({
         title="Theme"
         description="Choose the workspace theme. It applies immediately and is remembered on this device."
       >
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div data-tour="settings-theme" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {THEME_CHOICES.map((choice) => {
             const isActive = selected === choice.id;
             return (

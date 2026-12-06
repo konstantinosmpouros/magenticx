@@ -24,6 +24,7 @@ import {
   searchModelLineText,
 } from "@/features/settings/lib/searchModel";
 import { SearchModelRow, SearchModelStatusLine } from "./SearchModelRow";
+import { PREMIUM_MENU_CLASS } from "@/shared/ui/premium-modal-shell";
 
 /**
  * PersonalizationTab — how agents adapt to the user, mirroring ChatGPT's
@@ -84,6 +85,7 @@ export default function PersonalizationTab({
         <SoftPanel className="divide-y divide-border/40 overflow-hidden">
           <button
             type="button"
+            data-tour="settings-instructions"
             onClick={onOpenCustomInstructions}
             className="group flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:bg-muted/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/60"
           >
@@ -116,7 +118,7 @@ export default function PersonalizationTab({
               />
             </span>
           </button>
-          <div className="px-5 py-4">
+          <div data-tour="settings-personality" className="px-5 py-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-foreground">Personality</p>
@@ -157,7 +159,7 @@ export default function PersonalizationTab({
                 </VoiceSelectorTrigger>
                 <VoiceSelectorContent
                   title="Personality"
-                  className="z-[90] max-w-md overflow-hidden rounded-2xl border border-border/70 bg-background p-0 shadow-2xl"
+                  className={`${PREMIUM_MENU_CLASS} z-[90] max-w-md overflow-hidden rounded-2xl border border-border/70 bg-popover p-0 text-foreground shadow-2xl`}
                 >
                   <VoiceSelectorInput placeholder="Search personalities..." />
                   <VoiceSelectorList className="max-h-[22rem]">
@@ -217,6 +219,7 @@ export default function PersonalizationTab({
         <SoftPanel className="divide-y divide-border/40 overflow-hidden">
           <PrefToggleRow
             title="Agent memory"
+            tour="settings-memory"
             description="Let deep agents keep and use persistent memory about you across conversations. Turn off to run agents without their stored memory."
             checked={useMemory}
             disabled={preferencesSaving}

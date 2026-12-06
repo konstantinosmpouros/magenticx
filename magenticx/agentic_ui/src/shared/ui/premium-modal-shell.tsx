@@ -40,6 +40,13 @@ type PremiumModalShellProps = {
   children: React.ReactNode;
 };
 
+/**
+ * Classes for a menu, picker or tooltip opened from inside the premium modal:
+ * they portal out of the card, so they carry its dark, neutral palette
+ * themselves (styles/premium-surface.css) instead of the app theme's.
+ */
+export const PREMIUM_MENU_CLASS = "dark premium-surface";
+
 export function PremiumModalShell({
   open,
   onClose,

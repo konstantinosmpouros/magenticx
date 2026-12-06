@@ -145,7 +145,8 @@ export default function ProvidersTab({ userId }: { userId: string | null }) {
           </SoftPanel>
         ) : (
           <div className="space-y-3">
-            <ul aria-label="Model providers" className={LIST_CARD}>
+            {/* data-tour: the welcome tour's last step lights this list (onboarding/tourSteps). */}
+            <ul aria-label="Model providers" data-tour="providers" className={LIST_CARD}>
               {list.map(row)}
             </ul>
             {!anyActive && all.length > 0 ? (

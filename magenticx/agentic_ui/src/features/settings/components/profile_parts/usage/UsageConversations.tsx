@@ -10,6 +10,7 @@ import { useUsageConversationList } from "@/features/settings/hooks/useUsageConv
 import { rangeLabel } from "@/features/settings/lib/usageMetrics";
 import { SoftPanel } from "@/shared/ui/surfaces";
 import { FillBar, RangeSelect, RowsSkeleton, TokensWithCost, TruncatedMark, UsageEmpty, UsageError } from "./UsageParts";
+import { PREMIUM_MENU_CLASS } from "@/shared/ui/premium-modal-shell";
 
 // Level 1a of the Usage tab: every conversation ranked by what it spent (or by
 // recency, or by how full its context is), searchable by title and filterable
@@ -28,7 +29,7 @@ const ALL_AGENTS = "__all__";
 
 const triggerClass =
   "h-9 w-auto min-w-[9rem] gap-2 rounded-xl border-border/60 bg-background/60 px-3 text-xs font-medium";
-const contentClass = "z-[90] rounded-xl border border-border/60 bg-background text-foreground shadow-lg";
+const contentClass = `${PREMIUM_MENU_CLASS} z-[90] rounded-xl border border-border/60 bg-popover text-foreground shadow-lg`;
 
 export function UsageConversations({
   userId,

@@ -4,6 +4,7 @@ import { NA } from "@/shared/lib/consts";
 import type { InfoRow } from "@/shared/lib/types";
 import { InfoCard, SoftPanel, ToggleSwitch } from "@/shared/ui/surfaces";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/shared/ui/tooltip";
+import { PREMIUM_MENU_CLASS } from "@/shared/ui/premium-modal-shell";
 
 export const InfoRowsCard = ({
   eyebrow,
@@ -71,6 +72,7 @@ export const PrefToggleRow = ({
   disabledReason,
   onToggle,
   hint,
+  tour,
 }: {
   title: string;
   description: string;
@@ -84,6 +86,8 @@ export const PrefToggleRow = ({
   onToggle?: () => void;
   /** One line under the description (what the preference still needs). */
   hint?: ReactNode;
+  /** The coach-mark tour's `data-tour` value for this row. */
+  tour?: string;
 }) => {
   const hintId = useId();
   const blocked = Boolean(disabledReason);
@@ -98,7 +102,7 @@ export const PrefToggleRow = ({
     />
   );
   return (
-    <div className="px-5 py-4">
+    <div data-tour={tour} className="px-5 py-4">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <p className="text-sm font-semibold text-foreground">{title}</p>
@@ -114,7 +118,7 @@ export const PrefToggleRow = ({
                 <TooltipTrigger asChild>
                   <span className="inline-flex">{toggle}</span>
                 </TooltipTrigger>
-                <TooltipContent side="left" className="dark max-w-[16rem] text-xs leading-relaxed">
+                <TooltipContent side="left" className={`${PREMIUM_MENU_CLASS} max-w-[16rem] text-xs leading-relaxed`}>
                   {disabledReason}
                 </TooltipContent>
               </Tooltip>

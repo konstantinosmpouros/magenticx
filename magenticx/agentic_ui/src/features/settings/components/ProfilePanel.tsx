@@ -232,9 +232,9 @@ export default function ProfilePanel({
         open={open}
         onClose={onClose}
         closeLabel="Close profile panel"
-        className="max-w-5xl"
+        className="max-w-[min(72rem,calc(100vw-2rem))]"
       >
-        <div className="flex h-[min(44rem,88vh)] w-full min-w-0 max-[639px]:flex-col">
+        <div className="flex h-[min(54rem,90dvh)] w-full min-w-0 max-[639px]:flex-col">
           <ProfileSidebar normalizedActiveTab={normalizedActiveTab} setActiveTab={setActiveTab} />
 
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">

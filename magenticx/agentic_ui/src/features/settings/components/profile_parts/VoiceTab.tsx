@@ -26,6 +26,7 @@ import { generateReadAloudPreviewAudio } from "@/shared/lib/api";
 import type { UserPreferences, UserProfile } from "@/shared/lib/types";
 import { InfoCard, SoftPanel } from "@/shared/ui/surfaces";
 import { VoiceGenderIcon } from "./icons";
+import { PREMIUM_MENU_CLASS } from "@/shared/ui/premium-modal-shell";
 
 /**
  * VoiceTab — the dedicated "Voice" settings section (mirroring ChatGPT's).
@@ -153,7 +154,7 @@ export default function VoiceTab({
                 </VoiceSelectorTrigger>
                 <VoiceSelectorContent
                   title="Voice mode"
-                  className="z-[90] max-w-md overflow-hidden rounded-2xl border border-border/70 bg-background p-0 shadow-2xl"
+                  className={`${PREMIUM_MENU_CLASS} z-[90] max-w-md overflow-hidden rounded-2xl border border-border/70 bg-popover p-0 text-foreground shadow-2xl`}
                 >
                   <VoiceSelectorInput placeholder="Search voices..." />
                   <VoiceSelectorList className="max-h-[22rem]">
@@ -256,7 +257,7 @@ export default function VoiceTab({
                 </VoiceSelectorTrigger>
                 <VoiceSelectorContent
                   title="Spoken language"
-                  className="z-[90] max-w-md overflow-hidden rounded-2xl border border-border/70 bg-background p-0 shadow-2xl"
+                  className={`${PREMIUM_MENU_CLASS} z-[90] max-w-md overflow-hidden rounded-2xl border border-border/70 bg-popover p-0 text-foreground shadow-2xl`}
                 >
                   <VoiceSelectorInput placeholder="Search languages..." />
                   <VoiceSelectorList className="max-h-[22rem]">

@@ -29,6 +29,7 @@ import {
   UsageEmpty,
   UsageError,
 } from "./UsageParts";
+import { PREMIUM_MENU_CLASS } from "@/shared/ui/premium-modal-shell";
 
 // Level 1b of the Usage tab: every agent the user has worked with, as an
 // entity — Omni and the other platform agents beside the user's own custom
@@ -230,7 +231,7 @@ export function UsageAgents({
           >
             <SelectValue />
           </SelectTrigger>
-          <SelectContent className="z-[90] rounded-xl border border-border/60 bg-background text-foreground shadow-lg">
+          <SelectContent className={`${PREMIUM_MENU_CLASS} z-[90] rounded-xl border border-border/60 bg-popover text-foreground shadow-lg`}>
             {SORTS.map((option) => (
               <SelectItem key={option.value} value={option.value} className="rounded-lg text-xs">
                 {option.label}

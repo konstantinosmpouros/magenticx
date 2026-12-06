@@ -32,6 +32,7 @@ import {
   truncationRate,
 } from "@/features/settings/lib/usageMetrics";
 import { SoftPanel } from "@/shared/ui/surfaces";
+import { PREMIUM_MENU_CLASS } from "@/shared/ui/premium-modal-shell";
 
 // The pieces every page of the Usage tab is built from, so the Overview, the
 // lists and the two drill-downs read as one design: tiles, ranking bars, the
@@ -78,7 +79,7 @@ export function RangeSelect({ value, onChange }: { value: UsageRange; onChange: 
       >
         <SelectValue />
       </SelectTrigger>
-      <SelectContent className="z-[90] rounded-xl border border-border/60 bg-background text-foreground shadow-lg">
+      <SelectContent className={`${PREMIUM_MENU_CLASS} z-[90] rounded-xl border border-border/60 bg-popover text-foreground shadow-lg`}>
         {RANGE_OPTIONS.map((option) => (
           <SelectItem key={option.value} value={option.value} className="rounded-lg text-xs">
             {option.label}

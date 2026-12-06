@@ -8,6 +8,7 @@ import { modelName, modelProviderName } from "@/shared/lib/providers";
 import { cn } from "@/shared/lib/utils";
 import type { EmbeddingModelChoice, Provider } from "@/shared/lib/types";
 import { PROVIDERS_LINK, searchModelLine, type SearchModelLine } from "@/features/settings/lib/searchModel";
+import { PREMIUM_MENU_CLASS } from "@/shared/ui/premium-modal-shell";
 
 const LINE_ICONS = {
   indexing: Loader2,
@@ -130,7 +131,7 @@ export function SearchModelRow({
           placeholder={choice && groups.length === 0 ? "None available" : "Choose a model"}
           aria-label="Search model"
           aria-describedby={line ? statusId : undefined}
-          menuClassName="dark"
+          menuClassName={PREMIUM_MENU_CLASS}
           className="sm:w-[21rem] sm:shrink-0"
         />
       </div>
