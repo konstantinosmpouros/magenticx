@@ -3,6 +3,7 @@
  */
 import type {
   Agent,
+  AgentTrialStartBody,
   AgentTrialStartRequest,
   AgentVersionDetail,
   AgentVersionSummary,
@@ -14,10 +15,10 @@ import type {
   MyAgent,
 } from "../types";
 import { requestJson, requestRaw, requestVoid } from "../http";
+import { clientClock } from "../clientClock";
 import { PROXY_LIMIT_MB } from "../uploadGuards";
 import { getFilenameFromDisposition, triggerBrowserDownload } from "../download";
 import {
-  AgentModelInfoSchema,
   AgentToolsResponseSchema,
   AgentVersionDetailSchema,
   AgentVersionListSchema,
@@ -56,16 +57,6 @@ export async function getAgentTools(userId: string, agentId: string) {
   return requestJson(url, {
     schema: AgentToolsResponseSchema,
     fallbackMessage: "Failed to fetch agent tools",
-  });
-}
-
-// The agent's model and the reasoning-effort levels it takes (the composer's
-// effort picker). `efforts` empty: the model takes no effort, so no picker.
-export async function getAgentModelInfo(userId: string, agentId: string) {
-  const url = `${AGENTS_BASE_PATH}/${encodeURIComponent(userId)}/${encodeURIComponent(agentId)}/model`;
-  return requestJson(url, {
-    schema: AgentModelInfoSchema,
-    fallbackMessage: "Failed to fetch agent model",
   });
 }
 
@@ -280,10 +271,12 @@ export async function startAgentTrial(
   userId: string,
   body: AgentTrialStartRequest,
 ): Promise<InferenceStartResponse> {
+  // The browser's time zone and locale ride every trial message, as on a chat start.
+  const wireBody: AgentTrialStartBody = { ...body, ...clientClock() };
   const data = await requestJson(`${customAgentsUrl(userId)}/try`, {
     method: "POST",
     csrf: true,
-    body,
+    body: wireBody,
     schema: WireObjectSchema,
     errorMessages: {
       413: `This agent definition is too large for the server (limit ${PROXY_LIMIT_MB} MB including base64 overhead).`,

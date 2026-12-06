@@ -153,16 +153,20 @@ def built(
     monkeypatch.setattr(gates_module, "builtin_hitl_defaults", lambda: {"write_file": True})
     monkeypatch.setattr(gates_module, "locked_gates", lambda: {"execute": True})
 
-    def _build(*, class_gates=None, interrupt_on=None, approvals=None, tool_names=()):
+    def _build(*, class_gates=None, interrupt_on=None, approvals=None, tool_names=(), declare_gates=True):
         class Agent(deep_agent_module.DeepAgent):
             name = "stub-agent"
             agent_id = "Stub"
             label = "Stub"
             version = "1.0.0"
-            hitl_gates = class_gates or {}
 
             def register_agent(self):  # pragma: no cover
                 raise NotImplementedError
+
+        # A code agent may leave `hitl_gates` undeclared; it then inherits the
+        # base class default.
+        if declare_gates:
+            Agent.hitl_gates = class_gates or {}
 
         agent = Agent.__new__(Agent)
         agent.context = {}
@@ -176,6 +180,8 @@ def built(
         agent.personalization = personalization_module.parse_personalization({})
         # Likewise: the build adds a slash command's restrictions (none here).
         agent.command_spec = None
+        # No per-slot model choices; the model below is an instance, so no key is needed.
+        agent.model_overrides = {}
         monkeypatch.setattr(type(agent), "_build_composite_backend", lambda self: object())
         monkeypatch.setattr(type(agent), "default_middleware", lambda self, m, b: [])
         monkeypatch.setattr(type(agent), "_builtin_tools", lambda self: [])
@@ -188,7 +194,7 @@ def built(
         )
         monkeypatch.setattr(type(agent), "reference_dir", property(lambda self: None))
         monkeypatch.setattr(type(agent), "default_skills_dir", property(lambda self: None))
-        agent.build_deep_agent(model="stub-model", interrupt_on=interrupt_on)
+        agent.build_deep_agent(model=object(), interrupt_on=interrupt_on)
         return _stops(captured["interrupt_on"])
 
     return _build
@@ -205,6 +211,15 @@ def test_a_locked_gate_survives_a_user_attempt_to_clear_it(built):
 def test_the_class_attribute_gates_when_no_argument_is_passed(built):
     # Dropping `interrupt_on=` from OmniAgent.register_agent() must not disarm.
     assert built(class_gates={"task": True})["task"] is True
+
+
+def test_an_agent_declaring_no_gates_builds_with_only_the_platform_layers(built):
+    # A code agent that neither declares `hitl_gates` nor passes `interrupt_on`
+    # inherits DeepAgent's empty default: no own gates, the baseline and the
+    # locked layer still apply.
+    gates = built(declare_gates=False)
+    assert gates["write_file"] is True
+    assert gates["execute"] is True
 
 
 def test_an_explicit_map_wins_over_the_class_attribute(built):

@@ -19,6 +19,8 @@ from langgraph.config import get_config
 
 from core.settings import settings
 from core.logging import get_logger
+from harness.models.factory import harness_key
+from harness.prompt_engineering.local_time import without_context_block
 
 logger = get_logger(__name__)
 
@@ -100,6 +102,17 @@ def visible_messages(messages: list[AnyMessage], start: int, end: int) -> int:
     return count
 
 
+def summary_input(messages: list[AnyMessage]) -> list[AnyMessage]:
+    """What the summarizer reads: the messages without each run's ``<context>`` line.
+
+    The line (``harness.prompt_engineering.local_time``) is metadata the
+    platform put in front of a user message, not something the user said, so
+    a summary must not count it as their text or carry it on as if they had.
+    Copies; the checkpoint's messages are never changed.
+    """
+    return [without_context_block(message) for message in messages]
+
+
 def tokens_freed(token_counter: Callable[..., int], summarized: list[AnyMessage], summary_message: Any) -> int:
     """Estimated tokens a compaction took out of the prompt.
 
@@ -142,6 +155,14 @@ class ConfigurableSummarizationMiddleware(SummarizationMiddleware):
     def _determine_cutoff_index(self, messages: list[AnyMessage]) -> int:
         """Cut at the latest question (plan 34) instead of keeping a share of the window."""
         return summary_cutoff(messages)
+
+    def _create_summary(self, messages_to_summarize: list[AnyMessage]) -> str:
+        """Summarize the user's words, not the ``<context>`` lines the platform put on them."""
+        return super()._create_summary(summary_input(messages_to_summarize))
+
+    async def _acreate_summary(self, messages_to_summarize: list[AnyMessage]) -> str:
+        """Summarize the user's words, not the ``<context>`` lines the platform put on them."""
+        return await super()._acreate_summary(summary_input(messages_to_summarize))
 
     def _get_session_id(self, state: Any) -> str:
         """Name the offloaded-history file after the branch thread, as deepagents 0.6.x did.
@@ -211,7 +232,7 @@ def build_summarization_middleware(
     Thresholds come from ``settings.summarization`` and fire LATER than
     deepagents' stock defaults (0.85 of the window / 170k tokens). Fraction
     thresholds require a model that exposes a token-window profile (e.g.
-    ``openai:gpt-5`` → ``max_input_tokens``); for profile-less models the
+    ``build_chat_model`` sets it from the catalogue); for profile-less models the
     fraction form raises at construction, so we fall back to an absolute token
     trigger + message keep instead.
 
@@ -241,27 +262,28 @@ def build_summarization_middleware(
     return ConfigurableSummarizationMiddleware(resolved, backend=backend, trigger=trigger, keep=keep)
 
 
-def exclude_stock_summarization(model_spec: str) -> None:
-    """Drop deepagents' auto-added stock ``SummarizationMiddleware`` for ``model_spec``.
+def exclude_stock_summarization(model: Any) -> None:
+    """Drop deepagents' auto-added stock ``SummarizationMiddleware`` for ``model``.
 
     ``create_deep_agent`` has no exclusion kwarg; the only override surface is
     the model's ``HarnessProfile``. Registration is additive and idempotent (the
-    excluded-middleware sets union), and we key it to the exact model spec the
-    agent passes to ``create_deep_agent`` so sibling models (e.g. sub-agent
-    models) keep their own stock summarizer. Without this, the stock summarizer
-    coexists with ours and — because triggers are OR-combined — its lower
-    threshold would always win.
+    excluded-middleware sets union), and it is keyed to the exact key
+    deepagents resolves for this model — ``harness_key``: the spec for a
+    string, ``<ls_provider>:<model id>`` for an instance from
+    ``build_chat_model``. Without this, the stock summarizer coexists with ours
+    and — because triggers are OR-combined — its lower threshold would always win.
     """
-    if not isinstance(model_spec, str) or not model_spec:
+    key = harness_key(model)
+    if key is None:
         logger.warning(
             "summarization_exclusion_skipped",
-            "Cannot exclude stock summarization without a string model spec",
+            "Cannot exclude stock summarization for a model without a provider and name",
         )
         return
-    if model_spec in _excluded_keys:
+    if key in _excluded_keys:
         return
     register_harness_profile(
-        model_spec,
+        key,
         HarnessProfile(excluded_middleware={_STOCK_SUMMARIZATION_NAME}),
     )
-    _excluded_keys.add(model_spec)
+    _excluded_keys.add(key)

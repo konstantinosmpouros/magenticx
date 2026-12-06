@@ -5,14 +5,13 @@ from __future__ import annotations
 import json
 
 import pytest
-from deepagents._models import resolve_model
 from langchain_core.messages import AIMessage, AIMessageChunk
 
-from core.settings import AgentRegistrySettings, ModelInfo, ModelProfileSettings, settings
-from harness.abstractions.deep_agent import model_specs
+from core.settings import ModelOverride, ModelProfileSettings, settings
 from harness.agui.normalizer import AGUIStreamNormalizer, reasoning_parts
-from harness.models import reasoning_summary
-from harness.models.reasoning_summary import is_reasoning_model, register_reasoning_summaries
+from harness.models import ProviderCredentials, build_chat_model
+from harness.models.catalog import CATALOG, model_facts
+from harness.models.providers.openai import reasoning_summary_kwargs
 
 
 def _payloads(frames):
@@ -57,34 +56,6 @@ def test_summaries_are_on_by_default(monkeypatch):
     assert ModelProfileSettings().reasoning_summary == "auto"
 
 
-def test_the_model_list_carries_each_model_s_facts(monkeypatch):
-    monkeypatch.delenv("ALLOWED_AGENT_MODELS", raising=False)
-    models = AgentRegistrySettings().allowed_agent_models
-    assert list(models) == ["openai:gpt-6-luna", "openai:gpt-5", "openai:gpt-4o", "openai:gpt-4o-mini"]
-    assert models["openai:gpt-6-luna"] == ModelInfo(
-        reasoning=True, context_window=1_050_000, efforts=("low", "medium", "high"), default_effort="medium"
-    )
-    assert models["openai:gpt-4o"].reasoning is False
-
-
-def test_the_model_list_reads_json_from_the_env(monkeypatch):
-    monkeypatch.setenv("ALLOWED_AGENT_MODELS", '{"openai:gpt-7": {"reasoning": true, "context_window": 2000000}, "openai:gpt-4o": {}}')
-    models = AgentRegistrySettings().allowed_agent_models
-    assert models == {"openai:gpt-7": ModelInfo(reasoning=True, context_window=2_000_000), "openai:gpt-4o": ModelInfo()}
-
-
-@pytest.mark.parametrize("raw", ["openai:a, openai:b,", '["openai:a", "openai:b"]'])
-def test_the_model_list_still_accepts_bare_specs(monkeypatch, raw):
-    monkeypatch.setenv("ALLOWED_AGENT_MODELS", raw)
-    assert AgentRegistrySettings().allowed_agent_models == {"openai:a": ModelInfo(), "openai:b": ModelInfo()}
-
-
-def test_an_unknown_model_fact_is_refused(monkeypatch):
-    monkeypatch.setenv("ALLOWED_AGENT_MODELS", '{"openai:a": {"reasonning": true}}')
-    with pytest.raises(ValueError):
-        AgentRegistrySettings()
-
-
 @pytest.mark.parametrize("mode", ["auto", "concise", "detailed", "off"])
 def test_summary_modes(monkeypatch, mode):
     monkeypatch.setenv("REASONING_SUMMARY", mode)
@@ -97,55 +68,31 @@ def test_an_unknown_summary_mode_is_refused(monkeypatch):
         ModelProfileSettings()
 
 
-# --- which models ---------------------------------------------------------------
+# --- which models (the catalogue's ``reasoning`` fact) ----------------------------
 
 @pytest.mark.parametrize("spec, expected", [
-    ("openai:gpt-5", True),
-    ("openai:gpt-5-2025-08-07", True),   # dated: listed under its base name
-    ("openai:o3-mini", True),
-    ("openai:o4-mini", True),
-    ("openai:gpt-6-luna", True),         # newer than the table: stated in ALLOWED_AGENT_MODELS
-    ("openai:gpt-4o", False),
-    ("openai:gpt-4o-mini", False),
-    ("openai:gpt-4.1-2025-04-14", False),
-    ("anthropic:claude-sonnet-4-6", False),
-    ("openai:no-such-model", False),
+    ("openai:gpt-5", {"summary": "auto"}),
+    ("openai:gpt-5-2025-08-07", {"summary": "auto"}),   # dated: its base model's facts
+    ("openai:o4-mini", {"summary": "auto"}),
+    ("openai:gpt-6-luna", {"summary": "auto"}),         # newer than the installed LangChain: models.dev
+    ("openai:gpt-4o", None),                            # would reject the parameter
+    ("openai:gpt-4o-mini", None),
+    ("openai:no-such-model", None),                     # unknown: never asked
 ])
-def test_is_reasoning_model(spec, expected):
-    assert is_reasoning_model(spec) is expected
+def test_a_reasoning_model_is_built_asking_for_its_summary(spec, expected):
+    model = build_chat_model(spec, ProviderCredentials({"openai": "k"}))
+    assert model.reasoning == expected
 
 
-def test_the_model_list_overrides_the_table(monkeypatch):
-    monkeypatch.setitem(settings.registry.allowed_agent_models, "openai:gpt-5", ModelInfo(reasoning=False))
-    assert is_reasoning_model("openai:gpt-5") is False
-
-
-def test_model_specs_walk_the_whole_sub_agent_tree():
-    subagents = [
-        {"name": "a", "model": "openai:gpt-5", "subagents": [{"name": "a1", "model": "openai:o4-mini"}]},
-        {"name": "b"},                       # inherits the parent's model
-        object(),                            # a pre-compiled runnable
-    ]
-    assert model_specs("openai:gpt-6-luna", subagents) == {"openai:gpt-6-luna", "openai:gpt-5", "openai:o4-mini"}
-    assert model_specs(object(), None) == set()
-
-
-# --- the model is built with it ------------------------------------------------
-
-def test_a_reasoning_model_is_built_asking_for_its_summary():
-    register_reasoning_summaries(["openai:gpt-6-luna", "openai:gpt-4o"])
-    assert resolve_model("openai:gpt-6-luna").reasoning == {"summary": settings.model_profiles.reasoning_summary}
-    # A non-reasoning model would reject the parameter.
-    assert resolve_model("openai:gpt-4o").reasoning is None
+def test_an_override_decides_over_the_collected_facts(monkeypatch):
+    monkeypatch.setitem(settings.model_catalog.overrides, "openai:gpt-5", ModelOverride(reasoning=False))
+    CATALOG.invalidate()
+    assert reasoning_summary_kwargs(model_facts("openai:gpt-5")) == {}
 
 
 def test_off_asks_no_model(monkeypatch):
     monkeypatch.setattr(settings.model_profiles, "reasoning_summary", "off")
-    monkeypatch.setattr(reasoning_summary, "_registered", set())
-    calls = []
-    monkeypatch.setattr(reasoning_summary, "register_provider_profile", lambda *a: calls.append(a))
-    register_reasoning_summaries(["openai:gpt-5"])
-    assert calls == []
+    assert build_chat_model("openai:gpt-5", ProviderCredentials({"openai": "k"})).reasoning is None
 
 
 # --- reasoning_parts ------------------------------------------------------------

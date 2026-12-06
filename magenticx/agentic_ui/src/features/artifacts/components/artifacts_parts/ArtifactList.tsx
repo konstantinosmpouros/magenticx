@@ -119,7 +119,7 @@ export function ArtifactList({
     reduceMotion || index >= STAGGERED ? null : index * STAGGER_S;
 
   return (
-    <div ref={widthRef}>
+    <div ref={widthRef} data-tour="artifacts-list">
       <motion.div
         ref={listRef}
         role="region"

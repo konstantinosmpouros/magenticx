@@ -37,6 +37,8 @@ from core.security.tls import get_httpx_verify
 from core.settings import settings
 from schema import AgentCompactionResult, AgentCompactionUndoResult
 from engine.agents.service_urls import build_agent_compact_undo_url, build_agent_compact_url
+from engine.account import providers
+from engine.agents import model_availability
 from engine.agents.catalog import get_agent_by_id
 from engine.conversations.compaction_lock import compaction_locks
 from engine.inference.runs.state import ACTIVE_RUN_STATUSES
@@ -114,12 +116,18 @@ async def _refuse_if_run_active(db: AsyncSession, conversation_id: str) -> None:
         )
 
 
-def _agents_body(agent: Any, conversation: ConversationTable, user_id: str, message: MessageTable) -> dict[str, Any]:
+def _agents_body(
+    agent: Any, conversation: ConversationTable, user_id: str, message: MessageTable,
+    model_overrides: dict[str, str] | None = None,
+) -> dict[str, Any]:
     """The context block a run on this branch carries — enough to build the agent
-    for this user's workspace (custom agents resolve through their owner)."""
+    for this user's workspace (custom agents resolve through their owner), with
+    the user's per-slot models (plan 47) so the summarizer is the one they run."""
     context: dict[str, Any] = {"user_id": str(user_id), "conversation_id": str(conversation.id)}
     if getattr(agent, "owner_user_id", None):
         context["agent_owner_id"] = str(agent.owner_user_id)
+    if model_overrides:
+        context["model_overrides"] = dict(model_overrides)
     return {
         "config": {"context": context},
         "thread_id": message.checkpoint_thread_id,
@@ -127,13 +135,36 @@ def _agents_body(agent: Any, conversation: ConversationTable, user_id: str, mess
     }
 
 
-async def _post_agents(url: str, body: dict[str, Any], *, action: str) -> dict[str, Any]:
-    """Call the agents service; map its refusals to the user's terms."""
+async def _provider_access(
+    db: AsyncSession, user_id: str, agent: Any
+) -> tuple[model_availability.RunModels, dict[str, str]]:
+    """The agent tree's models for this user and the provider headers of a compaction call.
+
+    Every provider the tree needs must be active (``409`` / ``428`` otherwise),
+    like a run's; the keys are opened for this one call.
+    """
+    run_models = await model_availability.require_run_models(db, user_id, agent)
+    headers = await providers.required_headers(user_id, run_models.providers, kind="compaction",
+                                               specs=run_models.effective.values())
+    return run_models, headers
+
+
+async def _post_agents(
+    url: str, body: dict[str, Any], *, action: str,
+    extra_headers: dict[str, str] | None = None, user_id: str | None = None,
+) -> dict[str, Any]:
+    """Call the agents service; map its refusals to the user's terms.
+
+    ``extra_headers`` carries the user's provider keys on a compaction (plan
+    47); a ``401 provider_key_invalid`` marks that provider broken.
+    """
+    headers = internal_service_headers(get_context().get("request_id"))
+    headers.update(extra_headers or {})
     try:
         async with httpx.AsyncClient(
             timeout=settings.http.compaction_timeout, verify=get_httpx_verify()
         ) as client:
-            response = await client.post(url, json=body, headers=internal_service_headers(get_context().get("request_id")))
+            response = await client.post(url, json=body, headers=headers)
     except httpx.TimeoutException as exc:
         logger.warning("compaction_agents_timeout", "The agents service timed out on a compaction", action=action)
         raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail="Compacting took too long. Try again.") from exc
@@ -143,6 +174,8 @@ async def _post_agents(url: str, body: dict[str, Any], *, action: str) -> dict[s
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Compacting failed. Try again.") from exc
     if response.status_code == status.HTTP_409_CONFLICT:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="The conversation moved on; nothing was changed.")
+    if user_id is not None:
+        await providers.raise_if_key_rejected(user_id, response, source="compaction")
     if response.status_code >= 400:
         logger.warning("compaction_agents_failed", "The agents service refused a compaction",
                        action=action, status_code=response.status_code)
@@ -292,13 +325,18 @@ async def compact_conversation(
     if await _has_children(db, message.id):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Compact from the latest answer of the conversation.")
     agent = await _compaction_agent(message, conversation, user_id)
+    # Plan 47: the summary runs on the user's own keys — refused before the lock is taken.
+    run_models, provider_headers = await _provider_access(db, user_id, agent)
 
     if not await compaction_locks.acquire(conversation.id):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This conversation is already being compacted.")
     try:
         await _refuse_if_run_active(db, conversation.id)
-        payload = await _post_agents(build_agent_compact_url(agent), _agents_body(agent, conversation, user_id, message),
-                                     action="compact")
+        payload = await _post_agents(
+            build_agent_compact_url(agent),
+            _agents_body(agent, conversation, user_id, message, run_models.overrides),
+            action="compact", extra_headers=provider_headers, user_id=user_id,
+        )
         try:
             result = AgentCompactionResult.model_validate(payload)
         except ValidationError as exc:
@@ -358,13 +396,19 @@ async def undo_conversation_compaction(
     if compacted_at is None or _now() - compacted_at.replace(tzinfo=None) > UNDO_WINDOW:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This compaction can no longer be undone.")
     agent = await _compaction_agent(message, conversation, user_id)
+    # Plan 47: undo calls no model, but agents rebuilds the agent's graph to
+    # rewind its checkpoint, and that graph's models are built on the user's
+    # keys — so undo needs them too, checked like a compaction.
+    run_models, provider_headers = await _provider_access(db, user_id, agent)
 
     if not await compaction_locks.acquire(conversation.id):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This conversation is already being compacted.")
     try:
         await _refuse_if_run_active(db, conversation.id)
         payload = await _post_agents(
-            build_agent_compact_undo_url(agent), _agents_body(agent, conversation, user_id, message), action="undo"
+            build_agent_compact_undo_url(agent),
+            _agents_body(agent, conversation, user_id, message, run_models.overrides),
+            action="undo", extra_headers=provider_headers, user_id=user_id,
         )
         try:
             result = AgentCompactionUndoResult.model_validate(payload)

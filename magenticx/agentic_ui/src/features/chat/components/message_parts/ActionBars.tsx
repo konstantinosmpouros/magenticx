@@ -33,6 +33,7 @@ import { INTERACTIVE_SURFACE_QUIET } from "@/shared/lib/consts";
 import { returnFocusOnlyForKeyboard } from "@/shared/lib/focus-return";
 import { RADIX_MOTION } from "@/shared/lib/motion/panels";
 import { useRetryAgent } from "@/features/chat/hooks/useRetryAgent";
+import { useSpeechCapability } from "@/shared/lib/speech-context";
 
 type BranchControlsConfig = {
   parentId: string | null;
@@ -279,6 +280,9 @@ export const AIActionBar = ({
 }: AIActionBarProps) => {
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const isSpeaking = speakingMessageId === message.id;
+  // Read-aloud needs OpenAI turned on (plan 47 §3.6); stopping one that plays always works.
+  const speech = useSpeechCapability();
+  const readAloudOff = !isSpeaking && !speech.available;
   // A retry runs on the header picker's agent: name it when that is not the
   // agent that wrote this answer.
   const retryAgent = useRetryAgent(message);
@@ -347,14 +351,23 @@ export const AIActionBar = ({
                   active:bg-[hsl(var(--hover-surface-strong))]
                   focus-visible:bg-[hsl(var(--hover-surface-strong))] focus:outline-none
                   focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-0 transition-colors
+                  ${readAloudOff ? "cursor-not-allowed opacity-50" : ""}
                   ${isSpeaking
                     ? "text-[#de8bff] hover:text-[#de8bff] active:text-[#de8bff] focus-visible:text-[#de8bff]"
                     : "text-muted-foreground hover:text-muted-foreground active:text-muted-foreground focus-visible:text-muted-foreground"}
                 `}
                   onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => onReadAloud?.(message)}
+                  // Unavailable stays hoverable (aria-disabled), so its tooltip can say why.
+                  onClick={readAloudOff ? undefined : () => onReadAloud?.(message)}
                   disabled={!onReadAloud || isStreaming}
-                  aria-label={isSpeaking ? "Stop reading" : "Read aloud"}
+                  aria-disabled={readAloudOff || undefined}
+                  aria-label={
+                    isSpeaking
+                      ? "Stop reading"
+                      : readAloudOff
+                        ? `Read aloud: ${speech.reason}`
+                        : "Read aloud"
+                  }
                 >
                   {isSpeaking ? (
                     // A solid disc reads heavier than the outline icons: 14px matches their 16px.
@@ -370,7 +383,7 @@ export const AIActionBar = ({
                 align="center"
                 className="!opacity-100 bg-background text-foreground border border-border shadow-card px-2 py-1 rounded-md"
               >
-                <p>{isSpeaking ? "Stop reading" : "Read aloud"}</p>
+                <p>{isSpeaking ? "Stop reading" : readAloudOff ? speech.reason : "Read aloud"}</p>
               </TooltipContent>
             </Tooltip>
           </div>

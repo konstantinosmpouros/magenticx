@@ -12,7 +12,7 @@ import {
 import { ComposerPanel } from "../ComposerPanel";
 import { Collapse } from "../Collapse";
 import { PlanChecklist } from "./PlanChecklist";
-import { PlanProgressRing } from "./PlanProgressRing";
+import { ProgressRing } from "@/shared/ui/progress-ring";
 
 // The plan's panel, in the composer panels' shell (../ComposerPanel) beside
 // the agent map's: above the composer on a desktop, a bottom sheet on a
@@ -199,7 +199,7 @@ function PlanSection({
               done ? "text-primary" : "text-muted-foreground",
             )}
           >
-            <PlanProgressRing
+            <ProgressRing
               completed={answer.completed}
               total={answer.total}
               size={14}

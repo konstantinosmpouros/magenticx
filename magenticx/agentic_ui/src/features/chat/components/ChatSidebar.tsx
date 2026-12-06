@@ -16,7 +16,6 @@ import {
   Settings,
   Shapes,
   ShieldCheck,
-  Sparkles,
   UserRound,
   Workflow,
 } from "lucide-react";
@@ -70,7 +69,6 @@ import {
 } from "@/features/chat/components/SidebarListRow";
 import { ConversationRow, type RowFocusHandoff } from "@/features/chat/components/ConversationRow";
 import { SelectedIndicator } from "@/shared/ui/selected-indicator";
-import { useWelcomeStore } from "@/shared/stores/welcomeStore";
 
 type ChatSidebarProps = {
   conversations: ConversationSummary[];
@@ -119,10 +117,13 @@ type ChatSidebarProps = {
   onOpenHelp: () => void;
   onLogout: () => void;
   userProfile: UserProfile | null;
-  /** The open conversation's context gauge, just above the profile, given
+  /** The open conversation's context gauge, above Get started, given
    *  the sidebar's row renderer so it reads like the other rows. Absent off
    *  the chat pages; renders nothing with no conversation. */
   contextControl?: ((renderTrigger: RenderContextTrigger) => React.ReactNode) | null;
+  /** The Get started checklist, under the context row, just above the profile: one
+   *  sidebar menu item the shell builds (features/onboarding). */
+  getStarted?: React.ReactNode;
   /** Accounts this browser is signed in to. Empty ⇒ no switcher is shown,
    *  which is also what happens when the feature is disabled server-side. */
   accounts?: AccountSummary[];
@@ -420,6 +421,7 @@ function ChatSidebar({
   onLogout,
   userProfile,
   contextControl = null,
+  getStarted = null,
   accounts = [],
   canAddAccount = false,
   maxAccounts = 0,
@@ -946,16 +948,6 @@ function ChatSidebar({
         </div>
         <span>Help center</span>
       </DropdownMenu.Item>
-      {/* The first-visit welcome again (plan 49): the story over the app, then the tour. */}
-      <DropdownMenu.Item
-        onSelect={() => handleProfileMenuAction(() => useWelcomeStore.getState().replay())}
-        className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1 transition-colors data-[highlighted]:bg-[hsl(var(--hover-surface))] focus-visible:outline-none data-[highlighted]:outline-none"
-      >
-        <div className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground">
-          <Sparkles size={16} />
-        </div>
-        <span>Replay the welcome</span>
-      </DropdownMenu.Item>
       <DropdownMenu.Separator className="my-1 h-px bg-border/60" />
       <DropdownMenu.Item asChild>
         <a
@@ -1328,7 +1320,10 @@ function ChatSidebar({
 
       <SidebarFooter className="px-2 pb-3 pt-2">
         <SidebarMenu className="!gap-0">
+          {/* Context sits above Get started: the gauge belongs with the chat
+              list it measures, the checklist with the profile it leads into. */}
           {contextControl ? contextControl(renderContextRow) : null}
+          {getStarted}
           <SidebarMenuItem>
             <DropdownMenu.Root open={profileMenuOpen} onOpenChange={setProfileMenuOpen}>
               {/* Tooltip composed manually (not via SidebarMenuButton's `tooltip` prop):

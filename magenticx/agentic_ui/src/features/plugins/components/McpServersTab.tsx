@@ -15,10 +15,10 @@ import { TOOLBAR_PILL, TOUCH_HIT_SM } from "@/features/plugins/lib/styles";
 import { PluginsList } from "./plugins_parts/PluginsList";
 import { AddMcpServerDialog } from "./mcp_parts/AddMcpServerDialog";
 import { McpJsonPanel } from "./mcp_parts/McpJsonPanel";
-import { McpModal } from "./mcp_parts/McpModal";
+import { ResponsiveModal } from "@/shared/ui/responsive-modal";
 import { McpServerRow } from "./mcp_parts/McpServerRow";
 import { McpServersEmpty, McpServersError, McpServersSkeleton } from "./mcp_parts/McpServersStates";
-import { McpStepUpNotice } from "./mcp_parts/McpStepUpNotice";
+import { StepUpNotice } from "@/shared/ui/step-up-notice";
 
 /**
  * Plugins → MCP servers (plan 46): the user's own servers — catalogue picks
@@ -151,15 +151,15 @@ export default function McpServersTab({
       </div>
 
       {oauth.pending && !oauth.stepUpPending ? (
-        <McpStepUpNotice onCancel={oauth.cancel}>
+        <StepUpNotice onCancel={oauth.cancel}>
           {`Finish signing in to ${oauth.pending.serverName} in the window that opened.`}
-        </McpStepUpNotice>
+        </StepUpNotice>
       ) : null}
-      {oauth.stepUpPending ? <McpStepUpNotice onCancel={oauth.cancel} /> : null}
+      {oauth.stepUpPending ? <StepUpNotice onCancel={oauth.cancel} /> : null}
 
       {body}
 
-      <McpModal
+      <ResponsiveModal
         open={jsonOpen}
         onOpenChange={setJsonOpen}
         compact={compact}
@@ -175,7 +175,7 @@ export default function McpServersTab({
         >
           <McpJsonPanel userId={userId} secretsWindow={secretsWindow} />
         </div>
-      </McpModal>
+      </ResponsiveModal>
 
       <AddMcpServerDialog
         open={dialogOpen}
@@ -199,7 +199,7 @@ export default function McpServersTab({
             This removes the server, its saved key or sign-in (revoked at the provider when it
             allows) and its tool choices on every agent.
             {mcp.stepUp.pending ? (
-              <McpStepUpNotice onCancel={mcp.stepUp.cancel} className="mt-3" />
+              <StepUpNotice onCancel={mcp.stepUp.cancel} className="mt-3" />
             ) : null}
           </>
         }

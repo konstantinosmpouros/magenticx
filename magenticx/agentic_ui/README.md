@@ -14,7 +14,7 @@ The authoritative reference for the code layout is [docs/development/frontend-ar
 - Follow server-owned runs that survive navigation and refresh: hydrate active runs on load and resume each SSE stream from the last seen event (`since=<seq>`) without restarting the run.
 - Follow async sub-agent tasks (plan 41) on the conversation's own event channel.
 - Host the pages around the chat: the agents gallery, agent page and builder, Automations (schedules + workflows), the workflow builder, Artifacts, Plugins (skills + MCP servers).
-- Host the document canvas, voice mode, dictation, sharing, reporting, search and the settings panel (usage, data export, account deletion).
+- Host the document canvas, voice mode, dictation, sharing, reporting, search and the settings panel (model providers, usage, data export, account deletion).
 - Validate files before upload and hand attachment persistence to the bridge.
 - Cache lightweight UI state locally so reloads feel faster, without storing whole transcripts in the browser.
 
@@ -96,13 +96,13 @@ Each feature owns its `components/`, `hooks/`, `handlers/` and `lib/` under `src
 | --- | --- | --- |
 | `chat` | Transcript, composer, sidebar, header, approval cards, slash command menu, message parts | [conversation-management](../../docs/flows/conversation-management.md), [slash-commands](../../docs/flows/slash-commands.md) |
 | `inference` | The AG-UI run engine: run start/observe, the timeline fold, HITL, async sub-agent task tree | [inference-streaming](../../docs/flows/inference-streaming.md), [async-subagents](../../docs/flows/async-subagents.md), [agui-protocol](../../docs/development/agui-protocol.md) |
-| `agents` | Agents gallery, agent page, agent builder | [agent-builder](../../docs/flows/agent-builder.md), [agent-memory](../../docs/flows/agent-memory.md), [agent-version-history](../../docs/flows/agent-version-history.md) |
+| `agents` | Agents gallery, agent page (with each agent's model per slot), agent builder | [agent-builder](../../docs/flows/agent-builder.md), [agent-memory](../../docs/flows/agent-memory.md), [agent-version-history](../../docs/flows/agent-version-history.md) |
 | `automations` | The Automations page: schedules and workflow rows | [scheduled-tasks](../../docs/flows/scheduled-tasks.md) |
 | `workflows` | Workflow builder and run view | [workflows](../../docs/flows/workflows.md) |
 | `artifacts` | The Artifacts page: every file, grid or list | [attachments](../../docs/flows/attachments.md) |
 | `canvas` | The document canvas for `.md` files: edit, comments, suggestions, versions, export, Ask agent | [canvas](../../docs/flows/canvas.md) |
 | `plugins` | The Plugins page: your skills and your MCP servers | [remote-skills](../../docs/flows/remote-skills.md), [mcp-servers](../../docs/flows/mcp-servers.md) |
-| `settings` | Settings panel (General, Personalization, Voice, Usage, Security, Data controls, Account), shortcuts and help panels | [usage-analytics](../../docs/flows/usage-analytics.md), [data-export](../../docs/flows/data-export.md), [account-deletion](../../docs/flows/account-deletion.md), [user-preferences](../../docs/flows/user-preferences.md) |
+| `settings` | Settings panel (General, Notifications, Personalization with the search model, Voice, Usage, Data controls, Storage, Safety, Security, Providers, Account), shortcuts and help panels | [keys-and-providers](../../docs/flows/keys-and-providers.md), [usage-analytics](../../docs/flows/usage-analytics.md), [data-export](../../docs/flows/data-export.md), [account-deletion](../../docs/flows/account-deletion.md), [user-preferences](../../docs/flows/user-preferences.md) |
 | `voice` | Voice mode (realtime, over WebRTC) | [voice-mode](../../docs/flows/voice-mode.md) |
 | `sharing` | Share panel | [conversation-sharing](../../docs/flows/conversation-sharing.md) |
 | `auth` | Session effects, account switching, sign-in sky, the first-visit welcome story (plan 49) | [authentication-and-session](../../docs/flows/authentication-and-session.md) |
@@ -286,7 +286,7 @@ flowchart LR
 - **Dictation**: the composer records audio with `react-voice-visualizer`, posts it to the bridge's `/speech/dictation/{userId}` endpoint and inserts the returned transcript into the draft.
 - **Voice mode**: a realtime voice conversation. The UI asks the bridge for a session (`/voice/realtime/{userId}/session`) and connects over WebRTC (`features/voice/hooks/useRealtimeVoiceSession.ts`); the pet shows the voice state. See [voice-mode.md](../../docs/flows/voice-mode.md).
 
-The browser never sends audio to the agents service.
+The browser never sends audio to the agents service. Dictation, read-aloud and voice mode need the user's OpenAI provider turned on; otherwise their controls are disabled with the reason.
 
 ## Keyboard Shortcuts
 

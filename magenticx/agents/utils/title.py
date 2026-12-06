@@ -1,12 +1,16 @@
+"""Conversation titles: candidates written by the conversation agent's own main model (plan 47 §3.6).
+
+The first title of a new conversation, and ``/rename`` with no text (a title
+for the branch on screen, from an excerpt the bridge builds). The bridge
+sends the effective main model and only its provider's key.
+"""
 from fastapi import HTTPException, status
-from langchain.chat_models import init_chat_model
 from langchain_core.prompts import ChatPromptTemplate
-from langchain_core.runnables import RunnableLambda
 
 from core.settings import settings
-from core.error_handling import provider_error_handler
 from core.logging import get_logger
-from harness.observability import trace_run_config
+from harness.models.credentials import ProviderCredentials
+from harness.models.side_calls import SideCallKind, SideCallModel, invoke_side_call, side_call_model_or_none
 from utils import make_merge_with_template
 from schema import TitleRequest, ConversationTitle
 
@@ -15,7 +19,8 @@ logger = get_logger(__name__)
 TITLE_PROMPT_TEMPLATE = ChatPromptTemplate.from_messages([
     ("system", (
         "You write concise, human-readable chat titles suitable for a sidebar list. "
-        f"Return exactly {settings.generation.title_candidate_count} distinct title options for the provided user message as a JSON list in the `titles` field. "
+        f"Return exactly {settings.generation.title_candidate_count} distinct title options as a JSON list in the `titles` field, "
+        "for the provided first user message or, when you are given a conversation excerpt, for what that conversation is about. "
         "Each title should capture the main intent in 3 to 5 words. "
         "Avoid quotation marks, emojis, numbered prefixes, and trailing punctuation. "
         "Use common phrases that a user would understand at a glance."
@@ -23,12 +28,23 @@ TITLE_PROMPT_TEMPLATE = ChatPromptTemplate.from_messages([
 ])
 
 
-_title_prompt_merge = RunnableLambda(make_merge_with_template(TITLE_PROMPT_TEMPLATE))
-_title_chain = _title_prompt_merge | init_chat_model(
-    settings.runtime_models.title,
-    temperature=settings.generation.title_temperature,
-    max_tokens=settings.generation.title_max_tokens,
-).with_structured_output(ConversationTitle)
+_title_prompt_merge = make_merge_with_template(TITLE_PROMPT_TEMPLATE)
+
+#: How this side call names itself in its trace, logs and public errors.
+_KIND = SideCallKind(
+    trace="title", operation="generate_title", event="title_generation",
+    noun="Title", what="conversation title", outputs="titles",
+)
+
+
+def _side_call_model(model: str, credentials: ProviderCredentials) -> SideCallModel | None:
+    """This request's model for the title call (the conversation's own main model), or ``None`` to skip."""
+    return side_call_model_or_none(
+        model,
+        credentials,
+        temperature=settings.generation.title_temperature,
+        max_tokens=settings.generation.title_max_tokens,
+    )
 
 
 def _normalize_title_candidates(raw_titles: list[str]) -> list[str]:
@@ -51,24 +67,23 @@ def _normalize_title_candidates(raw_titles: list[str]) -> list[str]:
 
     return cleaned
 
-async def generate_title(req: TitleRequest) -> ConversationTitle:
-    """Generate multiple short, descriptive title options for a new conversation."""
-    logger.info("title_generation_started", "Title generation started", prompt_messages=len(req.user_input))
-    try:
-        # Traced to Langfuse when it is on (no session: it precedes the conversation).
-        result = await _title_chain.ainvoke(req.user_input, config=trace_run_config({}, kind="title", name="title"))
-    except Exception as exc:
-        provider_error_handler.raise_provider_error(
-            logger,
-            exc,
-            event="title_generation_failed",
-            message="Failed to generate conversation title",
-            public_detail="Title generation is temporarily unavailable. Please try again.",
-            provider="model",
-            operation="generate_title",
-            model=settings.runtime_models.title,
-        )
 
+async def generate_title(req: TitleRequest, credentials: ProviderCredentials) -> ConversationTitle | None:
+    """Generate multiple short, descriptive title options for a new conversation.
+
+    Runs on ``req.model``, the conversation agent's own main model (plan 47
+    §3.6), at the lowest effort it lists, with a small output cap and
+    ``SIDE_CALL_TIMEOUT_SECONDS`` for the whole call. ``None`` when the call
+    carries no key for that model's provider: skipped (the route answers
+    204), never failed.
+    """
+    side = _side_call_model(req.model, credentials)
+    if side is None:
+        logger.info("title_generation_skipped", "No key for the main model's provider; skipped", model=req.model)
+        return None
+    logger.info("title_generation_started", "Title generation started", prompt_messages=len(req.user_input),
+                model=side.spec, effort=side.effort)
+    result = await invoke_side_call(side, ConversationTitle, _title_prompt_merge, req.user_input, _KIND, logger)
     titles = _normalize_title_candidates(result.titles)
     if len(titles) < settings.generation.title_min_candidates:
         logger.warning(

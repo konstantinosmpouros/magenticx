@@ -181,15 +181,9 @@ def test_a_user_agent_prompt_reference_is_checked_at_every_depth(agents_service,
     ).model_dump()
     payload["prompt"] = "./AGENT.md"
     files = [schema.AgentFile(path="AGENT.md", content="x"), schema.AgentFile(path="subagents/researcher.md", content="x")]
-    monkey_models = {MODEL: importlib.import_module("core.settings").ModelInfo()}
-    original = user_agents.settings.registry.allowed_agent_models
-    user_agents.settings.registry.allowed_agent_models = monkey_models
-    try:
-        spec, errors = user_agents.validate_write(
-            "u1", payload, files, reserved_slugs=frozenset(), known_skills=frozenset()
-        )
-    finally:
-        user_agents.settings.registry.allowed_agent_models = original
+    spec, errors = user_agents.validate_write(
+        "u1", payload, files, reserved_slugs=frozenset(), known_skills=frozenset()
+    )
     assert spec is None
     assert errors == [
         "The sub-agent 'researcher > checker' prompt points at 'subagents/checker.md', "
@@ -209,14 +203,9 @@ def test_a_user_agent_prompt_is_at_most_64_kib_at_every_depth(agents_service, sp
         schema.AgentFile(path="subagents/researcher.md", content="x" * (64 * 1024 + 1)),
         schema.AgentFile(path="guides/long.md", content="x" * (200 * 1024)),
     ]
-    original = user_agents.settings.registry.allowed_agent_models
-    user_agents.settings.registry.allowed_agent_models = {MODEL: importlib.import_module("core.settings").ModelInfo()}
-    try:
-        spec, errors = user_agents.validate_write(
-            "u1", payload, files, reserved_slugs=frozenset(), known_skills=frozenset()
-        )
-    finally:
-        user_agents.settings.registry.allowed_agent_models = original
+    spec, errors = user_agents.validate_write(
+        "u1", payload, files, reserved_slugs=frozenset(), known_skills=frozenset()
+    )
     assert spec is None
     assert errors == [
         "The sub-agent 'researcher' prompt is over 64 KiB; move reference material into a file of its own."
@@ -408,7 +397,6 @@ def test_a_delegating_node_is_told_how_to_use_its_own_subagents(build, tree_modu
 def test_no_blocking_task_tool_is_built(deep_agent_module, agents_service, monkeypatch):
     """Through the real create_deep_agent: deepagents would add its blocking
     general-purpose sub-agent and the `task` tool; the build switches it off."""
-    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
 
     class Bare(deep_agent_module.DeepAgent):
         name = "no-task-build"

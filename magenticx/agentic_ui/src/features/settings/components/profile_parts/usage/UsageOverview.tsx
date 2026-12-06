@@ -196,6 +196,9 @@ export function UsageOverview({
           <WindowPill label="Last 30 days" window={summary.last30Days} />
           <WindowPill label="All time" window={summary.totals} />
         </SoftPanel>
+        {/* Plan 47 decision 7: every model call runs on the user's own key, and
+            side calls (titles, suggestions, speech) are not counted here. */}
+        <p className="px-1 text-xs text-muted-foreground">Estimated; billed to your own provider accounts.</p>
         <TruncationNote
           truncatedCalls={summary.last30Days.truncatedCalls}
           modelCalls={summary.last30Days.modelCalls}

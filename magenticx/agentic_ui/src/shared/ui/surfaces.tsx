@@ -110,6 +110,7 @@ export const ToggleSwitch = ({
   size = "md",
   id,
   describedBy,
+  focusableWhenDisabled = false,
 }: {
   checked: boolean;
   disabled?: boolean;
@@ -119,6 +120,11 @@ export const ToggleSwitch = ({
   /** For a visible `<label htmlFor>` beside it (a form row); clicking that label toggles it. */
   id?: string;
   describedBy?: string;
+  /**
+   * Disabled for a reason the user should be able to reach: only
+   * `aria-disabled`, so it stays in the tab order and a tooltip can say why.
+   */
+  focusableWhenDisabled?: boolean;
 }) => (
   <button
     id={id}
@@ -128,7 +134,7 @@ export const ToggleSwitch = ({
     aria-disabled={disabled}
     aria-label={label}
     aria-describedby={describedBy}
-    disabled={disabled}
+    disabled={disabled && !focusableWhenDisabled}
     onClick={() => !disabled && onToggle?.()}
     className={cn(
       "relative inline-flex shrink-0 items-center rounded-full transition-all",

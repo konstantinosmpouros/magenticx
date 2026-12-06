@@ -34,6 +34,10 @@ import { RemoteImageSaverContext } from "@/features/chat/lib/remoteImageSaver";
 import { AGENTS_PATH, agentPath } from "@/features/agents/lib/routes";
 import { useChatWorkspaceContext } from "@/app/workspaceContext";
 import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
+import { useComposerProviderGate } from "@/features/chat/hooks/useComposerProviderGate";
+import { ProviderBlockBanner } from "@/shared/ui/provider-block-banner";
+import { SpeechCapabilityContext } from "@/shared/lib/speech-context";
+import { PROVIDERS_TAB, requestOpenSettings } from "@/shared/lib/consts";
 
 // The chat <-> voice body swap. Both surfaces stay mounted for the exit beat
 // (useVoiceBodyTransition), stacked: the leaving one fades and slides away
@@ -117,6 +121,7 @@ export default function ChatView() {
     userId,
     openProfilePanel,
     handleRenameConversation,
+    handleRetitleConversation,
     exportConversationPdf,
     attachmentPreview,
     canvasBranchMessageId,
@@ -153,6 +158,8 @@ export default function ChatView() {
         openAgentMemory: () =>
           navigate(inputBarAgent ? agentPath(inputBarAgent.id, "memory") : AGENTS_PATH),
         handleRenameConversation,
+        handleRetitleConversation,
+        branchLeafMessageId: canvasBranchMessageId,
         openFullConversationShareDialog,
         exportConversationPdf,
         notify: (title, description) => toast({ title, description, variant: "destructive" }),
@@ -165,6 +172,8 @@ export default function ChatView() {
       navigate,
       inputBarAgent,
       handleRenameConversation,
+      handleRetitleConversation,
+      canvasBranchMessageId,
       openFullConversationShareDialog,
       exportConversationPdf,
       toast,
@@ -223,8 +232,15 @@ export default function ChatView() {
     textareaRef: composer.textareaRef,
   };
 
+  // Plan 47: whether the composer's agent can run on the user's providers (a
+  // banner with its two ways out, and Send disabled when not), and whether
+  // the OpenAI-only voice, dictation and read-aloud can.
+  const providerGate = useComposerProviderGate(userId, inputBarAgent?.id ?? null);
+  const speechOff = providerGate.speech.available ? null : providerGate.speech.reason;
+
   return (
     <CanvasOpenerContext.Provider value={canvasConversationId ? openCanvas : null}>
+    <SpeechCapabilityContext.Provider value={providerGate.speech}>
     <McpToolOriginContext.Provider value={mcpToolOrigin}>
     <RemoteImageSaverContext.Provider value={remoteImageSaver}>
       <CanvasDock
@@ -374,12 +390,28 @@ export default function ChatView() {
             handleStopStreaming={handleStopStreaming}
             canQueueWhileStreaming={canQueueSend}
             composerNotices={
-              <ComposerTaskNotices
-                queuedMessages={queuedMessages}
-                onCancelQueued={(messageId) => void handleCancelQueuedMessage(messageId)}
-                onSendNow={isCurrentConversationBusy ? handleStopStreaming : undefined}
-              />
+              <>
+                {providerGate.block ? (
+                  <ProviderBlockBanner
+                    className="mb-2"
+                    block={providerGate.block}
+                    onOpenProviders={() => requestOpenSettings(PROVIDERS_TAB)}
+                    onChooseModel={
+                      inputBarAgent ? () => navigate(agentPath(inputBarAgent.id, "overview")) : undefined
+                    }
+                    chooseModelLabel="Agent's model"
+                  />
+                ) : null}
+                <ComposerTaskNotices
+                  queuedMessages={queuedMessages}
+                  onCancelQueued={(messageId) => void handleCancelQueuedMessage(messageId)}
+                  onSendNow={isCurrentConversationBusy ? handleStopStreaming : undefined}
+                />
+              </>
             }
+            sendBlocked={Boolean(providerGate.block)}
+            dictationUnavailableReason={speechOff}
+            voiceUnavailableReason={speechOff}
             isImageFile={composer.isImageFile}
             getImageUrl={composer.getImageUrl}
             handleImageClick={handleImageClick}
@@ -465,6 +497,7 @@ export default function ChatView() {
       </CanvasDock>
     </RemoteImageSaverContext.Provider>
     </McpToolOriginContext.Provider>
+    </SpeechCapabilityContext.Provider>
     </CanvasOpenerContext.Provider>
   );
 }

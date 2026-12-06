@@ -139,11 +139,11 @@ The bridge has no MCP tool catalog route either (`GET /v1/catalog/tools` and its
 
 ### Builder catalogs: models and built-in tools
 
-The agent builder reads two more lists, proxied the same way (uncached, `require_current_user`):
+Two more lists for building agents (uncached, `require_current_user`):
 
 | Bridge | Agents service | Item |
 | --- | --- | --- |
-| `GET /v1/catalog/models` | `GET /models` | `{"id": "openai:gpt-5", "label": "GPT-5", "default": true}`, in allowlist order |
+| `GET /v1/catalog/models` | — (built by the bridge: `model_availability.builder_model_choices`) | `{"id": "openai:gpt-6-luna", "label": "GPT-6 Luna", "default": true, "provider": "openai"}` — the offered models of the caller's **active** providers, newest first per provider ([keys-and-providers § picker rule](keys-and-providers.md#phase-2--the-picker-rule)); no UI screen reads it: the builder and every other picker use `GET /v1/providers/{uid}/models` |
 | `GET /v1/catalog/builtin-tools` | `GET /builtin-tools` | `{"name", "description", "group", "hitlDefault", "locked", "gateable", "mainOnly"}` |
 
 A draft agent has no slug yet, so the per-agent `GET /v1/agents/{userId}/{agentId}/tools` cannot answer for it; `builtin-tools` can. An upstream 404 is returned as a 404 (not a 502), so the bridge can ship before the agents service serves these routes and the UI falls back to its own lists meanwhile. Other upstream failures follow the house errors (502 / 503).
@@ -253,7 +253,7 @@ flowchart TD
     C["agents service: effective MCP tools<br/>= (declared ∪ enabled) − disabled<br/>(_filter_live_tools)"]
 ```
 
-Tool resolution happens entirely on the agents service when a `YamlDeepAgent` is built: it reads the tools declared in the agent's `agent.yaml`, adds the MCP tools the owner enabled and subtracts the ones they disabled — choices the bridge reads from `chat_db.user_agent_tool_prefs` and sends on the run config. An empty request tool list is meaningless now — the agent never depended on the client to tell it which tools to attach. LangGraph agents (`hr_policies` / `orthodox` / `retail`) reach RAG through a graph node over HTTP, so they carry no tool set at all.
+Tool resolution happens entirely on the agents service when a `YamlDeepAgent` is built: it reads the tools declared in the agent's `agent.yaml`, adds the MCP tools the owner enabled and subtracts the ones they disabled — choices the bridge reads from `chat_db.user_agent_tool_prefs` and sends on the run config. An empty request tool list is meaningless now — the agent never depended on the client to tell it which tools to attach. A LangGraph agent (none ships today) would reach RAG through a graph node over HTTP, so it carries no tool set at all.
 
 ### Full inference request shapes
 
@@ -337,7 +337,7 @@ Edit, retry, and shared conversation continuation use the same `/start` endpoint
 | Agent Tools tab rows (agents) | [magenticx/agents/utils/agent_tools.py](../../magenticx/agents/utils/agent_tools.py) | `_mcp_rows()` — the declared MCP tools only |
 | Plugins list (bridge) | [magenticx/dialogue_bridge/engine/agents/mcp_servers.py](../../magenticx/dialogue_bridge/engine/agents/mcp_servers.py) | `list_mcp_servers()`, `server_view()` |
 | Catalogue table and seeds | [0058_user_mcp_registry.py](../../magenticx/dialogue_bridge/core/database/migrations/versions/0058_user_mcp_registry.py), [0059_mcp_vendor_catalogue.py](../../magenticx/dialogue_bridge/core/database/migrations/versions/0059_mcp_vendor_catalogue.py) | `mcp_catalogue_entries`, the vendor rows, the arXiv clean-up |
-| Frontend API calls | [magenticx/agentic_ui/src/shared/lib/api/](../../magenticx/agentic_ui/src/shared/lib/api/) | `getAgents()`, `getAgentModels()`, `getBuiltinTools()`, `getSuggestions()` |
+| Frontend API calls | [magenticx/agentic_ui/src/shared/lib/api/](../../magenticx/agentic_ui/src/shared/lib/api/) | `getAgents()`, `getBuiltinTools()`, `getSuggestions()`; the models a user can pick: `getProviderModels()` in `providers.ts` ([keys-and-providers](keys-and-providers.md)) |
 | Frontend types | [magenticx/agentic_ui/src/shared/lib/types/](../../magenticx/agentic_ui/src/shared/lib/types/) | `Agent`, `AgentModelOption`, `BuiltinToolInfo` |
 | Icon mapping | [magenticx/agentic_ui/src/shared/lib/consts/](../../magenticx/agentic_ui/src/shared/lib/consts/) | `mapIcon()`, icon name → LucideIcon lookup |
 | Startup hydration | [magenticx/agentic_ui/src/features/auth/hooks/useSessionEffects.ts](../../magenticx/agentic_ui/src/features/auth/hooks/useSessionEffects.ts) | `useAuthRehydrateEffect`, parallel catalog fetches |

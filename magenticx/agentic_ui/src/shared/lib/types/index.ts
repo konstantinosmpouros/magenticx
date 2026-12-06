@@ -48,3 +48,5 @@ export type * from "./account";
 export type * from "./ui";
 export type * from "./citations";
 export type * from "./canvas";
+export type * from "./providers";
+export type * from "./onboarding";

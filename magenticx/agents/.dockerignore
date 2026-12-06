@@ -1,9 +1,9 @@
 # Keep the build context lean and prevent stray local files (secrets, TLS
 # material, caches) from being baked into the image by `COPY . .`.
 #
-# Note: do NOT ignore *.md (deep-agent AGENT.md / skill docs are auto-discovered
-# at runtime), skills_registry/, or load-secrets-and-exec.sh — all are required
-# in the image.
+# Note: do NOT ignore *.md — the slash commands' COMMAND.md files
+# (harness/commands/builtin/) and the platform skills' SKILL.md and reference
+# docs (harness/skill_registry/platform_skills/) are read at runtime.
 
 # Version control
 .git/

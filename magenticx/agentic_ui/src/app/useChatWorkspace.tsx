@@ -350,15 +350,15 @@ export function useChatWorkspace({
     isAutomationsRoute || isAgentsRoute || isWorkflowsRoute || isArtifactsRoute || isPluginsRoute;
   // Create toast wrapper for handlers
   const toastWrapper = useCallback(
-    (opts: { title: string; description?: string; variant?: string; duration?: number }) => {
+    // Returns the toast's handle, so a loading toast can be dismissed by its caller.
+    (opts: { title: string; description?: string; variant?: string; duration?: number }) =>
       toast({
         title: opts.title,
         description: opts.description,
         variant: (opts.variant === "error" ? "destructive" : opts.variant) as
           "default" | "destructive" | undefined,
         duration: opts.duration,
-      });
-    },
+      }),
     [toast],
   );
 
@@ -1223,6 +1223,7 @@ export function useChatWorkspace({
     clearChatAndStopThinking,
     handleDeleteCurrentConversation,
     handleRenameConversation,
+    handleRetitleConversation,
     handleArchiveConversation,
     handleUnarchiveConversation,
     handleToggleConversationPin,
@@ -1750,6 +1751,7 @@ export function useChatWorkspace({
     handleConversationSelect,
     handleDeleteConversation,
     handleRenameConversation,
+    handleRetitleConversation,
     handleArchiveConversation,
     handleToggleConversationPin,
     handleSaveCurrentConversation,

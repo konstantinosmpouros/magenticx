@@ -9,12 +9,14 @@
  */
 import type {
   InferenceRun,
+  InferenceStartBody,
   InferenceRunEvent,
   InferenceStartOutcome,
   InferenceStartRequest,
   InferenceStartResponse,
 } from "../types";
 import { requestJson } from "../http";
+import { clientClock } from "../clientClock";
 import { InferenceStartOrQueueSchema, WireObjectArraySchema, WireObjectSchema } from "../schemas";
 import {
   transformConversationDetail,
@@ -36,11 +38,14 @@ export const transformInferenceRunEvent = (event: Record<string, any>): Inferenc
   events: Array.isArray(event.events) ? event.events : undefined,
 });
 
-// The start request's wire body: only the fields the caller set. Shared by a
-// plain start and a start that may be queued (`startInferenceOrQueue`).
-const toStartBody = (payload: InferenceStartRequest): Record<string, unknown> => {
-  const body: Record<string, unknown> = {
+// The start request's wire body: only the fields the caller set, plus the
+// browser's time zone and locale on every start (new, send, edit, retry,
+// shared continue, a queued send) so the agent knows the user's local time.
+// Shared by a plain start and a start that may be queued (`startInferenceOrQueue`).
+const toStartBody = (payload: InferenceStartRequest): InferenceStartBody => {
+  const body: InferenceStartBody = {
     mode: payload.mode,
+    ...clientClock(),
   };
   if (payload.agentId) body.agentId = payload.agentId;
   if (typeof payload.isPrivate === "boolean") body.isPrivate = payload.isPrivate;

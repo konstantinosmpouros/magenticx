@@ -2,21 +2,19 @@
 
 The user picks a level per message in the composer; the bridge puts it in the
 run context as ``effort`` (absent when they picked none). It is applied **per
-model call**, by :class:`EffortMiddleware`, rather than when the model is built:
-deepagents' ``ProviderProfile`` (where the reasoning summary is asked for) is one
-registry for the whole process, so an effort set there would be every user's.
-A middleware sees the call's model and only this run's choice.
+model call**, by :class:`EffortMiddleware`, rather than when the model is built,
+so one build serves whatever the run asked for and a sub-agent on another
+model keeps its own default.
 
-Only a model that lists the level in its ``ModelInfo.efforts`` gets it; any
-other model call in the run (a gpt-4o sub-agent, a model the platform does not
-describe) is sent exactly what it would be without the feature. A level is
-never "rounded" to a neighbour: the picker only offers what the agent's main
-model accepts, so a mismatch means a sub-agent on another model, which keeps
-its own default.
-
-Provider wiring lives in one table, :data:`_PROVIDER_SETTINGS`. OpenAI takes
-``reasoning={"effort": ...}``; that dict replaces the one the model was built
-with, so the reasoning summary asked for at build time is carried over.
+Which levels a model takes is the model catalogue's ``effort_levels``
+(``harness.models.catalog``, collected from the provider and models.dev, never
+guessed); only a model that lists the level gets it. A level is never
+"rounded" to a neighbour: the picker only offers what the agent's main model
+accepts, so a mismatch means a sub-agent on another model, which keeps its
+own default. How a level is spelled is each provider's own business
+(``ProviderAdapter.effort_settings``): OpenAI's ``reasoning.effort``,
+Anthropic's ``effort``, Gemini's ``thinking_level``, xAI's and an endpoint's
+``reasoning_effort``.
 """
 
 from __future__ import annotations
@@ -26,7 +24,12 @@ from typing import Any, get_args
 
 from langchain.agents.middleware.types import AgentMiddleware, ModelRequest, ModelResponse
 
-from core.settings import EFFORT_LEVELS, EffortLevel, settings
+from core.settings import EffortLevel
+from harness.models.catalog import model_facts
+from harness.models.errors import UnknownProvider
+from harness.models.factory import model_spec_of
+from harness.models.providers import provider_adapter
+from harness.models.spec import provider_of
 
 
 def parse_effort(value: Any) -> EffortLevel | None:
@@ -36,43 +39,16 @@ def parse_effort(value: Any) -> EffortLevel | None:
     return None
 
 
-def model_spec_of(model: Any) -> str | None:
-    """``provider:model`` of a LangChain chat model, as ``ALLOWED_AGENT_MODELS`` keys it."""
-    try:
-        params = model._get_ls_params()
-    except (AttributeError, TypeError):
-        return None
-    provider, name = params.get("ls_provider"), params.get("ls_model_name")
-    if not isinstance(provider, str) or not isinstance(name, str) or not provider or not name:
-        return None
-    return f"{provider}:{name}"
-
-
 def supported_efforts(spec: str | None) -> tuple[EffortLevel, ...]:
-    """The levels a model accepts, weakest first; empty when it takes none."""
-    info = settings.registry.allowed_agent_models.get(spec or "")
-    if info is None:
-        return ()
-    return tuple(level for level in EFFORT_LEVELS if level in info.efforts)
+    """The levels a model accepts, weakest first; empty when it takes none or is unknown."""
+    facts = model_facts(spec)
+    return facts.effort_levels if facts is not None else ()
 
 
 def default_effort(spec: str | None) -> EffortLevel | None:
     """The level the picker starts on for this model, if it takes any."""
-    info = settings.registry.allowed_agent_models.get(spec or "")
-    return info.default_effort if info is not None and info.efforts else None
-
-
-def _openai_settings(model: Any, current: Mapping[str, Any], effort: EffortLevel) -> dict[str, Any]:
-    """OpenAI: ``reasoning.effort``, keeping whatever else ``reasoning`` carried (the summary)."""
-    built = getattr(model, "reasoning", None)
-    reasoning = {**(built if isinstance(built, Mapping) else {}), **(current.get("reasoning") or {})}
-    return {"reasoning": {**reasoning, "effort": effort}}
-
-
-#: provider -> how to say "think this hard" in that provider's call settings.
-_PROVIDER_SETTINGS: dict[str, Callable[[Any, Mapping[str, Any], EffortLevel], dict[str, Any]]] = {
-    "openai": _openai_settings,
-}
+    facts = model_facts(spec)
+    return facts.default_effort if facts is not None and facts.effort_levels else None
 
 
 def effort_model_settings(model: Any, current: Mapping[str, Any], effort: EffortLevel) -> dict[str, Any] | None:
@@ -80,9 +56,14 @@ def effort_model_settings(model: Any, current: Mapping[str, Any], effort: Effort
     spec = model_spec_of(model)
     if effort not in supported_efforts(spec):
         return None
-    provider = (spec or "").partition(":")[0]
-    build = _PROVIDER_SETTINGS.get(provider)
-    return build(model, current, effort) if build is not None else None
+    provider = provider_of(spec or "")
+    if provider is None:
+        return None
+    try:
+        adapter = provider_adapter(provider)
+    except UnknownProvider:
+        return None
+    return adapter.effort_settings(model, current, effort)
 
 
 class EffortMiddleware(AgentMiddleware):

@@ -21,9 +21,11 @@ import {
   splitInspectorFields,
 } from "@/features/workflows/lib/builder/inspectorLayout";
 import { SCHEDULE_TRIGGER_KIND } from "@/features/workflows/lib/builder/schedule";
+import { LLM_KIND } from "@/features/workflows/lib/builder/graph";
 import { templatePaths } from "@/features/workflows/lib/builder/templates";
 import { issueIsOn, kindFields } from "@/features/workflows/lib/builder/validate";
 import { Disclosure, FieldIssues } from "./FieldShell";
+import { LlmModelPicker } from "./LlmModelPicker";
 import { ScheduleTriggerEditor } from "./ScheduleTriggerEditor";
 import { SchemaForm } from "./SchemaForm";
 
@@ -188,7 +190,15 @@ export function NodeInspector({
             >
               {kindLabel}
             </p>
-            {headerField ? (
+            {headerField && node.kind === LLM_KIND && headerField.key === "model" ? (
+              <LlmModelPicker
+                nodeId={node.id}
+                field={headerField}
+                value={headerValue}
+                onChange={setHeader}
+                invalid={headerIssues.some((issue) => issue.severity === "error")}
+              />
+            ) : headerField ? (
               <HeaderChoice
                 nodeId={node.id}
                 field={headerField}

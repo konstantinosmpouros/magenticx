@@ -3,7 +3,6 @@ from __future__ import annotations
 import importlib
 import itertools
 import re
-from datetime import datetime, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -96,7 +95,7 @@ def _contexts(pe):
         for wording in (False, True):
             yield pe.PromptContext(
                 **dict(zip(_TOOL_FLAGS, bits)), **{flag: wording for flag in _WORDING_FLAGS},
-                personalization="", now=datetime(2026, 11, 29, 10, 30, tzinfo=timezone.utc),
+                personalization="",
             )
 
 

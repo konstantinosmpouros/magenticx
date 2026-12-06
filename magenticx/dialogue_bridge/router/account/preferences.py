@@ -1,10 +1,14 @@
+"""User preferences routes (``/v1/preferences``): the settings document, the
+last approval mode, and the "Get started" checklist (onboarding)."""
 from fastapi import APIRouter, Depends, status
 from core.logging import get_logger, set_context
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.auth.session import AuthUser, require_csrf_protection
 from core.database import get_db
-from schema import ApprovalModeIn, ApprovalModeOut, UserPreferences
+from core.security.rate_limit import onboarding_read_rate_limit, onboarding_write_rate_limit
+from schema import ApprovalModeIn, ApprovalModeOut, OnboardingPatch, OnboardingState, UserPreferences
+from engine.account.onboarding import apply_onboarding_patch, load_onboarding
 from engine.account.preferences import load_preferences, save_preferences
 from engine.agents.approval_modes import last_mode, set_last_mode
 from utils.validators import validate_userId
@@ -43,6 +47,44 @@ async def set_last_approval_mode(
     await db.commit()
     logger.info("approval_mode_last_set", "Set the approval mode a new chat starts in", mode=payload.mode)
     return ApprovalModeOut(mode=payload.mode)
+
+
+@router.get("/{user_id}/onboarding", response_model=OnboardingState, status_code=status.HTTP_200_OK)
+async def get_onboarding(
+    user_id: str,
+    _: AuthUser = Depends(validate_userId),
+    _rl0: None = Depends(onboarding_read_rate_limit),
+    db: AsyncSession = Depends(get_db),
+) -> OnboardingState:
+    """The "Get started" checklist: how each lesson ended and whether the card is hidden."""
+    set_context(user_id=user_id)
+    return await load_onboarding(db, user_id)
+
+
+@router.patch(
+    "/{user_id}/onboarding",
+    response_model=OnboardingState,
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(require_csrf_protection)],
+)
+async def patch_onboarding(
+    user_id: str,
+    payload: OnboardingPatch,
+    _: AuthUser = Depends(validate_userId),
+    _rl0: None = Depends(onboarding_write_rate_limit),
+    db: AsyncSession = Depends(get_db),
+) -> OnboardingState:
+    """Mark lessons done or skipped, or hide/show the card; only what is sent changes."""
+    set_context(user_id=user_id)
+    state = await apply_onboarding_patch(db, user_id, payload)
+    await db.commit()
+    logger.info(
+        "onboarding_updated",
+        "Updated the Get started checklist",
+        lessons=dict(payload.lessons or {}),
+        hidden=payload.hidden,
+    )
+    return state
 
 
 @router.get("/{user_id}", response_model=UserPreferences, status_code=status.HTTP_200_OK)

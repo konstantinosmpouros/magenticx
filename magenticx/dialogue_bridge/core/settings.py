@@ -2,9 +2,10 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import secrets
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from urllib.parse import quote, urlsplit
 
 import httpx
@@ -882,6 +883,85 @@ class McpSettings(BaseSettings):
         return bool(self.gateway_url.strip())
 
 
+#: An admin endpoint's id (``LLM_ENDPOINTS``); offered as provider ``endpoint:<id>``.
+_ENDPOINT_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,39}")
+
+class ProviderSettings(BaseSettings):
+    """Model providers per user (plan 47): which ones are offered, and how they are checked.
+
+    The four built-in providers (OpenAI, Anthropic, Google, xAI) are always
+    offered. ``endpoints`` adds the admin-defined OpenAI-compatible endpoints
+    (``LLM_ENDPOINTS``, the same JSON the agents service reads): the bridge
+    keeps only each entry's ``id``, display name and whether a per-user key is
+    needed — never its base URL, which only the agents service holds and uses,
+    so no user can make anything connect to a host of their choosing. An
+    endpoint id is offered as provider ``endpoint:<id>``; ids starting with
+    ``custom-`` are refused, since ``endpoint:custom-…`` names the servers users
+    add themselves (``custom_servers_max`` each, plan 47 §3.12).
+
+    ``validate_timeout_seconds`` bounds the whole test call through the agents
+    service (which gives the provider 10 s). The daily check re-tests every
+    active provider whose last check is older than ``check_interval_hours``,
+    ``check_batch_size`` rows a pass. ``catalog_cache_seconds`` is how long the
+    agents service's model catalogue (refreshed there once a day) is kept here
+    before it is asked again.
+    """
+    model_config = _BASE_MODEL_CONFIG
+
+    endpoints: Annotated[list[dict[str, Any]], NoDecode] = Field(
+        default_factory=list, validate_default=True, validation_alias="LLM_ENDPOINTS"
+    )
+    validate_timeout_seconds: float = Field(15.0, gt=0, le=60, validation_alias="PROVIDER_VALIDATE_TIMEOUT_SECONDS")
+    check_interval_hours: int = Field(24, ge=1, le=168, validation_alias="PROVIDER_CHECK_INTERVAL_HOURS")
+    check_loop_seconds: int = Field(3600, ge=60, le=86400, validation_alias="PROVIDER_CHECK_LOOP_SECONDS")
+    check_batch_size: int = Field(50, ge=1, le=1000, validation_alias="PROVIDER_CHECK_BATCH_SIZE")
+    catalog_cache_seconds: int = Field(60, ge=0, le=3600, validation_alias="MODEL_CATALOG_CACHE_SECONDS")
+    # Custom model servers a user may add in Settings (plan 47 §3.12).
+    custom_servers_max: int = Field(10, ge=0, le=50, validation_alias="CUSTOM_MODEL_SERVERS_MAX")
+
+    @field_validator("endpoints", mode="before")
+    @classmethod
+    def _load_endpoints(cls, value: object) -> object:
+        """``LLM_ENDPOINTS`` as a JSON list (or an object keyed by id); empty when unset.
+
+        Each entry keeps ``id`` (``[A-Za-z0-9][A-Za-z0-9_.-]{0,39}``), ``name``
+        (``display_name`` / ``label`` read too, else the id) and ``needs_key``
+        (``requires_key`` / ``key_required`` read too, default true). Every
+        other field — the base URL, the models — is the agents service's and
+        is dropped here.
+        """
+        if value is None or (isinstance(value, str) and not value.strip()):
+            return []
+        parsed = value
+        if isinstance(value, str):
+            try:
+                parsed = json.loads(value)
+            except ValueError as exc:
+                raise ValueError("LLM_ENDPOINTS must be a JSON list of endpoints.") from exc
+        if isinstance(parsed, dict):
+            parsed = [{"id": key, **(item if isinstance(item, dict) else {})} for key, item in parsed.items()]
+        if not isinstance(parsed, list):
+            raise ValueError("LLM_ENDPOINTS must be a JSON list of endpoints.")
+        endpoints: list[dict[str, Any]] = []
+        seen: set[str] = set()
+        for item in parsed:
+            if not isinstance(item, dict):
+                raise ValueError("Each LLM_ENDPOINTS entry must be an object.")
+            endpoint_id = str(item.get("id") or "").strip()
+            if not _ENDPOINT_ID_RE.fullmatch(endpoint_id) or endpoint_id in seen:
+                raise ValueError(f"LLM_ENDPOINTS has an invalid or repeated id: {endpoint_id!r}.")
+            if endpoint_id.lower().startswith("custom-"):
+                # ``endpoint:custom-…`` is the users' own servers (plan 47 §3.12).
+                raise ValueError(f"LLM_ENDPOINTS ids may not start with 'custom-': {endpoint_id!r}.")
+            seen.add(endpoint_id)
+            name = next((str(item[k]).strip() for k in ("name", "display_name", "label")
+                         if isinstance(item.get(k), str) and item[k].strip()), endpoint_id)
+            needs_key = next((bool(item[k]) for k in ("needs_key", "requires_key", "key_required")
+                              if k in item), True)
+            endpoints.append({"id": endpoint_id, "name": name[:80], "needs_key": needs_key})
+        return endpoints
+
+
 class ConversationSettings(BaseSettings):
     """Limits on how a user organises their conversation list.
 
@@ -1025,26 +1105,35 @@ class GenerationSettings(BaseSettings):
     suggestion_min_candidates: int = Field(6, validation_alias="GENERATION_SUGGESTION_MIN_CANDIDATES")
     suggestion_count: int = Field(10, validation_alias="GENERATION_SUGGESTION_COUNT")
     suggestion_recent_context_count: int = Field(8, validation_alias="GENERATION_SUGGESTION_RECENT_CONTEXT_COUNT")
+    # ``/rename`` with no text titles the branch on screen from a bounded
+    # excerpt: its first user message plus the last few messages, each capped,
+    # the whole capped (engine/conversations/titles.py::branch_excerpt).
+    title_branch_tail_messages: int = Field(6, ge=1, le=40, validation_alias="GENERATION_TITLE_BRANCH_TAIL_MESSAGES")
+    title_branch_message_max_chars: int = Field(
+        1500, ge=100, le=20_000, validation_alias="GENERATION_TITLE_BRANCH_MESSAGE_MAX_CHARS"
+    )
+    title_branch_max_chars: int = Field(8000, ge=500, le=64_000, validation_alias="GENERATION_TITLE_BRANCH_MAX_CHARS")
 
 
 class EmbeddingsSettings(BaseSettings):
     """Per-conversation message-embedding pipeline (pgvector).
 
-    Embeddings are generated by the agents service (the bridge holds no OpenAI
-    key) and stored locally. A background sweeper fills them in off the request
-    path and also backfills history, so nothing here touches the inference flow.
+    Embeddings are generated by the agents service on each message owner's own
+    embedding model and key (plan 47 phase 4: the bridge chooses the model when
+    OpenAI or Google turns on; it opens the key per call) and stored locally. A
+    background sweeper fills them in off the request path and also backfills
+    history, so nothing here touches the inference flow. Vectors of any length
+    are stored; the dimension is the chosen model's.
     """
     model_config = _BASE_MODEL_CONFIG
 
     enabled: bool = Field(True, validation_alias="EMBEDDINGS_ENABLED")
     # Path on the agents service that returns one vector per input text.
     embed_path: str = Field("/embed", validation_alias="EMBEDDINGS_EMBED_PATH")
-    # Must match the agents EMBEDDING_DIMENSIONS and migration 0010's column.
-    dimensions: int = Field(1536, validation_alias="EMBEDDINGS_DIMENSIONS")
     # Longest content slice (chars) embedded per message — caps cost/latency on
     # very long messages; the head reliably carries the topic.
     max_chars_per_message: int = Field(8000, validation_alias="EMBEDDINGS_MAX_CHARS_PER_MESSAGE")
-    # Sweeper: how many unembedded messages to claim + embed per pass.
+    # Sweeper: how many of one owner's unembedded messages to claim + embed per pass.
     sweeper_batch_size: int = Field(64, validation_alias="EMBEDDINGS_SWEEPER_BATCH_SIZE")
     # Pause between passes — short when a pass found work, longer when idle.
     sweeper_active_seconds: float = Field(0.75, validation_alias="EMBEDDINGS_SWEEPER_ACTIVE_SECONDS")
@@ -1432,6 +1521,9 @@ class RateLimitSettings(BaseSettings):
     # Starter suggestions proxy an LLM generation call on the agents service.
     suggestions_max_attempts: int = Field(10, validation_alias="SUGGESTIONS_RATE_LIMIT_MAX_ATTEMPTS")
     suggestions_window_seconds: int = Field(60, validation_alias="SUGGESTIONS_RATE_LIMIT_WINDOW_SECONDS")
+    # /rename with no text: one model call per request, so a small per-user ceiling.
+    title_generate_max_attempts: int = Field(10, validation_alias="TITLE_GENERATE_RATE_LIMIT_MAX_ATTEMPTS")
+    title_generate_window_seconds: int = Field(60, validation_alias="TITLE_GENERATE_RATE_LIMIT_WINDOW_SECONDS")
     # Session refresh mints tokens via OCI KMS (a network call each); keyed per client IP
     # (pre-auth path, like login).
     refresh_max_attempts: int = Field(10, validation_alias="REFRESH_RATE_LIMIT_MAX_ATTEMPTS")
@@ -1510,6 +1602,29 @@ class RateLimitSettings(BaseSettings):
     mcp_oauth_callback_window_seconds: int = Field(60, validation_alias="MCP_OAUTH_CALLBACK_RATE_LIMIT_WINDOW_SECONDS")
     mcp_client_metadata_max_attempts: int = Field(60, validation_alias="MCP_CLIENT_METADATA_RATE_LIMIT_MAX_ATTEMPTS")
     mcp_client_metadata_window_seconds: int = Field(60, validation_alias="MCP_CLIENT_METADATA_RATE_LIMIT_WINDOW_SECONDS")
+    # Settings → Providers (plan 47 §5): reads (the list, the picker),
+    # key saves and removals (each one seals or deletes a secret and makes an
+    # outbound test call), tests, on/off, and an agent's model slots.
+    provider_read_max_attempts: int = Field(60, validation_alias="PROVIDER_READ_RATE_LIMIT_MAX_ATTEMPTS")
+    provider_read_window_seconds: int = Field(60, validation_alias="PROVIDER_READ_RATE_LIMIT_WINDOW_SECONDS")
+    provider_key_max_attempts: int = Field(10, validation_alias="PROVIDER_KEY_RATE_LIMIT_MAX_ATTEMPTS")
+    provider_key_window_seconds: int = Field(3600, validation_alias="PROVIDER_KEY_RATE_LIMIT_WINDOW_SECONDS")
+    provider_test_max_attempts: int = Field(20, validation_alias="PROVIDER_TEST_RATE_LIMIT_MAX_ATTEMPTS")
+    provider_test_window_seconds: int = Field(3600, validation_alias="PROVIDER_TEST_RATE_LIMIT_WINDOW_SECONDS")
+    provider_toggle_max_attempts: int = Field(60, validation_alias="PROVIDER_TOGGLE_RATE_LIMIT_MAX_ATTEMPTS")
+    provider_toggle_window_seconds: int = Field(3600, validation_alias="PROVIDER_TOGGLE_RATE_LIMIT_WINDOW_SECONDS")
+    provider_remove_max_attempts: int = Field(10, validation_alias="PROVIDER_REMOVE_RATE_LIMIT_MAX_ATTEMPTS")
+    provider_remove_window_seconds: int = Field(3600, validation_alias="PROVIDER_REMOVE_RATE_LIMIT_WINDOW_SECONDS")
+    model_slots_read_max_attempts: int = Field(60, validation_alias="MODEL_SLOTS_READ_RATE_LIMIT_MAX_ATTEMPTS")
+    model_slots_read_window_seconds: int = Field(60, validation_alias="MODEL_SLOTS_READ_RATE_LIMIT_WINDOW_SECONDS")
+    model_slots_write_max_attempts: int = Field(20, validation_alias="MODEL_SLOTS_WRITE_RATE_LIMIT_MAX_ATTEMPTS")
+    model_slots_write_window_seconds: int = Field(60, validation_alias="MODEL_SLOTS_WRITE_RATE_LIMIT_WINDOW_SECONDS")
+    # The "Get started" checklist (GET/PATCH /v1/preferences/{uid}/onboarding):
+    # read on every app load, written once per finished lesson.
+    onboarding_read_max_attempts: int = Field(120, validation_alias="ONBOARDING_READ_RATE_LIMIT_MAX_ATTEMPTS")
+    onboarding_read_window_seconds: int = Field(60, validation_alias="ONBOARDING_READ_RATE_LIMIT_WINDOW_SECONDS")
+    onboarding_write_max_attempts: int = Field(60, validation_alias="ONBOARDING_WRITE_RATE_LIMIT_MAX_ATTEMPTS")
+    onboarding_write_window_seconds: int = Field(60, validation_alias="ONBOARDING_WRITE_RATE_LIMIT_WINDOW_SECONDS")
     thumbnail_max_attempts: int = Field(600, validation_alias="THUMBNAIL_RATE_LIMIT_MAX_ATTEMPTS")
     thumbnail_window_seconds: int = Field(60, validation_alias="THUMBNAIL_RATE_LIMIT_WINDOW_SECONDS")
 
@@ -1703,6 +1818,7 @@ class Settings(BaseSettings):
     account_deletion: AccountDeletionSettings = Field(default_factory=AccountDeletionSettings)
     user_secrets: UserSecretsSettings = Field(default_factory=UserSecretsSettings)
     mcp: McpSettings = Field(default_factory=McpSettings)
+    providers: ProviderSettings = Field(default_factory=ProviderSettings)
     profile:ProfileSettings = Field(default_factory=ProfileSettings)
     generation: GenerationSettings = Field(default_factory=GenerationSettings)
     embeddings: EmbeddingsSettings = Field(default_factory=EmbeddingsSettings)

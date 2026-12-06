@@ -72,7 +72,9 @@ from schema import (
 )
 from engine.inference.event_log import RedisEventLog
 from utils.sse import parse_sse_bytes
-from engine.automation.workflows import get_workflow, workflows_base_url
+from engine.account import providers
+from engine.agents import model_availability
+from engine.automation.workflows import get_workflow, get_workflow_version, workflows_base_url
 
 logger = get_logger(__name__)
 
@@ -400,6 +402,15 @@ async def start_workflow_run(
     if workflow is None:
         workflow = await get_workflow(user_id, workflow_id)
 
+    # Plan 47: every LLM node's provider must be active — refused before the
+    # run row exists (409 provider_inactive / provider_key_invalid, 428).
+    needed = model_availability.specs_providers(model_availability.workflow_specs(workflow.spec))
+    if needed:
+        try:
+            await providers.require_active(db, user_id, needed)
+        except providers.ProviderAccessError as exc:
+            raise exc.to_http() from exc
+
     await _check_active_cap(db, user_id)
     live = (
         await db.execute(
@@ -649,7 +660,16 @@ class WorkflowRunManager:
                     **({"workflow": decision_workflow} if decision_workflow else {}),
                 })
 
-            reader = asyncio.create_task(_read_stream(body, user_id, queue))
+            try:
+                provider_headers = await leg_provider_headers(user_id, body["workflow_id"], body["version_no"], run_id)
+            except providers.ProviderAccessError as exc:
+                await _transition(run_id, expected=("running",), new_status="failed", error=exc.message)
+                return
+            except HTTPException:
+                await _transition(run_id, expected=("running",), new_status="failed",
+                                  error="The workflow's models could not be checked. Try again.")
+                return
+            reader = asyncio.create_task(_read_stream(body, user_id, queue, provider_headers))
             outcome = await self._consume(leg, queue)
             if outcome == "cancelled":
                 return
@@ -797,15 +817,35 @@ def _upstream_failure_message(exc: BaseException) -> str:
     return "The workflow stream failed."
 
 
-async def _read_stream(body: dict[str, Any], user_id: str, queue: asyncio.Queue[Any]) -> None:
+async def leg_provider_headers(user_id: str, workflow_id: str, version_no: int, run_id: str) -> dict[str, str]:
+    """The provider headers for one leg of a workflow run (plan 47), or ``{}``.
+
+    The providers are those of the LLM nodes of the **pinned** version (the one
+    that runs), read again for every leg — a resume included — and their keys
+    opened from the run's owner at send time, each checked active. A workflow
+    with no LLM node needs no key and sends none.
+    """
+    version = await get_workflow_version(user_id, workflow_id, version_no)
+    specs = model_availability.workflow_specs(version.spec)
+    needed = model_availability.specs_providers(specs)
+    if not needed:
+        return {}
+    return await providers.provider_headers(user_id, needed, run_id=run_id, kind="workflow_run", specs=specs)
+
+
+async def _read_stream(
+    body: dict[str, Any], user_id: str, queue: asyncio.Queue[Any], provider_headers: dict[str, str] | None = None
+) -> None:
     """The reader half of a leg: SSE from the agents service → the queue.
 
     Ends with ``_EOF``, or with an ``_UpstreamFailure`` carrying the error; the
-    writer decides what either means for the run.
+    writer decides what either means for the run. ``provider_headers`` (the
+    user's keys) ride this request's headers only, never the body or a row.
     """
     url = f"{workflows_base_url()}/runs/stream"
     headers = internal_service_headers(None, user_id=user_id)
     headers["Accept"] = "text/event-stream"
+    headers.update(provider_headers or {})
     http = settings.http
     # The read timeout is the watchdog's idle timeout, not the chat's: a node
     # may legitimately go quiet for a while (a long model call), and the two
@@ -820,11 +860,17 @@ async def _read_stream(body: dict[str, Any], user_id: str, queue: asyncio.Queue[
         async with httpx.AsyncClient(
             timeout=timeout, verify=get_httpx_verify()
         ) as client, client.stream("POST", url, json=body, headers=headers) as response:
+            if response.status_code == status.HTTP_401_UNAUTHORIZED:
+                await response.aread()
+                await providers.broken_from_response(user_id, response, source="workflow_run")
             response.raise_for_status()
             buffer = ""
             async for chunk in response.aiter_bytes():
                 buffer, events = parse_sse_bytes(buffer, chunk)
                 for event in events:
+                    if event.get("code") == providers.CODE_INVALID and isinstance(event.get("provider"), str):
+                        # An LLM node's provider refused the key: broken (plan 47).
+                        await providers.mark_broken(user_id, event["provider"], source="workflow_run")
                     await queue.put(event)
         await queue.put(_EOF)
     except asyncio.CancelledError:

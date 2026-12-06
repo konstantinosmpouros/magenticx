@@ -93,7 +93,7 @@ export function ScheduleTimingStep({
   );
 
   return (
-    <div className="space-y-3">
+    <div data-tour="schedule-timing" className="space-y-3">
       {cronMode ? (
         <Labelled label="Cron expression" htmlFor="task-cron" error={shown.cron}>
           <input

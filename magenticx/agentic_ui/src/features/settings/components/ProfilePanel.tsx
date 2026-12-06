@@ -8,6 +8,7 @@ import { PremiumModalShell } from "@/shared/ui/premium-modal-shell";
 import { usePanelMotion } from "@/shared/lib/motion/panels";
 import { normalizeCustomInstructions } from "@/shared/lib/utils";
 import {
+  PROVIDERS_TAB,
   type PersonalityId,
   type RealtimeVoice,
   type VoiceModeLanguage,
@@ -27,6 +28,7 @@ import GeneralTab from "./profile_parts/GeneralTab";
 import PersonalizationTab from "./profile_parts/PersonalizationTab";
 import VoiceTab from "./profile_parts/VoiceTab";
 import SecurityTab from "./profile_parts/SecurityTab";
+import ProvidersTab from "./profile_parts/ProvidersTab";
 import DataControlsTab from "./profile_parts/DataControlsTab";
 import UsageTab from "./profile_parts/UsageTab";
 import { PanelHeaderAction } from "./PanelHeaderAction";
@@ -71,6 +73,10 @@ const SECTION_META: Record<string, { eyebrow?: string; title: string; descriptio
   security: {
     title: "Security",
     description: "Session lifetime, sign-out, and account protection.",
+  },
+  providers: {
+    title: "Providers",
+    description: "Your own keys for the model providers, and which of them are on.",
   },
   account: {
     title: "Account",
@@ -226,9 +232,9 @@ export default function ProfilePanel({
         open={open}
         onClose={onClose}
         closeLabel="Close profile panel"
-        className="max-w-5xl"
+        className="max-w-[min(72rem,calc(100vw-2rem))]"
       >
-        <div className="flex h-[min(44rem,88vh)] w-full min-w-0 max-[639px]:flex-col">
+        <div className="flex h-[min(54rem,90dvh)] w-full min-w-0 max-[639px]:flex-col">
           <ProfileSidebar normalizedActiveTab={normalizedActiveTab} setActiveTab={setActiveTab} />
 
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -301,11 +307,11 @@ export default function ProfilePanel({
                     {normalizedActiveTab === "personalization" ? (
                       <PersonalizationTab
                         userPreferences={userPreferences}
+                        userId={user?.id ?? null}
+                        onOpenProviders={() => setActiveTab(PROVIDERS_TAB)}
                         preferencesSaving={preferencesSaving}
                         onToggleSearchPastConvs={onToggleSearchPastConvs}
                         onToggleUseMemory={onToggleUseMemory}
-                        // Memories moved to each agent's page (Agents → an agent → Memory).
-                        onOpenMemories={onManageAgents ?? onClose}
                         onOpenCustomInstructions={() => setShowCustomInstructions(true)}
                         onSelectPersonality={onSelectPersonality}
                       />
@@ -323,6 +329,10 @@ export default function ProfilePanel({
 
                     {normalizedActiveTab === "security" ? (
                       <SecurityTab onLogout={onLogout} />
+                    ) : null}
+
+                    {normalizedActiveTab === "providers" ? (
+                      <ProvidersTab userId={user?.id ?? null} />
                     ) : null}
 
                     {normalizedActiveTab === "account" ? (

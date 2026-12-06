@@ -11,15 +11,18 @@ disk — and the cost of an export does not grow with the size of the account.
   pages, and every query walks an index in order (no sort, no temp file).
 * **Attachment bytes** come in ``EXPORT_CHUNK_BYTES`` slices (``substring``),
   the same way attachment downloads already work.
-* **Custom agents and skills** live in the agents service; it streams its part
-  as framed lines that are copied straight into the archive (workflow
-  definitions too, under ``workflows/definitions/``, once it sends them).
+* **Custom agents, skills and workflow definitions** live in the agents
+  service; it streams its part as framed lines that are copied straight into
+  the archive (under ``agents/``, ``skills/`` and ``workflows/definitions/``).
 * **Citation sources** (plan 42) — the web pages a conversation's search tools
   returned, which its answers cite as ``[src:ID]`` — live in the agents
   service too, but per conversation; the bridge asks for them conversation by
   conversation, like every other ``conversations/*.ndjson`` part, and writes
   them as rows with their ``conversation_id``. Fail-open: an agents service
   that cannot answer leaves them out, and the manifest says so.
+* **Model providers** (plan 47) — each one's id, derived state, dates and
+  model count — and the per-agent model choices are exported with explicit
+  column lists; the key is never among them (its hint is in the secrets part).
 * **Stored secrets** (plan 46) are listed by ``engine.account.user_secrets``
   itself — purpose, hint, dates and daily use counts — so this module never
   names the secrets table, and no value, wrapped key or ciphertext is selected.
@@ -80,7 +83,10 @@ from core.database import (
     ScheduledTaskTable,
     SessionLocal,
     ToolUsageTable,
+    UserAgentModelOverrideTable,
     UserAgentToolPrefTable,
+    UserModelServerTable,
+    UserProviderTable,
     UserAvatarTable,
     UserMcpServerTable,
     UserPreferencesTable,
@@ -94,6 +100,7 @@ from core.security.internal_trust import internal_service_headers
 from core.security.tls import get_httpx_verify
 from core.settings import settings
 from schema import keep_valid_sources
+from engine.account import providers as provider_engine
 from engine.account.user_secrets import export_rows as secret_export_rows
 from engine.agents.service_urls import build_conversation_sources_url
 from utils.zip_stream import ZipStream, check_archive_path, safe_file_name
@@ -124,13 +131,15 @@ _PROFILE = (
     UserTable.id, UserTable.username, UserTable.email, UserTable.display_name, UserTable.preferred_name,
     UserTable.full_name, UserTable.department, UserTable.role_title, UserTable.interests,
     UserTable.avatar_url, UserTable.avatar_updated_at, UserTable.created_at, UserTable.last_login_at,
+    UserTable.time_zone, UserTable.locale,
 )
 _PREFERENCES = (
     UserPreferencesTable.suggestions_enabled, UserPreferencesTable.show_message_token_usage,
     UserPreferencesTable.search_past_convs, UserPreferencesTable.use_memory,
     UserPreferencesTable.improve_model, UserPreferencesTable.personality,
     UserPreferencesTable.custom_instructions, UserPreferencesTable.voice_mode_voice,
-    UserPreferencesTable.voice_mode_language, UserPreferencesTable.updated_at,
+    UserPreferencesTable.voice_mode_language, UserPreferencesTable.onboarding,
+    UserPreferencesTable.updated_at,
 )
 _TOOL_PREFS = (
     UserAgentToolPrefTable.id, UserAgentToolPrefTable.agent_slug, UserAgentToolPrefTable.tool_key,
@@ -587,6 +596,51 @@ def _by_id(base: Select, column) -> Callable[[Optional[tuple]], Select]:
     return build
 
 
+#: The per-agent model choices (plan 47): which model the user runs each slot on.
+_MODEL_OVERRIDES = (
+    UserAgentModelOverrideTable.agent_slug, UserAgentModelOverrideTable.slot,
+    UserAgentModelOverrideTable.model_spec, UserAgentModelOverrideTable.updated_at,
+)
+
+
+async def _provider_rows(user_id: str) -> AsyncIterator[dict]:
+    """The user's model providers (plan 47): id, state, dates, model count — never a key.
+
+    One row per configured provider (a handful), ordered by the unique
+    ``(user_id, provider_id)`` index.
+    """
+    base = select(*provider_engine.EXPORT_COLUMNS).where(UserProviderTable.user_id == user_id)
+    async for row in _pages(_by_id(base, UserProviderTable.provider_id), lambda r: (r["provider_id"],)):
+        yield provider_engine.export_row(row)
+
+
+async def _model_server_rows(user_id: str) -> AsyncIterator[dict]:
+    """The user's custom model servers (plan 47 §3.12): name, URL, models and their facts — never a key.
+
+    The key lives in ``user_secrets`` (exported as a hint in ``secrets.ndjson``),
+    never on this row. Ordered by the primary key.
+    """
+    base = select(*provider_engine.EXPORT_SERVER_COLUMNS).where(UserModelServerTable.user_id == user_id)
+    async for row in _pages(_by_id(base, UserModelServerTable.id), lambda r: (r["id"],)):
+        yield row
+
+
+def _model_override_rows(user_id: str) -> AsyncIterator[dict]:
+    """The user's model per agent slot, keyset-paged on the primary key."""
+    base = select(*_MODEL_OVERRIDES).where(UserAgentModelOverrideTable.user_id == user_id)
+
+    def build(after: Optional[tuple]) -> Select:
+        query = base.order_by(UserAgentModelOverrideTable.agent_slug, UserAgentModelOverrideTable.slot)
+        if after is None:
+            return query
+        return query.where(
+            (UserAgentModelOverrideTable.agent_slug > after[0])
+            | ((UserAgentModelOverrideTable.agent_slug == after[0]) & (UserAgentModelOverrideTable.slot > after[1]))
+        )
+
+    return _pages(build, lambda r: (r["agent_slug"], r["slot"]))
+
+
 async def _mcp_server_rows(user_id: str) -> AsyncIterator[dict]:
     """The user's MCP servers (plan 46), each with its tool names instead of the snapshot.
 
@@ -756,9 +810,12 @@ moment it was created. All times are UTC.
 | --- | --- |
 | `account/profile.json` | Your profile |
 | `account/avatar.webp` | Your profile photo, if you set one |
-| `account/preferences.json` | Your settings |
+| `account/preferences.json` | Your settings, and your progress through the "Get started" checklist (`onboarding`) |
 | `account/tool_preferences.ndjson` | Per-agent tool switches and approvals |
 | `account/mcp_servers.ndjson` | The MCP servers you added on the Plugins page: name, kind, URL, how each signs in, whether it is on, trusted and marked as web search, and its tool names. Never a key |
+| `account/providers.ndjson` | The model providers you set up in Settings → Providers: which one, its state (on, off, key rejected…), when it was tested and checked, and how many models your key listed. Never the key |
+| `account/model_servers.ndjson` | The custom model servers you added in Settings → Providers: name, address, whether it has a key, the models it listed and their context windows. Never the key |
+| `account/model_choices.ndjson` | The model you chose for each part of an agent (main agent, a sub-agent, the summarizer), where you changed it |
 | `account/secrets.ndjson` | The keys and tokens you stored: what each is for, its last four characters (keys only), when it was saved and last used, and how often it was used each day. Never the key itself |
 | `conversations/conversations.ndjson` | One conversation per line |
 | `conversations/messages.ndjson` | One message per line, with its `conversation_id` |
@@ -943,6 +1000,10 @@ async def stream_export(user_id: str, *, include_attachments: bool, claim: Expor
                     _pages(_by_id(select(*_TOOL_PREFS).where(UserAgentToolPrefTable.user_id == user_id),
                                   UserAgentToolPrefTable.id), lambda r: (r["id"],))),
             _ndjson(zs, em, "account/mcp_servers.ndjson", _mcp_server_rows(user_id)),
+            # Plan 47: provider states and the per-agent model choices; never a key.
+            _ndjson(zs, em, "account/providers.ndjson", _provider_rows(user_id)),
+            _ndjson(zs, em, "account/model_servers.ndjson", _model_server_rows(user_id)),
+            _ndjson(zs, em, "account/model_choices.ndjson", _model_override_rows(user_id)),
             # Names, hints, dates and use counts only (plan 46); never a value.
             _ndjson(zs, em, "account/secrets.ndjson",
                     secret_export_rows(user_id, page_rows=settings.export.page_rows,

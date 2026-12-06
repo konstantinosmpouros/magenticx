@@ -14,7 +14,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  */
 
 const api = vi.hoisted(() => ({
-  getAgentModels: vi.fn(async () => [{ id: "openai:gpt-5", label: "GPT-5", default: true }]),
+  // The picker list and the providers (plan 47): OpenAI on, with GPT-5.
+  getProviderModels: vi.fn(async () => [
+    {
+      id: "openai",
+      name: "OpenAI",
+      models: [
+        { spec: "openai:gpt-5", name: "GPT-5", contextWindow: 400000, maxOutput: null, reasoning: true, effortLevels: [], defaultEffort: null, inputs: [], releaseDate: null },
+      ],
+    },
+  ]),
+  getProviders: vi.fn(async (): Promise<unknown[]> => [
+    { id: "openai", name: "OpenAI", kind: "builtin", needsKey: true, state: "active", brokenReason: null, validatedAt: null, lastCheckedAt: null, modelCount: 1, keyHint: null, createdAt: null },
+  ]),
   getBuiltinTools: vi.fn(async () => [
     { name: "write_file", description: "Create a file.", group: "Filesystem", hitlDefault: true, locked: false, gateable: true, mainOnly: false },
   ]),
@@ -223,9 +235,15 @@ const sendFrom = async (panel: HTMLElement, text: string) => {
   });
 };
 
+// The provider answers a test may change, put back before each test.
+const defaultProviderModels = api.getProviderModels.getMockImplementation()!;
+const defaultProviders = api.getProviders.getMockImplementation()!;
+
 beforeEach(() => {
   window.localStorage.clear();
   vi.clearAllMocks();
+  api.getProviderModels.mockImplementation(defaultProviderModels);
+  api.getProviders.mockImplementation(defaultProviders);
 });
 
 describe("Try it", () => {
@@ -366,5 +384,55 @@ describe("Try it", () => {
     // The question did not stay in the transcript; it is still in the composer.
     expect(within(panel).getByText(/Send a message to try/)).toBeInTheDocument();
     expect(within(panel).getByRole("textbox", { name: "Message the draft" })).toHaveValue("Hi");
+  });
+
+  it("names the provider that is off instead of sending, with a link to Settings (plan 47)", async () => {
+    // OpenAI turned off: the draft's GPT-5 is no longer in the picker list.
+    api.getProviders.mockResolvedValue([
+      { id: "openai", name: "OpenAI", kind: "builtin", needsKey: true, state: "inactive", brokenReason: null, validatedAt: null, lastCheckedAt: null, modelCount: 1, keyHint: null, createdAt: null },
+      { id: "anthropic", name: "Anthropic", kind: "builtin", needsKey: true, state: "active", brokenReason: null, validatedAt: null, lastCheckedAt: null, modelCount: 1, keyHint: null, createdAt: null },
+    ]);
+    api.getProviderModels.mockResolvedValue([
+      {
+        id: "anthropic",
+        name: "Anthropic",
+        models: [
+          { spec: "anthropic:claude-opus-5", name: "Claude Opus 5", contextWindow: 200000, maxOutput: null, reasoning: true, effortLevels: [], defaultEffort: null, inputs: [], releaseDate: null },
+        ],
+      },
+    ]);
+    const handlers = userAgents({ getAgentDefinition: vi.fn(async () => detail) });
+    renderAt("/agents/c9/edit", context({ agents: [saved], userAgents: handlers }));
+    await screen.findByRole("textbox", { name: "Agent name" });
+    const panel = await openTryIt();
+    const banner = await within(panel).findByTestId("provider-block-banner");
+    expect(banner).toHaveTextContent("OpenAI is off. Turn it on or pick another model.");
+    const opened = vi.fn();
+    window.addEventListener("mx:open-settings", opened);
+    fireEvent.click(within(banner).getByRole("button", { name: "Providers" }));
+    window.removeEventListener("mx:open-settings", opened);
+    expect((opened.mock.calls[0][0] as CustomEvent).detail).toEqual({ tab: "providers" });
+
+    fireEvent.change(within(panel).getByRole("textbox", { name: "Message the draft" }), { target: { value: "Hi" } });
+    expect(within(panel).getByRole("button", { name: "Send" })).toBeDisabled();
+    await sendFrom(panel, "Hi");
+    expect(api.startAgentTrial).not.toHaveBeenCalled();
+  });
+
+  it("shows the bridge's provider refusal as the banner, not a generic note", async () => {
+    api.startAgentTrial.mockRejectedValueOnce(
+      new ApiError("Provider is off", {
+        status: 409,
+        detailObject: { code: "provider_key_invalid", providers: ["openai"], agentId: null },
+      }),
+    );
+    renderAt("/agents/new?via=canvas");
+    await fill();
+    const panel = await openTryIt();
+    await sendFrom(panel, "Hi");
+    expect(await within(panel).findByTestId("provider-block-banner")).toHaveTextContent(
+      "OpenAI rejected your key",
+    );
+    expect(within(panel).queryByText("Provider is off")).toBeNull();
   });
 });

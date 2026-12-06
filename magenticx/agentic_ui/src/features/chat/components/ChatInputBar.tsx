@@ -87,6 +87,15 @@ export type ChatInputBarProps = {
    * background task's approval prompt (plan 41).
    */
   composerNotices?: React.ReactNode;
+  /**
+   * The agent cannot run on the user's providers (plan 47): a draft is kept
+   * but not sent; the banner in `composerNotices` says why and what to do.
+   */
+  sendBlocked?: boolean;
+  /** Dictation needs OpenAI turned on (plan 47 §3.6): the reason, shown on the disabled button. */
+  dictationUnavailableReason?: string | null;
+  /** Voice mode needs OpenAI turned on: the reason, shown on the disabled button. */
+  voiceUnavailableReason?: string | null;
 
   // Helpers/refs you already have
   isImageFile: (f: any) => boolean;
@@ -173,6 +182,9 @@ export function ChatInputBar(props: ChatInputBarProps) {
     handleStopStreaming,
     canQueueWhileStreaming = false,
     composerNotices = null,
+    sendBlocked = false,
+    dictationUnavailableReason = null,
+    voiceUnavailableReason = null,
     isImageFile,
     getImageUrl,
     handleImageClick,
@@ -252,6 +264,8 @@ export function ChatInputBar(props: ChatInputBarProps) {
   const hasDraft = Boolean(currentMessage.trim() || attachments.length > 0);
   // A draft typed while the run streams is queued, not refused (plan 41).
   const queueOnSend = Boolean(isStreaming && canQueueWhileStreaming && hasDraft);
+  // With no draft the round button starts voice mode, which needs OpenAI on (plan 47).
+  const voiceUnavailable = Boolean(!isStreaming && !hasDraft && voiceUnavailableReason);
   // A draft whose command is an action (`/rename …`) runs it instead of sending.
   // The send button turns into Stop the moment a send clears the draft (a
   // message queued while the answer runs, or a fresh run starting). A second
@@ -266,6 +280,8 @@ export function ChatInputBar(props: ChatInputBarProps) {
   const [greetingSent, setGreetingSent] = React.useState(false);
   const submitDraft = () => {
     if (slash?.submitAction()) return;
+    // A blocked agent keeps the draft: nothing is sent, the banner says why.
+    if (sendBlocked) return;
     submittedAtRef.current = Date.now();
     if (isMessagesEmpty) setGreetingSent(true);
     handleSendMessage();
@@ -1098,10 +1114,18 @@ export function ChatInputBar(props: ChatInputBarProps) {
                               <TooltipTrigger asChild>
                                 <button
                                   type="button"
-                                  className="w-10 h-10 rounded-full hover:bg-[hsl(var(--hover-surface))] transition-smooth cursor-pointer flex items-center justify-center active:bg-[hsl(var(--hover-surface-strong))] active:scale-110 focus-visible:bg-[hsl(var(--hover-surface-strong))] focus-ring disabled:opacity-40 disabled:cursor-not-allowed"
-                                  onClick={handleDictationRequest}
+                                  className="w-10 h-10 rounded-full hover:bg-[hsl(var(--hover-surface))] transition-smooth cursor-pointer flex items-center justify-center active:bg-[hsl(var(--hover-surface-strong))] active:scale-110 focus-visible:bg-[hsl(var(--hover-surface-strong))] focus-ring disabled:opacity-40 disabled:cursor-not-allowed data-[unavailable=true]:cursor-not-allowed data-[unavailable=true]:opacity-40 data-[unavailable=true]:active:scale-100"
+                                  // Unavailable stays focusable and hoverable (aria-disabled, not
+                                  // disabled), so its tooltip can say why.
+                                  onClick={dictationUnavailableReason ? undefined : handleDictationRequest}
                                   disabled={isDictationBusy || isStreaming || isInDictationMode}
-                                  aria-label="Start voice dictation"
+                                  aria-disabled={dictationUnavailableReason ? true : undefined}
+                                  data-unavailable={dictationUnavailableReason ? "true" : undefined}
+                                  aria-label={
+                                    dictationUnavailableReason
+                                      ? `Start voice dictation: ${dictationUnavailableReason}`
+                                      : "Start voice dictation"
+                                  }
                                 >
                                   <VscMicFilled
                                     // The codicon mic sits small in its box: 21px matches the 20px icons beside it.
@@ -1112,7 +1136,9 @@ export function ChatInputBar(props: ChatInputBarProps) {
                               </TooltipTrigger>
                               <TooltipContent side="top" align="center">
                                 <p>
-                                  {isDictationSubmitting
+                                  {dictationUnavailableReason
+                                    ? dictationUnavailableReason
+                                    : isDictationSubmitting
                                     ? "Transcribing..."
                                     : isDictationProcessing
                                       ? "Preparing microphone..."
@@ -1127,7 +1153,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                                   as="button"
                                   data-tour="voice"
                                   innerClassName="w-11 h-11"
-                                  className="shadow-elegant active:scale-110 hover:opacity-90 transition-smooth"
+                                  className="shadow-elegant active:scale-110 hover:opacity-90 transition-smooth data-[unavailable=true]:cursor-not-allowed data-[unavailable=true]:opacity-50 data-[unavailable=true]:active:scale-100"
                                   color="hsl(var(--primary))"
                                   thickness={2}
                                   aria-label={
@@ -1136,7 +1162,9 @@ export function ChatInputBar(props: ChatInputBarProps) {
                                       : isStreaming
                                         ? "Stop"
                                         : !hasDraft
-                                          ? "Voice mode"
+                                          ? voiceUnavailable
+                                            ? `Voice mode: ${voiceUnavailableReason}`
+                                            : "Voice mode"
                                           : "Send message"
                                   }
                                   onClick={() => {
@@ -1147,6 +1175,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                                       if (Date.now() - submittedAtRef.current < STOP_GRACE_MS) return;
                                       handleStopStreaming?.();
                                     } else if (!hasDraft) {
+                                      if (voiceUnavailableReason) return;
                                       onVoiceMode?.();
                                     } else {
                                       submitDraft();
@@ -1156,8 +1185,14 @@ export function ChatInputBar(props: ChatInputBarProps) {
                                   disabled={
                                     isInDictationMode ||
                                     isDictationSubmitting ||
-                                    (!isStreaming && !!thinkingActive)
+                                    (!isStreaming && !!thinkingActive) ||
+                                    // A blocked send has nothing this button can start. Voice mode
+                                    // without OpenAI stays hoverable instead (aria-disabled), so
+                                    // its tooltip can say why.
+                                    (!isStreaming && !queueOnSend && hasDraft && sendBlocked)
                                   }
+                                  aria-disabled={voiceUnavailable ? true : undefined}
+                                  data-unavailable={voiceUnavailable ? "true" : undefined}
                                 >
                                   {queueOnSend ? (
                                     <HiArrowUp size={18} />
@@ -1171,6 +1206,11 @@ export function ChatInputBar(props: ChatInputBarProps) {
                                   )}
                                 </StarBorder>
                               </TooltipTrigger>
+                              {voiceUnavailable ? (
+                                <TooltipContent side="top" align="center">
+                                  <p>{voiceUnavailableReason}</p>
+                                </TooltipContent>
+                              ) : null}
                             </Tooltip>
                           </div>
                         ) : (

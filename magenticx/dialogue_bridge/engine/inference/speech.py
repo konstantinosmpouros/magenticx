@@ -12,6 +12,7 @@ from core.security.internal_trust import internal_service_headers
 from core.security.tls import get_httpx_verify
 from core.logging import get_context, get_logger
 from schema import DictationResponse
+from engine.account import providers
 
 logger = get_logger(__name__)
 
@@ -65,6 +66,7 @@ async def read_capped_dictation_audio(audio: UploadFile) -> bytes:
 async def transcribe_dictation_audio(
     audio_bytes: bytes,
     *,
+    user_id: str,
     filename: str | None = None,
     content_type: str | None = None,
 ) -> DictationResponse:
@@ -81,6 +83,8 @@ async def transcribe_dictation_audio(
 
     request_id = get_context().get("request_id")
     upstream_headers = internal_service_headers(request_id)
+    # Dictation runs on the user's own OpenAI key (plan 47 §3.6).
+    upstream_headers.update(await providers.required_headers(user_id, ["openai"], kind="dictation"))
     try:
         async with httpx.AsyncClient(timeout=settings.http.generation_timeout, verify=get_httpx_verify()) as client:
             response = await upstream_error_handler.run_with_retries(
@@ -91,6 +95,7 @@ async def transcribe_dictation_audio(
             )
         response.raise_for_status()
     except httpx.HTTPStatusError as exc:
+        await providers.raise_if_key_rejected(user_id, exc.response, source="dictation")
         upstream_error_handler.raise_http_error(
             logger,
             exc,
@@ -147,7 +152,8 @@ async def transcribe_dictation_audio(
     return result
 
 
-async def generate_read_aloud_audio(text: str, voice: str | None = None) -> tuple[bytes, str]:
+async def generate_read_aloud_audio(text: str, voice: str | None = None, *, user_id: str) -> tuple[bytes, str]:
+    """Speech for ``text`` on the user's own OpenAI key (plan 47 §3.6)."""
     readable_text = (text or "").strip()
     if not readable_text:
         raise HTTPException(
@@ -163,6 +169,8 @@ async def generate_read_aloud_audio(text: str, voice: str | None = None) -> tupl
     payload = {"text": readable_text, "voice": (voice or "").strip() or None}
 
     request_id = get_context().get("request_id")
+    headers = internal_service_headers(request_id)
+    headers.update(await providers.required_headers(user_id, ["openai"], kind="read_aloud"))
     try:
         async with httpx.AsyncClient(timeout=settings.http.generation_timeout, verify=get_httpx_verify()) as client:
             response = await upstream_error_handler.run_with_retries(
@@ -170,13 +178,14 @@ async def generate_read_aloud_audio(text: str, voice: str | None = None) -> tupl
                 lambda: client.post(
                     _READ_ALOUD_ENDPOINT,
                     json=payload,
-                    headers=internal_service_headers(request_id),
+                    headers=headers,
                 ),
                 upstream_service="agents",
                 operation="read_aloud",
             )
             response.raise_for_status()
     except httpx.HTTPStatusError as exc:
+        await providers.raise_if_key_rejected(user_id, exc.response, source="read_aloud")
         upstream_error_handler.raise_http_error(
             logger,
             exc,

@@ -9,6 +9,7 @@ from core.error_handling import upstream_error_handler
 from core.security.internal_trust import internal_service_headers
 from core.settings import settings
 from core.security.tls import get_httpx_verify
+from engine.account import providers
 from utils.validators import validate_convId_full
 
 
@@ -110,15 +111,21 @@ async def preferred_voice_mode_language(db: AsyncSession, user_id: str, requeste
 
 async def create_realtime_session_with_agents(
     *,
+    user_id: str,
     sdp: str,
     model: str,
     voice: str,
     instructions: str,
     metadata: dict,
 ) -> dict:
-    """Ask the agents service to create an OpenAI Realtime WebRTC session."""
+    """Ask the agents service to create an OpenAI Realtime WebRTC session.
+
+    On the user's own OpenAI key (plan 47 §3.6): realtime voice is OpenAI only,
+    so without OpenAI active the session is refused (409 / 428) before any call.
+    """
     request_id = get_context().get("request_id")
     headers = internal_service_headers(request_id)
+    headers.update(await providers.required_headers(user_id, ["openai"], kind="realtime_voice"))
     payload = {
         "sdp": sdp,
         "model": model,
@@ -137,6 +144,7 @@ async def create_realtime_session_with_agents(
             )
             response.raise_for_status()
     except httpx.HTTPStatusError as exc:
+        await providers.raise_if_key_rejected(user_id, exc.response, source="realtime_voice")
         upstream_error_handler.raise_http_error(
             logger,
             exc,

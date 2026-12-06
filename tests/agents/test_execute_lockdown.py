@@ -618,13 +618,13 @@ def probe(agents_service, monkeypatch, memory_file_store):
     switch execute approval off. Returns ``(agent, model)``."""
     deep_agent = importlib.import_module("harness.abstractions.deep_agent")
     tree = importlib.import_module("harness.abstractions.subagent_tree")
-    models = importlib.import_module("deepagents._models")
     specs = importlib.import_module("harness.async_tasks.specs")
     token = importlib.import_module("harness.async_tasks.token")
 
     def _make(scripts: dict, *, nested: bool = False, node: tuple[str, ...] = ()):
         model = _Scripted(scripts=scripts)
-        monkeypatch.setattr(models, "init_chat_model", lambda *a, **k: model)
+        # Every model of the tree is built through the agent (plan 47); it is the scripted one.
+        monkeypatch.setattr(deep_agent.DeepAgent, "chat_model", lambda self, spec, **kwargs: model)
 
         class Probe(deep_agent.DeepAgent):
             name = "sandbox-probe"

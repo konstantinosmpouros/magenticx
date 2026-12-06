@@ -151,3 +151,23 @@
     animation-duration: var(--mx-fade-out);
   }
 }
+
+/* Get started card (GetStartedCard): when the sidebar opens, the card fades in
+   as the rail finishes widening (~200 ms), so it is never seen squeezed into
+   the still-narrow rail. */
+@keyframes gs-card-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.gs-card-fade-in {
+  animation: gs-card-fade-in 140ms ease-out 160ms both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .gs-card-fade-in {
+    animation: none;
+  }
+}

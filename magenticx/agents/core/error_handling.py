@@ -67,9 +67,12 @@ class AgentServiceExceptionHandler:
         if isinstance(exc.detail, str) and exc.detail.strip():
             return exc.detail
         # A structured client error the caller acts on (a resume's stale and
-        # pending interrupt ids): kept whole. Only for 4xx with a message, so a
-        # server error can never leak structured internals.
-        if exc.status_code < 500 and isinstance(exc.detail, dict) and isinstance(exc.detail.get("message"), str):
+        # pending interrupt ids, a provider code such as provider_key_missing):
+        # kept whole. Only for 4xx with a message or a code, so a server error
+        # can never leak structured internals.
+        if exc.status_code < 500 and isinstance(exc.detail, dict) and (
+            isinstance(exc.detail.get("message"), str) or isinstance(exc.detail.get("code"), str)
+        ):
             return exc.detail
         return "Request could not be completed. Please try again."
 
@@ -137,15 +140,25 @@ class AgentStreamErrorHandler:
         *,
         agent_slug: str,
         public_message: str = "The agent could not complete this run. Please try again.",
+        code: str | None = None,
+        provider: str | None = None,
     ) -> bytes:
+        """A ``RUN_ERROR`` frame. ``code`` (+ ``provider``) is a failure the bridge acts on
+        (plan 47: ``provider_key_invalid`` marks the provider broken); the message stays generic."""
         logger.error(
             "agent_run_error",
             "Agent run failed",
             exc_info=True,
             agent_slug=agent_slug,
             exception_type=type(exc).__name__,
+            error_code=code,
+            provider=provider,
         )
-        err = {"type": "RUN_ERROR", "message": public_message}
+        err: dict[str, Any] = {"type": "RUN_ERROR", "message": public_message}
+        if code is not None:
+            err["code"] = code
+            if provider is not None:
+                err["provider"] = provider
         return ("data: " + json.dumps(err) + "\n\n").encode("utf-8")
 
 

@@ -64,6 +64,14 @@
     --terminal-prompt: 158 64% 52%;
     --logo-plate: 0 0% 100%;
 
+    /* Model providers' marks on the logo plate (plan 47, shared/ui/provider-logo):
+       the ink of a one-colour mark (OpenAI, xAI) and the two brand colours a
+       mark is known by (Claude's coral, Gemini's blue). The plate is white in
+       every theme, so these never change with it. */
+    --logo-ink: 0 0% 9%;
+    --brand-claude: 15 63% 60%;
+    --brand-gemini: 216 100% 60%;
+
     /* The roles the light themes set (light.css), for anything reading them
        directly. */
     --theme-primary: 262 94% 70%;

@@ -60,7 +60,7 @@ def agents(monkeypatch):
     calls: list[tuple[str, dict]] = []
     replies: list[dict] = []
 
-    async def post_agents(url, body, *, action):
+    async def post_agents(url, body, *, action, **_):
         calls.append((url, body))
         return replies.pop(0)
 

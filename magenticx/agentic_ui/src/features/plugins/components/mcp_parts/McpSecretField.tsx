@@ -2,6 +2,7 @@ import { useId } from "react";
 import { KeyRound } from "lucide-react";
 
 import { Input } from "@/shared/ui/input";
+import { SECRET_INPUT_PROPS } from "@/shared/lib/consts";
 import { cn } from "@/shared/lib/utils";
 import type { McpSecretAction } from "@/shared/lib/types";
 
@@ -63,13 +64,7 @@ export function McpSecretField({
             onChange={(event) => onChange(event.target.value)}
             placeholder={placeholder ?? (saved ? "Paste the new key" : "Optional")}
             aria-describedby={hint ? hintId : undefined}
-            autoComplete="new-password"
-            autoCapitalize="off"
-            autoCorrect="off"
-            spellCheck={false}
-            data-1p-ignore=""
-            data-lpignore="true"
-            data-bwignore=""
+            {...SECRET_INPUT_PROPS}
             disabled={disabled}
             className="font-mono"
           />

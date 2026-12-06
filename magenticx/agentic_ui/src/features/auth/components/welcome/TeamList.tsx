@@ -1,69 +1,65 @@
-// Built from scratch: the phone form of the welcome's constellation — a column
-// of stars joined by one drawn line, measured from the stars themselves.
-import { useLayoutEffect, useRef, useState } from "react";
+// Built from scratch: the welcome's last chapter on a phone — the same five
+// stars as the constellation, as a column under the pet: one branch line runs
+// down from the pet through the stars, each star a row with its name and
+// line. A tapped star unfolds what it can do right under its own line.
 import { motion, useReducedMotion } from "framer-motion";
 
-import { landAt, launchAt } from "@/features/auth/lib/welcome";
-import type { WelcomeTeamMember } from "@/shared/lib/types";
+import { CONSTELLATION_DRAWN_S, detailIdOf, launchAt } from "@/features/auth/lib/welcome";
+import type { WelcomeArea } from "@/shared/lib/types";
 
 import { AfterLanding, Landing } from "./ShootingStar";
-import { TeamLabel, TeamStar } from "./TeamStar";
+import { AreaDetail, AreaLabel, StarOrb } from "./TeamStar";
 
-type TeamProps = {
-  team: WelcomeTeamMember[];
+type ListProps = {
+  areas: WelcomeArea[];
   open: string | null;
   onToggle: (id: string) => void;
 };
 
-/** The team on a phone: a column of stars under the pet, joined by one line. */
-export function TeamList({ team, open, onToggle }: TeamProps) {
+/**
+ * The column: the branch line draws down from the pet, then each star falls
+ * onto it in turn, its label fading in beside it. Under reduced motion it
+ * all fades in.
+ */
+export function TeamList({ areas, open, onToggle }: ListProps) {
   const reduce = useReducedMotion();
-  const box = useRef<HTMLDivElement>(null);
-  const [points, setPoints] = useState("");
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    // The line runs through the stars' centres, read from their own boxes
-    // (inside this list only), so it follows the labels' real heights.
-    const read = () => {
-      const base = el.getBoundingClientRect();
-      const centres = [...el.querySelectorAll<HTMLElement>("[data-team-star]")].map((star) => {
-        const r = star.getBoundingClientRect();
-        return `${r.left + r.width / 2 - base.left},${r.top + r.height / 2 - base.top}`;
-      });
-      setPoints(centres.join(" "));
-    };
-    read();
-    const ro = new ResizeObserver(read);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [team.length]);
   return (
-    <div ref={box} className="relative mx-auto w-full max-w-xs">
-      <svg className="pointer-events-none absolute inset-0 h-full w-full overflow-visible" aria-hidden="true">
-        {points ? (
-          <motion.polyline
-            points={points}
-            fill="none"
-            className="stroke-white/25"
-            strokeWidth={1.25}
-            initial={reduce ? { opacity: 0 } : { pathLength: 0 }}
-            animate={{ pathLength: 1, opacity: 1 }}
-            transition={{ delay: reduce ? 0 : landAt(team.length - 1), duration: reduce ? 0.3 : 1, ease: "easeInOut" }}
-          />
-        ) : null}
-      </svg>
-      <ul className="relative flex flex-col gap-5">
-        {team.map((m, i) => (
-          <li key={m.id} className="flex items-start gap-4 text-left">
-            <Landing delay={launchAt(i)} from={{ x: 240, y: -280 }}>
-              <TeamStar member={m} open={open === m.id} onToggle={() => onToggle(m.id)} />
-            </Landing>
-            <AfterLanding i={i} className="pt-1">
-              <TeamLabel member={m} open={open === m.id} />
-            </AfterLanding>
-          </li>
-        ))}
+    <div className="relative mx-auto w-full max-w-md text-left">
+      {/* The branch line, through the stars' centres (a star is 44px wide, its row padded 4px). */}
+      <motion.span
+        aria-hidden
+        className="pointer-events-none absolute bottom-8 left-[26px] top-0 w-px origin-top bg-gradient-to-b from-[hsl(var(--primary)/0.7)] to-[hsl(var(--welcome-for-you)/0.5)]"
+        initial={reduce ? { opacity: 0 } : { scaleY: 0, opacity: 0 }}
+        animate={{ scaleY: 1, opacity: 1 }}
+        transition={{ delay: reduce ? 0 : launchAt(0), duration: reduce ? 0.3 : CONSTELLATION_DRAWN_S - launchAt(0), ease: "easeOut" }}
+      />
+      <ul className="space-y-2">
+        {areas.map((area, i) => {
+          const isOpen = open === area.id;
+          return (
+            <li key={area.id}>
+              <button
+                type="button"
+                data-team-star=""
+                aria-expanded={isOpen}
+                aria-controls={detailIdOf(area)}
+                aria-label={`${area.name}: what it can do`}
+                onClick={() => onToggle(area.id)}
+                className="group flex w-full items-center gap-3.5 rounded-2xl p-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+              >
+                <Landing delay={launchAt(i)} from={{ x: 200, y: -260 }}>
+                  <StarOrb area={area} open={isOpen} size="sm" />
+                </Landing>
+                <AfterLanding i={i} className="min-w-0 flex-1">
+                  <AreaLabel area={area} align="left" />
+                </AfterLanding>
+              </button>
+              <div className="pl-[62px]">
+                <AreaDetail area={area} open={isOpen} id={detailIdOf(area)} align="left" />
+              </div>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

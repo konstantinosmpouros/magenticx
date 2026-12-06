@@ -49,6 +49,7 @@ export function AutomationsAreaSwitch({
     <div
       role="radiogroup"
       aria-label="Automation type"
+      data-tour="automations-area"
       onKeyDown={handleKeyDown}
       className={cn("flex items-center gap-0.5", className)}
     >

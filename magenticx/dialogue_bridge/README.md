@@ -20,6 +20,7 @@ This README is an overview of the current implementation under `magenticx/dialog
 | Inference runs | Detached runs, Redis Streams event log, SSE observers, cancel, HITL resume, composer queue and steering | [inference-streaming.md](../../docs/flows/inference-streaming.md) |
 | Background sub-agent tasks | Task tree per conversation, the conversation channel, task SSE, wake-ups | [async-subagents.md](../../docs/flows/async-subagents.md) |
 | Catalog and custom agents | Agent cache and sync, agent builder, import / export, tool approvals | [catalog.md](../../docs/flows/catalog.md), [agent-builder.md](../../docs/flows/agent-builder.md) |
+| Model providers (plan 47) | Each user's provider keys (OpenAI, Anthropic, Google, xAI, admin endpoints, their own custom servers): set up, test, on / off, broken; the picker rule; per-agent model choices per slot; run blocking without fallback; the keys each call needs, sent per request; the search model | [keys-and-providers.md](../../docs/flows/keys-and-providers.md) |
 | MCP servers (plan 46) | Per-user server registry, catalogue, OAuth, per-user secrets store, per-run MCP access bundle | [mcp-servers.md](../../docs/flows/mcp-servers.md) |
 | Automation | Scheduled tasks and workflow runs | [scheduled-tasks.md](../../docs/flows/scheduled-tasks.md), [workflows.md](../../docs/flows/workflows.md) |
 | Canvas documents | Documents, comments and suggestions on a conversation | [canvas.md](../../docs/flows/canvas.md) |
@@ -102,7 +103,7 @@ flowchart TD
 1. builds the session-signing keyring (`get_keyring()`) — a missing or malformed key stops the container before anything else
 2. runs `alembic upgrade head` as an isolated subprocess (unless `RUN_MIGRATIONS_ON_STARTUP=false`, see [§7.3](#73-schema-migrations-alembic))
 3. calls `cleanup_orphaned_inference_runs()` and `cleanup_orphaned_workflow_runs()` to fail runs a restart interrupted
-4. starts the background loops: scheduled-tasks scheduler, sub-agent task consumers, embedding sweeper, account purger, runtime reaps, agent-trial sweeper, workflow watchdog, user-secrets maintenance and the MCP sweep (OAuth refresh + daily tool re-check)
+4. starts the background loops: scheduled-tasks scheduler, sub-agent task consumers, embedding sweeper, account purger, runtime reaps, agent-trial sweeper, workflow watchdog, user-secrets maintenance, the MCP sweep (OAuth refresh + daily tool re-check) and the provider daily check (`run_provider_daily_check`: re-tests every active provider key once a day)
 
 Middleware: CORS, the fastapi-redis-sdk integration (global per-identity rate-limit budget, pool, DI cache), request logging, pagination. `GET /health` returns `{"status": "ok", "version": <APP_VERSION>}`; CD polls it to confirm a release. The OpenAPI docs exist only when `APP_ENV` is `development` or `test`.
 
@@ -115,12 +116,13 @@ Middleware: CORS, the fastapi-redis-sdk integration (global per-identity rate-li
 | preferences | `/v1/preferences` |
 | usage | `/v1/usage` |
 | export | `/v1/export` |
+| model providers, custom servers, search model | `/v1/providers` |
 | inference | `/v1/inference` |
 | tasks (background sub-agents) | `/v1/tasks`, plus conversation routes under `/v1/conversations` |
 | speech | `/v1/speech` |
 | voice | `/v1/voice` |
 | catalog | `/v1/catalog` |
-| custom agents, agent tools | `/v1/agents` |
+| custom agents, agent tools, per-agent model choice | `/v1/agents` |
 | plugins (MCP servers, MCP OAuth) | `/v1/plugins` |
 | conversations, documents, comments, suggestions | `/v1/conversations` |
 | messages | `/v1/messages` |
@@ -255,7 +257,8 @@ erDiagram
 | `scheduled_tasks`, `schedule_fires` | scheduled tasks and their fires |
 | `workflow_runs`, `workflow_run_events`, `workflow_schedules` | workflow runs, their AG-UI events `(run_id, seq)`, schedules (plan 38) |
 | `user_mcp_servers`, `mcp_catalogue_entries` | the per-user MCP server registry and the catalogue (plan 46) |
-| `user_secrets`, `user_secret_usage` | KMS-envelope-encrypted per-user secrets (MCP tokens) and their use counts |
+| `user_secrets`, `user_secret_usage` | KMS-envelope-encrypted per-user secrets (MCP tokens, model-provider keys) and their use counts |
+| `user_providers`, `user_agent_model_overrides`, `user_model_servers` | each user's provider states and search model, their model per agent slot, their own custom model servers (plan 47) |
 | `account_deletions` | pending account deletions and purge progress |
 | `pending_runtime_reaps` | conversations whose agents-service data still has to be deleted |
 
@@ -346,7 +349,7 @@ flowchart TD
 
 ### 8.3 Tool catalog behavior
 
-- `GET /v1/catalog/models` (the user-agent model allowlist, in order) and `GET /v1/catalog/builtin-tools` (built-in tools with `group`, `hitlDefault`, `locked`, `gateable`, `mainOnly`) proxy `/models` and `/builtin-tools` for the agent builder. An upstream 404 is returned as a 404.
+- `GET /v1/catalog/models` is the offered-model list flattened to `{id, label, default, provider}` (the UI's pickers read `GET /v1/providers/{uid}/models`), built by the bridge from the caller's **active** providers and the model catalogue (`engine/agents/model_availability.py::builder_model_choices`, newest first per provider). `GET /v1/catalog/builtin-tools` (built-in tools with `group`, `hitlDefault`, `locked`, `gateable`, `mainOnly`) proxies the agents `/builtin-tools`; an upstream 404 is returned as a 404.
 - One agent's tools for one user come from `GET /v1/agents/{user_id}/{agent_id}/tools`; there is no separate tool cache in the bridge.
 - MCP tools come from the user's own MCP servers ([§8.5](#85-mcp-servers-plan-46)).
 
@@ -387,7 +390,7 @@ Behavior:
 
 - validates the user scope
 - validates the target agent: a platform agent or one of the caller's own (`get_usable_agent`); anything else is a 404
-- generates multiple title candidates through the `agents` title endpoint when none is provided and picks one at random
+- when none is provided, generates title candidates through the `agents` title endpoint on the agent's effective main model (the user's own key, lowest effort; skipped when that provider is not active) and picks one at random
 - falls back to message preview, agent name, or `"New conversation"` if title generation fails
 - creates the conversation and first message atomically
 
@@ -466,7 +469,7 @@ The agents service keeps a durable LangGraph checkpoint per branch (`AsyncPostgr
 | `delta_fork` | `edit` / `retry` where the parent branch has a committed checkpoint | the new message + `fork_from` the parent checkpoint |
 | `full_seed` | nothing to resume or fork from (new conversation, `shared_continue`, …) | the full reconstructed history (`prepare_inference_history`) |
 
-The run config also carries the user and conversation ids, the per-agent tool choices, the reasoning effort and the run's MCP access bundle. Details: [inference-streaming.md § Delta-Payload Inference](../../docs/flows/inference-streaming.md#delta-payload-inference--durable-checkpoint-resume).
+The run config also carries the user and conversation ids, the per-agent tool choices, the reasoning effort, the user's per-slot `model_overrides`, their time zone and locale (`engine/inference/local_time.py`; the agents service puts the date and time in a `<context>` line on the new message, not in the system prompt) and the run's MCP access bundle. The run owner's provider keys travel only in the `X-Provider-Credentials` header (plus `X-Provider-Endpoints` / `X-Provider-Options` when needed), opened again for every leg — never in the body. Before any row is written, `model_availability.require_run_models` refuses a run whose providers are not all active (`409` / `428`, no fallback). Details: [inference-streaming.md § Delta-Payload Inference](../../docs/flows/inference-streaming.md#delta-payload-inference--durable-checkpoint-resume).
 
 ### 10.2 Branch selection
 
@@ -951,8 +954,9 @@ magenticx/dialogue_bridge/
 │   ├── cache/                     client.py (Redis client), integration.py (fastapi-redis-sdk)
 │   └── logging/                   Structured logging, redaction, request middleware, stream metrics
 ├── router/                        Thin HTTP layer, router/<domain>/<resource>.py; calls engine/
-│   ├── account/                   auth, account, preferences, usage, export
-│   ├── agents/                    catalog, user_agents, tools, skills, memories, commands, mcp_servers, mcp_oauth
+│   ├── account/                   auth, account, preferences, usage, export, providers
+│   ├── agents/                    catalog, user_agents, tools, skills, memories, commands, mcp_servers, mcp_oauth,
+│   │                              model_choice
 │   ├── conversations/             conversations, messages, attachments, search, sharing, favicons, remote_images
 │   ├── documents/                 documents, comments, suggestions (canvas)
 │   ├── inference/                 runs, tasks, voice, speech
@@ -961,10 +965,12 @@ magenticx/dialogue_bridge/
 ├── schema/                        Pydantic request/response models, schema/<domain>/ + base.py
 ├── engine/                        The logic: DB queries, flows, agents-service calls, background loops
 │   ├── account/                   auth, profile, status, step_up, deletion, data_export, usage, usage_rollups,
-│   │                              preferences, user_secrets
+│   │                              preferences, user_secrets, providers, model_servers, custom_servers,
+│   │                              embedding_model
 │   ├── agents/                    catalog (cache, sync, get_usable_agent), tools, tool_prefs, service_urls,
 │   │                              user_agents, agent_import, trials, trial_drafts, approval_modes, skills,
-│   │                              memories, commands, mcp_* (registry, servers, oauth, access, probe, sweep, …)
+│   │                              memories, commands, model_availability, mcp_* (registry, servers, oauth,
+│   │                              access, probe, sweep, …)
 │   ├── conversations/             conversations, messages, attachments, sharing, share_pdf, search, titles,
 │   │                              suggestions, embeddings, compaction, sources, user_files, thumbnails, …
 │   ├── documents/                 documents, comments, suggestions, export, canvas_edit
@@ -976,7 +982,7 @@ magenticx/dialogue_bridge/
 │   │   │                          manager (InferenceRunManager), stream (SSE), records
 │   │   ├── tasks/                 Background sub-agent tasks: tasks, consumers, streams, wakeups
 │   │   └── …                      composer_queue, steering, channel, hitl, effort, credentials,
-│   │                              activity, output_capture, speech, voice, spoken_answer
+│   │                              activity, output_capture, speech, voice, spoken_answer, local_time
 │   └── automation/                scheduled_tasks, schedule_fires, workflows, workflow_runs, workflow_schedules
 ├── utils/                         Generic helpers only, no feature knowledge:
 │                                  validators, citations, pricing, zip_stream, sse, json_lines, http

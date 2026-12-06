@@ -12,6 +12,7 @@ from core.logging import get_context, get_logger
 from schema import SuggestionsOut
 from core.settings import settings
 from core.error_handling import upstream_error_handler
+from engine.account import providers
 
 logger = get_logger(__name__)
 
@@ -77,12 +78,28 @@ def build_suggestion_context_payload(
 
 async def generate_conversation_suggestions(
     *,
+    user_id: str,
+    model: Optional[str],
     agent_name: Optional[str],
     agent_description: Optional[str],
     recent_conversations: List[Dict[str, Any]],
 ) -> List[str]:
-    """Call the agents service to generate new-chat suggestion candidates."""
+    """Call the agents service to generate new-chat suggestion candidates.
+
+    On the selected agent's own main model (plan 47 §3.6), like titles:
+    ``model`` is the user's effective one, and only its provider's key is
+    sent. No model, its provider not active, or a ``204`` → no suggestions,
+    never an error and never another provider.
+    """
+    if not model:
+        logger.info("suggestion_generation_skipped", "No agent main model; no suggestions are generated")
+        return []
+    credentials = await providers.side_call_credentials(user_id, model, kind="suggestions")
+    if credentials is None:
+        logger.info("suggestion_generation_skipped", "The main model's provider is not active; no suggestions")
+        return []
     payload = {
+        "model": model,
         "user_input": build_suggestion_context_payload(
             agent_name=agent_name,
             agent_description=agent_description,
@@ -91,6 +108,7 @@ async def generate_conversation_suggestions(
     }
     request_id = get_context().get("request_id")
     upstream_headers = internal_service_headers(request_id)
+    upstream_headers.update(providers.credentials_header(credentials))
     try:
         async with httpx.AsyncClient(timeout=settings.http.generation_timeout, verify=get_httpx_verify()) as client:
             response = await upstream_error_handler.run_with_retries(
@@ -101,6 +119,7 @@ async def generate_conversation_suggestions(
             )
             response.raise_for_status()
     except httpx.HTTPStatusError as exc:
+        await providers.broken_from_response(user_id, exc.response, source="suggestions")
         upstream_error_handler.log_http_error(
             logger,
             exc,
@@ -121,6 +140,8 @@ async def generate_conversation_suggestions(
         )
         return []
 
+    if response.status_code == 204:
+        return []
     try:
         result = SuggestionsOut.model_validate(response.json())
     except Exception as exc:  # pragma: no cover - defensive

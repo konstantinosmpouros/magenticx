@@ -302,6 +302,10 @@ class YamlDeepAgent(DeepAgent):
             )
         return tools
 
+    def default_main_model(self) -> str:
+        """The spec's main model (``model.main``)."""
+        return self._spec.model.main
+
     def _resolve_subagent_model(self, sa: SubAgentSpec) -> str:
         """Sub-agent model: explicit → `model.subagents[name]` → main model."""
         return sa.model or self._spec.model.subagents.get(sa.name) or self._spec.model.main

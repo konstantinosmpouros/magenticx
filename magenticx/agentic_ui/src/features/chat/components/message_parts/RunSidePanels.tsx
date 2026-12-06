@@ -9,7 +9,7 @@ import { TaskStopButton } from "./TaskStopButton";
 import { TaskTreeCards } from "./TaskTreeCards";
 import { TimelineSequence } from "./TimelineSequence";
 import { PlanChecklist } from "../plan/PlanChecklist";
-import { PlanProgressRing } from "../plan/PlanProgressRing";
+import { ProgressRing } from "@/shared/ui/progress-ring";
 import {
   isTaskSettled,
   subagentRunStatus,
@@ -65,7 +65,7 @@ export function PlanSidePanel({ plan, timings, open, onOpenChange }: PlanSidePan
       >
         <SheetHeader className="border-b border-border/70 px-5 py-4 text-left">
           <SheetTitle className="flex items-center gap-2.5 text-base">
-            <PlanProgressRing
+            <ProgressRing
               completed={answer?.completed ?? 0}
               total={answer?.total ?? 0}
               size={34}
@@ -73,7 +73,7 @@ export function PlanSidePanel({ plan, timings, open, onOpenChange }: PlanSidePan
               className="text-primary"
             >
               <ListChecks className="relative h-4 w-4" aria-hidden />
-            </PlanProgressRing>
+            </ProgressRing>
             Plan
           </SheetTitle>
           <SheetDescription>{answer ? planProgressLabel(answer) : "No steps"}</SheetDescription>

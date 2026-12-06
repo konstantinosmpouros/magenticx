@@ -80,12 +80,13 @@ from harness.async_tasks.store import (
     now,
 )
 from harness.async_tasks.token import InheritedContext, LaunchClaims
+from harness.models.credentials import ProviderCredentials, bind_credentials
 from schema import AgentResumeRequest
 from schema.inference import ResumeItem
 from utils.agents import definition_candidates
 from utils.checkpointer import release_checkpoint_unless_paused
 from utils.hitl_resume import build_resume_command
-from utils.mcp_access import fetch_background_mcp_access
+from utils.mcp_access import fetch_background_mcp_access, fetch_background_provider_credentials
 from utils.mcp_sessions import McpRunTools, open_mcp_sessions
 
 logger = get_logger(__name__)
@@ -254,10 +255,26 @@ def task_context(task: Mapping[str, Any], run_id: str) -> dict[str, Any]:
         context["command"] = inherited.command
     if inherited.effort:
         context["effort"] = inherited.effort
+    if inherited.model_overrides:
+        context["model_overrides"] = inherited.model_overrides
+    if inherited.time_zone:
+        context["time_zone"] = inherited.time_zone
+    if inherited.locale:
+        context["locale"] = inherited.locale
     return context
 
 
 McpToolsFactory = Callable[[Mapping[str, Any]], AbstractAsyncContextManager[McpRunTools]]
+ProviderCredentialsFactory = Callable[[Mapping[str, Any]], Awaitable[ProviderCredentials]]
+
+
+async def task_provider_credentials(task: Mapping[str, Any]) -> ProviderCredentials:
+    """A task run's provider keys: its owner's, fetched from the bridge for this run (plan 47 §3.7).
+
+    Held in memory for the run only — bound to the run's own asyncio task,
+    never on the task row, in its context or in Redis.
+    """
+    return await fetch_background_provider_credentials(user_id=str(task["user_id"]), task_id=str(task["task_id"]))
 
 
 @asynccontextmanager
@@ -284,10 +301,12 @@ class TaskRunner:
         publisher: TaskStreamPublisher,
         *,
         mcp_tools: McpToolsFactory = task_mcp_tools,
+        provider_credentials: ProviderCredentialsFactory = task_provider_credentials,
     ) -> None:
         self.store = store
         self.publisher = publisher
         self._mcp_tools = mcp_tools
+        self._provider_credentials = provider_credentials
         self._active: dict[str, _Active] = {}
         self._queue: dict[str, list[_Pending]] = {}
         self._locks: dict[str, asyncio.Lock] = {}
@@ -553,6 +572,10 @@ class TaskRunner:
         task = await self.store.get_task(task_id)
         if task is None:
             return RunOutcome(status="error", error=RUN_FAILED)
+        # The owner's keys, bound in this run's own asyncio task before the
+        # agent is built (it captures them): whatever the request that started
+        # the task had bound never reaches here.
+        bind_credentials(await self._provider_credentials(task))
         try:
             agent = await self.build_agent(task, active.run_id)
         except (DefinitionUnavailable, UnknownTaskNode, ValueError, TypeError) as exc:

@@ -1,3 +1,7 @@
+import { providerBlockFrom } from "@/shared/lib/providers";
+import { toastError } from "@/shared/lib/toast";
+import { useProviderBlockStore } from "@/shared/stores/providerBlockStore";
+
 type ApiErrorLike = Error & {
   status?: number;
   detail?: string;
@@ -23,4 +27,31 @@ export function getInferenceStartErrorCopy(
   }
 
   return fallback;
+}
+
+/**
+ * A start refused because a provider the agent needs is off or its key was
+ * rejected (plan 47): reported to the composer's banner, which says what to
+ * do, instead of a generic toast. True when the error was one of those.
+ */
+export function reportProviderBlock(error: unknown): boolean {
+  const block = providerBlockFrom(error);
+  if (!block) return false;
+  useProviderBlockStore.getState().report(block);
+  return true;
+}
+
+/**
+ * Tell the user a run did not start: a provider refusal goes to the
+ * composer's banner (`reportProviderBlock`), anything else is a toast in the
+ * caller's words (a rate limit in its own).
+ */
+export function toastStartError(
+  toast: Parameters<typeof toastError>[0],
+  error: unknown,
+  fallback: { title: string; description: string },
+): void {
+  if (reportProviderBlock(error)) return;
+  const copy = getInferenceStartErrorCopy(error, fallback);
+  toastError(toast, copy.title, error, { description: copy.description });
 }

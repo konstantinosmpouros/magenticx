@@ -1,6 +1,6 @@
 # RAG Service
 
-The `rag_service` is the project's retrieval and tabular analytics backend. It exposes a small internal FastAPI API used by the `agents` service (the LangGraph agents' retrieval nodes) for:
+The `rag_service` is the project's retrieval and tabular analytics backend. It exposes a small internal FastAPI API for internal callers (nothing calls it today: the three LangGraph agents that did were deleted by plan 47, and the RAG is rebuilt in a future plan) for:
 
 - semantic retrieval from Chroma collections
 - schema inspection for Excel-backed tables
@@ -12,7 +12,7 @@ This README documents the current implementation under `magenticx/rag_service`. 
 
 The service has two distinct responsibilities:
 
-1. Vector retrieval over Chroma collections using OpenAI embeddings.
+1. Vector retrieval over Chroma collections using OpenAI embeddings, on the caller's own OpenAI key (plan 47).
 2. Read-only analytics over local Excel files loaded into an in-memory DuckDB database.
 
 It does not:
@@ -26,10 +26,10 @@ It does not:
 
 ```mermaid
 flowchart LR
-    Agents[agents service] -->|"X-Internal-Proxy-Secret<br/>(mTLS on Dennis)"| RAG[rag_service :8001]
+    Agents[internal caller, none today] -->|"X-Internal-Proxy-Secret<br/>+ X-Provider-Credentials<br/>(mTLS on Dennis)"| RAG[rag_service :8001]
     RAG --> Chroma[vectordb<br/>Chroma REST :8000]
     RAG --> DuckDB[In-memory DuckDB]
-    RAG --> OpenAI[OpenAI embeddings API]
+    RAG -->|caller's key| OpenAI[OpenAI embeddings API]
     Excel[data/*.xlsx] --> DuckDB
 ```
 
@@ -87,7 +87,7 @@ flowchart TD
 | `main.py` | FastAPI app, endpoints, and the read-only SQL validation (`_validate_read_only_sql`, `_validate_sql_references_table`) |
 | `core/settings.py` | Environment-driven settings (pydantic-settings) |
 | `core/clients/chroma.py` | Chroma REST client settings (`chroma_settings`) |
-| `core/clients/openai.py` | OpenAI embeddings model (`embeddings_model`) |
+| `core/clients/openai.py` | Per-request `OpenAIEmbeddings` from the caller's `openai` key in `X-Provider-Credentials` |
 | `core/database/duck_db.py` | Excel loading, locked-down in-memory DuckDB, `TABLES` allowlist |
 | `core/security/internal_trust.py` | `require_internal_caller` (internal-caller shared-secret check) |
 | `core/security/kms.py` | Boot unwrap of the KMS-wrapped log-redaction key (plan 48) |
@@ -213,7 +213,8 @@ sequenceDiagram
 
     Client->>API: POST /retrieve/{collection} + X-Internal-Proxy-Secret
     API->>API: require_internal_caller
-    API->>Config: read RAG_HOST / RAG_PORT / chroma_settings / embeddings_model
+    API->>API: the caller's openai key from X-Provider-Credentials (428 provider_key_missing without it)
+    API->>Config: read RAG_HOST / RAG_PORT / chroma_settings, build OpenAIEmbeddings on that key
     API->>Chroma: create HttpClient
     API->>Chroma: create LangChain Chroma wrapper
     API->>Chroma: retriever.ainvoke(query)
@@ -224,8 +225,7 @@ sequenceDiagram
 ### 6.2 Implementation details
 
 - The Chroma client is created per request in `main.py`.
-- The embeddings model is initialized once in `core/clients/openai.py` as:
-  - `OpenAIEmbeddings(model="text-embedding-3-large")`
+- The embeddings client is built per request in `core/clients/openai.py`: `OpenAIEmbeddings(model="text-embedding-3-large")` on the caller's `openai` key from `X-Provider-Credentials` (the collections were embedded with that model). No key in the header → `428 provider_key_missing`. The service holds no key and has no import-time client.
 - Retrieval uses `vectordb.as_retriever(search_kwargs={"k": request.k})`.
 - If no documents are found, the endpoint returns `404`.
 - If Chroma or the embeddings call fails, the endpoint returns `503` with a generic message; the cause is logged, not returned.
@@ -323,9 +323,9 @@ Even if a workbook contains multiple sheets, only `sheet_name=0` is loaded.
 
 This service queries Chroma collections but does not create or ingest them. Collections are populated externally and referenced by name in the agent settings.
 
-### 8.6 The OpenAI key is not checked at startup
+### 8.6 Retrieval needs the caller's OpenAI key
 
-A missing or invalid `OPENAI_API_KEY` only shows up on the first retrieval call (as a `503`).
+The service boots with no model key. Each `/retrieve` call must carry the caller's `openai` key in `X-Provider-Credentials`; without it the route answers `428 provider_key_missing`, and an invalid key shows up as the call's `503`. `/excel/*` needs no key.
 
 ## 9. Observability
 
@@ -372,7 +372,6 @@ Configuration comes from environment variables (`core/settings.py`, plus `core/s
 | --- | --- | --- |
 | `INTERNAL_SERVICE_SECRET` / `_FILE` | (secret) | **Required**, the service refuses to start without it. Expected in the `X-Internal-Proxy-Secret` header. |
 | `TRUSTED_PROXY_HEADER_NAME` | `X-Internal-Proxy-Secret` | Internal-caller header name |
-| `OPENAI_API_KEY` / `_FILE` | (secret) | Key for `OpenAIEmbeddings` |
 | `RAG_HOST` | `vectordb` | Chroma host |
 | `RAG_PORT` | `8000` | Chroma port |
 | `ENVIRONMENT` | `development` | Environment name |
@@ -391,7 +390,6 @@ Configuration comes from environment variables (`core/settings.py`, plus `core/s
 
 | Secret | Local | Dennis |
 | --- | --- | --- |
-| `OPENAI_API_KEY` | `magenticx/.env` | Swarm secret (`OPENAI_API_KEY_FILE`) |
 | `INTERNAL_SERVICE_SECRET` | `magenticx/.env` | Swarm secret (`INTERNAL_SERVICE_SECRET_FILE`) |
 | Log-redaction key | `magenticx/.env` (`KMS_BACKEND=file`) | KMS-wrapped in `LOG_REDACTION_SECRET_WRAPPED`, unwrapped at boot with OCI KMS (`KMS_BACKEND=oci`) using the service's own API key (principal `DenisRagKeyUser`, Decrypt only) |
 
@@ -428,7 +426,7 @@ magenticx/rag_service/
 │   ├── error_handling.py   Exception handlers + public-safe 400/503 helpers
 │   ├── clients/            Outbound API clients
 │   │   ├── chroma.py       Chroma REST client settings
-│   │   └── openai.py       Embeddings model
+│   │   └── openai.py       Per-request embeddings on the caller's key
 │   ├── database/           Tabular data layer
 │   │   └── duck_db.py      Excel loading, locked-down DuckDB, TABLES allowlist
 │   ├── logging/            Structured logging, redaction, middleware, handlers

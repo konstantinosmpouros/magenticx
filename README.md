@@ -48,7 +48,8 @@ flowchart TB
     subgraph External["External services"]
         Entra["Microsoft Entra ID<br/>(sign-in)"]
         KMS["OCI KMS HSM<br/>(token signing, key unwrap)"]
-        OpenAI["OpenAI API<br/>(LLMs and embeddings)"]
+        Providers["Model providers<br/>(OpenAI, Anthropic, Google, xAI,<br/>each user's own key)"]
+        CustomLLM["Users' own<br/>OpenAI-compatible servers"]
         Remote["Remote MCP servers<br/>(added by each user)"]
     end
 
@@ -61,14 +62,15 @@ flowchart TB
     Bridge -->|"XADD / XREAD per-run event log"| Redis
     Bridge -->|"Persist conversations"| PG
     Agents -->|"Checkpoints, files, tasks"| PG
-    Agents -->|"Document and analytics tools"| RAG
-    Agents -->|"LLM calls"| OpenAI
+    Agents -.->|"retrieval (no caller today)"| RAG
+    Agents -->|"model calls, user's key"| Providers
     Agents -->|"MCP sessions per run"| Egress
     Egress --> Remote
+    Egress --> CustomLLM
     Agents -.->|"execute, approved per call"| Sandbox
     Agents -.->|"traces"| Langfuse
     RAG -->|"Vector REST"| Chroma
-    RAG -->|"Embeddings"| OpenAI
+    RAG -.->|"query embeddings, caller's key"| Providers
     Admin -->|"DB tooling"| PG
 ```
 
@@ -100,7 +102,7 @@ The repository is split into focused services, each with its own implementation 
 - To provide a production-shaped agentic chat stack instead of a single demo script.
 - To separate concerns cleanly across UI, auth/persistence, agent execution, retrieval, and tool access.
 - To expose agent runtime behavior in the UI through AG-UI events rather than hiding everything behind a plain text stream.
-- To support both retrieval-backed domain agents and more general deep-agent orchestration patterns in the same project.
+- To stay provider-agnostic: every model call runs on the user's own key for OpenAI, Anthropic, Google, xAI or a server of their own.
 - To keep each major subsystem independently understandable and deployable.
 
 ## Features
@@ -108,6 +110,7 @@ The repository is split into focused services, each with its own implementation 
 | Area | What you get | Reference |
 | --- | --- | --- |
 | Chat | Branching conversations (edits and retries are siblings), queued messages the running agent reads at its next step, reasoning effort per message, context compaction, slash commands, search | [inference](docs/flows/inference-streaming.md), [conversations](docs/flows/conversation-management.md), [slash commands](docs/flows/slash-commands.md) |
+| Models and providers | Your own keys for OpenAI, Anthropic, Google and xAI, admin-defined endpoints and your own OpenAI-compatible servers; a model catalogue refreshed daily; a model per agent and per sub-agent slot | [keys and providers](docs/flows/keys-and-providers.md) |
 | Agents | Platform agents plus your own deep agents from the agent builder, with version history and YAML import | [agent builder](docs/flows/agent-builder.md), [version history](docs/flows/agent-version-history.md) |
 | Async sub-agents | Every sub-agent runs as a background task on its own thread; the parent is woken when it settles | [async sub-agents](docs/flows/async-subagents.md) |
 | Plugins | Skills (remote catalogue + your own) and MCP servers: each user adds their own remote servers; there are no built-in ones | [remote skills](docs/flows/remote-skills.md), [MCP servers](docs/flows/mcp-servers.md) |
@@ -258,9 +261,7 @@ flowchart LR
 
 Representative use cases supported by the current codebase:
 
-- HR policy support: ask policy or workplace questions against the HR retrieval workflow and surface grounded answers with cited context.
-- Orthodox domain support: route religious and theological prompts through the Orthodox workflow with domain-specific retrieval logic.
-- Retail and spreadsheet analysis: query tabular business data through the RAG service’s DuckDB-backed Excel layer.
+- Bring your own models: save a key for OpenAI, Anthropic, Google or xAI (or add your own vLLM / OpenRouter server), then run any agent, a platform one too, on any model you turned on.
 - General agentic orchestration: use the Omni/deep-agent path for planning, background sub-agents, tool use, sandboxed code execution, and documents on the canvas.
 - Custom agents: build your own deep agent in the agent builder, with version history and YAML import.
 - Automations: run a prompt on a schedule, or chain steps into a workflow with approval points.
@@ -271,8 +272,8 @@ Representative use cases supported by the current codebase:
 | --- | --- | ---: | --- | --- |
 | `agentic_ui` | Browser chat app and reverse proxy entrypoint | `8050` | React 18, Vite 6, nginx | [UI README](magenticx/agentic_ui/README.md) |
 | `dialogue_bridge` | Authenticated BFF (Entra sign-in, KMS-signed sessions), persistence layer, detached run manager, per-user MCP registry | `8002` | FastAPI, SQLAlchemy, Alembic, Postgres | [Bridge README](magenticx/dialogue_bridge/README.md) |
-| `agents` | Streaming agent runtime, async sub-agents and AG-UI normalization | `8003` | FastAPI, LangGraph, deepagents, OpenAI | [Agents README](magenticx/agents/README.md) |
-| `rag_service` | Retrieval and SQL over spreadsheet-backed data | `8001` (internal) | FastAPI, Chroma, DuckDB | [RAG README](magenticx/rag_service/README.md) |
+| `agents` | Streaming agent runtime, async sub-agents and AG-UI normalization | `8003` | FastAPI, LangGraph, deepagents, LangChain provider integrations | [Agents README](magenticx/agents/README.md) |
+| `rag_service` | Retrieval and SQL over spreadsheet-backed data, kept for a future RAG plan (no caller today) | `8001` (internal) | FastAPI, Chroma, DuckDB | [RAG README](magenticx/rag_service/README.md) |
 | `mcp_gateway` | Egress proxy for all MCP traffic (public internet only) | `4750` (internal) | Smokescreen | [MCP servers](docs/flows/mcp-servers.md) |
 | `vectordb` | Persistent vector storage for retrieval | `8000` (internal) | Chroma 0.6.3 | integrated |
 | `chat_postgres` | `chat_db` (conversations, attachments, the `streaming_*` run lifecycle on `messages`, message embeddings) and the agents' `agent_runtime` database (checkpoints, files, tasks, skills, memory) | `5432` | PostgreSQL 16 + pgvector | [schema](docs/architecture/database-schema.md) |
@@ -313,7 +314,7 @@ Representative use cases supported by the current codebase:
 
 - Docker and Docker Compose — every service runs in a container
 - A Microsoft Entra ID app registration (sign-in is Entra-only; there is no username/password login)
-- OpenAI API access for the configured models
+- A key for at least one model provider (OpenAI, Anthropic, Google or xAI). There is no platform key: each user saves their own in **Settings → Providers** after signing in; voice needs OpenAI
 - Node.js 22 and Python 3.12 only for running tests and checks on the host
 
 ### Core Stack
@@ -418,12 +419,13 @@ flowchart TD
     Agents -->|"HTTP :8002 (internal routes)"| Bridge
     Agents -->|"Postgres :5432 (agent_runtime)"| PG
     Agents -->|"Redis :6379 (task streams)"| Redis
-    Agents -->|"HTTP :8001"| RAG["rag_service :8001"]
+    Agents -.->|"HTTP :8001 (no caller today)"| RAG["rag_service :8001"]
     Agents & Bridge -->|"CONNECT :4750"| Egress["mcp_gateway :4750"]
     Egress -->|"HTTPS :443"| MCP["Remote MCP servers"]
     Agents -.->|"HTTP :8090 (optional)"| Sandbox["sandbox_runner :8090"]
     RAG -->|"HTTP :8000"| Chroma["vectordb :8000"]
-    Agents & RAG -->|"HTTPS"| OpenAI["OpenAI API"]
+    Agents & RAG -->|"HTTPS, the user's key"| Providers["Model providers"]
+    Egress -->|"HTTPS :443"| Custom["Users' own model servers"]
 ```
 
 ### Chat Lifecycle

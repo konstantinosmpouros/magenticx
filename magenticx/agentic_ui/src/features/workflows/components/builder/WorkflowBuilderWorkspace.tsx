@@ -886,7 +886,13 @@ export function WorkflowBuilderWorkspace({
         ) : null}
         <Tooltip>
           <TooltipTrigger asChild>
-            <button type="button" onClick={() => void save()} disabled={saving !== null} className={BAR_PRIMARY}>
+            <button
+              type="button"
+              data-tour="workflow-save"
+              onClick={() => void save()}
+              disabled={saving !== null}
+              className={BAR_PRIMARY}
+            >
               {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : null}
               {busyLabel ?? (savedId ? "Save" : "Create")}
             </button>
@@ -1041,6 +1047,7 @@ export function WorkflowBuilderWorkspace({
               exit={reduceMotion ? { opacity: 0 } : { x: "-100%" }}
               transition={{ duration: reduceMotion ? 0 : PALETTE_MOTION.durationMs / 1000, ease: PALETTE_MOTION.ease }}
               data-testid="workflow-palette"
+              data-tour="workflow-palette"
               onKeyDown={(event) => {
                 if (event.key === "Escape" && !event.defaultPrevented) {
                   event.preventDefault();
@@ -1136,6 +1143,7 @@ export function WorkflowBuilderWorkspace({
                   aria-label="Open the steps"
                   aria-expanded={false}
                   data-testid="workflow-palette-open"
+                  data-tour="workflow-palette"
                 >
                   <Shapes className="h-3.5 w-3.5" aria-hidden />
                   Steps
@@ -1149,7 +1157,12 @@ export function WorkflowBuilderWorkspace({
           ) : null}
           {mobile && preview === null ? (
             <div className="absolute bottom-3 right-3 z-10 flex gap-2">
-              <button type="button" className={cn(BAR_SECONDARY, "bg-card shadow-sm")} onClick={() => setPaletteOpen(true)}>
+              <button
+                type="button"
+                data-tour="workflow-palette"
+                className={cn(BAR_SECONDARY, "bg-card shadow-sm")}
+                onClick={() => setPaletteOpen(true)}
+              >
                 <PanelLeft className="h-3.5 w-3.5" aria-hidden />
                 Add step
               </button>

@@ -48,7 +48,7 @@ const cmd = (name: string, overrides: Partial<SlashCommand> = {}): SlashCommand 
 });
 const CATALOG = [
   cmd("explain"), cmd("export", { kind: "action" }), cmd("compact", { kind: "action" }),
-  cmd("rename", { kind: "action", argumentHint: "[new title]" }),
+  cmd("rename", { kind: "action", argumentHint: "[new title — optional]" }),
   cmd("remember", { available: false, unavailableReason: "Memory is turned off in your settings." }),
   cmd("files", { kind: "action" }),
 ];
@@ -157,7 +157,8 @@ describe("useSlashCommands", () => {
 describe("the actions", () => {
   const ctx = (overrides = {}) => ({
     conversationId: "c1", compaction: null, handleNewChat: vi.fn(), openProfilePanel: vi.fn(),
-    openAgentMemory: vi.fn(), handleRenameConversation: vi.fn(), openFullConversationShareDialog: vi.fn(), exportConversationPdf: vi.fn(),
+    openAgentMemory: vi.fn(), handleRenameConversation: vi.fn(), handleRetitleConversation: vi.fn(),
+    branchLeafMessageId: "m9" as string | null, openFullConversationShareDialog: vi.fn(), exportConversationPdf: vi.fn(),
     notify: vi.fn(), ...overrides,
   });
 
@@ -168,11 +169,19 @@ describe("the actions", () => {
     expect(c.notify).toHaveBeenCalledWith("Can't compact right now", "Not yet.");
     run("memories", "");
     expect(c.openAgentMemory).toHaveBeenCalled();     // the agent's own page, not Settings
-    run("rename", "");
-    expect(c.notify).toHaveBeenCalledWith("Type the new title after /rename");
+    run("rename", "");   // no text: retitle from the branch on screen
+    expect(c.handleRetitleConversation).toHaveBeenCalledWith("c1", "m9");
+    expect(c.handleRenameConversation).not.toHaveBeenCalled();
     run("rename", "New title");
     expect(c.handleRenameConversation).toHaveBeenCalledWith("c1", "New title");
     run("files", "");   // not offered yet: ignored
+  });
+
+  it("asks for a message before retitling an empty branch", () => {
+    const c = ctx({ branchLeafMessageId: null });
+    createCommandActions(c)("rename", "");
+    expect(c.notify).toHaveBeenCalledWith("Nothing to title yet", "Send a message first.");
+    expect(c.handleRetitleConversation).not.toHaveBeenCalled();
   });
 });
 

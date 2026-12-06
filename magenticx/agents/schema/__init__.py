@@ -22,7 +22,11 @@ from schema.async_tasks import (
 from schema.catalog import (
     AgentDefinition,
     AgentManifest,
-    AgentModelOption,
+    CatalogModel,
+    CatalogPrice,
+    CatalogRefreshResult,
+    ModelSlotOut,
+    ProviderValidation,
     BuiltinToolInfo,
 )
 from schema.commands import CommandListResponse, CommandOut
@@ -146,7 +150,11 @@ __all__ = [
     "AgentDefinition",
     "AgentFile",
     "AgentIssue",
-    "AgentModelOption",
+    "CatalogModel",
+    "CatalogPrice",
+    "CatalogRefreshResult",
+    "ModelSlotOut",
+    "ProviderValidation",
     "BuiltinToolInfo",
     "CredentialsResponse",
     "McpAccessBundle",

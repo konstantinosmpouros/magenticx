@@ -93,7 +93,7 @@ async def test_without_a_session_it_opens_its_own(agent_rows, own_sessions, seed
 async def test_create_conversation(client, agent_rows, seeded_user, monkeypatch, which, expected):
     agents = await agent_rows()
 
-    async def no_title(_first_message):
+    async def no_title(_first_message, **_):
         return None
 
     monkeypatch.setattr(engine.conversations.titles, "generate_conversation_title", no_title)

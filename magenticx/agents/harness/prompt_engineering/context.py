@@ -13,8 +13,6 @@ the mount); this mirrors it for the prompt.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
-from typing import Optional
 
 
 @dataclass(frozen=True)
@@ -69,9 +67,6 @@ class PromptContext:
     #: at its next step (``harness.middlewares.steering``), so how to treat
     #: one is worth explaining (``steering_prompt``).
     reads_interjections: bool = False
-    #: Wall-clock for the run, injected rather than read inside a prompt so the
-    #: composed text is deterministic under test.
-    now: Optional[datetime] = None
     #: The already-composed personalization block, or "" when inactive. Passed
     #: through rather than rebuilt here — ``harness.personalization`` owns its
     #: wording and hardening.

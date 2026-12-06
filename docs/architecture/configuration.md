@@ -156,6 +156,7 @@ Who signs session JWTs and which public keys verify them. Production signs with 
 | `WORKFLOW_RUN_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `6` / `60` | Workflows, per user: starting or resuming a run — each spends work on the user's behalf, so the tightest bucket. |
 | `MESSAGE_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `30` / `60` | Message creation (attachment/blob growth) per user. |
 | `SUGGESTIONS_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `10` / `60` | Starter-suggestion generation (LLM-backed) per user. |
+| `TITLE_GENERATE_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `10` / `60` | `/rename` with no text (`POST …/title/generate`, one main-model call) per user. |
 | `COMPACTION_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `10` / `600` | Compacting a conversation (the context panel's button or `/compact`), or undoing it (plan 34), per user, after auth — each compaction is a summary call over most of the conversation. |
 | `SOURCES_READ_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `120` / `60` | Reading a conversation's citation sources (`GET /v1/conversations/{user}/{conversation}/sources`, plan 42), per user, after auth — each read is one agents-service call. |
 | `DOCUMENT_READ_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `120` / `60` | Opening a canvas document, its history or one version (`GET /v1/conversations/{user}/{conversation}/documents…`, plan 44), per user, after auth — each read is one agents-service call. |
@@ -185,6 +186,15 @@ Who signs session JWTs and which public keys verify them. Production signs with 
 | `MCP_OAUTH_START_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `10` / `60` | Starting an MCP OAuth connection, per user. |
 | `MCP_OAUTH_CALLBACK_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `20` / `60` | The public OAuth callback (`GET /v1/plugins/oauth/callback`), **per client IP** (no session to key on). |
 | `MCP_CLIENT_METADATA_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `60` / `60` | Our public OAuth client metadata document (`GET /v1/plugins/oauth/client-metadata.json`), **per client IP**. |
+| `PROVIDER_READ_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `60` / `60` | Settings → Providers (plan 47), per user: the provider list and the picker list (`GET /v1/providers/{uid}`, `…/models`). |
+| `PROVIDER_KEY_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `10` / `3600` | Saving a provider key (`PUT …/{provider}/key`), per user — each seals a secret and makes an outbound test call. |
+| `PROVIDER_TEST_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `20` / `3600` | Re-testing a provider (`POST …/{provider}/test`), per user. |
+| `PROVIDER_TOGGLE_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `60` / `3600` | Turning a provider on or off (`PATCH …/{provider}`), per user. |
+| `PROVIDER_REMOVE_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `10` / `3600` | Removing a provider and its key (`DELETE …/{provider}`), per user. |
+| `MODEL_SLOTS_READ_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `60` / `60` | An agent's model slots (`GET /v1/agents/{uid}/{agent}/model`, also the composer's effort picker), per user. |
+| `MODEL_SLOTS_WRITE_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `20` / `60` | Changing an agent's model per slot (`PUT …/model`), per user. |
+| `ONBOARDING_READ_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `120` / `60` | Reading the "Get started" checklist (`GET /v1/preferences/{uid}/onboarding`), per user. |
+| `ONBOARDING_WRITE_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `60` / `60` | Changing the checklist (`PATCH /v1/preferences/{uid}/onboarding`), per user. |
 | `USER_RATE_LIMIT_MAX_CALLS` | `300` | App-wide aggregate budget per verified user (per-IP fallback) per window. |
 | `USER_RATE_LIMIT_WINDOW_SECONDS` | `60` | Budget window. |
 | `INFERENCE_MAX_ACTIVE_RUNS_PER_USER` | `5` | Concurrent in-flight runs per user. |
@@ -276,6 +286,20 @@ The per-user secrets store (plan 46 Part A): MCP tokens, custom-header keys, OAu
 
 The open limits are counted in Redis in one-minute fixed windows and, unlike the route rate limits, **fail closed**: Redis down means no secret is opened (503).
 
+### Model providers (`ProviderSettings`)
+
+Each user's own model providers and keys (plan 47). See [keys-and-providers](../flows/keys-and-providers.md). Rate limits are in the table above (`PROVIDER_*`, `MODEL_SLOTS_*`). The keys themselves are `user_secrets` rows (§ User secrets above).
+
+| Env var | Default | What it does |
+| --- | --- | --- |
+| `LLM_ENDPOINTS` | `[]` | The admin-defined OpenAI-compatible endpoints offered to users, as JSON (a list, or an object keyed by id) — the **same value the agents service reads**: it is deliberately **not** wired into either compose or `.env.example` (owner decision: a user adds their own server in Settings → Providers instead, `CUSTOM_MODEL_SERVERS_MAX` below), so it takes effect only when added to both services' environment at deploy time — for servers inside the stack's own network, which the egress proxy would refuse. The bridge keeps only each entry's `id` (`[A-Za-z0-9][A-Za-z0-9_.-]{0,39}`, unique), display name (`name`, `display_name` or `label`; else the id) and whether a per-user key is needed (`needs_key`, `requires_key` or `key_required`; default `true`). The base URL and models stay in agents: no user can point anything at a host. Offered as provider `endpoint:<id>` to every user. A bad id, or one starting with `custom-` (reserved for users' own servers), is a startup error. |
+| `CUSTOM_MODEL_SERVERS_MAX` | `10` | How many custom OpenAI-compatible servers one user may add in Settings → Providers (0–50; plan 47 §3.12). Each is the user's own provider `endpoint:custom-<16 hex>`, reached only through the `mcp_gateway` egress proxy (the agents service's `MCP_GATEWAY_URL`; empty = custom servers cannot be reached). |
+| `PROVIDER_VALIDATE_TIMEOUT_SECONDS` | `15.0` | The whole test call through the agents service (`POST /providers/{id}/validate`, which gives the provider 10 s); a timeout counts as unreachable (0 < x ≤ 60). |
+| `PROVIDER_CHECK_INTERVAL_HOURS` | `24` | The daily check re-tests an active provider last checked longer ago than this (1–168). |
+| `PROVIDER_CHECK_LOOP_SECONDS` | `3600` | How often the check loop wakes (60–86400); a full batch looks again at once. |
+| `PROVIDER_CHECK_BATCH_SIZE` | `50` | Providers re-tested per pass (1–1000). |
+| `MODEL_CATALOG_CACHE_SECONDS` | `60` | How long the agents service's model catalogue (`GET /catalog/models`) is kept in the bridge before it is asked again (0–3600). The picker rule and the save-time check read it. |
+
 ### MCP servers (`McpSettings`)
 
 Per-user MCP servers (plan 46 Part D): the registry, test connection, OAuth and the background sweep. See [mcp-servers](../flows/mcp-servers.md). Rate limits are in the table above (`MCP_*_RATE_LIMIT_*`).
@@ -328,6 +352,9 @@ Per-user MCP servers (plan 46 Part D): the registry, test connection, OAuth and 
 | `GENERATION_SUGGESTION_MIN_CANDIDATES` | `6` | Min suggestion candidates expected. |
 | `GENERATION_SUGGESTION_COUNT` | `10` | Suggestions requested. |
 | `GENERATION_SUGGESTION_RECENT_CONTEXT_COUNT` | `8` | Recent messages fed as suggestion context. |
+| `GENERATION_TITLE_BRANCH_TAIL_MESSAGES` | `6` | `/rename` with no text: the last messages of the branch put in the excerpt (with its first user message). |
+| `GENERATION_TITLE_BRANCH_MESSAGE_MAX_CHARS` | `1500` | Cap on one message in that excerpt. |
+| `GENERATION_TITLE_BRANCH_MAX_CHARS` | `8000` | Cap on the whole excerpt; the oldest tail messages go first. |
 
 ### Agent-builder "Try it" (`AgentTrialSettings`)
 
@@ -414,20 +441,15 @@ Per-destination `httpx` timeouts, in seconds. Each destination has four knobs: `
 
 ## agents
 
-LangGraph + DeepAgents runtime. Configuration splits into runtime infra, the durable checkpointer, per-workflow model selection, and the deep-agent filesystem.
+LangGraph + DeepAgents runtime. Configuration splits into runtime infra, the durable checkpointer, the model catalogue, and the deep-agent filesystem. **There is no model-provider key**: every model and embedding call runs on the user's own key, delivered per request in `X-Provider-Credentials` (plan 47, [keys-and-providers](../flows/keys-and-providers.md)), so the service boots without one.
 
-### App, API keys, RAG, MCP
+### App, MCP, traces
 
 | Env var | Default | What it does |
 | --- | --- | --- |
 | `LOG_SERVICE_NAME` | `agents` | `service` field in logs. |
 | `APP_ENV` / `ENV` | `development` | Environment name. |
 | `APP_VERSION` / `IMAGE_TAG` | `unknown` | Version stamped on logs. |
-| `OPENAI_API_KEY` | (secret) | OpenAI key for all LLM, STT/TTS, and realtime calls. |
-| `ANTHROPIC_API_KEY` | (secret, optional) | Anthropic key; `None` if unset. |
-| `RAG_BASE_URL` | `https://rag_service:8001` | rag_service base URL. |
-| `RAG_REQUEST_TIMEOUT_SECONDS` | `30` | Read timeout for rag calls. |
-| `RAG_CONNECT_TIMEOUT_SECONDS` | `15` | Connect timeout for rag calls. |
 | `MCP_GATEWAY_URL` | `""` (MCP off) | The `mcp_gateway` egress proxy (Smokescreen), `http://mcp_gateway:4750`; every MCP session leaves through it as a `CONNECT` tunnel, with no direct fallback. **Empty = MCP off**: no MCP connection at all, runs use the agent's own tools only, `GET /tools` returns `[]`, and declared MCP tools list as unavailable. Both composes hardcode it (it is no longer an `.env` setting). See [mcp-servers](../flows/mcp-servers.md). |
 | `MCP_CONNECT_TIMEOUT_SECONDS` | `10` | Deadline (0 < x ≤ 120) per server session for connect, MCP handshake and tool listing, for both run sessions and catalog fetches. A server that misses it costs only its own tools (`mcp_session_unavailable`); a failed catalog fetch is not retried for 30 s. |
 | `MCP_READ_TIMEOUT_SECONDS` | `300` | How long one MCP response (a tool call, an SSE event) may take to arrive (0 < x ≤ 1800). |
@@ -441,8 +463,8 @@ LangGraph + DeepAgents runtime. Configuration splits into runtime infra, the dur
 
 | Env var | Default | What it does |
 | --- | --- | --- |
-| `INTERNAL_CA_CERT_PATH` | `None` | CA to verify rag_service (and to enable Postgres TLS on the checkpointer URL). |
-| `INTERNAL_CLIENT_CERT_PATH` | `None` | Client cert presented for mTLS to rag_service. |
+| `INTERNAL_CA_CERT_PATH` | `None` | CA to verify the bridge and the sandbox runner (and to enable Postgres TLS on the checkpointer URL and Redis). |
+| `INTERNAL_CLIENT_CERT_PATH` | `None` | Client cert presented for mTLS to the bridge and the sandbox runner. |
 | `INTERNAL_CLIENT_KEY_PATH` | `None` | Matching client key. |
 
 ### Durable checkpointer (`CheckpointerSettings`)
@@ -464,7 +486,7 @@ LangGraph + DeepAgents runtime. Configuration splits into runtime infra, the dur
 | Env var | Default | What it does |
 | --- | --- | --- |
 | `TRUSTED_PROXY_HEADER_NAME` | `X-Internal-Proxy-Secret` | Header carrying the internal-caller secret. |
-| `INTERNAL_SERVICE_SECRET` / `INTERNAL_SERVICE_SECRET_FILE` | (secret) | **Required — refuses to start without it.** Checked on every route; sent on calls to rag_service, the bridge and the sandbox runner. Settings field `proxy.internal_service_secret`. `TRUSTED_PROXY_SECRET` is not read. |
+| `INTERNAL_SERVICE_SECRET` / `INTERNAL_SERVICE_SECRET_FILE` | (secret) | **Required — refuses to start without it.** Checked on every route; sent on calls to the bridge and the sandbox runner. Settings field `proxy.internal_service_secret`. `TRUSTED_PROXY_SECRET` is not read. |
 | `LOG_LEVEL` | `INFO` | Root log level. |
 | `LOG_FORMAT` | `console` | `console` / `json` (production sets `json`). |
 | `LOG_TIMEZONE` / `TZ` | `Europe/Athens` | Timestamp timezone. |
@@ -475,23 +497,23 @@ LangGraph + DeepAgents runtime. Configuration splits into runtime infra, the dur
 | Env var | Default | What it does |
 | --- | --- | --- |
 | `DISABLED_AGENT_SLUGS` | (empty, CSV) | Agent slugs to hide from discovery (normalized lowercase, de-duped). |
-| `ALLOWED_AGENT_MODELS` | `gpt-6-luna`, `gpt-5`, `gpt-4o`, `gpt-4o-mini` (all `openai:`) | The platform's models, `provider:model` → facts, as JSON — see **Models** below. |
+| `MODEL_OVERRIDES` | `{}` | Admin overrides on the collected model catalogue (plan 47 §3.10), JSON: per `provider:model` spec, any fact (context window, efforts, …, also `kind` — `chat` / `embedding` / `other` — and an embedding model's `dimensions`) or `{"hidden": true}`. The only hand-written part of the model list — see **Models** below. Empty = none. |
+| `LLM_ENDPOINTS` | `[]` | Admin-defined OpenAI-compatible endpoints as a JSON list of `{id, name, base_url, needs_key, models}`, e.g. a local vLLM inside the stack's network, reached directly. A model may declare its facts, including `kind: "embedding"` and `dimensions` for an embedding model. Ids starting with `custom-` are refused (users' own servers, which arrive per request in `X-Provider-Endpoints` and always go through the egress proxy). The bridge reads the same variable for the public facts (§ Model providers); not wired into the composes or `.env.example` (set at deploy time when wanted). |
 | `TITLE_CANDIDATE_COUNT` | `4` | Title candidates generated. |
 | `TITLE_MIN_CANDIDATES` | `3` | Min acceptable title candidates. |
 | `TITLE_MAX_LEN` | `120` | Max title length. |
 | `TITLE_TEMPERATURE` | `1.0` | Title-generation temperature. |
-| `TITLE_MAX_TOKENS` | `128` | Title-generation token cap. |
+| `TITLE_MAX_TOKENS` | `1024` | Title-generation output cap. Titles run on the conversation's own main model (plan 47 §3.6), whose reasoning counts against it at the lowest effort. |
 | `SUGGESTION_COUNT` | `10` | Suggestions generated. |
 | `SUGGESTION_MAX_LEN` | `160` | Max suggestion length. |
 | `SUGGESTION_TEMPERATURE` | `0.8` | Suggestion temperature. |
-| `SUGGESTION_MAX_TOKENS` | `320` | Suggestion token cap. |
+| `SUGGESTION_MAX_TOKENS` | `2048` | Suggestion output cap (same reason). |
+| `SIDE_CALL_TIMEOUT_SECONDS` | `30` | Bound on one title or suggestions call, retries included. Side calls run on the agent's main model at the lowest effort it lists (`none`, else `minimal`, else `low`; none of them → no effort sent); there is no separate utility model. |
 
 ### Runtime models & realtime voice (`RuntimeModelsSettings`, `RealtimeSettings`)
 
 | Env var | Default | What it does |
 | --- | --- | --- |
-| `TITLE_MODEL` | `openai:gpt-4o-2024-08-06` | Model for title generation. |
-| `SUGGESTIONS_MODEL` | `openai:gpt-4o-2024-08-06` | Model for follow-up suggestions. |
 | `OPENAI_STT_MODEL` | `gpt-4o-transcribe` | Dictation (speech-to-text) model. |
 | `READ_ALOUD_MODEL` | `gpt-4o-mini-tts` | Read-aloud (TTS) model. |
 | `READ_ALOUD_FORMAT` | `mp3` | Read-aloud audio format. |
@@ -504,43 +526,17 @@ LangGraph + DeepAgents runtime. Configuration splits into runtime infra, the dur
 | `REALTIME_POOL_TIMEOUT_SECONDS` | `15.0` | Realtime pool timeout. |
 | `REALTIME_ERROR_BODY_MAX_CHARS` | `1000` | Max chars of an upstream error body surfaced. |
 
-### Workflow agents — model & retrieval selection
+### Agent models
 
-Each built-in workflow agent picks its models per node. All accept `openai:<model>` (or `anthropic:<model>`) strings.
-
-**HR** (`HR_*`): `HR_COLLECTION_NAME=hr_policies_v4`, `HR_RETRIEVE_TOP_K=2`, plus `HR_ANALYSIS_MODEL`, `HR_SIMPLE_GENERATION_MODEL`, `HR_QUERY_REFLECTIVE_MODEL`, `HR_QUERY_NO_REFLECTIVE_MODEL`, `HR_DOC_RANKING_MODEL`, `HR_SUMMARIZATION_MODEL`, `HR_COMPLEX_GENERATION_MODEL`, `HR_REFLECTION_MODEL` (defaults mix `gpt-4o-2024-08-06`, `gpt-5-2025-08-07`, `o3-mini`, `gpt-4.1-2025-04-14`).
-
-**Orthodox** (`ORTHODOX_*`): `ORTHODOX_COLLECTION_NAME=athanasios-muthlinaios`, `ORTHODOX_RETRIEVE_TOP_K=10`, plus the same model-node set (defaults mix `gpt-4o-2024-08-06`, `o3-mini`, `o4-mini`, `gpt-5-2025-08-07`).
-
-**Retail** (`RETAIL_*`): `RETAIL_TABLE_NAME="Financial Sample"` (the DuckDB source table; the runtime table name is normalized from it), `RETAIL_SCHEMA_TIMEOUT_SECONDS=30`, `RETAIL_QUERY_CONNECT_TIMEOUT_SECONDS=10`, `RETAIL_QUERY_TIMEOUT_SECONDS=30`, plus `RETAIL_ANALYSIS_MODEL`, `RETAIL_SIMPLE_GENERATION_MODEL`, `RETAIL_SQL_GENERATION_MODEL`, `RETAIL_SQL_ERROR_GENERATION_MODEL`, `RETAIL_ANSWER_GENERATION_MODEL`.
+The three LangGraph workflow agents (HR, Orthodox, Retail) and their `HR_*` / `ORTHODOX_*` / `RETAIL_*` settings are gone (plan 47); no LangGraph agent ships today.
 
 **Omni deep agent** (`OMNI_*`): `OMNI_MAIN_MODEL`, `OMNI_RESEARCHER_MODEL` and `OMNI_WRITER_MODEL` all default to `openai:gpt-6-luna`.
 
-**Models** (`ALLOWED_AGENT_MODELS`): the one list of the platform's models, each `provider:model` key with what to know about it (`ModelInfo`). The order is the builder's.
+**Models** (plan 47 §3.10): `ALLOWED_AGENT_MODELS` is **removed**. Which models exist and what each can do is **collected**, never hand-written: the provider's own list (called with the user's key) says which models a user can pick, and the `model_catalog` table in `agent_runtime` — refreshed daily from models.dev and the providers' own facts — says what each can do (context window, max output, reasoning, effort levels, tool calling, inputs, release date, price as an estimate). Merge per model: `MODEL_OVERRIDES` → the provider's facts → models.dev → the installed LangChain profile → unknown. Each row has a `kind` — `chat`, `embedding` or `other` (models.dev's `type`; Google's `supportedGenerationMethods`, where `embedContent` without `generateContent` means embedding; or an override / endpoint declaration) — and, for an embedding model, `dimensions` (models.dev's `limit.output` when > 1, an override, or learned from the first vector). **Offered** is per kind: a chat model when it has a known context window, can call tools and is not hidden; an embedding model when it is not hidden. The chat pickers show only `chat`, the bridge's embedding-model choice only `embedding`. The bridge reads the catalogue through `GET /catalog/models` (the picker rule, [keys-and-providers](../flows/keys-and-providers.md)); the agents harness reads it directly for windows, efforts and the reasoning-summary switch. The exact shapes of `MODEL_OVERRIDES` and `LLM_ENDPOINTS` are in `agents/core/settings.py`.
 
-```json
-{
-  "openai:gpt-6-luna":  {"reasoning": true,  "context_window": 1050000,
-                         "efforts": ["low", "medium", "high"], "default_effort": "medium"},
-  "openai:gpt-5":       {"reasoning": true, "efforts": ["low", "medium", "high"], "default_effort": "medium"},
-  "openai:gpt-4o":      {"reasoning": false},
-  "openai:gpt-4o-mini": {"reasoning": false}
-}
-```
+**Reasoning summaries** (`REASONING_SUMMARY`, default `auto`; `concise` / `detailed` / `off`): every OpenAI reasoning model is built asking for its summary of its reasoning (`reasoning_summary_kwargs`), which streams into the chat's CoT as thoughts and shows in Langfuse. `off` asks for none — OpenAI may require a verified organization for summaries. Which models reason: their `reasoning` in the model catalogue (see **Models** above). See `harness/models/providers/openai.py`.
 
-| Fact | Used for | Unset |
-| --- | --- | --- |
-| *(the key)* | The only models a user-authored agent or a workflow LLM node may select (built-ins are not constrained by it) | — |
-| `reasoning` | Asked for its reasoning summary (**Reasoning summaries** below); a non-reasoning model would reject that parameter | The pinned `langchain-openai`'s table decides (gpt-5, o3, o4-mini → yes; gpt-4o, gpt-4.1 → no; unknown → no) |
-| `context_window` | Compaction and the sidebar's context gauge; registered through deepagents' `ProviderProfile` before an agent builds its model (`DeepAgent.register_model_windows`) | The table's window; a model newer than it (gpt-6-luna) then has none |
-| `efforts` | The reasoning efforts it accepts, weakest first, from `minimal` / `low` / `medium` / `high` / `xhigh`: the composer offers these for an agent whose main model this is (**Reasoning effort** below) | None: no picker, and no effort is ever sent to it |
-| `default_effort` | Where the picker starts; must be one of `efforts` (refused at startup otherwise) | None (the picker starts on the middle level) |
-
-A model newer than the pinned `langchain-openai` needs both facts stated. An unknown fact is refused at startup. A bare list (`["openai:a", "openai:b"]`, or `openai:a,openai:b`) still works, every fact then unset.
-
-**Reasoning summaries** (`REASONING_SUMMARY`, default `auto`; `concise` / `detailed` / `off`): deep agents ask every OpenAI reasoning model in the tree for its summary of its reasoning, which streams into the chat's CoT as thoughts and shows in Langfuse. `off` asks for none — OpenAI may require a verified organization for summaries. Which models reason: their `reasoning` in `ALLOWED_AGENT_MODELS`, else the table (see **Models** above). See `harness/models/reasoning_summary.py`.
-
-**Reasoning effort** (no env var of its own; the levels are the models' `efforts` above): the user picks how hard the agent thinks per message in the composer, the bridge stores it on the user message and puts it in the run context as `effort`, and `EffortMiddleware` sends it with every model call whose model lists that level — the main agent, every sub-agent and every background task (they inherit it). OpenAI gets `reasoning.effort`, with the reasoning summary kept. Any other model call (a gpt-4o sub-agent, a LangGraph agent's own chains) is sent exactly what it was before. `GET /agents/{user_id}/{agent_slug}/model` tells the composer which levels the agent's main model accepts. See `harness/models/effort.py`.
+**Reasoning effort** (no env var of its own; the levels are the model catalogue's effort levels): the user picks how hard the agent thinks per message in the composer, the bridge stores it on the user message and puts it in the run context as `effort`, and `EffortMiddleware` sends it with every model call whose model lists that level — the main agent, every sub-agent and every background task (they inherit it). OpenAI gets `reasoning.effort`, with the reasoning summary kept. Any other model call (a gpt-4o sub-agent, say) is sent exactly what it was before. `GET /agents/{user_id}/{agent_slug}/model` tells the composer which levels the agent's main model accepts. See `harness/models/effort.py`.
 
 ### Deep-agent filesystem, conversation files & summarization
 
@@ -599,7 +595,7 @@ No GitHub token: the design spends at most four REST calls a day (the branch hea
 
 ## rag_service
 
-The generic retrieval backend — the smallest surface (5 vars beyond TLS).
+The generic retrieval backend — the smallest surface. It holds **no model key** (plan 47): `/retrieve/{collection}` builds its `OpenAIEmbeddings` (`text-embedding-3-large`) per request from the caller's `openai` key in `X-Provider-Credentials` and answers `428 provider_key_missing` without it, so the service boots without a key. Nothing calls `/retrieve` today.
 
 | Env var | Default | What it does |
 | --- | --- | --- |
@@ -609,7 +605,6 @@ The generic retrieval backend — the smallest surface (5 vars beyond TLS).
 | `LOG_REDACTION_SECRET` / `LOG_REDACTION_SECRET_FILE` | (secret) | `client_ip` hash key; random per-process fallback if unset. On Dennis it comes from `LOG_REDACTION_SECRET_WRAPPED` (plan 48). |
 | `RAG_HOST` | `vectordb` | ChromaDB host. |
 | `RAG_PORT` | `8000` | ChromaDB port. |
-| `OPENAI_API_KEY` / `OPENAI_API_KEY_FILE` | (secret) | Key for embedding queries. |
 | `TRUSTED_PROXY_HEADER_NAME` | `X-Internal-Proxy-Secret` | Internal-caller header. |
 | `INTERNAL_SERVICE_SECRET` / `INTERNAL_SERVICE_SECRET_FILE` | (secret) | **Required — refuses to start without it.** Checked on every route. `TRUSTED_PROXY_SECRET` is not read. |
 

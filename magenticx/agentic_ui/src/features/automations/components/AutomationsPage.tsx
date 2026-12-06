@@ -492,6 +492,7 @@ export default function AutomationsPage({
             </h1>
             <button
               type="button"
+              data-tour={area === "schedules" ? "automations-new" : undefined}
               onClick={onCreateInArea}
               className={cn(PRIMARY_BUTTON, "h-9 max-[480px]:w-11 max-[480px]:px-0")}
             >

@@ -8,8 +8,8 @@ The `agents` service is the inference and orchestration layer for the project. I
 - runs every sub-agent as a background task on its own thread (async sub-agents, plan 41)
 - opens one MCP session per server the run may use (its MCP access bundle from the bridge — the servers the user added to their registry, catalogue picks or custom ones; there are no built-in servers), every one through the `mcp_gateway` egress proxy (`MCP_GATEWAY_URL`; empty in the code = MCP off, set by both composes)
 - serves the agent's own data: conversation files, sources, documents, memory, skills, agent definitions and workflows
-- delegates retrieval and SQL execution to the RAG service
 - provides utility endpoints for speech-to-text, read-aloud, realtime voice, embeddings, titles and starter suggestions
+- holds no model key: every model call runs on the caller's own provider key, sent per request in `X-Provider-Credentials` (plan 47)
 
 This README is the entry point for `magenticx/agents`. The full, authoritative reference is [docs/development/agents-service-reference.md](../../docs/development/agents-service-reference.md).
 
@@ -33,11 +33,10 @@ flowchart LR
     UI[agentic_ui] --> BFF[dialogue_bridge]
     BFF --> AGENTS[agents service]
     AGENTS -.->|memory search, MCP credentials, steering| BFF
-    AGENTS --> LLM[model providers: OpenAI, Anthropic]
+    AGENTS --> LLM[model providers on the user's key: OpenAI, Anthropic, Google, xAI, admin endpoints]
+    GW --> CS[the user's own OpenAI-compatible servers]
     AGENTS --> PG[(agent_runtime: Postgres pgvector pg16)]
     AGENTS --> REDIS[(Redis: task streams)]
-    AGENTS --> RAG[rag_service]
-    RAG --> VECTOR[Chroma]
     AGENTS -.->|optional, per run| GW[mcp_gateway egress proxy]
     GW --> MCP[remote MCP servers: the user's own]
     AGENTS -.->|optional: execute| SBX[../sandbox runner, gVisor]
@@ -229,8 +228,9 @@ One router file per resource under `router/`; the full per-endpoint table is in 
 | Router | Main paths | Purpose |
 | --- | --- | --- |
 | `inference.py` | `/agents/{slug}/stream`, `/resume`, `/compact`, `/compact/undo` | Runs, HITL resume, manual compaction |
-| `catalog.py` | `/agents`, `/models`, `/builtin-tools` | Agent manifests, model list, built-in tool roster |
-| `agent_tools.py`, `commands.py` | `/agents/{user_id}/{slug}/tools`, `/model`, `/commands/{user_id}/{slug}` | Per-user tool / model / slash-command views |
+| `catalog.py` | `/agents`, `/catalog/models`, `/catalog/models/refresh`, `/builtin-tools` | Agent manifests, the model catalogue (and its on-demand refresh), built-in tool roster |
+| `agent_tools.py`, `commands.py` | `/agents/{user_id}/{slug}/tools`, `/model`, `/model-slots`, `/commands/{user_id}/{slug}` | Per-user tool / model / model-slot / slash-command views |
+| `providers.py` | `/providers/{provider_id}/validate` | Test a user's key with the provider's own model list (`utils/providers.py::check_provider_key`) |
 | `user_agents.py` | `/users/{user_id}/custom-agents/...` | Agent builder CRUD, validate, import/export, render, versions |
 | `skills.py` | `/skills/catalogue/...`, `/skills/platform`, `/users/{user_id}/skills/...`, `/agents/{slug}/users/{user_id}/skills/...` | Remote catalogue search, user pool, per-agent assignment |
 | `memories.py` | `/agents/{slug}/users/{user_id}/memories/...` | List / read / delete memory entries |
@@ -240,7 +240,7 @@ One router file per resource under `router/`; the full per-endpoint table is in 
 | `tasks.py` | `/tasks/...` | The bridge's background-task API (get, list, cancel, resume, notified) |
 | `workflows.py` | `/workflows/...` | Workflow catalogue, validate, CRUD, versions, run stream |
 | `voice.py` | `/dictate/transcribe`, `/speech/read-aloud`, `/realtime/session` | STT, TTS, OpenAI Realtime WebRTC session |
-| `generation.py`, `embeddings.py` | `/titles/generate`, `/suggestions/generate`, `/embed` | Titles, starter suggestions, embeddings for the bridge |
+| `generation.py`, `embeddings.py` | `/titles/generate`, `/suggestions/generate`, `/embed` | Titles and starter suggestions on the conversation's main model (`harness/models/side_calls.py`), embeddings for the bridge (`utils/embeddings.py::embed_texts`: `{texts, model}` on the caller's key → `{embeddings, model, dimensions}`) |
 | `account.py`, `export.py` | `/users/{user_id}`, `/users/{user_id}/purge/threads`, `/users/{user_id}/export` | Account deletion and data export |
 
 `/health` (in `main.py`) is unauthenticated and exists only for the container healthcheck.
@@ -295,101 +295,15 @@ The registry (`utils/agents.py`) is built from:
 - the imports in `langgraph_agents/__init__.py` and `deep_agents/__init__.py` (Python-class agents, at import)
 - user-authored agent definitions in `agent_runtime` (`harness/agent_registry/`), resolved per user on demand
 
-Platform agents:
+Platform agents (no LangGraph agent ships today: the HR policies, Orthodox and Retail ones were deleted by plan 47; `langgraph_agents/` stays as the discovery namespace):
 
 | Slug | Runtime | Purpose | Main downstream dependency |
 | --- | --- | --- | --- |
-| `hr-policies-agent-v1` | LangGraph | HR policy and workplace procedure assistant | RAG retrieve endpoint |
-| `orthodox-agent-v1` | LangGraph | Orthodox theology and religious knowledge assistant | RAG retrieve endpoint |
-| `retail-agent-v1` | LangGraph | Retail analytics and SQL-backed data assistant | RAG Excel schema/query endpoints |
 | `omni-agent-v1` | DeepAgent | General-purpose autonomous research, writing and file agent | Deep-agent harness, the user's MCP tools, sandbox |
 
 ## 8. Concrete Agent Workflows
 
-### 8.1 HR Policies Agent
-
-Purpose:
-
-- routes HR policy questions into retrieval and synthesis
-- answers general, non-HR prompts directly
-- supports one additional retrieval cycle if reflection says evidence is insufficient
-
-```mermaid
-flowchart TD
-    A[analysis] --> B{HR policy?}
-    B -->|No| C[simple_generation]
-    B -->|Yes| D[query_gen]
-    D --> E[retrieval]
-    E --> F[doc_ranking]
-    F --> G[reflection]
-    G --> H{Need more retrieval?}
-    H -->|Yes, first cycle only| D
-    H -->|No| I[summarization]
-    I --> J[complex_generation]
-```
-
-Implementation notes:
-
-- Analyzer prompt is explicitly LSE/HR-policy oriented.
-- Retrieval calls `POST {RAG_BASE_URL}/retrieve/{collection_name}`.
-- Document ranking filters retrieved documents before summarization.
-- Final generation uses a ReAct agent and can use request-approved MCP tools.
-
-### 8.2 Orthodox Agent
-
-Purpose:
-
-- classifies religious vs non-religious requests
-- performs retrieval for religious questions
-- reflects on the final generated answer and optionally retries retrieval once
-
-```mermaid
-flowchart TD
-    A[analysis] --> B{Religious?}
-    B -->|No| C[simple_generation]
-    B -->|Yes| D[query_gen]
-    D --> E[retrieval]
-    E --> F[summarization]
-    F --> G[complex_generation]
-    G --> H[reflection]
-    H --> I{Need more retrieval?}
-    I -->|Yes, first cycle only| D
-    I -->|No| J[emit final response]
-```
-
-Implementation notes:
-
-- Retrieval calls the same RAG service but against the Orthodox collection.
-- The reflective loop is capped at one extra retrieval cycle.
-- The final response is emitted at the end of the reflection branch rather than directly in `complex_generation`.
-
-### 8.3 Retail Agent
-
-Purpose:
-
-- decides whether a prompt needs schema help, row-level data retrieval, or a generic answer
-- fetches the table schema during analysis
-- generates SQL, executes it through the RAG service, and retries once on SQL failure
-
-```mermaid
-flowchart TD
-    A[analysis + schema fetch] --> B{Intent}
-    B -->|schema_help or other| C[simple_generation]
-    B -->|data| D[query_gen]
-    D --> E[query_execution]
-    E --> F{SQL succeeded?}
-    F -->|No and sql_cycle < 2| D
-    F -->|Yes or retries exhausted| G[complex_generation]
-```
-
-Implementation notes:
-
-- Schema fetch hits `GET {RAG_BASE_URL}/excel/{table_name}/schema`.
-- SQL execution hits `POST {RAG_BASE_URL}/excel/{table_name}/query/sql`.
-- SQL regeneration uses a dedicated error-aware prompt when the first query fails.
-- Final answer generation is a ReAct agent that formats business-facing markdown.
-
-### 8.4 Omni Agent
+### 8.1 Omni Agent
 
 Purpose:
 
@@ -501,9 +415,8 @@ Configuration is loaded from environment variables in `core/settings.py` (pydant
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `OPENAI_API_KEY` | none | Required for most models, voice, titles and embeddings |
-| `ANTHROPIC_API_KEY` | none | Optional alternate model provider |
-| `RAG_BASE_URL` | `https://rag_service:8001` | Base URL for retrieval and SQL endpoints (local compose: `http://rag_service:8001`) |
+| `MODEL_OVERRIDES` | empty | JSON per model spec: correct a fact (`kind` and `dimensions` too) or hide a model |
+| `LLM_ENDPOINTS` | empty | JSON list of admin-defined OpenAI-compatible endpoints `{id, name, base_url, needs_key, models}`; a model may declare `kind: "embedding"` + `dimensions`. The bridge reads it too |
 | `DIALOGUE_BRIDGE_URL` | `https://dialogue_bridge:8002` | Reverse hop to the bridge: memory search, MCP credentials, steering |
 | `AGENT_RUNTIME_DATABASE_URL` | required | The `agent_runtime` Postgres database (checkpointer, files, memory, skills, agents, tasks, workflows) |
 | `REDIS_URL` / `REDIS_PASSWORD` | `redis://redis:6379/0` | Background-task event streams only |
@@ -518,6 +431,8 @@ Configuration is loaded from environment variables in `core/settings.py` (pydant
 
 ### 11.2 Keys and secrets
 
+There is no model key here: each user saves their own provider keys in Settings → Providers, and the bridge sends the run's keys in `X-Provider-Credentials`.
+
 | Variable | Purpose |
 | --- | --- |
 | `INTERNAL_SERVICE_SECRET` / `INTERNAL_SERVICE_SECRET_FILE` | Shared secret for trusted internal callers, sent in `X-Internal-Proxy-Secret` (`TRUSTED_PROXY_HEADER_NAME`) — the service refuses to start if unset. `TRUSTED_PROXY_SECRET` is not read |
@@ -527,16 +442,16 @@ Configuration is loaded from environment variables in `core/settings.py` (pydant
 
 Locally every key comes from `magenticx/.env`. On Dennis the three keys above are KMS-wrapped (`LANGGRAPH_AES_KEY_WRAPPED`, `ASYNC_TASKS_LAUNCH_SECRET_WRAPPED`, `LOG_REDACTION_SECRET_WRAPPED`) and unwrapped at boot with OCI KMS (`core/security/kms.py`, plan 48). There is no `secrets/` folder and no Vault. See [secrets](../../docs/architecture/secrets.md).
 
-### 11.3 Utility model settings
+### 11.3 Default and speech model settings
 
 | Variable | Default |
 | --- | --- |
-| `TITLE_MODEL` | `openai:gpt-4o-2024-08-06` |
-| `SUGGESTIONS_MODEL` | `openai:gpt-4o-2024-08-06` |
+| `DEFAULT_AGENT_MODEL` | `openai:gpt-6-luna` |
 | `OPENAI_STT_MODEL` | `gpt-4o-transcribe` |
 | `READ_ALOUD_MODEL` | `gpt-4o-mini-tts` |
 | `OPENAI_REALTIME_MODEL` | `gpt-realtime` |
-| `EMBEDDING_MODEL` | `text-embedding-3-small` |
+
+Titles and suggestions run on the conversation agent's own main model (sent by the bridge as `model`, at the lowest effort it lists, bounded by `SIDE_CALL_TIMEOUT_SECONDS`); the embedding model is each user's own (the bridge chooses it from their active providers), sent with each `/embed` call.
 
 ### 11.4 Logging settings
 
@@ -550,10 +465,8 @@ Locally every key comes from `magenticx/.env`. On Dennis the three keys above ar
 
 The service also supports many tuning variables. The naming is consistent:
 
-- `HR_*` for HR collection names, retrieval sizes, and model choices
-- `ORTHODOX_*` for Orthodox collection names, retrieval sizes, and model choices
-- `RETAIL_*` for source table naming, SQL timeouts, and model choices
 - `OMNI_*` for deep-agent model choices
+- `MODEL_CATALOG_*`, `MODEL_REQUEST_TIMEOUT_SECONDS`, `MODEL_MAX_RETRIES` for the model catalogue and built models
 - `ASYNC_TASKS_*`, `SUMMARIZATION_*`, `AGENT_RUNTIME_POOL_*`, `SANDBOX_RUNNER_*`, `REMOTE_SKILLS_*` for the harness
 
 ## 12. Directory Map
@@ -582,18 +495,18 @@ magenticx/agents/
 │   ├── checkpointer/       Durable saver bootstrap, fork, compaction
 │   ├── agui/               AG-UI emitter, events, normalizer
 │   ├── observability/      Langfuse traces
-│   ├── models/             Reasoning summaries, per-call reasoning effort
+│   ├── models/             Every model on the user's key (plan 47): factory, credentials, catalog, facts, spec, slots,
+│   │                       side_calls, effort, errors, providers/ (openai, anthropic, google, xai, endpoint + base)
 │   └── canvas/ conversions/ personalization/
 ├── core/
 │   ├── settings.py         Every env var this service reads
 │   ├── logging/            Structured logging, request middleware, redaction
 │   ├── security/           Internal trust gate, outbound mTLS, KMS unwrap, MCP egress
-│   ├── clients/            Outbound API clients (OpenAI)
 │   └── error_handling.py   Provider and stream error handling
 ├── utils/                  Registry discovery, MCP sessions/hygiene/access, endpoint helpers
-├── langgraph_agents/       hr_policies_agent_v1, orthodox_agent_v1, retail_agent_v1
+│                           (embeddings.py: /embed, providers.py: key validation, title.py, suggestions.py)
+├── langgraph_agents/       Discovery namespace for LangGraph agents (none today)
 ├── deep_agents/            omni_agent
-├── load-secrets-and-exec.sh  Swarm secrets → env vars before exec (Dennis)
 ├── requirements.txt
 └── Dockerfile
 ```
@@ -616,7 +529,6 @@ python -m pytest tests/agents -q
 
 Without the optional pieces:
 
-- retrieval-heavy agents fail when they try to call the RAG API without `rag_service`
 - with `MCP_GATEWAY_URL` unset, MCP is simply off: runs use the agent's own tools
 - with `MCP_GATEWAY_URL` set but the proxy down, each run waits up to `MCP_CONNECT_TIMEOUT_SECONDS`, then continues without MCP tools
 - without the `../sandbox` runner (`SANDBOX_RUNNER_URL` empty) there is no `execute` tool
@@ -630,7 +542,7 @@ The service image:
 
 - starts from `python:3.12-slim`
 - installs dependencies from `requirements.txt` (`build-essential` only for the install, then purged)
-- copies the service directory into `/app` and the `load-secrets-and-exec.sh` shim
+- copies the service directory into `/app` (no secret shim: every secret is read through its `*_FILE` env)
 - pre-creates `/var/magenticx` owned by UID 1000 (the container runs non-root)
 - stamps the release tag (`APP_VERSION` build arg) into every log line
 - starts Uvicorn on port `8003`
@@ -640,11 +552,11 @@ The service image:
 From `magenticx/docker-compose.yaml`:
 
 - the service is exposed on `8003:8003`, runs as `1000:1000` with all capabilities dropped
-- it depends on `rag_service` and `chat_postgres` (`pgvector/pgvector:pg16`, which hosts the `agent_runtime` database)
+- it depends on `chat_postgres` (`pgvector/pgvector:pg16`, which hosts the `agent_runtime` database)
 - it joins `backend`, `frontend`, `mcp_net` (internal: agents, dialogue_bridge and the `mcp_gateway` proxy only), `sandbox_net` and `langfuse`
 - it is configured with, among others:
-  - `OPENAI_API_KEY`, `INTERNAL_SERVICE_SECRET`
-  - `RAG_BASE_URL=http://rag_service:8001`, `DIALOGUE_BRIDGE_URL=http://dialogue_bridge:8002`
+  - `INTERNAL_SERVICE_SECRET`, `DIALOGUE_BRIDGE_URL=http://dialogue_bridge:8002`
+  - no model key (each request brings the user's own); `MODEL_OVERRIDES` / `LLM_ENDPOINTS` are not passed by the compose
   - `AGENT_RUNTIME_DATABASE_URL`, `REDIS_URL`, `REDIS_PASSWORD`
   - `MCP_GATEWAY_URL=http://mcp_gateway:4750` — the egress proxy, a service in the same compose
   - `SANDBOX_EXECUTION_ENABLED` (default `true`) and `SANDBOX_RUNNER_URL` — empty (no `execute`) by default; set `http://sandbox_runner:8090` in `.env` when the runner runs
@@ -671,7 +583,6 @@ These are implementation facts worth knowing before extending the service:
 - Checkpoints are durable and kept until the conversation or account is deleted.
 - Redis is the doorbell, never the record: task rows in `agent_runtime` are authoritative.
 - The service does not persist chat messages or user sessions; the bridge does.
-- Per-agent prompts and routing behavior of the LangGraph agents are domain-specific and hardcoded in each workflow package.
 
 ## 16. Extension Guide
 
@@ -679,7 +590,7 @@ Step-by-step guide: [agent-development](../../docs/development/agent-development
 
 ### To add a new LangGraph agent
 
-1. Create a new package under `langgraph_agents/<your_agent>/` (`__init__.py` class only, `agents.py` chains, `nodes.py` nodes, `prompt_templates.py`, `structured_outputs.py`).
+1. Create a new package under `langgraph_agents/<your_agent>/` (`__init__.py` class only, `agents.py` chains, `nodes.py` nodes, `prompt_templates.py`, `structured_outputs.py`). Build every model with `self.chat_model(spec)`, never `init_chat_model`.
 2. Create a class that subclasses `LangGraphAgent` and builds the graph only in `register_graph_nodes()` / `register_graph_edges()`.
 3. Export that class from `langgraph_agents/__init__.py`.
 4. Ensure the class declares:

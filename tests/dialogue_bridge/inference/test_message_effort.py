@@ -40,7 +40,7 @@ from engine.inference.effort import EFFORT_LEVELS, effort_context
 from engine.inference.runs.manager import inference_run_manager
 from engine.inference.start import start_inference_flow
 
-LEVELS = ["minimal", "low", "medium", "high", "xhigh"]
+LEVELS = ["none", "minimal", "low", "medium", "high", "xhigh", "max"]
 
 
 @pytest.fixture
@@ -262,6 +262,13 @@ async def test_a_queued_message_is_sent_with_its_effort(monkeypatch, session_fac
 
 
 # -- GET /v1/agents/{user}/{agent}/model ---------------------------------------------------
+# Plan 47: the route also lists the agent's model slots, so the slots route is
+# answered too; the composer's fields are checked as a subset of the answer.
+
+
+def _slots(agents_service, user_id, slug, spec="openai:gpt-5"):
+    agents_service.on("GET", f"/agents/{user_id}/{slug}/model-slots",
+                      httpx.Response(200, json=[{"slot": "main", "label": "Main agent", "default_spec": spec}]))
 
 
 async def test_the_model_endpoint_proxies_the_agents_service(client, agents_service, seeded_user, seeded_agent):
@@ -269,11 +276,13 @@ async def test_the_model_endpoint_proxies_the_agents_service(client, agents_serv
             "defaultEffort": "medium"}
     path = f"/agents/{seeded_user.id}/{seeded_agent.slug}/model"
     agents_service.on("GET", path, httpx.Response(200, json=body))
+    _slots(agents_service, seeded_user.id, seeded_agent.slug)
 
     response = await client.get(f"/v1/agents/{seeded_user.id}/{seeded_agent.id}/model")
 
     assert response.status_code == 200
-    assert response.json() == body
+    assert {k: response.json()[k] for k in body} == body
+    assert [s["slot"] for s in response.json()["slots"]] == ["main"]
     (call,) = agents_service.called("GET", path)
     assert call.headers.get("x-internal-proxy-secret")
 
@@ -281,17 +290,19 @@ async def test_the_model_endpoint_proxies_the_agents_service(client, agents_serv
 async def test_a_model_without_efforts_is_passed_through(client, agents_service, seeded_user, seeded_agent):
     body = {"agentSlug": seeded_agent.slug, "model": None, "efforts": [], "defaultEffort": None}
     agents_service.on("GET", f"/agents/{seeded_user.id}/{seeded_agent.slug}/model", httpx.Response(200, json=body))
+    _slots(agents_service, seeded_user.id, seeded_agent.slug)
     response = await client.get(f"/v1/agents/{seeded_user.id}/{seeded_agent.id}/model")
     assert response.status_code == 200
-    assert response.json() == body
+    assert {k: response.json()[k] for k in body} == body
 
 
 async def test_an_unknown_level_from_upstream_is_a_502(client, agents_service, seeded_user, seeded_agent):
     agents_service.on(
         "GET", f"/agents/{seeded_user.id}/{seeded_agent.slug}/model",
-        httpx.Response(200, json={"agentSlug": seeded_agent.slug, "model": "m", "efforts": ["max"],
+        httpx.Response(200, json={"agentSlug": seeded_agent.slug, "model": "m", "efforts": ["turbo"],
                                   "defaultEffort": None}),
     )
+    _slots(agents_service, seeded_user.id, seeded_agent.slug)
     response = await client.get(f"/v1/agents/{seeded_user.id}/{seeded_agent.id}/model")
     assert response.status_code == 502
 
@@ -302,6 +313,7 @@ async def test_an_upstream_error_is_a_502_like_the_tools_route(client, agents_se
     # mapped like every other upstream HTTP error (``upstream_error_handler``).
     agents_service.on("GET", f"/agents/{seeded_user.id}/{seeded_agent.slug}/model",
                       httpx.Response(404, json={"detail": "Agent not found."}))
+    _slots(agents_service, seeded_user.id, seeded_agent.slug)
     response = await client.get(f"/v1/agents/{seeded_user.id}/{seeded_agent.id}/model")
     assert response.status_code == 502
 

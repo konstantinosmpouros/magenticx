@@ -5,7 +5,7 @@
 // it), so this module is deliberately a LEAF: it imports nothing from the rest
 // of `types/` — only the Lucide icon type and the Zod-inferred wire contracts.
 import type { LucideIcon } from "lucide-react";
-import type { AgentFile, AgentKind, CustomAgentSummary, EffortLevel } from "../schemas";
+import type { AgentFile, AgentKind, ClientClock, CustomAgentSummary, EffortLevel } from "../schemas";
 
 // `AgentFile`, `CustomAgentDetail`, `CustomAgentValidation`, `AgentToolRow`,
 // `AgentToolsResponse` and the agent.yaml `AgentSpec` family are inferred from
@@ -30,7 +30,6 @@ export type {
   AgentToolRow,
   AgentToolsResponse,
   ToolCategory,
-  AgentModelInfo,
   EffortLevel,
 } from "../schemas";
 
@@ -168,3 +167,6 @@ export type AgentTrialStartRequest = {
   draft: CustomAgentWritePayload;
   approvals: Record<string, boolean | null>;
 };
+
+/** The trial message's wire body: the request plus the browser's clock context. */
+export type AgentTrialStartBody = AgentTrialStartRequest & ClientClock;

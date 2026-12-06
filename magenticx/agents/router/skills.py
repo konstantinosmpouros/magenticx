@@ -236,7 +236,7 @@ async def get_user_skill_detail_endpoint(user_id: str, skill_name: str) -> UserS
     dependencies=[Depends(require_internal_caller)],
 )
 async def create_user_custom_skill(user_id: str, payload: CustomSkillCreate) -> SkillManifestEntry:
-    """Create a user-owned custom skill (multi-file folder + manifest entry).
+    """Create a user-owned custom skill in the pool (its files and its pool entry, in agent_runtime).
 
     409 when the pool already holds the name; 422 on a
     structural validation failure (bad path, oversized file, disallowed type,
@@ -266,11 +266,11 @@ async def delete_user_skill(user_id: str, skill_name: str) -> None:
 # ------------------------------------------------------------------
 # Per-(user, agent) skill selection
 # ------------------------------------------------------------------
-# The on-disk directory layout under <filesystem_root>/<user_id>/<agent_slug>/
-# IS the selection state — there is no DB row mirroring it. These three
-# endpoints are the only writers after a (user, agent) pair's first run; the
-# DeepAgent runtime reads the same directory via its CompositeBackend
-# ``/agent/skills/`` route at build time.
+# The selection state is the ``agent_skills`` rows in agent_runtime: one per
+# (user, agent, skill) switched on, each pointing at a live entry of the user's
+# pool (``skill_pool``). These three endpoints are its writers; the DeepAgent
+# runtime reads the same rows through its CompositeBackend ``/skills/`` route
+# at build time. Nothing is copied: a skill's files stay in the pool.
 @router.get(
     "/agents/{agent_slug}/users/{user_id}/skills",
     response_model=List[str],
@@ -299,7 +299,8 @@ async def get_user_agent_skills(agent_slug: str, user_id: str) -> List[str]:
     dependencies=[Depends(require_internal_caller)],
 )
 async def enable_skill_for_user_agent(agent_slug: str, user_id: str, skill_name: str) -> None:
-    """Enable ``skill_name`` for this (user, agent) by copying it from the registry."""
+    """Enable ``skill_name`` for this (user, agent): an ``agent_skills`` row
+    pointing at the user's pool entry (404 when the pool does not hold it)."""
     try:
         await assign_user_skill_to_agent(user_id, agent_slug, skill_name)
     except FileNotFoundError as exc:
@@ -314,7 +315,8 @@ async def enable_skill_for_user_agent(agent_slug: str, user_id: str, skill_name:
     dependencies=[Depends(require_internal_caller)],
 )
 async def disable_skill_for_user_agent(agent_slug: str, user_id: str, skill_name: str) -> None:
-    """Disable ``skill_name`` for this (user, agent) by removing its directory."""
+    """Disable ``skill_name`` for this (user, agent) by deleting its ``agent_skills``
+    row; the pool entry is untouched."""
     try:
         await unassign_user_skill_from_agent(user_id, agent_slug, skill_name)
     except ValueError as exc:

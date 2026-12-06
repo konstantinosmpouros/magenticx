@@ -6,7 +6,7 @@ import type { McpConfigPreview } from "@/shared/lib/types";
 import { MCP_CHANGE_ACTION } from "@/features/plugins/lib/mcpJson";
 import { PILL_BUTTON, TOUCH_HIT } from "@/features/plugins/lib/styles";
 import { McpSecretField } from "./McpSecretField";
-import { McpStepUpNotice } from "./McpStepUpNotice";
+import { StepUpNotice } from "@/shared/ui/step-up-notice";
 
 /**
  * Review changes (plan 46 §4.5): what applying the edited `mcp.json` would
@@ -132,7 +132,7 @@ export function McpJsonReview({
           Applying changes saved keys, so Microsoft asks you to confirm it's you first.
         </p>
       ) : null}
-      {stepUp.pending ? <McpStepUpNotice onCancel={stepUp.cancel} /> : null}
+      {stepUp.pending ? <StepUpNotice onCancel={stepUp.cancel} /> : null}
 
       <div className="flex items-center justify-end gap-2">
         <Button type="button" variant="ghost" onClick={onBack} className={cn(PILL_BUTTON, TOUCH_HIT, "font-medium")}>

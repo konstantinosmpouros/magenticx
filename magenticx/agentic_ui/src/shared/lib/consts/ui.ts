@@ -66,3 +66,19 @@ export const TIME_PICKER_MINUTE_STEP = 5;
  * the value is complete at once (a one-off schedule's usual morning start).
  */
 export const DEFAULT_PICKER_TIME = "09:00";
+
+/**
+ * The attributes of a field that takes an API key or another secret: an API
+ * key is not the user's password, so browsers and password managers
+ * (1Password, LastPass, Bitwarden) should neither offer nor keep it, and it is
+ * never auto-corrected or spell-checked.
+ */
+export const SECRET_INPUT_PROPS = {
+  autoComplete: "new-password",
+  autoCapitalize: "off",
+  autoCorrect: "off",
+  spellCheck: false,
+  "data-1p-ignore": "",
+  "data-lpignore": "true",
+  "data-bwignore": "",
+} as const;

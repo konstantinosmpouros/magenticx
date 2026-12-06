@@ -188,6 +188,8 @@ async def start_agent_trial(
         mode=mode,
         trial=True,
         before_commit=stash,
+        # The draft is what runs: its own models decide (plan 47).
+        model_definition=definition,
     )
     logger.info(
         "agent_trial_started",

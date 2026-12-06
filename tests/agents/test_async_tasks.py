@@ -50,6 +50,8 @@ from langchain_core.tools import tool
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph_sdk.client import LangGraphClient
 
+from harness.prompt_engineering.local_time import without_context_block
+
 pytestmark = pytest.mark.asyncio
 
 USER = "u-1"
@@ -241,7 +243,9 @@ def danger(target: str) -> str:
 
 
 def _text(message: BaseMessage) -> str:
-    content = message.content
+    # What was sent, without the run's ``<context>`` time line (a real model
+    # reads it as metadata; these scripted ones decide on the words).
+    content = without_context_block(message).content
     if isinstance(content, str):
         return content
     return "".join(b.get("text", "") if isinstance(b, dict) else str(b) for b in content)
@@ -390,7 +394,15 @@ async def env(agents_service, monkeypatch):
     catalog = importlib.import_module("schema.catalog")
     redis = fakeredis.aioredis.FakeRedis(decode_responses=True)
     store = FakeTaskStore()
-    runner = runner_mod.TaskRunner(store, events_mod.TaskStreamPublisher(client=redis))
+    credentials_mod = importlib.import_module("harness.models.credentials")
+    asked_keys: list[str] = []
+
+    async def owner_keys(task):
+        # The bridge's answer for the task's owner (plan 47 §3.7), without a bridge.
+        asked_keys.append(task["task_id"])
+        return credentials_mod.ProviderCredentials({"openai": f"key-of-{task['user_id']}"})
+
+    runner = runner_mod.TaskRunner(store, events_mod.TaskStreamPublisher(client=redis), provider_credentials=owner_keys)
     runner_mod.set_task_runner(runner)
     client_mod.set_protocol_app(agents_service.main.app)
     agent_cls = _tree_agent_class(agents_service)
@@ -398,6 +410,7 @@ async def env(agents_service, monkeypatch):
     monkeypatch.setitem(agents_service.agents_utils.AGENT_REGISTRY, SLUG, definition)
     ns = SimpleNamespace(
         service=agents_service, settings=settings, store=store, runner=runner, redis=redis, saver=saver,
+        owner_keys=owner_keys, asked_keys=asked_keys,
         runner_mod=runner_mod, token=token_mod, specs=specs_mod, client=client_mod, definition=definition,
         turns=itertools.count(1),
     )
@@ -724,6 +737,29 @@ async def test_start_settles_and_rings_the_outbox(env):
     assert [item.task_id for item in unnotified] == [researcher["task_id"]]
 
 
+async def test_a_task_runs_on_its_owner_s_keys_fetched_for_the_run(env, monkeypatch):
+    """Plan 47 §3.7: a task outlives its request, so its runner asks for the owner's
+    keys and builds the node on them — never on the keys of whatever request is bound."""
+    built: list = []
+    original = env.runner.build_agent
+
+    async def capture(task, run_id):
+        agent = await original(task, run_id)
+        built.append(agent.credentials)
+        return agent
+
+    monkeypatch.setattr(env.runner, "build_agent", capture)
+    await turn(env, "research apples and wait")
+    open_gate("researcher")
+    await settle(env)
+    researcher = tasks_by_name(env)["researcher"]
+    assert researcher["task_id"] in env.asked_keys
+    assert built and all(keys.providers() == {"openai"} for keys in built)
+    assert all(keys.get("openai").get_secret_value() == f"key-of-{USER}" for keys in built)
+    # Never on the task row (its context included).
+    assert "key-of-" not in repr(env.store.tasks)
+
+
 async def test_chat_while_a_task_runs_then_check(env):
     await turn(env, "research and wait")
     await until(lambda: _status(env, tasks_by_name(env)["researcher"]["task_id"], "running"))
@@ -954,7 +990,9 @@ async def test_restart_errors_the_task_and_an_update_reopens_it(env):
         job.cancel()
     await asyncio.gather(*list(env.runner._jobs), return_exceptions=True)
     events_mod = importlib.import_module("harness.async_tasks.events")
-    fresh = env.runner_mod.TaskRunner(env.store, events_mod.TaskStreamPublisher(client=env.redis))
+    fresh = env.runner_mod.TaskRunner(
+        env.store, events_mod.TaskStreamPublisher(client=env.redis), provider_credentials=env.owner_keys
+    )
     env.runner_mod.set_task_runner(fresh)
     env.runner = fresh
     for row in env.store.runs.values():

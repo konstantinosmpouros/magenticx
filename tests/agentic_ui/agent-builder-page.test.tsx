@@ -13,9 +13,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  */
 
 const api = vi.hoisted(() => ({
-  getAgentModels: vi.fn(async () => [
-    { id: "openai:gpt-5", label: "GPT-5", default: true },
-    { id: "openai:gpt-4o-mini", label: "GPT-4o mini", default: false },
+  // The picker list (plan 47): the models of the user's active providers.
+  getProviderModels: vi.fn(async () => [
+    {
+      id: "openai",
+      name: "OpenAI",
+      models: [
+        { spec: "openai:gpt-5", name: "GPT-5", contextWindow: 400000, maxOutput: null, reasoning: true, effortLevels: [], defaultEffort: null, inputs: [], releaseDate: null },
+        { spec: "openai:gpt-4o-mini", name: "GPT-4o mini", contextWindow: 128000, maxOutput: null, reasoning: false, effortLevels: [], defaultEffort: null, inputs: [], releaseDate: null },
+      ],
+    },
+  ]),
+  getProviders: vi.fn(async () => [
+    { id: "openai", name: "OpenAI", kind: "builtin", needsKey: true, state: "active", brokenReason: null, validatedAt: null, lastCheckedAt: null, modelCount: 2, keyHint: null, createdAt: null },
   ]),
   getBuiltinTools: vi.fn(async () => [
     { name: "write_file", description: "Create a file.", group: "Filesystem", hitlDefault: true, locked: false, gateable: true, mainOnly: false },
@@ -368,12 +378,12 @@ describe("replace from YAML", () => {
 
 describe("the model list", () => {
   it("says when the models can't be read, and reads them again on Try again", async () => {
-    api.getAgentModels.mockRejectedValueOnce(new Error("down"));
+    api.getProviderModels.mockRejectedValueOnce(new Error("down"));
     renderAt("/agents/new?via=canvas");
     expect(await screen.findByText(/Couldn.t load the models/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    await waitFor(() => expect(api.getAgentModels).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(api.getProviderModels).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.queryByText(/Couldn.t load the models/)).not.toBeInTheDocument());
   });
 });

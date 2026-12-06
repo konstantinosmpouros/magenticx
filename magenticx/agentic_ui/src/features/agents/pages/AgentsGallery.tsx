@@ -42,6 +42,7 @@ export default function AgentsGallery() {
           canAuthor ? (
             <button
               type="button"
+              data-tour="agents-new"
               onClick={() => navigate(newAgentPath())}
               className={PRIMARY_BUTTON}
             >

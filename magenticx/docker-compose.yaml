@@ -26,7 +26,6 @@ services:
     security_opt:
       - no-new-privileges:true
     environment:
-      - OPENAI_API_KEY=${OPENAI_API_KEY}
       - RAG_HOST=vectordb
       - RAG_PORT=8000
       - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET}
@@ -61,8 +60,6 @@ services:
       - ALL
     pids_limit: 512
     environment:
-      - OPENAI_API_KEY=${OPENAI_API_KEY}
-      - RAG_BASE_URL=http://rag_service:8001
       # Reverse hop for the memory-search tool (agent → bridge). HTTP in local
       # dev (the bridge serves plaintext here); prod uses https (see denis compose).
       - DIALOGUE_BRIDGE_URL=http://dialogue_bridge:8002
@@ -111,7 +108,6 @@ services:
       # catalogue). See harness/filesystem/layout.py.
       - magenticx_data:/var/magenticx
     depends_on:
-      - rag_service
       - chat_postgres
     restart: unless-stopped
     ports:

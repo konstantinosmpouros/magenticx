@@ -71,28 +71,18 @@ def _paths(body):
 # ---------------------------------------------------------------------------
 # Catalogs
 # ---------------------------------------------------------------------------
-async def test_models_lists_the_allowlist_with_one_default(client, agents_service, internal_headers):
-    response = await client.get("/models", headers=internal_headers)
+async def test_the_model_catalogue_lists_every_row_with_offered_and_sources(client, internal_headers):
+    response = await client.get("/catalog/models", headers=internal_headers)
     assert response.status_code == 200
-    models = response.json()
-    allowed = list(agents_service.settings_module.settings.registry.allowed_agent_models)
-    assert [m["id"] for m in models] == allowed
-    assert sum(m["default"] for m in models) == 1
-    assert {m["id"]: m["label"] for m in models}["openai:gpt-4o-mini"] == "GPT-4o mini"
-
-
-@pytest.mark.parametrize(
-    ("model_id", "label"),
-    [
-        ("openai:gpt-5", "GPT-5"),
-        ("openai:gpt-6-luna", "GPT-6 Luna"),
-        ("openai:gpt-4o", "GPT-4o"),
-        ("openai:gpt-4o-mini", "GPT-4o mini"),
-        ("anthropic:claude-opus", "Claude Opus"),
-    ],
-)
-def test_model_labels_read_as_people_say_them(agents_service, model_id, label):
-    assert agents_service.user_agents.model_label(model_id) == label
+    rows = {row["spec"]: row for row in response.json()}
+    luna = rows["openai:gpt-6-luna"]
+    assert luna["name"] == "GPT-6 Luna" and luna["offered"] is True
+    assert luna["effort_levels"] == ["none", "low", "medium", "high", "xhigh", "max"]
+    assert luna["default_effort"] == "medium" and luna["sources"]["context_window"] == "models.dev"
+    assert luna["kind"] == "chat" and luna["dimensions"] is None
+    # An embedding model is a row of its own kind: offered to the embedding picker only.
+    embedding = rows["openai:text-embedding-3-small"]
+    assert embedding["kind"] == "embedding" and embedding["dimensions"] == 1536 and embedding["offered"] is True
 
 
 async def test_builtin_tools_say_how_their_approval_behaves(client, internal_headers, agents_service):
@@ -111,7 +101,8 @@ async def test_builtin_tools_say_how_their_approval_behaves(client, internal_hea
 
 
 async def test_catalogs_need_an_internal_caller(client):
-    assert (await client.get("/models")).status_code in (401, 403)
+    assert (await client.get("/catalog/models")).status_code in (401, 403)
+    assert (await client.post("/catalog/models/refresh")).status_code in (401, 403)
     assert (await client.get("/builtin-tools")).status_code in (401, 403)
 
 

@@ -4,7 +4,7 @@ User preferences capture per-user settings that persist across sessions: whether
 
 **Tool enablement is NOT a user preference.** There is no global "enabled tools" set here anymore. Tools are declared **per agent** (in the agent's `agent.yaml`), and a user switches MCP tools **per (user, agent)** on the agent's page; those choices live in `chat_db.user_agent_tool_prefs`, not in `user_preferences`. See [§ Tool control moved to the Agents tab](#tool-control-moved-to-the-agents-tab) below and [catalog.md](catalog.md).
 
-**Where preferences surface in the UI.** The settings modal (`ProfilePanel`, opened from the sidebar profile menu) mirrors ChatGPT's section taxonomy: theme, follow-up suggestions, and per-message token usage live under **General**; the style controls — **Custom instructions** (opened in its own dialog) and the **Personality** preset select — plus the agent-memory (`useMemory`) and reference-chat-history (`searchPastConvs`) toggles under **Personalization**; the realtime voice + spoken language under **Voice**; per-(user, agent) tool disabling on each agent's page (Agents → an agent → Tools). The old Workspace group (Skills, MCP Servers) and the Plugins stub left Settings for the **Plugins page** (`/plugins`, plan 39): Skills, MCP servers you install per user, and Connectors (coming soon). Sections mirrored from ChatGPT that aren't built yet render a "Not implemented yet" placeholder. Legacy persisted tab ids (`profile`/`appearance`/`archived`) are remapped to `account`/`personalization`/`data-controls` on load; `skills`, `mcp` and `plugins` open `/plugins?tab=skills|mcp|skills` instead of the panel.
+**Where preferences surface in the UI.** The settings modal (`ProfilePanel`, opened from the sidebar profile menu) mirrors ChatGPT's section taxonomy: theme, follow-up suggestions, and per-message token usage live under **General**; the style controls — **Custom instructions** (opened in its own dialog) and the **Personality** preset select — plus the agent-memory (`useMemory`) and reference-chat-history (`searchPastConvs`) toggles and the **Search model** (the embedding model conversation search runs on, [conversation-embeddings](conversation-embeddings.md)) under **Personalization**; the realtime voice + spoken language under **Voice**; per-(user, agent) tool disabling on each agent's page (Agents → an agent → Tools). The old Workspace group (Skills, MCP Servers) and the Plugins stub left Settings for the **Plugins page** (`/plugins`, plan 39): Skills, MCP servers you install per user, and Connectors (coming soon). Sections mirrored from ChatGPT that aren't built yet render a "Not implemented yet" placeholder. Legacy persisted tab ids (`profile`/`appearance`/`archived`) are remapped to `account`/`personalization`/`data-controls` on load; `skills`, `mcp` and `plugins` open `/plugins?tab=skills|mcp|skills` instead of the panel.
 
 ---
 
@@ -78,6 +78,7 @@ The `user_preferences` table has a one-to-one relationship with `users`. A row i
 | `custom_instructions` | JSON | `{}` | `{enabled, nickname, occupation, traits, about}` — user-authored instructions injected into deep-agent prompts while `enabled`. Migration `0015`. |
 | `voice_mode_voice` | String | `"alloy"` | OpenAI Realtime voice identity |
 | `voice_mode_language` | String | `"english"` | Language for realtime voice instructions |
+| `onboarding` | JSONB | `{}` | The "Get started" checklist: `{"lessons": {id: "done" \| "skipped"}, "hidden": bool}`. Kept **out** of the `PUT` payload; written only by the onboarding routes. Migration `0072`. See [Get started checklist](#get-started-checklist-onboarding). |
 | `updated_at` | DateTime | `func.now()` | Auto-updated on every write |
 
 All boolean columns use explicit `bool()` coercion on insert/update to guard against string values arriving from JSON.
@@ -117,7 +118,25 @@ Writes the complete preferences object for the user. If a row exists, all fields
 - **Auth required:** valid `user_id` (session-validated) + CSRF token
 - **Returns:** the normalized, persisted `UserPreferences` object
 
-The `PUT` is always a full replacement — there is no partial `PATCH`. The frontend always sends the full current state of preferences.
+The `PUT` is always a full replacement — there is no partial `PATCH`. The frontend always sends the full current state of preferences. Two columns sit outside this document and are never touched by the `PUT`: `last_approval_mode` (the `…/approval-mode` routes) and `onboarding` (the `…/onboarding` routes below).
+
+### Get started checklist (onboarding)
+
+A new user sees a "Get started" card of short lessons, in this order: `provider`, `chat`, `agent`, `automation`, `plugin`, `files`, `personalize` (`ONBOARDING_LESSON_IDS` in `schema/account/preferences.py`). Its state is `user_preferences.onboarding` (JSONB, NOT NULL, default `{}`), handled by `engine/account/onboarding.py`.
+
+| Route | Guards | Body | Returns |
+| --- | --- | --- | --- |
+| `GET /v1/preferences/{user_id}/onboarding` | owner (`validate_userId`), `onboarding_read_rate_limit` (120 / 60 s) | — | `OnboardingState` |
+| `PATCH /v1/preferences/{user_id}/onboarding` | owner, CSRF, `onboarding_write_rate_limit` (60 / 60 s) | `OnboardingPatch` | `OnboardingState` |
+
+```json
+{"lessons": {"provider": "done", "chat": "skipped"}, "hidden": false}
+```
+
+- **Read.** No row, or `{}`, reads `{"lessons": {}, "hidden": false}`: card shown, no lesson met. A `GET` writes nothing. The stored document is read leniently: an unknown lesson id or state is dropped, a non-object reads as the defaults, a non-bool `hidden` reads `false`.
+- **Patch.** `{"lessons"?: {id: "done" | "skipped"}, "hidden"?: bool}`, `extra="forbid"`, `hidden` strict. At least one of the two must carry a value (an empty patch is a 422). Lessons are merged key by key over what is stored; a lesson that is `done` stays `done` (a later `skipped` is ignored), `skipped` → `done` is allowed. `hidden` is set when sent; the UI no longer sends it (there is no Hide button and no way back): the card is simply gone once every lesson is done or skipped. `hidden` stays for the newcomers-only rule (existing accounts were set to `hidden: true` by migration `0072`). The row is created when missing (`INSERT … ON CONFLICT DO NOTHING`) and locked (`SELECT … FOR UPDATE`) for the read-modify-write, so two quick PATCHes never lose a lesson. One `onboarding_updated` log event per write, carrying only the lesson ids/states and the `hidden` flag.
+- **Newcomers only.** The welcome story and the tour already run only for brand-new accounts, and the checklist follows them. Migration `0072_user_onboarding` marks every user that exists when it runs `{"lessons": {}, "hidden": true}` (an existing row is updated only when its document is empty; a user without a row gets one, every other column at its default). Accounts created after the release read `{}` and see the card.
+- **Export and deletion.** `onboarding` is a column of `account/preferences.json` in the data export; the row goes with the user on account deletion.
 
 ---
 
@@ -129,7 +148,7 @@ The `PUT` is always a full replacement — there is no partial `PATCH`. The fron
 
 ### Search Past Conversations
 
-`searchPastConvs` is an opt-in (default `false`) that gates the deep-agent `search_past_conversations` memory tool. Unlike most preferences, it **is** applied server-side: when a run starts, the bridge reads it and threads it into the agents `/stream` request config under `context.search_past_convs`, and the deep agent attaches the tool only when it is true (see [conversation-embeddings](conversation-embeddings.md)). Off by default, so a user gets cross-conversation recall only after enabling it here.
+`searchPastConvs` is an opt-in (default `false`) that gates the deep-agent `search_past_conversations` memory tool. Unlike most preferences, it **is** applied server-side: when a run starts, the bridge reads it and threads it into the agents `/stream` request config under `context.search_past_convs`, and the deep agent attaches the tool only when it is true (see [conversation-embeddings](conversation-embeddings.md)). Off by default, so a user gets cross-conversation recall only after enabling it here. **It needs a search model:** while the user has none (`GET /v1/providers/{uid}/embedding-model` → `state: unset`), the switch cannot be turned on — it stays focusable with `aria-disabled`, and the reason ("Needs a search model: …", linking to Settings → Providers or pointing at the Search model row) is its tooltip and hint. A user who already had it on is never switched off for them: when the model goes away or its provider is off, the switch stays on and the hint says "Paused. …" with the reason (the tool then answers `409 embedding_model_missing` / `provider_inactive`).
 
 ### Agent Memory
 
@@ -175,6 +194,16 @@ instruction, so arbitrary client input here would be a prompt-injection surface.
 
 The language controls the text injected by the voice instruction builder, not any transcription model. The Realtime session pins no transcription locale, and Whisper-based dictation uses its own language detection independently.
 
+### Time Zone and Locale (not a preference)
+
+Not set in Settings and not on `user_preferences`: the browser sends its IANA
+time zone and language tag with every run start, and the bridge keeps the last
+valid pair on the user's row (`users.time_zone`, `users.locale`). Each new
+user message then carries the local date, time, zone and locale in a
+`<context>` line stored in the checkpoint, never in the system prompt, so the
+prompt cache holds. Details:
+[inference-streaming § Local time](inference-streaming.md).
+
 ---
 
 ## Tool control moved to the Agents tab
@@ -193,7 +222,7 @@ Tools are now owned by the agents service:
 - **Only enabled servers' tools (plan 39 B3, plan 46).** The user adds MCP servers to their library on the Plugins page (`chat_db.user_mcp_servers`) and can switch each on or off. For the built-in server (Tavily) plan 39's rule still holds: the bridge hides an undeclared tool of a server that is not added (or is switched off) from the agent's Tools rows and drops its key from the run's `tool_config.enabled` (`filter_tool_config`); a tool the agent declares always loads (Q6). Removing the built-in server keeps its per-tool choices for when it is added back. See [tool-harness § The user's servers](../development/tool-harness.md#the-users-servers--the-plugins-library-plan-39-b3-plan-46).
 - **MCP servers are added in Plugins, switched per agent.** **Plugins → MCP servers** lists the catalogue (Tavily, GitHub, Notion, Linear, Atlassian, Sentry, Stripe) and the user's own servers, with add, Connect, Test, Edit, Remove and the `mcp.json` view ([mcp-servers.md](mcp-servers.md)). An added server's tools appear on each agent's Tools tab, where they are switched on or off. A built-in server an agent's own definition lists loads even when not added, and its Tools tab says so ("Not in your Plugins").
 - **MCP can be switched off.** With `MCP_GATEWAY_URL` empty no MCP connection is made at all: the built-in catalogue is empty, the Agents tab offers no Tavily tools to add, and an agent's declared MCP tools still list, but as unavailable ("MCP is not enabled on this deployment"). The bridge sends no MCP access bundle, so runs use the agent's own tools only. See [catalog.md § Phase 2](catalog.md#phase-2--tool-catalog).
-- **LangGraph agents are unaffected.** `hr_policies` / `orthodox` / `retail` reach RAG through a graph **node** that calls `rag_service` over HTTP — retrieval is never a bound tool — so they have no tool set to disable and an empty request tool list changes nothing for them.
+- **LangGraph agents are unaffected.** A LangGraph agent (none ships today) reaches RAG through a graph **node** that calls `rag_service` over HTTP — retrieval is never a bound tool — so it has no tool set to disable and an empty request tool list changes nothing for it.
 
 Because none of this is a `user_preferences` field, none of the mutation/normalization/IndexedDB flow below applies to tool control.
 
@@ -353,7 +382,8 @@ On the agents side the main logic lives in [`harness/personalization/personaliza
 | --- | --- | --- |
 | DB table definition | [magenticx/dialogue_bridge/core/database/models.py](../../magenticx/dialogue_bridge/core/database/models.py) | `UserPreferencesTable` class, column defaults |
 | Pydantic schemas | [magenticx/dialogue_bridge/schema/account/preferences.py](../../magenticx/dialogue_bridge/schema/account/preferences.py) | `UserPreferences`, `CustomInstructions` (the `ToolsPreferences`/`ToolPreference` schemas were deleted) |
-| Preferences router | [magenticx/dialogue_bridge/router/account/preferences.py](../../magenticx/dialogue_bridge/router/account/preferences.py) | GET and PUT handlers, upsert logic |
+| Preferences router | [magenticx/dialogue_bridge/router/account/preferences.py](../../magenticx/dialogue_bridge/router/account/preferences.py) | GET and PUT handlers, upsert logic; the onboarding GET/PATCH |
+| Get started checklist | [magenticx/dialogue_bridge/engine/account/onboarding.py](../../magenticx/dialogue_bridge/engine/account/onboarding.py) | `load_onboarding()`, `apply_onboarding_patch()`, `read_stored()` (lenient read), `merge_patch()` (done never downgraded) |
 | Voice normalization | [magenticx/dialogue_bridge/engine/inference/voice.py](../../magenticx/dialogue_bridge/engine/inference/voice.py) | `preferred_realtime_voice()`, `preferred_voice_mode_language()`, `normalize_*` functions |
 | Voice router (preference lookup) | [magenticx/dialogue_bridge/router/inference/voice.py](../../magenticx/dialogue_bridge/router/inference/voice.py) | Session config construction, preference resolution |
 | Backend settings (voice) | [magenticx/dialogue_bridge/core/settings.py](../../magenticx/dialogue_bridge/core/settings.py) | `VoiceSettings`, `REALTIME_SUPPORTED_VOICES`, `REALTIME_DEFAULT_VOICE` |

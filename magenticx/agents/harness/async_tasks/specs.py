@@ -28,6 +28,7 @@ from core.security.internal_trust import internal_service_headers
 from core.settings import settings
 from harness.abstractions.subagent_tree import SUBAGENTS_KEY
 from harness.async_tasks.token import LAUNCH_TOKEN_HEADER, InheritedContext
+from harness.models.factory import harness_key
 
 logger = get_logger(__name__)
 
@@ -139,17 +140,19 @@ def disable_blocking_general_purpose(model: Any) -> None:
     ``create_deep_agent`` adds it (and the blocking ``task`` tool) to every
     agent unless the model's harness profile says otherwise; the
     general-purpose sub-agent is an async task instead, so the blocking copy
-    must not exist. The profile is the only override surface and is keyed by
-    model spec (registration merges with the summarization exclusion). Only a
-    string spec can be keyed; a model instance (tests) keeps the stock agent.
+    must not exist. The profile is the only override surface, keyed by the key
+    deepagents resolves for the model (``harness_key``: the spec of a string,
+    ``<ls_provider>:<model id>`` of an instance); registration merges with the
+    summarization exclusion.
     """
-    if not isinstance(model, str) or not model or model in _gp_disabled:
+    key = harness_key(model)
+    if key is None or key in _gp_disabled:
         return
     register_harness_profile(
-        model, HarnessProfile(general_purpose_subagent=GeneralPurposeSubagentProfile(enabled=False))
+        key, HarnessProfile(general_purpose_subagent=GeneralPurposeSubagentProfile(enabled=False))
     )
-    _gp_disabled.add(model)
-    logger.info("blocking_general_purpose_disabled", "Disabled the blocking general-purpose sub-agent", model=model)
+    _gp_disabled.add(key)
+    logger.info("blocking_general_purpose_disabled", "Disabled the blocking general-purpose sub-agent", model=key)
 
 
 def async_subagent_specs(

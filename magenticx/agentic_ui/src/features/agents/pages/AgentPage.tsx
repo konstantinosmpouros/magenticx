@@ -14,6 +14,10 @@ import { AgentSkills } from "@/features/agents/components/detail/AgentSkills";
 import { useAgentHistory } from "@/features/agents/hooks/useAgentHistory";
 import { currentVersion } from "@/features/agents/lib/agentHistory";
 import { useAgentTools } from "@/features/agents/hooks/useAgentTools";
+import { useAgentModelSlots } from "@/features/agents/hooks/useAgentModelSlots";
+import { AgentModelSection } from "@/features/agents/components/detail/AgentModelSection";
+import { agentModelStatus } from "@/shared/lib/providers";
+import { StatusChip } from "@/shared/ui/status-chip";
 import { useExportAgent } from "@/features/agents/hooks/useExportAgent";
 import { useResolvedAgent } from "@/features/agents/hooks/useResolvedAgent";
 import {
@@ -70,6 +74,10 @@ export default function AgentPage() {
       ? "overview"
       : requested;
   const tools = useAgentTools({ userId, agentId: agent?.id ?? null, enabled: configurable });
+  // The model each slot runs on for this user (plan 47 §3.5), and whether the
+  // agent can run at all: the Overview's Model section and the header's chip.
+  const modelSlots = useAgentModelSlots(userId, agent?.id ?? null);
+  const modelStatus = agentModelStatus(modelSlots.choice, modelSlots.providers, { platform: !custom });
   // Loaded once per page open: the Overview's Version row and the History tab
   // read the same list. A restore re-pulls the catalog (the header's name) and
   // the user's list (the cards' counts).
@@ -143,7 +151,22 @@ export default function AgentPage() {
           </span>
         }
         title={agent.name}
-        badge={<KindBadge custom={custom} />}
+        badge={
+          <span className="flex flex-wrap items-center gap-1.5">
+            <KindBadge custom={custom} />
+            {modelStatus ? (
+              <button
+                type="button"
+                onClick={() => setSection("overview")}
+                // Phones: the Model section right below says it; here it would squeeze the name.
+                className="relative hidden rounded-full focus-ring after:absolute after:-inset-y-2 after:inset-x-0 after:content-[''] sm:inline-flex"
+                aria-label={`${modelStatus.label}: open the model choice`}
+              >
+                <StatusChip tone="destructive" label={modelStatus.label} providerId={modelStatus.provider} />
+              </button>
+            ) : null}
+          </span>
+        }
         subtitle={agent.description || undefined}
         actions={
           <>
@@ -226,6 +249,11 @@ export default function AgentPage() {
               ) : null
             }
             versionLabel={versionLabel}
+            model={
+              section === "overview" ? (
+                <AgentModelSection agentName={agent.name} platform={!custom} slots={modelSlots} />
+              ) : null
+            }
             history={
               section === "history" ? (
                 <AgentHistory

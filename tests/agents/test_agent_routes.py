@@ -86,7 +86,13 @@ async def test_agents_manifest_route_returns_sorted_manifests(client, agents_ser
 
 
 async def test_dictation_route_transcribes_audio(client, agents_service, internal_headers, monkeypatch):
-    monkeypatch.setattr(agents_service.router_voice, "get_openai_client", lambda: _FakeOpenAIClient())
+    keys: list[str] = []
+
+    def client_for(api_key):
+        keys.append(api_key.get_secret_value())
+        return _FakeOpenAIClient()
+
+    monkeypatch.setattr(agents_service.router_voice, "sdk_client", client_for)
 
     response = await client.post(
         "/dictate/transcribe",
@@ -96,6 +102,8 @@ async def test_dictation_route_transcribes_audio(client, agents_service, interna
 
     assert response.status_code == 200
     assert response.json() == {"text": "meeting transcript"}
+    # The caller's own OpenAI key, from X-Provider-Credentials.
+    assert keys == ["test-openai-key"]
 
 
 async def test_dictation_route_rejects_empty_audio(client, internal_headers):

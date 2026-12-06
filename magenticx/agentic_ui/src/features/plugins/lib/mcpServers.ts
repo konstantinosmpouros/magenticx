@@ -1,6 +1,7 @@
 import type {
   McpCatalogueCategory,
   McpCatalogueEntry,
+  McpDuplicate,
   McpKeyInfo,
   McpSecretInfo,
   McpServer,
@@ -8,6 +9,7 @@ import type {
   McpServersResponse,
   McpTestErrorCode,
 } from "@/shared/lib/types";
+import { ApiError } from "@/shared/lib/http";
 import { formatRelative } from "@/shared/lib/schedule";
 
 /**
@@ -237,3 +239,23 @@ export const keyHint = (key: McpKeyInfo | null): string => {
     ? `Optional: without a key it runs at its free limits. Sent as ${where} to this server only.`
     : `Sent as ${where} to this server only.`;
 };
+
+/**
+ * The duplicate an add was refused for (`409 mcp_server_duplicate`), or null
+ * for any other error. Read field by field: the detail is untrusted input.
+ */
+export function mcpDuplicateOf(error: unknown): McpDuplicate | null {
+  if (!(error instanceof ApiError) || error.status !== 409) return null;
+  const detail = error.detailObject;
+  if (!detail || detail.code !== "mcp_server_duplicate") return null;
+  const text = (value: unknown): string | null => (typeof value === "string" && value ? value : null);
+  const existingServerId = text(detail.existingServerId);
+  if (!existingServerId) return null;
+  return {
+    message: text(detail.message) ?? "You already have this server.",
+    existingServerId,
+    existingKind: detail.existingKind === "catalogue" ? "catalogue" : "remote",
+    name: text(detail.name) ?? existingServerId,
+    catalogueId: text(detail.catalogueId),
+  };
+}

@@ -1,15 +1,19 @@
+import asyncio
 import io
 import json
 
 import httpx
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from fastapi.responses import StreamingResponse
+from pydantic import SecretStr
 
-from core.clients import get_openai_client
 from core.error_handling import provider_error_handler
 from core.security.internal_trust import require_internal_caller
 from core.settings import settings
 from core.logging import get_logger
+from harness.models.credentials import ProviderCredentials, key_missing_error, require_provider_credentials
+from harness.models.errors import auth_failure_provider, key_invalid_error
+from harness.models.providers.openai import sdk_client
 from schema import (
     ReadAloudRequest,
     RealtimeSessionRequest,
@@ -23,16 +27,28 @@ logger = get_logger(__name__)
 router = APIRouter()
 
 
+def openai_key(credentials: ProviderCredentials) -> SecretStr:
+    """The caller's OpenAI key: voice, dictation and read-aloud are OpenAI-only (plan 47 §3.6)."""
+    key = credentials.get("openai")
+    if key is None:
+        raise key_missing_error(["openai"])
+    return key
+
+
 @router.post(
     "/dictate/transcribe",
     response_model=TranscriptionResponse,
     status_code=status.HTTP_200_OK,
     dependencies=[Depends(require_internal_caller)],
 )
-async def transcribe_audio(file: UploadFile = File(...)) -> TranscriptionResponse:
+async def transcribe_audio(
+    file: UploadFile = File(...),
+    credentials: ProviderCredentials = Depends(require_provider_credentials),
+) -> TranscriptionResponse:
     """
-    Transcribe an uploaded audio file using OpenAI's Speech-to-Text capability.
+    Transcribe an uploaded audio file using OpenAI's Speech-to-Text capability, on the caller's key.
     """
+    api_key = openai_key(credentials)
     stt_model = settings.runtime_models.dictation
     logger.info("dictation_request_received", "Dictation request received")
 
@@ -70,11 +86,13 @@ async def transcribe_audio(file: UploadFile = File(...)) -> TranscriptionRespons
 
     try:
         logger.info("dictation_provider_started", "Dictation provider request started", provider="openai", model=stt_model)
-        transcription = get_openai_client().audio.transcriptions.create(
-            model=stt_model,
-            file=audio_stream,
+        # One client per request on the caller's key; the SDK call is blocking.
+        transcription = await asyncio.to_thread(
+            sdk_client(api_key).audio.transcriptions.create, model=stt_model, file=audio_stream,
         )
     except Exception as exc:
+        if auth_failure_provider(exc) is not None:
+            raise key_invalid_error("openai") from exc
         provider_error_handler.raise_provider_error(
             logger,
             exc,
@@ -111,9 +129,12 @@ async def transcribe_audio(file: UploadFile = File(...)) -> TranscriptionRespons
     status_code=status.HTTP_200_OK,
     dependencies=[Depends(require_internal_caller)],
 )
-async def generate_read_aloud_speech(req: ReadAloudRequest):
-    """Generate spoken audio for an AI response."""
-    audio = await generate_read_aloud_audio(req)
+async def generate_read_aloud_speech(
+    req: ReadAloudRequest,
+    credentials: ProviderCredentials = Depends(require_provider_credentials),
+):
+    """Generate spoken audio for an AI response, on the caller's OpenAI key."""
+    audio = await generate_read_aloud_audio(req, openai_key(credentials))
     audio_format = settings.runtime_models.read_aloud_format
     media_type = "audio/mpeg" if audio_format == "mp3" else f"audio/{audio_format}"
     return StreamingResponse(
@@ -131,14 +152,12 @@ async def generate_read_aloud_speech(req: ReadAloudRequest):
     status_code=status.HTTP_200_OK,
     dependencies=[Depends(require_internal_caller)],
 )
-async def create_realtime_session(req: RealtimeSessionRequest) -> RealtimeSessionResponse:
-    """Create an OpenAI Realtime WebRTC session from an SDP offer."""
-    api_key = settings.api_keys.openai.get_secret_value() if settings.api_keys.openai else None
-    if not api_key:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Realtime voice is not configured.",
-        )
+async def create_realtime_session(
+    req: RealtimeSessionRequest,
+    credentials: ProviderCredentials = Depends(require_provider_credentials),
+) -> RealtimeSessionResponse:
+    """Create an OpenAI Realtime WebRTC session from an SDP offer, on the caller's OpenAI key."""
+    api_key = openai_key(credentials).get_secret_value()
 
     model = (req.model or settings.runtime_models.realtime).strip()
     voice = normalize_realtime_voice(req.voice)
@@ -167,6 +186,8 @@ async def create_realtime_session(req: RealtimeSessionRequest) -> RealtimeSessio
             )
             response.raise_for_status()
     except httpx.HTTPStatusError as exc:
+        if exc.response.status_code in (401, 403):
+            raise key_invalid_error("openai") from exc
         max_chars = settings.realtime.error_body_max_chars
         upstream_body = exc.response.text[:max_chars]
         try:

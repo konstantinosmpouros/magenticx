@@ -68,7 +68,7 @@ export function ArtifactsEmpty({
   onStartChat: () => void;
 }) {
   return (
-    <div className={PANEL} data-testid="artifacts-empty">
+    <div className={PANEL} data-testid="artifacts-empty" data-tour="artifacts-list">
       {filtered ? (
         <>
           <p className="text-sm text-muted-foreground">No files match.</p>

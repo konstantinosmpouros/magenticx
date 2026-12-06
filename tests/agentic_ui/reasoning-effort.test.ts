@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { AgentModelInfoSchema } from "@/shared/lib/schemas";
+import { ProviderModelSchema } from "@/shared/lib/schemas";
 import { transformMessage } from "@/shared/lib/consts";
 import { loadAgentEffort, saveAgentEffort } from "@/shared/lib/effortStorage";
 import { resolveEffort } from "@/features/chat/lib/effort";
@@ -20,63 +20,49 @@ import type {
 
 /**
  * Reasoning effort: the composer's picker shows the levels the agent's model
- * takes (`GET /agents/{user}/{agent}/model`), remembers the pick per agent, and
+ * takes (its main model's facts in the picker list, plan 47), remembers the pick per agent, and
  * the pick rides on the user message of the start request — only for the agent
  * it was picked for, so an agent is never sent a level it did not list.
  */
 
-describe("AgentModelInfoSchema", () => {
-  it("parses the model response", () => {
-    const info = AgentModelInfoSchema.parse({
-      agentSlug: "researcher",
-      model: "gpt-5",
-      efforts: ["low", "medium", "high"],
+describe("ProviderModelSchema (the effort facts of a model)", () => {
+  it("parses a model with its levels and default", () => {
+    const model = ProviderModelSchema.parse({
+      spec: "openai:gpt-6-luna",
+      name: "GPT-6 Luna",
+      contextWindow: 400000,
+      reasoning: true,
+      effortLevels: ["none", "minimal", "low", "medium", "high", "xhigh"],
       defaultEffort: "medium",
     });
-    expect(info).toEqual({
-      agentSlug: "researcher",
-      model: "gpt-5",
-      efforts: ["low", "medium", "high"],
-      defaultEffort: "medium",
-    });
+    expect(model.effortLevels).toEqual(["none", "minimal", "low", "medium", "high", "xhigh"]);
+    expect(model.defaultEffort).toBe("medium");
   });
 
   it("reads a model without effort as no levels", () => {
-    const info = AgentModelInfoSchema.parse({
-      agentSlug: "chat",
-      model: null,
-      efforts: [],
-      defaultEffort: null,
-    });
-    expect(info.efforts).toEqual([]);
-    expect(info.defaultEffort).toBeNull();
-    expect(info.model).toBeNull();
+    const model = ProviderModelSchema.parse({ spec: "openai:gpt-4o", effortLevels: [], defaultEffort: null });
+    expect(model.effortLevels).toEqual([]);
+    expect(model.defaultEffort).toBeNull();
   });
 
   it("drops unknown and repeated levels, keeping the server's order", () => {
-    const info = AgentModelInfoSchema.parse({
-      agentSlug: "a",
-      model: "m",
-      efforts: ["xhigh", "turbo", "minimal", "xhigh", 3],
+    const model = ProviderModelSchema.parse({
+      spec: "a:m",
+      effortLevels: ["xhigh", "turbo", "minimal", "xhigh", 3],
       defaultEffort: "turbo",
     });
-    expect(info.efforts).toEqual(["xhigh", "minimal"]);
-    expect(info.defaultEffort).toBeNull();
+    expect(model.effortLevels).toEqual(["xhigh", "minimal"]);
+    expect(model.defaultEffort).toBeNull();
   });
 
   it("drops a default the list does not hold", () => {
-    const info = AgentModelInfoSchema.parse({
-      agentSlug: "a",
-      model: "m",
-      efforts: ["low", "high"],
-      defaultEffort: "medium",
-    });
-    expect(info.defaultEffort).toBeNull();
+    const model = ProviderModelSchema.parse({ spec: "a:m", effortLevels: ["low", "high"], defaultEffort: "medium" });
+    expect(model.defaultEffort).toBeNull();
   });
 
-  it("degrades a malformed efforts field to no levels", () => {
-    const info = AgentModelInfoSchema.parse({ agentSlug: "a", efforts: "high" });
-    expect(info.efforts).toEqual([]);
+  it("degrades a malformed levels field to no levels", () => {
+    const model = ProviderModelSchema.parse({ spec: "a:m", effortLevels: "high" });
+    expect(model.effortLevels).toEqual([]);
   });
 });
 

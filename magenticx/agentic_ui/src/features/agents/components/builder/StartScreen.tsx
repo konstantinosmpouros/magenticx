@@ -37,7 +37,7 @@ export function StartScreen({
           transition: { duration: 0.42, delay: 0.06 + index * 0.07, ease: [0.22, 1, 0.36, 1] as const },
         };
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 pb-10 sm:px-6">
+    <div data-tour="agent-start" className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 pb-10 sm:px-6">
       <div className="grid gap-4 md:grid-cols-2">
         <motion.div {...rise(0)}>
           <StartCard
@@ -46,6 +46,7 @@ export function StartScreen({
             body="Lay out the agent and its team as a graph — up to three levels of sub-agents, each with its own instructions, model and tools."
             art={<CanvasArt />}
             onClick={onCanvas}
+            tour="agent-start-blank"
           />
         </motion.div>
         <motion.div {...rise(1)}>
@@ -97,16 +98,20 @@ function StartCard({
   body,
   art,
   onClick,
+  tour,
 }: {
   icon: ReactNode;
   title: string;
   body: string;
   art: ReactNode;
   onClick: () => void;
+  /** The coach-mark tour's `data-tour` value for this card. */
+  tour?: string;
 }) {
   return (
     <button
       type="button"
+      data-tour={tour}
       onClick={onClick}
       className={cn(
         "group relative flex h-full w-full flex-col overflow-hidden rounded-[1.75rem] border border-border/70 bg-card text-left",

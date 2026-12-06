@@ -22,14 +22,20 @@ one answer to "what does the prompt look like":
 9. messages the user sends while the agent works (steering)
 10. long-term memory
 11. personalization — the user's preset + custom instructions
-12. the current date and time
 
-Stable first, per-user later, volatile last. 1-10 depend only on the agent and
-the run's flags, so that prefix is the same for every user of an agent and a
-provider can cache it across users; 11 differs per user, so it comes after
-them; 12 changes every minute, so it is last — see ``temporal_prompt``.
+Stable first, per-user last. 1-10 depend only on the agent and the run's
+flags, so that prefix is the same for every user of an agent and a provider
+can cache it across users; 11 differs per user, so it comes after them.
 deepagents' middleware appends its own text (the to-do list, skills, the
 memory index) after all of this at request time.
+
+**Nothing here changes from call to call — there is no clock in the system
+prompt.** A provider caches the request's prefix (tools, system prompt, then
+the conversation), so a time stamp here would invalidate the cache for the
+whole history behind it every minute. The time rides each run's new user
+message instead, as a ``<context>`` line (``harness.prompt_engineering.
+local_time``), stored in the checkpoint with that message; ``method_prompt``
+explains the convention in stable words.
 
 Every section returns "" when its feature is off, so an agent with nothing
 enabled composes to exactly its own instructions.
@@ -46,12 +52,11 @@ from harness.prompt_engineering.prompts.memory_prompt import memory_prompt
 from harness.prompt_engineering.prompts.method_prompt import method_prompt
 from harness.prompt_engineering.prompts.progress_prompt import progress_prompt
 from harness.prompt_engineering.prompts.steering_prompt import steering_prompt
-from harness.prompt_engineering.prompts.temporal_prompt import temporal_prompt
 
 #: The stable platform sections, in composition order. A section is
 #: `(name, builder)`; the name is what `describe_sections` reports, which is
 #: what makes "why does this agent's prompt say X" answerable without
-#: re-deriving the order. Personalization and the clock follow them (see
+#: re-deriving the order. Personalization follows them (see
 #: `platform_sections`).
 _SECTIONS = (
     ("method", method_prompt),
@@ -71,14 +76,11 @@ def platform_sections(context: PromptContext) -> list[tuple[str, str]]:
 
     The stable sections first; then the user's personalization, the only
     per-user text we add, so everything above it stays one cacheable prefix
-    for every user of the agent; then the clock, the only text that changes
-    from call to call.
+    for every user of the agent. No section depends on the clock.
     """
     out = [(name, text) for name, build in _SECTIONS if (text := build(context))]
     if context.personalization:
         out.append(("personalization", context.personalization))
-    if stamp := temporal_prompt(context):
-        out.append(("temporal", stamp))
     return out
 
 
@@ -113,7 +115,11 @@ _TASK_SECTIONS = (
 
 
 def task_sections(context: PromptContext) -> list[tuple[str, str]]:
-    """The non-empty sections a background task's prompt gets, in order."""
+    """The non-empty sections a background task's prompt gets, in order.
+
+    No clock here either: a task researching "this week" reads the date from
+    the ``<context>`` line on its brief, in the user's zone it inherited.
+    """
     return [(name, text) for name, build in _TASK_SECTIONS if (text := build(context))]
 
 

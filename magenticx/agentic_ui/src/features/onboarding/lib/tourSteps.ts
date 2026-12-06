@@ -1,5 +1,6 @@
 import { FolderOpen, Puzzle, Search, Workflow } from "lucide-react";
 
+import { PROVIDERS_TAB } from "@/shared/lib/consts";
 import type { TourStep } from "@/shared/lib/types";
 
 /**
@@ -112,18 +113,39 @@ export const TOUR_STEPS: TourStep[] = [
     id: "profile",
     target: "profile",
     title: "Make it yours",
-    body: "Settings, memory, usage and themes. You can replay this tour from Help whenever you like.",
+    body: "Settings, memory, usage and themes.",
     side: "right",
     pet: "happy",
     radius: 12,
     sidebar: true,
     desktopOnly: true,
   },
+  {
+    // A bit inside: Settings opens on Providers, since no agent runs before a
+    // provider is on. Left out once one is (TourLayer); last, so leaving it
+    // out never moves the steps before it.
+    id: "providers",
+    target: "providers",
+    title: "Add your model provider",
+    body: "Agents run on your own keys. Add your OpenAI key (or Anthropic, Google, xAI) — it's tested and turned on for you.",
+    side: "bottom",
+    pet: "listening",
+    radius: 22,
+    sidebar: false,
+    settings: PROVIDERS_TAB,
+    needsProvider: true,
+    cta: "Got it",
+  },
 ];
 
-/** The steps for this screen: the rail's steps on a desktop, the menu's on a phone. */
-export function stepsFor(phone: boolean): TourStep[] {
-  return TOUR_STEPS.filter((step) => (phone ? !step.desktopOnly : !step.phoneOnly));
+/**
+ * The steps for this screen: the rail's steps on a desktop, the menu's on a
+ * phone; the provider step only while the user has no active provider.
+ */
+export function stepsFor(phone: boolean, hasProvider = false): TourStep[] {
+  return TOUR_STEPS.filter(
+    (step) => (phone ? !step.desktopOnly : !step.phoneOnly) && !(step.needsProvider && hasProvider),
+  );
 }
 
 /** The line the pet leaves with, once the last step is done. */

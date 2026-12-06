@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import {
   Bell,
+  Cable,
   Database,
   Gauge,
   HardDrive,
@@ -44,6 +45,8 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { id: "storage", label: "Storage", icon: HardDrive },
   { id: "safety", label: "Safety", icon: Shield },
   { id: "security", label: "Security", icon: KeyRound },
+  // Plan 47: the user's own model keys and which providers are on.
+  { id: "providers", label: "Providers", icon: Cable },
   { id: "account", label: "Account", icon: User },
 ] as const;
 

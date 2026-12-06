@@ -1,12 +1,11 @@
+"""Starter suggestions for a new chat, written by the selected agent's own main model (plan 47 §3.6)."""
 from fastapi import HTTPException, status
-from langchain.chat_models import init_chat_model
 from langchain_core.prompts import ChatPromptTemplate
-from langchain_core.runnables import RunnableLambda
 
 from core.settings import settings
-from core.error_handling import provider_error_handler
 from core.logging import get_logger
-from harness.observability import trace_run_config
+from harness.models.credentials import ProviderCredentials
+from harness.models.side_calls import SideCallKind, SideCallModel, invoke_side_call, side_call_model_or_none
 from schema import ConversationSuggestions, SuggestionsRequest
 from utils import make_merge_with_template
 
@@ -23,12 +22,23 @@ SUGGESTIONS_PROMPT_TEMPLATE = ChatPromptTemplate.from_messages([
 ])
 
 
-_suggestions_prompt_merge = RunnableLambda(make_merge_with_template(SUGGESTIONS_PROMPT_TEMPLATE))
-_suggestions_chain = _suggestions_prompt_merge | init_chat_model(
-    settings.runtime_models.suggestions,
-    temperature=settings.generation.suggestion_temperature,
-    max_tokens=settings.generation.suggestion_max_tokens,
-).with_structured_output(ConversationSuggestions)
+_suggestions_prompt_merge = make_merge_with_template(SUGGESTIONS_PROMPT_TEMPLATE)
+
+#: How this side call names itself in its trace, logs and public errors.
+_KIND = SideCallKind(
+    trace="suggestions", operation="generate_suggestions", event="suggestion_generation",
+    noun="Suggestion", what="suggestions", outputs="suggestions",
+)
+
+
+def _side_call_model(model: str, credentials: ProviderCredentials) -> SideCallModel | None:
+    """This request's model for the suggestions call (the conversation's own main model), or ``None`` to skip."""
+    return side_call_model_or_none(
+        model,
+        credentials,
+        temperature=settings.generation.suggestion_temperature,
+        max_tokens=settings.generation.suggestion_max_tokens,
+    )
 
 
 def _normalize_suggestions(raw_suggestions: list[str]) -> list[str]:
@@ -52,24 +62,22 @@ def _normalize_suggestions(raw_suggestions: list[str]) -> list[str]:
     return cleaned
 
 
-async def generate_suggestions(req: SuggestionsRequest) -> ConversationSuggestions:
-    """Generate personalized starter suggestions for a new conversation."""
-    logger.info("suggestion_generation_started", "Suggestion generation started", prompt_messages=len(req.user_input))
-    try:
-        # Traced to Langfuse when it is on (no session: it precedes the conversation).
-        result = await _suggestions_chain.ainvoke(req.user_input, config=trace_run_config({}, kind="suggestions", name="suggestions"))
-    except Exception as exc:
-        provider_error_handler.raise_provider_error(
-            logger,
-            exc,
-            event="suggestion_generation_failed",
-            message="Failed to generate suggestions",
-            public_detail="Suggestion generation is temporarily unavailable. Please try again.",
-            provider="model",
-            operation="generate_suggestions",
-            model=settings.runtime_models.suggestions,
-        )
+async def generate_suggestions(req: SuggestionsRequest, credentials: ProviderCredentials) -> ConversationSuggestions | None:
+    """Generate personalized starter suggestions for a new conversation.
 
+    Runs on ``req.model``, the conversation agent's own main model (plan 47
+    §3.6), at the lowest effort it lists, with a small output cap and
+    ``SIDE_CALL_TIMEOUT_SECONDS`` for the whole call. ``None`` when the call
+    carries no key for that model's provider: skipped (the route answers
+    204), never failed.
+    """
+    side = _side_call_model(req.model, credentials)
+    if side is None:
+        logger.info("suggestions_generation_skipped", "No key for the main model's provider; skipped", model=req.model)
+        return None
+    logger.info("suggestion_generation_started", "Suggestion generation started", prompt_messages=len(req.user_input),
+                model=side.spec, effort=side.effort)
+    result = await invoke_side_call(side, ConversationSuggestions, _suggestions_prompt_merge, req.user_input, _KIND, logger)
     suggestions = _normalize_suggestions(result.suggestions)
     if len(suggestions) < settings.generation.suggestion_count:
         logger.warning(

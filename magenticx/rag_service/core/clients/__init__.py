@@ -6,6 +6,6 @@ place per client. Re-exported so callers keep the stable
 is split internally.
 """
 from core.clients.chroma import chroma_settings
-from core.clients.openai import embeddings_model
+from core.clients.openai import embeddings_for
 
-__all__ = ["chroma_settings", "embeddings_model"]
+__all__ = ["chroma_settings", "embeddings_for"]

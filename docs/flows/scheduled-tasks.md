@@ -47,7 +47,7 @@ Chosen per task at creation:
 | `fresh` | `mode="new"` → mints a brand-new conversation each fire | None (isolated) | A new conversation per run |
 | `bound` | first fire `mode="new"` (mints + stores `conversation_id`), every later fire `mode="send"` against that conversation's leaf | Yes — the durable checkpointer resumes the branch, so the agent remembers prior fires | One ongoing conversation |
 
-In `bound` mode, while a fire is running the conversation has an active run, so the **composer is disabled** for the user there — exactly the "can't send while the workflow is running" behavior, enforced for free by the existing one-active-run-per-conversation guard.
+In `bound` mode, while a fire is running the conversation has an active run, so the one-active-run-per-conversation guard applies: a message the user sends there is queued (or read by the run as steering) exactly as during any other run — see [async-subagents § Phase 4](async-subagents.md#phase-4--the-composer-queue).
 
 ---
 
@@ -55,7 +55,7 @@ In `bound` mode, while a fire is running the conversation has an active run, so 
 
 ### Create
 
-`POST /v1/scheduled-tasks/{user_id}` → `create_scheduled_task` ([`engine/automation/scheduled_tasks.py`](../../magenticx/dialogue_bridge/engine/automation/scheduled_tasks.py)). Validates the agent, caps per-user task count (`SCHEDULER_MAX_TASKS_PER_USER`), and computes the initial `next_run_at` via `compute_next_run_at`. A task no longer snapshots a tool list — the retired `enabled_tools` column (migration `0016_retire_enabled_tools`) is gone. When a fire runs, the agent resolves its own tools (declared in `agent.yaml`, minus the owner's per-(user, agent) disables), exactly as an interactive run does.
+`POST /v1/scheduled-tasks/{user_id}` → `create_scheduled_task` ([`engine/automation/scheduled_tasks.py`](../../magenticx/dialogue_bridge/engine/automation/scheduled_tasks.py)). Caps the user's `active` + `paused` tasks at `SCHEDULER_MAX_TASKS_PER_USER` (one more is a **429**), checks the agent is one the user may use (`get_usable_agent`), and computes the initial `next_run_at` via `compute_next_run_at`. A task carries no tool list: when a fire runs, the agent resolves its own tools (declared in `agent.yaml`, minus the owner's per-(user, agent) disables), exactly as an interactive run does.
 
 ### Claim (single-fire safe)
 
@@ -78,7 +78,7 @@ For each claimed row it inserts the slot's [ledger row](#the-firing-ledger) (`ki
 
 ### Fire
 
-`fire_task_claim` takes the claim through the ledger (`schedule_fires.execute_claim`): it first moves the row `claimed → started` with a compare-and-set on `(status, attempts)` — no row (the task was deleted), or an attempt the sweeper has re-issued elsewhere, and nothing fires. Then `fire_scheduled_task` loads the task + owner, **skips if a prior fire is still active** (no overlap), resolves the agent, builds an `InferenceStartPayload` for the mode, and calls `start_inference_flow(..., scheduled_task_id=task.id)` then `inference_run_manager.launch(run_id)` — identical to the interactive path, just triggered internally (no HTTP/CSRF). The produced AI message is tagged with the task id. Its outcome closes the ledger row: `done` with `run_id` = the message, `done` with a note in `error` for a policy skip, else `failed`. An exception closes it `failed`, logs `scheduled_fire_failed` (ERROR) and records the task's `last_error`, as before.
+`fire_task_claim` takes the claim through the ledger (`schedule_fires.execute_claim`): it first moves the row `claimed → started` with a compare-and-set on `(status, attempts)` — no row (the task was deleted), or an attempt the sweeper has re-issued elsewhere, and nothing fires. Then `fire_scheduled_task` loads the task + owner, **skips if a prior fire is still active** (no overlap), resolves the agent, builds an `InferenceStartPayload` for the mode, and calls `start_inference_flow(..., scheduled_task_id=task.id)` then `inference_run_manager.launch(run_id)` and `publish_run_started` (an open conversation attaches through its channel) — identical to the interactive path, just triggered internally (no HTTP/CSRF). The produced AI message is tagged with the task id. In `bound` mode a deleted conversation (or one with no messages) pauses the task and fails the fire. Its outcome closes the ledger row: `done` with `run_id` = the message, `done` with a note in `error` for a policy skip, else `failed`. An exception closes it `failed`, logs `scheduled_fire_failed` (ERROR) and records the task's `last_error`.
 
 "Run now" does not exist for scheduled tasks; a workflow's "Run now" is a manual run and never goes through the ledger.
 
@@ -120,7 +120,7 @@ Every tick, before the claim, `sweep_stale_fires` runs one transaction:
 
 ### Shutdown drain
 
-`Scheduler.stop()` (FastAPI lifespan shutdown, the first thing after the other loops are told to stop) no longer cancels the loop mid-tick:
+`Scheduler.stop()` (FastAPI lifespan shutdown, the first thing after the other loops are told to stop) drains the loop instead of cancelling it mid-tick:
 
 1. It sets the stop flag: no new sweep, claim or prune starts, and the loop does not sleep again.
 2. The current tick fires everything it already claimed, then sends its heartbeat and exits.
@@ -135,7 +135,7 @@ On Dennis the bridge has `stop_grace_period: 60s` and runs uvicorn with `--timeo
 | `scheduler_heartbeat` | INFO | `overdue_count`, `oldest_overdue_seconds`, `claimed`, `fired`, `failed`, `recovered` (all integers) | Once per tick, at its end |
 | `schedule_fire_recovered` | WARNING | `kind`, `schedule_id`, `attempt` | The sweeper re-fires a stale claim (`attempt` = the new attempt number, ≥ 2) |
 | `schedule_fire_abandoned` | ERROR | `kind`, `schedule_id`, `attempts` | The sweeper gives a claim up |
-| `scheduled_fire_failed` | ERROR | `task_id` | A task fire raised (unchanged) |
+| `scheduled_fire_failed` | ERROR | `task_id` | A task fire raised |
 
 Heartbeat fields: `overdue_count` is active schedules (tasks + workflows, a frozen account's left out) whose `next_run_at` is more than two poll intervals in the past, counted after the tick's claims; `oldest_overdue_seconds` is the age of the oldest of them (0 if none). `claimed` is new slots claimed this tick; `fired` / `failed` are fires this tick that ended `done` / `failed` (including re-fires, watchdog timeouts and sweeper closures); `recovered` is stale claims re-fired. No content is ever logged — ids and counts only. The rule side lives in `../monitoring`; the field list is in [observability](../development/observability.md#scheduler-alert-events).
 
@@ -148,7 +148,7 @@ The management page shows two layers, both built on the durable tag:
 1. **Status (durable, always correct).** `GET /v1/scheduled-tasks/{user_id}` returns each task with a derived `liveStatus` + `lastRunConversationId`, computed by `hydrate_live_status` (one batched lookup of each task's `last_run_message_id` → that message's `streaming_status` + conversation). Correct across bridge restarts and after Redis has expired the stream. `useAutomations` polls this fast while the `/automations` route is active, slow off it (no push channel exists for unsubscribed work).
 2. **Token-by-token (reuse, free).** Because a fire is a real run with a Redis stream + the same SSE stream endpoint, "open result" jumps into the run's conversation where the existing `observeRun` attaches and streams the live timeline — identical to a chat run.
 
-`InferenceRunOut` now carries `scheduledTaskId`, so a scheduled fire's active run (recovered on mount by `getActiveInferenceRuns`) is recognized as task-originated and lights the sidebar **Automations** badge in real time.
+`InferenceRunOut` carries `scheduledTaskId`, so a scheduled fire's active run (recovered on mount by `getActiveInferenceRuns`) is recognized as task-originated and lights the sidebar **Automations** badge in real time.
 
 ---
 
@@ -156,26 +156,30 @@ The management page shows two layers, both built on the durable tag:
 
 - **Restart recovery is self-healing.** On startup `cleanup_orphaned_inference_runs` flips any mid-stream run to `failed`; a task's next due tick then sees (via the tag) that no run is active and fires normally. A `next_run_at` that passed during downtime is claimed once at the next poll and re-armed to the next *future* slot — missed ticks are skipped, never backfilled. A slot claimed but never fired before the restart is re-fired by the [sweeper](#the-sweeper).
 - **HITL watchdog.** A headless run that hits an approval gate would hang forever (the resume signal only ever comes from a live client). `reap_timed_out_fires` cancels any scheduled run still streaming past `SCHEDULER_RUN_TIMEOUT_SECONDS`, marks the task's fire failed and turns its ledger row `failed`. Schedule HITL-free tool sets, or expect a timeout.
-- **Collision handling.** A fire that 409s (conversation busy) or 429s (per-user active-run cap) records a `skipped` outcome and waits for the next slot.
+- **Collision handling.** A fire that 409s (conversation busy) or 429s (per-user active-run cap) — for any reason other than a provider — records a `skipped` outcome (`last_run_status = "skipped"`, the ledger row `done` with a note) and waits for the next slot. So does a fire whose previous run is still streaming.
 
 ---
+
+## Model providers (plan 47)
+
+A task inherits its agent's models, with the owner's per-slot `model_overrides`; its form has no model picker. A fire runs through the normal start pipeline, whose `model_availability.require_run_models` checks that every provider the agent tree needs is **active** for the task's owner. When one is not, the fire is **failed** (not skipped like a busy conversation; `providers.block_code` tells the two apart): `last_run_status = "failed"`, `last_error = "provider_inactive: OpenAI is off. Turn it on or pick another model."` (or `provider_key_invalid` / `provider_key_missing`), the fire ledger records the same reason, and `provider_fire_blocked` (INFO) is logged. The run itself, when it starts, carries the owner's keys in `X-Provider-Credentials` on every leg. See [keys-and-providers](keys-and-providers.md).
 
 ## API
 
 | Method | Path | Body | Returns |
 | --- | --- | --- | --- |
 | `GET` | `/v1/scheduled-tasks/{user_id}` | — | `ScheduledTaskOut[]` (with live status) |
-| `POST` | `/v1/scheduled-tasks/{user_id}` | `ScheduledTaskCreate` | `ScheduledTaskOut` |
-| `PATCH` | `/v1/scheduled-tasks/{user_id}/{task_id}` | `ScheduledTaskUpdate` (pause/resume, label, prompt) | `ScheduledTaskOut` |
+| `POST` | `/v1/scheduled-tasks/{user_id}` | `ScheduledTaskCreate` | `201` `ScheduledTaskOut` |
+| `PATCH` | `/v1/scheduled-tasks/{user_id}/{task_id}` | `ScheduledTaskUpdate` — any field, omitted = unchanged: `status` (pause/resume), title, prompt, agent, target mode, approval mode, `maxRuns`, `expiresAt`, cadence (`scheduleKind` + its field) | `ScheduledTaskOut` |
 | `DELETE` | `/v1/scheduled-tasks/{user_id}/{task_id}` | — | `204` |
 
-Mutations require the CSRF token; all are scoped to the authenticated user. Router: [`router/automation/scheduled_tasks.py`](../../magenticx/dialogue_bridge/router/automation/scheduled_tasks.py).
+Mutations require the CSRF token; all are scoped to the authenticated user, and another user's task is a 404. A cadence change recomputes `next_run_at` and revives a `completed` / `failed` task; switching back to `fresh` drops the bound conversation. Router: [`router/automation/scheduled_tasks.py`](../../magenticx/dialogue_bridge/router/automation/scheduled_tasks.py).
 
 ---
 
 ## Frontend
 
-- Types + API: [`lib/types.ts`](../../magenticx/agentic_ui/src/shared/lib/types/), [`lib/api.ts`](../../magenticx/agentic_ui/src/shared/lib/api/) (`listScheduledTasks` / `createScheduledTask` / `updateScheduledTask` / `deleteScheduledTask`), transform in [`lib/consts.ts`](../../magenticx/agentic_ui/src/shared/lib/consts/).
+- Types + API: [`shared/lib/types/tasks.ts`](../../magenticx/agentic_ui/src/shared/lib/types/tasks.ts), [`shared/lib/api/tasks.ts`](../../magenticx/agentic_ui/src/shared/lib/api/tasks.ts) (`listScheduledTasks` / `createScheduledTask` / `updateScheduledTask` / `deleteScheduledTask`), transform `transformScheduledTask` in [`shared/lib/consts/transforms/task.ts`](../../magenticx/agentic_ui/src/shared/lib/consts/transforms/task.ts).
 - The UI calls them **automations** ([plan 38](../../plans/38-automations.md)); the wire, the table and the API module stay "scheduled tasks". An automation has a *kind*: `schedule` (an agent + prompt on a clock — this flow) or `workflow` (see [workflows.md § Phase 10](workflows.md)). The rows are an `AutomationItem` union (`ScheduleAutomationItem | WorkflowAutomationItem`) and the kinds live in a registry ([`lib/kinds.ts`](../../magenticx/agentic_ui/src/features/automations/lib/kinds.ts)): name, the row's icon tile, and the header's create label. A workflow is scheduled through its own start node in the builder, never here — schedules stay agent + prompt.
 - Hook: [`hooks/useAutomations.ts`](../../magenticx/agentic_ui/src/features/automations/hooks/useAutomations.ts) — load, cadence-switching poll (driven by an `active` flag = the `/automations` route), optimistic create/update/delete, running-count badge; it hands the list out as `ScheduleAutomationItem`s. "Running" uses the one `RUNNING_STATUSES` in [`lib/schedule.ts`](../../magenticx/agentic_ui/src/features/automations/lib/schedule.ts); the schedule wording, cron reading and the form's preview are shared with the workflow builder's schedule trigger in [`shared/lib/schedule.ts`](../../magenticx/agentic_ui/src/shared/lib/schedule.ts) (plus `shared/ui/segmented.tsx`, `shared/ui/schedule-preview.tsx`). The hook owns no open/close state — the page is URL-driven.
 - UI: an **Automations** entry in the sidebar header (with a running badge) navigates to **`/automations`**, which renders [`AutomationsPage`](../../magenticx/agentic_ui/src/features/automations/components/AutomationsPage.tsx) — a full page that replaces the chat body while the sidebar stays, cross-fading on enter/leave. Under the header, tabs pick the **Schedules** or **Workflows** area, kept in the URL as `?view=schedules|workflows` (default schedules); the header's primary button follows it ("New schedule" / "New workflow"). On the tabs' row, the toolbar ([`AutomationToolbar`](../../magenticx/agentic_ui/src/features/automations/components/automations_parts/AutomationToolbar.tsx)) holds a search that opens from its icon, a status filter menu (Schedules only: All · Running · Active · Paused · Finished, each with its count) and a sort menu (Next run · Newest · Name).
@@ -204,8 +208,8 @@ Tasks are fetched fresh (not cached in the IndexedDB UI snapshot), so no snapsho
 | `SCHEDULER_FIRE_CLAIM_TIMEOUT_SECONDS` | `120` (≥ 30) | Sweeper: a claim not started this long after it was handed out is re-fired |
 | `SCHEDULER_FIRE_MAX_ATTEMPTS` | `3` (1–10) | Attempts per claim (the claim counts as the first) before `abandoned` |
 | `SCHEDULER_DRAIN_TIMEOUT_SECONDS` | `20` (1–120) | Shutdown drain: how long `stop()` waits for the claimed fires; keep it well under the service's `stop_grace_period` |
-| `SCHEDULER_FIRE_RETENTION_DAYS` | `30` | Ledger retention for `done` rows |
-| `SCHEDULER_FIRE_FAILURE_RETENTION_DAYS` | `90` | Ledger retention for `failed` / `abandoned` rows |
+| `SCHEDULER_FIRE_RETENTION_DAYS` | `30` (≥ 1) | Ledger retention for `done` rows |
+| `SCHEDULER_FIRE_FAILURE_RETENTION_DAYS` | `90` (≥ 1) | Ledger retention for `failed` / `abandoned` rows |
 
 The same loop also fires **workflow schedules** (a workflow whose start node is `trigger.schedule`, plan 38 §3.9): `Scheduler._tick` calls `engine/automation/workflow_schedules.run_due_workflow_schedules()` after the tasks, with the same poll interval, claim batch, enabled switch, interval floor, firing ledger, sweeper and drain. They live in their own table (`workflow_schedules`), never in `scheduled_tasks`, so they never appear in this list or its API; they are edited in the workflow builder. See [workflows](workflows.md#schedules--triggerschedule).
 
@@ -215,5 +219,4 @@ The same loop also fires **workflow schedules** (a workflow whose start node is 
 
 - **In-app poll only.** No web push / email — that is the separate Notification system TODO. The badge reflects *running* tasks via poll.
 - **Single replica.** The scheduler and `InferenceRunManager` both assume one bridge replica.
-- **Schedule edits.** The update endpoint changes label/prompt and pause/resume; changing the cadence is delete-and-recreate for now.
 - **Tools are the agent's, not the task's.** A task carries no tool list. Every fire runs with the agent's declared tools plus or minus the owner's per-(user, agent) choices (the agent's page → Tools) — the same resolution an interactive run uses. To change a scheduled agent's tools, change them there; there is no per-task tool picker.

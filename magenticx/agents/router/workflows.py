@@ -25,6 +25,7 @@ from core.logging import get_logger, set_context
 from core.security.internal_trust import require_internal_caller
 from harness.agui.keepalive import with_keepalive
 from harness.checkpointer import has_checkpointer_initialized
+from harness.models.credentials import bind_request_credentials
 from harness.workflows.catalog import node_catalog, tool_catalog
 from harness.workflows.runner import RunRefused
 from harness.workflows.validator import ValidationIssue
@@ -105,13 +106,14 @@ async def validate_workflow_spec(payload: WorkflowWrite) -> WorkflowValidation:
     return WorkflowValidation(ok=not issues, errors=_issues(issues))
 
 
-@router.post("/workflows/runs/stream")
+@router.post("/workflows/runs/stream", dependencies=[Depends(bind_request_credentials)])
 async def stream_workflow_run(req: WorkflowRunRequest):
     """Start (or resume) a run and stream it as AG-UI SSE.
 
     Refusals happen before the stream opens: 404 unknown workflow/version,
     409 thread already used / nothing to resume, 413/422 bad inputs, 503 when
-    the checkpointer is not wired yet.
+    the checkpointer is not wired yet. Its LLM steps run on the owner's keys from
+    ``X-Provider-Credentials`` (a run with no LLM step needs none).
     """
     set_context(user_id=req.owner_user_id, thread_id=req.thread_id)
     if not has_checkpointer_initialized():

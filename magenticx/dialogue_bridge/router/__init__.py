@@ -2,6 +2,8 @@ from router.account.auth import router as auth_router
 from router.agents.catalog import router as catalog_router
 from router.agents.user_agents import router as user_agents_router
 from router.agents.tools import router as agent_tools_router
+from router.agents.model_choice import router as model_choice_router
+from router.account.providers import router as providers_router
 from router.agents.mcp_servers import router as mcp_servers_router
 from router.agents.mcp_oauth import router as mcp_oauth_router
 from router.inference.runs import router as inference_router
@@ -56,7 +58,9 @@ __all__ = [
     "mcp_servers_router",
     "memories_router",
     "messages_router",
+    "model_choice_router",
     "preferences_router",
+    "providers_router",
     "scheduled_tasks_router",
     "search_router",
     "shared_conv_router",

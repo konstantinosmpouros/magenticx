@@ -3,7 +3,7 @@ import { GitCommitHorizontal, Loader2, RotateCcw, SendHorizontal, Square } from 
 import type { LucideIcon } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
-import type { MessageOut } from "@/shared/lib/types";
+import type { MessageOut, ProviderBlockCopy } from "@/shared/lib/types";
 import { ChatMessage } from "@/features/chat/components/ChatMessage";
 import { AiTransitionIndicator } from "@/features/chat/components/AiTransitionIndicator";
 import { HitlInputTakeover } from "@/features/chat/components/HitlInputTakeover";
@@ -15,6 +15,7 @@ import { approvalResumeFields } from "@/features/chat/lib/approvalActions";
 import { McpToolOriginContext } from "@/features/chat/lib/mcpToolOriginContext";
 import type { AgentTrial } from "@/features/agents/hooks/useAgentTrial";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/features/agents/lib/styles";
+import { ProviderBlockBanner } from "@/shared/ui/provider-block-banner";
 import { SidePanel } from "./SidePanel";
 
 const COPIED_MS = 1200;
@@ -45,6 +46,9 @@ export function TryItPanel({
   agentName,
   AgentIcon,
   note,
+  block = null,
+  onOpenProviders,
+  onChooseModel,
   onSend,
   onStop,
   onReset,
@@ -58,6 +62,14 @@ export function TryItPanel({
   AgentIcon: LucideIcon;
   /** Why the last message did not go (a builder issue, the server's refusal). */
   note: string | null;
+  /**
+   * A provider the draft's models need is off or its key was rejected (plan
+   * 47): the banner with its two ways out, and Send disabled.
+   */
+  block?: ProviderBlockCopy | null;
+  onOpenProviders?: () => void;
+  /** Take the user to the draft's model field. */
+  onChooseModel?: () => void;
   /** Resolves true when the message went; the composer then clears. */
   onSend: (text: string) => Promise<boolean>;
   onStop: () => void;
@@ -81,7 +93,7 @@ export function TryItPanel({
 
   const submit = async () => {
     const message = text.trim();
-    if (!message || busy) return;
+    if (!message || busy || block) return;
     if (await onSend(message)) setText("");
   };
 
@@ -126,7 +138,14 @@ export function TryItPanel({
 
   const composer = (
     <div className="space-y-2">
-      {note ? (
+      {block && onOpenProviders ? (
+        <ProviderBlockBanner
+          block={block}
+          onOpenProviders={onOpenProviders}
+          onChooseModel={onChooseModel}
+        />
+      ) : null}
+      {note && !block ? (
         <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive">
           {note}
         </p>
@@ -161,7 +180,7 @@ export function TryItPanel({
             <button
               type="button"
               onClick={() => void submit()}
-              disabled={busy || !text.trim()}
+              disabled={busy || !text.trim() || Boolean(block)}
               aria-label="Send"
               className={cn(PRIMARY_BUTTON, "h-10 px-3")}
             >

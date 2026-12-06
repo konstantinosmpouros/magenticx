@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from uuid import uuid4
 from typing import Any, Dict, List, Literal, Mapping, Optional, Sequence
 
+from langchain_core.language_models import BaseChatModel
 from langgraph.types import Command
 
 from core.error_handling import agent_stream_error_handler
@@ -12,6 +13,16 @@ from core.settings import settings
 from harness.agui.emitter import encode, is_agui_events
 from harness.checkpointer import get_checkpointer
 from harness.commands import CommandSpec, lookup_command
+from harness.models.credentials import ProviderCredentials, current_credentials
+from harness.models.errors import (
+    EndpointEgressUnavailable,
+    ProviderKeyInvalid,
+    ProviderKeyMissing,
+    provider_error_code,
+)
+from harness.models.factory import build_chat_model
+from harness.models.slots import ModelSlot, parse_model_overrides
+from harness.models.spec import provider_of
 from harness.observability import trace_run_config
 from harness.tools.gates import approval_map, key_set
 from harness.personalization import Personalization, parse_personalization
@@ -22,6 +33,13 @@ from utils import (
 from utils.mcp_sessions import META_WEB_SEARCH
 
 logger = get_logger(__name__)
+
+#: What the user reads when a run stops on their provider setup (the bridge adds the link).
+_PROVIDER_ERROR_MESSAGES = {
+    ProviderKeyMissing.code: "This agent needs a model provider that is not turned on.",
+    ProviderKeyInvalid.code: "The model provider rejected your key. Replace it in Settings.",
+    EndpointEgressUnavailable.code: "Custom model servers cannot be reached on this deployment right now.",
+}
 
 
 @dataclass(frozen=True)
@@ -144,6 +162,16 @@ class BaseAgent:
         # the next run's context carries no command.
         self.command_spec: Optional[CommandSpec] = lookup_command(self.context.get("command"))
 
+        # The provider keys of the request (or background task run) that built
+        # this agent (plan 47): captured here, held on the instance only —
+        # never in ``config``/``context``, which LangGraph checkpoints — and
+        # handed to ``build_chat_model`` by :meth:`chat_model`.
+        self.credentials: ProviderCredentials = current_credentials()
+
+        # The user's per-slot model choices for this agent (plan 47 §3.5),
+        # from the run context; applied when the agent's tree is built.
+        self.model_overrides: Dict[str, str] = parse_model_overrides(self.context.get("model_overrides"))
+
 
 
     # ---------------------------------------------------------------------
@@ -167,6 +195,50 @@ class BaseAgent:
             "description": cls.description or "",
             "icon": cls.icon or "",
         }
+
+
+
+    # ---------------------------------------------------------------------
+    # Models (plan 47)
+    # ---------------------------------------------------------------------
+    def chat_model(self, spec: str, **kwargs: Any) -> BaseChatModel:
+        """The chat model for ``spec`` on this run's keys — the only way an agent gets one.
+
+        Raises ``ProviderKeyMissing`` when the run carries no key for the
+        spec's provider: nothing falls back to another provider or to a key
+        in the environment.
+        """
+        return build_chat_model(spec, self.credentials, **kwargs)
+
+
+    def model_slots(self) -> List[ModelSlot]:
+        """Every model slot of this agent before the user's overrides (``main``, each sub-agent).
+
+        Empty by default: an agent that builds no model from a slot (a
+        LangGraph agent wiring its own chains) has nothing the user can swap.
+        A LangGraph agent that wants per-slot choice overrides this and builds
+        each chain's model with ``self.chat_model(self.slot_spec(slot, default))``.
+        """
+        return []
+
+
+    def slot_spec(self, slot: str, default_spec: str) -> str:
+        """The spec a slot runs on: the user's override for it, else its default."""
+        return self.model_overrides.get(slot, default_spec)
+
+
+    def required_providers(self) -> set[str]:
+        """The providers this run's models need keys for (every slot, overrides applied).
+
+        Checked before a run starts, so a missing key is a clean 428 rather
+        than an error halfway through the stream.
+        """
+        providers: set[str] = set()
+        for slot in self.model_slots():
+            provider = provider_of(self.slot_spec(slot.slot, slot.default_spec))
+            if provider is not None:
+                providers.add(provider)
+        return providers
 
 
 
@@ -484,5 +556,16 @@ class BaseAgent:
     # ---------------------------------------------------------------------
     @classmethod
     def _encode_run_error(cls, exc: BaseException) -> bytes:
-        """Log the traceback and return a clean SSE RUN_ERROR frame."""
-        return agent_stream_error_handler.encode_run_error(logger, exc, agent_slug=cls.name)
+        """Log the traceback and return a clean SSE RUN_ERROR frame.
+
+        A provider-setup failure carries its code (plan 47 §5): a missing key
+        (``provider_key_missing``) or a key the provider refused
+        (``provider_key_invalid``, which the bridge turns into ``broken``)."""
+        found = provider_error_code(exc)
+        if found is None:
+            return agent_stream_error_handler.encode_run_error(logger, exc, agent_slug=cls.name)
+        code, provider = found
+        return agent_stream_error_handler.encode_run_error(
+            logger, exc, agent_slug=cls.name, code=code, provider=provider,
+            public_message=_PROVIDER_ERROR_MESSAGES[code],
+        )

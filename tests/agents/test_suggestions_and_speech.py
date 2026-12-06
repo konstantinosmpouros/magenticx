@@ -7,7 +7,7 @@ async def test_generate_conversation_suggestions_route_returns_model_output(
     internal_headers,
     monkeypatch,
 ):
-    async def fake_generate_suggestions(req):
+    async def fake_generate_suggestions(req, credentials):
         return agents_service.schemas.ConversationSuggestions(
             suggestions=["Review revenue", "Compare regions"]
         )
@@ -17,7 +17,7 @@ async def test_generate_conversation_suggestions_route_returns_model_output(
     response = await client.post(
         "/suggestions/generate",
         headers=internal_headers,
-        json={"user_input": [{"role": "user", "content": "Suggest next prompts"}]},
+        json={"user_input": [{"role": "user", "content": "Suggest next prompts"}], "model": "openai:gpt-test"},
     )
 
     assert response.status_code == 200
@@ -30,7 +30,7 @@ async def test_read_aloud_route_streams_audio(
     internal_headers,
     monkeypatch,
 ):
-    async def fake_generate_read_aloud_audio(req):
+    async def fake_generate_read_aloud_audio(req, api_key):
         assert req.text == "Read this"
         assert req.voice == "alloy"
         return b"audio-bytes"

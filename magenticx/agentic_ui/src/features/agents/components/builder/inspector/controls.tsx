@@ -3,10 +3,9 @@ import { Eye, PenLine } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
 import { MarkdownRenderer } from "@/shared/ui/markdownRenderer";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
-import type { AgentModelOption } from "@/shared/lib/types";
+import { ModelPicker } from "@/shared/ui/model-picker";
+import type { Provider, ProviderModelGroup } from "@/shared/lib/types";
 import { byteLength, formatBytes, MAX_FILE_BYTES } from "@/features/agents/lib/agentRules";
-import { INPUT } from "./fields";
 
 /**
  * The inspector's two richer controls, shared by the main agent and its team:
@@ -14,67 +13,48 @@ import { INPUT } from "./fields";
  * limit) and the model picker (with "inherit" for a sub-agent).
  */
 
-/** Radix Select rejects "", so "inherit the model above" is this value at the control only. */
-const INHERIT = "__inherit__";
-
+/**
+ * The builder's model field: the shared picker (plan 47's picker rule — only
+ * models of the user's active providers, grouped, with each one's context
+ * window and reasoning), with "Same as above" for a sub-agent. A saved model
+ * whose provider is off stays shown, with the chip that says why; the
+ * server's issue says why it cannot be saved.
+ */
 export function ModelSelect({
   id,
   value,
-  models,
+  groups,
+  providers,
+  loading,
   onChange,
   inheritLabel,
   invalid,
   describedBy,
 }: {
   id: string;
-  /** A model id, or "" to inherit (only with `inheritLabel`). */
+  /** A model spec, or "" to inherit (only with `inheritLabel`). */
   value: string;
-  models: AgentModelOption[];
+  groups: readonly ProviderModelGroup[];
+  providers: readonly Provider[];
+  loading?: boolean;
   onChange: (value: string) => void;
   /** Offer "inherit": the label of the model it would inherit. */
   inheritLabel?: string;
   invalid?: boolean;
   describedBy?: string;
 }) {
-  // A model the list doesn't know (an older or imported spec) stays visible
-  // and selected; the server's issue says why it can't be saved.
-  const known = !value || models.some((m) => m.id === value);
   return (
-    <Select value={value || INHERIT} onValueChange={(next) => onChange(next === INHERIT ? "" : next)}>
-      <SelectTrigger
-        id={id}
-        className={cn(INPUT, "h-auto justify-between")}
-        aria-invalid={invalid || undefined}
-        aria-describedby={describedBy}
-      >
-        <SelectValue placeholder="Choose a model" />
-      </SelectTrigger>
-      <SelectContent className="rounded-xl border border-border/60 bg-popover text-popover-foreground shadow-lg">
-        {inheritLabel !== undefined ? (
-          <SelectItem value={INHERIT} className="rounded-lg">
-            <span className="flex items-baseline gap-2">
-              <span className="font-medium">Same as above</span>
-              <span className="text-xs text-muted-foreground">{inheritLabel}</span>
-            </span>
-          </SelectItem>
-        ) : null}
-        {models.map((model) => (
-          <SelectItem key={model.id} value={model.id} className="rounded-lg">
-            <span className="flex items-baseline gap-2">
-              <span className="font-medium">{model.label || model.id}</span>
-              {model.default ? (
-                <span className="text-xs text-muted-foreground">Default</span>
-              ) : null}
-            </span>
-          </SelectItem>
-        ))}
-        {!known ? (
-          <SelectItem value={value} className="rounded-lg">
-            <span className="font-medium">{value}</span>
-          </SelectItem>
-        ) : null}
-      </SelectContent>
-    </Select>
+    <ModelPicker
+      id={id}
+      value={value}
+      groups={groups}
+      providers={providers}
+      loading={loading}
+      onChange={onChange}
+      inheritLabel={inheritLabel}
+      invalid={invalid}
+      aria-describedby={describedBy}
+    />
   );
 }
 

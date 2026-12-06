@@ -264,6 +264,7 @@ async def test_create_realtime_session_returns_payload(monkeypatch):
         lambda url, k: FakeResponse(json_data={"sdp": "answer", "model": "m", "voice": "v"}),
     )
     data = await create_realtime_session_with_agents(
+        user_id="u1",
         sdp="offer", model="m", voice="v", instructions="i", metadata={}
     )
     assert data["sdp"] == "answer"
@@ -283,6 +284,7 @@ async def test_create_realtime_session_upstream_failure(monkeypatch, make_reply,
     install_fake_client(voice_mod, monkeypatch, lambda url, k: make_reply())
     with pytest.raises(Exception) as exc:
         await create_realtime_session_with_agents(
+            user_id="u1",
             sdp="o", model="m", voice="v", instructions="i", metadata={}
         )
     assert getattr(exc.value, "status_code", None) == expected_status
@@ -303,7 +305,7 @@ async def test_read_aloud_response_streams_with_headers():
 # ---------------------------------------------------------------------------
 async def test_transcribe_dictation_empty_audio_400():
     with pytest.raises(Exception) as exc:
-        await transcribe_dictation_audio(b"", filename="x.wav", content_type="audio/wav")
+        await transcribe_dictation_audio(user_id="u1", audio_bytes=b"", filename="x.wav", content_type="audio/wav")
     assert getattr(exc.value, "status_code", None) == 400
 
 
@@ -313,7 +315,7 @@ async def test_transcribe_dictation_success(monkeypatch):
         monkeypatch,
         lambda url, k: FakeResponse(json_data={"text": "transcribed"}),
     )
-    result = await transcribe_dictation_audio(b"wave", filename="x.wav", content_type="audio/wav")
+    result = await transcribe_dictation_audio(user_id="u1", audio_bytes=b"wave", filename="x.wav", content_type="audio/wav")
     assert isinstance(result, DictationResponse)
     assert result.text == "transcribed"
 
@@ -331,7 +333,7 @@ async def test_transcribe_dictation_success(monkeypatch):
 async def test_transcribe_dictation_upstream_failure(monkeypatch, make_reply, expected_status):
     install_fake_client(speech_mod, monkeypatch, lambda url, k: make_reply())
     with pytest.raises(Exception) as exc:
-        await transcribe_dictation_audio(b"wave", filename="x.wav", content_type="audio/wav")
+        await transcribe_dictation_audio(user_id="u1", audio_bytes=b"wave", filename="x.wav", content_type="audio/wav")
     assert getattr(exc.value, "status_code", None) == expected_status
 
 
@@ -340,7 +342,7 @@ async def test_transcribe_dictation_upstream_failure(monkeypatch, make_reply, ex
 # ---------------------------------------------------------------------------
 async def test_generate_read_aloud_empty_text_400():
     with pytest.raises(Exception) as exc:
-        await generate_read_aloud_audio("   ", voice="shimmer")
+        await generate_read_aloud_audio(user_id="u1", text="   ", voice="shimmer")
     assert getattr(exc.value, "status_code", None) == 400
 
 
@@ -350,7 +352,7 @@ async def test_generate_read_aloud_success(monkeypatch):
         monkeypatch,
         lambda url, k: FakeResponse(content=b"mp3-bytes", headers={"content-type": "audio/mpeg; charset=x"}),
     )
-    audio, content_type = await generate_read_aloud_audio("Hello", voice="shimmer")
+    audio, content_type = await generate_read_aloud_audio(user_id="u1", text="Hello", voice="shimmer")
     assert audio == b"mp3-bytes"
     assert content_type == "audio/mpeg"
 
@@ -361,7 +363,7 @@ async def test_generate_read_aloud_defaults_content_type(monkeypatch):
         monkeypatch,
         lambda url, k: FakeResponse(content=b"x", headers={}),
     )
-    audio, content_type = await generate_read_aloud_audio("Hello", voice=None)
+    audio, content_type = await generate_read_aloud_audio(user_id="u1", text="Hello", voice=None)
     assert content_type == "audio/mpeg"
 
 
@@ -377,5 +379,5 @@ async def test_generate_read_aloud_defaults_content_type(monkeypatch):
 async def test_generate_read_aloud_upstream_failure(monkeypatch, make_reply, expected_status):
     install_fake_client(speech_mod, monkeypatch, lambda url, k: make_reply())
     with pytest.raises(Exception) as exc:
-        await generate_read_aloud_audio("Hello", voice="shimmer")
+        await generate_read_aloud_audio(user_id="u1", text="Hello", voice="shimmer")
     assert getattr(exc.value, "status_code", None) == expected_status

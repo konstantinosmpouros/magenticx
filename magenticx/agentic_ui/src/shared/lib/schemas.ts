@@ -513,15 +513,10 @@ export type CustomAgentImportResult = z.infer<typeof CustomAgentImportResultSche
 // A draft rendered as agent.yaml text (the builder's YAML view).
 export const RenderedAgentYamlSchema = z.object({ yaml: z.string().catch("") });
 
-// The models a user agent may run on, in the server's order, with the one the
-// builder preselects. Replaces the UI's own copy of the allowlist.
-export const AgentModelOptionSchema = z.object({
-  id: z.string(),
-  label: z.string().catch(""),
-  default: z.boolean().catch(false),
-});
-export const AgentModelOptionListSchema = z.array(AgentModelOptionSchema).catch([]);
-export type AgentModelOption = z.infer<typeof AgentModelOptionSchema>;
+// A model as the builder's labels and YAML help list it: a spec, its name, and
+// the one a new agent starts on. Derived from the picker list (plan 47), which
+// replaced the server's allowlist, so it is an app shape with no wire schema.
+export type AgentModelOption = { id: string; label: string; default: boolean };
 
 // The built-in tools every agent has, with how each one's approval behaves:
 // `hitlDefault` (asks before anyone chooses), `locked` (can't be changed:
@@ -704,6 +699,15 @@ export const McpServerWireSchema = z.object({
   key: McpKeyWireSchema,
   // The site whose icon is the server's logo (fetched by the bridge's icon proxy).
   logo_host: nullableString,
+  // Only on the answer to a catalogue add that replaced a server added by URL.
+  replaced: z
+    .object({
+      server_id: z.string(),
+      key_carried: z.boolean().catch(false),
+      key_required: z.boolean().catch(false),
+    })
+    .nullable()
+    .catch(null),
 });
 export type McpServerWire = z.output<typeof McpServerWireSchema>;
 
@@ -722,6 +726,9 @@ export const McpCatalogueEntryWireSchema = z.object({
   // The catalogue filter's kind; an unknown one reads as code and docs.
   category: z.enum(["search", "dev", "work"]).catch("dev"),
   added: z.boolean().catch(false),
+  // The user's server at the entry's address, and whether it is one added by URL.
+  added_server_id: nullableString,
+  added_by_url: z.boolean().catch(false),
 });
 export type McpCatalogueEntryWire = z.output<typeof McpCatalogueEntryWireSchema>;
 
@@ -794,10 +801,27 @@ export const McpOAuthStartWireSchema = z.object({
 export type McpOAuthStartWire = z.output<typeof McpOAuthStartWireSchema>;
 
 // ---------------------------------------------------------------------------
-// An agent's model and its reasoning-effort levels (the composer's effort
-// picker) — GET /v1/agents/{user}/{slug}/model
+// The browser's clock context, sent with every run start: its IANA time zone
+// and language tag, so the agent states the user's local date and time (the
+// time itself is the server's). Hints only: a value that does not fit the
+// shape is left out here, and the bridge re-checks the zone against the real
+// IANA list and ignores anything it does not know.
 // ---------------------------------------------------------------------------
-export const EFFORT_LEVELS = ["minimal", "low", "medium", "high", "xhigh"] as const;
+const optionalHint = (schema: z.ZodString) => schema.optional().catch(undefined);
+export const ClientClockSchema = z.object({
+  timeZone: optionalHint(z.string().max(64).regex(/^[A-Za-z][A-Za-z0-9_+-]*(?:\/[A-Za-z0-9_+-]+)*$/)),
+  locale: optionalHint(z.string().max(35).regex(/^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/)),
+});
+export type ClientClock = z.infer<typeof ClientClockSchema>;
+
+// ---------------------------------------------------------------------------
+// Reasoning-effort levels (the composer's effort picker). Which levels a model
+// takes is a fact of the model catalogue (plan 47 §3.10), read from the
+// picker list (`GET /v1/providers/{user}/models`).
+// ---------------------------------------------------------------------------
+// Every level any provider names today (models.dev's vocabulary): "none" turns
+// reasoning off on the models that allow it, "max" is Anthropic's top level.
+export const EFFORT_LEVELS = ["none", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
 export const EffortLevelSchema = z.enum(EFFORT_LEVELS);
 export type EffortLevel = z.infer<typeof EffortLevelSchema>;
 
@@ -807,25 +831,218 @@ export const toEffortLevel = (value: unknown): EffortLevel | null => {
   return parsed.success ? parsed.data : null;
 };
 
-// Transform style (not `.catch`-ed object fields) so every output key is
-// required. Levels keep the server's order; unknown or repeated ones are
-// dropped, and a default the list does not hold is no default.
-const toAgentModelInfo = (raw: Record<string, unknown>) => {
-  const efforts: EffortLevel[] = [];
-  for (const value of Array.isArray(raw.efforts) ? raw.efforts : []) {
-    const level = toEffortLevel(value);
-    if (level && !efforts.includes(level)) efforts.push(level);
+/** Known levels in the server's order, each once; anything else is dropped (levels are never guessed). */
+const toEffortLevels = (value: unknown): EffortLevel[] => {
+  const levels: EffortLevel[] = [];
+  for (const item of Array.isArray(value) ? value : []) {
+    const level = toEffortLevel(item);
+    if (level && !levels.includes(level)) levels.push(level);
   }
+  return levels;
+};
+
+// ---------------------------------------------------------------------------
+// LLM providers and per-user model keys (plan 47 §5, bridge → UI). The bridge
+// already speaks camelCase on this edge, so the schemas are the app shapes.
+// No response ever carries a key: `keyHint` is at most its last characters,
+// and only inside the fresh-sign-in window.
+// ---------------------------------------------------------------------------
+export const PROVIDER_STATES = [
+  "not_configured",
+  "configured",
+  "validated",
+  "active",
+  "inactive",
+  "broken",
+] as const;
+export type ProviderState = (typeof PROVIDER_STATES)[number];
+
+const nullableText = z.string().nullable().catch(null);
+
+// Where a custom server's model got its context window: the server's own
+// `/models` answer, a models.dev match on the model id, or the user's entry.
+export const CONTEXT_SOURCES = ["server", "models.dev", "user"] as const;
+export type ContextSource = (typeof CONTEXT_SOURCES)[number];
+
+// One model a user's custom server listed at its last test (plan 47 §3.12). A
+// model without a known context window is not offered until the user enters one.
+export const CustomServerModelSchema = z.object({
+  id: z.string().min(1),
+  contextWindow: z.number().int().positive().nullable().catch(null),
+  contextSource: z.enum(CONTEXT_SOURCES).nullable().catch(null),
+});
+export type CustomServerModel = z.output<typeof CustomServerModelSchema>;
+
+export const ProviderSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().catch(""),
+  // `custom`: an OpenAI-compatible server the user added themselves (`endpoint:custom-…`).
+  kind: z.enum(["builtin", "endpoint", "custom"]).catch("builtin"),
+  needsKey: z.boolean().catch(true),
+  // An unknown state reads as "not set up": the one state that offers nothing
+  // but Set up, so a newer bridge can never make the UI claim a provider works.
+  state: z.enum(PROVIDER_STATES).catch("not_configured"),
+  brokenReason: nullableText,
+  validatedAt: nullableText,
+  lastCheckedAt: nullableText,
+  modelCount: z.number().int().nonnegative().catch(0),
+  keyHint: nullableText,
+  createdAt: nullableText,
+  // Optional keys from here on, so a provider an older bridge sends still reads as one.
+  // Anthropic only: the workspace a key that is not scoped to one runs in
+  // (not a secret, so it is shown and prefilled).
+  workspaceId: nullableText.optional(),
+  // Custom servers only (null for every other kind).
+  baseUrl: nullableText.optional(),
+  baseUrlHost: nullableText.optional(),
+  // A malformed entry is dropped, never the whole list.
+  serverModels: z
+    .array(z.unknown())
+    .nullable()
+    .catch(null)
+    .transform((items) =>
+      items === null
+        ? null
+        : items.flatMap((item) => {
+            const parsed = CustomServerModelSchema.safeParse(item);
+            return parsed.success ? [parsed.data] : [];
+          }),
+    )
+    .optional(),
+});
+export type Provider = z.output<typeof ProviderSchema>;
+
+export const ProvidersResponseSchema = z.object({
+  providers: z.array(ProviderSchema).catch([]),
+});
+
+/** A count the catalogue gives (tokens, dimensions): a positive whole number, else null. */
+const toPositiveCount = (value: unknown): number | null =>
+  typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.round(value) : null;
+
+// One model a user may pick, with the catalogue's facts. Transform style so
+// every output key is present and the effort pair stays consistent: a default
+// the levels do not hold is no default.
+const toProviderModel = (raw: Record<string, unknown>) => {
+  const spec = typeof raw.spec === "string" ? raw.spec : "";
+  const effortLevels = toEffortLevels(raw.effortLevels);
   const defaultEffort = toEffortLevel(raw.defaultEffort);
   return {
-    agentSlug: typeof raw.agentSlug === "string" ? raw.agentSlug : "",
-    model: typeof raw.model === "string" && raw.model ? raw.model : null,
-    efforts,
-    defaultEffort: defaultEffort && efforts.includes(defaultEffort) ? defaultEffort : null,
+    spec,
+    name: typeof raw.name === "string" && raw.name.trim() ? raw.name.trim() : spec,
+    contextWindow: toPositiveCount(raw.contextWindow),
+    maxOutput: toPositiveCount(raw.maxOutput),
+    reasoning: raw.reasoning === true,
+    effortLevels,
+    defaultEffort: defaultEffort && effortLevels.includes(defaultEffort) ? defaultEffort : null,
+    inputs: Array.isArray(raw.inputs)
+      ? raw.inputs.filter((item): item is string => typeof item === "string")
+      : [],
+    releaseDate: typeof raw.releaseDate === "string" && raw.releaseDate ? raw.releaseDate : null,
   };
 };
-export const AgentModelInfoSchema = z.record(z.string(), z.unknown()).transform(toAgentModelInfo);
-export type AgentModelInfo = z.infer<typeof AgentModelInfoSchema>;
+export const ProviderModelSchema = z.record(z.string(), z.unknown()).transform(toProviderModel);
+export type ProviderModel = z.output<typeof ProviderModelSchema>;
+
+export const ProviderModelGroupSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().catch(""),
+  // A model without a spec cannot be picked or saved: dropped here.
+  models: z
+    .array(ProviderModelSchema)
+    .catch([])
+    .transform((models) => models.filter((model) => model.spec)),
+});
+export type ProviderModelGroup = z.output<typeof ProviderModelGroupSchema>;
+
+export const ProviderModelsResponseSchema = z.object({
+  providers: z.array(ProviderModelGroupSchema).catch([]),
+});
+
+// The user's embedding model for conversation search (plan 47 phase 4):
+// chosen by the bridge when OpenAI or Google turns on, changeable in Settings
+// → Personalization → Memory. `providers` are the models it can be changed to.
+export const EMBEDDING_MODEL_STATES = [
+  "unset",
+  "ready",
+  "provider_inactive",
+  "provider_broken",
+  "model_unavailable",
+] as const;
+export type EmbeddingModelState = (typeof EMBEDDING_MODEL_STATES)[number];
+
+export const EmbeddingModelOptionSchema = z.object({
+  spec: z.string().min(1),
+  name: z.string().catch(""),
+  dimensions: z.unknown().transform(toPositiveCount),
+  releaseDate: nullableText,
+});
+export type EmbeddingModelOption = z.output<typeof EmbeddingModelOptionSchema>;
+
+export const EmbeddingModelGroupSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().catch(""),
+  // A malformed option is dropped, never the whole group.
+  models: z
+    .array(z.unknown())
+    .catch([])
+    .transform((items) =>
+      items.flatMap((item) => {
+        const parsed = EmbeddingModelOptionSchema.safeParse(item);
+        return parsed.success ? [{ ...parsed.data, name: parsed.data.name.trim() || parsed.data.spec }] : [];
+      }),
+    ),
+});
+export type EmbeddingModelGroup = z.output<typeof EmbeddingModelGroupSchema>;
+
+export const EmbeddingModelChoiceSchema = z.object({
+  spec: nullableText,
+  provider: nullableText,
+  state: z.enum(EMBEDDING_MODEL_STATES).catch("unset"),
+  pendingMessages: z.number().int().nonnegative().catch(0),
+  providers: z
+    .array(EmbeddingModelGroupSchema)
+    .catch([])
+    .transform((groups) => groups.filter((group) => group.models.length > 0)),
+});
+export type EmbeddingModelChoice = z.output<typeof EmbeddingModelChoiceSchema>;
+
+export const MODEL_SLOT_REASONS = ["provider_inactive", "provider_broken", "model_unavailable"] as const;
+export type ModelSlotReason = (typeof MODEL_SLOT_REASONS)[number];
+
+export const AgentModelSlotSchema = z.object({
+  slot: z.string().min(1),
+  label: z.string().catch(""),
+  defaultSpec: nullableText,
+  spec: nullableText,
+  effectiveSpec: nullableText,
+  provider: nullableText,
+  available: z.boolean().catch(false),
+  reason: z.enum(MODEL_SLOT_REASONS).nullable().catch(null),
+});
+export type AgentModelSlot = z.output<typeof AgentModelSlotSchema>;
+
+export const AgentModelChoiceSchema = z.object({
+  slots: z.array(AgentModelSlotSchema).catch([]),
+  // Missing reads as runnable: the run-start check is the bridge's, and a
+  // malformed answer must not lock the user out of an agent the bridge allows.
+  runnable: z.boolean().catch(true),
+});
+export type AgentModelChoice = z.output<typeof AgentModelChoiceSchema>;
+
+// What a model-backed route answers when a provider the run needs is not
+// usable (`409 provider_inactive` / `provider_key_invalid`, `428
+// provider_key_missing`): the `detail` object of the error.
+export const PROVIDER_BLOCK_CODES = [
+  "provider_inactive",
+  "provider_key_invalid",
+  "provider_key_missing",
+] as const;
+export const ProviderBlockDetailSchema = z.object({
+  code: z.enum(PROVIDER_BLOCK_CODES),
+  providers: z.array(z.string()).catch([]),
+  agentId: nullableText,
+});
 
 // ---------------------------------------------------------------------------
 // Catalog suggestions — { suggestions: string[] } → filtered string[]
@@ -2269,4 +2486,41 @@ export const ConversationSourcesSchema = z
 // `{"mode": …}` from the approval-mode routes (plan 39).
 export const ApprovalModeResponseSchema = z.object({
   mode: z.enum(["always_ask", "ask_changes", "ask_selected", "autopilot"]),
+});
+
+// ------------------------------------------------------
+// Get started checklist (the onboarding section of the user's preferences)
+// ------------------------------------------------------
+/** The Get started lessons, in the card's order. The bridge holds the same allowlist. */
+export const OnboardingLessonIdSchema = z.enum([
+  "provider",
+  "chat",
+  "agent",
+  "automation",
+  "plugin",
+  "files",
+  "personalize",
+]);
+/** How a lesson ended; a lesson not yet met has no entry. */
+export const OnboardingLessonStateSchema = z.enum(["done", "skipped"]);
+
+// `{"lessons": {...}, "hidden": bool}` from GET/PATCH /preferences/{user}/onboarding.
+// Lenient on the lessons: an id or state this build does not know (a newer
+// bridge) is dropped rather than failing the whole card.
+export const OnboardingStateSchema = z.object({
+  lessons: z
+    .record(z.string(), z.unknown())
+    .catch({})
+    .transform((raw) => {
+      const lessons: Partial<
+        Record<z.infer<typeof OnboardingLessonIdSchema>, z.infer<typeof OnboardingLessonStateSchema>>
+      > = {};
+      for (const [id, state] of Object.entries(raw)) {
+        const lesson = OnboardingLessonIdSchema.safeParse(id);
+        const ended = OnboardingLessonStateSchema.safeParse(state);
+        if (lesson.success && ended.success) lessons[lesson.data] = ended.data;
+      }
+      return lessons;
+    }),
+  hidden: z.boolean().catch(false),
 });

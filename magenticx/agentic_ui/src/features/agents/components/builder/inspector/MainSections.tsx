@@ -121,6 +121,7 @@ export function IdentitySection() {
 
       <Field
         label="Model"
+        tour="agent-model"
         htmlFor={fieldId(ROOT_UID, "model")}
         issues={modelIssues}
         issuesId={`${fieldId(ROOT_UID, "model")}-issues`}
@@ -144,7 +145,9 @@ export function IdentitySection() {
         <ModelSelect
           id={fieldId(ROOT_UID, "model")}
           value={draft.model}
-          models={catalogs.models}
+          groups={catalogs.modelGroups}
+          providers={catalogs.providers}
+          loading={!catalogs.modelsLoaded}
           onChange={(value) => dispatch({ type: "set", field: "model", value })}
           invalid={modelIssues.some((i) => i.severity === "error")}
           describedBy={modelIssues.length ? `${fieldId(ROOT_UID, "model")}-issues` : undefined}
@@ -179,6 +182,7 @@ export function InstructionsSection() {
     <div className="flex flex-col gap-5">
       <Field
         label="Instructions"
+        tour="agent-instructions"
         htmlFor={id}
         required
         issues={issues}
@@ -235,7 +239,7 @@ export function ToolsSection() {
   const usedBelow = (key: string) => countUsesBelow(draft.subagents, key);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div data-tour="agent-tools" className="flex flex-col gap-6">
       <div className="flex flex-col gap-3">
         {/* No picker here: MCP tools come from the servers a user adds to
             their own registry and are switched on per agent in its Tools tab.

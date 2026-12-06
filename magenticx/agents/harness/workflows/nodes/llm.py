@@ -1,11 +1,12 @@
 """``llm`` — send one prompt to a model; get text back, or JSON matching a schema.
 
-The model is one of the same curated allowlist a user-authored agent may pick
-(``settings.registry.allowed_agent_models``): an unbounded choice would be a
-cost surface and a typo would only fail at run time. The catalogue injects the
-allowlist as the ``model`` property's ``enum`` (and its default — the one the
-agent builder preselects), the validator refuses a model outside it, and the
-run re-checks it, because the allowlist is the authority, not the stored spec.
+The model is one the model catalogue offers (plan 47 §3.10: a known context
+window, tool calling, not hidden) — the same rule as an agent's. The node
+catalogue injects the offered specs as the ``model`` property's ``enum`` (and
+the default the builder preselects); the validator refuses a model outside
+them and the run re-checks it. Which of those the user may pick (their active
+providers) is the bridge's check on save and on run start. The call runs on
+the run owner's key, from the request's ``X-Provider-Credentials``.
 
 Two output modes:
 
@@ -52,16 +53,23 @@ from typing import Any, Literal
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError
 from jsonschema.exceptions import ValidationError as JsonSchemaValidationError
-from langchain.chat_models import init_chat_model
 from langchain_core.exceptions import OutputParserException
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
 from pydantic import Field, ValidationInfo, field_validator
 
 from core.logging import get_logger
-from core.settings import settings
-from harness.abstractions.user_agents import agent_model_options
+from harness.abstractions.user_agents import agent_model_options, is_offered_model
 from harness.agui.emitter import send
+from harness.models.credentials import current_credentials
+from harness.models.errors import (
+    EndpointEgressUnavailable,
+    ProviderKeyInvalid,
+    ProviderKeyMissing,
+    UnknownProvider,
+    auth_failure_provider,
+)
+from harness.models.factory import build_chat_model
 from harness.workflows import nodes as node_catalog
 from harness.workflows.context import (
     StepContext,
@@ -97,8 +105,8 @@ CONTEXT_CLOSE = "\n</steps>"
 
 
 def default_model() -> str:
-    """The model the builder preselects (as for a new agent), or ``""`` when no
-    model is allowed at all — which the validator then reports."""
+    """The model the builder preselects (as for a new agent), or ``""`` when the
+    catalogue offers none — which the validator then reports."""
     return next((option["id"] for option in agent_model_options() if option["default"]), "")
 
 
@@ -109,7 +117,7 @@ class LlmConfig(NodeConfig):
         default_factory=default_model,
         min_length=1,
         max_length=128,
-        description="Model id, one of the allowed models.",
+        description="Model spec (provider:model), one the model catalogue offers.",
     )
     system: str = Field(
         default="",
@@ -174,12 +182,12 @@ class LlmConfig(NodeConfig):
 
 
 def make_chat_model(model: str, max_output_tokens: int) -> BaseChatModel:
-    """The chat model of one ``llm`` execution. Module-level so tests can fake it.
+    """The chat model of one ``llm`` execution, on the run owner's key. Module-level so tests can fake it.
 
     ``max_tokens`` is the provider-neutral name (``langchain-openai`` sends it as
     ``max_completion_tokens``, which reasoning models require). No temperature.
     """
-    return init_chat_model(model, max_tokens=max_output_tokens)
+    return build_chat_model(model, current_credentials(), max_tokens=max_output_tokens)
 
 
 def _user_content(prompt: str, entries: list[dict[str, Any]]) -> str:
@@ -223,13 +231,13 @@ class LlmNode(WorkflowNode):
 
     @classmethod
     def availability(cls) -> tuple[bool, str | None]:
-        if not settings.registry.allowed_agent_models:
-            return False, "No models are allowed on this deployment, so LLM steps can't run."
+        if not agent_model_options():
+            return False, "The model catalogue offers no models yet, so LLM steps can't run."
         return True, None
 
     @classmethod
     def config_schema(cls) -> dict[str, Any]:
-        """The form schema with the live model allowlist as ``model``'s choices."""
+        """The form schema with the catalogue's offered models as ``model``'s choices."""
         schema = super().config_schema()
         options = agent_model_options()
         model = schema["properties"]["model"]
@@ -243,8 +251,8 @@ class LlmNode(WorkflowNode):
     def validate_semantics(self) -> list[tuple[str, str]]:
         issues = context_issues(self.config.context, self.spec, self.id)
         model = self.config.model
-        if model not in settings.registry.allowed_agent_models:
-            issues.insert(0, ("model", f"Model '{model}' is not one of the allowed models."))
+        if not is_offered_model(model):
+            issues.insert(0, ("model", f"Model '{model}' is not a model agents can use here."))
         return issues
 
     def extra_reads(self) -> list[str]:
@@ -266,8 +274,8 @@ class LlmNode(WorkflowNode):
 
     async def run(self, state: Mapping[str, Any], ctx: NodeContext) -> NodeResult:
         cfg: LlmConfig = ctx.config
-        if cfg.model not in settings.registry.allowed_agent_models:
-            raise NodeExecutionError(f"Model '{cfg.model}' is not one of the allowed models.", code="llm_failed")
+        if not is_offered_model(cfg.model):
+            raise NodeExecutionError(f"Model '{cfg.model}' is not a model agents can use here.", code="llm_failed")
         entries = gather_context(cfg.context, state, self.spec, self.id, kinds=node_catalog.NODE_KINDS)
         thread = cfg.thread or self.id
         # ``.get(...) or``: a checkpoint from before conversations existed lacks the key.
@@ -306,7 +314,20 @@ class LlmNode(WorkflowNode):
         except OutputParserException as exc:
             outcome = "llm_schema"
             raise NodeExecutionError("The model's reply is not valid JSON.", code="llm_schema") from exc
+        except EndpointEgressUnavailable as exc:
+            outcome = EndpointEgressUnavailable.code
+            raise NodeExecutionError("This step's custom model server cannot be reached on this deployment.",
+                                     code=EndpointEgressUnavailable.code) from exc
+        except (ProviderKeyMissing, UnknownProvider) as exc:
+            # The bridge checks the providers before the run; a key still missing
+            # here fails the step with the code it acts on, never another provider.
+            outcome = ProviderKeyMissing.code
+            raise NodeExecutionError("This step's model provider is not turned on.",
+                                     code=ProviderKeyMissing.code) from exc
         except Exception as exc:
+            if auth_failure_provider(exc) is not None:
+                outcome = ProviderKeyInvalid.code
+                raise NodeExecutionError("The model provider rejected the key.", code=outcome) from exc
             # Providers raise their own error types (auth, rate limit, bad
             # request…); the run gets one safe reason, never the provider text,
             # which can echo the prompt.

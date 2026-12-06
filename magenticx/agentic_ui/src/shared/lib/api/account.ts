@@ -30,7 +30,7 @@ export async function updateProfileName(userId: string, displayName: string | nu
 }
 
 // Keep the welcome's "What brings you here?" answer (plan 49): interest ids,
-// in the order picked. A replay of the welcome replaces the earlier answer.
+// in the order picked. A later save replaces the earlier answer.
 export async function saveWelcomeInterests(userId: string, interests: string[]): Promise<void> {
   await requestVoid(`${ACCOUNT_BASE_PATH}/${encodeURIComponent(userId)}/interests`, {
     method: "PUT",

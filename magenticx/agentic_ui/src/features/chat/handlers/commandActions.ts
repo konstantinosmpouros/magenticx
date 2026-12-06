@@ -9,6 +9,10 @@ type CommandActionsCtx = {
   /** The current agent's page, on its Memory section (the agents gallery without one). */
   openAgentMemory: () => void;
   handleRenameConversation: (conversationId: string, newTitle: string) => void | Promise<void>;
+  /** `/rename` with no text: retitle from the branch ending at this message. */
+  handleRetitleConversation: (conversationId: string, leafMessageId: string) => void | Promise<void>;
+  /** The tip of the branch on screen (its last saved message), or null before any. */
+  branchLeafMessageId: string | null;
   openFullConversationShareDialog: () => void;
   exportConversationPdf: () => void | Promise<void>;
   notify: (title: string, description?: string) => void;
@@ -20,7 +24,8 @@ type CommandActionsCtx = {
  * ring's compaction with the ring's guards, `/share` opens the same dialog.
  *
  * Returns `runAction(name, text)`; `text` is what followed the command
- * (`/rename Quarterly plan`). A name outside {@link ClientAction} is ignored —
+ * (`/rename Quarterly plan`; an empty `/rename` retitles the conversation from
+ * the branch on screen). A name outside {@link ClientAction} is ignored —
  * the menu never offers one.
  */
 export function createCommandActions(ctx: CommandActionsCtx) {
@@ -46,7 +51,11 @@ export function createCommandActions(ctx: CommandActionsCtx) {
       if (!id || id.startsWith("shared:")) {
         ctx.notify("Nothing to rename yet", "Open one of your conversations first.");
       } else if (!text) {
-        ctx.notify("Type the new title after /rename");
+        if (ctx.branchLeafMessageId) {
+          void ctx.handleRetitleConversation(id, ctx.branchLeafMessageId);
+        } else {
+          ctx.notify("Nothing to title yet", "Send a message first.");
+        }
       } else {
         void ctx.handleRenameConversation(id, text);
       }

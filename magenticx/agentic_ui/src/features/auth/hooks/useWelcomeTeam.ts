@@ -1,20 +1,24 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 
-import { teamFor, teamLine } from "@/features/auth/lib/welcome";
+import { constellationFor } from "@/features/auth/lib/welcome";
 import { getAgents } from "@/shared/lib/api";
 import { loadSession } from "@/shared/lib/authStorage";
+import type { Agent } from "@/shared/lib/types";
 import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
 
 /** How long the story's catalogue read stays fresh: the story lasts a minute or two. */
 const CATALOGUE_STALE_MS = 5 * 60_000;
+/** One empty catalogue, so the stars are not rebuilt on every render while it loads. */
+const NO_AGENTS: Agent[] = [];
 
 /**
- * The real catalogue's agents as the story's team, the picked interests
- * marked "For you" (teamFor). On a replay the workspace has the catalogue
- * already; on the first sign-in the story plays before the workspace exists,
- * so it reads the catalogue itself (keyed on the session's user, like every
- * query, so another account never sees this one's answer).
+ * The last chapter's five stars (constellationFor), the picked interests
+ * marked "For you". Omni wears the real catalogue's everyday agent's icon.
+ * The story plays on the first sign-in, before the workspace exists, so it
+ * reads the catalogue itself unless the workspace already has it (keyed on
+ * the session's user, like every query, so another account never sees this
+ * one's answer).
  */
 export function useWelcomeTeam(picked: string[]) {
   const loaded = useWorkspaceStore((s) => s.agents);
@@ -25,8 +29,6 @@ export function useWelcomeTeam(picked: string[]) {
     enabled: loaded.length === 0 && userId !== null,
     staleTime: CATALOGUE_STALE_MS,
   });
-  return useMemo(() => {
-    const catalogue = loaded.length ? loaded : (data ?? []);
-    return { team: teamFor(catalogue, picked), line: teamLine(catalogue) };
-  }, [loaded, data, picked]);
+  const catalogue = loaded.length ? loaded : (data ?? NO_AGENTS);
+  return useMemo(() => constellationFor(catalogue, picked), [catalogue, picked]);
 }

@@ -5,7 +5,8 @@ import { toast } from "@/shared/hooks/use-toast";
 import { useStepUp } from "@/shared/hooks/useStepUp";
 import { isQuietPopupOutcome } from "@/shared/lib/popupAuth";
 import { toastError } from "@/shared/lib/toast";
-import type { McpCatalogueEntry, McpServer } from "@/shared/lib/types";
+import type { McpCatalogueEntry, McpDuplicate, McpServer } from "@/shared/lib/types";
+import { mcpDuplicateOf } from "@/features/plugins/lib/mcpServers";
 
 /**
  * Add a server from the catalogue (plan 46): a keyless vendor server in one
@@ -15,15 +16,24 @@ import type { McpCatalogueEntry, McpServer } from "@/shared/lib/types";
  *
  * The key is a write-only value: taken from the caller for this one request,
  * behind the fresh sign-in when the window is closed, never kept here.
+ *
+ * An add the bridge refuses as a duplicate (`409 mcp_server_duplicate`: the
+ * user already has this server, perhaps added by URL) goes to `onDuplicate`
+ * instead of a toast, so the dialog can explain it and offer `replace`: the
+ * catalogue version in place of the server added by URL, its key, trust and
+ * tool choices moved over by the bridge.
  */
 export function useMcpCatalogueAdd({
   userId,
   secretsWindow,
   onAdded,
+  onDuplicate,
 }: {
   userId: string | null;
   secretsWindow: boolean;
   onAdded: (server: McpServer) => void;
+  /** The add was refused: the user already has this server. */
+  onDuplicate?: (duplicate: McpDuplicate, entry: McpCatalogueEntry) => void;
 }) {
   const [addingId, setAddingId] = useState<string | null>(null);
   const stepUp = useStepUp();
@@ -46,12 +56,43 @@ export function useMcpCatalogueAdd({
         });
         onAdded(server);
       } catch (error) {
-        if (!isQuietPopupOutcome(error)) toastError(toast, `Could not add ${entry.name}`, error);
+        const duplicate = mcpDuplicateOf(error);
+        if (duplicate && onDuplicate) onDuplicate(duplicate, entry);
+        else if (!isQuietPopupOutcome(error)) toastError(toast, `Could not add ${entry.name}`, error);
       } finally {
         setAddingId(null);
       }
     },
-    [userId, addingId, secretsWindow, stepUp, onAdded],
+    [userId, addingId, secretsWindow, stepUp, onAdded, onDuplicate],
+  );
+
+  /**
+   * Add the catalogue entry in place of the user's server added by URL at its
+   * address. The bridge moves the key when it can; the fresh sign-in is asked
+   * for when the old server holds one (the bridge says so with a 403).
+   */
+  const replace = useCallback(
+    async (entry: McpCatalogueEntry, replaceServerId: string) => {
+      if (!userId || addingId) return;
+      setAddingId(entry.id);
+      try {
+        const server = await stepUp.run(() =>
+          addMcpServer(userId, { catalogueId: entry.id, replaceServerId }),
+        );
+        toast({
+          title: `${server.name} replaced with the catalogue version`,
+          description: server.replaced?.keyRequired
+            ? "Its key couldn't be moved: add it again from the server's menu (⋯ → Add key)."
+            : "Its key, trust and tool choices moved over; the server added by URL is gone.",
+        });
+        onAdded(server);
+      } catch (error) {
+        if (!isQuietPopupOutcome(error)) toastError(toast, `Could not replace ${entry.name}`, error);
+      } finally {
+        setAddingId(null);
+      }
+    },
+    [userId, addingId, stepUp, onAdded],
   );
 
   /** Only the add (an OAuth vendor, connected straight after by useMcpOAuthConnect); throws on failure. */
@@ -66,6 +107,7 @@ export function useMcpCatalogueAdd({
   return {
     add,
     addOnly,
+    replace,
     /** The catalogue entry being added, if any. */
     addingId,
     stepUp: { pending: stepUp.pending, cancel: stepUp.cancel },

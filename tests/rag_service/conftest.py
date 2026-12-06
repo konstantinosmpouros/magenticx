@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib
+import json
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -38,7 +39,6 @@ def _load_rag_service(monkeypatch, tmp_path):
     monkeypatch.syspath_prepend(str(SERVICE_ROOT))
 
     monkeypatch.setenv("INTERNAL_SERVICE_SECRET", "rag-test-secret")
-    monkeypatch.setenv("OPENAI_API_KEY", "test-openai-key")
     monkeypatch.chdir(tmp_path)
 
     data_dir = tmp_path / "data"
@@ -46,13 +46,6 @@ def _load_rag_service(monkeypatch, tmp_path):
     workbook = data_dir / "Financial Sample.xlsx"
     workbook.write_bytes(b"placeholder workbook")
 
-    import langchain_openai
-
-    class DummyEmbeddings:
-        def __init__(self, *args, **kwargs):
-            self.model = kwargs.get("model")
-
-    monkeypatch.setattr(langchain_openai, "OpenAIEmbeddings", DummyEmbeddings)
     monkeypatch.setattr(
         pd,
         "read_excel",
@@ -75,6 +68,12 @@ def rag_service(monkeypatch, tmp_path):
 @pytest.fixture
 def internal_headers(rag_service):
     return {rag_service.proxy.TRUSTED_PROXY_HEADER_NAME: rag_service.proxy.settings.proxy.internal_service_secret.get_secret_value()}
+
+
+@pytest.fixture
+def retrieval_headers(internal_headers):
+    """The internal headers plus the caller's OpenAI key, as ``/retrieve`` needs (plan 47)."""
+    return {**internal_headers, "X-Provider-Credentials": json.dumps({"openai": "test-openai-key"})}
 
 
 @pytest_asyncio.fixture

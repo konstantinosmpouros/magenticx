@@ -5,7 +5,9 @@ These are **not** browser-facing: they are gated by `require_internal_caller`
 (`/api/v1/internal/`), so only the agents service — reaching the bridge directly
 on the `backend` network — can call them. They back the agent's
 `search_past_conversations` tool, which queries the bridge-owned `chat_db`
-pgvector index on the user's behalf.
+pgvector index on the user's behalf — on the user's own embedding model and key
+(plan 47 phase 4): without one it answers `409 embedding_model_missing` (or the
+provider's own `409` / `428`) with a message the tool relays.
 """
 from fastapi import APIRouter, Depends, status
 from core.logging import get_logger, set_context

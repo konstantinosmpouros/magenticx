@@ -51,6 +51,7 @@ export function PluginsTabs({
     <div
       role="tablist"
       aria-label="Plugins"
+      data-tour="plugins-tabs"
       onKeyDown={handleKeyDown}
       className="-mx-1 flex items-center gap-0.5 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >

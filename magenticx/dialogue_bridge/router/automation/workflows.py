@@ -51,6 +51,7 @@ from schema import (
     WorkflowWrite,
 )
 from utils.validators import validate_userId
+from engine.agents import model_availability
 from engine.automation.workflow_runs import (
     attach_last_runs,
     cancel_workflow_run,
@@ -158,6 +159,8 @@ async def create_my_workflow(
 ) -> WorkflowOut:
     """Create upstream first; then materialise its schedule, if its start node has one."""
     set_context(user_id=user_id)
+    # Plan 47: an LLM node may only name a model of the user's active providers.
+    await model_availability.check_workflow_models(db, current_user.id, payload.spec)
     workflow = await create_workflow(current_user.id, payload.spec)
     logger.info("workflow_created", "Workflow created", workflow_id=workflow.id)
     return await sync_workflow_schedule(db, current_user.id, workflow)
@@ -190,6 +193,7 @@ async def update_my_workflow(
     """Save upstream first; then re-sync the schedule from the saved start node
     (a cadence change re-arms it, a manual or disabled trigger drops it)."""
     set_context(user_id=user_id)
+    await model_availability.check_workflow_models(db, current_user.id, payload.spec)
     workflow = await update_workflow(current_user.id, workflow_id, payload.spec)
     logger.info("workflow_updated", "Workflow updated", workflow_id=workflow_id)
     return await sync_workflow_schedule(db, current_user.id, workflow)

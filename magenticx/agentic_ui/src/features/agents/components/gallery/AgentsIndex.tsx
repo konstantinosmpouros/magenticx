@@ -33,6 +33,7 @@ import {
   type GalleryScope,
 } from "@/features/agents/lib/gallery";
 import { KindBadge } from "@/features/agents/components/page";
+import { AgentModelChip } from "./AgentModelChip";
 import { useModelOptions } from "@/features/agents/hooks/useModelOptions";
 import { PRIMARY_BUTTON } from "@/features/agents/lib/styles";
 
@@ -154,7 +155,7 @@ export function AgentsIndex({
           {/* The empty state carries its own action rather than pointing at a
               button somewhere else on the page. */}
           {firstAgent && canAuthor ? (
-            <button type="button" onClick={onCreate} className={cn(PRIMARY_BUTTON, "mt-5")}>
+            <button type="button" data-tour="agents-new" onClick={onCreate} className={cn(PRIMARY_BUTTON, "mt-5")}>
               <Plus className="h-4 w-4" aria-hidden /> New agent
             </button>
           ) : null}
@@ -201,7 +202,10 @@ export function AgentsIndex({
                         the card rather than inside the button. */}
                     <div className={cn("min-w-0 flex-1 pt-0.5", card.custom && "pr-7")}>
                       <p className="truncate text-sm font-semibold text-foreground">{agent.name}</p>
-                      <KindBadge custom={card.custom} className="mt-1 inline-block" />
+                      <span className="flex flex-wrap items-center gap-x-1.5">
+                        <KindBadge custom={card.custom} className="mt-1 inline-block" />
+                        <AgentModelChip agentId={agent.id} platform={!card.custom} />
+                      </span>
                     </div>
                   </div>
                   {agent.description ? (

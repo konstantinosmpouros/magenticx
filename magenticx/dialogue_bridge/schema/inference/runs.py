@@ -2,7 +2,7 @@
 from typing import Any, List, Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from core.settings import settings
-from schema.base import EffortLevel, UTCDateTime
+from schema.base import ClientLocale, ClientTimeZone, EffortLevel, UTCDateTime
 from schema.conversations.conversations import ConversationDetail, ConversationSummary
 from schema.conversations.messages import MessageIn, MessageOut
 
@@ -32,6 +32,12 @@ class InferenceStartPayload(BaseModel):
     # new user message to carry it, so it rides the payload and is stored on the
     # new answer row, where it wins over the prompt's own effort.
     effort: Optional[EffortLevel] = None
+    # The browser's IANA time zone and language tag, sent with every start so
+    # the agent knows the user's local time (the time itself is always the
+    # server's clock). Hints only: an unknown zone or a malformed tag is
+    # dropped to None, never refused (engine/inference/local_time.py).
+    timeZone: ClientTimeZone = None
+    locale: ClientLocale = None
 
     @field_validator("keepAttachmentIds")
     @classmethod

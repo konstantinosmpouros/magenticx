@@ -30,6 +30,12 @@ sees one run's bundle (``engine.agents.mcp_access``).
 * **Web search** ("Searches the web") is the user's choice for a remote
   server only: only web search servers' tool results get source citations.
   A catalogue server shows its entry's flag, read-only.
+* **One server, one row** (``engine.agents.mcp_duplicates``): a server whose
+  address (scheme, host, path) is already one of the user's is refused with
+  ``409 mcp_server_duplicate``. A catalogue add with ``replace_server_id``
+  replaces the user's custom server at that address in one transaction: its
+  key (re-sealed for the catalogue server's slot), tool list, Trusted and
+  per-agent tool choices move over, then the custom server is removed.
 * **Removing** revokes OAuth tokens at the provider (best effort), deletes the
   server's secrets and its per-agent tool choices.
 * **An agent's tool rows and a run's tool config** keep plan 39's rule: an
@@ -44,7 +50,7 @@ from typing import Any
 import httpx
 from fastapi import HTTPException, status
 from pydantic import SecretStr
-from sqlalchemy import delete, func
+from sqlalchemy import delete, func, literal, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.auth.session import AuthContext
@@ -55,6 +61,7 @@ from core.settings import settings
 from engine.account import user_secrets
 from engine.account.step_up import STEP_UP_REQUIRED, has_secrets_window
 from engine.agents import mcp_oauth
+from engine.agents.mcp_duplicates import Duplicate, address_key, duplicate_error, find_duplicate
 from engine.agents import mcp_registry as registry
 from engine.agents.mcp_access import CredentialsMissing, server_headers, web_search_of
 from engine.agents.mcp_probe import ProbeResult, probe_server
@@ -66,6 +73,7 @@ from schema.agents.mcp_servers import (
     McpOAuthOut,
     McpPatchBody,
     McpPendingToolChange,
+    McpReplacedOut,
     McpSecretOut,
     McpServerOut,
     McpServersResponse,
@@ -222,18 +230,24 @@ async def list_mcp_servers(db: AsyncSession, user_id: str, session_id: str) -> M
     rows = await registry.user_rows(db, user_id)
     metas = await _metas(db, user_id)
     added = {row.catalogue_id for row in rows if row.catalogue_id}
+    # A custom server at an entry's address counts as that entry added ("Added by URL").
+    by_address = {address_key(row.url): row.server_id for row in rows
+                  if row.kind == registry.KIND_REMOTE and address_key(row.url)}
+    catalogue: list[McpCatalogueEntryOut] = []
+    for entry in entries.values():
+        by_url = None if entry.id in added else by_address.get(address_key(entry.url))
+        catalogue.append(McpCatalogueEntryOut(
+            id=entry.id, kind=entry.kind, name=entry.display_name, description=entry.description or "",
+            logo=entry.logo, url=entry.url, auth_type=entry.auth_type,
+            tools_hint=[str(t) for t in (entry.tools_hint or [])][:20],
+            web_search=bool(entry.web_search), key=key_view(entry),
+            logo_host=entry.site, category=entry.category or "dev",
+            added=entry.id in added or by_url is not None,
+            added_server_id=entry.id if entry.id in added else by_url, added_by_url=by_url is not None,
+        ))
     return McpServersResponse(
         servers=[server_view(r, entries.get(r.catalogue_id or ""), metas, window=window) for r in rows],
-        catalogue=[
-            McpCatalogueEntryOut(
-                id=entry.id, kind=entry.kind, name=entry.display_name, description=entry.description or "",
-                logo=entry.logo, url=entry.url, auth_type=entry.auth_type,
-                tools_hint=[str(t) for t in (entry.tools_hint or [])][:20],
-                web_search=bool(entry.web_search), key=key_view(entry),
-                logo_host=entry.site, category=entry.category or "dev", added=entry.id in added,
-            )
-            for entry in entries.values()
-        ],
+        catalogue=catalogue,
         secrets_window=window,
     )
 
@@ -328,13 +342,17 @@ async def delete_server(db: AsyncSession, user_id: str, row: UserMcpServerTable)
 # ---------------------------------------------------------------------------
 # Add
 # ---------------------------------------------------------------------------
-async def _add_catalogue(db: AsyncSession, user_id: str, catalogue_id: str) -> UserMcpServerTable:
+async def _add_catalogue(
+    db: AsyncSession, user_id: str, catalogue_id: str, *, replacing: str | None = None
+) -> UserMcpServerTable:
     """Add a catalogue entry (idempotent: an entry already added is returned as it is).
 
-    A server that runs with nothing (keyless, or an optional key not given) is
-    tested at once, like a custom server, so it joins runs without the user
-    pressing Test. One that still needs a key or a sign-in is tested when that
-    arrives (the key's PATCH, the OAuth callback).
+    A custom server at the entry's address is a duplicate (409), unless it is
+    ``replacing`` (the caller then moves it over and removes it). A server
+    that runs with nothing (keyless, or an optional key not given) is tested
+    at once, like a custom server, so it joins runs without the user pressing
+    Test. One that still needs a key or a sign-in is tested when that arrives
+    (the key's PATCH, the OAuth callback).
     """
     entries = await registry.catalogue(db)
     entry = entries.get(catalogue_id)
@@ -342,8 +360,14 @@ async def _add_catalogue(db: AsyncSession, user_id: str, catalogue_id: str) -> U
         raise registry.error(status.HTTP_404_NOT_FOUND, "not_found", "That server is not in the catalogue.")
     existing = await db.get(UserMcpServerTable, {"user_id": user_id, "server_id": entry.id})
     if existing is not None:
+        if replacing is not None:
+            # Both are already there: nothing to replace into; the user removes one.
+            raise duplicate_error(user_id, _self_duplicate(existing, entry))
         return existing
-    await ensure_capacity(db, user_id)
+    duplicate = await find_duplicate(db, user_id, entry.url, except_id=entry.id, entries=entries)
+    if duplicate is not None and duplicate.row.server_id != replacing:
+        raise duplicate_error(user_id, duplicate)
+    await ensure_capacity(db, user_id, adding=0 if replacing else 1)
     now = registry.utcnow()
     # An optional key starts absent: the server runs keyless until the user adds one.
     auth_type, auth_header = registry.catalogue_auth(entry, keyed=False)
@@ -364,8 +388,114 @@ async def _add_catalogue(db: AsyncSession, user_id: str, catalogue_id: str) -> U
     return row
 
 
+def _self_duplicate(row: UserMcpServerTable, entry: McpCatalogueEntryTable) -> Duplicate:
+    """The catalogue server itself, as the duplicate a replace runs into."""
+    return Duplicate(row=row, name=row.display_name or entry.display_name, catalogue_id=entry.id)
+
+
+def _carry_slot(old: UserMcpServerTable, entry: McpCatalogueEntryTable) -> str | None:
+    """The custom server's variable whose value the catalogue server can take as its key, if any.
+
+    Carried only when it reaches the server the same way: a bearer token for
+    an entry that takes ``Authorization: Bearer``, or a custom header of the
+    very name the entry wants. An OAuth sign-in is never carried: its tokens
+    were issued to the custom server's registration.
+    """
+    if not registry.takes_key(entry):
+        return None
+    if entry.key_header is None and old.auth_type == registry.AUTH_TOKEN:
+        return registry.token_variable(old.server_id)
+    if entry.key_header and old.auth_header and old.auth_header.lower() == entry.key_header.lower():
+        return registry.header_variable(old.server_id, old.auth_header)
+    return None
+
+
+async def _move_prefs(db: AsyncSession, user_id: str, old_id: str, new_id: str) -> int:
+    """Rename the per-agent tool choices ``<old_id>/<tool>`` to ``<new_id>/<tool>``.
+
+    Same address, same server: its tools keep their names, so each choice maps
+    1:1. The catalogue server is new, so no ``<new_id>/…`` choice exists to clash.
+    """
+    old_prefix, new_prefix = f"{old_id}/", f"{new_id}/"
+    result = await db.execute(
+        update(UserAgentToolPrefTable)
+        .where(UserAgentToolPrefTable.user_id == user_id,
+               func.substr(UserAgentToolPrefTable.tool_key, 1, len(old_prefix)) == old_prefix)
+        .values(tool_key=literal(new_prefix) + func.substr(UserAgentToolPrefTable.tool_key, len(old_prefix) + 1))
+        .execution_options(synchronize_session=False)
+    )
+    return int(result.rowcount or 0)
+
+
+async def _replace_remote(
+    db: AsyncSession, user_id: str, ctx: AuthContext, catalogue_id: str, old_id: str
+) -> tuple[UserMcpServerTable, McpReplacedOut]:
+    """Add the catalogue entry in place of the user's custom server at its address (caller commits).
+
+    Moves the key (opened and sealed again under the catalogue server's
+    purpose: the store binds a value to its purpose), the approved tool list
+    when the key came along or none is needed, Trusted, on/off and the
+    per-agent tool choices; then removes the custom server like ``DELETE``.
+    A key that cannot be carried is reported (``key_required``): the user
+    enters it again.
+    """
+    old = await registry.get_row(db, user_id, old_id)
+    entries = await registry.catalogue(db)
+    entry = entries.get(catalogue_id)
+    if entry is None:
+        raise registry.error(status.HTTP_404_NOT_FOUND, "not_found", "That server is not in the catalogue.")
+    if old.kind != registry.KIND_REMOTE or address_key(old.url) != address_key(entry.url):
+        raise registry.error(status.HTTP_422_UNPROCESSABLE_CONTENT, "replace_mismatch",
+                             "Only a server added by URL at this catalogue server's address can be replaced.")
+    if await holds_secret(db, user_id, old_id):
+        await require_window(ctx)
+    row = await _add_catalogue(db, user_id, catalogue_id, replacing=old_id)
+
+    slot = _carry_slot(old, entry)
+    carried = False
+    if slot is not None:
+        value = await user_secrets.read_for_call(
+            db, user_id=user_id, purpose=registry.var_purpose(old_id, slot), reason="move")
+        if value:
+            await _write_catalogue_key(db, user_id, row, entry, SecretStr(value))
+            carried = True
+        del value
+    runs_without_key = not registry.takes_key(entry) or bool(entry.key_optional)
+    if (carried or (runs_without_key and old.auth_type == registry.AUTH_NONE)) and row.health == "unknown":
+        # The same server with the same credentials: its approved list stays approved.
+        row.tools_snapshot, row.tools_hash = old.tools_snapshot, old.tools_hash
+        row.health, row.last_checked_at, row.last_error_code = old.health, old.last_checked_at, old.last_error_code
+    row.trusted, row.enabled = bool(old.trusted), bool(old.enabled)
+    db.add(row)
+    await db.flush()
+    moved = await _move_prefs(db, user_id, old_id, row.server_id)
+    await delete_server(db, user_id, old)
+    key_required = registry.takes_key(entry) and not entry.key_optional and not carried
+    return row, McpReplacedOut(server_id=old_id, key_carried=carried, key_required=key_required,
+                               prefs_moved=moved)
+
+
 async def add_server(db: AsyncSession, user_id: str, ctx: AuthContext, body: McpAddBody) -> McpServerOut:
-    """``POST /mcp-servers``: a catalogue pick, or a custom server (tested and snapshotted)."""
+    """``POST /mcp-servers``: a catalogue pick, or a custom server (tested and snapshotted).
+
+    With ``replace_server_id``, the catalogue pick replaces the user's custom
+    server at the same address (``_replace_remote``).
+    """
+    if body.catalogue_id is not None and body.replace_server_id is not None:
+        try:
+            row, replaced = await _replace_remote(db, user_id, ctx, body.catalogue_id, body.replace_server_id)
+        except user_secrets.UserSecretsError as exc:
+            await db.rollback()
+            raise secrets_error(exc) from exc
+        except HTTPException:
+            await db.rollback()
+            raise
+        await db.commit()
+        logger.info("mcp_user_server_replaced", "Replaced a server added by URL with its catalogue version",
+                    key_carried=replaced.key_carried, prefs_moved=replaced.prefs_moved,
+                    server_ref=hash_identifier(f"{user_id}:{row.server_id}"))
+        view = await _view_one(db, user_id, row, window=await has_secrets_window(ctx.id))
+        return view.model_copy(update={"replaced": replaced})
     if body.catalogue_id is not None:
         row = await _add_catalogue(db, user_id, body.catalogue_id)
         await db.commit()
@@ -374,6 +504,9 @@ async def add_server(db: AsyncSession, user_id: str, ctx: AuthContext, body: Mcp
         return await _view_one(db, user_id, row, window=await has_secrets_window(ctx.id))
 
     name = (body.name or "").strip()
+    duplicate = await find_duplicate(db, user_id, body.url)
+    if duplicate is not None:
+        raise duplicate_error(user_id, duplicate)
     token = body.authorization_token.get_secret_value() if body.authorization_token else None
     header = (body.custom_header.name, body.custom_header.value.get_secret_value()) if body.custom_header else None
     if token or header:
@@ -454,6 +587,9 @@ async def update_server(
         row.display_name = body.name.strip()
     if body.url is not None:
         new_url = await check_server_url(body.url)
+        duplicate = await find_duplicate(db, user_id, new_url, except_id=row.server_id, entries=entries)
+        if duplicate is not None:
+            raise duplicate_error(user_id, duplicate)
         url_changed = new_url != row.url
         row.url = new_url
 

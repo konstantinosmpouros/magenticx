@@ -9,8 +9,10 @@ PACKAGE_ROOT = Path(os.path.abspath(os.path.dirname(__file__)))
 sys.path.append(str(PACKAGE_ROOT))
 
 from fastapi import Depends, FastAPI, HTTPException
+from pydantic import SecretStr
 
 import chromadb
+import openai
 from langchain_chroma import Chroma
 from langchain_core.documents import Document
 
@@ -25,11 +27,12 @@ from core.logging import (
 configure_logging()
 logger = get_logger(__name__)
 
-from core.clients import chroma_settings, embeddings_model
+from core.clients import chroma_settings, embeddings_for
 from core.database import TABLES, db
 from core.settings import settings
 from core.error_handling import rag_operation_error_handler
 from core.security.internal_trust import require_internal_caller
+from core.security.provider_credentials import openai_key
 from schema import Query, ExcelSQLQuery
 
 
@@ -65,6 +68,18 @@ def _validate_read_only_sql(sql: str) -> str:
     return cleaned
 
 
+def _key_rejected(exc: BaseException) -> bool:
+    """Whether OpenAI refused the caller's key (401/403) anywhere in ``exc``'s chain."""
+    seen: set[int] = set()
+    current: BaseException | None = exc
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        if isinstance(current, openai.APIStatusError) and current.status_code in (401, 403):
+            return True
+        current = current.__cause__ or current.__context__
+    return False
+
+
 def _validate_sql_references_table(sql: str, table: str) -> None:
     if not re.search(rf"\b{re.escape(table)}\b", sql, re.IGNORECASE):
         raise HTTPException(status_code=400, detail="SQL query must reference the requested table.")
@@ -92,8 +107,12 @@ async def health():
 # RAG APIs
 # --------------------------------------------------------------------------------------
 @app.post("/retrieve/{collection_name}", dependencies=[Depends(require_internal_caller)])
-async def retrieve(request: Query, collection_name: str):
-    """Retrieve documents from the specified collection using the provided query and k value."""
+async def retrieve(request: Query, collection_name: str, api_key: SecretStr = Depends(openai_key)):
+    """Retrieve documents from the specified collection using the provided query and k value.
+
+    The query is embedded on the caller's own OpenAI key (``X-Provider-Credentials``,
+    plan 47): no platform key exists, so a call without one is ``428``.
+    """
     logger.info("retrieval_started", "Vector retrieval started", collection_name=collection_name, k=request.k, query_length=len(request.query.strip()))
     client = chromadb.HttpClient(
         host=settings.rag.host,
@@ -103,7 +122,7 @@ async def retrieve(request: Query, collection_name: str):
     vectordb = Chroma(
         client=client,
         collection_name=collection_name,
-        embedding_function=embeddings_model,
+        embedding_function=embeddings_for(api_key),
     )
 
     retriever = vectordb.as_retriever(search_kwargs={"k": request.k})
@@ -111,6 +130,10 @@ async def retrieve(request: Query, collection_name: str):
     try:
         docs: list[Document] = await retriever.ainvoke(request.query)
     except Exception as exc:
+        if _key_rejected(exc):
+            # The caller's key, not the service: the bridge marks the provider broken on this code.
+            logger.warning("retrieval_key_rejected", "OpenAI rejected the caller's key", collection_name=collection_name)
+            raise HTTPException(status_code=401, detail={"code": "provider_key_invalid", "provider": "openai"}) from exc
         rag_operation_error_handler.raise_dependency_error(
             logger,
             exc,

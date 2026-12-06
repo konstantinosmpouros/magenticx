@@ -9,6 +9,7 @@ from harness.abstractions.user_agents import definition_texts, errors_of
 from harness.agui.keepalive import with_keepalive
 from harness.async_tasks.notification import normalize_payload_messages
 from harness.checkpointer import has_checkpointer_initialized
+from harness.models.credentials import ProviderCredentials, key_missing_error, require_provider_credentials
 from harness.checkpointer.fork import copy_branch_files, seed_thread_from_checkpoint
 from harness.filesystem.scratch_backend import resolve_branch_thread_id
 from harness.commands import AgentFacts, CommandRefused, apply_command, resolve_invocation
@@ -77,6 +78,18 @@ async def _run_definition(
     return build_trial_definition(owner_id, spec, definition_texts(draft.files))
 
 
+def _require_run_providers(agent: object, credentials: ProviderCredentials) -> None:
+    """428 before anything streams when the agent tree needs a provider this run has no key for.
+
+    The bridge sends only active providers' keys; a model of an inactive one
+    is refused here, never run on another provider (plan 47 §3.4).
+    """
+    required = getattr(agent, "required_providers", None)
+    missing = sorted(required() - credentials.providers()) if callable(required) else []
+    if missing:
+        raise key_missing_error(missing)
+
+
 def _run_mcp_access(body_value: object, config: object) -> McpAccessBundle | None:
     """The run's MCP access bundle, taken out of the request before anything
     reads its config (``utils.mcp_access``); 422 without its content when invalid."""
@@ -90,8 +103,12 @@ def _run_mcp_access(body_value: object, config: object) -> McpAccessBundle | Non
 # Agent Interaction Endpoint
 # ------------------------------------------------------------------
 @router.post("/agents/{agent_slug}/stream", status_code=status.HTTP_200_OK, dependencies=[Depends(require_internal_caller)])
-async def stream_agent(agent_slug: str, req: Request):
-    """Stream responses from the requested agent template."""
+async def stream_agent(
+    agent_slug: str,
+    req: Request,
+    credentials: ProviderCredentials = Depends(require_provider_credentials),
+):
+    """Stream responses from the requested agent template, on the run owner's provider keys."""
     # First: the credentials must never ride into the agent's (checkpointed) context.
     mcp_access = _run_mcp_access(req.mcp_access, req.config)
     context_data = req.config.get("context", {}) if isinstance(req.config, dict) else {}
@@ -171,6 +188,7 @@ async def stream_agent(agent_slug: str, req: Request):
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Failed to initialise the requested agent.",
         ) from exc
+    _require_run_providers(agent, credentials)
     agent_logger.info("agent_initialization_completed", "Agent initialization completed", agent_type=type(agent).__name__)
     request_context = get_context()
     stream_thread_id = configurable.get("thread_id") or ""
@@ -230,7 +248,11 @@ async def stream_agent(agent_slug: str, req: Request):
 # Agent HITL Resume Endpoint
 # ------------------------------------------------------------------
 @router.post("/agents/{agent_slug}/resume", status_code=status.HTTP_200_OK, dependencies=[Depends(require_internal_caller)])
-async def resume_agent(agent_slug: str, req: AgentResumeRequest):
+async def resume_agent(
+    agent_slug: str,
+    req: AgentResumeRequest,
+    credentials: ProviderCredentials = Depends(require_provider_credentials),
+):
     """Resume a LangGraph run paused on a ``__interrupt__`` HITL event.
 
     Instantiates a fresh agent bound to the shared durable saver on the run's
@@ -312,6 +334,7 @@ async def resume_agent(agent_slug: str, req: AgentResumeRequest):
             detail="Failed to initialise the requested agent.",
         ) from exc
 
+    _require_run_providers(agent, credentials)
     request_context = get_context()
 
     # Build the resume payload from what the checkpoint is paused on. An
@@ -408,11 +431,11 @@ async def resume_agent(agent_slug: str, req: AgentResumeRequest):
     "/agents/{agent_slug}/compact",
     response_model=CompactResponse,
     status_code=status.HTTP_200_OK,
-    dependencies=[Depends(require_internal_caller)],
+    dependencies=[Depends(require_internal_caller), Depends(require_provider_credentials)],
 )
 async def compact_thread_endpoint(agent_slug: str, req: CompactRequest) -> CompactResponse:
-    """Summarize the branch's older messages now, between turns. Called by the
-    bridge when the user clicks the composer's context ring; the bridge books
+    """Summarize the branch's older messages now, between turns, on the user's key. Called by
+    the bridge when the user clicks the composer's context ring; the bridge books
     the summary call's spend and records the compaction on the answer."""
     return await compact_agent_thread(agent_slug, req)
 
@@ -421,8 +444,11 @@ async def compact_thread_endpoint(agent_slug: str, req: CompactRequest) -> Compa
     "/agents/{agent_slug}/compact/undo",
     response_model=UndoCompactionResponse,
     status_code=status.HTTP_200_OK,
-    dependencies=[Depends(require_internal_caller)],
+    dependencies=[Depends(require_internal_caller), Depends(require_provider_credentials)],
 )
 async def undo_compaction_endpoint(agent_slug: str, req: UndoCompactionRequest) -> UndoCompactionResponse:
-    """Restore the state from before a manual compaction that is still the head."""
+    """Restore the state from before a manual compaction that is still the head.
+
+    No model is called, but the agent's graph is built to reach its state, and
+    a graph's models are built on the user's keys — so the header is needed here too."""
     return await undo_agent_compaction(agent_slug, req)

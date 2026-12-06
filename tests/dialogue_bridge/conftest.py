@@ -141,6 +141,10 @@ from engine.conversations.favicons import favicon_cache
 from engine.account.step_up import step_up_store
 from engine.account.user_secrets import open_limiter as secrets_open_limiter
 from engine.agents.mcp_oauth import state_store as mcp_oauth_state_store
+import engine.account.providers as provider_engine
+import engine.account.user_secrets as user_secrets_engine
+import engine.agents.model_availability as model_availability_engine
+import engine.automation.workflow_runs as workflow_runs_engine
 
 # Every raw-Redis singleton the app holds. Left alone, each would dial the real
 # (absent) server on first use: the logout denylist and revocation checks run
@@ -164,6 +168,7 @@ from core.database import (
     ConversationReportTable,
     ConversationTable,
     MessageTable,
+    UserProviderTable,
     UserTable,
     get_db,
 )
@@ -198,6 +203,101 @@ async def _in_process_redis():
     oidc_module._redis = None
 
     run_event_log._reader = None
+
+#: The key the open-providers stand-in hands out (``_providers_open``).
+STUB_PROVIDER_KEY = "sk-test-provider-key"
+#: The main model the stubbed side calls (titles, suggestions) run on.
+STUB_MAIN_MODEL = "openai:gpt-test"
+
+
+@pytest.fixture
+def real_providers():
+    """Request this fixture to run plan 47's provider checks and key delivery for real.
+
+    Without it, ``_providers_open`` (autouse) stands in for them, so the many
+    tests that start runs, generate titles or save agents keep testing what
+    they test without configuring a provider first.
+    """
+    model_availability_engine.catalog_cache.clear()
+    yield
+    model_availability_engine.catalog_cache.clear()
+
+
+@pytest.fixture
+def providers_on(real_providers, monkeypatch, session_factory):
+    """The real provider engine and plan 46's store on the test database.
+
+    Returns ``activate(user_id, provider_id, key, models=..., **row)``: a
+    provider row with its key sealed in the store — active unless the row
+    fields say otherwise (``enabled=False``, ``validation="failed_auth"``…).
+    """
+    monkeypatch.setattr(user_secrets_engine, "SessionLocal", session_factory)
+    monkeypatch.setattr(provider_engine, "SessionLocal", session_factory)
+
+    async def activate(user_id, provider_id="openai", key="sk-test-openai-0123456789", models=None, **row):
+        async with session_factory() as db:
+            meta = await user_secrets_engine.put(
+                db, user_id=user_id, purpose=f"llm_provider:{provider_id}:api_key", value=key
+            )
+            db.add(UserProviderTable(
+                user_id=user_id, provider_id=provider_id, secret_id=meta.id,
+                **{"enabled": True, "validation": "passed", "models": models or [], **row},
+            ))
+            await db.commit()
+
+    return activate
+
+
+@pytest.fixture(autouse=True)
+def _providers_open(request, monkeypatch):
+    """Plan 47 stand-in: every provider a call needs counts as active with a test key.
+
+    Replaces the choke points — the run-start check, the side calls' main
+    model, the save-time and workflow checks, run/side-call key delivery, the
+    internal endpoint's keys and a workflow leg's headers — at the module
+    objects every caller reaches them through. Tests that pin the real
+    behaviour request ``real_providers`` and get none of this.
+    """
+    if "real_providers" in request.fixturenames:
+        yield
+        return
+
+    async def resolve_run_models(db, user_id, agent, *, definition=None):
+        return model_availability_engine.RunModels(providers=("openai",), effective={"main": STUB_MAIN_MODEL})
+
+    async def main_model_spec(db, user_id, agent):
+        return STUB_MAIN_MODEL
+
+    async def side_call_model(db, user_id, agent):
+        return STUB_MAIN_MODEL if agent is not None else None
+
+    async def no_check(*_args, **_kwargs):
+        return None
+
+    async def credentials_for(user_id, provider_ids, *, run_id=None, kind="run", specs=None):
+        return provider_engine.ProviderKeys({p: STUB_PROVIDER_KEY for p in provider_ids})
+
+    async def side_call_credentials(user_id, spec, *, kind):
+        provider_id = provider_engine.provider_of_spec(spec)
+        return provider_engine.ProviderKeys({provider_id: STUB_PROVIDER_KEY}) if provider_id else None
+
+    async def all_active_credentials(user_id, *, run_id, needed=None):
+        return provider_engine.ProviderKeys()
+
+    async def leg_provider_headers(user_id, workflow_id, version_no, run_id):
+        return {}
+
+    monkeypatch.setattr(model_availability_engine, "resolve_run_models", resolve_run_models)
+    monkeypatch.setattr(model_availability_engine, "main_model_spec", main_model_spec)
+    monkeypatch.setattr(model_availability_engine, "side_call_model", side_call_model)
+    monkeypatch.setattr(model_availability_engine, "check_specs_offered", no_check)
+    monkeypatch.setattr(provider_engine, "require_active", no_check)
+    monkeypatch.setattr(provider_engine, "credentials_for", credentials_for)
+    monkeypatch.setattr(provider_engine, "side_call_credentials", side_call_credentials)
+    monkeypatch.setattr(provider_engine, "all_active_credentials", all_active_credentials)
+    monkeypatch.setattr(workflow_runs_engine, "leg_provider_headers", leg_provider_headers)
+    yield
+
 
 def utcnow() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)

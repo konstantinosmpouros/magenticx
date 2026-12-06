@@ -79,7 +79,7 @@ export function ArtifactsToolbar({
   }, []);
 
   return (
-    <div className="flex items-center gap-1.5">
+    <div data-tour="artifacts-filter" className="flex items-center gap-1.5">
       <div className="group/search relative min-w-0 flex-1">
         <Search
           size={16}

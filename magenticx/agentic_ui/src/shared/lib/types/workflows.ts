@@ -360,6 +360,8 @@ export type WorkflowNodeCardData = {
   subtitle?: string | null;
   /** The subtitle reads as paused (muted, with a pause glyph). */
   subtitlePaused?: boolean;
+  /** Edit mode, an LLM step: its model spec, whose availability the card shows (plan 47). */
+  modelSpec?: string | null;
   /** Edit mode: when set, a delete action comes up on hover, focus or selection. */
   onDelete?: (nodeId: string) => void;
 };

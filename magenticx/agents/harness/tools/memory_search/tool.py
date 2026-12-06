@@ -10,6 +10,11 @@ the data through the bridge's internal `/v1/internal/memory/search` endpoint
 (internal proxy secret + mTLS), never the DB directly. The current conversation
 is excluded so the tool surfaces *other* past chats the agent isn't already
 holding in context.
+
+The search runs on the user's own embedding model and key (plan 47 phase 4).
+When it cannot — no embedding model yet, its provider off or its key
+rejected — the bridge answers ``409`` / ``428`` with a message saying what to
+do, and the tool returns that message so the agent can tell the user.
 """
 import httpx
 from langchain_core.tools import StructuredTool
@@ -33,6 +38,23 @@ class _MemorySearchArgs(BaseModel):
         le=20,
         description="Maximum number of past messages to return (default 5).",
     )
+
+
+#: Bridge answers that mean "conversation search is off for this user", with a message to relay.
+_SEARCH_OFF_STATUSES = frozenset({409, 428})
+
+
+def _search_off_message(response: httpx.Response) -> str:
+    """The bridge's own explanation (``detail.message``), or a generic one."""
+    try:
+        detail = (response.json() or {}).get("detail")
+    except ValueError:
+        detail = None
+    message = detail.get("message") if isinstance(detail, dict) else None
+    if isinstance(message, str) and message.strip():
+        return f"Searching past conversations is off for this user: {message.strip()}"
+    return ("Searching past conversations is off for this user: conversation search needs "
+            "OpenAI or Google turned on in Settings → Providers.")
 
 
 def _format_matches(matches: list[dict]) -> str:
@@ -81,6 +103,10 @@ def build_memory_search_tool(*, user_id: str, conversation_id: str | None) -> St
                     json=payload,
                     headers=internal_service_headers(),
                 )
+                if response.status_code in _SEARCH_OFF_STATUSES:
+                    logger.info("memory_tool_search_off", "Conversation search is off for this user",
+                                status_code=response.status_code)
+                    return _search_off_message(response)
                 response.raise_for_status()
                 matches = response.json()
         except httpx.HTTPError as exc:

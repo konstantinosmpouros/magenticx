@@ -24,6 +24,7 @@ from schema import (
     ConversationSummary,
     CreateConversationResponse,
     ConversationSourcesOut,
+    ConversationTitleGenerateIn,
     ConversationTitleUpdate,
     ConversationVisibilityUpdate,
     MessageOut,
@@ -34,6 +35,7 @@ from core.security.rate_limit import (
     export_pdf_rate_limit,
     share_create_rate_limit,
     sources_read_rate_limit,
+    title_generate_rate_limit,
 )
 from engine.agents.approval_modes import set_conversation_mode
 from engine.conversations.sources import (
@@ -62,7 +64,8 @@ from engine.conversations.conversations import (
 )
 from engine.conversations.messages import get_owned_message
 from engine.agents.catalog import get_usable_agent
-from engine.conversations.titles import resolve_conversation_title
+from engine.agents import model_availability
+from engine.conversations.titles import resolve_conversation_title, retitle_conversation
 from utils.validators import validate_convId, validate_convId_full, validate_userId
 from engine.conversations.compaction import compact_conversation, undo_conversation_compaction
 from engine.conversations.runtime_reaps import delete_conversation
@@ -104,6 +107,9 @@ async def createConversation(
         explicit_title=payload.title,
         agent_name=agent.name,
         agent_id=agent.id,
+        user_id=current_user.id,
+        # Written by the agent's own main model (plan 47 §3.6); unknown → fallback title.
+        model=await model_availability.side_call_model(db, current_user.id, agent),
     )
 
     # Create conversation + first message atomically
@@ -527,6 +533,37 @@ async def renameConversation(
     await db.refresh(current_conv, attribute_names=["title", "updated_at", "last_message_preview", "agent"])
     logger.info("conversation_renamed", "Conversation title updated", title_length=len(_preview(payload.title)), new_title=_preview(payload.title), conversation_id=conversation_id, agent_id=current_conv.agent_id)
     return ConversationSummary.model_validate(current_conv)
+
+
+@router.post(
+    "/{user_id}/{conversation_id}/title/generate",
+    response_model=ConversationSummary,
+    status_code=status.HTTP_200_OK,
+    summary="Retitle a conversation from the branch on screen",
+)
+async def generateConversationTitle(
+    user_id: str,
+    conversation_id: str,
+    payload: ConversationTitleGenerateIn,
+    current_user: AuthUser = Depends(validate_userId),
+    _: None = Depends(require_csrf_protection),
+    # One model call on the user's key: per user, after auth + CSRF (the bucket
+    # is keyed on the path's {user_id}, so it only counts that user's requests).
+    _rate_limited: None = Depends(title_generate_rate_limit),
+    db: AsyncSession = Depends(get_db),
+):
+    """``/rename`` with no text: a new title for the branch ending at ``leafMessageId``.
+
+    Owner only (someone else's conversation, a share or a trial is a 404).
+    Written by the conversation agent's effective main model and saved like a
+    manual rename. ``409 provider_inactive`` / ``provider_key_invalid`` (``428
+    provider_key_missing``) when that model's provider cannot be used, ``422``
+    when there is nothing to title, ``502`` when no usable title came back.
+    """
+    set_context(user_id=user_id, conversation_id=conversation_id)
+    conversation = await validate_convId_full(current_user.id, conversation_id, db)
+    conversation = await retitle_conversation(db, current_user.id, conversation, payload.leafMessageId)
+    return ConversationSummary.model_validate(conversation)
 
 
 @router.put(

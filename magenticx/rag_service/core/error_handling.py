@@ -62,8 +62,12 @@ class RagServiceExceptionHandler:
 
 
     @staticmethod
-    def _public_http_detail(exc: HTTPException) -> str:
+    def _public_http_detail(exc: HTTPException) -> str | dict[str, Any]:
+        """The detail a caller sees: a message, or a structured ``{"code": …}`` object
+        (plan 47's ``provider_key_missing`` / ``provider_key_invalid``, which the bridge acts on)."""
         if isinstance(exc.detail, str) and exc.detail.strip():
+            return exc.detail
+        if isinstance(exc.detail, dict) and isinstance(exc.detail.get("code"), str):
             return exc.detail
         return "Request could not be completed. Please try again."
 

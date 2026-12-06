@@ -1,15 +1,26 @@
-"""OpenAI embeddings client used for Chroma vector retrieval.
+"""OpenAI embeddings for Chroma retrieval, built per request on the caller's own key (plan 47).
 
-Built once at import time from the configured API key so every retrieval path
-shares the same embeddings client (and the key is read from settings in
-exactly one place).
+There is no platform key: the caller (the agents service, on behalf of a user)
+sends the user's OpenAI key in ``X-Provider-Credentials`` and ``/retrieve``
+builds a client for that one request. The collections were embedded with
+``text-embedding-3-large``, and a query must use the model its collection was
+built with. Never cached, never read from the environment.
 """
 from langchain_openai import OpenAIEmbeddings
+from pydantic import SecretStr
 
-from core.settings import settings
+#: The model the existing Chroma collections were embedded with.
+COLLECTION_EMBEDDING_MODEL = "text-embedding-3-large"
+#: One embedding call to OpenAI (a single query).
+EMBED_TIMEOUT_SECONDS = 30.0
 
-_openai_key = settings.api_keys.openai
-embeddings_model = OpenAIEmbeddings(
-    model="text-embedding-3-large",
-    **({"api_key": _openai_key.get_secret_value()} if _openai_key else {}),
-)
+
+def embeddings_for(api_key: SecretStr) -> OpenAIEmbeddings:
+    """An embeddings client on ``api_key`` for one request."""
+    return OpenAIEmbeddings(
+        model=COLLECTION_EMBEDDING_MODEL,
+        api_key=api_key,
+        check_embedding_ctx_length=False,
+        request_timeout=EMBED_TIMEOUT_SECONDS,
+        max_retries=2,
+    )

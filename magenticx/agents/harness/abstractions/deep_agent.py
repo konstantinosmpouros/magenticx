@@ -4,16 +4,23 @@ from pathlib import Path
 from typing import Any, List, Mapping, Optional, Literal, Sequence
 from abc import abstractmethod, ABC
 
-from deepagents import ProviderProfile, create_deep_agent, register_provider_profile
+from deepagents import create_deep_agent
 from deepagents.backends import CompositeBackend
 from deepagents.middleware.filesystem import FilesystemMiddleware
 from langchain.agents.middleware import TodoListMiddleware
 from langgraph.checkpoint.memory import MemorySaver
+from langgraph.types import Command
 
 from harness.agui import AGUIEmitter, AGUIStreamNormalizer
 from harness.abstractions.base_agent import AgentType, BaseAgent
-from harness.models import EffortMiddleware, parse_effort, register_reasoning_summaries
-from harness.abstractions.subagent_tree import SUBAGENTS_KEY, validate_subagent_tree
+from harness.models import EffortMiddleware, parse_effort
+from harness.models.slots import ModelSlot
+from harness.abstractions.subagent_tree import (
+    SUBAGENTS_KEY,
+    apply_model_overrides,
+    tree_slots,
+    validate_subagent_tree,
+)
 from harness.async_tasks.client import AsyncTaskMiddleware
 from harness.async_tasks.specs import (
     TaskNode,
@@ -25,6 +32,7 @@ from harness.async_tasks.specs import (
 from harness.async_tasks.token import InheritedContext, mint_launch_token
 from harness.commands import command_permissions
 from harness.personalization import build_personalization_prompt
+from harness.prompt_engineering.local_time import parse_locale, parse_time_zone, stamp_run_input
 from harness.prompt_engineering import (
     PromptContext,
     compose_system_prompt,
@@ -67,28 +75,12 @@ from harness.memory import get_memory_pool, has_memory_pool
 from harness.sources import has_extractor
 from core.logging import get_logger
 from core.settings import EffortLevel, settings
+from harness.models.spec import provider_of
 
 logger = get_logger(__name__)
 
 STREAMING_MODES = Literal["updates", "messages"]
 SubAgentsT = Sequence[Mapping[str, Any]] | None
-
-
-def model_specs(model: Any, subagents: SubAgentsT) -> set[str]:
-    """Every string model spec in an agent's tree: its own and each sub-agent's, at any depth."""
-    specs: set[str] = {model} if isinstance(model, str) and model else set()
-
-    def walk(nodes: Any) -> None:
-        for node in nodes if isinstance(nodes, (list, tuple)) else ():
-            if not isinstance(node, Mapping):
-                continue  # validate_subagent_tree refuses it at build time
-            node_model = node.get("model")
-            if isinstance(node_model, str) and node_model:
-                specs.add(node_model)
-            walk(node.get(SUBAGENTS_KEY))
-
-    walk(subagents)
-    return specs
 
 
 def _without_ask_user(tools: Sequence[Any] | None) -> list[Any]:
@@ -136,14 +128,14 @@ class DeepAgent(BaseAgent, ABC):
     """
     Blueprint for deep/autonomous agents.
 
-    Extends ``BaseAgent`` with a structured build lifecycle and convention-based
-    asset discovery.  Subclasses only need to implement ``register_agent()``;
+    Extends ``BaseAgent`` with a structured build lifecycle and a fixed set of
+    virtual mounts.  Subclasses only need to implement ``register_agent()``;
     every other hook has a sensible default so the constructor never needs to be
     touched.
 
     Build lifecycle (invoked automatically by ``astream()`` on first run):
 
-        load_skills()        → self.skills_paths   (auto-discovered: ["./skills/"])
+        load_skills()        → self.skills_paths   (virtual routes: /platform_skills/, /skills/, /default_skills/)
         load_agent_md()      → self.agent_md_paths  (per-(user,agent): ["/memories/AGENTS.md"])
         register_subagents() → self.sub_agents       (nested agents, if any)
         register_agent()  ★  → self.agent            (the final runnable)
@@ -153,32 +145,24 @@ class DeepAgent(BaseAgent, ABC):
     conversation)'s tree:
 
         /memories/AGENTS.md      — per-(user, agent) memory index (→ self.agent_md_paths)
+        /platform_skills/        — the platform's document skills (plan 44)
         /skills/                 — skills the user enabled       (→ self.skills_paths)
         /default_skills/         — skills the agent ships with   (when declared)
 
-    Skills follow the ``skills/<name>/SKILL.md`` convention expected by
-    ``create_deep_agent(skills=[...])``.  Each skill is a subdirectory
-    containing at least a ``SKILL.md`` file (frontmatter + instructions).
+    Each skill source holds ``<name>/SKILL.md`` folders (frontmatter +
+    instructions), the convention ``create_deep_agent(skills=[...])`` expects.
 
-    Pass the discovered paths to ``create_deep_agent`` inside ``register_agent()``:
-
-        create_deep_agent(
-            memory=self.agent_md_paths,   # MemoryMiddleware — always-on context
-            skills=self.skills_paths,     # SkillsMiddleware — progressive disclosure
-            backend=...,                  # your choice: FilesystemBackend, StoreBackend, …
-            ...
-        )
+    ``register_agent()`` calls ``self.build_deep_agent(...)``, which hands
+    these routes, the workspace backend, its write-deny rules and the
+    checkpointer to ``create_deep_agent`` — never ``create_deep_agent``
+    directly.
 
     Checkpointing:
-        ``self.checkpointer`` is a fresh ephemeral ``InMemorySaver`` created at
-        build time.  Pass it to ``create_deep_agent`` inside ``register_agent()``
-        when HITL is needed.  It lives only as long as the agent object (one
-        per request) and is garbage-collected automatically at request end.
+        ``self.checkpointer`` is bound in ``ensure_built()``: the process-wide
+        durable saver when the run has a ``thread_id`` (so a HITL resume or a
+        later turn picks up the thread), else an ephemeral ``MemorySaver`` that
+        lives only as long as this agent object (one per request).
     """
-
-    # `provider:model` specs whose context window this process has declared
-    # (see register_model_windows); registration merges, so once is enough.
-    _windows_registered: set[str] = set()
 
     # Default streaming mode: token chunks and settled node outputs. Every
     # sub-agent is a background task streaming on its own thread (plan 41), so
@@ -194,6 +178,15 @@ class DeepAgent(BaseAgent, ABC):
     # Concrete subclasses set this to their system prompt (passed to
     # create_deep_agent(system_prompt=...)). Skills come from the user's pool.
     instructions: str = ""
+
+    # The agent's own approval gates (tool name → ask before each call), the
+    # code twin of a YAML spec's ``hitl:`` — used when ``register_agent()``
+    # passes no ``interrupt_on=``. Empty by default, like ``spec.hitl``: an
+    # agent that declares none still gets the platform's baseline and locked
+    # gates (``harness.tools.gates``). Declared on the class, as Omni does, so
+    # the Agents tab can read the gates without building the agent. Read-only
+    # everywhere, so the shared empty default is never mutated.
+    hitl_gates: Mapping[str, bool] = {}
 
     # Middleware exposed on the instance so a subclass composes its stack via self
     # (no imports). build_summarization_middleware is the configured factory.
@@ -315,7 +308,9 @@ class DeepAgent(BaseAgent, ABC):
         target the mount routes and must stay in sync. The agent only decides
         *policy* here: the resolved ``self.use_memory`` toggle (drops the
         ``/memories/`` mount when off). Permissions are applied in
-        ``build_deep_agent`` via ``WORKSPACE_WRITE_DENY``.
+        ``build_deep_agent`` via ``workspace_write_deny(...)`` (the
+        ``WORKSPACE_WRITE_DENY`` ladder plus the rules for the optional
+        mounts this run has).
 
         deepagents 0.7 takes a backend instance only (factories were removed),
         so the builder's factory is called once here, per build — each request
@@ -400,8 +395,10 @@ class DeepAgent(BaseAgent, ABC):
         """The middleware stack a deep agent gets unless it overrides this.
 
         Override to add/drop/reconfigure middleware. ``ToolErrorMiddleware``,
-        ``ToolMetricsMiddleware``, ``RetryOnRateLimitMiddleware`` and
-        ``UsageMetricsMiddleware`` are force-guaranteed by ``build_deep_agent``
+        ``ToolMetricsMiddleware``, ``RetryOnRateLimitMiddleware``,
+        ``UsageMetricsMiddleware``, ``SourcesMiddleware`` and
+        ``ToolImagesMiddleware`` (plus ``EffortMiddleware`` when the user
+        picked an effort) are force-guaranteed by ``build_deep_agent``
         regardless, so it's safe to omit them here. The summarizer replaces
         deepagents' stock one with env-tuned thresholds and offloads to
         ``backend`` (the shared per-conversation disk).
@@ -634,8 +631,9 @@ class DeepAgent(BaseAgent, ABC):
         sub-agent — reports its model, latency and context occupancy.
 
         Its "compacts at" marker is set only when the stack really carries our
-        summarizer (a sub-agent runs deepagents' stock one, a custom stack may
-        run none), so the UI never shows a threshold that is not there.
+        summarizer (the main agent and every background task's node do; a
+        custom stack may run none), so the UI never shows a threshold that is
+        not there.
         """
         items = list(stack or [])
         if any(isinstance(m, UsageMetricsMiddleware) for m in items):
@@ -647,6 +645,42 @@ class DeepAgent(BaseAgent, ABC):
             )
         )
         return items
+
+
+    def message_clock(self) -> tuple[str | None, str | None]:
+        """The user's time zone and locale for this run's ``<context>`` line.
+
+        From the run context — a task node's comes from the context it
+        inherited from its launcher — re-validated fail-closed; ``None`` for
+        either when unknown or malformed.
+        """
+        ctx = self.context or {}
+        return parse_time_zone(ctx.get("time_zone")), parse_locale(ctx.get("locale"))
+
+
+    async def astream(self, payload: Mapping[str, Any], *, command: Optional[Command] = None) -> Any:
+        """Stream the run, with the time on its new user message.
+
+        The clock is not in the system prompt (that would change the cached
+        prefix every minute): the run's new user message carries it as a
+        ``<context>`` line (``local_time.stamp_run_input``), which the
+        checkpoint then keeps with the message, so later turns replay it
+        unchanged. Every run with input goes through here — a chat turn, an
+        edit/retry fork, a "Try it" trial, a background task's brief or
+        follow-up. A HITL resume (``command``) adds no message, so no line.
+        """
+        if command is None:
+            time_zone, locale = self.message_clock()
+            messages = payload.get("messages") if isinstance(payload, Mapping) else None
+            if isinstance(messages, (list, tuple)):
+                payload = {
+                    **payload,
+                    "messages": stamp_run_input(
+                        messages, now=datetime.now(timezone.utc), time_zone=time_zone, locale=locale,
+                    ),
+                }
+        async for frame in super().astream(payload, command=command):
+            yield frame
 
 
     def prompt_context(
@@ -706,31 +740,43 @@ class DeepAgent(BaseAgent, ABC):
             reads_interjections=(
                 self.async_task_id is None and steering_available(ctx, interactive=self.interactive)
             ),
-            now=datetime.now(timezone.utc),
             personalization=build_personalization_prompt(self.personalization),
         )
 
 
-    @classmethod
-    def register_model_windows(cls) -> None:
-        """Declare the context window of models newer than the pinned LangChain.
+    # ---------------------------------------------------------------------
+    # Models (plan 47): slots, overrides, built on the run's keys
+    # ---------------------------------------------------------------------
+    def default_main_model(self) -> str | None:
+        """This agent's main model spec as declared (before any override); a YAML agent's spec states it."""
+        return type(self).main_model_spec()
 
-        Compaction (the 95% trigger, the 5% floor) and the composer's context
-        ring read a model's window from its LangChain profile. A model released
-        after the pinned ``langchain-openai`` (``gpt-6-luna``) has no profile
-        entry, so it would run with no window. Upgrading for one data row drags
-        langchain-core and deepagents along, so the window comes from the
-        model's ``context_window`` in ``ALLOWED_AGENT_MODELS`` instead, handed to the model through
-        deepagents' ``ProviderProfile`` when it resolves the string spec — which
-        is why this runs before anything in the build resolves a model.
+
+    def model_slots(self) -> List[ModelSlot]:
+        """``main`` and every sub-agent of the tree, with the model each declares (or inherits).
+
+        Reads the tree from ``register_subagents()`` without building the agent:
+        the model fields of a sub-agent never depend on the run's tools.
         """
-        for spec, info in settings.registry.allowed_agent_models.items():
-            window = info.context_window
-            if window is None or spec in cls._windows_registered:
-                continue
-            register_provider_profile(spec, ProviderProfile(init_kwargs={"profile": {"max_input_tokens": window}}))
-            cls._windows_registered.add(spec)
-            logger.info("model_window_registered", "Declared a model's context window", model=spec, window=window)
+        return tree_slots(self.default_main_model(), self.register_subagents())
+
+
+    def required_providers(self) -> set[str]:
+        """The providers of every model the tree runs, the user's overrides applied —
+        a sub-agent that declares no model follows the (possibly overridden) one above it."""
+        main, tree = apply_model_overrides(self.default_main_model(), self.register_subagents(), self.model_overrides)
+        if not isinstance(main, str) or not main:
+            return set()
+        return {
+            provider for slot in tree_slots(main, tree)
+            if (provider := provider_of(slot.default_spec)) is not None
+        }
+
+
+    def _resolve_model(self, model: Any) -> Any:
+        """A spec becomes its chat model on this run's keys; an instance (tests) passes through."""
+        return self.chat_model(model) if isinstance(model, str) else model
+
 
     def build_deep_agent(
         self,
@@ -758,11 +804,10 @@ class DeepAgent(BaseAgent, ABC):
         (and if the stack carries none, the agent simply runs without
         auto-compaction).
         """
-        # Before anything resolves the model (the summarizer below, the agent
-        # inside create_deep_agent): the window rides the profile, and so does a
-        # reasoning model's request for its reasoning summary.
-        self.register_model_windows()
-        register_reasoning_summaries(model_specs(model, subagents))
+        # The user's per-slot choices (plan 47 §3.5), then the main model on
+        # the run's keys: its window, reasoning summary and spec ride the
+        # instance (``build_chat_model``), so nothing below resolves a string.
+        model, subagents = apply_model_overrides(model, subagents, self.model_overrides)
         backend = self._build_composite_backend()
 
         # Selection already happened in _filter_live_tools; builtins are appended
@@ -797,6 +842,7 @@ class DeepAgent(BaseAgent, ABC):
 
         # Fails the build loudly on a tree no task run could rebuild.
         validate_subagent_tree(subagents or [])
+        model = self._resolve_model(model)
         delegates = self._has_task_identity()
         stack = middleware if middleware is not None else self.default_middleware(model, backend)
         stack = self._run_middleware(stack)  # guarantee on the main agent
@@ -807,7 +853,7 @@ class DeepAgent(BaseAgent, ABC):
         if steering is not None and not any(isinstance(m, SteeringMiddleware) for m in stack):
             stack.append(steering)
         self.summarizer = find_summarizer(stack)
-        exclude_stock_summarization(model if isinstance(model, str) else "")
+        exclude_stock_summarization(model)
 
         # The agent's own instructions lead; the platform sections are appended
         # by the composer, which owns their order. Every section is empty when
@@ -927,6 +973,10 @@ class DeepAgent(BaseAgent, ABC):
             agent_owner_id=owner if isinstance(owner, str) and owner else None,
             command=command if isinstance(command, str) and command else None,
             effort=self.effort,
+            model_overrides=dict(self.model_overrides) or None,
+            # A child reads the clock in the same zone as its launcher.
+            time_zone=parse_time_zone(ctx.get("time_zone")),
+            locale=parse_locale(ctx.get("locale")),
         )
 
 
@@ -1016,6 +1066,8 @@ class DeepAgent(BaseAgent, ABC):
         for level in chain:
             node_model = level.get("model") or node_model
             node_tools = _without_ask_user(level["tools"]) if "tools" in level else node_tools
+        # This node's model on the task run's keys (fetched from the bridge for its owner).
+        node_model = self._resolve_model(node_model)
         spec = chain[-1]
         gates = self._subagent_gates(node_tools, spec.get("interrupt_on"), own_gates)
         children = [child for child in (spec.get(SUBAGENTS_KEY) or []) if isinstance(child, Mapping)]
@@ -1039,7 +1091,7 @@ class DeepAgent(BaseAgent, ABC):
         gates = self._approval_wiring(node_tools, {**(own_gates or {}), **(spec.get("interrupt_on") or {})},
                                       stack, legacy=gates)
         self.summarizer = find_summarizer(stack)
-        exclude_stock_summarization(node_model if isinstance(node_model, str) else "")
+        exclude_stock_summarization(node_model)
         disable_blocking_general_purpose(node_model)
         logger.info(
             "async_task_node_built",
@@ -1237,9 +1289,9 @@ class DeepAgent(BaseAgent, ABC):
         All lifecycle state is populated before this is called:
             self.skills_paths    — paths for create_deep_agent(skills=[...])
             self.agent_md_paths  — paths for create_deep_agent(memory=[...])
-            self.checkpointer    — ephemeral InMemorySaver for HITL
+            self.checkpointer    — the thread's durable saver (MemorySaver without a thread)
             self.sub_agents      — nested agents (or None)
-            self.tools           — filtered live MCP tools
+            self.tools           — this run's selected tools (native and MCP)
 
         Call ``self.build_deep_agent(...)`` rather than ``create_deep_agent``
         directly — it injects the workspace backend, its permission ladder, the

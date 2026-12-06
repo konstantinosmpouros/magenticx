@@ -4,6 +4,7 @@ import {
   deleteConversation,
   getConversations,
   renameConversation,
+  generateConversationTitle,
   archiveConversation,
   unarchiveConversation,
   setConversationPinned,
@@ -12,6 +13,7 @@ import {
   saveConversation,
 } from "@/shared/lib/api";
 import { ApiError } from "@/shared/lib/http";
+import { reportProviderBlock } from "@/features/inference";
 import { toastError } from "@/shared/lib/toast";
 import type { Dispatch, SetStateAction } from "react";
 import type {
@@ -114,7 +116,7 @@ type ConversationsCtx = {
     description?: string;
     variant?: string;
     duration?: number;
-  }) => void;
+  }) => { dismiss: () => void } | undefined;
   onSearch?: () => void;
   persistUIState: () => void;
   /** A conversation was deleted: forget anything cached for it (plan 45). */
@@ -345,28 +347,52 @@ export function createConversationHandlers(ctx: ConversationsCtx) {
       return;
     }
     try {
-      const summary = await renameConversation(userId, conversationId, trimmed);
-      setConversations((prev) => {
-        const updated = prev.map((c) => (c.id === summary.id ? { ...c, ...summary } : c));
-        // Keep the list sorted by recent updates so the renamed chat stays current.
-        return sortConversationSummaries(updated);
-      });
-      setCurrentConversation((prev) => {
-        if (!prev || prev.id !== summary.id) return prev;
-        // Mirror the rename into the open detail view without forcing a refetch.
-        return {
-          ...prev,
-          title: summary.title ?? prev.title,
-          updated_at: new Date(summary.updated_at),
-          agent: summary.agent ?? prev.agent,
-        };
-      });
-      persistUIState();
+      applyRenamedSummary(await renameConversation(userId, conversationId, trimmed));
     } catch (error) {
       toastError(toast, "Failed to rename conversation", error, {
         description: "There was an error renaming the conversation. Please try again.",
         duration: 3000,
       });
+    }
+  };
+
+  // A renamed conversation, from either path: the sidebar row and the open
+  // detail view take the new title without a refetch.
+  const applyRenamedSummary = (summary: ConversationSummary) => {
+    setConversations((prev) => {
+      const updated = prev.map((c) => (c.id === summary.id ? { ...c, ...summary } : c));
+      // Keep the list sorted by recent updates so the renamed chat stays current.
+      return sortConversationSummaries(updated);
+    });
+    setCurrentConversation((prev) => {
+      if (!prev || prev.id !== summary.id) return prev;
+      return {
+        ...prev,
+        title: summary.title ?? prev.title,
+        updated_at: new Date(summary.updated_at),
+        agent: summary.agent ?? prev.agent,
+      };
+    });
+    persistUIState();
+  };
+
+  // `/rename` with no text: the conversation agent's main model writes a title
+  // for the branch on screen (its tip is `leafMessageId`). A loading toast
+  // holds the wait; a provider that is off goes to the composer's banner,
+  // which says what to turn on, instead of a generic error.
+  const handleRetitleConversation = async (conversationId: string, leafMessageId: string) => {
+    if (!userId || !conversationId || !leafMessageId) return;
+    const pending = toast({ title: "Writing a title…", variant: "loading" });
+    try {
+      const summary = await generateConversationTitle(userId, conversationId, leafMessageId);
+      applyRenamedSummary(summary);
+      pending?.dismiss();
+      toast({ title: `Renamed to “${summary.title ?? ""}”`, variant: "success", duration: 3000 });
+    } catch (error) {
+      pending?.dismiss();
+      if (!reportProviderBlock(error)) {
+        toastError(toast, "Couldn't retitle the conversation", error);
+      }
     }
   };
 
@@ -610,6 +636,7 @@ export function createConversationHandlers(ctx: ConversationsCtx) {
     clearChatAndStopThinking,
     handleDeleteCurrentConversation,
     handleRenameConversation,
+    handleRetitleConversation,
     handleArchiveConversation,
     handleUnarchiveConversation,
     handleToggleConversationPin,

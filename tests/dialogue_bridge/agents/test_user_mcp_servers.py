@@ -207,11 +207,11 @@ async def test_add_refuses_a_url_that_breaks_the_rules(client, mcp_session, cata
 async def test_names_are_unique_and_the_cap_holds(client, mcp_session, catalogue, mcp_net, seeded_user, monkeypatch):
     FakeMcpServer("open.example.com", tools=[tool("a")]).attach(mcp_net)
     first = await client.post(_base(seeded_user.id), json={"name": "Open", "url": "https://open.example.com/mcp"})
-    again = await client.post(_base(seeded_user.id), json={"name": "open", "url": "https://open.example.com/mcp"})
+    again = await client.post(_base(seeded_user.id), json={"name": "open", "url": "https://open.example.com/v2"})
     assert first.status_code == 201
     assert again.status_code == 409 and again.json()["detail"]["code"] == "name_taken"
     monkeypatch.setattr("core.settings.settings.mcp.max_servers_per_user", 1)
-    third = await client.post(_base(seeded_user.id), json={"name": "Other", "url": "https://open.example.com/mcp"})
+    third = await client.post(_base(seeded_user.id), json={"name": "Other", "url": "https://open.example.com/other"})
     assert third.status_code == 422 and third.json()["detail"]["code"] == "too_many_servers"
 
 
