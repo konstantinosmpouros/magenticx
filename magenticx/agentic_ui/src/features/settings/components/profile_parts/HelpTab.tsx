@@ -1,115 +1,62 @@
-import { useTheme } from "next-themes";
-import { Archive, ExternalLink, MoonStar, Sparkles } from "lucide-react";
+import type { ReactNode } from "react";
+import { ArrowUpRight, ChevronRight, Keyboard } from "lucide-react";
 
-import type { ConversationSummary, HelpCard } from "@/shared/lib/types";
-import { themeFor } from "@/styles/theme/themes";
-import { InfoCard, SoftPanel } from "@/shared/ui/surfaces";
+import { SoftPanel } from "@/shared/ui/surfaces";
 
-const HELP_CARDS: HelpCard[] = [
-  {
-    title: "Support",
-    desc: "Reach the team for operational or product help when something blocks your workflow.",
-  },
-  {
-    title: "Terms & Conditions",
-    desc: "Read the terms governing your use of mAgenticX and its services.",
-    href: "/terms",
-    external: true,
-  },
-  {
-    title: "Privacy Policy",
-    desc: "Learn how we collect, use, and protect your personal data.",
-    href: "/privacy",
-    external: true,
-  },
+// The Help modal's content, kept minimal like Settings: the ways to get help
+// that actually lead somewhere (today the keyboard shortcuts; a support row
+// comes back once there is an address to write to), then the legal pages,
+// which open in a new tab.
+
+const LEGAL: { title: string; hint: string; href: string }[] = [
+  { title: "Terms & Conditions", hint: "The terms for using mAgenticX", href: "/terms" },
+  { title: "Privacy Policy", hint: "What we collect, and how we protect it", href: "/privacy" },
 ];
 
-type HelpTabProps = {
-  archivedConversations: ConversationSummary[];
-};
+const ROW =
+  "flex w-full min-w-0 items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/60";
 
-export default function HelpTab({ archivedConversations }: HelpTabProps) {
-  // resolvedTheme, not theme: theme can still be a legacy "light" / "dark".
-  const { resolvedTheme } = useTheme();
-  const currentTheme = themeFor(resolvedTheme);
-
-  const handleHelpCardClick = (card: HelpCard) => {
-    if (!card.href) return;
-    const target = card.external ? "_blank" : "_self";
-    const features = card.external ? "noopener,noreferrer" : undefined;
-    window.open(card.href, target, features ?? undefined);
-  };
-
+/** One row's words: a title and a muted hint under it. */
+function RowText({ title, hint }: { title: string; hint: ReactNode }) {
   return (
-    <div className="space-y-6 animate-fade-in">
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr),minmax(18rem,0.8fr)]">
-        <InfoCard
-          eyebrow="Resources"
-          title="Documentation"
-          description="Docs, support, and legal resources for mAgenticX."
-        >
-          <div className="grid gap-4 md:grid-cols-2">
-            {HELP_CARDS.map((card) =>
-              card.href ? (
-                <button
-                  key={card.title}
-                  type="button"
-                  onClick={() => handleHelpCardClick(card)}
-                  className="relative rounded-[1.4rem] bg-muted/30 p-5 text-left transition hover:bg-muted/45 focus-ring"
-                  aria-label={`${card.title}${card.external ? " (opens in new tab)" : ""}`}
-                >
-                  <h3 className="text-sm font-semibold text-foreground">{card.title}</h3>
-                  <p className="mt-2 text-sm text-muted-foreground">{card.desc}</p>
-                  {card.external ? (
-                    <span className="absolute right-4 top-4 text-muted-foreground">
-                      <ExternalLink size={16} />
-                    </span>
-                  ) : null}
-                </button>
-              ) : (
-                <div key={card.title} className="rounded-[1.4rem] bg-muted/30 p-5">
-                  <h3 className="text-sm font-semibold text-foreground">{card.title}</h3>
-                  <p className="mt-2 text-sm text-muted-foreground">{card.desc}</p>
-                </div>
-              ),
-            )}
-          </div>
-        </InfoCard>
+    <span className="min-w-0 flex-1">
+      <span className="block text-[13.5px] font-medium text-foreground">{title}</span>
+      <span className="block text-xs text-muted-foreground">{hint}</span>
+    </span>
+  );
+}
 
-        <InfoCard
-          eyebrow="At a glance"
-          title="Workspace health"
-          description="A compact status summary for the most visible settings surfaces."
-        >
-          <SoftPanel className="divide-y divide-border/35 overflow-hidden">
-            <div className="flex items-center gap-3 px-5 py-4">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                <Archive size={16} />
-              </div>
-              <div>
-                <p className="text-sm font-semibold text-foreground">
-                  {archivedConversations.length} archived conversation
-                  {archivedConversations.length === 1 ? "" : "s"}
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  History kept out of the main sidebar.
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-3 px-5 py-4">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                {currentTheme.mode === "dark" ? <MoonStar size={16} /> : <Sparkles size={16} />}
-              </div>
-              <div>
-                <p className="text-sm font-semibold text-foreground">Theme: {currentTheme.label}</p>
-                <p className="text-sm text-muted-foreground">
-                  Active shell appearance for the workspace.
-                </p>
-              </div>
-            </div>
-          </SoftPanel>
-        </InfoCard>
-      </div>
+export default function HelpTab({ onOpenShortcuts }: { onOpenShortcuts: () => void }) {
+  return (
+    <div className="space-y-6">
+      <SoftPanel className="divide-y divide-border/40 overflow-hidden">
+        <button type="button" onClick={onOpenShortcuts} className={ROW}>
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-background/70 text-foreground">
+            <Keyboard className="size-4" aria-hidden />
+          </span>
+          <RowText title="Keyboard shortcuts" hint="Alt+/ · every shortcut in one list" />
+          <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+        </button>
+      </SoftPanel>
+
+      <section className="space-y-2">
+        <p className="px-0.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">Legal</p>
+        <SoftPanel className="divide-y divide-border/40 overflow-hidden">
+          {LEGAL.map((page) => (
+            <a
+              key={page.href}
+              href={page.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`${page.title} (opens in a new tab)`}
+              className={ROW}
+            >
+              <RowText title={page.title} hint={page.hint} />
+              <ArrowUpRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+            </a>
+          ))}
+        </SoftPanel>
+      </section>
     </div>
   );
 }

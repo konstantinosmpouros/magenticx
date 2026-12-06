@@ -113,7 +113,7 @@ type ChatSidebarProps = {
   onEditProfile: () => void;
   /** Open the dedicated Keyboard Shortcuts panel. */
   onOpenShortcuts: () => void;
-  /** Open the dedicated Help & Resources panel. */
+  /** Open the dedicated Help panel. */
   onOpenHelp: () => void;
   onLogout: () => void;
   userProfile: UserProfile | null;
