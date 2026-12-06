@@ -1,16 +1,12 @@
 import { useState } from "react";
-import { ChevronRight, NotebookPen, Sparkles } from "lucide-react";
+import { Check, ChevronDown, ChevronRight } from "lucide-react";
 
 import {
-  VoiceSelector,
-  VoiceSelectorContent,
-  VoiceSelectorEmpty,
-  VoiceSelectorGroup,
-  VoiceSelectorInput,
-  VoiceSelectorItem,
-  VoiceSelectorList,
-  VoiceSelectorTrigger,
-} from "@/shared/ui/ai-elements/voice-selector";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/shared/ui/dropdown-menu";
 import { PERSONALITY_PRESETS, type PersonalityId } from "@/shared/lib/consts";
 import { cn, normalizeCustomInstructions, normalizePersonality } from "@/shared/lib/utils";
 import type { UserPreferences } from "@/shared/lib/types";
@@ -27,11 +23,11 @@ import { SearchModelRow, SearchModelStatusLine } from "./SearchModelRow";
 import { PREMIUM_MENU_CLASS } from "@/shared/ui/premium-modal-shell";
 
 /**
- * PersonalizationTab — how agents adapt to the user, mirroring ChatGPT's
- * "Personalization" section: the memory switches and the search model that
- * "Reference chat history" runs on, and the style controls — custom
- * instructions (opened in its own dialog, owned by ProfilePanel) and the base
- * personality preset. Theme moved to General and the voice picker to Voice
+ * PersonalizationTab — how agents talk to the user and what they remember,
+ * kept minimal like Providers and General: Style (custom instructions, opened
+ * in its own dialog owned by ProfilePanel, and the personality preset from one
+ * button and its list) and Memory (the memory switches and the search model
+ * that "Reference chat history" runs on). Theme moved to General and the voice picker to Voice
  * when the panel adopted the ChatGPT taxonomy. Each agent's own memories are
  * on its page (Agents → an agent → Memory).
  */
@@ -64,7 +60,7 @@ export default function PersonalizationTab({
   const personality = normalizePersonality(userPreferences?.personality);
   const selectedPreset =
     PERSONALITY_PRESETS.find((preset) => preset.id === personality) ?? PERSONALITY_PRESETS[0];
-  const [personalitySelectorOpen, setPersonalitySelectorOpen] = useState(false);
+  const [personalityOpen, setPersonalityOpen] = useState(false);
   const customInstructions = normalizeCustomInstructions(userPreferences?.customInstructions);
   const customInstructionsOn = customInstructions.enabled;
   // "Reference chat history" runs on the search model: it can be switched on
@@ -77,37 +73,26 @@ export default function PersonalizationTab({
 
   return (
     <div className="space-y-8">
-      <InfoCard
-        eyebrow="Style"
-        title="Instructions & personality"
-        description="Shape how agents write to you — your standing instructions plus a base personality."
-      >
+      <InfoCard title="Style">
         <SoftPanel className="divide-y divide-border/40 overflow-hidden">
           <button
             type="button"
             data-tour="settings-instructions"
             onClick={onOpenCustomInstructions}
-            className="group flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:bg-muted/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/60"
+            className="group flex w-full items-center justify-between gap-4 px-4 py-3 text-left transition-colors hover:bg-[hsl(var(--hover-surface))] focus-visible:outline-none focus-visible:bg-[hsl(var(--hover-surface))] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/60"
           >
-            <div className="flex min-w-0 items-start gap-3">
-              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                <NotebookPen size={16} aria-hidden />
+            <span className="min-w-0">
+              <span className="block text-[13.5px] font-medium text-foreground">Custom instructions</span>
+              <span className="mt-0.5 block text-xs text-muted-foreground">
+                What agents should know about you and how to answer
               </span>
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-foreground">Custom instructions</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Tell agents about yourself and how you want them to respond, applied to every
-                  conversation.
-                </p>
-              </div>
-            </div>
+            </span>
             <span className="flex shrink-0 items-center gap-2">
               <span
-                className={
-                  customInstructionsOn
-                    ? "rounded-full bg-primary/15 px-2.5 py-0.5 text-[11px] font-semibold text-primary"
-                    : "rounded-full bg-background/60 px-2.5 py-0.5 text-[11px] font-semibold text-muted-foreground"
-                }
+                className={cn(
+                  "rounded-full px-2 py-0.5 text-[11px] font-medium",
+                  customInstructionsOn ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground",
+                )}
               >
                 {customInstructionsOn ? "On" : "Off"}
               </span>
@@ -118,116 +103,75 @@ export default function PersonalizationTab({
               />
             </span>
           </button>
-          <div data-tour="settings-personality" className="px-5 py-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-foreground">Personality</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  The base voice agents respond with — Default keeps each agent's own.
-                </p>
-              </div>
-              {/* Personality picker mirrors the voice + language pickers:
-                                a trigger showing the current preset + a searchable command
-                                dialog, instead of a plain dropdown. */}
-              <VoiceSelector
-                value={personality}
-                open={personalitySelectorOpen}
-                onOpenChange={setPersonalitySelectorOpen}
-              >
-                <VoiceSelectorTrigger asChild>
-                  <button
-                    type="button"
-                    aria-label="Personality"
-                    disabled={preferencesSaving}
-                    className={cn(
-                      "flex h-11 w-full items-center justify-between gap-3 rounded-xl border border-border/60 bg-background/60 px-3 text-left text-sm transition-colors hover:bg-background/80 focus-ring disabled:cursor-not-allowed disabled:opacity-60 sm:w-56",
-                      personalitySelectorOpen && "bg-background/80",
-                    )}
-                  >
-                    <span className="min-w-0">
-                      <span className="block truncate font-semibold text-foreground">
-                        {selectedPreset.label}
-                      </span>
-                      <span className="block truncate text-xs text-muted-foreground">
-                        {selectedPreset.description}
-                      </span>
-                    </span>
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-                      <Sparkles size={13} />
-                    </span>
-                  </button>
-                </VoiceSelectorTrigger>
-                <VoiceSelectorContent
-                  title="Personality"
-                  className={`${PREMIUM_MENU_CLASS} z-[90] max-w-md overflow-hidden rounded-2xl border border-border/70 bg-popover p-0 text-foreground shadow-2xl`}
+          <div
+            data-tour="settings-personality"
+            className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+          >
+            <span className="min-w-0">
+              <span className="block text-[13.5px] font-medium text-foreground">Personality</span>
+              <span className="mt-0.5 block text-xs text-muted-foreground">The tone agents answer in</span>
+            </span>
+            {/* One button with the preset in use; its list opens under it, each preset
+                with its line and a tick on the one in use. */}
+            <DropdownMenu open={personalityOpen} onOpenChange={setPersonalityOpen}>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  aria-label={`Personality: ${selectedPreset.label}`}
+                  disabled={preferencesSaving}
+                  className="group flex h-9 shrink-0 items-center gap-2 rounded-xl border border-border/60 bg-background/40 px-3 text-left text-[13px] transition-colors hover:bg-[hsl(var(--hover-surface))] focus-ring disabled:cursor-not-allowed disabled:opacity-60 data-[state=open]:border-primary/70"
                 >
-                  <VoiceSelectorInput placeholder="Search personalities..." />
-                  <VoiceSelectorList className="max-h-[22rem]">
-                    <VoiceSelectorEmpty>No personality found.</VoiceSelectorEmpty>
-                    <VoiceSelectorGroup heading="Personalities">
-                      {PERSONALITY_PRESETS.map((preset) => {
-                        const isSelected = preset.id === personality;
-
-                        return (
-                          <VoiceSelectorItem
-                            key={preset.id}
-                            value={`${preset.label} ${preset.description}`}
-                            onSelect={() => {
-                              setPersonalitySelectorOpen(false);
-                              onSelectPersonality?.(normalizePersonality(preset.id));
-                            }}
-                            className={cn(
-                              "items-center gap-3 rounded-xl px-3 py-3",
-                              isSelected && "bg-primary/10",
-                            )}
-                          >
-                            <span
-                              className={cn(
-                                "flex size-7 shrink-0 items-center justify-center rounded-lg border",
-                                isSelected
-                                  ? "border-primary/40 bg-primary/15 text-primary"
-                                  : "border-border/60 bg-muted/40 text-muted-foreground",
-                              )}
-                            >
-                              <Sparkles className="h-3.5 w-3.5" />
-                            </span>
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate text-left font-medium text-foreground">
-                                {preset.label}
-                              </span>
-                              <span className="block truncate text-left text-xs text-muted-foreground">
-                                {preset.description}
-                              </span>
-                            </span>
-                          </VoiceSelectorItem>
-                        );
-                      })}
-                    </VoiceSelectorGroup>
-                  </VoiceSelectorList>
-                </VoiceSelectorContent>
-              </VoiceSelector>
-            </div>
+                  <span className="font-medium text-foreground">{selectedPreset.label}</span>
+                  <span className="truncate text-xs text-muted-foreground">· {selectedPreset.description}</span>
+                  <ChevronDown
+                    aria-hidden
+                    className="ml-1 size-3.5 shrink-0 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-180"
+                  />
+                </button>
+              </DropdownMenuTrigger>
+              {/* `dark` and above the panel: the Settings shell is dark in every
+                  theme and sits over the page, and the menu portals out of it. */}
+              <DropdownMenuContent align="end" className={`${PREMIUM_MENU_CLASS} z-[93] w-[17rem] p-1.5`}>
+                {PERSONALITY_PRESETS.map((preset) => {
+                  const isSelected = preset.id === personality;
+                  return (
+                    <DropdownMenuItem
+                      key={preset.id}
+                      role="menuitemradio"
+                      aria-checked={isSelected}
+                      onSelect={() => onSelectPersonality?.(normalizePersonality(preset.id))}
+                      className="items-center justify-between gap-3 rounded-lg px-2.5 py-2"
+                    >
+                      <span className="min-w-0">
+                        <span className="block text-[13px] font-medium text-foreground">{preset.label}</span>
+                        <span className="block truncate text-xs text-muted-foreground">{preset.description}</span>
+                      </span>
+                      <Check
+                        aria-hidden
+                        className={cn("size-4 shrink-0 text-primary", isSelected ? "opacity-100" : "opacity-0")}
+                      />
+                    </DropdownMenuItem>
+                  );
+                })}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </SoftPanel>
       </InfoCard>
 
-      <InfoCard
-        eyebrow="Memory"
-        title="Memory"
-        description="Control what agents remember about you and how they use your history."
-      >
+      <InfoCard title="Memory">
         <SoftPanel className="divide-y divide-border/40 overflow-hidden">
           <PrefToggleRow
             title="Agent memory"
             tour="settings-memory"
-            description="Let deep agents keep and use persistent memory about you across conversations. Turn off to run agents without their stored memory."
+            description="Agents remember what matters about you across chats"
             checked={useMemory}
             disabled={preferencesSaving}
             onToggle={onToggleUseMemory}
           />
           <PrefToggleRow
             title="Reference chat history"
-            description="Let deep agents semantically search your earlier conversations to recall and reference relevant past messages."
+            description="Agents can search your earlier chats"
             checked={searchPastConvs}
             disabled={preferencesSaving}
             disabledReason={historyBlock ? searchModelLineText(historyBlock) : undefined}

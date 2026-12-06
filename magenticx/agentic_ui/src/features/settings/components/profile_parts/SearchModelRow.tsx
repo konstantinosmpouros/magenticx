@@ -108,12 +108,12 @@ export function SearchModelRow({
   const pendingProvider = pending ? modelProviderName(groups, providers, pending) : "";
 
   return (
-    <div className="px-5 py-4">
+    <div className="px-4 py-3">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <div className="min-w-0">
-          <p className="text-sm font-semibold text-foreground">Search model</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            The embedding model used to search your past conversations.
+          <p className="text-[13.5px] font-medium text-foreground">Search model</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Used to search your past chats
           </p>
         </div>
         <ModelPicker

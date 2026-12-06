@@ -48,7 +48,7 @@ const SECTION_META: Record<string, { eyebrow?: string; title: string; descriptio
   },
   personalization: {
     title: "Personalization",
-    description: "Control what agents remember about you and how they adapt.",
+    description: "How agents talk to you and what they remember.",
   },
   voice: {
     title: "Voice",
