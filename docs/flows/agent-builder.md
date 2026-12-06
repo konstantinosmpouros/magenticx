@@ -104,7 +104,7 @@ Every MCP tool starts off, and the picks are **not part of the draft or its YAML
 | They are per (user, agent) | Enablement lives in `chat_db.user_agent_tool_prefs`, keyed by the agent's id, so nothing can be written before the agent exists |
 | A definition must not name private servers | `tools:` can be shared, exported and imported; the bridge refuses a definition that names a user's own `r-…` server ([Phase 2](#phase-2--building-on-the-canvas)) |
 
-So the builder keeps the picks in its own state (`lib/builderMcpTools.ts`: `toolEnableChanges` against the agent's live rows, or all off for a new agent) and writes them after the agent is stored, with `PUT …/tools/enabled` (`setAgentToolsEnabled`): one batch for the tools switched on and one for those switched off, keys `server_id/tool_name`. A new agent sends only the ones switched on. The tools switched on also become rows in **Approvals** (`approvalRows(… mcpTools)`): a server's tool asks first by default, an ordinary switch whether or not the server is marked Trusted. Unsaved picks count as unsaved changes for the leave guard, but they are not autosaved, and Try it does not see them until the agent is saved (the trial carries the draft and its approvals only).
+So the builder keeps the picks in its own state (`lib/builderMcpTools.ts`: `toolEnableChanges` against the agent's live rows, or all off for a new agent) and writes them after the agent is stored, with `PUT …/tools/enabled` (`setAgentToolsEnabled`): one batch for the tools switched on and one for those switched off, keys `server_id/tool_name`. A new agent sends only the ones switched on. The tools switched on also become rows in **Approvals** (`approvalRows(… mcpTools)`): a server's tool asks first by default, an ordinary switch whether or not the server is marked Trusted. Unsaved picks count as unsaved changes for the leave guard and the autosave (stored next to the draft as `mcpPicks`), and **Try it** runs with them: every trial message carries the changes a save would send (`tools`), which the bridge narrows to the caller's own servers' tools and lays over the run's tool config for that run only.
 
 ### Approvals: Ask first, drawn like Tools
 
@@ -124,7 +124,7 @@ Every switch dispatches `set-approval` on the draft; the rows, their defaults an
 
 ## Phase 3 — Unsaved Work: Autosave and the Leave Guard
 
-The draft is written to `localStorage` under `agent-draft:{userId}:{agentId|new}` about 700 ms after a change, but only while it differs from where it started. When edits are undone back to the start, the copy that this visit wrote is removed, so a template or an edit opened and left untouched leaves nothing behind. Editing an agent offers to restore a draft an earlier visit stored for it. A new agent's stored draft is offered as "Continue the agent you left unsaved" on the start screen. Leaving with unsaved changes asks first, both inside the app (`guardedLeave`) and on tab close (`beforeunload`).
+The draft is written to `localStorage` under `agent-draft:{userId}:{agentId|new}` about 700 ms after a change, but only while it (or the Tools tab's MCP picks, stored with it as `mcpPicks` and restored with it) differs from where it started. When edits are undone back to the start, the copy that this visit wrote is removed, so a template or an edit opened and left untouched leaves nothing behind. Editing an agent offers to restore a draft an earlier visit stored for it. A new agent's stored draft is offered as "Continue the agent you left unsaved" on the start screen. Leaving with unsaved changes asks first, both inside the app (`guardedLeave`) and on tab close (`beforeunload`).
 
 | Key fact | Value / detail |
 | --- | --- |
@@ -158,7 +158,7 @@ Create (a new agent) or Commit (a saved one) runs the client rules, then the ser
 
 ## Phase 6 — Try it: Chat With the Uncommitted Draft
 
-**Try it** in the builder's bar opens a side chat that runs the draft as it is now. Nothing is saved as the agent and no version is created. Each message sends the current draft (`buildAgentPayload`) and the draft's Approvals choices, so the user can change instructions and keep chatting; a "Draft changed" divider marks a turn whose draft differs from the turn before. The builder's own rules must pass before a message is sent, and a server 422 places its issues on the nodes, as Commit does.
+**Try it** in the builder's bar opens a side chat that runs the draft as it is now. Nothing is saved as the agent and no version is created. Each message sends the current draft (`buildAgentPayload`), the draft's Approvals choices and the Tools tab's unsaved MCP picks, so the user can change instructions and keep chatting; a "Draft changed" divider marks a turn whose draft differs from the turn before. The builder's own rules must pass before a message is sent, and a server 422 places its issues on the nodes, as Commit does.
 
 ```mermaid
 sequenceDiagram
@@ -167,7 +167,7 @@ sequenceDiagram
     participant R as Redis
     participant A as agents
 
-    UI->>B: POST /v1/agents/{uid}/custom/try {agentId?, conversationId?, message, draft, approvals}
+    UI->>B: POST /v1/agents/{uid}/custom/try {agentId?, conversationId?, message, draft, approvals, tools}
     B->>A: POST /users/{uid}/custom-agents/validate (422 → issues)
     B->>B: trial conversation (is_trial, is_private), the draft's models (require_run_models), run record
     B->>R: trial:draft:{run_id} (TTL 2 h)
@@ -176,7 +176,7 @@ sequenceDiagram
     A->>A: build_trial_definition — uncached; /reference/ from the draft's files
 ```
 
-The bridge reuses the whole run pipeline (event log, SSE frames, approvals and ask-user, Stop, usage), with the definition sent inline instead of loaded from the database. A trial of a saved agent runs under that agent's catalog row, so it uses the agent's real memory, skills and saved tool rows, with the draft's approvals laid over them for that run only. A never-created draft has no catalog row: its trial conversation has `agent_id` NULL (allowed only when `is_trial`), runs as a transient agent built from the draft, and has memory off.
+The bridge reuses the whole run pipeline (event log, SSE frames, approvals and ask-user, Stop, usage), with the definition sent inline instead of loaded from the database. A trial of a saved agent runs under that agent's catalog row, so it uses the agent's real memory, skills and saved tool rows, with the draft's approvals and MCP picks laid over them for that run only. A never-created draft has no catalog row: its trial conversation has `agent_id` NULL (allowed only when `is_trial`), runs as a transient agent built from the draft, and has memory off.
 
 | Key fact | Value / detail |
 | --- | --- |
@@ -184,6 +184,7 @@ The bridge reuses the whole run pipeline (event log, SSE frames, approvals and a
 | Lifetime | Reset or leaving the builder deletes the trial conversation (checkpoints and files reaped). The sweeper deletes trials older than `AGENT_TRIAL_CONVERSATION_TTL_HOURS` (24) |
 | Draft stash | Redis `trial:draft:{run_id}`, `AGENT_TRIAL_DRAFT_TTL_SECONDS` (7200); missing → the run fails with "draft expired" |
 | Rate limit | `AGENT_TRIAL_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS`, 30 per 60 s per user |
+| MCP picks (`tools`) | `server/tool` → on/off, ≤ 500; only keys of the caller's own servers' approved tools are kept (others dropped, never refused), stashed with the draft, applied by `overlay_tools` before the usual installed-server filter; nothing is written to `user_agent_tool_prefs` |
 | Modes | New and continue only: no edit, retry, fork, branch or share |
 | Cache | A trial definition never enters `_USER_AGENT_CACHE`; a normal run of the same slug gets the saved agent |
 
@@ -238,7 +239,7 @@ See [keys-and-providers](keys-and-providers.md).
 | Agents routes | [magenticx/agents/router/user_agents.py](../../magenticx/agents/router/user_agents.py) | `validate_custom_agent`, `import_custom_agent`, `create_custom_agent`, `update_custom_agent` |
 | Validation, YAML parse/render | [magenticx/agents/harness/abstractions/user_agents.py](../../magenticx/agents/harness/abstractions/user_agents.py) | `validate_definition`, `parse_agent_yaml`, `render_agent_yaml`, `_MAX_*` |
 | Try it (UI) | [magenticx/agentic_ui/src/features/agents/components/builder/TryItPanel.tsx](../../magenticx/agentic_ui/src/features/agents/components/builder/TryItPanel.tsx), [hooks/useAgentTrial.ts](../../magenticx/agentic_ui/src/features/agents/hooks/useAgentTrial.ts) | the panel, the trial run hook, "Draft changed" |
-| Try it (bridge) | [magenticx/dialogue_bridge/engine/agents/trials.py](../../magenticx/dialogue_bridge/engine/agents/trials.py), [engine/agents/trial_drafts.py](../../magenticx/dialogue_bridge/engine/agents/trial_drafts.py) | start, reset, sweeper; `TrialAgent`, the Redis stash, `overlay_approvals` |
+| Try it (bridge) | [magenticx/dialogue_bridge/engine/agents/trials.py](../../magenticx/dialogue_bridge/engine/agents/trials.py), [engine/agents/trial_drafts.py](../../magenticx/dialogue_bridge/engine/agents/trial_drafts.py) | start, reset, sweeper; `TrialAgent`, the Redis stash, `overlay_approvals`, `overlay_tools` |
 | Try it (agents) | [magenticx/agents/router/inference.py](../../magenticx/agents/router/inference.py), [utils/agents.py](../../magenticx/agents/utils/agents.py) | `_run_definition`, `build_trial_definition`, `DraftDefinitionStore` |
 | Icon picker | [magenticx/agentic_ui/src/features/agents/components/builder/inspector/IconPicker.tsx](../../magenticx/agentic_ui/src/features/agents/components/builder/inspector/IconPicker.tsx), [lib/iconSearch.ts](../../magenticx/agentic_ui/src/features/agents/lib/iconSearch.ts), [lib/iconCatalog.ts](../../magenticx/agentic_ui/src/features/agents/lib/iconCatalog.ts) | `IconPicker`, `searchIcons`, `ICON_GROUPS`, the generated catalog |
 | Icon checks | [magenticx/dialogue_bridge/schema/agents/icons.py](../../magenticx/dialogue_bridge/schema/agents/icons.py), [agent_spec.py](../../magenticx/agents/harness/abstractions/agent_spec.py) | `check_agent_icon` (write, 422), `coerce_agent_icon` / `coerce_icon` (read) |

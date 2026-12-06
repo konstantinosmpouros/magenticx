@@ -10,6 +10,9 @@
  * the picks live in builder state only (never in `draft.tools` or the YAML),
  * and once Create / Commit has stored the agent, the builder switches the
  * changed ones on or off with `setAgentToolsEnabled` (see BuilderWorkspace).
+ * Until then they still count: Try it sends the changes with every message
+ * (`changedPicks`; the bridge applies them to that run only), and the
+ * autosave stores the picks next to the draft (`draftStorage.ts`).
  *
  * Each tool has three values, like an approval (`agentApprovals.ts`):
  * - its **baseline**: on a saved agent its current row's `enabled`; on a new
@@ -56,6 +59,18 @@ export function toolEnableChanges(
     (value ? on : off).push(key);
   }
   return { on: on.sort(), off: off.sort() };
+}
+
+/**
+ * The changes as one `key → on/off` map: what a Try it message carries (the
+ * saved rows already apply to a saved agent's trial, so only what differs
+ * from them goes), and what a save records as applied.
+ */
+export function changedPicks(changes: { on: string[]; off: string[] }): Record<string, boolean> {
+  const picks: Record<string, boolean> = {};
+  for (const key of changes.on) picks[key] = true;
+  for (const key of changes.off) picks[key] = false;
+  return picks;
 }
 
 /**

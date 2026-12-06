@@ -51,7 +51,7 @@ from engine.inference.history import (
     with_interjections,
 )
 from engine.inference.steering import interjections_by_answer
-from engine.agents.trial_drafts import TrialAgent, overlay_approvals, trial_drafts
+from engine.agents.trial_drafts import TrialAgent, overlay_approvals, overlay_tools, trial_drafts
 from utils.validators import load_conversation_full
 from engine.inference.runs.state import ACTIVE_RUN_STATUSES, _now
 from engine.inference.runs.runtime import InferenceRunRuntime
@@ -513,13 +513,17 @@ class InferenceRunManager:
                     tool_config = {"enabled": [], "disabled": [], "approvals": {}}
                 else:
                     tool_config = await agent_tool_prefs.read_config(db, str(user_id), agent.slug)
-                    # Plan 39 B3: a gateway tool the user switched on reaches
-                    # the agent only while its server is in their Plugins
-                    # library. Declared tools come from the spec, not
-                    # `enabled`, so an agent-declared server still loads (Q6).
-                    tool_config = filter_tool_config(
-                        tool_config, await installed_server_ids(db, str(user_id))
-                    )
+                if trial_draft is not None:
+                    # The builder's MCP tool picks, for this run only (the
+                    # start kept only the user's own servers' tools).
+                    tool_config = overlay_tools(tool_config, trial_draft.tools)
+                # Plan 39 B3: a gateway tool the user switched on reaches
+                # the agent only while its server is in their Plugins
+                # library. Declared tools come from the spec, not
+                # `enabled`, so an agent-declared server still loads (Q6).
+                tool_config = filter_tool_config(
+                    tool_config, await installed_server_ids(db, str(user_id))
+                )
                 # Plan 46: "Ask first" is on by default for the tools of a
                 # server the user added; an explicit choice wins.
                 tool_config = default_ask_first(tool_config, await user_server_tool_keys(db, str(user_id)))

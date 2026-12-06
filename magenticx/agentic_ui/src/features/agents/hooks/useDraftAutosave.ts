@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { AgentDraft } from "@/shared/lib/types";
+import type { McpPicks } from "@/features/agents/lib/builderMcpTools";
 import {
   clearStoredDraft,
   draftStorageKey,
@@ -11,6 +12,7 @@ import {
 import { draftSignature } from "@/features/agents/hooks/useAgentDraft";
 
 const AUTOSAVE_DELAY_MS = 700;
+const NO_PICKS: McpPicks = {};
 
 /**
  * Autosave the draft while it has unsaved changes, and offer what an earlier
@@ -22,11 +24,15 @@ const AUTOSAVE_DELAY_MS = 700;
  * it is just cleared. Nothing is written until the offer is answered, so
  * declining it never races a write of the fresh draft, and the stored copy
  * survives until then. `clear` runs after a save and on Discard.
+ *
+ * The Tools tab's MCP picks are stored with the draft (`mcpPicks`), so a
+ * restore brings them back too; the caller counts them in `dirty`.
  */
 export function useDraftAutosave({
   userId,
   agentId,
   draft,
+  mcpPicks = NO_PICKS,
   dirty,
   initial,
   enabled = true,
@@ -35,6 +41,9 @@ export function useDraftAutosave({
   userId: string | null;
   agentId: string | null;
   draft: AgentDraft;
+  /** The Tools tab's MCP picks, stored alongside the draft. */
+  mcpPicks?: McpPicks;
+  /** The draft or the picks have unsaved changes. */
   dirty: boolean;
   /** What the page starts with, to tell a real leftover from a copy of it. */
   initial: AgentDraft;
@@ -47,7 +56,9 @@ export function useDraftAutosave({
     if (!key || !enabled || !offerStored) return null;
     const stored = readStoredDraft(key);
     if (!stored) return null;
-    if (draftSignature(stored.draft) === draftSignature(initial)) {
+    // Only a copy of the start with no tool picks is nothing to restore.
+    const noPicks = Object.keys(stored.mcpPicks).length === 0;
+    if (noPicks && draftSignature(stored.draft) === draftSignature(initial)) {
       clearStoredDraft(key);
       return null;
     }
@@ -70,11 +81,11 @@ export function useDraftAutosave({
       return;
     }
     const timer = window.setTimeout(() => {
-      writeStoredDraft(key, draft);
+      writeStoredDraft(key, draft, Date.now(), mcpPicks);
       wrote.current = true;
     }, AUTOSAVE_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [key, enabled, dirty, draft]);
+  }, [key, enabled, dirty, draft, mcpPicks]);
 
   const clear = useCallback(() => {
     if (key) clearStoredDraft(key);

@@ -95,6 +95,8 @@ vi.mock("@xyflow/react", () => {
 });
 
 import AgentBuilderPage from "@/features/agents/pages/AgentBuilderPage";
+import { emptyDraft } from "@/features/agents/lib/agentSpec";
+import { draftStorageKey, writeStoredDraft } from "@/features/agents/lib/draftStorage";
 // Loaded up front: the builder lazy-loads the panel, and a cold load can outlast findBy's wait.
 import "@/features/agents/components/builder/TryItPanel";
 import type { AgentsPageContext } from "@/features/agents/context";
@@ -268,7 +270,7 @@ describe("Try it", () => {
     expect(api.startAgentTrial).toHaveBeenCalledTimes(1);
     const [owner, first] = api.startAgentTrial.mock.calls[0];
     expect(owner).toBe("u1");
-    expect(first).toMatchObject({ agentId: null, conversationId: null, message: "Hi", approvals: {} });
+    expect(first).toMatchObject({ agentId: null, conversationId: null, message: "Hi", approvals: {}, tools: {} });
     expect(first.draft.spec).toMatchObject({ slug: "market-researcher", name: "Market Researcher" });
     expect(first.draft.files).toEqual([
       expect.objectContaining({ path: "AGENT.md", content: "You research." }),
@@ -288,6 +290,24 @@ describe("Try it", () => {
       expect.objectContaining({ path: "AGENT.md", content: "You research, briefly." }),
     ]);
     expect(within(panel).getAllByText("Draft changed")).toHaveLength(1);
+  });
+
+  it("runs with the MCP tools picked in the builder, before the agent is saved", async () => {
+    api.startAgentTrial.mockResolvedValueOnce(started(1, "Hi", "With my tools"));
+    // An unsaved agent left with two picks: one switched on, one left off.
+    writeStoredDraft(
+      draftStorageKey("u1", null),
+      { ...emptyDraft("openai:gpt-5"), slug: "market-researcher", name: "Market Researcher", prompt: "You research." },
+      Date.now(),
+      { "r-mine/search": true, "r-mine/fetch": false },
+    );
+    renderAt("/agents/new?via=canvas&resume=1");
+    expect(await screen.findByRole("textbox", { name: "Agent name" })).toHaveValue("Market Researcher");
+    const panel = await openTryIt();
+    await sendFrom(panel, "Hi");
+    await within(panel).findByText("With my tools");
+    // A new agent's MCP tools all start off: only the one switched on goes.
+    expect(api.startAgentTrial.mock.calls[0][1].tools).toEqual({ "r-mine/search": true });
   });
 
   it("sends the saved agent's id and says it uses its real memory", async () => {

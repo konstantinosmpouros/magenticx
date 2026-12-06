@@ -8,12 +8,13 @@ import { CustomAgentValidationSchema } from "@/shared/lib/schemas";
 import type { AgentIssue, AgentTrialStartRequest } from "@/shared/lib/types";
 
 /**
- * The part of a trial message that is the agent itself — the draft and the
- * approval choices — as one string. Two messages ran the same agent when their
+ * The part of a trial message that is the agent itself — the draft, the
+ * approval choices and the MCP tool picks — as one string. Two messages ran the same agent when their
  * keys are equal; a different key puts a "Draft changed" marker before the turn.
  */
-export const trialDraftKey = (body: Pick<AgentTrialStartRequest, "draft" | "approvals">): string =>
-  JSON.stringify({ draft: body.draft, approvals: body.approvals });
+export const trialDraftKey = (
+  body: Pick<AgentTrialStartRequest, "draft" | "approvals" | "tools">,
+): string => JSON.stringify({ draft: body.draft, approvals: body.approvals, tools: body.tools });
 
 export type TrialRefusal = {
   /** The server's one-line reason. */

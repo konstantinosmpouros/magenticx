@@ -15,6 +15,7 @@ import { findTemplate } from "@/features/agents/lib/agentTemplates";
 import { draftStorageKey, formatSavedAt, readStoredDraft } from "@/features/agents/lib/draftStorage";
 import type { ImportOutcome } from "@/features/agents/lib/importResult";
 import type { PlacedIssue } from "@/features/agents/lib/agentIssues";
+import type { McpPicks } from "@/features/agents/lib/builderMcpTools";
 import { BuilderWorkspace, type BuilderSaved } from "@/features/agents/components/builder/BuilderWorkspace";
 import { StartScreen } from "@/features/agents/components/builder/StartScreen";
 import { ImportView } from "@/features/agents/components/builder/ImportView";
@@ -204,6 +205,7 @@ export default function AgentBuilderPage({ mode }: { mode: "create" | "edit" }) 
     initialDraft: AgentDraft;
     key: string;
     initialServerIssues?: PlacedIssue[];
+    initialMcpPicks?: McpPicks;
     savedDraft?: AgentDraft;
     unsaved?: boolean;
     offerRestore?: boolean;
@@ -214,6 +216,7 @@ export default function AgentBuilderPage({ mode }: { mode: "create" | "edit" }) 
       agentId={isEdit ? routeAgentId : null}
       initialDraft={props.initialDraft}
       initialServerIssues={props.initialServerIssues}
+      initialMcpPicks={props.initialMcpPicks}
       savedDraft={props.savedDraft}
       unsaved={props.unsaved}
       offerRestore={props.offerRestore}
@@ -299,6 +302,7 @@ export default function AgentBuilderPage({ mode }: { mode: "create" | "edit" }) 
     return workspace({
       key: `resume-${resumed.savedAt}`,
       initialDraft: resumed.draft,
+      initialMcpPicks: resumed.mcpPicks,
       unsaved: true,
       offerRestore: false,
     });

@@ -150,6 +150,11 @@ export interface DocumentCanvasProps {
   onAskAgent?: ((edit: CanvasEditRef) => Promise<boolean>) | null;
   /** A run of this conversation is going (Ask agent waits for it). */
   runActive?: boolean;
+  /**
+   * Why no run can start now (the agent's provider is off), or null: Ask
+   * agent is then disabled with this hint, like the composer's Send.
+   */
+  runBlockedReason?: string | null;
   /** The run is writing this document now (its `edit_file` / `write_file` call). */
   agentWriting?: CanvasAgentWriting | null;
 }
@@ -178,6 +183,7 @@ function DocumentSession({
   onPreviewFile,
   onAskAgent = null,
   runActive = false,
+  runBlockedReason = null,
   agentWriting = null,
 }: DocumentCanvasProps) {
   const data = useCanvasDocument(userId, conversationId, path, revision);
@@ -335,9 +341,9 @@ function DocumentSession({
   };
   const ask: CanvasAskControl | null = onAskAgent
     ? {
-        disabledReason: busy ? "Wait for the current reply" : null,
+        disabledReason: runBlockedReason ?? (busy ? "Wait for the current reply" : null),
         onAsk: (draft) => {
-          if (!busy) askNow(draft);
+          if (!busy && !runBlockedReason) askNow(draft);
         },
       }
     : null;
@@ -357,6 +363,10 @@ function DocumentSession({
   const { toast } = useToast();
   const askFromThreadNow = (thread: CanvasComment, body: string) => {
     if (!onAskAgent || !thread.anchor) return;
+    if (runBlockedReason) {
+      toast({ title: "Comment saved", description: `The agent can't reply now. ${runBlockedReason}` });
+      return;
+    }
     if (busy || editing.headVersion() === null) {
       toast({
         title: "Comment saved",

@@ -22,6 +22,7 @@ import {
   presentApprovalActions,
 } from "@/features/chat/lib/approvalActions";
 import type { McpToolOriginOf } from "@/features/chat/lib/mcpToolDirectory";
+import { useRunBlockedReason } from "@/features/chat/lib/runBlockContext";
 
 export type ApprovalCardProps = {
   interrupt: HitlInterrupt;
@@ -146,7 +147,11 @@ export function ApprovalCard({
       setBusy(null);
     }
   };
+  // Sending again resumes the run, so it waits while the agent's provider is
+  // off (the composer's banner, hidden under this card, says so too).
+  const runBlockedReason = useRunBlockedReason();
   const retry = () => {
+    if (runBlockedReason) return;
     if (lastSent.current && busy === null) void send(lastSent.current);
   };
 
@@ -341,7 +346,11 @@ export function ApprovalCard({
             type="button"
             onClick={retry}
             disabled={disabled}
-            className="focus-ring inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2 font-medium hover:bg-destructive/10"
+            aria-disabled={runBlockedReason ? true : undefined}
+            data-unavailable={runBlockedReason ? "true" : undefined}
+            title={runBlockedReason ?? undefined}
+            aria-label={runBlockedReason ? `Try again: ${runBlockedReason}` : undefined}
+            className="focus-ring inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2 font-medium hover:bg-destructive/10 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:bg-transparent"
           >
             <RotateCcw className="h-3 w-3" aria-hidden /> Try again
           </button>

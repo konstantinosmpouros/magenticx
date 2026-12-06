@@ -264,6 +264,7 @@ export default function ChatView() {
                 onAskAgent:
                   currentConversation?.id === canvasConversationId ? handleSendCanvasEdit : null,
                 runActive: isCurrentConversationBusy,
+                runBlockedReason,
                 agentWriting,
                 onSelectPath: canvas.switchTo,
                 onClose: canvas.close,
