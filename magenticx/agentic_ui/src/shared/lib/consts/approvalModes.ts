@@ -19,15 +19,7 @@ export const APPROVAL_MODE_LABELS: Record<ApprovalMode, string> = {
   autopilot: "Autopilot",
 };
 
-/** The composer's chip: the mode, compact, next to the effort picker. */
-export const APPROVAL_MODE_CHIP_LABELS: Record<ApprovalMode, string> = {
-  always_ask: "Ask all",
-  ask_changes: "Ask edits",
-  ask_selected: "Ask selected",
-  autopilot: "Auto",
-};
-
-/** The chip on a phone, where the toolbar is tight; the icon carries the rest. */
+/** The mode in a word: the composer's run-settings button and its approval tabs. */
 export const APPROVAL_MODE_SHORT_LABELS: Record<ApprovalMode, string> = {
   always_ask: "All",
   ask_changes: "Edits",
@@ -35,7 +27,7 @@ export const APPROVAL_MODE_SHORT_LABELS: Record<ApprovalMode, string> = {
   autopilot: "Auto",
 };
 
-/** The one-line hint under each mode in the chip's menu. */
+/** The one-line hint of each mode: the run-settings panel's header for the chosen one. */
 export const APPROVAL_MODE_HINTS: Record<ApprovalMode, string> = {
   always_ask: "Every tool call waits for you",
   ask_changes: "Reading runs; anything that changes something asks",

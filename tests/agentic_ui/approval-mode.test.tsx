@@ -14,7 +14,7 @@ vi.mock("@/shared/lib/api", async (importOriginal) => ({
   ...api,
 }));
 
-import { ApprovalModePicker } from "@/features/chat/components/ApprovalModePicker";
+import { RunSettingsPicker } from "@/features/chat/components/RunSettingsPicker";
 import { HitlInputTakeover } from "@/features/chat/components/HitlInputTakeover";
 import { useApprovalMode } from "@/features/chat/hooks/useApprovalMode";
 import { nextApprovalMode } from "@/features/chat/lib/approvalMode";
@@ -36,27 +36,61 @@ beforeEach(() => {
   api.setLastApprovalMode.mockReset().mockImplementation(async (_u, mode) => mode);
 });
 
-describe("the mode chip", () => {
-  it("shows the mode and switches from its menu, one line per mode", async () => {
-    const onChange = vi.fn();
+describe("the run settings button", () => {
+  it("shows the mode and the effort, and switches both from one panel", async () => {
+    const onModeChange = vi.fn();
+    const onEffortChange = vi.fn();
     render(
       <TooltipProvider>
-        <ApprovalModePicker mode="ask_changes" onChange={onChange} />
+        <RunSettingsPicker
+          mode="ask_changes"
+          onModeChange={onModeChange}
+          efforts={["low", "medium", "high"]}
+          effort="medium"
+          onEffortChange={onEffortChange}
+        />
       </TooltipProvider>,
     );
-    const chip = screen.getByRole("button", { name: "Approval mode: Ask before changes" });
-    fireEvent.keyDown(chip, { key: "Enter" });
-    const menu = await screen.findByRole("menu");
-    const items = within(menu).getAllByRole("menuitemradio");
-    expect(items.map((i) => i.textContent)).toEqual([
-      "Always askEvery tool call waits for you",
-      "Ask before changesReading runs; anything that changes something asks",
-      "Ask for selected toolsOnly code execution and the tools you picked ask",
-      "AutopilotNothing asks",
+    const button = screen.getByRole("button", { name: "Run settings: Ask before changes, Medium effort" });
+    expect(button).toHaveTextContent("Edits·Med");
+    fireEvent.click(button);
+    const dialog = await screen.findByRole("dialog");
+    const modes = within(dialog).getByRole("radiogroup");
+    const modeTabs = within(modes).getAllByRole("radio");
+    expect(modeTabs.map((tab) => tab.getAttribute("aria-label"))).toEqual([
+      "Always ask",
+      "Ask before changes",
+      "Ask for selected tools",
+      "Autopilot",
     ]);
-    expect(items[1].getAttribute("aria-checked")).toBe("true");
-    fireEvent.click(items[3]);
-    expect(onChange).toHaveBeenCalledWith("autopilot");
+    expect(modeTabs[1]).toHaveAttribute("aria-checked", "true");
+    expect(within(dialog).getByText("Reading runs; anything that changes something asks")).toBeInTheDocument();
+    fireEvent.click(modeTabs[3]);
+    expect(onModeChange).toHaveBeenCalledWith("autopilot");
+
+    // A slider over only the levels the model takes: keys, and a drag along the track.
+    const slider = within(dialog).getByRole("slider", { name: "Effort" });
+    expect(slider).toHaveAttribute("aria-valuetext", "Medium");
+    expect(slider).toHaveAttribute("aria-valuemax", "2");
+    fireEvent.keyDown(slider, { key: "ArrowRight" });
+    expect(onEffortChange).toHaveBeenLastCalledWith("high");
+    fireEvent.keyDown(slider, { key: "Home" });
+    expect(onEffortChange).toHaveBeenLastCalledWith("low");
+    slider.getBoundingClientRect = () => ({ left: 0, width: 200, top: 0, height: 24, right: 200, bottom: 24, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+    fireEvent.pointerDown(slider, { clientX: 20, pointerId: 1 });
+    expect(onEffortChange).toHaveBeenLastCalledWith("low");
+    fireEvent.pointerMove(slider, { clientX: 190, pointerId: 1 });
+    expect(onEffortChange).toHaveBeenLastCalledWith("high");
+    fireEvent.pointerUp(slider, { pointerId: 1 });
+  });
+
+  it("hides the effort where the model takes none", () => {
+    render(
+      <TooltipProvider>
+        <RunSettingsPicker mode="autopilot" onModeChange={vi.fn()} efforts={[]} effort={null} onEffortChange={vi.fn()} />
+      </TooltipProvider>,
+    );
+    expect(screen.getByRole("button", { name: "Run settings: Autopilot" })).toHaveTextContent("Auto");
   });
 });
 
@@ -164,6 +198,6 @@ describe("the approval card on Autopilot", () => {
 
   it("never carries the approval-mode chip: the mode is set from the composer only", () => {
     render(<HitlInputTakeover interrupt={batch} pendingCount={1} onResolve={vi.fn()} autopilot />);
-    expect(screen.queryByRole("button", { name: /Approval mode/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Run settings/ })).toBeNull();
   });
 });

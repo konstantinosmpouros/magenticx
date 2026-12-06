@@ -111,7 +111,7 @@ export const LESSONS: Lesson[] = [
         route: "/",
         target: "approval",
         title: "Decide what needs your OK",
-        body: "Anything that changes things can wait for your approval — or let the agent run on autopilot.",
+        body: "What waits for your approval, and how hard the agent thinks — one button. Shift+Tab switches approvals.",
         side: "bottom",
         pet: "thinking",
         radius: 12,

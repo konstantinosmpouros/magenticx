@@ -60,14 +60,12 @@ export type ChatInputBarProps = {
   isStreaming?: boolean;
   // Slash commands (plan 35): the menu, and the command highlighted in the draft.
   slash?: SlashComposer | null;
-  /** The reasoning-effort picker, placed left of the dictation button. */
-  effortControl?: React.ReactNode;
+  /** The run settings (approval mode + reasoning effort), placed left of the dictation button. */
+  runSettingsControl?: React.ReactNode;
   /** The agent-map button, placed right of the attach button. */
   agentMapControl?: React.ReactNode;
   /** The plan button, placed right of the agent-map button. */
   planControl?: React.ReactNode;
-  /** The approval-mode chip (plan 39), placed right of the plan button. */
-  approvalControl?: React.ReactNode;
   /** Shift+Tab in the draft: the next approval mode. */
   onCycleApprovalMode?: () => void;
   currentMessage: string;
@@ -170,10 +168,9 @@ export function ChatInputBar(props: ChatInputBarProps) {
     thinkingActive,
     isStreaming = false,
     slash = null,
-    effortControl = null,
+    runSettingsControl = null,
     agentMapControl = null,
     planControl = null,
-    approvalControl = null,
     onCycleApprovalMode,
     currentMessage,
     setCurrentMessage,
@@ -1104,12 +1101,11 @@ export function ChatInputBar(props: ChatInputBarProps) {
                           </Tooltip>
                           {agentMapControl}
                           {planControl}
-                          {approvalControl}
                         </div>
 
                         {dictationStatus === "idle" ? (
                           <div className="flex items-center gap-2">
-                            {effortControl}
+                            {runSettingsControl}
                             <Tooltip delayDuration={0}>
                               <TooltipTrigger asChild>
                                 <button
