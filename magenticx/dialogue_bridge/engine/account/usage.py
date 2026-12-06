@@ -303,7 +303,7 @@ async def compute_usage_summary(db: AsyncSession, user_id: str) -> UsageSummary:
         ],
         perModel=[
             UsageModelBreakdown(
-                model=str(r[0] or "Unknown model"), calls=_int(r[1]), inputTokens=_int(r[2]),
+                model=str(r[0] or "Model not recorded"), calls=_int(r[1]), inputTokens=_int(r[2]),
                 cachedInputTokens=_int(r[3]), outputTokens=_int(r[4]), modelMs=_int(r[5]),
                 **_call_metrics(r[6:]),
             )

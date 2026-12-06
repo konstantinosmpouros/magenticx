@@ -46,7 +46,7 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-    O["Overview<br/>KPIs vs last week · windows · 30-day chart · by model"] --> L1["Conversations<br/>search · range · agent · sort · keyset pages"]
+    O["Overview<br/>period · 4 numbers · per-day chart · models · tools"] --> L1["Conversations<br/>search · range · agent · sort · keyset pages"]
     O --> A1["Agents<br/>platform · custom · deleted · per-answer measures"]
     L1 --> C1["One conversation<br/>context over time · main agent vs sub-agents · answers"]
     A1 --> CMP["Compare<br/>2–3 agents side by side"]
@@ -254,11 +254,11 @@ What each surface shows for plan 41:
 | Surface | Shows |
 | --- | --- |
 | Reply usage card (`MessageUsage.tsx`) | "Est. cost" (with "partly unpriced" / "not priced"), "First token" (the answer's `firstTokenMs`), "Output speed" (tok/s) — each only when recorded; a "Cut off at the output limit" warning in the card and an amber mark beside the gauge. When token usage is hidden, `TruncatedMark` still flags a cut-off answer in the action bar (`ActionBars.tsx`). |
-| Overview | KPI tiles "Cost · 7 days" and "First token" (per-answer average) vs the week before; a truncation note for the last 30 days (count and % of model calls); per model: cost, avg first token per call, tok/s and a cut-off mark; a **Tools** section (calls, error rate, avg time, avg output), top 12 all time |
-| Agents / Compare | cost under each row's tokens, a "Highest cost" sort, a cut-off mark; Compare adds "Cost" and "Cut off at the limit" rows |
-| One agent | "Cost" and "Cut off" KPI tiles (with the rate), a Cost column in the agent · model table, its **Tools** in range |
-| Conversations | cost under each row's tokens, a cut-off mark |
-| One conversation | "Cost" and "First token" (average over the shown branch's answers that measured one) tiles, truncation note, Cost column per group, cost / first token / cut-off mark per answer, **Tools** for every answer (replaced ones included) |
+| Overview | A period switch (7 days · 30 days · All time) and four numbers for it — Tokens, Answers, Time per answer, First token (vs the week before on 7 days; slower answers in amber); cache hit and the 30-day / all-time token totals in one line; a truncation note for the last 30 days; the per-day chart (Tokens / Time); **Models** (provider logo, tokens, calls, time per call, cut-off mark; top 4, then all) and **Tools** (calls and failure rate; top 5, then the full table); Conversations and Agents as rows. **No cost** anywhere in Usage: the bridge still records it (below), but the hand-written price table covers few models, so it is not shown until prices come from the model catalogue |
+| Agents / Compare | tokens per row, a cut-off mark; Compare adds a "Cut off at the limit" row |
+| One agent | a "Cut off" KPI tile (with the rate), its **Tools** in range |
+| Conversations | tokens per row, a cut-off mark |
+| One conversation | a "First token" tile (average over the shown branch's answers that measured one), truncation note, first token / cut-off mark per answer, **Tools** for every answer (replaced ones included) |
 
 Money is formatted by `formatCost` (`shared/lib/utils.ts`): `$12.34`, up to four
 decimals below a dollar (`$0.0123`), `< $0.0001`, always USD. `describeCost`
@@ -270,7 +270,7 @@ from before pricing) also shows "—".
 
 ## Billing note (plan 47)
 
-Since plan 47 every model call runs on the user's **own** provider keys, so the spend lands on the user's own provider accounts. The Usage tab's cost stays an **estimate** of runs, background sub-agent tasks and compactions only (decision 7), priced by the bridge's own table (`utils/pricing.py`, see **Pricing** above): titles, suggestions, speech and embeddings are not booked. The Overview shows "Estimated; billed to your own provider accounts" under its windows. See [keys-and-providers](keys-and-providers.md).
+Since plan 47 every model call runs on the user's **own** provider keys, so the spend lands on the user's own provider accounts. The Usage tab's cost stays an **estimate** of runs, background sub-agent tasks and compactions only (decision 7), priced by the bridge's own table (`utils/pricing.py`, see **Pricing** above): titles, suggestions, speech and embeddings are not booked. The Usage pages show no cost for now (see the Overview row above). See [keys-and-providers](keys-and-providers.md).
 
 ## Sharp Edges and Behavioral Notes
 

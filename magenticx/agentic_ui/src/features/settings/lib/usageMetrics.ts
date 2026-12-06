@@ -9,7 +9,6 @@
  */
 import type { UsageRange } from "@/shared/lib/api";
 import type { UsageDailyPoint, UsageToolBreakdown, UsageWindow } from "@/shared/lib/types";
-import { describeCost } from "@/shared/lib/utils";
 
 export const RANGE_OPTIONS: { value: UsageRange; label: string }[] = [
   { value: "7d", label: "Last 7 days" },
@@ -62,20 +61,6 @@ export const tokensPerSecond = (m: CallSpeed) => {
  */
 export const truncationRate = (w: { truncatedCalls: number; modelCalls: number }) =>
   ratio(w.truncatedCalls, w.modelCalls);
-
-/**
- * A total's cost as the Usage pages show it. A sum of 0 with nothing unpriced
- * is answers from before pricing (or nothing at all), so it says "—" rather
- * than claim "$0.00"; see `describeCost` for the rest.
- */
-export const costOf = (w: { costMicros: number; unpricedCalls?: number }) =>
-  describeCost(
-    w.costMicros > 0 || (w.unpricedCalls ?? 0) > 0 ? w.costMicros : null,
-    w.unpricedCalls ?? 0,
-  );
-
-/** The micro-USD a total can be ranked or compared by, or null when it has none. */
-export const costValue = (w: { costMicros: number }) => (w.costMicros > 0 ? w.costMicros : null);
 
 type ToolTotals = Pick<UsageToolBreakdown, "calls" | "errors" | "durationMs" | "outputChars">;
 

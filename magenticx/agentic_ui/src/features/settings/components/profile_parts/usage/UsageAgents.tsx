@@ -11,7 +11,6 @@ import { useUsageQuery } from "@/features/settings/hooks/useUsageQuery";
 import {
   MIN_ANSWERS_FOR_RATIOS,
   cacheHitRate,
-  costValue,
   formatPercent,
   rangeLabel,
   ratio,
@@ -24,7 +23,7 @@ import {
   RangeSelect,
   RowsSkeleton,
   ShareBar,
-  TokensWithCost,
+  TokensCell,
   TruncatedMark,
   UsageEmpty,
   UsageError,
@@ -40,11 +39,10 @@ import { PREMIUM_MENU_CLASS } from "@/shared/ui/premium-modal-shell";
 const MAX_COMPARE = 3;
 
 type KindTab = "all" | "platform" | "custom";
-type AgentSort = "tokens" | "cost" | "perAnswer" | "time" | "cache";
+type AgentSort = "tokens" | "perAnswer" | "time" | "cache";
 
 const SORTS: { value: AgentSort; label: string }[] = [
   { value: "tokens", label: "Most tokens" },
-  { value: "cost", label: "Highest cost" },
   { value: "perAnswer", label: "Tokens per answer" },
   { value: "time", label: "Slowest per answer" },
   { value: "cache", label: "Best cache hit" },
@@ -60,8 +58,6 @@ const enoughAnswers = (agent: UsageAgentEntity) => agent.detailedAnswers >= MIN_
 
 function sortValue(agent: UsageAgentEntity, sort: AgentSort): number {
   if (sort === "tokens") return agent.totalTokens;
-  // A total, like tokens: no minimum answers. Unpriced agents sort last.
-  if (sort === "cost") return costValue(agent) ?? -1;
   if (!enoughAnswers(agent)) return -1;
   if (sort === "perAnswer") return ratio(agent.totalTokens, agent.answers) ?? -1;
   if (sort === "time") return timePerAnswer(agent) ?? -1;
@@ -144,7 +140,7 @@ function AgentRow({
             cache hit
           </span>
         </span>
-        <TokensWithCost tokens={agent.totalTokens} costMicros={agent.costMicros} />
+        <TokensCell tokens={agent.totalTokens} />
         {selecting ? null : <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />}
       </span>
       <ShareBar fraction={agent.totalTokens / largest} />

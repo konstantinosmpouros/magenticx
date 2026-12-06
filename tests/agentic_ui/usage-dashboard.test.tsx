@@ -145,7 +145,7 @@ describe("the Usage tab", () => {
     const headers: PanelHeader[] = [];
     renderTab(headers);
 
-    expect(screen.getByText("Tokens · 7 days")).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Period" })).toBeTruthy();
     expect(screen.getByText("+50%")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Agents/ }));
 

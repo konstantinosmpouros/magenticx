@@ -5,11 +5,11 @@ import { Area, AreaChart, CartesianGrid, ReferenceDot, ReferenceLine, XAxis, YAx
 
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/shared/ui/chart";
 import { Skeleton } from "@/shared/ui/skeleton";
-import { describeCost, formatCompactTokens, formatModelTime, formatSeconds } from "@/shared/lib/utils";
+import { formatCompactTokens, formatModelTime, formatSeconds } from "@/shared/lib/utils";
 import { getUsageConversation } from "@/shared/lib/api";
 import type { UsageAgentGroup, UsageAnswerPoint } from "@/shared/lib/types";
 import { useUsageQuery } from "@/features/settings/hooks/useUsageQuery";
-import { cacheHitRate, contextFill, costOf, formatPercent, ratio, timePerAnswer } from "@/features/settings/lib/usageMetrics";
+import { cacheHitRate, contextFill, formatPercent, ratio, timePerAnswer } from "@/features/settings/lib/usageMetrics";
 import { SoftPanel } from "@/shared/ui/surfaces";
 import {
   AgentGroupTable,
@@ -28,7 +28,7 @@ import {
 // along the branch it opens on — with the window, where summarizing kicks in,
 // and the points where it likely compacted — who did the work (main agent vs
 // each sub-agent, by model), the tools it called, and every answer on that
-// branch with its cost, first-token wait and whether it was cut off.
+// branch with its tokens, first-token wait and whether it was cut off.
 
 const contextChart = {
   tokens: { label: "Context", color: "hsl(var(--primary))" },
@@ -68,11 +68,8 @@ function branchFirstToken(branch: UsageAnswerPoint[]): number | null {
 function AnswerRow({ answer, position }: { answer: UsageAnswerPoint; position: number }) {
   const fill = contextFill(answer.contextTokens, answer.contextWindow);
   const when = answer.createdAt ? new Date(answer.createdAt) : null;
-  // Null on answers from before plan 41: the figure is left out, not "$0.00".
-  const cost = answer.costMicros !== null ? describeCost(answer.costMicros, answer.unpricedCalls) : null;
   const details = [
     `${formatCompactTokens(answer.inputTokens + answer.outputTokens)} tokens`,
-    cost ? (cost.note ? `${cost.label} (${cost.note})` : cost.label) : null,
     answer.modelCalls !== null ? `${answer.modelCalls} ${answer.modelCalls === 1 ? "call" : "calls"}` : null,
     answer.toolCalls ? `${answer.toolCalls} tools` : null,
     answer.modelMs !== null ? formatModelTime(answer.modelMs) : null,
@@ -126,7 +123,7 @@ export function UsageConversationDetail({
     return (
       <div className="space-y-6" aria-hidden>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {Array.from({ length: 6 }, (_, index) => (
+          {Array.from({ length: 5 }, (_, index) => (
             <Skeleton key={index} className="h-[6.75rem] rounded-[1.4rem]" />
           ))}
         </div>
@@ -139,7 +136,6 @@ export function UsageConversationDetail({
   const window = detail.branch.reduce<number | null>((found, a) => a.contextWindow ?? found, null);
   const compaction = detail.branch.reduce<number | null>((found, a) => a.compactionPercent ?? found, null);
   const perAnswer = timePerAnswer(detail);
-  const cost = costOf(detail);
   const firstToken = branchFirstToken(detail.branch);
   const newestFirst = detail.branch.map((answer, index) => ({ answer, position: index + 1 })).reverse();
 
@@ -163,7 +159,6 @@ export function UsageConversationDetail({
       <div className="space-y-3">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <KpiTile label="Tokens" value={formatCompactTokens(detail.totalTokens)} hint={`${formatCompactTokens(detail.inputTokens)} in · ${formatCompactTokens(detail.outputTokens)} out`} />
-          <KpiTile label="Cost" value={cost.label} hint={cost.note ?? "estimate at list prices"} />
           <KpiTile label="Cache hit" value={formatPercent(cacheHitRate(detail))} hint="of input reused" />
           <KpiTile
             label="Model calls"

@@ -31,8 +31,6 @@ import { UsageConversationDetail } from "@/features/settings/components/profile_
 import { UsageOverview } from "@/features/settings/components/profile_parts/usage/UsageOverview";
 import {
   avgTimeToFirstToken,
-  costOf,
-  costValue,
   firstTokenPerAnswer,
   tokensPerSecond,
   toolAvgDuration,
@@ -85,12 +83,6 @@ describe("formatting", () => {
     expect(describeCost(0, 3)).toEqual({ label: "—", note: "not priced" });
     expect(describeCost(12_300, 1)).toEqual({ label: "$0.0123", note: "partly unpriced" });
     expect(describeCost(12_300, 0)).toEqual({ label: "$0.0123", note: null });
-    // A total of nothing (answers from before pricing) is "—", not "$0.00".
-    expect(costOf({ costMicros: 0, unpricedCalls: 0 })).toEqual({ label: "—", note: null });
-    expect(costOf({ costMicros: 0, unpricedCalls: 2 })).toEqual({ label: "—", note: "not priced" });
-    expect(costOf({ costMicros: 2_000_000 })).toEqual({ label: "$2.00", note: null });
-    expect(costValue({ costMicros: 0 })).toBeNull();
-    expect(costValue({ costMicros: 5 })).toBe(5);
   });
 
   it("formats speed and waits", () => {
@@ -257,7 +249,7 @@ describe("a reply's usage card", () => {
 });
 
 describe("the Usage pages", () => {
-  it("the Overview shows cost, first token, per-model speed, cut-off calls and the tools", () => {
+  it("the Overview shows tokens, first token, the models and tools, cut-off calls, and no cost", () => {
     const summary = UsageSummarySchema.parse({
       totals: { totalTokens: 9_000, aiMessages: 12, costMicros: 3_000_000 },
       last7Days: { totalTokens: 3_000, aiMessages: 4, costMicros: 2_500_000, firstTokenMs: 2_400, firstTokenAnswers: 2 },
@@ -281,17 +273,20 @@ describe("the Usage pages", () => {
       />,
     );
 
-    expect(screen.getByText("Cost · 7 days")).toBeTruthy();
-    expect(screen.getByText("$2.50")).toBeTruthy();
+    expect(screen.getByText("3K")).toBeTruthy(); // tokens, last 7 days
+    expect(screen.getByText("+50%")).toBeTruthy(); // vs the week before
     expect(screen.getByText("1.2 s")).toBeTruthy(); // first token: 2.4 s over 2 answers
-    expect(screen.getByText("$2.00 · first token 0.80 s · 50 tok/s")).toBeTruthy();
-    expect(screen.getByText("not priced")).toBeTruthy(); // the model without a price
+    expect(screen.getByText("gpt-5")).toBeTruthy();
+    expect(screen.getByText("local-llm")).toBeTruthy();
     expect(screen.getByText(/were cut off \(25% of calls\)/)).toBeTruthy();
     expect(screen.getByText("web_search")).toBeTruthy();
-    expect(screen.getByText("0.50 s")).toBeTruthy(); // avg tool time
+    expect(screen.getByText("25% fail")).toBeTruthy(); // 1 error in 4 calls
+    // No money anywhere: prices are not shown in Usage.
+    expect(screen.queryByText(/\$\d/)).toBeNull();
+    expect(screen.queryByText(/priced|Cost/)).toBeNull();
   });
 
-  it("one conversation shows its cost, first token, cut-off answers and tools", async () => {
+  it("one conversation shows first token, cut-off answers and tools, and no cost", async () => {
     api.getUsageConversation.mockResolvedValue(
       UsageConversationDetailSchema.parse({
         id: "c1", title: "Q3 planning", answers: 2, totalTokens: 10_000, modelCalls: 4,
@@ -314,12 +309,14 @@ describe("the Usage pages", () => {
       />,
     );
 
-    await waitFor(() => expect(screen.getByText("$1.23")).toBeTruthy());
-    expect(screen.getByText("partly unpriced")).toBeTruthy();
+    await waitFor(() => expect(screen.getByText("read_file")).toBeTruthy());
+    // The Usage pages show no money: cost is recorded but not displayed.
+    expect(screen.queryByText("Cost")).toBeNull();
+    expect(screen.queryByText(/\$\d/)).toBeNull();
+    expect(screen.queryByText(/priced|list prices/)).toBeNull();
     expect(screen.getByText("0.80 s")).toBeTruthy(); // averaged over the one answer that measured it
     expect(screen.getByText(/1 model call in this conversation hit the output limit/)).toBeTruthy();
-    expect(screen.getByText("read_file")).toBeTruthy();
-    expect(screen.getByText(/\$0\.60 · .*first token 0\.80 s/)).toBeTruthy();
+    expect(screen.getByText(/^100 tokens · .*first token 0\.80 s/)).toBeTruthy();
     expect(screen.getAllByText("1 call cut off at the output limit").length).toBeGreaterThan(0);
   });
 });

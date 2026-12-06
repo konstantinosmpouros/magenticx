@@ -51,8 +51,8 @@ const pageTitle = (page: UsagePage): string => {
 };
 
 const PAGE_DESCRIPTIONS: Record<UsagePage["page"], string> = {
-  overview: "What your agents spend, how fast they answer, and where it goes.",
-  conversations: "Every conversation, ranked by what it spent.",
+  overview: "How much your agents work and how fast they answer.",
+  conversations: "Every conversation, ranked by how much it used.",
   conversation: "Its context over time, who did the work, and every answer.",
   agents: "Every agent you've worked with — platform and your own — side by side.",
   compare: "The same measures, agent by agent.",

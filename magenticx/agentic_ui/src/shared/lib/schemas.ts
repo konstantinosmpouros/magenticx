@@ -1505,7 +1505,7 @@ const toUsageSummary = (raw: Record<string, unknown>) => ({
     agentName: toText(record.agentName) ?? "Unknown agent",
   })),
   perModel: toUsageList(raw.perModel).map((record) => ({
-    model: toText(record.model) ?? "Unknown model",
+    model: toText(record.model) ?? "Model not recorded",
     calls: toCount(record.calls),
     inputTokens: toCount(record.inputTokens),
     cachedInputTokens: toCount(record.cachedInputTokens),

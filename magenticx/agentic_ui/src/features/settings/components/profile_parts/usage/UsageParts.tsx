@@ -6,7 +6,6 @@ import {
   Archive,
   ArrowDownRight,
   ArrowUpRight,
-  ChevronRight,
   Info,
   Layers,
   Minus,
@@ -17,13 +16,12 @@ import {
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { Skeleton } from "@/shared/ui/skeleton";
-import { cn, formatCompactTokens, formatCost, formatModelTime, formatSeconds } from "@/shared/lib/utils";
+import { cn, formatCompactTokens, formatModelTime, formatSeconds } from "@/shared/lib/utils";
 import type { UsageRange } from "@/shared/lib/api";
 import type { UsageAgentGroup, UsageAgentKind, UsageToolBreakdown } from "@/shared/lib/types";
 import {
   RANGE_OPTIONS,
   contextFill,
-  costOf,
   formatPercent,
   ratio,
   toolAvgDuration,
@@ -90,39 +88,6 @@ export function RangeSelect({ value, onChange }: { value: UsageRange; onChange: 
   );
 }
 
-/** A row that opens a deeper page: icon, title, a one-line detail, a chevron. */
-export function DrillCard({
-  icon: Icon,
-  title,
-  detail,
-  onClick,
-}: {
-  icon: LucideIcon;
-  title: string;
-  detail: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="group flex w-full min-w-0 items-center gap-3 rounded-[1.4rem] bg-muted/30 px-4 py-4 text-left transition-[background-color,transform] duration-150 hover:bg-muted/50 active:scale-[0.99] focus-ring motion-reduce:transition-none"
-    >
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-        <Icon className="h-[18px] w-[18px]" aria-hidden />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold text-foreground">{title}</span>
-        <span className="block truncate text-xs text-muted-foreground">{detail}</span>
-      </span>
-      <ChevronRight
-        className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none"
-        aria-hidden
-      />
-    </button>
-  );
-}
-
 /** A share of the largest value, drawn with transform so it never reflows. */
 export function ShareBar({ fraction, className }: { fraction: number; className?: string }) {
   const clamped = Math.min(Math.max(fraction, 0), 1);
@@ -181,8 +146,8 @@ export function AgentGroupTable({
   const largest = Math.max(1, ...groups.map((g) => g.inputTokens + g.outputTokens));
   return (
     <SoftPanel className="divide-y divide-border/40 overflow-hidden">
-      <div className="hidden grid-cols-[minmax(0,1fr)_4rem_5rem_4.5rem_4.5rem_5rem] gap-3 px-5 py-2.5 sm:grid">
-        {["Agent · model", "Calls", "Tokens", "Cached", "Time", "Cost"].map((heading, index) => (
+      <div className="hidden grid-cols-[minmax(0,1fr)_4rem_5rem_4.5rem_4.5rem] gap-3 px-5 py-2.5 sm:grid">
+        {["Agent · model", "Calls", "Tokens", "Cached", "Time"].map((heading, index) => (
           <span key={heading} className={cn(EYEBROW, index > 0 && "text-right")}>
             {heading}
           </span>
@@ -190,7 +155,6 @@ export function AgentGroupTable({
       </div>
       {groups.map((group) => {
         const tokens = group.inputTokens + group.outputTokens;
-        const cost = costOf(group);
         const name = (
           <span className="flex min-w-0 items-center gap-2">
             {group.scope === "subagent" ? (
@@ -213,7 +177,7 @@ export function AgentGroupTable({
         const canOpen = Boolean(onOpenAgent && group.scope === "main" && group.agentId);
         return (
           <div key={`${group.scope}:${group.agentId ?? ""}:${group.agentName}:${group.model ?? ""}`} className="space-y-2 px-5 py-3">
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 text-sm tabular-nums sm:grid-cols-[minmax(0,1fr)_4rem_5rem_4.5rem_4.5rem_5rem]">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 text-sm tabular-nums sm:grid-cols-[minmax(0,1fr)_4rem_5rem_4.5rem_4.5rem]">
               {canOpen ? (
                 <button
                   type="button"
@@ -236,12 +200,6 @@ export function AgentGroupTable({
                 {formatPercent(ratio(group.cachedInputTokens, group.inputTokens))}
               </span>
               <span className="hidden text-right text-muted-foreground sm:block">{formatModelTime(group.modelMs)}</span>
-              <span
-                className="hidden text-right text-muted-foreground sm:block"
-                title={cost.note ? `Estimate (${cost.note})` : "Estimate at list prices"}
-              >
-                {cost.label}
-              </span>
             </div>
             <ShareBar fraction={tokens / largest} />
           </div>
@@ -251,20 +209,11 @@ export function AgentGroupTable({
   );
 }
 
-/**
- * A list row's total: tokens, with the estimated cost under it when there is
- * one. A row whose answers predate pricing (cost 0) shows tokens alone rather
- * than "$0.00".
- */
-export function TokensWithCost({ tokens, costMicros }: { tokens: number; costMicros: number }) {
+/** A list row's total tokens, right-aligned at the end of the row. */
+export function TokensCell({ tokens }: { tokens: number }) {
   return (
-    <span className="w-16 shrink-0 text-right tabular-nums">
-      <span className="block text-sm font-semibold text-foreground">{formatCompactTokens(tokens)}</span>
-      {costMicros > 0 ? (
-        <span className="block text-[11px] text-muted-foreground" title="Estimate at list prices">
-          {formatCost(costMicros)}
-        </span>
-      ) : null}
+    <span className="w-16 shrink-0 text-right text-sm font-semibold tabular-nums text-foreground">
+      {formatCompactTokens(tokens)}
     </span>
   );
 }
