@@ -75,10 +75,12 @@ export function gateRowsFromApprovals(rows: ApprovalRow[], builtins: BuiltinTool
     name: row.name,
     description: row.description,
     group: row.group,
+    ...(row.serverId ? { serverId: row.serverId } : {}),
     builtin: row.builtin,
     category: row.builtin ? (categoryOf.get(row.name) ?? "read") : "destructive",
     on: row.value,
     locked: row.locked,
+    ...(row.untrusted ? { untrusted: true } : {}),
     gateable: row.gateable,
   }));
 }

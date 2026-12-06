@@ -1,5 +1,5 @@
 import { cn } from "@/shared/lib/utils";
-import type { McpServerStatus } from "@/features/plugins/lib/mcpServers";
+import type { McpServerStatus } from "@/shared/lib/mcpStatus";
 
 /**
  * A server's status as a small dot, like an online dot: green when it works,

@@ -26,7 +26,7 @@ import {
 } from "@/features/plugins/lib/mcpServers";
 import { McpCatalogueFilterMenu, McpCatalogueFilterPills } from "./McpCatalogueFilterMenu";
 import { TOUCH_HIT_SM } from "@/features/plugins/lib/styles";
-import { McpServerTile } from "./McpServerTile";
+import { McpServerTile } from "@/shared/ui/McpServerTile";
 
 /**
  * Step 1 of "+ New MCP server" (plan 46 §4.4.1): a search, a filter, a custom

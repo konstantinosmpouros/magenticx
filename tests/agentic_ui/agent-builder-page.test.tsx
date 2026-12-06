@@ -36,6 +36,9 @@ const api = vi.hoisted(() => ({
   validateMyAgent: vi.fn(async () => ({ valid: true, errors: [], issues: [] })),
   renderMyAgentYaml: vi.fn(async () => "name: X\n"),
   setAgentToolApprovals: vi.fn(async () => ({ agentSlug: "x", tools: [] })),
+  setAgentToolsEnabled: vi.fn(async () => ({ agentSlug: "x", tools: [] })),
+  // The user's MCP servers (Plugins → MCP servers): none unless a test adds one.
+  getMcpServers: vi.fn(async (): Promise<McpServersResponse> => ({ servers: [], catalogue: [], secretsWindow: false })),
   importMyAgent: vi.fn(),
 }));
 
@@ -97,7 +100,7 @@ import { draftStorageKey, writeStoredDraft } from "@/features/agents/lib/draftSt
 import { emptyDraft } from "@/features/agents/lib/agentSpec";
 import { SidebarProvider } from "@/shared/ui/sidebar";
 import { TooltipProvider } from "@/shared/ui/tooltip";
-import type { Agent } from "@/shared/lib/types";
+import type { Agent, McpServer, McpServersResponse } from "@/shared/lib/types";
 
 const created: Agent = {
   id: "c9",
@@ -385,5 +388,91 @@ describe("the model list", () => {
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(api.getProviderModels).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.queryByText(/Couldn.t load the models/)).not.toBeInTheDocument());
+  });
+});
+
+describe("MCP tools in the builder", () => {
+  const github: McpServer = {
+    id: "github",
+    kind: "catalogue",
+    catalogueId: "github",
+    name: "GitHub",
+    url: "https://api.githubcopilot.com/mcp/",
+    transport: "streamable_http",
+    authType: "token",
+    authHeader: null,
+    enabled: true,
+    trusted: true,
+    webSearch: false,
+    health: "ok",
+    lastCheckedAt: null,
+    lastErrorCode: null,
+    tools: [
+      { name: "create_issue", description: "Open an issue in a repository", readOnly: false, destructive: false },
+      { name: "search_code", description: "Search code across repositories", readOnly: true, destructive: false },
+    ],
+    secret: { state: "saved", hint: null, createdAt: null, lastUsedAt: null, usesToday: null },
+    oauth: null,
+    pendingToolChange: null,
+    key: null,
+    logoHost: null,
+  };
+  const notion: McpServer = { ...github, id: "notion", catalogueId: "notion", name: "Notion", url: "https://mcp.notion.com/mcp", oauth: { state: "connect_needed" } };
+
+  const fillAndPick = async () => {
+    api.getMcpServers.mockResolvedValue({ servers: [github, notion], catalogue: [], secretsWindow: false });
+    const ctx = renderAt("/agents/new?via=canvas");
+    fireEvent.change(await screen.findByRole("textbox", { name: "Agent name" }), {
+      target: { value: "Market Researcher" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Instructions/ }));
+    fireEvent.change(await screen.findByRole("textbox", { name: /^Instructions/ }), {
+      target: { value: "You research." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^Tools/ }));
+    // Each server is a card; one that needs a sign-in says so and can't be switched.
+    expect(await screen.findByText("Connect needed")).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: /Notion: switch every tool on/ })).toBeDisabled();
+    expect(screen.getByText(/0 of 2 on/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show GitHub's tools" }));
+    fireEvent.click(await screen.findByRole("switch", { name: "create_issue: off for this agent" }));
+    expect(screen.getByText(/1 of 2 on/)).toBeInTheDocument();
+    expect(screen.getByText("1 on")).toBeInTheDocument();
+    return ctx;
+  };
+
+  it("lists the user's servers and switches the picked tools on after the agent is created", async () => {
+    const ctx = await fillAndPick();
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    await waitFor(() => expect(where()).toBe("/agents/c9"));
+    // Never in the definition: the picks are per-agent choices, saved once the agent exists.
+    const [payload] = (ctx.userAgents.createAgent as ReturnType<typeof vi.fn>).mock.calls[0];
+    expect(JSON.stringify(payload)).not.toContain("create_issue");
+    expect(api.setAgentToolsEnabled).toHaveBeenCalledTimes(1);
+    expect(api.setAgentToolsEnabled).toHaveBeenCalledWith("u1", "c9", ["github/create_issue"], true);
+    const createdAt = (ctx.userAgents.createAgent as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0];
+    expect(api.setAgentToolsEnabled.mock.invocationCallOrder[0]).toBeGreaterThan(createdAt);
+  });
+
+  it("stays on Tools with Retry when the tool choices fail to save", async () => {
+    api.setAgentToolsEnabled.mockRejectedValueOnce(new Error("down"));
+    const ctx = await fillAndPick();
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    expect(await screen.findByText(/The agent is saved, but these tool choices aren/)).toBeInTheDocument();
+    expect(where()).toBe("/agents/new?via=canvas&section=tools");
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(where()).toBe("/agents/c9"));
+    expect(ctx.userAgents.createAgent).toHaveBeenCalledTimes(1);
+    expect(api.setAgentToolsEnabled).toHaveBeenCalledTimes(2);
+  });
+
+  it("lists a picked MCP tool in Approvals", async () => {
+    await fillAndPick();
+    fireEvent.click(screen.getByRole("button", { name: /^Approvals/ }));
+    const sources = await screen.findByRole("navigation", { name: "Sources" });
+    fireEvent.click(within(sources).getByRole("button", { name: /GitHub/ }));
+    expect(await screen.findByRole("switch", { name: "create_issue: asks you" })).toBeInTheDocument();
+    // Only the tools switched on are the agent's.
+    expect(screen.queryByRole("switch", { name: "search_code: asks you" })).toBeNull();
   });
 });

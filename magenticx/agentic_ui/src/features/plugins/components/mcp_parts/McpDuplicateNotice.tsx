@@ -4,7 +4,7 @@ import { Button } from "@/shared/ui/button";
 import { cn } from "@/shared/lib/utils";
 import type { McpCatalogueEntry, McpDuplicate } from "@/shared/lib/types";
 import { PILL_BUTTON, TOUCH_HIT } from "@/features/plugins/lib/styles";
-import { McpServerTile } from "./McpServerTile";
+import { McpServerTile } from "@/shared/ui/McpServerTile";
 
 /**
  * "You already have this server" in the add dialog: the bridge refused the
