@@ -102,7 +102,7 @@ export const withServer = (response: McpServersResponse, server: McpServer): Mcp
 export const withServerPatch = (
   response: McpServersResponse,
   serverId: string,
-  patch: Partial<Pick<McpServer, "enabled" | "trusted">>,
+  patch: Partial<Pick<McpServer, "enabled">>,
 ): McpServersResponse => ({
   ...response,
   servers: response.servers.map((server) => (server.id === serverId ? { ...server, ...patch } : server)),

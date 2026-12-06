@@ -17,7 +17,7 @@ import {
   placeIssues,
   targetOf,
 } from "@/features/agents/lib/agentIssues";
-import { approvalChanges, approvalRows, riskNote } from "@/features/agents/lib/agentApprovals";
+import { approvalChanges, approvalRows } from "@/features/agents/lib/agentApprovals";
 import { buildBuilderFlow, GHOST_ID, neighbourOf } from "@/features/agents/lib/builderFlow";
 import { draftReducer, locate, type DraftAction } from "@/features/agents/hooks/useAgentDraft";
 import { importOutcome } from "@/features/agents/lib/importResult";
@@ -405,12 +405,9 @@ describe("approvals, saved after the agent", () => {
     expect(approvalChanges(reset)).toEqual({ write_file: null });
   });
 
-  it("warns in plain words when a risky tool stops asking", () => {
+  it("marks a tool that stops asking as changed from its default", () => {
     const rows = rowsFor({ ...emptyDraft(), approvals: { write_file: false } });
-    const row = rows.find((r) => r.key === "write_file")!;
-    expect(row.changed).toBe(true);
-    expect(riskNote(row)).toBe("This agent will write files without asking.");
-    expect(riskNote(rows.find((r) => r.key === "read_file")!)).toBeNull();
+    expect(rows.find((r) => r.key === "write_file")!.changed).toBe(true);
   });
 });
 

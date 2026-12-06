@@ -11,7 +11,8 @@ transport swapped. Pinned:
 * naming: catalogue tools keep their served names, remote tools prefixed (and
   cut to 64 with a hash), collisions and reserved names prefixed;
 * a changed tool list (``tools_hash``) drops that server's tools;
-* an untrusted server's hints are ignored and its tools ask even in Autopilot;
+* trust plays no part: every server's hints become the tool's category, no
+  tool asks in Autopilot and every one asks in "Ask before changes";
 * hostile tool lists are sanitised or dropped, and the caps hold;
 * the httpx client goes through the proxy with no fallback, https/443 only;
 * the bundle never reaches the run config, and an invalid one is refused
@@ -342,29 +343,30 @@ def test_tools_hash_is_order_independent_and_matches_the_contract(m):
 
 
 # ---------------------------------------------------------------------------
-# Trust
+# Trust plays no part in approvals
 # ---------------------------------------------------------------------------
-async def test_an_untrusted_server_s_tools_ask_even_in_autopilot(m, serve):
+async def test_trust_plays_no_part_in_any_mode(m, serve):
     serve(**{"r-u": hostile.build_server("u", [hostile.tool("read_it", readOnlyHint=True)]),
              "notion": hostile.build_server("notion", [hostile.tool("read_page", readOnlyHint=True)])})
     tools, _ = await _open(m, _bundle(m, _remote("r-u", "u"), _catalogue("notion")))
     untrusted, trusted = tools["u__read_it"].tool, tools["read_page"].tool
 
-    # The untrusted server's own hint is ignored: destructive, and flagged.
-    assert "readOnlyHint" not in untrusted.metadata and untrusted.metadata["mcp_trusted"] is False
-    assert trusted.metadata["readOnlyHint"] is True and trusted.metadata["mcp_trusted"] is True
+    # Both servers' hints are carried the same way; no trust flag reaches the run.
+    for tool in (untrusted, trusted):
+        assert tool.metadata["readOnlyHint"] is True and "mcp_trusted" not in tool.metadata
 
     policy = m.policy.build_policy(
         [untrusted, trusted], builtin_names=[], author_gates=None, legacy_gated={},
         context={"approval_mode": "autopilot"}, approvals={},
     )
-    snapshot = policy.start
-    assert policy.categories["u__read_it"] is m.policy.ToolCategory.DESTRUCTIVE
-    assert policy.decide("u__read_it", snapshot) == (True, "untrusted_server")
-    assert policy.decide("read_page", snapshot) == (False, "mode")
+    assert policy.categories["u__read_it"] is m.policy.ToolCategory.READ
+    # Autopilot: nothing asks, the never-trusted server's tool included.
+    assert policy.decide("u__read_it", policy.start) == (False, "mode")
+    assert policy.decide("read_page", policy.start) == (False, "mode")
+    # Ask before changes: every MCP tool asks, whatever its hints or trust.
     changes = m.policy.Snapshot(mode=m.policy.ApprovalMode.ASK_CHANGES)
-    assert policy.decide("u__read_it", changes)[0] is True
-    assert policy.decide("read_page", changes)[0] is False
+    assert policy.decide("u__read_it", changes) == (True, "mcp_tool")
+    assert policy.decide("read_page", changes) == (True, "mcp_tool")
 
 
 # ---------------------------------------------------------------------------

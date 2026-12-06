@@ -42,7 +42,7 @@ sequenceDiagram
     GW->>MS: initialize POST, then MCP session: initialize + tools/list
     MS-->>BR: tools (through the tunnel)
     BR->>BR: hygiene, snapshot, tools_hash
-    BR->>DB: user_mcp_servers row (enabled, untrusted, health ok) + sealed token
+    BR->>DB: user_mcp_servers row (enabled, health ok) + sealed token
     BR-->>UI: 201 the server (tools off on every agent, Ask first on)
     Note over UI,AG: later: the user switches a tool on in an agent's Tools tab, and chats
     BR->>DB: registry rows + open the token (KMS Decrypt)
@@ -138,7 +138,7 @@ flowchart TD
 
 **The snapshot** (`engine/agents/mcp_snapshot.py`): only what passed the hygiene rules is stored and shown — names `^[A-Za-z0-9_-]{1,64}$` (else the tool is dropped), descriptions stripped of control, zero-width and bidi characters and markup and cut to 1,024 characters, input schemas ≤ 32 KB and ≤ 8 deep (else the tool is dropped). Each tool keeps `read_only` / `destructive` from the server's hints (MCP's defaults when absent). `tools_hash` is a SHA-256 over the list **as served** (name, description, inputSchema; order-independent) — the same function, verbatim, as in `agents`.
 
-**Editing** (`PATCH`): name, URL and `web_search` (custom servers only; a catalogue server's `web_search` is a 422 `invalid_request`), token, custom header, `enabled`, `trusted`, `accept_tool_change`. Only a key change needs the fresh sign-in. A new URL or new credentials are tested again server-side (a new URL takes the new list as approved). A URL change on an **OAuth** server revokes its tokens at the provider and forgets them (they are audience-bound to the old URL), so the server needs Connect again.
+**Editing** (`PATCH`): name, URL and `web_search` (custom servers only; a catalogue server's `web_search` is a 422 `invalid_request`), token, custom header, `enabled`, `trusted` (stored, unused for approvals; the UI no longer sends it), `accept_tool_change`. Only a key change needs the fresh sign-in. A new URL or new credentials are tested again server-side (a new URL takes the new list as approved). A URL change on an **OAuth** server revokes its tokens at the provider and forgets them (they are audience-bound to the old URL), so the server needs Connect again.
 
 ### One server, one row — duplicates and replace
 
@@ -157,7 +157,7 @@ Before the 2026-12 check a user could add Tavily by its URL (`r-tavily`) and aga
 | --- | --- |
 | The key | Opened (reason `move`) and **sealed again** under `mcp_server:<catalogue_id>:var:<VAR>` — a value's AAD binds its row id and purpose, so it is never copied. Only when it reaches the server the same way: a Bearer token for an entry that takes `Authorization: Bearer`, or a custom header of the very name the entry wants. An OAuth sign-in or another header is not carried: the answer says `key_required` and the user adds the key again (⋯ → Add key) |
 | Tool list | The approved snapshot, `tools_hash` and health, when the key came along or none is needed: same server, same credentials, so nothing is called |
-| Trusted, on/off | Copied |
+| On/off (and the stored `trusted` flag, unused for approvals) | Copied |
 | Per-agent tool choices | `r-x/<tool>` → `<catalogue_id>/<tool>` (same server, same tool names) |
 
 Then the custom server is removed like `DELETE` (its secrets purged, its OAuth tokens revoked). The answer is the new server with `replaced: {server_id, key_carried, key_required, prefs_moved}`. In the UI, a refused add turns the dialog into **Already added** ("You already have Tavily (added by URL)") with **Replace with the catalogue version** when the existing server was added by URL at an entry's address; a catalogue card **Added by URL** has a Replace button that opens the same step. Existing duplicates are not touched: the user removes one or replaces. The mcp.json Apply keeps its own URL matching ([Phase 3](#phase-3--the-mcpjson-view)).
@@ -266,7 +266,7 @@ sequenceDiagram
 ```json
 {"servers": [
   {"id": "r-my-tools", "kind": "remote", "url": "https://tools.example.com/mcp", "transport": "streamable_http",
-   "prefix": "my_tools", "headers": {"Authorization": "Bearer …"}, "trusted": false, "tools_hash": "9f2c…",
+   "prefix": "my_tools", "headers": {"Authorization": "Bearer …"}, "tools_hash": "9f2c…",
    "web_search": false}
 ]}
 ```
@@ -332,13 +332,29 @@ flowchart TD
 | Rule | Detail |
 | --- | --- |
 | Naming | Catalogue tools keep their names. A custom server's tools are always `<prefix>__<tool>` (`my_tools__search`), cut to 64 characters with an 8-hex SHA-256 suffix on overflow. A catalogue name that is reserved (a prebuilt tool, or `task`) or clashes with another server's tool is prefixed too. A name still taken is dropped (`mcp_tool_name_collision`), never shadowing another tool. The session still calls the server by the name it serves |
-| Metadata | Each LangChain tool carries `mcp_key` (`server/tool`), `mcp_server_id`, `mcp_server_kind`, `mcp_trusted`, `mcp_web_search`, and `readOnlyHint` / `destructiveHint` **only for a trusted server**. `get_tool_cache_key` reads the key from it |
+| Metadata | Each LangChain tool carries `mcp_key` (`server/tool`), `mcp_server_id`, `mcp_server_kind`, `mcp_web_search`, and the server's `readOnlyHint` / `destructiveHint` (the tool's category, for display only — no approval mode relaxes on them). `get_tool_cache_key` reads the key from it |
 | Citations | Only a **web search** server's tools hand out `[src:ID]` sources: a catalogue or custom server whose bundle entry carries `web_search: true` (default `false`). The flag lands on every tool as `mcp_web_search`; `BaseAgent.is_web_search_tool` answers per run (it feeds `SourcesMiddleware` and the citations prompt), never process-wide. Any other server's tools never cite, whatever links they return |
 | No process-wide catalogue | `agents` keeps no MCP tool catalogue or manifest cache: every server is a user's, so its tools exist only inside the run whose bundle names it (a process-wide cache would show one user's tool names to another) |
 | Agent specs | A declared `r-…` tool key is an error at save (a definition can be shared or imported, and must not point at someone's private server). A catalogue server's tools are checked when the agent runs: there is no process-wide catalogue to check them against at save |
 | Tool selection | As before: `(declared ∪ enabled) − disabled` over the live tools |
 
-**Approvals and trust.** A user-added server is **untrusted** until the user switches **Trusted** on in its row's ⋯ menu. While untrusted, its tools' own hints are ignored — every tool is categorised destructive — and they **ask even in Autopilot** (`ApprovalPolicy.untrusted`, reason `untrusted_server`). On the agent's Tools tab (`user_server_tool_rows` in `engine/agents/tools.py`, built by the bridge from the snapshots of enabled servers) the rows read: off on every agent until switched on (`declared: false`, never declarable), Ask first on, and for an untrusted server `approvalLocked: true` with `approvalReason` "Asks: server not trusted"; new row fields `serverId`, `serverKind`, `trusted`, `approvalReason`. A server with health `changed`, `blocked` or `auth_required` shows its rows unavailable with a reason ("This server's tools changed: review them in Plugins.", …). Trusted, a server's hints count as for catalogue servers. The Tools and Approvals tabs fill the page's height and only their tool list scrolls: the sources on the left, "Install more servers in Plugins" under them (Tools), and the search with the shared toolbar filter (All tools / On / Off on Tools, All / Selected / Not selected on Approvals, each with its count) stay in place. The Agents page and the Artifacts page use the same filter icon.
+**Approvals and trust.** Trust plays **no part** in approvals: the conversation's approval mode alone decides, the same for every MCP tool whoever added its server (`harness/tools/approval_policy.py`).
+
+| Mode | An MCP tool |
+| --- | --- |
+| Always ask | Asks |
+| Ask before changes | **Always asks**, whatever its server's `readOnlyHint` / `destructiveHint` say — the hints are the server's own unchecked claims (reason `mcp_tool`) |
+| Ask for selected tools | Asks only when its "Ask first" switch is on (on by default for a server you added — `default_ask_first`) |
+| Autopilot | Never asks |
+
+The `user_mcp_servers.trusted` column and the API's `trusted` field are kept (no destructive migration) but nothing reads them for approvals, and the Plugins page no longer offers a Trusted switch; the agents service ignores a bundle's `trusted` (accepted only so a bundle from a bridge mid-rollout still validates), and the bridge no longer sends it. On the agent's Tools tab (`user_server_tool_rows` in `engine/agents/tools.py`, built by the bridge from the snapshots of enabled servers) the rows read: off on every agent until switched on (`declared: false`, never declarable), Ask first on — an ordinary switch, never locked — with the category from the server's hints (display only); row fields `serverId`, `serverKind`, `trusted` (mirrored, unused for approvals). A server with health `changed`, `blocked` or `auth_required` shows its rows unavailable with a reason ("This server's tools changed: review them in Plugins.", …). The agent page's Tools and Approvals tabs are drawn with the agent builder's own cards (`features/agents/components/tools/`: `ToolGroupList`, `ToolsFilter`, `AskFirstList`), one column on every width:
+
+| Tab | What it shows |
+| --- | --- |
+| Tools (`detail/ToolList.tsx`) | One card per server the user has, in their order (`agentToolGroups`), then any server only the agent's definition lists ("not in your Plugins, this agent lists it"): logo with its status dot, "host · 3 of 46 on", a whole-server switch (half-filled when only some tools are on) that sends one batch (`PUT …/tools/enabled`), and an arrow that opens its tools, five at first, then "Show all N tools". A server that is off, needs a sign-in or a key, or can't be reached shows its status word and a link to Plugins, and can't be switched; an unavailable row says why in its line. The built-ins are one folded card (always on). Footer: "Add or remove servers in Plugins → MCP servers." |
+| Approvals (`detail/AgentApprovals.tsx`) | "Ask first", exactly as in the builder: one card per server the agent has tools on from ("2 of 3 ask"), then the built-ins, open at first. `execute` is held on ("Always asks"), a helper held off ("Never asks"); a card's switch sends one batch (`PUT …/tools/approvals`, `useAgentTools.setApprovals`) |
+
+Both have one search bar with filter A inside it: Show (All · On · Off, or All · Asks · Doesn't ask) and a short source list with its own find box. Every switch applies at once; the one being saved goes busy.
 
 ---
 
@@ -384,7 +400,7 @@ Async sub-agent tasks (plan 41) and workflow runs (plan 38) outlive the request 
 - **`MCP_GATEWAY_URL` empty turns MCP off, on each service separately.** On `agents`: no MCP connection at all. On the bridge: no test, no OAuth (503 `mcp_unavailable` on the routes that need one), no bundle; servers can still be saved, untested.
 - **An untested server never runs.** Health `unknown` is not runnable; neither is a server with no approved `tools_hash` or with a pending change. Saving with MCP off on the bridge, or a URL change whose new credentials are missing, leaves a server in that state until a test passes.
 - **"Unreachable" still runs.** A server whose last test or re-list could not connect keeps its approved list and joins runs; if it is still down, the session fails within its connect timeout and costs only its tools.
-- **There are no built-in servers.** The platform runs no MCP server and holds no MCP key; every server, Tavily included, is one the user added with their own key, untrusted until they say otherwise.
+- **There are no built-in servers.** The platform runs no MCP server and holds no MCP key; every server, Tavily included, is one the user added with their own key; in "Ask before changes" every one of its tools asks.
 - **Port 443 is the clients' rule, the address is the proxy's.** Smokescreen has no port filter: a client that skipped `core/security/mcp_egress.py` could reach a public host on another port. Both services build every MCP and OAuth client through it.
 - **A URL change on an OAuth server costs its connection.** Tokens are audience-bound (`resource`), so they are revoked and deleted, and the user connects again.
 - **Removing a server is the only thing that deletes its prefs.** Disabling it keeps the per-agent choices (and hides its tool rows); removing deletes `<id>/…` prefs.
@@ -415,7 +431,7 @@ Async sub-agent tasks (plan 41) and workflow runs (plan 38) outlive the request 
 | Bundle per leg | [magenticx/dialogue_bridge/engine/inference/runs/manager.py](../../magenticx/dialogue_bridge/engine/inference/runs/manager.py) | `_mcp_access_field` |
 | Background credentials | [magenticx/dialogue_bridge/engine/inference/credentials.py](../../magenticx/dialogue_bridge/engine/inference/credentials.py), [router/internal/credentials.py](../../magenticx/dialogue_bridge/router/internal/credentials.py) | `background_credentials`, `post_credentials` |
 | Sweep | [magenticx/dialogue_bridge/engine/agents/mcp_sweep.py](../../magenticx/dialogue_bridge/engine/agents/mcp_sweep.py) | `refresh_due_tokens`, `recheck_tools`, `run_mcp_sweep` |
-| Tools-tab rows | [magenticx/dialogue_bridge/engine/agents/tools.py](../../magenticx/dialogue_bridge/engine/agents/tools.py) | `user_server_tool_rows`, `UNTRUSTED_REASON` |
+| Tools-tab rows | [magenticx/dialogue_bridge/engine/agents/tools.py](../../magenticx/dialogue_bridge/engine/agents/tools.py) | `user_server_tool_rows`, `_tool_category` |
 | Bridge egress client | [magenticx/dialogue_bridge/core/security/mcp_egress.py](../../magenticx/dialogue_bridge/core/security/mcp_egress.py) | `mcp_http_client`, `check_mcp_url` |
 | Settings and limits | [magenticx/dialogue_bridge/core/settings.py](../../magenticx/dialogue_bridge/core/settings.py), [core/security/rate_limit.py](../../magenticx/dialogue_bridge/core/security/rate_limit.py) | `McpSettings` (`MCP_*`), the `mcp_*_rate_limit` dependencies |
 | Schemas | [magenticx/dialogue_bridge/schema/agents/mcp_servers.py](../../magenticx/dialogue_bridge/schema/agents/mcp_servers.py) | `McpAddBody`, `McpPatchBody`, `McpServerOut`, `McpTestResult`, `McpConfigView`, `McpConfigPreview`, `CredentialsRequest` |
@@ -424,7 +440,7 @@ Async sub-agent tasks (plan 41) and workflow runs (plan 38) outlive the request 
 | Agents: hygiene | [magenticx/agents/utils/mcp_hygiene.py](../../magenticx/agents/utils/mcp_hygiene.py) | `tools_hash`, `prefixed_name`, `MAX_TOOLS_PER_SERVER`, `MAX_TOOLS_PER_RUN` |
 | Agents: bundle intake | [magenticx/agents/schema/mcp_access.py](../../magenticx/agents/schema/mcp_access.py), [utils/mcp_access.py](../../magenticx/agents/utils/mcp_access.py) | `McpAccessBundle`, `take_mcp_access`, `fetch_background_mcp_access` |
 | Agents: tool keys | [magenticx/agents/utils/mcp_tools.py](../../magenticx/agents/utils/mcp_tools.py) | `build_tool_cache_key`, `get_tool_cache_key` |
-| Agents: approvals | [magenticx/agents/harness/tools/approval_policy.py](../../magenticx/agents/harness/tools/approval_policy.py) | `ApprovalPolicy.untrusted`, `untrusted_server` |
+| Agents: approvals | [magenticx/agents/harness/tools/approval_policy.py](../../magenticx/agents/harness/tools/approval_policy.py) | `ApprovalPolicy.decide` (reasons `mode`, `execute`, `mcp_tool`, `gate`, `ux_tool`, `legacy`) |
 | Agents: egress client | [magenticx/agents/core/security/mcp_egress.py](../../magenticx/agents/core/security/mcp_egress.py) | `mcp_http_client`, `mcp_sync_http_client` (custom model servers too), `check_mcp_url` |
 | Egress proxy | [magenticx/mcp_gateway/Dockerfile](../../magenticx/mcp_gateway/Dockerfile), [smokescreen.yaml](../../magenticx/mcp_gateway/smokescreen.yaml) | pinned commit, deny ranges, timeouts |
 | UI: MCP tab | [magenticx/agentic_ui/src/features/plugins/components/McpServersTab.tsx](../../magenticx/agentic_ui/src/features/plugins/components/McpServersTab.tsx), [mcp_parts/](../../magenticx/agentic_ui/src/features/plugins/components/mcp_parts/) | `AddMcpServerDialog`, `McpServerForm`, `McpTestResult`, `McpSecretField`, `McpHealthChip`, `McpWebSearchChip`, `McpConnectButton`, `McpDuplicateNotice`, `McpToolChangeBanner`, `McpServerRow` (the ⋯ menu), `McpJsonView`, `McpJsonEditor`, `McpJsonReview` |

@@ -129,7 +129,7 @@ describe("a server the user already has", () => {
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Already added" })).toBeNull());
     expect(toast).toHaveBeenCalledWith(expect.objectContaining({
       title: "Weather replaced with the catalogue version",
-      description: expect.stringContaining("key, trust and tool choices moved over"),
+      description: expect.stringContaining("key and tool choices moved over"),
     }));
   });
 

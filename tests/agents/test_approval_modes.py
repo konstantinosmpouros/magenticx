@@ -6,11 +6,13 @@ Pinned here:
   (counted only in "ask for selected tools"), the agent author's gates as their
   starting value, ``execute`` (asks unless Autopilot), the UX tools (never ask)
   and the legacy path (no mode: exactly what was gated before);
-* **MCP categories** from the server's hints, cautious when it gives none;
+* **MCP tools** — their category from the server's hints (display only): in
+  "Ask before changes" every MCP tool asks whatever its hints say, in Autopilot
+  none does, and a server's trust plays no part in any mode;
 * **the mode middleware** — live from Redis, the run's snapshot when Redis has
   nothing or is down, the state written only when the value changed;
-* **through a real deepagents agent and checkpointer** — a read runs and a change
-  asks; a mode switched in Redis applies from the next model call; a switch
+* **through a real deepagents agent and checkpointer** — an unselected tool runs
+  and a selected one asks; every MCP tool asks in "Ask before changes"; a mode switched in Redis applies from the next model call; a switch
   during an approval pause does not break the resume (the decision is pinned in
   the step's state).
 """
@@ -131,8 +133,52 @@ def test_mcp_tools_take_their_category_from_the_servers_hints(ap):
     ]
     policy = _policy(ap, tools=tools)
     assert [policy.categories[t.name].value for t in tools] == ["read", "destructive", "change", "destructive"]
-    # In "ask before changes" only the read runs; an unhinted tool is treated as destructive.
-    assert [_asks(policy, t.name, ap, "ask_changes") for t in tools] == [False, True, True, True]
+    # The hints are the server's own claims: in "ask before changes" every MCP
+    # tool asks, the read-only one included.
+    assert [_asks(policy, t.name, ap, "ask_changes") for t in tools] == [True, True, True, True]
+
+
+# One read-only MCP tool and one destructive one, each from a server the person
+# never marked Trusted (``trusted`` is not even read any more).
+_MCP_TOOLS = (
+    _tool("search", {"readOnlyHint": True, "mcp_trusted": False}),
+    _tool("drop_table", {"destructiveHint": True, "mcp_trusted": False}),
+)
+
+
+def test_autopilot_asks_for_nothing_not_even_execute_or_an_untrusted_servers_tool(ap):
+    policy = _policy(ap, tools=_MCP_TOOLS, approvals={"execute": True, "write_file": True, "search": True},
+                     author={"drop_table": True})
+    for name in ("read_file", "write_file", "edit_file", "execute", "forget", "search", "drop_table"):
+        assert not _asks(policy, name, ap, "autopilot"), name
+
+
+def test_ask_selected_asks_for_the_picked_tools_and_execute_only(ap, monkeypatch):
+    monkeypatch.setattr(ap, "get_tool_cache_key", lambda tool: f"srv/{tool.name}")
+    policy = _policy(ap, tools=_MCP_TOOLS, approvals={"read_file": True, "srv/search": True,
+                                                      "write_file": False, "forget": False})
+    asked = {name for name in ("read_file", "write_file", "edit_file", "execute", "forget", "search", "drop_table")
+             if _asks(policy, name, ap, "ask_selected")}
+    # edit_file keeps its platform default off here: only the author's or the person's gates count.
+    assert asked == {"read_file", "search", "execute"}
+
+
+def test_ask_changes_asks_for_changing_builtins_and_every_mcp_tool(ap):
+    policy = _policy(ap, tools=_MCP_TOOLS, approvals={"write_file": False, "search": False})
+    for name in ("write_file", "edit_file", "execute", "remember", "forget", "start_async_task",
+                 "create_skill", "search", "drop_table"):
+        assert _asks(policy, name, ap, "ask_changes"), name
+    for name in ("read_file", "ls", "glob", "grep", "view_image", "check_async_task", "search_past_conversations"):
+        assert not _asks(policy, name, ap, "ask_changes"), name
+    assert policy.decide("search", ap.Snapshot(mode=ap.ApprovalMode.ASK_CHANGES)) == (True, "mcp_tool")
+
+
+def test_always_ask_asks_for_everything_but_the_ux_tools(ap):
+    policy = _policy(ap, tools=_MCP_TOOLS, approvals={"read_file": False, "search": False})
+    for name in ("read_file", "ls", "write_file", "execute", "check_async_task", "search", "drop_table"):
+        assert _asks(policy, name, ap, "always_ask"), name
+    for name in ("ask_user", "present_artifact", "write_todos", "render_chart", "add_comment"):
+        assert not _asks(policy, name, ap, "always_ask"), name
 
 
 def test_an_mcp_gate_is_keyed_by_the_tools_cache_key(ap, monkeypatch):
@@ -234,10 +280,11 @@ def _call(*calls):
     return AIMessage(content="", tool_calls=[{"id": cid, "name": name, "args": args} for cid, name, args in calls])
 
 
-def _agent(ap, responses, *, mode, client):
+def _agent(ap, responses, *, mode, client, approvals=None):
     RAN.clear()
     tools = [lookup, publish, switch_mode]
-    policy = _policy(ap, mode=mode, tools=tools)
+    # "publish" is the person's selected tool, for the runs in "ask for selected tools".
+    policy = _policy(ap, mode=mode, tools=tools, approvals={"publish": True} if approvals is None else approvals)
     return create_deep_agent(
         model=_Scripted(responses=responses),
         tools=tools,
@@ -262,10 +309,22 @@ def _paused_on(state):
     return []
 
 
-def test_a_read_runs_and_a_change_asks_in_ask_before_changes(ap):
+def test_every_mcp_tool_asks_in_ask_before_changes_even_a_read(ap):
+    client = fakeredis.aioredis.FakeRedis(decode_responses=True)
+    agent = _agent(ap, [_call(("c1", "lookup", {"query": "x"}), ("c2", "publish", {"text": "y"})),
+                        AIMessage(content="done")], mode="ask_changes", client=client, approvals={})
+    config = {"configurable": {"thread_id": "t0"}}
+
+    state = _run(agent, {"messages": [{"role": "user", "content": "go"}]}, config)
+
+    assert RAN == []
+    assert sorted(_paused_on(state)) == ["lookup", "publish"]
+
+
+def test_an_unselected_tool_runs_and_a_selected_one_asks_in_ask_for_selected_tools(ap):
     client = fakeredis.aioredis.FakeRedis(decode_responses=True)
     agent = _agent(ap, [_call(("c1", "lookup", {"query": "x"})), _call(("c2", "publish", {"text": "y"})),
-                        AIMessage(content="done")], mode="ask_changes", client=client)
+                        AIMessage(content="done")], mode="ask_selected", client=client)
     config = {"configurable": {"thread_id": "t1"}}
 
     state = _run(agent, {"messages": [{"role": "user", "content": "go"}]}, config)
@@ -284,7 +343,7 @@ def test_a_mode_switched_mid_run_applies_from_the_next_model_call(ap):
     SWITCH.update(client=client, key=ap.redis_key("c1"), mode="always_ask")
     agent = _agent(ap, [_call(("c1", "publish", {"text": "a"}), ("c2", "switch_mode", {"note": "now"})),
                         _call(("c3", "lookup", {"query": "b"})), AIMessage(content="done")],
-                   mode="ask_changes", client=client)
+                   mode="ask_selected", client=client)
 
     state = _run(agent, {"messages": [{"role": "user", "content": "go"}]}, {"configurable": {"thread_id": "t2"}})
 
@@ -299,7 +358,7 @@ def test_a_mode_switched_mid_run_applies_from_the_next_model_call(ap):
 def test_a_switch_during_the_pause_does_not_break_the_resume(ap, switch_to, expected_ran):
     client = fakeredis.aioredis.FakeRedis(decode_responses=True)
     agent = _agent(ap, [_call(("c1", "publish", {"text": "a"}), ("c2", "lookup", {"query": "b"})),
-                        AIMessage(content="done")], mode="ask_changes", client=client)
+                        AIMessage(content="done")], mode="ask_selected", client=client)
     config = {"configurable": {"thread_id": f"pause-{switch_to}"}}
 
     state = _run(agent, {"messages": [{"role": "user", "content": "go"}]}, config)
@@ -315,7 +374,7 @@ def test_a_switch_during_the_pause_does_not_break_the_resume(ap, switch_to, expe
 def test_a_rejected_call_stays_rejected_after_a_switch_to_autopilot(ap):
     client = fakeredis.aioredis.FakeRedis(decode_responses=True)
     agent = _agent(ap, [_call(("c1", "publish", {"text": "a"})), AIMessage(content="done")],
-                   mode="ask_changes", client=client)
+                   mode="ask_selected", client=client)
     config = {"configurable": {"thread_id": "reject"}}
 
     assert _paused_on(_run(agent, {"messages": [{"role": "user", "content": "go"}]}, config)) == ["publish"]

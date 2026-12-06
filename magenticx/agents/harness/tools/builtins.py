@@ -110,7 +110,7 @@ BUILTIN_TOOLS: tuple[BuiltinTool, ...] = (
         EXECUTE_TOOL_NAME,
         "Execution",
         "Run a shell command in an isolated sandbox (no network; the conversation's "
-        "input/ read-only, output/ writable). Always asks for approval.",
+        "input/ read-only, output/ writable). Asks for approval in every mode but Autopilot.",
         hitl_default=True,
         locked=True,
         availability=Availability.SANDBOX,

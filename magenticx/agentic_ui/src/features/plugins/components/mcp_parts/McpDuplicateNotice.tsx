@@ -13,8 +13,8 @@ import { McpServerTile } from "@/shared/ui/McpServerTile";
  *
  * When the server there was added by URL and the address is a catalogue
  * entry's, it offers "Replace with the catalogue version": the bridge adds the
- * entry and removes the server added by URL in one step, moving its key, trust
- * and tool choices. Otherwise it only explains (the header's back arrow
+ * entry and removes the server added by URL in one step, moving its key and
+ * tool choices. Otherwise it only explains (the header's back arrow
  * returns to the catalogue).
  *
  * Built from the page's own banner chrome (the tool-change banner's card, the
@@ -64,8 +64,8 @@ export function McpDuplicateNotice({
               </p>
               {canReplace ? (
                 <p className="mt-2 text-[13px] leading-snug text-muted-foreground">
-                  The catalogue version takes over its key (when it can be moved), Trusted and the
-                  tools you switched on. The server added by URL is removed.
+                  The catalogue version takes over its key (when it can be moved) and the tools
+                  you switched on. The server added by URL is removed.
                 </p>
               ) : null}
             </div>

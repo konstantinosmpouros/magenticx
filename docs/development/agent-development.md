@@ -1106,7 +1106,7 @@ Each lifecycle hook runs once per build. Exceptions in `register_agent()` propag
 | Agent discovery | [magenticx/agents/utils/agents.py](../../magenticx/agents/utils/agents.py) | `_discover_python_agents()`, `_scan_yaml_agents()`, `_build_registry()`, `AGENT_REGISTRY`, `resolve_agent_definition()` |
 | Agent definition | [magenticx/agents/schema/catalog.py](../../magenticx/agents/schema/catalog.py) | `AgentDefinition` — `build(config)` (`factory` or `cls`) |
 | Tool cache key logic | [magenticx/agents/utils/mcp_tools.py](../../magenticx/agents/utils/mcp_tools.py) | `build_tool_cache_key()`, `get_tool_cache_key()` |
-| Per-run MCP sessions | [magenticx/agents/utils/mcp_sessions.py](../../magenticx/agents/utils/mcp_sessions.py) | `open_mcp_sessions()`, `McpRunTools`, `META_KEY` / `META_SERVER` / `META_TRUSTED` / `META_WEB_SEARCH` |
+| Per-run MCP sessions | [magenticx/agents/utils/mcp_sessions.py](../../magenticx/agents/utils/mcp_sessions.py) | `open_mcp_sessions()`, `McpRunTools`, `META_KEY` / `META_SERVER` / `META_KIND` / `META_WEB_SEARCH` |
 | AG-UI event emitter | [magenticx/agents/harness/agui/emitter.py](../../magenticx/agents/harness/agui/emitter.py) | `AGUIEmitter` — all emit methods |
 | AG-UI normalizer | [magenticx/agents/harness/agui/normalizer.py](../../magenticx/agents/harness/agui/normalizer.py) | `AGUIStreamNormalizer.handle_chunk()` |
 | Custom event types | [magenticx/agents/harness/agui/events.py](../../magenticx/agents/harness/agui/events.py) | `PlanItem`, `PlanSnapshot`, `HITLInterruptEvent`, `TaskLaunchedEvent`, `TaskSettledInlineEvent`, `TokenUsageEvent`, `ToolUsageEvent`, `CheckpointCommittedEvent` |

@@ -1,6 +1,7 @@
 /**
- * An image file's own picture on the Artifacts page, in a card's preview or a
- * row's leading tile, loaded only when it comes near the viewport.
+ * An image file's own picture in a preview box — an Artifacts card's preview,
+ * an Artifacts row's leading tile, a chat artifact tile — loaded only when it
+ * comes near the viewport.
  *
  * The box has its size before any byte arrives (the caller fixes its aspect
  * ratio or its size), so nothing shifts when the picture lands. Until then it
@@ -16,31 +17,31 @@
  *
  * Written here rather than taken from a library: Radix Avatar's image (the
  * nearest primitive) loads a plain URL eagerly, and these bytes come through
- * the authenticated thumbnail route, queued by the page's thumbnail store.
+ * the authenticated thumbnail route, queued by the view's thumbnail store.
  */
 import { memo, useState, type ReactNode } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 
 import { cn } from "@/shared/lib/utils";
-import type { UserFile } from "@/shared/lib/types";
-import { useLazyThumbnail } from "@/features/artifacts/hooks/useLazyThumbnail";
-import type { ThumbnailStore } from "@/features/artifacts/lib/thumbnailStore";
+import type { ThumbnailFile } from "@/shared/lib/types";
+import type { ThumbnailStore } from "@/shared/lib/thumbnailStore";
+import { useLazyThumbnail } from "@/shared/hooks/useLazyThumbnail";
 
 const HIDDEN = { opacity: 0, scale: 1.04, filter: "blur(10px)" };
 const SHOWN = { opacity: 1, scale: 1, filter: "blur(0px)" };
 const HIDDEN_REDUCED = { opacity: 0 };
 const SHOWN_REDUCED = { opacity: 1 };
 
-export const ArtifactThumbnail = memo(function ArtifactThumbnail({
+export const FileThumbnail = memo(function FileThumbnail({
   file,
   store,
   width,
   fallback,
   className,
 }: {
-  file: UserFile;
+  file: ThumbnailFile;
   store: ThumbnailStore;
-  /** Longest edge to ask the bridge for (`THUMBNAIL_CARD_WIDTH` / `THUMBNAIL_ROW_WIDTH`). */
+  /** Longest edge to ask the bridge for (`THUMBNAIL_CARD_WIDTH` / `_ROW_WIDTH` / `_TILE_WIDTH`). */
   width: number;
   /** Shown when the image cannot load. */
   fallback: ReactNode;

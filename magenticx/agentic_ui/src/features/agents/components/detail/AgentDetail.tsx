@@ -2,16 +2,14 @@ import { type ReactNode, useMemo } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { AlertCircle, CheckCircle2, ShieldCheck, Wrench } from "lucide-react";
 
-import { cn } from "@/shared/lib/utils";
-
-import type { Agent, AgentToolRow, CustomAgentSummary } from "@/shared/lib/types";
+import type { Agent, AgentToolRow, CustomAgentSummary, McpServer } from "@/shared/lib/types";
 import { gateRowsFromTools } from "@/features/agents/lib/approvalGates";
 import { modelLabel } from "@/features/agents/lib/agentSpec";
 import { useModelOptions } from "@/features/agents/hooks/useModelOptions";
 import type { DetailSection } from "@/features/agents/lib/routes";
 import { SectionTabs, type SectionTab } from "./SectionTabs";
 import { ToolList } from "./ToolList";
-import { ApprovalsTable } from "./ApprovalsTable";
+import { AgentApprovals } from "./AgentApprovals";
 import { SoftPanel } from "@/shared/ui/surfaces";
 
 /**
@@ -25,9 +23,10 @@ import { SoftPanel } from "@/shared/ui/surfaces";
  * section of one agent.
  *
  * Tools lists whether the agent may use each tool (ToolList; prebuilt tools are
- * locked on). Skills is which installed skills it uses (AgentSkills, plan 39).
- * Approvals is the "Ask first" table (ApprovalsTable, plan 39): only
- * the tools that are on, each with what happens under your current mode.
+ * always on). Skills is which installed skills it uses (AgentSkills, plan 39).
+ * Approvals is "Ask first" (AgentApprovals, plan 39): only the tools that are
+ * on. Both are drawn with the builder's own cards, so the agent reads the same
+ * in the builder and on its page.
  */
 
 export type { DetailSection };
@@ -55,6 +54,8 @@ export function AgentDetail({
   onToggleTool,
   onSetToolsEnabled,
   onToggleApproval,
+  onSetApprovals,
+  mcpServers = [],
   section,
   onSectionChange,
   notice,
@@ -83,6 +84,10 @@ export function AgentDetail({
   /** Turn a whole source on or off; `busyKey` marks it busy while it saves. */
   onSetToolsEnabled?: (busyKey: string, rows: AgentToolRow[], on: boolean) => void;
   onToggleApproval: (row: AgentToolRow) => void;
+  /** "Ask first" for a whole card in one request; `busyKey` marks it busy while it saves. */
+  onSetApprovals?: (busyKey: string, rows: AgentToolRow[], on: boolean) => void;
+  /** The user's MCP servers (Plugins): the cards' logos, status and order. */
+  mcpServers?: McpServer[];
   /** The open section; the page keeps it in the URL. */
   section: DetailSection;
   onSectionChange: (section: DetailSection) => void;
@@ -133,12 +138,10 @@ export function AgentDetail({
     ...(mine ? [{ id: "history" as const, label: "History" }] : []),
   ];
 
-  // The Tools and Approvals tabs take the page's height so only their tool list
-  // scrolls (AgentPage stops the page scrolling for them).
-  const fill = (section === "tools" || section === "approvals") && configurable;
+  const toolByKey = useMemo(() => new Map(tools.map((tool) => [tool.key, tool])), [tools]);
 
   return (
-    <section className={cn(fill ? "flex h-full min-h-0 flex-col gap-5" : "space-y-5")}>
+    <section className="space-y-5">
       <div className="border-b border-border/50">
         <SectionTabs
           tabs={tabs}
@@ -170,7 +173,6 @@ export function AgentDetail({
           animate={{ opacity: 1, y: 0 }}
           exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
           transition={{ duration: 0.18, ease: "easeOut" }}
-          className={fill ? "min-h-0 flex-1" : undefined}
         >
           {section === "tools" && !configurable ? (
             <SoftPanel className="px-6 py-10 text-center">
@@ -188,18 +190,17 @@ export function AgentDetail({
           {section === "tools" && configurable ? (
             <ToolList
               tools={tools}
+              servers={mcpServers}
               loading={loading && tools.length === 0}
               togglingKey={togglingKey}
               onToggle={onToggleTool}
               onSetAll={onSetToolsEnabled}
-              emptyHint="Install an MCP server in Plugins, or give this agent tools when you edit it."
               pluginsHref={pluginsHref}
             />
           ) : null}
 
           {section === "overview" ? (
             <div className="space-y-3">
-              {model ? <div className="pb-3">{model}</div> : null}
               {/* Two tiles, not the usual three-across: these are the only two
                   numbers that change as the user configures the agent, and the
                   rest is fixed metadata that belongs in a list, not a card. */}
@@ -237,7 +238,6 @@ export function AgentDetail({
                     : []),
                   { label: "Version", value: versionLabel ?? agent.version ?? "—" },
                   { label: "Source", value: mine ? "Yours" : "Built in" },
-                  { label: "Status", value: agent.isActive ? "Available" : "Unavailable" },
                 ].map((row) => (
                   <div
                     key={row.label}
@@ -256,12 +256,9 @@ export function AgentDetail({
                   This is your agent — its prompt, default model and sub-agents are changed by editing
                   it. The model it runs on for you, its tools and approvals are set here.
                 </p>
-              ) : (
-                <p className="px-1 text-xs leading-relaxed text-muted-foreground">
-                  A built-in agent. Its definition is fixed, but the model it runs on, the tools it may
-                  use and which of them ask for approval are yours to set, for your account only.
-                </p>
-              )}
+              ) : null}
+              {/* The model comes after what the agent is: the stats and details first. */}
+              {model ? <div className="pt-3">{model}</div> : null}
             </div>
           ) : null}
 
@@ -273,26 +270,26 @@ export function AgentDetail({
 
           {section === "approvals" ? (
             configurable ? (
-              <div className="flex h-full min-h-0 flex-col gap-2">
-                <div className="min-h-0 flex-1">
-                <ApprovalsTable
-                  fill
-                  rows={gateRows}
-                  loading={loading && tools.length === 0}
-                  togglingKey={togglingKey}
-                  onToggle={(gate, on) => {
-                    const row = tools.find((tool) => tool.key === gate.key);
-                    if (row && row.approval !== on) onToggleApproval(row);
-                  }}
-                  emptyHint="This agent has no tools on to gate. Turn some on in Tools."
-                />
-                </div>
-                <p className="shrink-0 px-1 text-xs leading-relaxed text-muted-foreground">
-                  A selected tool pauses the run every time it is called, so selecting one the agent
-                  uses constantly will interrupt you a lot. Switch the mode from the chip in the
-                  composer (Shift+Tab). Scheduled runs use the mode set on the task.
-                </p>
-              </div>
+              <AgentApprovals
+                rows={gateRows}
+                servers={mcpServers}
+                loading={loading && tools.length === 0}
+                togglingKey={togglingKey}
+                onToggle={(gate, on) => {
+                  const row = toolByKey.get(gate.key);
+                  if (row && row.approval !== on) onToggleApproval(row);
+                }}
+                onSetGroup={
+                  onSetApprovals
+                    ? (busyKey, gates, on) =>
+                        onSetApprovals(
+                          busyKey,
+                          gates.flatMap((gate) => toolByKey.get(gate.key) ?? []),
+                          on,
+                        )
+                    : undefined
+                }
+              />
             ) : (
               <SoftPanel className="px-6 py-10 text-center">
                 <span className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-2xl bg-muted/50 text-muted-foreground">

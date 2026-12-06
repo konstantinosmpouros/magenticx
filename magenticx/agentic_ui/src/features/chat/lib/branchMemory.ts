@@ -12,7 +12,8 @@ import type { MessageOut } from "@/shared/lib/types";
 
 export type BranchSelections = Record<string, number>;
 
-const ROOT_KEY = "__root__";
+/** The key a first message's fork is stored under (the chat's `ROOT_BRANCH_KEY`). */
+export const ROOT_KEY = "__root__";
 const STORAGE_PREFIX = "mx.branch.";
 
 function siblingsByParent(messages: MessageOut[]): Map<string | null, MessageOut[]> {

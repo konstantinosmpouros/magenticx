@@ -33,7 +33,7 @@ import { RemoteImageSaverContext } from "@/features/chat/lib/remoteImageSaver";
 import { AGENTS_PATH, agentPath } from "@/features/agents/lib/routes";
 import { useChatWorkspaceContext } from "@/app/workspaceContext";
 import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
-import { useComposerProviderGate } from "@/features/chat/hooks/useComposerProviderGate";
+import { RunBlockContext, SpeechOffContext } from "@/features/chat/lib/runBlockContext";
 import { ProviderBlockBanner } from "@/shared/ui/provider-block-banner";
 import { SpeechCapabilityContext } from "@/shared/lib/speech-context";
 import { PROVIDERS_TAB, requestOpenSettings } from "@/shared/lib/consts";
@@ -125,6 +125,9 @@ export default function ChatView() {
     attachmentPreview,
     canvasBranchMessageId,
     remoteImageSaver,
+    providerGate,
+    runBlockedReason,
+    speechOffReason,
   } = useChatWorkspaceContext();
 
   // Read straight from the store rather than through the workspace bundle.
@@ -231,15 +234,18 @@ export default function ChatView() {
     textareaRef: composer.textareaRef,
   };
 
-  // Plan 47: whether the composer's agent can run on the user's providers (a
-  // banner with its two ways out, and Send disabled when not), and whether
-  // the OpenAI-only voice, dictation and read-aloud can.
-  const providerGate = useComposerProviderGate(userId, inputBarAgent?.id ?? null);
-  const speechOff = providerGate.speech.available ? null : providerGate.speech.reason;
+  // Plan 47 (the gate lives in the workspace, so the shortcuts share it):
+  // an agent that cannot run on the user's providers shows the banner with
+  // its two ways out and disables everything that would start a run — Send,
+  // dictation and voice mode here, Try again and the edit's Send through
+  // RunBlockContext. Voice, dictation and read-aloud also need OpenAI on.
+  const voiceOff = runBlockedReason ?? speechOffReason;
 
   return (
     <CanvasOpenerContext.Provider value={canvasConversationId ? openCanvas : null}>
     <SpeechCapabilityContext.Provider value={providerGate.speech}>
+    <RunBlockContext.Provider value={runBlockedReason}>
+    <SpeechOffContext.Provider value={speechOffReason}>
     <McpToolOriginContext.Provider value={mcpToolOrigin}>
     <RemoteImageSaverContext.Provider value={remoteImageSaver}>
       <CanvasDock
@@ -407,9 +413,9 @@ export default function ChatView() {
                 />
               </>
             }
-            sendBlocked={Boolean(providerGate.block)}
-            dictationUnavailableReason={speechOff}
-            voiceUnavailableReason={speechOff}
+            sendBlockedReason={runBlockedReason}
+            dictationUnavailableReason={voiceOff}
+            voiceUnavailableReason={voiceOff}
             isImageFile={composer.isImageFile}
             getImageUrl={composer.getImageUrl}
             handleImageClick={handleImageClick}
@@ -495,6 +501,8 @@ export default function ChatView() {
       </CanvasDock>
     </RemoteImageSaverContext.Provider>
     </McpToolOriginContext.Provider>
+    </SpeechOffContext.Provider>
+    </RunBlockContext.Provider>
     </SpeechCapabilityContext.Provider>
     </CanvasOpenerContext.Provider>
   );

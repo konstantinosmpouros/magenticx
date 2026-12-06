@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { getAgentTools, setAgentToolApproval, setAgentToolEnabled, setAgentToolsEnabled } from "@/shared/lib/api";
+import {
+  getAgentTools,
+  setAgentToolApproval,
+  setAgentToolApprovals,
+  setAgentToolEnabled,
+  setAgentToolsEnabled,
+} from "@/shared/lib/api";
 import type { AgentToolRow, AgentToolsResponse } from "@/shared/lib/types";
 
 /**
@@ -139,6 +145,38 @@ export function useAgentTools({
     [userId, agentId, togglingKey],
   );
 
+  /**
+   * "Ask first" on or off for several tools in one request — a server card's
+   * switch in Approvals. Only the rows that would change are sent, never a
+   * locked gate; the busy marker is the card's key, as for `setToolsEnabled`.
+   */
+  const setApprovals = useCallback(
+    async (busyKey: string, rows: AgentToolRow[], on: boolean) => {
+      if (!userId || !agentId || togglingKey) return;
+      const changing = rows.filter((row) => !row.approvalLocked && row.approval !== on);
+      if (changing.length === 0) return;
+      const keys = new Set(changing.map((row) => row.key));
+      const flip = (value: boolean) =>
+        setResp((prev) =>
+          prev
+            ? { ...prev, tools: prev.tools.map((t) => (keys.has(t.key) ? { ...t, approval: value } : t)) }
+            : prev,
+        );
+      setTogglingKey(busyKey);
+      setError(null);
+      flip(on);
+      try {
+        setResp(await setAgentToolApprovals(userId, agentId, Object.fromEntries([...keys].map((key) => [key, on]))));
+      } catch (err) {
+        flip(!on);
+        setError(err instanceof Error ? err.message : "Failed to update approvals.");
+      } finally {
+        setTogglingKey(null);
+      }
+    },
+    [userId, agentId, togglingKey],
+  );
+
   return {
     tools: resp?.tools ?? [],
     loading,
@@ -147,5 +185,6 @@ export function useAgentTools({
     toggleTool,
     setToolsEnabled,
     toggleApproval,
+    setApprovals,
   };
 }

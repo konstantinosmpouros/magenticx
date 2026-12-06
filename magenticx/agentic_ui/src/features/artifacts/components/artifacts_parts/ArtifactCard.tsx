@@ -3,8 +3,8 @@
  * type on a badge, then its title and one meta line (origin · age · size).
  *
  * The preview is the file itself where it can be: an image shows its own
- * picture, loaded lazily (ArtifactThumbnail); a text file (Markdown, plain
- * text, code, JSON, CSV) shows its first lines as a page (ArtifactPageSnippet);
+ * picture, loaded lazily (FileThumbnail); a text file (Markdown, plain
+ * text, code, JSON, CSV) shows its first lines as a page (FilePageSnippet);
  * PDFs, sheets, slides and the rest show their type's icon on a quiet tile. The whole card opens the file — the title button's
  * hit area is stretched over it — and the ⋯ menu (Open, Download, Open chat)
  * sits above that layer, shown on hover or focus for a pointer, always for a
@@ -22,10 +22,10 @@ import { THUMBNAIL_CARD_WIDTH } from "@/shared/lib/consts";
 import { cn } from "@/shared/lib/utils";
 import type { ArtifactHandlers, UserFile } from "@/shared/lib/types";
 import { ArtifactActionMenu } from "@/features/artifacts/components/artifacts_parts/ArtifactActions";
-import { ArtifactPageSnippet } from "@/features/artifacts/components/artifacts_parts/ArtifactPageSnippet";
-import { ArtifactThumbnail } from "@/features/artifacts/components/artifacts_parts/ArtifactThumbnail";
+import { FilePageSnippet } from "@/shared/ui/file-page-snippet";
+import { FileThumbnail } from "@/shared/ui/file-thumbnail";
 import { describeFile, type FileView } from "@/features/artifacts/lib/fileView";
-import type { ThumbnailStore } from "@/features/artifacts/lib/thumbnailStore";
+import type { ThumbnailStore } from "@/shared/lib/thumbnailStore";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -79,16 +79,16 @@ function ArtifactCardImpl({
         <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[0.8rem]">
           <div className="h-full w-full transition-transform duration-300 ease-out group-hover:scale-[1.02] motion-reduce:transition-none motion-reduce:group-hover:scale-100">
             {view.thumbnail ? (
-              <ArtifactThumbnail
-                file={file}
+              <FileThumbnail
+                file={view.preview}
                 store={thumbnails}
                 width={THUMBNAIL_CARD_WIDTH}
                 fallback={<TypePreview view={view} />}
                 className="h-full w-full"
               />
             ) : view.snippet ? (
-              <ArtifactPageSnippet
-                file={file}
+              <FilePageSnippet
+                file={view.preview}
                 store={thumbnails}
                 raw={view.snippet === "raw"}
                 fallback={<TypePreview view={view} />}

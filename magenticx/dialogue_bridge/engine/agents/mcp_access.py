@@ -12,7 +12,7 @@ Which servers (contract §2): only the remote servers the user added to their
 registry — a catalogue (vendor) pick or a custom server; the platform runs
 none of its own. Every enabled one that is runnable
 (``mcp_registry.runnable``: tested, not refused, no unreviewed tool change)
-joins, with its URL, transport, tool prefix, ``trusted``, ``web_search`` and
+joins, with its URL, transport, tool prefix, ``web_search`` and
 the approved ``tools_hash``, and its headers: ``Authorization: Bearer`` for a
 token or an OAuth access token (refreshed first when it is about to expire),
 the custom header for a header key.
@@ -52,7 +52,6 @@ class ServerAccess:
     transport: str
     prefix: str
     headers: dict[str, str] = field(default_factory=dict, repr=False)
-    trusted: bool = False
     tools_hash: str | None = None
     web_search: bool = False
 
@@ -64,7 +63,7 @@ class ServerAccess:
         return {
             "id": self.id, "kind": self.kind, "url": self.url,
             "transport": self.transport, "prefix": self.prefix,
-            "headers": dict(self.headers), "trusted": self.trusted, "tools_hash": self.tools_hash,
+            "headers": dict(self.headers), "tools_hash": self.tools_hash,
             "web_search": self.web_search,
         }
 
@@ -166,7 +165,6 @@ async def build_bundle(db: AsyncSession, user_id: str, *, run_id: str | None = N
             transport=registry.snapshot_of(row)["transport"] or "streamable_http",
             prefix=registry.tool_prefix(row.server_id),
             headers=headers,
-            trusted=bool(row.trusted),
             tools_hash=row.tools_hash,
             web_search=web_search_of(row, entry),
         ))

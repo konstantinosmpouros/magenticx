@@ -20,8 +20,8 @@ import { mcpDuplicateOf } from "@/features/plugins/lib/mcpServers";
  * An add the bridge refuses as a duplicate (`409 mcp_server_duplicate`: the
  * user already has this server, perhaps added by URL) goes to `onDuplicate`
  * instead of a toast, so the dialog can explain it and offer `replace`: the
- * catalogue version in place of the server added by URL, its key, trust and
- * tool choices moved over by the bridge.
+ * catalogue version in place of the server added by URL, its key and tool
+ * choices moved over by the bridge.
  */
 export function useMcpCatalogueAdd({
   userId,
@@ -83,7 +83,7 @@ export function useMcpCatalogueAdd({
           title: `${server.name} replaced with the catalogue version`,
           description: server.replaced?.keyRequired
             ? "Its key couldn't be moved: add it again from the server's menu (⋯ → Add key)."
-            : "Its key, trust and tool choices moved over; the server added by URL is gone.",
+            : "Its key and tool choices moved over; the server added by URL is gone.",
         });
         onAdded(server);
       } catch (error) {

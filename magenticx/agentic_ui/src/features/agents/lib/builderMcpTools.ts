@@ -114,8 +114,6 @@ export type PickedMcpTool = {
   description: string;
   serverId: string;
   serverName: string;
-  /** False while the server is not marked Trusted: its tools always ask. */
-  trusted: boolean;
 };
 
 export const pickedMcpTools = (entries: McpServerPicks[]): PickedMcpTool[] =>
@@ -128,46 +126,5 @@ export const pickedMcpTools = (entries: McpServerPicks[]): PickedMcpTool[] =>
         description: entry.tool.description,
         serverId: server.id,
         serverName: server.name,
-        trusted: server.trusted,
       })),
   );
-
-/** The Tools tab's "Show" filter. */
-export type McpToolShow = "all" | "on" | "off";
-
-/** The Tools tab's search and filter: Show, and the servers to keep (empty = every server). */
-export type McpToolFilter = { query: string; show: McpToolShow; servers: ReadonlySet<string> };
-
-/** A server card as the filter leaves it: its tools on show, and whether it opens by itself. */
-export type VisibleServer = McpServerPicks & {
-  visible: McpServerPicks["tools"];
-  /** A search or a Show filter is on: the card opens to what matched. */
-  narrowed: boolean;
-};
-
-/** Case-insensitive match on a tool's name or description. */
-export const toolMatches = (tool: McpServerTool, query: string): boolean => {
-  const q = query.trim().toLowerCase();
-  return !q || tool.name.toLowerCase().includes(q) || tool.description.toLowerCase().includes(q);
-};
-
-/**
- * The server cards a search and filter keep. With neither, every server (the
- * picked ones) with all its tools; with a search or Show set, only servers that
- * still have a tool to show, each narrowed to those tools.
- */
-export function visibleServers(entries: McpServerPicks[], filter: McpToolFilter): VisibleServer[] {
-  const narrowed = Boolean(filter.query.trim()) || filter.show !== "all";
-  return entries
-    .filter((entry) => !filter.servers.size || filter.servers.has(entry.server.id))
-    .map((entry) => ({
-      ...entry,
-      narrowed,
-      visible: entry.tools.filter(
-        (item) =>
-          toolMatches(item.tool, filter.query) &&
-          (filter.show === "all" || (filter.show === "on") === item.on),
-      ),
-    }))
-    .filter((entry) => !narrowed || entry.visible.length > 0);
-}

@@ -34,11 +34,11 @@ vi.mock("@/shared/lib/api", () => api);
 
 import ArtifactsPage from "@/features/artifacts/components/ArtifactsPage";
 import { dateGroupLabel, formatFileAge } from "@/features/artifacts/lib/fileFilters";
-import { pageSnippet, stripMarkdownLine } from "@/features/artifacts/lib/pageSnippet";
+import { pageSnippet, stripMarkdownLine } from "@/shared/lib/pageSnippet";
 import { ARTIFACTS_PATH, isArtifactsPath } from "@/features/artifacts/lib/routes";
-import { ThumbnailStore } from "@/features/artifacts/lib/thumbnailStore";
+import { ThumbnailStore } from "@/shared/lib/thumbnailStore";
 import { UserFilesPageSchema } from "@/shared/lib/schemas";
-import type { UserFile } from "@/shared/lib/types";
+import type { ThumbnailFile } from "@/shared/lib/types";
 import { SidebarProvider } from "@/shared/ui/sidebar";
 import { TooltipProvider } from "@/shared/ui/tooltip";
 
@@ -746,15 +746,15 @@ describe("text page snippets", () => {
 });
 
 describe("the thumbnail store", () => {
-  const userFile = (i: number) => page([image({ attachmentId: `img-${i}` })]).items[0] as UserFile;
+  const userFile = (i: number): ThumbnailFile => ({ attachmentId: `img-${i}`, name: `img-${i}.png`, mime: "image/png" });
 
   function deferredFetchers() {
     const pending = new Map<string, (blob: Blob) => void>();
     const image = vi.fn(
-      (f: UserFile, width: number) =>
+      (f: ThumbnailFile, width: number) =>
         new Promise<Blob>((resolve) => pending.set(`${f.attachmentId}@${width}`, resolve)),
     );
-    const text = vi.fn((_f: UserFile) => Promise.resolve(""));
+    const text = vi.fn((_f: ThumbnailFile) => Promise.resolve(""));
     return { fetchers: { image, text }, image, pending };
   }
 

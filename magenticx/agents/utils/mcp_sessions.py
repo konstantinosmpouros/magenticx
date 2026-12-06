@@ -12,10 +12,11 @@ approved it costs only its own tools, never the run.
 
 What a run gets back is a :class:`McpRunTools`: the LangChain tools (converted
 by the pinned ``langchain-mcp-adapters``), renamed for the model and tagged
-with their ``server/tool`` key, server id, kind, trust and web-search flag in
+with their ``server/tool`` key, server id, kind, hints and web-search flag in
 ``tool.metadata``. That metadata is how the rest of the harness reads an MCP
 tool per run: the tool-choice filter and the approval gates take the key from
-it (``utils.mcp_tools.get_tool_cache_key``), the approval modes the trust, and
+it (``utils.mcp_tools.get_tool_cache_key``), the approval modes whether it is
+an MCP tool at all (every one asks in "Ask before changes"), and
 ``SourcesMiddleware`` cites only the tools whose server is a web search server
 (asked of the agent, ``BaseAgent.is_web_search_tool``). Nothing of it is
 process-wide: one user's tools are never visible to another's run.
@@ -79,7 +80,6 @@ RESERVED_TOOL_NAMES = frozenset(name.lower() for name in (*BUILTIN_BY_NAME, "tas
 META_KEY = "mcp_key"
 META_SERVER = "mcp_server_id"
 META_KIND = "mcp_server_kind"
-META_TRUSTED = "mcp_trusted"
 #: Whether the tool's server searches / fetches the web (its results are cited).
 META_WEB_SEARCH = "mcp_web_search"
 #: Pages of ``tools/list`` read at most (a server cannot keep a run listing).
@@ -98,7 +98,6 @@ class _Server:
     transport: str
     prefix: str
     headers: dict[str, str] = field(repr=False)
-    trusted: bool
     tools_hash: str | None
     #: A web search server: its tools' results are read for citable sources.
     web_search: bool = False
@@ -114,7 +113,6 @@ class McpBoundTool:
     key: str
     server_id: str
     kind: str
-    trusted: bool
 
     @property
     def name(self) -> str:
@@ -169,7 +167,7 @@ def _user_entry(server: McpServerAccess) -> _Server | None:
     return _Server(
         id=server.id, kind=server.kind, url=str(server.url), transport=server.transport,
         prefix=server.prefix or server.id, headers=server.header_values(),
-        trusted=server.trusted, tools_hash=server.tools_hash, web_search=server.web_search,
+        tools_hash=server.tools_hash, web_search=server.web_search,
     )
 
 
@@ -412,9 +410,11 @@ def _bind(candidate: _Candidate, name: str) -> McpBoundTool:
     """The LangChain tool for one candidate, renamed and tagged.
 
     The adapter's call closes over the SERVED tool, so the session still calls
-    the server by the name it knows. Hints are kept only for a trusted server
-    (an untrusted one's tools are categorised destructive); everything else a
-    server put in ``annotations`` / ``_meta`` is left out of the metadata.
+    the server by the name it knows. Its ``readOnlyHint`` / ``destructiveHint``
+    are kept as the tool's category, for display only: they are the server's
+    own claims, so no approval mode relaxes on them (every MCP tool asks in
+    "Ask before changes"). Everything else a server put in ``annotations`` /
+    ``_meta`` is left out of the metadata.
     """
     server = candidate.server
     definition = sanitized(candidate.served, name=name)
@@ -427,11 +427,10 @@ def _bind(candidate: _Candidate, name: str) -> McpBoundTool:
         META_KEY: f"{server.id}/{candidate.served.name}",
         META_SERVER: server.id,
         META_KIND: server.kind,
-        META_TRUSTED: server.trusted,
         META_WEB_SEARCH: server.web_search,
     }
     annotations = candidate.served.annotations
-    if server.trusted and annotations is not None:
+    if annotations is not None:
         for hint in ("readOnlyHint", "destructiveHint"):
             value = getattr(annotations, hint, None)
             if isinstance(value, bool):
@@ -439,7 +438,7 @@ def _bind(candidate: _Candidate, name: str) -> McpBoundTool:
     tool.metadata = metadata
     return McpBoundTool(
         tool=tool, definition=definition, key=metadata[META_KEY], server_id=server.id,
-        kind=server.kind, trusted=server.trusted,
+        kind=server.kind,
     )
 
 
@@ -532,7 +531,6 @@ __all__ = [
     "META_KEY",
     "META_KIND",
     "META_SERVER",
-    "META_TRUSTED",
     "META_WEB_SEARCH",
     "RESERVED_TOOL_NAMES",
     "McpBoundTool",

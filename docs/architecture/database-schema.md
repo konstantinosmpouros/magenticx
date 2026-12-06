@@ -889,7 +889,7 @@ The per-user MCP registry (plan 46 Part D): one MCP server of one user, either a
 | `auth_type` | `String(16)` | No | `'none'` | `none`, `token`, `header` or `oauth`, derived from what the user gave. `ck_user_mcp_servers_auth_type` |
 | `auth_header` | `String(64)` | Yes | — | The custom header's **name** (at most one per server); its value is a secret |
 | `enabled` | `Boolean` | No | `true` | |
-| `trusted` | `Boolean` | No | `false` | Untrusted: the server's tool hints are ignored (every tool destructive) and its tools ask even in Autopilot |
+| `trusted` | `Boolean` | No | `false` | Kept but **unused for approvals** (the approval mode alone decides; the UI no longer sets it). Still stored, returned by the API and exported |
 | `web_search` | `Boolean` | No | `false` | `remote` only: the user marked it "Searches the web", so its tool results get source citations. Ignored for `catalogue` rows (the entry's flag wins). Migration `0060` |
 | `health` | `String(16)` | No | `'unknown'` | `unknown`, `ok`, `auth_required`, `unreachable`, `blocked` or `changed` (not CHECK-constrained). Only `ok` / `unreachable` with an approved hash and no pending change are runnable |
 | `last_checked_at` | `DateTime` | Yes | — | The last test, OAuth connect or sweep re-list |

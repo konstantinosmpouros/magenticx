@@ -21,9 +21,9 @@ import {
   ArtifactActionMenu,
   ArtifactRowActions,
 } from "@/features/artifacts/components/artifacts_parts/ArtifactActions";
-import { ArtifactThumbnail } from "@/features/artifacts/components/artifacts_parts/ArtifactThumbnail";
+import { FileThumbnail } from "@/shared/ui/file-thumbnail";
 import { describeFile, type FileView } from "@/features/artifacts/lib/fileView";
-import type { ThumbnailStore } from "@/features/artifacts/lib/thumbnailStore";
+import type { ThumbnailStore } from "@/shared/lib/thumbnailStore";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -72,8 +72,8 @@ function ArtifactRowImpl({
     >
       <div className="h-9 w-12 flex-shrink-0 overflow-hidden rounded-[9px]">
         {view.thumbnail ? (
-          <ArtifactThumbnail
-            file={file}
+          <FileThumbnail
+            file={view.preview}
             store={thumbnails}
             width={THUMBNAIL_ROW_WIDTH}
             fallback={<TypeTile view={view} />}

@@ -193,13 +193,13 @@ Each user has their own set of MCP servers (`chat_db.user_mcp_servers`, the regi
 
 | Where | Rule |
 | --- | --- |
-| The agent's tool rows (`GET …/tools`, `_fetch_tool_manifest`) | The agents service's baseline rows (the prebuilt tools and the agent's declared MCP tools) pass plan 39's filter, which marks each declared MCP row with whether its server is installed (`serverInstalled`). The bridge then appends one row per **approved** tool of each enabled server (`user_server_tool_rows`): `enabled: false`, `approval: true`, `declared: false`, `serverId`, `serverKind` (`catalogue` \| `remote`), `trusted`. An untrusted server's tools are `category: "destructive"` with `approvalLocked: true` and `approvalReason: "Asks: server not trusted"`. A server whose health is `changed`, `blocked` or `auth_required` lists its tools as unavailable with the reason |
+| The agent's tool rows (`GET …/tools`, `_fetch_tool_manifest`) | The agents service's baseline rows (the prebuilt tools and the agent's declared MCP tools) pass plan 39's filter, which marks each declared MCP row with whether its server is installed (`serverInstalled`). The bridge then appends one row per **approved** tool of each enabled server (`user_server_tool_rows`): `enabled: false`, `approval: true`, `declared: false`, `serverId`, `serverKind` (`catalogue` \| `remote`), `trusted` (mirrored, unused for approvals). Every row's `category` comes from its server's hints (display only) and its gate is never locked. A server whose health is `changed`, `blocked` or `auth_required` lists its tools as unavailable with the reason |
 | The run's `context.tool_config` (run manager, at run start) | `enabled` keys whose server is not installed are dropped (plan 39; `disabled` and `approvals` untouched). Then `default_ask_first` writes `approvals[key] = true` for every tool of a user-added server the user has not chosen for — Ask first is on by default; an explicit choice wins |
 
 - **Q6 — an agent-declared server always loads.** Declared tools come from `agent.yaml`, not from `enabled`, so the run filter never touches them; the Tools tab shows them with `serverInstalled: false` so it can say the server is not in the user's Plugins. Only catalogue servers can be declared: a declared `r-…` key is a spec error (`validate_definition`), so a shared or imported agent can never point at someone's private server.
 - **A hidden row is an unknown tool.** Because the filter runs where the manifest is fetched (`_fetch_tool_manifest`), `POST`/`PUT …/tools/enabled` and `PUT …/tools/approvals` on an undeclared tool of an uninstalled server are a 404, like any unknown key.
 - **Off by default, Ask first on.** A user-added server's tools arrive switched off on every agent; turning one on is a per-agent choice on the Tools tab.
-- **Untrusted until marked Trusted.** The agents service categorises an untrusted server's tools as destructive (its own `readOnlyHint` / `destructiveHint` are left out of the tool's metadata) and its tools ask **even in Autopilot** (`ApprovalPolicy.untrusted`, reason `untrusted_server`).
+- **Trust plays no part.** Every server's hints become its tools' category (display only); no row is locked for an untrusted server, and in every mode the mode alone decides (`ask_changes` asks every MCP tool, `autopilot` none).
 - **Removing a server deletes its choices** — every `<server_id>/…` row of `user_agent_tool_prefs`.
 - **Tavily and arXiv are gone.** Migration `0058` deleted the `tavily` and `arxiv` rows of `user_mcp_servers` and every `tavily/…` and `arxiv/…` key of `user_agent_tool_prefs`; a user who wants either adds it as their own server, with their own key.
 
@@ -414,7 +414,7 @@ A **web search tool**'s results are **citable**: the agent ends a sentence with 
 | Per-run MCP sessions | [magenticx/agents/utils/mcp_sessions.py](../../magenticx/agents/utils/mcp_sessions.py) · [router/inference.py](../../magenticx/agents/router/inference.py) | `open_mcp_sessions`, `resolve_servers`, `build_run_tools`, `_model_names`, `_bind`, `META_*`; the `attach_tools(mcp_tools.tools)` call |
 | MCP tool hygiene + rug-pull hash | [magenticx/agents/utils/mcp_hygiene.py](../../magenticx/agents/utils/mcp_hygiene.py) | `TOOL_NAME`, `MAX_TOOLS_PER_SERVER`, `MAX_TOOLS_PER_RUN`, `sanitized`, `prefixed_name`, `tools_hash` |
 | Tool keys | [magenticx/agents/utils/mcp_tools.py](../../magenticx/agents/utils/mcp_tools.py) | `build_tool_cache_key`, `get_tool_cache_key` |
-| User-server tool rows, Ask-first default | [magenticx/dialogue_bridge/engine/agents/tools.py](../../magenticx/dialogue_bridge/engine/agents/tools.py) · [engine/agents/mcp_access.py](../../magenticx/dialogue_bridge/engine/agents/mcp_access.py) | `user_server_tool_rows`, `UNTRUSTED_REASON`; `default_ask_first` |
+| User-server tool rows, Ask-first default | [magenticx/dialogue_bridge/engine/agents/tools.py](../../magenticx/dialogue_bridge/engine/agents/tools.py) · [engine/agents/mcp_access.py](../../magenticx/dialogue_bridge/engine/agents/mcp_access.py) | `user_server_tool_rows`, `_tool_category`; `default_ask_first` |
 | Bridge proxy | [magenticx/dialogue_bridge/router/agents/tools.py](../../magenticx/dialogue_bridge/router/agents/tools.py) | GET list, POST `tools/enabled` + `tools/approval`, PUT `tools/enabled` + `tools/approvals` (batches; CSRF) |
 | User-agent spec validation (tool refs, gate keys, quotas), YAML import/export | [magenticx/agents/harness/abstractions/user_agents.py](../../magenticx/agents/harness/abstractions/user_agents.py) | `validate_definition`, `parse_agent_yaml`, `render_agent_yaml`, `_ALLOWED_EXTENSIONS` |
 | Ownership-aware resolution | [magenticx/agents/utils/agents.py](../../magenticx/agents/utils/agents.py) | `resolve_agent_definition`, `_load_user_agent`, `_USER_AGENT_CACHE` |
@@ -430,7 +430,7 @@ what is configurable:
 | Kind | Members | Enable | Approval |
 | --- | --- | --- | --- |
 | `builtin` | **framework (9)** `write_todos` `ls` `read_file` `write_file` `edit_file` `glob` `grep` `execute` `task` — **native (12)** `remember` `forget` `search_past_conversations` `render_chart` `view_image` `present_artifact` `create_skill` `ask_user` `list_comments` `reply_to_comment` `add_comment` `review_suggestions` | never | configurable (fixed off for `ask_user`) |
-| `mcp` | the tools of the run's MCP servers (the user's catalogue and own servers) | configurable | configurable (always asks for an untrusted user-added server, Autopilot included) |
+| `mcp` | the tools of the run's MCP servers (the user's catalogue and own servers) | configurable | configurable (counts in "Ask for selected tools"; every MCP tool asks in "Ask before changes", none in Autopilot) |
 
 **A builtin can never be enable-configured**, and not by policy. The framework
 nine are constructed *inside* `create_deep_agent`, downstream of the `tools=`
@@ -502,19 +502,20 @@ A conversation runs in one of four modes (`context.approval_mode`, live in Redis
 
 | Mode | Asks first |
 | --- | --- |
-| `always_ask` | every tool call |
-| `ask_changes` | changes, destructive MCP tools, `execute` (the mode alone: "Ask first" gates do not count) |
-| `ask_selected` | `execute` plus the tools gated "Ask first" |
-| `autopilot` | nothing — except the tools of an MCP server the person added and has not marked Trusted (plan 46, reason `untrusted_server`) |
+| `always_ask` | every tool call, except the UX tools (a question can't need approval) |
+| `ask_changes` | the built-ins that change something (`write_file`, `edit_file`, `execute`, `remember`, `forget`, `create_skill`, the async-task writes) plus **every MCP tool**, whatever its hints (reason `mcp_tool`); read-only built-ins run. The mode alone decides: "Ask first" gates do not count |
+| `ask_selected` | only the tools gated "Ask first" (the person's switches in Approvals), plus `execute` always |
+| `autopilot` | nothing — not `execute`, not any MCP tool |
+
+A server's **Trusted** flag plays no part in any mode (plan 46's trust rule was
+removed: the `trusted` column and API field remain, unused for approvals).
 
 - **Categories** (`BuiltinTool.category`, `ToolCategory`): read · change ·
   destructive · execute · ux. MCP tools take theirs from the server's hints
   (`tool.metadata`: `readOnlyHint` → read, `destructiveHint` → destructive, both
-  false → change, **none → destructive**). A server the person added
-  (`catalogue` / `remote`) is untrusted until they mark it Trusted: its hints are
-  left out of the tool's metadata (`utils/mcp_sessions.py` `_bind`), so every tool
-  is destructive, and `ApprovalPolicy.untrusted` (built from
-  `tool.metadata["mcp_trusted"] is False`) makes it ask in Autopilot too.
+  false → change, **none → destructive**) — for display only: the hints are the
+  server's own unchecked claims, so `ApprovalPolicy.decide` never reads an MCP
+  tool's category (any tool not in `BUILTIN_BY_NAME` asks in `ask_changes`).
 - **UX tools never ask, in any mode** (`ask_user`, `present_artifact`,
   `write_todos`, `render_chart`, the canvas comment/suggestion tools):
   `gateable` is derived from the category, so they are also stripped from the

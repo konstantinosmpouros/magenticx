@@ -33,6 +33,7 @@ import { INTERACTIVE_SURFACE_QUIET } from "@/shared/lib/consts";
 import { returnFocusOnlyForKeyboard } from "@/shared/lib/focus-return";
 import { RADIX_MOTION } from "@/shared/lib/motion/panels";
 import { useRetryAgent } from "@/features/chat/hooks/useRetryAgent";
+import { useRunBlockedReason } from "@/features/chat/lib/runBlockContext";
 import { useSpeechCapability } from "@/shared/lib/speech-context";
 
 type BranchControlsConfig = {
@@ -286,7 +287,14 @@ export const AIActionBar = ({
   // A retry runs on the header picker's agent: name it when that is not the
   // agent that wrote this answer.
   const retryAgent = useRetryAgent(message);
-  const retryLabel = retryAgent ? `Try again with ${retryAgent.name}` : "Try again";
+  // An agent its providers can't run (plan 47) can't take a retry either: the
+  // button stays hoverable (aria-disabled) and says what to do instead.
+  const runBlockedReason = useRunBlockedReason();
+  const retryLabel = runBlockedReason
+    ? runBlockedReason
+    : retryAgent
+      ? `Try again with ${retryAgent.name}`
+      : "Try again";
   const usageVisible =
     showMessageTokenUsage &&
     (typeof message.inputTokens === "number" || typeof message.outputTokens === "number");
@@ -402,11 +410,17 @@ export const AIActionBar = ({
                   active:bg-[hsl(var(--hover-surface-strong))] active:text-muted-foreground
                   focus-visible:bg-[hsl(var(--hover-surface-strong))] focus-visible:text-muted-foreground focus:outline-none
                   focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-0 transition-colors
+                  data-[unavailable=true]:cursor-not-allowed data-[unavailable=true]:opacity-40
                 "
                   onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => onRetryMessage?.(message)}
+                  onClick={() => {
+                    if (runBlockedReason) return;
+                    onRetryMessage?.(message);
+                  }}
                   disabled={!onRetryMessage || isStreaming}
-                  aria-label={retryLabel}
+                  aria-disabled={runBlockedReason ? true : undefined}
+                  data-unavailable={runBlockedReason ? "true" : undefined}
+                  aria-label={runBlockedReason ? `Try again: ${runBlockedReason}` : retryLabel}
                 >
                   <RefreshCw className="h-4 w-4" />
                 </Button>

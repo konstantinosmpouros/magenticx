@@ -25,8 +25,11 @@ sees one run's bundle (``engine.agents.mcp_access``).
   key later lifts them, clearing it goes back to keyless.
 * **Secrets are write-only** and change only inside the fresh-sign-in window
   (``403 step_up_required`` otherwise): adding, replacing or clearing a key,
-  and removing a server that holds one. Switching a server on or off, Trusted
-  and accepting a tool change never need it.
+  and removing a server that holds one. Switching a server on or off, the
+  ``trusted`` flag and accepting a tool change never need it.
+* **Trusted** is still stored and returned, but nothing reads it for
+  approvals any more: the conversation's approval mode alone decides which
+  tool calls ask (``agents`` ``harness.tools.approval_policy``).
 * **Web search** ("Searches the web") is the user's choice for a remote
   server only: only web search servers' tool results get source citations.
   A catalogue server shows its entry's flag, read-only.

@@ -1,14 +1,17 @@
 /**
- * The Artifacts page's card previews: one object URL per image attachment
- * and size, or the head of a text file (its page snippet), fetched a few at a
- * time from the bridge's thumbnail route, kept for as long as the page is open.
+ * File previews: one object URL per image attachment and size, or the head
+ * of a text file (its page snippet), fetched a few at a time from the
+ * bridge's thumbnail route, kept for as long as the view that owns the store
+ * is open. Two owners today: the Artifacts page (its cards and rows) and the
+ * chat (its artifact tiles, one store per chat body).
  *
- * Why a store outside React: the list is virtualized, so a card unmounts as
- * it scrolls away and mounts again on the way back. The preview must outlive
- * the card (no second fetch), and the number of fetches in flight must be
- * bounded across every card at once (a fast scroll through a page of photos
- * would otherwise start dozens). The page owns one store; cards read it
- * through `useLazyThumbnail` (`useSyncExternalStore`).
+ * Why a store outside React: the Artifacts list is virtualized, so a card
+ * unmounts as it scrolls away and mounts again on the way back, and a chat
+ * re-renders its answers as they stream. The preview must outlive the tile
+ * (no second fetch), and the number of fetches in flight must be bounded
+ * across every tile at once (a fast scroll through a page of photos would
+ * otherwise start dozens). The view owns one store; tiles read it through
+ * `useLazyThumbnail` (`useSyncExternalStore`).
  *
  * - `load` queues a file (as an image at a width, or as text) and returns its
  *   release; a file whose card left before its turn came is dropped from the
@@ -30,9 +33,9 @@
  * one of these URLs (it would show the small picture).
  */
 import { THUMBNAIL_MAX_PARALLEL, THUMBNAIL_MIME } from "@/shared/lib/consts";
-import type { ThumbnailFetchers, ThumbnailMode, UserFile } from "@/shared/lib/types";
+import type { ThumbnailFetchers, ThumbnailFile, ThumbnailMode } from "@/shared/lib/types";
 
-type Job = { file: UserFile; mode: ThumbnailMode; width: number; wanted: number; started: boolean };
+type Job = { file: ThumbnailFile; mode: ThumbnailMode; width: number; wanted: number; started: boolean };
 
 const NOOP = () => {};
 
@@ -51,9 +54,15 @@ export class ThumbnailStore {
   private closed = false;
   private readonly listeners = new Set<() => void>();
 
+  /**
+   * @param scrollRoot A selector for the owner's scroll box: a tile starts
+   *   loading as it nears THAT box's edge (`useLazyThumbnail`), not the
+   *   window's. Null: the viewport.
+   */
   constructor(
     private readonly fetchers: ThumbnailFetchers,
     private readonly limit: number = THUMBNAIL_MAX_PARALLEL,
+    readonly scrollRoot: string | null = null,
   ) {}
 
   /** For `useSyncExternalStore`: called whenever any preview lands or fails. */
@@ -87,7 +96,7 @@ export class ThumbnailStore {
    * release: call it when the card no longer wants it (unmounted). A request
    * already running is let finish — its result is cached for the card's return.
    */
-  load(file: UserFile, mode: ThumbnailMode, width: number): () => void {
+  load(file: ThumbnailFile, mode: ThumbnailMode, width: number): () => void {
     const key = previewKey(file.attachmentId, mode, width);
     if (this.urls.has(key) || this.snippets.has(key) || this.failed.has(key)) return NOOP;
     let job = this.jobs.get(key);

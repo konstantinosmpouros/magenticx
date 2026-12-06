@@ -41,6 +41,7 @@ const run = (id: string) => ({ id }) as unknown as InferenceRun;
 type Props = {
   currentConversation: ConversationDetail | null;
   activeConversationRun: InferenceRun | null;
+  deepLinkMessageId?: string | null;
 };
 
 function mount(initialProps: Props, runBranch: Record<string, number> | null = { a1: 0 }) {
@@ -99,6 +100,21 @@ describe("branchMemory", () => {
 });
 
 describe("branch landing", () => {
+  it("opens a link to one message on the branch that holds it, even with a run active", () => {
+    saveBranchSelections("c", { a1: 0 });
+    const { result } = mount(
+      { currentConversation: conv("c"), activeConversationRun: run("r1"), deepLinkMessageId: "a2b" },
+      { a1: 0 },
+    );
+    expect(result.current.branchSelections).toEqual({ __root__: 0, u1: 0, a1: 1, u2b: 0 });
+  });
+
+  it("ignores a link to a message the conversation does not have", () => {
+    saveBranchSelections("c", { a1: 0 });
+    const { result } = mount({ currentConversation: conv("c"), activeConversationRun: null, deepLinkMessageId: "nope" });
+    expect(result.current.branchSelections).toEqual({ a1: 0 });
+  });
+
   it("lands on the branch of the answer whose tasks still work", () => {
     const { result } = mount({
       currentConversation: conv("c", { hasActiveTasks: true, activeTaskMessageId: "a2b" }),

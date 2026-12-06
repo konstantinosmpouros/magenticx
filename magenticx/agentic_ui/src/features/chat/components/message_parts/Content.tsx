@@ -5,6 +5,7 @@ import { Textarea } from "@/shared/ui/textarea";
 import type { ContentBlock, MessageOut } from "@/shared/lib/types";
 import { normalizeBulletMarkdown } from "@/shared/lib/utils";
 import { MessageImagesProvider } from "./MessageImagesProvider";
+import { useRunBlockedReason } from "@/features/chat/lib/runBlockContext";
 
 // ContentBlockView — a timeline content block rendered as markdown. `streaming`
 // while it is the live run's last block, i.e. text may still be arriving in it.
@@ -69,6 +70,9 @@ export function MessageContent({
   onSubmitEdit,
 }: MessageContentProps) {
   const commandName = message.sender === "user" ? (message.command?.name ?? null) : null;
+  // Sending an edit starts a run: with the agent blocked by its providers
+  // (plan 47) Enter keeps the edit open instead; the Send button says why.
+  const runBlockedReason = useRunBlockedReason();
   const normalizedContent = useMemo(
     () => markCommand(normalizeBulletMarkdown(message.content ?? ""), commandName),
     [message.content, commandName],
@@ -95,6 +99,7 @@ export function MessageContent({
 
             if (event.key === "Enter" && !event.shiftKey) {
               event.preventDefault();
+              if (runBlockedReason) return;
               onSubmitEdit?.();
             }
           }}

@@ -1,45 +1,54 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { Check, ListFilter, Search } from "lucide-react";
+import { Check, Command, ListFilter, Search } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 import { Segmented } from "@/shared/ui/segmented";
 import { McpServerTile } from "@/shared/ui/McpServerTile";
-import type { McpServerPicks, McpToolShow } from "@/features/agents/lib/builderMcpTools";
+import { BUILT_IN_GROUP, type ToolGroup, type ToolShow } from "@/features/agents/lib/toolGroups";
 
 /**
- * The Tools tab's search bar with its filter inside it (the approved "A"
- * design): a filter icon at the bar's right end opens a popover with Show as
- * three buttons on top, then a short server list with its own "Find a server"
- * box — about six rows tall and scrolling past that, so it is the same height
- * with five servers or fifty — then "Clear filters". A small count on the icon
- * says how many filters are on.
+ * The search bar of the builder's tool lists (Tools and Approvals) with its
+ * filter inside it (the approved "A" design): a filter icon at the bar's right
+ * end opens a popover with Show as three buttons on top, then a short list of
+ * the cards' sources with its own find box — about six rows tall and scrolling
+ * past that, so it is the same height with five servers or fifty — then
+ * "Clear filters". A small count on the icon says how many filters are on.
+ * Each tab names its own Show options and source words.
  *
  * Composed from the shared Popover and Segmented rather than a menu: the
  * popover holds an input, which a Radix menu's typeahead would swallow.
  */
 
-const SHOW_OPTIONS: { id: McpToolShow; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "on", label: "On" },
-  { id: "off", label: "Off" },
-];
+/** A card's name in the source list: a server's own, or "Built-in". */
+const sourceLabel = (group: ToolGroup): string => (group.id === BUILT_IN_GROUP ? "Built-in" : group.name);
+
+/** One Show option: its button, and the words the filter line uses for it. */
+export type ShowOption = { id: ToolShow; label: string; summary: string };
+
+/** The words of the source list ("Server" / "All servers" / "Find a server"). */
+export type SourceWords = { heading: string; all: string; find: string };
 
 export function ToolsSearchBar({
   query,
   onQuery,
   show,
   onShow,
-  servers,
+  showOptions,
+  sources,
+  sourceWords,
   picked,
   onPicked,
 }: {
   query: string;
   onQuery: (value: string) => void;
-  show: McpToolShow;
-  onShow: (value: McpToolShow) => void;
-  servers: McpServerPicks[];
-  /** The servers kept (empty = every server). */
+  show: ToolShow;
+  onShow: (value: ToolShow) => void;
+  showOptions: ShowOption[];
+  /** The cards the list can keep. */
+  sources: ToolGroup[];
+  sourceWords: SourceWords;
+  /** The cards kept (empty = every card). */
   picked: ReadonlySet<string>;
   onPicked: (next: ReadonlySet<string>) => void;
 }) {
@@ -47,8 +56,8 @@ export function ToolsSearchBar({
   const active = (show !== "all" ? 1 : 0) + (picked.size ? 1 : 0);
   const found = useMemo(() => {
     const q = find.trim().toLowerCase();
-    return q ? servers.filter((entry) => entry.server.name.toLowerCase().includes(q)) : servers;
-  }, [servers, find]);
+    return q ? sources.filter((group) => sourceLabel(group).toLowerCase().includes(q)) : sources;
+  }, [sources, find]);
 
   const toggleServer = (id: string) => {
     const next = new Set(picked);
@@ -101,11 +110,17 @@ export function ToolsSearchBar({
           <p className="px-1.5 pb-1.5 pt-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
             Show
           </p>
-          <Segmented value={show} options={SHOW_OPTIONS} onChange={onShow} ariaLabel="Show" size="sm" />
+          <Segmented
+            value={show}
+            options={showOptions.map(({ id, label }) => ({ id, label }))}
+            onChange={onShow}
+            ariaLabel="Show"
+            size="sm"
+          />
 
           <div className="my-2 h-px bg-border/60" aria-hidden />
           <p className="px-1.5 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-            Server
+            {sourceWords.heading}
           </p>
           <div className="relative mb-1.5">
             <Search
@@ -115,30 +130,38 @@ export function ToolsSearchBar({
             <input
               value={find}
               onChange={(event) => setFind(event.target.value)}
-              placeholder="Find a server"
-              aria-label="Find a server"
+              placeholder={sourceWords.find}
+              aria-label={sourceWords.find}
               spellCheck={false}
               className="h-8 w-full rounded-lg border border-border/70 bg-background/70 pl-8 pr-2 text-[13px] text-foreground outline-none placeholder:text-muted-foreground/80 focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/25"
             />
           </div>
           {/* About six rows, then it scrolls: the popover keeps one height. */}
-          <ul className="scrollbar-muted max-h-[13.5rem] overflow-y-auto overscroll-contain" aria-label="Servers">
+          <ul className="scrollbar-muted max-h-[13.5rem] overflow-y-auto overscroll-contain" aria-label={sourceWords.heading}>
             <li>
-              <ServerOption label="All servers" checked={!picked.size} onSelect={() => onPicked(new Set())} />
+              <ServerOption label={sourceWords.all} checked={!picked.size} onSelect={() => onPicked(new Set())} />
             </li>
-            {found.map((entry) => (
-              <li key={entry.server.id}>
+            {found.map((group) => (
+              <li key={group.id}>
                 <ServerOption
-                  label={entry.server.name}
-                  count={entry.tools.length}
-                  checked={picked.has(entry.server.id)}
-                  onSelect={() => toggleServer(entry.server.id)}
-                  logo={<McpServerTile host={entry.server.logoHost} name={entry.server.name} size="sm" />}
+                  label={sourceLabel(group)}
+                  count={group.rows.length}
+                  checked={picked.has(group.id)}
+                  onSelect={() => toggleServer(group.id)}
+                  logo={
+                    group.id !== BUILT_IN_GROUP ? (
+                      <McpServerTile host={group.server?.logoHost} name={group.name} size="sm" />
+                    ) : (
+                      <span className="flex h-5 w-5 items-center justify-center rounded-md bg-muted text-muted-foreground" aria-hidden>
+                        <Command className="h-3 w-3" />
+                      </span>
+                    )
+                  }
                 />
               </li>
             ))}
             {!found.length ? (
-              <li className="px-2 py-2 text-xs text-muted-foreground">No server matches.</li>
+              <li className="px-2 py-2 text-xs text-muted-foreground">Nothing matches.</li>
             ) : null}
           </ul>
 

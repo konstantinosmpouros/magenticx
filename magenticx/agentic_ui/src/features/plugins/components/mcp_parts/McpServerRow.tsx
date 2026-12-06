@@ -1,10 +1,9 @@
 import { useId, useState } from "react";
 import { motion, type MotionProps } from "framer-motion";
-import { KeyRound, MoreHorizontal, Pencil, Plug, ShieldCheck, Trash2 } from "lucide-react";
+import { KeyRound, MoreHorizontal, Pencil, Plug, Trash2 } from "lucide-react";
 
 import {
   DropdownMenu,
-  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
@@ -29,11 +28,11 @@ const MENU_ITEM = "min-h-9 gap-2.5 [@media(pointer:coarse)]:min-h-11";
 
 /**
  * One of the user's MCP servers on the Plugins page (plan 46): its logo with a
- * status dot on its corner (a dot before the name on phones), its name with a
- * globe when it searches the web, its host and tool count — led by the status
- * in words when it needs attention — Connect / Reconnect when it needs a
- * sign-in, its on/off switch and a ⋯ menu (Test connection, Edit, Trusted,
- * Remove) — everything a server has, on its row, with no Details sheet.
+ * status dot on its corner (a size smaller on phones), its name with a globe
+ * when it searches the web, its host and tool count — led by the status in
+ * words when it needs attention — Connect / Reconnect when it needs a sign-in,
+ * its on/off switch and a ⋯ menu (Test connection, Edit, Remove) — everything
+ * a server has, on its row, with no Details sheet.
  *
  * The row opens in place to list its tools (the chevron turns over). A tool
  * change waiting for review shows under the row at once, open or not, since
@@ -48,7 +47,6 @@ export function McpServerRow({
   expanded,
   onToggle,
   onSetEnabled,
-  onSetTrusted,
   onAcceptChange,
   onTest,
   onEdit,
@@ -66,7 +64,6 @@ export function McpServerRow({
   expanded: boolean;
   onToggle: () => void;
   onSetEnabled: (server: McpServer, enabled: boolean) => void;
-  onSetTrusted: (server: McpServer, trusted: boolean) => void;
   onAcceptChange: (server: McpServer) => void;
   onTest: (server: McpServer) => void;
   onEdit: (server: McpServer) => void;
@@ -93,18 +90,15 @@ export function McpServerRow({
 
   const summary = (
     <>
-      {compact ? null : (
-        <>
-          <RowChevron open={expanded} className={canExpand ? undefined : "invisible"} />
-          <span className="relative shrink-0">
-            <McpServerTile host={server.logoHost} name={server.name} />
-            <McpStatusDot status={status} overlay />
-          </span>
-        </>
-      )}
+      {compact ? null : <RowChevron open={expanded} className={canExpand ? undefined : "invisible"} />}
+      {/* The logo on phones too, a size down (32px fits the row's two text
+          lines, so the row does not grow), with the status dot on its corner. */}
+      <span className="relative shrink-0">
+        <McpServerTile host={server.logoHost} name={server.name} className={compact ? "h-8 w-8" : undefined} />
+        <McpStatusDot status={status} overlay />
+      </span>
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-center gap-2">
-          {compact ? <McpStatusDot status={status} /> : null}
           <span className="truncate text-sm font-semibold text-foreground">{server.name}</span>
           {server.webSearch ? <McpWebSearchMark /> : null}
         </span>
@@ -200,29 +194,6 @@ export function McpServerRow({
                 {addKey ? <KeyRound aria-hidden /> : <Pencil aria-hidden />}
                 {addKey ? "Add key" : server.kind === "catalogue" ? "Replace key" : "Edit"}
               </DropdownMenuItem>
-            ) : null}
-            {server.kind === "remote" ? (
-              <DropdownMenuCheckboxItem
-                checked={server.trusted}
-                disabled={busy}
-                onCheckedChange={(trusted) => onSetTrusted(server, trusted)}
-                // The check sits on the right, so the shield lines up with
-                // the other items' icons.
-                className={cn(
-                  MENU_ITEM,
-                  "items-start py-2 pl-2 pr-8 [&>span:first-child]:left-auto [&>span:first-child]:right-2.5 [&>span:first-child]:top-2.5",
-                )}
-              >
-                <ShieldCheck aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
-                <span className="min-w-0">
-                  <span className="block">Trusted</span>
-                  <span className="mt-0.5 block text-[11.5px] leading-snug text-muted-foreground">
-                    {server.trusted
-                      ? "Its read-only tools follow your approval mode."
-                      : "Every tool asks first, even in Autopilot."}
-                  </span>
-                </span>
-              </DropdownMenuCheckboxItem>
             ) : null}
             <DropdownMenuSeparator />
             <DropdownMenuItem

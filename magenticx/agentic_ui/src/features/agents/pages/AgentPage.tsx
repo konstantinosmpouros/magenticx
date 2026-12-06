@@ -6,7 +6,6 @@ import { useAgentsPage } from "@/features/agents/context";
 import { AgentNotFound, KindBadge, PageHeader } from "@/features/agents/components/page";
 import { useEscapeTo, usePageTitle } from "@/features/agents/hooks/usePageChrome";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/features/agents/lib/styles";
-import { cn } from "@/shared/lib/utils";
 import { AgentDetail } from "@/features/agents/components/detail/AgentDetail";
 import { AgentMemory } from "@/features/agents/components/detail/AgentMemory";
 import { AgentHistory } from "@/features/agents/components/detail/AgentHistory";
@@ -14,6 +13,7 @@ import { AgentSkills } from "@/features/agents/components/detail/AgentSkills";
 import { useAgentHistory } from "@/features/agents/hooks/useAgentHistory";
 import { currentVersion } from "@/features/agents/lib/agentHistory";
 import { useAgentTools } from "@/features/agents/hooks/useAgentTools";
+import { useMcpServerList } from "@/shared/hooks/useMcpServerList";
 import { useAgentModelSlots } from "@/features/agents/hooks/useAgentModelSlots";
 import { AgentModelSection } from "@/features/agents/components/detail/AgentModelSection";
 import { agentModelStatus } from "@/shared/lib/providers";
@@ -74,6 +74,9 @@ export default function AgentPage() {
       ? "overview"
       : requested;
   const tools = useAgentTools({ userId, agentId: agent?.id ?? null, enabled: configurable });
+  // The user's MCP servers: the Tools and Approvals cards' logos, status and order.
+  const mcpQuery = useMcpServerList(configurable ? userId : null);
+  const mcpServers = useMemo(() => mcpQuery.data?.servers ?? [], [mcpQuery.data]);
   // The model each slot runs on for this user (plan 47 §3.5), and whether the
   // agent can run at all: the Overview's Model section and the header's chip.
   const modelSlots = useAgentModelSlots(userId, agent?.id ?? null);
@@ -137,8 +140,6 @@ export default function AgentPage() {
   }
 
   const Icon = agent.icon ?? Bot;
-  // The Tools and Approvals tabs scroll only their tool list (AgentDetail).
-  const toolsFill = (section === "tools" || section === "approvals") && configurable;
   const exporting = exportingId === agent.id;
 
   return (
@@ -205,15 +206,8 @@ export default function AgentPage() {
         }
       />
 
-      {/* The Tools tab fills the height and scrolls only its tool list (the
-          sources and the search stay put); every other tab scrolls the page. */}
-      <div
-        className={cn(
-          "min-h-0 flex-1 px-4 sm:px-6",
-          toolsFill ? "flex flex-col overflow-hidden" : "scrollbar-muted overflow-y-auto",
-        )}
-      >
-        <div className={cn("mx-auto w-full max-w-5xl pt-2", toolsFill ? "flex min-h-0 flex-1 flex-col pb-2" : "pb-10")}>
+      <div className="scrollbar-muted min-h-0 flex-1 overflow-y-auto px-4 sm:px-6">
+        <div className="mx-auto w-full max-w-5xl pb-10 pt-2">
           <AgentDetail
             agent={agent}
             mine={custom}
@@ -225,6 +219,8 @@ export default function AgentPage() {
             onToggleTool={(row) => void tools.toggleTool(row)}
             onSetToolsEnabled={(busyKey, rows, on) => void tools.setToolsEnabled(busyKey, rows, on)}
             onToggleApproval={(row) => void tools.toggleApproval(row)}
+            onSetApprovals={(busyKey, rows, on) => void tools.setApprovals(busyKey, rows, on)}
+            mcpServers={mcpServers}
             section={section}
             onSectionChange={setSection}
             notice={notice}
@@ -251,7 +247,7 @@ export default function AgentPage() {
             versionLabel={versionLabel}
             model={
               section === "overview" ? (
-                <AgentModelSection agentName={agent.name} platform={!custom} slots={modelSlots} />
+                <AgentModelSection slots={modelSlots} />
               ) : null
             }
             history={

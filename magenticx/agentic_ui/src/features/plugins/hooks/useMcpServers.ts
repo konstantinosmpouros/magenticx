@@ -18,18 +18,18 @@ import {
 /** The query key of the user's `mcp.json` view. */
 export const mcpConfigKey = (userId: string | null) => ["plugins", "mcp-config", userId] as const;
 
-type Flag = "enabled" | "trusted";
+type Flag = "enabled";
 
 /**
  * The user's MCP servers and the writes on a saved server (plan 46): on/off
- * and Trusted (optimistic, rolled back with a toast), accept a tool change,
+ * (optimistic, rolled back with a toast), accept a tool change,
  * test again, remove (behind the fresh sign-in when it holds a key).
  *
  * The list is one TanStack query per user. It never holds a secret value:
  * the bridge sends at most a 4-character hint. Any write that may have changed
  * what the `mcp.json` view shows invalidates that query too.
  *
- * Two flag writes can be in flight at once (different servers or flags). A
+ * Two flag writes can be in flight at once (different servers). A
  * reply is the server as it was saved by that write; the intent of every write
  * still in flight is laid back over it, so a second switch never flips back
  * until its own reply lands.
@@ -88,11 +88,7 @@ export function useMcpServers(userId: string | null) {
         else pendingRef.current.delete(server.id);
         // Undo only this flag, against whatever the list holds now.
         setList((prev) => withServerPatch(prev, server.id, { [flag]: !value }));
-        const what =
-          flag === "enabled"
-            ? `Could not turn ${server.name} ${value ? "on" : "off"}`
-            : `Could not ${value ? "trust" : "stop trusting"} ${server.name}`;
-        toastError(toast, what, error);
+        toastError(toast, `Could not turn ${server.name} ${value ? "on" : "off"}`, error);
       } finally {
         syncBusy();
       }
@@ -180,10 +176,6 @@ export function useMcpServers(userId: string | null) {
     (server: McpServer, enabled: boolean) => setFlag(server, "enabled", enabled),
     [setFlag],
   );
-  const setTrusted = useCallback(
-    (server: McpServer, trusted: boolean) => setFlag(server, "trusted", trusted),
-    [setFlag],
-  );
   /** Put a server the bridge just answered with into the list (after an add or an edit). */
   const upsert = useCallback(
     (server: McpServer) => {
@@ -205,7 +197,6 @@ export function useMcpServers(userId: string | null) {
     retry,
     refresh,
     setEnabled,
-    setTrusted,
     acceptToolChange,
     test,
     remove,

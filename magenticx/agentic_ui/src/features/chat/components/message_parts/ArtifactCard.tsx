@@ -1,34 +1,95 @@
-import { useState } from "react";
-import { Download, Eye, FileText, Loader2, PanelRight, Sparkles } from "lucide-react";
-import type { ArtifactBlock, AttachmentOut, MessageOut } from "@/shared/lib/types";
-import { classifyAttachmentPreview } from "@/features/attachments/components/attachment_preview_parts/registry";
+/**
+ * A file the agent presented (`present_artifact`), inline at its place in the
+ * run timeline, as a small "paper thumbnail": a 150px tile with a preview box
+ * — a document's first lines, an image's own picture, else its type's icon —
+ * then its title on one line and "MD · 11.1 KB" under it. Several presented
+ * files in a row sit side by side and wrap (`ArtifactTileRow`, grouped by
+ * `TimelineSequence`).
+ *
+ * The bytes live on the message's matching generated attachment (stored when
+ * the run finishes); the tile reconciles to it by file name. Until it exists
+ * (mid-stream) the tile is a skeleton saying "Preparing…", with no action.
+ *
+ * The whole tile is one button. A presented `.md` is a canvas document (plan
+ * 44): where the chat has a canvas beside it, the tile opens it there (on a
+ * phone too, where it fills the screen); an image opens larger in the shared
+ * lightbox; anything else previews where the preview panel can show it
+ * (desktop), else downloads. A ⤓ in the preview's corner downloads it — shown
+ * on hover or keyboard focus with a pointer, always on a touch screen — unless
+ * download is already what the tile does. The agent's summary is the tile's
+ * tooltip and its accessible description, not a line of its own.
+ *
+ * In a read-only render (a public share: no message handlers) the tile shows
+ * the file without actions, and no preview is fetched (no thumbnail store).
+ *
+ * Built from the shared previews (`FileThumbnail`, `FilePageSnippet`, the
+ * view's `ThumbnailStore`) the Artifacts page uses, so a file looks the same
+ * in both places; the tile chrome itself is ours — no shadcn/Radix primitive
+ * is a file tile.
+ */
+import { useState, type ReactNode } from "react";
+import { Download, LoaderCircle } from "lucide-react";
+
+import type { ArtifactBlock, AttachmentOut, MessageOut, ThumbnailFile } from "@/shared/lib/types";
+import { THUMBNAIL_TILE_WIDTH } from "@/shared/lib/consts";
+import { canvasDocumentPath } from "@/shared/lib/canvasDocuments";
+import { fileExtension, fileIcon, fileIconTone, filePreviewKind, fileTypeOf } from "@/shared/lib/fileKind";
+import { cn } from "@/shared/lib/utils";
 import { useIsMobile } from "@/shared/hooks/use-mobile";
 import { useAttachmentObjectUrl } from "@/shared/hooks/useAttachmentObjectUrl";
+import { FilePageSnippet } from "@/shared/ui/file-page-snippet";
+import { FileThumbnail } from "@/shared/ui/file-thumbnail";
 import { ImageLightbox } from "@/shared/ui/ImageLightbox";
-import { canvasDocumentPath } from "@/shared/lib/canvasDocuments";
+import {
+  classifyAttachmentPreview,
+  formatBytes,
+} from "@/features/attachments/components/attachment_preview_parts/registry";
 import { useCanvasOpener } from "@/features/chat/lib/canvasOpener";
+import { useChatThumbnails } from "@/features/chat/lib/thumbnailContext";
 
 type ArtifactCardProps = {
   block: ArtifactBlock;
   // The owning assistant message + attachment handlers, threaded from
   // ChatMessage. Absent in read-only contexts (e.g. a public share render),
-  // where the card shows metadata without download/preview actions.
+  // where the tile shows the file without actions.
   message?: MessageOut;
   onDownload?: (attachment: AttachmentOut, message: MessageOut) => void;
   onPreview?: (attachment: AttachmentOut, message: MessageOut) => void;
-  /** Fetches the bytes: an image is then shown in place of the card. */
+  /** Fetches the full bytes: an image opens larger in the lightbox. */
   onLoad?: (attachment: AttachmentOut, message: MessageOut) => Promise<Blob>;
 };
 
-// Renders a deliverable the agent presented via present_artifact, inline at its
-// position in the run timeline. The downloadable bytes live on the message's
-// matching generated attachment (persisted at run finalize); we reconcile to it
-// by filename. Until it exists (mid-stream, before finalize), the card shows a
-// "Preparing…" state instead of dead actions. A presented `.md` is a canvas
-// document (plan 44): where the chat has a canvas beside it, the card opens it
-// there; elsewhere (a public share) it previews or downloads as before.
+/** The tile's frame: a fixed width, so a row of tiles wraps into a tidy grid. */
+const TILE = "relative w-[150px] shrink-0 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1";
+/** The preview box: a page-like rounded rectangle above the words. */
+const PREVIEW_BOX = "relative h-24 w-full overflow-hidden rounded-xl border border-border/60 bg-muted/40";
+
+/** A file with no picture or page: its type's icon, centred on the quiet box. */
+function TypeIconTile({ type, name }: { type: ReturnType<typeof fileTypeOf>; name: string }) {
+  const Icon = fileIcon(type, name);
+  return (
+    <div className="flex h-full w-full items-center justify-center bg-muted/60">
+      <Icon size={26} strokeWidth={1.5} aria-hidden className={fileIconTone(type, name)} />
+    </div>
+  );
+}
+
+/**
+ * A run of presented files, side by side; they wrap onto new lines rather
+ * than scroll sideways, at any width.
+ */
+export function ArtifactTileRow({ children }: { children: ReactNode }) {
+  return (
+    <div data-testid="artifact-tile-row" className="flex flex-wrap gap-3">
+      {children}
+    </div>
+  );
+}
+
 export function ArtifactCard({ block, message, onDownload, onPreview, onLoad }: ArtifactCardProps) {
   const isMobile = useIsMobile();
+  const openCanvas = useCanvasOpener();
+  const store = useChatThumbnails();
   const [expanded, setExpanded] = useState(false);
 
   // Every file the agent wrote is stored now, so two can share a name (a/x.md,
@@ -40,177 +101,130 @@ export function ArtifactCard({ block, message, onDownload, onPreview, onLoad }: 
 
   const ready = Boolean(attachment?.blobId);
   const primary = block.title || block.filename;
-  const secondary = block.summary || block.mime || "Document";
-  const previewable = classifyAttachmentPreview({
-    name: block.filename,
-    mime: block.mime ?? "",
-    size: attachment?.size,
-  }).previewable;
-  const canPreview = previewable && !isMobile && Boolean(onPreview);
-  const openCanvas = useCanvasOpener();
+  const mime = block.mime || attachment?.mime || "";
+  const type = fileTypeOf(mime, block.filename);
+  const { thumbnail, snippet } = filePreviewKind(type, mime, block.filename);
+  const meta = [fileExtension(block.filename), formatBytes(attachment?.size)].filter(Boolean).join(" · ");
+  const tooltip = block.summary ? `${primary}\n${block.summary}` : primary;
+
+  const actionable = Boolean(ready && attachment && message);
+  const canDownload = actionable && Boolean(onDownload);
+  const canPreview =
+    actionable &&
+    Boolean(onPreview) &&
+    !isMobile &&
+    classifyAttachmentPreview({ name: block.filename, mime, size: attachment?.size }).previewable;
   const canvasPath =
-    ready && attachment
+    actionable && openCanvas && attachment
       ? canvasDocumentPath({ fileName: attachment.name, sourcePath: attachment.sourcePath })
       : null;
+  const canEnlarge = actionable && thumbnail && Boolean(onLoad);
+
+  // The full image is fetched only once it is opened larger (the tile shows
+  // the bridge's small thumbnail); a failed fetch just closes it again.
+  const fullImage = useAttachmentObjectUrl(
+    expanded && canEnlarge && attachment && message && onLoad ? () => onLoad(attachment, message) : null,
+    expanded && canEnlarge ? (attachment?.blobId ?? null) : null,
+    () => setExpanded(false),
+  );
+  const opening = expanded && !fullImage;
 
   const download = () => {
     if (attachment && message) onDownload?.(attachment, message);
   };
-  const preview = () => {
-    if (attachment && message) onPreview?.(attachment, message);
-  };
-  // A presented image is shown as the image itself; until it loads (or if it
-  // can't), the card below stands in.
-  const mime = block.mime || attachment?.mime || "";
-  const isImage = mime.startsWith("image/") || /\.(png|jpe?g|gif|webp|bmp)$/i.test(block.filename);
-  const imageUrl = useAttachmentObjectUrl(
-    isImage && ready && attachment && message && onLoad ? () => onLoad(attachment, message) : null,
-    isImage && ready ? (attachment?.blobId ?? null) : null,
+  // What the tile does: the canvas, a larger image, a preview, else a download.
+  const action: { label: string; run: (anchor: HTMLElement) => void } | null = canvasPath
+    ? { label: `Open ${primary} in canvas`, run: (anchor) => openCanvas?.(canvasPath, anchor) }
+    : canEnlarge
+      ? { label: `View ${primary} larger`, run: () => setExpanded(true) }
+      : canPreview
+        ? { label: `Preview ${primary}`, run: () => attachment && message && onPreview?.(attachment, message) }
+        : canDownload
+          ? { label: `Download ${primary}`, run: download }
+          : null;
+  // The corner ⤓, unless downloading is already what the tile itself does.
+  const cornerDownload = canDownload && !(action && action.run === download);
+
+  // Previews are fetched only for the owner's ready file (a render with the
+  // message's handlers), through the chat's store.
+  const owner = Boolean(onDownload || onPreview || onLoad);
+  const previewFile: ThumbnailFile | null =
+    store && owner && actionable && attachment
+      ? { attachmentId: attachment.id, name: attachment.name, mime, size: attachment.size }
+      : null;
+  const icon = <TypeIconTile type={type} name={block.filename} />;
+  const preview = !ready ? (
+    <div aria-hidden className="loading-skeleton absolute inset-0" />
+  ) : previewFile && store && thumbnail ? (
+    <FileThumbnail file={previewFile} store={store} width={THUMBNAIL_TILE_WIDTH} fallback={icon} className="h-full w-full" />
+  ) : previewFile && store && snippet ? (
+    <FilePageSnippet file={previewFile} store={store} raw={snippet === "raw"} fallback={icon} compact />
+  ) : (
+    icon
   );
 
-  // Tapping the card is the fallback affordance (esp. mobile, where the hover
-  // actions don't exist): preview on desktop when possible, else download.
-  // A canvas document opens in the canvas, on a phone too (it fills the screen).
-  const activate = (anchor?: HTMLElement | null) =>
-    openCanvas && canvasPath ? openCanvas(canvasPath, anchor) : canPreview ? preview() : download();
+  const body = (
+    <>
+      <div className={PREVIEW_BOX}>
+        <div className="h-full w-full transition-transform duration-200 ease-out group-hover/tile:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover/tile:scale-100">
+          {preview}
+        </div>
+        {opening ? (
+          <span className="absolute inset-0 grid place-items-center bg-background/40">
+            <LoaderCircle size={18} aria-label="Opening" className="animate-spin text-foreground" />
+          </span>
+        ) : null}
+      </div>
+      <span className="mt-1.5 block truncate px-0.5 text-left text-[13px] font-medium leading-snug text-foreground">
+        {primary}
+      </span>
+      <span className="block truncate px-0.5 text-left text-[11px] tabular-nums text-muted-foreground">
+        {ready ? meta || "File" : "Preparing…"}
+      </span>
+    </>
+  );
 
-  if (imageUrl) {
-    return (
-      <>
-        <figure className="w-fit max-w-full motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1">
-          {/* The frame hugs the image, so the download sits on its own corner
-            whatever its shape (a portrait photo is narrower than the column). */}
-          <div className="group/artifact relative w-fit max-w-full">
-            <button
-              type="button"
-              onClick={() => setExpanded(true)}
-              aria-label={`View ${primary} larger`}
-              className="block cursor-zoom-in rounded-2xl focus-ring"
-            >
-              <img
-                src={imageUrl}
-                alt={block.summary || primary}
-                className="block max-h-[28rem] w-auto max-w-full rounded-2xl border border-border/50 bg-muted/20 object-contain shadow-sm transition-transform duration-200 group-hover/artifact:scale-[1.01] sm:max-w-md"
-              />
-            </button>
-            <button
-              type="button"
-              aria-label={`Download ${primary}`}
-              onClick={download}
-              className="absolute right-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-full border border-border/50 bg-background/90 text-foreground shadow-sm backdrop-blur-sm transition hover:scale-105 hover:text-primary focus-visible:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/artifact:opacity-100 touch-hit"
-            >
-              <Download size={14} />
-            </button>
-          </div>
-          <figcaption className="mt-1.5 flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
-            <Sparkles size={11} className="shrink-0 text-primary/70" aria-hidden="true" />
-            <span className="truncate">{primary}</span>
-          </figcaption>
-        </figure>
+  return (
+    <div data-testid="artifact-tile" data-state={ready ? "ready" : "preparing"} className={cn(TILE, "group/tile")}>
+      {action ? (
+        <button
+          type="button"
+          title={tooltip}
+          aria-label={action.label}
+          aria-description={block.summary || undefined}
+          onClick={(e) => action.run(e.currentTarget)}
+          className="block w-full rounded-xl text-left focus-ring"
+        >
+          {body}
+        </button>
+      ) : (
+        <div title={tooltip} aria-busy={!ready || undefined} aria-description={block.summary || undefined}>
+          {body}
+        </div>
+      )}
+      {cornerDownload ? (
+        <button
+          type="button"
+          aria-label={`Download ${primary}`}
+          title="Download"
+          onClick={download}
+          className={cn(
+            "touch-hit absolute right-1.5 top-1.5 z-[1] flex h-7 w-7 items-center justify-center rounded-full border border-border/50 bg-background/90 text-foreground shadow-sm backdrop-blur-sm transition hover:text-primary focus-ring",
+            // A pointer reveals it on hover or keyboard focus; a touch screen has no hover, so it stays.
+            "[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/tile:opacity-100 [@media(hover:hover)]:group-focus-within/tile:opacity-100 [@media(hover:hover)]:focus-visible:opacity-100",
+          )}
+        >
+          <Download size={14} aria-hidden />
+        </button>
+      ) : null}
+      {canEnlarge ? (
         <ImageLightbox
-          src={expanded ? imageUrl : null}
+          src={expanded ? fullImage : null}
           filename={block.filename}
           alt={block.summary || primary}
           onClose={() => setExpanded(false)}
         />
-      </>
-    );
-  }
-
-  return (
-    <div className="w-full max-w-sm motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1">
-      <div
-        role={ready ? "button" : undefined}
-        tabIndex={ready ? 0 : undefined}
-        onClick={ready ? (e) => activate(e.currentTarget) : undefined}
-        onKeyDown={
-          ready
-            ? (e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  activate(e.currentTarget);
-                }
-              }
-            : undefined
-        }
-        className={`group/artifact relative overflow-hidden rounded-2xl border border-border/50 bg-gradient-to-br from-muted/40 to-muted/5 p-3.5 transition-all duration-200 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5 focus-ring ${
-          ready ? "cursor-pointer" : ""
-        }`}
-      >
-        <div className="mb-2 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-primary/70">
-          <Sparkles size={11} aria-hidden="true" />
-          <span>Generated document</span>
-        </div>
-
-        <div className="flex items-start gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-primary/70 text-primary-foreground shadow-sm">
-            <FileText size={18} />
-          </div>
-          <div className="min-w-0 flex-1 pr-1">
-            <div className="truncate text-sm font-semibold text-foreground">{primary}</div>
-            <div className="mt-0.5 line-clamp-2 text-xs leading-snug text-muted-foreground/80">
-              {secondary}
-            </div>
-            {!ready && (
-              <div className="mt-2 flex items-center gap-1.5 text-[11px] text-muted-foreground/60">
-                <Loader2 size={12} className="animate-spin" aria-hidden="true" />
-                <span>Preparing…</span>
-              </div>
-            )}
-            {openCanvas && canvasPath ? (
-              <div className="mt-2 flex items-center gap-1.5 text-[11px] font-medium text-primary/80">
-                <PanelRight size={12} aria-hidden="true" />
-                <span>Open in canvas</span>
-              </div>
-            ) : null}
-          </div>
-        </div>
-
-        {/* Revealed on hover or focus where there is a mouse. A touch screen has
-            no hover, so there the actions sit in the card's flow under the
-            text (never over the title), each with an invisible 44px touch area. */}
-        {ready && attachment && message ? (
-          <div className="absolute right-2.5 top-2.5 flex items-center gap-1 transition-opacity duration-200 [@media(hover:hover)]:pointer-events-none [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/artifact:pointer-events-auto [@media(hover:hover)]:group-hover/artifact:opacity-100 [@media(hover:hover)]:group-focus-within/artifact:pointer-events-auto [@media(hover:hover)]:group-focus-within/artifact:opacity-100 [@media(hover:none)]:static [@media(hover:none)]:mt-3 [@media(hover:none)]:justify-end">
-            {openCanvas && canvasPath ? (
-              <button
-                type="button"
-                aria-label={`Open ${primary} in canvas`}
-                className="relative touch-hit flex h-7 w-7 items-center justify-center rounded-full border border-border/50 bg-background/90 text-foreground shadow-sm backdrop-blur-sm transition hover:scale-105 hover:text-primary focus-ring [--touch-hit-w:32px]"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  openCanvas(canvasPath, e.currentTarget);
-                }}
-              >
-                <PanelRight size={14} />
-              </button>
-            ) : null}
-            {canPreview ? (
-              <button
-                type="button"
-                aria-label={`Preview ${primary}`}
-                className="relative touch-hit flex h-7 w-7 items-center justify-center rounded-full border border-border/50 bg-background/90 text-foreground shadow-sm backdrop-blur-sm transition hover:scale-105 hover:text-primary focus-ring [--touch-hit-w:32px]"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  preview();
-                }}
-              >
-                <Eye size={14} />
-              </button>
-            ) : null}
-            <button
-              type="button"
-              aria-label={`Download ${primary}`}
-              className="relative touch-hit flex h-7 w-7 items-center justify-center rounded-full border border-border/50 bg-background/90 text-foreground shadow-sm backdrop-blur-sm transition hover:scale-105 hover:text-primary focus-ring [--touch-hit-w:32px]"
-              onClick={(e) => {
-                e.stopPropagation();
-                download();
-              }}
-            >
-              <Download size={14} />
-            </button>
-          </div>
-        ) : null}
-      </div>
+      ) : null}
     </div>
   );
 }

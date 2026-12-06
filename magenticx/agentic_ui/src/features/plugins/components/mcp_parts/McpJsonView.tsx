@@ -22,7 +22,7 @@ const BAR_BUTTON =
  * Under the file, the Variables as chips: every `${VARIABLE}` the file uses
  * and whether its value is saved. Values are never in the file and never
  * here; "ends in abcd" and "last used" appear only when the bridge sends them
- * (inside the fresh-sign-in window). On/off, Trusted and per-agent choices
+ * (inside the fresh-sign-in window). On/off and per-agent choices
  * are not in the file: no other client has a field for them.
  */
 export function McpJsonView({

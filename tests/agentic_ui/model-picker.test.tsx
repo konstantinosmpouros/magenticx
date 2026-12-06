@@ -9,8 +9,8 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
  * models of the user's active providers, grouped by provider, each with its
  * context window and reasoning; an empty state that links to Settings →
  * Providers; a saved choice whose provider is off keeps showing, with
- * "Needs OpenAI · off". The agent page's per-slot choice ("Use one model for
- * all", "Back to default", "Choose a model to use this agent"), a draft's
+ * "Needs OpenAI · off". The agent page's per-slot choice ("Back to default",
+ * "All back to default"; an off provider shows on its slot only), a draft's
  * Try it check, and the composer's effort levels from the main model.
  */
 
@@ -235,9 +235,9 @@ describe("the rule's helpers", () => {
   });
 });
 
-function Section({ platform }: { platform: boolean }) {
+function Section() {
   const slots = useAgentModelSlots("u1", "omni");
-  return <AgentModelSection agentName="Omni" platform={platform} slots={slots} />;
+  return <AgentModelSection slots={slots} />;
 }
 
 describe("the agent page's Model section", () => {
@@ -255,13 +255,13 @@ describe("the agent page's Model section", () => {
     api.getAgentModelChoice.mockResolvedValue(blocked);
   });
 
-  it("asks to choose a model when a platform agent's default provider is off", async () => {
-    render(wrap(<Section platform />));
-    expect(await screen.findByText("Choose a model to use this agent")).toBeInTheDocument();
-    expect(screen.getAllByText("Needs OpenAI · off").length).toBe(2);
+  it("shows an off provider on each slot, with no banner above the list", async () => {
+    render(wrap(<Section />));
+    expect((await screen.findAllByText("Needs OpenAI · off")).length).toBe(2);
+    expect(screen.queryByText("Choose a model to use this agent")).toBeNull();
   });
 
-  it("saves one slot, every slot, and back to default", async () => {
+  it("saves one slot, and back to default", async () => {
     const picked: AgentModelChoice = {
       runnable: true,
       slots: [
@@ -270,21 +270,14 @@ describe("the agent page's Model section", () => {
       ],
     };
     api.setAgentModelChoice.mockResolvedValue(picked);
-    render(wrap(<Section platform />));
+    render(wrap(<Section />));
     fireEvent.click(await screen.findByRole("combobox", { name: "Model for Main agent" }));
     fireEvent.click(await screen.findByText("Claude Haiku 5"));
     await waitFor(() =>
       expect(api.setAgentModelChoice).toHaveBeenCalledWith("u1", "omni", { slots: { main: "anthropic:claude-haiku-5" } }),
     );
-
-    fireEvent.click(await screen.findByRole("combobox", { name: "Use one model for every slot" }));
-    fireEvent.click(within(await screen.findByRole("listbox")).getByText("Claude Opus 5"));
-    await waitFor(() =>
-      expect(api.setAgentModelChoice).toHaveBeenLastCalledWith("u1", "omni", { all: "anthropic:claude-opus-5" }),
-    );
-    // The answer is what the section shows: runnable, both slots overridden.
-    await waitFor(() => expect(screen.queryByText("Choose a model to use this agent")).toBeNull());
-    const backs = screen.getAllByRole("button", { name: "Back to default" });
+    // The answer is what the section shows: both slots overridden.
+    const backs = await screen.findAllByRole("button", { name: "Back to default" });
     expect(backs).toHaveLength(2);
     fireEvent.click(backs[1]);
     await waitFor(() =>

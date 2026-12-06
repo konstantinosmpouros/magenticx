@@ -228,9 +228,11 @@ describe("the server behind an MCP tool", () => {
     expect(findMcpToolOrigin("search_repositories", undefined)).toBeNull();
   });
 
-  it("only believes a read-only hint from a trusted server", () => {
-    expect(findMcpToolOrigin("search_repositories", servers)?.readOnly).toBe(false);
+  it("reads a read-only hint the same way from every server: trust plays no part", () => {
+    // GitHub was never marked Trusted; its hint still sets the tile's tone (display only).
+    expect(findMcpToolOrigin("search_repositories", servers)?.readOnly).toBe(true);
     expect(findMcpToolOrigin("list_issues", servers)?.readOnly).toBe(true);
+    expect(findMcpToolOrigin("linear__create_issue", servers)?.readOnly).toBe(false);
   });
 
   it("puts the server on the approval card: its name, its mark and its tone", () => {

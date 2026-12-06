@@ -80,6 +80,28 @@ export function splitWholeBlocks(blocks: readonly SplitBlock[]): WorkedSplit {
 }
 
 /**
+ * The deliverables of one member of a folded answer group that the group's
+ * head draws together, under its row, so presented files that end up next to
+ * each other share one row of tiles even when different messages of the group
+ * presented them. A member before the last gives all its deliverables (all it
+ * shows outside the row); the last gives the deliverables its answer opens
+ * with — those lifted out of the row, then any presented before its first
+ * words — and keeps the rest of its answer in its own place. Indexes into
+ * `blocks`, in order.
+ */
+export function foldedDeliverables(blocks: readonly SplitBlock[], isTail: boolean): number[] {
+  if (!isTail) return splitWholeBlocks(blocks).final;
+  const split = splitWorkedBlocks(blocks);
+  const shown = split ? split.final : blocks.map((_, index) => index);
+  const leading: number[] = [];
+  for (const index of shown) {
+    if (!DELIVERABLE_KINDS.has(blocks[index].kind)) break;
+    leading.push(index);
+  }
+  return leading;
+}
+
+/**
  * Whether a group member draws anything inside the row: a member before the
  * last draws all its non-deliverable blocks there, the last only its steps.
  */

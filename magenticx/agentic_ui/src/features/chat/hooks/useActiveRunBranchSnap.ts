@@ -15,6 +15,11 @@ type UseActiveRunBranchSnapOptions = {
   deriveBranchSelectionsForActiveRun: (detail: ConversationDetail) => Record<string, number> | null;
   branchSelections: BranchSelections;
   setBranchSelections: Dispatch<SetStateAction<Record<string, number>>>;
+  /**
+   * The message the URL asks to open at (`?message=`, the Artifacts page's
+   * "Open in chat"), or null: the conversation enters on its branch.
+   */
+  deepLinkMessageId?: string | null;
 };
 
 /** A reload restores the branch once: the first conversation shown after it. */
@@ -29,6 +34,9 @@ export function resetBranchEntryForTests(reload: boolean): void {
  * Picks the branch a conversation opens on, and remembers it for a reload.
  *
  * On entering a conversation, once its messages are in, in this order:
+ *   0. a link to one message (`?message=`, "Open in chat" on a file): the
+ *      branch that holds it, which an active run then does not move — the
+ *      user asked for that answer, not whichever branch is newest;
  *   1. a reload of the tab: the branch the user was reading before it;
  *   2. an active run: that run's branch;
  *   3. background tasks still working: the branch of the answer that started
@@ -48,6 +56,7 @@ export function useActiveRunBranchSnap({
   deriveBranchSelectionsForActiveRun,
   branchSelections,
   setBranchSelections,
+  deepLinkMessageId = null,
 }: UseActiveRunBranchSnapOptions) {
   const snappedRunIdRef = useRef<string | null>(null);
   const lastSnapConvIdRef = useRef<string | null>(null);
@@ -81,6 +90,16 @@ export function useActiveRunBranchSnap({
     const entering = !entryDoneRef.current && messages.length > 0;
     // What is in state now is about to be replaced by the entry's choice.
     if (entering) staleSelectionsRef.current = branchSelections;
+
+    if (entering && deepLinkMessageId) {
+      const linked = branchSelectionsForMessage(messages, deepLinkMessageId);
+      if (linked) {
+        entryDoneRef.current = true;
+        keepRestoredRef.current = true;
+        setBranchSelections(linked);
+        return;
+      }
+    }
 
     if (entering && entryIsReloadRef.current) {
       const stored = loadBranchSelections(convId);
@@ -124,7 +143,9 @@ export function useActiveRunBranchSnap({
       return;
     }
     if (convChanged) setBranchSelections({});
-    // `branchSelections` is read only to note the stale value on a switch.
+    // `branchSelections` is read only to note the stale value on a switch;
+    // `deepLinkMessageId` only on entering (dropping it from the URL later
+    // must not re-run the entry).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     currentConversation,

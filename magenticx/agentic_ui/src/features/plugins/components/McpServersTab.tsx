@@ -26,7 +26,7 @@ import { StepUpNotice } from "@/shared/ui/step-up-notice";
  *
  * A row opens in place to list its tools, carries its status, Connect when it
  * needs a sign-in, its on/off switch and a ⋯ menu with the rest (Test
- * connection, Edit, Trusted, Remove); a tool change waiting for review shows
+ * connection, Edit, Remove); a tool change waiting for review shows
  * under its row. "+ New MCP server" (the page header, or the empty state)
  * opens the add dialog. The `mcp.json` button opens the same servers as the
  * universal `mcp.json` in a dialog, to copy, download or edit; closing it
@@ -120,7 +120,6 @@ export default function McpServersTab({
             expanded={Boolean(expanded[server.id])}
             onToggle={() => setExpanded((prev) => ({ ...prev, [server.id]: !prev[server.id] }))}
             onSetEnabled={(target, enabled) => void mcp.setEnabled(target, enabled)}
-            onSetTrusted={(target, trusted) => void mcp.setTrusted(target, trusted)}
             onAcceptChange={(target) => void mcp.acceptToolChange(target)}
             onTest={testServer}
             onEdit={(target) => setEditId(target.id)}

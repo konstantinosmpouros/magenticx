@@ -1291,14 +1291,16 @@ function ChatSidebar({
               // Flush with the sidebar's right edge so the scrollbar sits
               // there; pr-2 leaves the scrollbar its room.
               listClassName="min-h-0 flex-1 pb-4"
-              contentClassName="min-h-0 flex-1 space-y-2"
+              // Empty, the guide line and the empty note fill the section down
+              // to the footer (Context, Get started), instead of a short box.
+              contentClassName={cn("min-h-0 flex-1 space-y-2", showEmptyState && "flex min-h-full flex-col")}
               listRef={contentRef}
               onScroll={handleScroll}
             >
               {showInitialSkeleton ? (
                 <ConversationLoadingSkeleton />
               ) : showEmptyState ? (
-                <div className="flex flex-col items-center justify-center gap-1.5 rounded-lg bg-muted/10 py-10 text-center text-muted-foreground">
+                <div className="flex flex-1 flex-col items-center justify-center gap-1.5 rounded-lg bg-muted/10 py-10 text-center text-muted-foreground">
                   <MessageSquare size={28} className="mb-3 text-muted-foreground/60" />
                   <p className="text-sm">No conversations yet</p>
                 </div>

@@ -89,8 +89,9 @@ async def test_the_bundle_lists_only_runnable_servers(mcp_on, session_factory, s
     good = wire["servers"][0]
     assert good == {"id": "r-good", "kind": "remote", "url": "https://good.example.com/mcp",
                     "transport": "streamable_http", "prefix": "good",
-                    "headers": {"Authorization": f"Bearer {MARKED}"}, "trusted": True, "tools_hash": "ab" * 32,
+                    "headers": {"Authorization": f"Bearer {MARKED}"}, "tools_hash": "ab" * 32,
                     "web_search": False}
+    # The row is marked Trusted, but trust plays no part in approvals: it never reaches the agents.
     assert wire["servers"][1]["headers"] == {"X-Api-Key": "hv-123456789012"}
     assert MARKED not in repr(bundle)
 

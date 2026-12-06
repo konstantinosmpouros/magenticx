@@ -12,6 +12,7 @@ import { AgentRunTimeline } from "@/features/chat/components/AgentRunTimeline";
 import { useWorkedGroups } from "@/features/chat/hooks/useWorkedGroups";
 import { groupAnswers, workedGroupLayout } from "@/features/chat/lib/answerGroups";
 import {
+  foldedDeliverables,
   formatWorkedDuration,
   groupHasRunningTask,
   groupWorkedDurationMs,
@@ -110,6 +111,21 @@ describe("splitWorkedBlocks", () => {
 
   it("does not count an empty thinking block as a step", () => {
     expect(splitWorkedBlocks([{ kind: "thinking", items: [] }, { kind: "content" }])).toBeNull();
+  });
+});
+
+describe("foldedDeliverables", () => {
+  it("gives a member before the last all its deliverables", () => {
+    expect(foldedDeliverables(kinds("thinking", "artifact", "content", "chart"), false)).toEqual([1, 3]);
+  });
+
+  it("gives the last member only the deliverables its answer opens with", () => {
+    // Lifted out of the row (1), then presented before its first words (3);
+    // the one after the words (5) stays in the answer's own place.
+    expect(
+      foldedDeliverables(kinds("thinking", "artifact", "thinking", "artifact", "content", "artifact"), true),
+    ).toEqual([1, 3]);
+    expect(foldedDeliverables(kinds("artifact", "content"), true)).toEqual([0]);
   });
 });
 

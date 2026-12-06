@@ -309,14 +309,14 @@ class AgentSpec(BaseModel):
         for tool_name in self.native_tool_names():
             if not is_known_native_tool(tool_name):
                 errors.append(f"unknown native tool: {tool_name!r}")
-        # A mandated gate (``execute``) cannot be cleared from YAML: the run
-        # would force it back on anyway, so a definition saying otherwise is
+        # A mandated gate (``execute``) cannot be cleared from YAML: outside
+        # Autopilot the run asks for it anyway, so a definition saying otherwise is
         # refused at load time rather than silently overridden (plan 11 §3.4).
         locked = locked_gates()
         for tool_name, asks in self.hitl.items():
             if tool_name in locked and not asks:
                 errors.append(
-                    f"hitl.{tool_name}: {tool_name!r} always asks for approval and cannot be set to false"
+                    f"hitl.{tool_name}: {tool_name!r} always asks for approval (in every mode but Autopilot) and cannot be set to false"
                 )
         return errors
 

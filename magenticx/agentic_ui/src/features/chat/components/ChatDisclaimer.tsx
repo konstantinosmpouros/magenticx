@@ -2,7 +2,7 @@ import { cn } from "@/shared/lib/utils";
 
 // At the foot of every chat screen. One constant, so the wording is changed in
 // one place.
-export const CHAT_DISCLAIMER = "mAgenticX is an AI and can make mistakes. Check important answers.";
+export const CHAT_DISCLAIMER = "mAgenticX is an AI and can make mistakes.";
 
 /**
  * The disclaimer, pinned to the bottom edge of the chat card: the last row of

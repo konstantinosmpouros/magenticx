@@ -20,15 +20,28 @@ export type ArtifactHandlers = {
 };
 
 /**
- * Fetches one file's preview on the Artifacts page from the bridge's thumbnail
- * route: an image's WebP at a longest edge, or a text file's first 2 KB.
+ * The least a preview needs to know about a stored file, whichever feature
+ * shows it: the Artifacts page maps its `UserFile` onto it, the chat's
+ * artifact tiles their `AttachmentOut`. `attachmentId` is what the bridge's
+ * thumbnail route is asked for; the rest is for the tile around it.
  */
-export type ThumbnailFetchers = {
-  image: (file: UserFile, width: number) => Promise<Blob>;
-  text: (file: UserFile) => Promise<string>;
+export type ThumbnailFile = {
+  attachmentId: string;
+  name: string;
+  mime: string;
+  size?: number | null;
 };
 
-/** What an Artifacts card previews of a file: an image's picture, or a text file's first lines. */
+/**
+ * Fetches one file's preview from the bridge's thumbnail route: an image's
+ * WebP at a longest edge, or a text file's first 2 KB.
+ */
+export type ThumbnailFetchers = {
+  image: (file: ThumbnailFile, width: number) => Promise<Blob>;
+  text: (file: ThumbnailFile) => Promise<string>;
+};
+
+/** What a preview shows of a file: an image's picture, or a text file's first lines. */
 export type ThumbnailMode = "image" | "text";
 
 // Backend attachment type from API response
