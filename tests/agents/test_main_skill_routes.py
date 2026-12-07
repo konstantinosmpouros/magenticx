@@ -4,6 +4,8 @@ from contextlib import asynccontextmanager
 from types import SimpleNamespace
 from typing import ClassVar
 
+import json
+
 import httpx
 import pytest
 
@@ -388,6 +390,32 @@ async def test_realtime_session_success(client, agents_service, internal_headers
     body = response.json()
     assert body["sdp"] == "v=0\r\nanswer-sdp"
     assert body["voice"] == "verse"
+
+
+async def test_realtime_session_hints_the_languages_and_waits_for_a_finished_thought(
+    client, agents_service, internal_headers, monkeypatch,
+):
+    sent: dict = {}
+
+    class _Capturing(_FakeAsyncClient):
+        async def post(self, url, headers=None, files=None):
+            sent.update(json.loads(files["session"][1]))
+            return await super().post(url, headers=headers, files=files)
+
+    monkeypatch.setattr(agents_service.router_voice.httpx, "AsyncClient", lambda *a, **k: _Capturing())
+    response = await client.post(
+        "/realtime/session",
+        headers=internal_headers,
+        json={"sdp": "v=0\r\noffer", "transcription_prompt": "The speaker speaks Greek or English."},
+    )
+    assert response.status_code == 200
+    audio_in = sent["audio"]["input"]
+    assert audio_in["turn_detection"] == {"type": "semantic_vad", "eagerness": "auto"}
+    # A hint, never a locale lock.
+    assert audio_in["transcription"]["prompt"] == "The speaker speaks Greek or English."
+    assert "language" not in audio_in["transcription"]
+    # Every reply is capped (REALTIME_MAX_OUTPUT_TOKENS).
+    assert sent["max_output_tokens"] == 1024
 
 
 async def test_realtime_session_normalizes_unknown_voice(client, agents_service, internal_headers, monkeypatch):

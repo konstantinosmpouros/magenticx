@@ -702,7 +702,6 @@ export function useChatWorkspace({
     handleSelectPersonality,
     handleSaveCustomInstructions,
     handleSelectVoiceModeVoice,
-    handleSelectVoiceModeLanguage,
   } = usePreferencesHandlers({
     userId,
     userPreferences,
@@ -868,7 +867,7 @@ export function useChatWorkspace({
     userId,
     selectedAgent,
     voiceModeVoice: resolvedPreferences.voiceModeVoice,
-    voiceModeLanguage: resolvedPreferences.voiceModeLanguage,
+    conversationId: currentConversation?.id ?? null,
   });
   // Voice mode is in-component state (no URL) and runs on whatever conversation
   // is current. From a page (Automations, Agents) there is no conversation
@@ -1846,7 +1845,6 @@ export function useChatWorkspace({
     handleSelectPersonality,
     handleSaveCustomInstructions,
     handleSelectVoiceModeVoice,
-    handleSelectVoiceModeLanguage,
     closeReportDialog,
     handleSubmitConversationReport,
     handleShareModeChange,

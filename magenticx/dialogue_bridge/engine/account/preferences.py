@@ -1,15 +1,16 @@
 """A user's preferences: the stored row, read back as the API's ``UserPreferences``.
 
-The voice fields are normalized on the way in and out (an unknown voice or
-language falls back to the default), so a stale stored value never reaches the
-client. The caller owns the transaction: ``save_preferences`` stages the row and
+The voice is normalized on the way in and out (an unknown voice falls back to
+the default), so a stale stored value never reaches the client. Voice mode has
+no language preference: its languages are inferred per session
+(``engine.inference.voice_languages``). The caller owns the transaction: ``save_preferences`` stages the row and
 the route commits.
 """
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import UserPreferencesTable
-from engine.inference.voice import normalize_realtime_voice, normalize_voice_mode_language
+from engine.inference.voice import normalize_realtime_voice
 from schema import UserPreferences
 
 
@@ -31,7 +32,6 @@ async def load_preferences(db: AsyncSession, user_id: str) -> UserPreferences | 
         "personality": row.personality,
         "custom_instructions": row.custom_instructions if isinstance(row.custom_instructions, dict) else {},
         "voice_mode_voice": normalize_realtime_voice(row.voice_mode_voice),
-        "voice_mode_language": normalize_voice_mode_language(row.voice_mode_language),
     }
     return UserPreferences.model_validate(payload)
 
@@ -44,7 +44,6 @@ async def save_preferences(db: AsyncSession, user_id: str, payload: UserPreferen
     result = await db.execute(select(UserPreferencesTable).where(UserPreferencesTable.user_id == user_id))
     existing: UserPreferencesTable | None = result.scalar_one_or_none()
     voice_mode_voice = normalize_realtime_voice(payload.voiceModeVoice)
-    voice_mode_language = normalize_voice_mode_language(payload.voiceModeLanguage)
     # Already normalized by the schema: personality is fail-closed against the
     # preset registry, custom-instruction text sanitized + length-capped.
     custom_instructions = payload.customInstructions.model_dump(mode="json")
@@ -57,7 +56,6 @@ async def save_preferences(db: AsyncSession, user_id: str, payload: UserPreferen
         existing.personality = payload.personality
         existing.custom_instructions = custom_instructions
         existing.voice_mode_voice = voice_mode_voice
-        existing.voice_mode_language = voice_mode_language
     else:
         db.add(
             UserPreferencesTable(
@@ -70,7 +68,6 @@ async def save_preferences(db: AsyncSession, user_id: str, payload: UserPreferen
                 personality=payload.personality,
                 custom_instructions=custom_instructions,
                 voice_mode_voice=voice_mode_voice,
-                voice_mode_language=voice_mode_language,
             )
         )
 
@@ -83,5 +80,4 @@ async def save_preferences(db: AsyncSession, user_id: str, payload: UserPreferen
         personality=payload.personality,
         customInstructions=payload.customInstructions,
         voiceModeVoice=voice_mode_voice,
-        voiceModeLanguage=voice_mode_language,
     )

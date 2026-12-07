@@ -398,8 +398,7 @@ Plan 38, Step 1: the bridge's side of running a workflow (the agents service own
 | `OPENAI_REALTIME_MODEL` | `gpt-realtime` | Realtime model for voice mode. |
 | `REALTIME_DEFAULT_VOICE` | `alloy` | Default TTS voice (lowercased). |
 | `REALTIME_SUPPORTED_VOICES` | `alloy,ash,ballad,coral,echo,sage,shimmer,verse,marin,cedar` | CSV allow-list of selectable voices. |
-| `VOICE_MODE_DEFAULT_LANGUAGE` | `english` | Language voice mode *opens* in when the user has no preference. Not a lock — the model switches to whatever the user actually speaks. |
-| `VOICE_MODE_SUPPORTED_LANGUAGES` | 18 languages (`english,greek,spanish,…`) | CSV allow-list for the opening language. An allow-list because the value is interpolated into the model's system instruction. Keep in sync with `VOICE_MODE_LANGUAGES` in the frontend. |
+| `VOICE_MODE_DEFAULT_LANGUAGES` | `en` | Comma-separated ISO 639-1 codes voice mode falls back on when neither the conversation's script nor the browser names a language. There is no language picker: a session is told the one or two languages the user likely speaks (`engine/inference/voice_languages.py`). |
 
 ### HTTP timeouts (`HttpTimeoutSettings`)
 
@@ -530,6 +529,7 @@ LangGraph + DeepAgents runtime. Configuration splits into runtime infra, the dur
 | `REALTIME_WRITE_TIMEOUT_SECONDS` | `60.0` | Realtime write timeout. |
 | `REALTIME_POOL_TIMEOUT_SECONDS` | `15.0` | Realtime pool timeout. |
 | `REALTIME_ERROR_BODY_MAX_CHARS` | `1000` | Max chars of an upstream error body surfaced. |
+| `REALTIME_MAX_OUTPUT_TOKENS` | `1024` | Ceiling on every voice reply (`max_output_tokens`, 1–4096): a minute or two of speech; bounds a runaway reply's cost. |
 
 ### Agent models
 

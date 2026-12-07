@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import type { RealtimeVoice, VoiceModeLanguage } from "@/shared/lib/consts";
+import type { RealtimeVoice } from "@/shared/lib/consts";
 import { createVoiceModeHandlers } from "@/features/voice/handlers/voice";
 import { useRealtimeVoiceSession } from "@/features/voice/hooks/useRealtimeVoiceSession";
 
@@ -15,7 +15,8 @@ type UseChatVoiceModeArgs = {
   userId: string | null;
   selectedAgent: string;
   voiceModeVoice?: RealtimeVoice;
-  voiceModeLanguage?: VoiceModeLanguage;
+  /** The open conversation, if any: the voice session's context. */
+  conversationId?: string | null;
 };
 
 export function useChatVoiceMode({
@@ -23,7 +24,7 @@ export function useChatVoiceMode({
   userId,
   selectedAgent,
   voiceModeVoice,
-  voiceModeLanguage,
+  conversationId,
 }: UseChatVoiceModeArgs) {
   const voiceSession = useRealtimeVoiceSession({ toast });
 
@@ -49,9 +50,9 @@ export function useChatVoiceMode({
       userId,
       selectedAgent,
       voice: voiceModeVoice,
-      language: voiceModeLanguage,
+      conversationId,
     });
-  }, [selectedAgent, toast, userId, voiceModeLanguage, voiceModeVoice, voiceSession]);
+  }, [conversationId, selectedAgent, toast, userId, voiceModeVoice, voiceSession]);
 
   const { handleVoiceMode } = createVoiceModeHandlers({
     toast,

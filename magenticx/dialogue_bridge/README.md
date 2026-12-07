@@ -635,7 +635,7 @@ The preferences surface is:
 - `PUT /v1/preferences/{user_id}`
 - `GET` / `PUT /v1/preferences/{user_id}/approval-mode`
 
-Current payload fields: `suggestionsEnabled`, `showMessageTokenUsage`, `searchPastConvs`, `useMemory`, `improveModel`, `personality`, `customInstructions`, `voiceModeVoice`, `voiceModeLanguage`.
+Current payload fields: `suggestionsEnabled`, `showMessageTokenUsage`, `searchPastConvs`, `useMemory`, `improveModel`, `personality`, `customInstructions`, `voiceModeVoice`.
 
 Tool control is not a global preference. It is a per-(user, agent) choice in `user_agent_tool_prefs` (Settings → Agents); the old `user_preferences.tools` column was dropped in migration `0016_retire_enabled_tools`. Full flow: [docs/flows/user-preferences.md](../../docs/flows/user-preferences.md).
 

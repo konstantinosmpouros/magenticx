@@ -11,7 +11,6 @@ import {
   PROVIDERS_TAB,
   type PersonalityId,
   type RealtimeVoice,
-  type VoiceModeLanguage,
 } from "@/shared/lib/consts";
 import {
   Agent,
@@ -142,7 +141,6 @@ type ProfilePanelProps = {
   /** Persists the custom-instructions document; resolves true on success. */
   onSaveCustomInstructions?: (value: CustomInstructions) => Promise<boolean>;
   onSelectVoiceModeVoice?: (voice: RealtimeVoice) => void;
-  onSelectVoiceModeLanguage?: (language: VoiceModeLanguage) => void;
   preferencesSaving?: boolean;
   // Usage tab — the conversation open in the chat (null when none), for the
   // Overview's shortcut straight to its analysis; the data is fetched there.
@@ -180,7 +178,6 @@ export default function ProfilePanel({
   onSelectPersonality,
   onSaveCustomInstructions,
   onSelectVoiceModeVoice,
-  onSelectVoiceModeLanguage,
   preferencesSaving = false,
   conversationId = null,
   conversationTitle = null,
@@ -323,7 +320,6 @@ export default function ProfilePanel({
                         userPreferences={userPreferences}
                         preferencesSaving={preferencesSaving}
                         onSelectVoiceModeVoice={onSelectVoiceModeVoice}
-                        onSelectVoiceModeLanguage={onSelectVoiceModeLanguage}
                       />
                     ) : null}
 

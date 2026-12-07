@@ -21,6 +21,10 @@ class RealtimeSessionRequest(BaseModel):
     model: Optional[str] = Field(default=None, min_length=1)
     voice: Optional[str] = Field(default=None, min_length=1)
     instructions: str = Field(default="", max_length=20000)
+    #: The speech-to-text hint naming the languages the user likely speaks
+    #: ("The speaker speaks Greek or English."), built by the bridge from its
+    #: known-language table. A hint, never a locale lock.
+    transcription_prompt: str = Field(default="", max_length=200)
     metadata: Dict[str, Any] = Field(default_factory=dict)
 
 

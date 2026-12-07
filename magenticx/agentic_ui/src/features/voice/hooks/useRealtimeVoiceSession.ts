@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { RealtimeVoice, VoiceModeLanguage } from "@/shared/lib/consts";
+import {
+  VOICE_IDLE_MS,
+  VOICE_SESSION_MAX_MS,
+  VOICE_SESSION_WARNING_MS,
+  VOICE_TEXT_MAX_CHARS,
+  type RealtimeVoice,
+} from "@/shared/lib/consts";
 import type { VoiceModeStatus } from "@/shared/lib/types";
 import { createRealtimeVoiceSession } from "@/shared/lib/api";
 import { toastError } from "@/shared/lib/toast";
@@ -15,7 +21,8 @@ type StartVoiceSessionArgs = {
   userId: string;
   selectedAgent: string;
   voice?: RealtimeVoice;
-  language?: VoiceModeLanguage;
+  /** The open conversation: its recent messages are the session's context and language hint. */
+  conversationId?: string | null;
 };
 
 type UseRealtimeVoiceSessionArgs = {
@@ -28,6 +35,12 @@ const asRecord = (value: unknown): RealtimeEvent =>
   value && typeof value === "object" ? (value as RealtimeEvent) : {};
 
 const readString = (value: unknown): string => (typeof value === "string" ? value : "");
+
+/** The browser's preferred languages (`navigator.languages`), at most eight, for the session request. */
+const browserLanguages = (): string[] => {
+  const list = typeof navigator === "undefined" ? [] : navigator.languages?.length ? navigator.languages : [navigator.language];
+  return list.filter((tag): tag is string => typeof tag === "string" && tag.length > 0 && tag.length <= 35).slice(0, 8);
+};
 
 export function useRealtimeVoiceSession({ toast }: UseRealtimeVoiceSessionArgs) {
   const [status, setStatus] = useState<VoiceModeStatus>("closed");
@@ -46,8 +59,54 @@ export function useRealtimeVoiceSession({ toast }: UseRealtimeVoiceSessionArgs) 
   // Bumped on every start() and close(); in-flight start() awaits compare against
   // their captured value and bail out if the user already closed the session.
   const generationRef = useRef(0);
+  // The session's limits (VOICE_SESSION_MAX_MS, VOICE_IDLE_MS): the stream
+  // goes straight to OpenAI, so only the browser can end a forgotten one.
+  const sessionTimersRef = useRef<number[]>([]);
+  const idleTimerRef = useRef<number | null>(null);
+  // End the session for a limit; set below, read by the timers (no dependency cycle).
+  const endForLimitRef = useRef<(title: string, description: string) => void>(() => {});
+
+  const clearLimitTimers = useCallback(() => {
+    sessionTimersRef.current.forEach((id) => window.clearTimeout(id));
+    sessionTimersRef.current = [];
+    if (idleTimerRef.current !== null) window.clearTimeout(idleTimerRef.current);
+    idleTimerRef.current = null;
+  }, []);
+
+  /** Something happened (speech, a reply, a typed message): the idle clock starts over. */
+  const markActivity = useCallback(() => {
+    if (idleTimerRef.current !== null) window.clearTimeout(idleTimerRef.current);
+    idleTimerRef.current = window.setTimeout(
+      () =>
+        endForLimitRef.current(
+          "Voice mode ended",
+          `Nobody spoke for ${VOICE_IDLE_MS / 60_000} minutes, so it closed to free the microphone.`,
+        ),
+      VOICE_IDLE_MS,
+    );
+  }, []);
+
+  /** The session's own clock: a notice a minute before the end, then the end. */
+  const armSessionLimit = useCallback(() => {
+    sessionTimersRef.current = [
+      window.setTimeout(
+        () => toast({ title: "Voice mode ends in a minute", description: "Start it again to keep talking." }),
+        VOICE_SESSION_MAX_MS - VOICE_SESSION_WARNING_MS,
+      ),
+      window.setTimeout(
+        () =>
+          endForLimitRef.current(
+            "Voice mode ended",
+            `A voice session lasts at most ${VOICE_SESSION_MAX_MS / 60_000} minutes. Start it again to keep talking.`,
+          ),
+        VOICE_SESSION_MAX_MS,
+      ),
+    ];
+    markActivity();
+  }, [markActivity, toast]);
 
   const cleanup = useCallback(() => {
+    clearLimitTimers();
     try {
       dcRef.current?.close();
     } catch {
@@ -70,11 +129,20 @@ export function useRealtimeVoiceSession({ toast }: UseRealtimeVoiceSessionArgs) 
     remoteAudioRef.current = null;
     setMicStream(null);
     setReplyStream(null);
-  }, []);
+  }, [clearLimitTimers]);
 
   const handleRealtimeEvent = useCallback(
     (event: RealtimeEvent) => {
       const type = readString(event.type);
+      // Speech, a reply starting, its audio, its end: the session is in use.
+      if (
+        type === "input_audio_buffer.speech_started" ||
+        type === "response.created" ||
+        type === "response.output_audio.delta" ||
+        type === "response.audio.delta" ||
+        type === "response.done"
+      )
+        markActivity();
       if (type === "input_audio_buffer.speech_started") setStatus("listening");
       if (type === "input_audio_buffer.speech_stopped") setStatus("thinking");
       if (type === "response.created") setStatus("thinking");
@@ -95,11 +163,11 @@ export function useRealtimeVoiceSession({ toast }: UseRealtimeVoiceSessionArgs) 
         setStatus("error");
       }
     },
-    [muted, cleanup],
+    [muted, cleanup, markActivity],
   );
 
   const start = useCallback(
-    async ({ userId, selectedAgent, voice, language }: StartVoiceSessionArgs) => {
+    async ({ userId, selectedAgent, voice, conversationId }: StartVoiceSessionArgs) => {
       if (!userId || !selectedAgent || status !== "closed") return;
       const myGeneration = ++generationRef.current;
       const isStale = () => generationRef.current !== myGeneration;
@@ -150,6 +218,7 @@ export function useRealtimeVoiceSession({ toast }: UseRealtimeVoiceSessionArgs) 
         dc.addEventListener("open", () => {
           if (isStale()) return;
           setStatus("listening");
+          armSessionLimit();
         });
         // deepcode ignore InsufficientPostmessageValidation: a WebRTC data-channel message from the realtime peer, not window.postMessage; no other origin can send on it.
         dc.addEventListener("message", (message) => {
@@ -169,9 +238,12 @@ export function useRealtimeVoiceSession({ toast }: UseRealtimeVoiceSessionArgs) 
 
         const session = await createRealtimeVoiceSession(userId, {
           agentId: selectedAgent,
+          conversationId: conversationId ?? null,
           sdp: offer.sdp,
           voice,
-          language,
+          // The bridge infers the one or two languages the user likely speaks
+          // from these and the chat (no picker): never a language unspoken.
+          browserLanguages: browserLanguages(),
         });
         if (isStale()) return;
         await pc.setRemoteDescription({ type: "answer", sdp: session.sdp });
@@ -184,7 +256,7 @@ export function useRealtimeVoiceSession({ toast }: UseRealtimeVoiceSessionArgs) 
         toastError(toast, "Voice mode failed", error, { description: message });
       }
     },
-    [cleanup, handleRealtimeEvent, status, toast],
+    [armSessionLimit, cleanup, handleRealtimeEvent, status, toast],
   );
 
   const close = useCallback(async () => {
@@ -196,6 +268,14 @@ export function useRealtimeVoiceSession({ toast }: UseRealtimeVoiceSessionArgs) 
     userIdRef.current = null;
   }, [cleanup]);
 
+  // Kept current in an effect, not during render: the timers call it later.
+  useEffect(() => {
+    endForLimitRef.current = (title: string, description: string) => {
+      void close();
+      toast({ title, description });
+    };
+  }, [close, toast]);
+
   const toggleMute = useCallback(() => {
     const nextMuted = !muted;
     localStreamRef.current?.getAudioTracks().forEach((track) => {
@@ -203,7 +283,8 @@ export function useRealtimeVoiceSession({ toast }: UseRealtimeVoiceSessionArgs) 
     });
     setMuted(nextMuted);
     setStatus(nextMuted ? "muted" : "listening");
-  }, [muted]);
+    markActivity();
+  }, [markActivity, muted]);
 
   const interrupt = useCallback(() => {
     if (dcRef.current?.readyState === "open") {
@@ -213,7 +294,8 @@ export function useRealtimeVoiceSession({ toast }: UseRealtimeVoiceSessionArgs) 
   }, [muted]);
 
   const sendText = useCallback((text: string) => {
-    const trimmed = text.trim();
+    // Typed text goes to OpenAI as is: bounded like any input we pass on.
+    const trimmed = text.trim().slice(0, VOICE_TEXT_MAX_CHARS);
     if (!trimmed || dcRef.current?.readyState !== "open") return;
     dcRef.current.send(
       JSON.stringify({
@@ -227,7 +309,8 @@ export function useRealtimeVoiceSession({ toast }: UseRealtimeVoiceSessionArgs) 
     );
     dcRef.current.send(JSON.stringify({ type: "response.create" }));
     setStatus("thinking");
-  }, []);
+    markActivity();
+  }, [markActivity]);
 
   useEffect(() => () => cleanup(), [cleanup]);
 

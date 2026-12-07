@@ -27,8 +27,10 @@ from engine.inference.voice import (
     load_owned_voice_conversation,
     load_realtime_agent,
     preferred_realtime_voice,
-    preferred_voice_mode_language,
+    recent_texts,
+    transcription_prompt,
 )
+from engine.inference.voice_languages import likely_languages
 from utils.validators import validate_userId
 
 
@@ -58,25 +60,33 @@ async def createRealtimeVoiceSession(
     conversation = await load_owned_voice_conversation(db, user_id, payload.conversationId) if payload.conversationId else None
 
     if conversation and conversation.agent_id != agent.id:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Selected agent does not match this conversation.")
+        # The composer's agent is not the conversation's (the picker moved on):
+        # voice still starts, just without that conversation as its context —
+        # its history belongs to another agent's persona.
+        logger.info("realtime_voice_context_skipped", "Voice session started without the conversation's context",
+                    reason="agent_mismatch")
+        conversation = None
 
     voice = await preferred_realtime_voice(db, user_id, payload.voice)
-    language = await preferred_voice_mode_language(db, user_id, payload.language)
+    # The one or two languages the user likely speaks: from the conversation's
+    # script, then the browser's languages (no picker; see voice_languages).
+    languages = likely_languages(recent_texts(conversation), payload.browserLanguages)
     model = settings.voice.realtime_model
     upstream = await create_realtime_session_with_agents(
         user_id=user_id,
         sdp=payload.sdp,
         model=model,
         voice=voice,
-        instructions=build_voice_instructions(agent, conversation, language),
+        instructions=build_voice_instructions(agent, conversation, languages),
+        transcription_prompt=transcription_prompt(languages),
         metadata={
             "user_id": user_id,
             "conversation_id": conversation.id if conversation else None,
             "agent_id": agent.id,
-            "voice_mode_language": language,
+            "voice_mode_languages": ",".join(languages),
         },
     )
-    logger.info("realtime_voice_session_created", "Realtime voice session created", conversation_id=conversation.id if conversation else None, agent_id=agent.id, model=model, voice=voice, voice_mode_language=language)
+    logger.info("realtime_voice_session_created", "Realtime voice session created", conversation_id=conversation.id if conversation else None, agent_id=agent.id, model=model, voice=voice, voice_mode_languages=languages)
     return RealtimeVoiceSessionOut(
         sdp=upstream["sdp"],
         model=str(upstream.get("model") or model),

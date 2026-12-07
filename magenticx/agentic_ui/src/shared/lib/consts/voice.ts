@@ -10,7 +10,7 @@
  * the read-aloud endpoint).
  *
  * Deliberately a LEAF (no imports): `types/preferences.ts` and `types/voice.ts`
- * import `RealtimeVoice` / `VoiceModeLanguage` from here directly rather than
+ * import `RealtimeVoice` from here directly rather than
  * through the consts barrel, which would otherwise close a module cycle.
  */
 
@@ -31,41 +31,19 @@ export type RealtimeVoice = (typeof REALTIME_VOICES)[number]["id"];
 
 export const DEFAULT_REALTIME_VOICE: RealtimeVoice = "alloy";
 
+
 /**
- * The language voice mode OPENS in — not a lock.
+ * Voice mode's limits. The audio goes straight from the browser to OpenAI
+ * (WebRTC), on the user's own key, so these are kept here: nothing on our side
+ * sees the stream to stop it.
  *
- * The bridge builds one instruction template with this value interpolated and
- * then tells the model to mirror whatever language the user actually speaks, so
- * a mismatch corrects itself on the first utterance. The preference only
- * decides the first turn, which is why the list can be this wide: there is no
- * per-language prompt to author, and the Realtime session pins no transcription
- * locale either.
- *
- * Must stay in sync with `supported_voice_mode_languages` in the bridge
- * (dialogue_bridge/core/settings.py) — an id the bridge rejects silently falls
- * back to its default, so the picker would show a language that never applies.
+ * - A session ends after VOICE_SESSION_MAX_MS, with a notice
+ *   VOICE_SESSION_WARNING_MS before (OpenAI's own cap is longer).
+ * - A session nobody speaks in — no speech, no reply — for VOICE_IDLE_MS ends
+ *   too: a forgotten open tab keeps a paid session and the microphone open.
+ * - A typed message in voice mode is cut at VOICE_TEXT_MAX_CHARS.
  */
-export const VOICE_MODE_LANGUAGES = [
-  { id: "english", label: "English", native: "English" },
-  { id: "greek", label: "Greek", native: "Ελληνικά" },
-  { id: "spanish", label: "Spanish", native: "Español" },
-  { id: "french", label: "French", native: "Français" },
-  { id: "german", label: "German", native: "Deutsch" },
-  { id: "italian", label: "Italian", native: "Italiano" },
-  { id: "portuguese", label: "Portuguese", native: "Português" },
-  { id: "dutch", label: "Dutch", native: "Nederlands" },
-  { id: "polish", label: "Polish", native: "Polski" },
-  { id: "romanian", label: "Romanian", native: "Română" },
-  { id: "turkish", label: "Turkish", native: "Türkçe" },
-  { id: "arabic", label: "Arabic", native: "العربية" },
-  { id: "hindi", label: "Hindi", native: "हिन्दी" },
-  { id: "russian", label: "Russian", native: "Русский" },
-  { id: "ukrainian", label: "Ukrainian", native: "Українська" },
-  { id: "chinese", label: "Chinese", native: "中文" },
-  { id: "japanese", label: "Japanese", native: "日本語" },
-  { id: "korean", label: "Korean", native: "한국어" },
-] as const;
-
-export type VoiceModeLanguage = (typeof VOICE_MODE_LANGUAGES)[number]["id"];
-
-export const DEFAULT_VOICE_MODE_LANGUAGE: VoiceModeLanguage = "english";
+export const VOICE_SESSION_MAX_MS = 30 * 60_000;
+export const VOICE_SESSION_WARNING_MS = 60_000;
+export const VOICE_IDLE_MS = 3 * 60_000;
+export const VOICE_TEXT_MAX_CHARS = 4_000;

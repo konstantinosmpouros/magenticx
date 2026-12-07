@@ -1,9 +1,9 @@
 // ------------------------------------------------------
 // Voice Mode Schemas
 // ------------------------------------------------------
-// RealtimeVoice / VoiceModeLanguage come from the consts LEAF module directly
+// RealtimeVoice comes from the consts LEAF module directly
 // (never the `../consts` barrel) — see the note in `./preferences`.
-import type { RealtimeVoice, VoiceModeLanguage } from "../consts/voice";
+import type { RealtimeVoice } from "../consts/voice";
 
 // `RealtimeVoiceSessionResponse` is inferred from its Zod schema
 // (see `../schemas`).
@@ -17,7 +17,8 @@ export type RealtimeVoiceSessionRequest = {
   conversationId?: string | null;
   sdp: string;
   voice?: RealtimeVoice;
-  language?: VoiceModeLanguage;
+  /** `navigator.languages`: the bridge infers the likely languages from them and the chat. */
+  browserLanguages?: string[];
 };
 
 export type RealtimeVoiceConversationEventRequest = {

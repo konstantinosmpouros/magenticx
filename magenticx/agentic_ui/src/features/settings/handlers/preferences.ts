@@ -5,16 +5,13 @@ import type { CustomInstructions, UserPreferences } from "@/shared/lib/types";
 import {
   DEFAULT_PERSONALITY,
   DEFAULT_REALTIME_VOICE,
-  DEFAULT_VOICE_MODE_LANGUAGE,
   type PersonalityId,
   type RealtimeVoice,
-  type VoiceModeLanguage,
 } from "@/shared/lib/consts";
 import {
   normalizeCustomInstructions,
   normalizePersonality,
   normalizeRealtimeVoice,
-  normalizeVoiceModeLanguage,
 } from "@/shared/lib/utils";
 
 // Preferences handlers derive the tool toggle model shown in settings and persist changes optimistically.
@@ -35,7 +32,6 @@ export type PreferencesHandlers = {
   handleSelectPersonality: (personality: PersonalityId) => Promise<void>;
   handleSaveCustomInstructions: (customInstructions: CustomInstructions) => Promise<boolean>;
   handleSelectVoiceModeVoice: (voice: RealtimeVoice) => Promise<void>;
-  handleSelectVoiceModeLanguage: (language: VoiceModeLanguage) => Promise<void>;
 };
 
 type PreferencesCtx = {
@@ -69,7 +65,6 @@ export function usePreferencesHandlers(ctx: PreferencesCtx): PreferencesHandlers
       personality: DEFAULT_PERSONALITY,
       customInstructions: normalizeCustomInstructions(undefined),
       voiceModeVoice: DEFAULT_REALTIME_VOICE,
-      voiceModeLanguage: DEFAULT_VOICE_MODE_LANGUAGE,
     }),
     [],
   );
@@ -79,7 +74,6 @@ export function usePreferencesHandlers(ctx: PreferencesCtx): PreferencesHandlers
     personality: normalizePersonality(userPreferences?.personality),
     customInstructions: normalizeCustomInstructions(userPreferences?.customInstructions),
     voiceModeVoice: normalizeRealtimeVoice(userPreferences?.voiceModeVoice),
-    voiceModeLanguage: normalizeVoiceModeLanguage(userPreferences?.voiceModeLanguage),
   };
 
   // The PUT endpoint is a FULL replacement: every save must carry every field.
@@ -94,7 +88,6 @@ export function usePreferencesHandlers(ctx: PreferencesCtx): PreferencesHandlers
     personality: resolvedPreferences.personality,
     customInstructions: resolvedPreferences.customInstructions,
     voiceModeVoice: resolvedPreferences.voiceModeVoice,
-    voiceModeLanguage: resolvedPreferences.voiceModeLanguage,
     ...overrides,
   });
 
@@ -194,15 +187,6 @@ export function usePreferencesHandlers(ctx: PreferencesCtx): PreferencesHandlers
     );
   };
 
-  const handleSelectVoiceModeLanguage = async (language: VoiceModeLanguage) => {
-    const nextLanguage = normalizeVoiceModeLanguage(language);
-    if (nextLanguage === normalizeVoiceModeLanguage(resolvedPreferences.voiceModeLanguage)) return;
-    await persistPrefs(
-      snapshotPrefs({ voiceModeLanguage: nextLanguage }),
-      "Could not update voice mode language",
-    );
-  };
-
   return {
     resolvedPreferences,
     handleToggleSuggestionsEnabled,
@@ -213,6 +197,5 @@ export function usePreferencesHandlers(ctx: PreferencesCtx): PreferencesHandlers
     handleSelectPersonality,
     handleSaveCustomInstructions,
     handleSelectVoiceModeVoice,
-    handleSelectVoiceModeLanguage,
   };
 }

@@ -165,10 +165,22 @@ async def create_realtime_session(
         "type": "realtime",
         "model": model,
         "instructions": req.instructions,
+        # A ceiling on every reply: speech is short, and a runaway answer is
+        # paid by the user's own key.
+        "max_output_tokens": settings.realtime.max_output_tokens,
         "audio": {
             "input": {
-                "turn_detection": {"type": "server_vad"},
-                "transcription": {"model": settings.runtime_models.dictation},
+                # Semantic turn detection ends a turn when the speaker has
+                # finished a thought, not at the first pause, so a hesitation
+                # mid-sentence (or background noise) no longer cuts the user off.
+                "turn_detection": {"type": "semantic_vad", "eagerness": "auto"},
+                # The likely languages as a hint, no `language` lock: speech in
+                # another one is still transcribed, but a short Greek phrase is
+                # no longer written down as Spanish.
+                "transcription": {
+                    "model": settings.runtime_models.dictation,
+                    **({"prompt": req.transcription_prompt} if req.transcription_prompt else {}),
+                },
             },
             "output": {"voice": voice},
         },

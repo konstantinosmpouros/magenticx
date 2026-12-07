@@ -517,7 +517,7 @@ async def test_speech_and_realtime_voice_use_openai_only(run_env, seeded_user):
     await transcribe_dictation_audio(b"wave", user_id=uid, filename="x.wav", content_type="audio/wav")
     await generate_read_aloud_audio("Hello", "shimmer", user_id=uid)
     await create_realtime_session_with_agents(user_id=uid, sdp="offer", model="m", voice="v",
-                                              instructions="i", metadata={})
+                                              instructions="i", transcription_prompt="", metadata={})
     assert [_creds(r) for r in seen] == [{"openai": OPENAI_KEY}] * 3
 
 
@@ -529,7 +529,7 @@ async def test_voice_is_refused_without_openai_active(run_env, seeded_user, stat
     for call in (
         transcribe_dictation_audio(b"wave", user_id=uid, filename="x.wav", content_type="audio/wav"),
         generate_read_aloud_audio("Hello", None, user_id=uid),
-        create_realtime_session_with_agents(user_id=uid, sdp="o", model="m", voice="v", instructions="i", metadata={}),
+        create_realtime_session_with_agents(user_id=uid, sdp="o", model="m", voice="v", instructions="i", transcription_prompt="", metadata={}),
     ):
         with pytest.raises(HTTPException) as refused:
             await call

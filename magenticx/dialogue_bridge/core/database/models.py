@@ -230,7 +230,6 @@ class UserPreferencesTable(Base):
     # prompts only while `enabled` is true.
     custom_instructions = Column(JSON, nullable=False, default=dict, server_default="{}")
     voice_mode_voice = Column(String, nullable=False, server_default="alloy")
-    voice_mode_language = Column(String, nullable=False, server_default="english")
     # The approval mode the person last used (plan 39): a new conversation
     # starts in it. NULL = never switched, i.e. "ask_changes". Kept out of the
     # full-replace preferences payload; written by the mode routes only

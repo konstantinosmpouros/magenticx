@@ -27,11 +27,12 @@ from engine.inference.voice import (
     create_realtime_session_with_agents,
     load_realtime_agent,
     normalize_realtime_voice,
-    normalize_voice_mode_language,
     preferred_realtime_voice,
-    preferred_voice_mode_language,
     recent_history_for_voice_instructions,
+    recent_texts,
+    transcription_prompt,
 )
+from engine.inference.voice_languages import likely_languages, script_language, tag_language
 
 
 # ---------------------------------------------------------------------------
@@ -90,7 +91,7 @@ def install_fake_client(module, monkeypatch, handler):
 
 
 # ---------------------------------------------------------------------------
-# voice.normalize_realtime_voice / normalize_voice_mode_language
+# voice.normalize_realtime_voice
 # ---------------------------------------------------------------------------
 def test_normalize_realtime_voice_supported_passthrough():
     assert normalize_realtime_voice("Shimmer") == "shimmer"
@@ -114,13 +115,31 @@ def test_normalize_realtime_voice_falls_back_to_default(value):
     assert normalize_realtime_voice(value) == "alloy"
 
 
-def test_normalize_voice_mode_language_greek():
-    assert normalize_voice_mode_language("Greek") == "greek"
+# ---------------------------------------------------------------------------
+# voice_languages: the languages a user likely speaks (no picker)
+# ---------------------------------------------------------------------------
+def test_a_scripts_language_and_a_browser_tags():
+    assert script_language("Γεια σου, τι κάνεις;") == "el"
+    assert script_language("Привет") == "ru"
+    assert script_language("こんにちは世界") == "ja"  # kana before Han: not Chinese
+    assert script_language("Hola, ¿qué tal?") is None  # Latin is ambiguous: no guess
+    assert tag_language("el-GR") == "el" and tag_language("en_US") == "en"
+    assert tag_language("xx-YY") is None and tag_language("<script>") is None
 
 
-def test_normalize_voice_mode_language_unknown_defaults_english():
-    assert normalize_voice_mode_language("does-not-exist") == "english"
-    assert normalize_voice_mode_language(None) == "english"
+def test_a_greek_conversation_opens_in_greek_with_english_beside_it():
+    assert likely_languages(["Hello", "Γεια σου"], ["en-US"]) == ["el", "en"]
+
+
+def test_the_browser_decides_without_a_scripted_message():
+    assert likely_languages(["Hola, ¿qué tal?"], ["el-GR", "en"]) == ["el", "en"]
+    assert likely_languages([], ["fr-FR"]) == ["fr", "en"]
+    # Unknown tags and nothing else: the configured default, English.
+    assert likely_languages([], ["xx", "not a tag"]) == ["en"]
+
+
+def test_at_most_two_languages_the_newest_script_first():
+    assert likely_languages(["Привет", "Γεια"], ["de"]) == ["el", "ru"]
 
 
 # ---------------------------------------------------------------------------
@@ -146,22 +165,30 @@ def test_recent_history_empty_when_no_messages():
     assert recent_history_for_voice_instructions(conversation) == ""
 
 
-def test_build_voice_instructions_english_no_history():
+def test_build_voice_instructions_without_history_keeps_to_the_languages():
     agent = SimpleNamespace(name="Aria", description="A helpful agent")
-    text = build_voice_instructions(agent, conversation=None, language="english")
+    text = build_voice_instructions(agent, conversation=None, languages=["en"])
     assert "You are Aria." in text
     assert "A helpful agent" in text
-    assert "Open this conversation in English." in text
+    assert "the user speaks English. Open the conversation in English." in text
+    assert "Never reply in a language the user has not spoken" in text
     assert "Recent conversation context:" not in text
 
 
-def test_build_voice_instructions_greek_with_history():
+def test_build_voice_instructions_greek_or_english_with_history():
     agent = SimpleNamespace(name="Aria", description="A helpful agent")
     conversation = SimpleNamespace(messages=[SimpleNamespace(sender="user", content="Hi")])
-    text = build_voice_instructions(agent, conversation=conversation, language="greek")
-    assert "Open this conversation in Greek." in text
+    text = build_voice_instructions(agent, conversation=conversation, languages=["el", "en"])
+    assert "the user speaks Greek or English. Open the conversation in Greek." in text
+    assert "keep the language you are already speaking" in text
     assert "Recent conversation context:" in text
     assert "User: Hi" in text
+
+
+def test_the_transcription_hint_names_the_languages_and_unknown_codes_never_reach_it():
+    assert transcription_prompt(["el", "en"]) == "The speaker speaks Greek or English."
+    assert transcription_prompt(["zz"]) == ""
+    assert recent_texts(None) == []
 
 
 # ---------------------------------------------------------------------------
@@ -198,7 +225,7 @@ async def test_load_realtime_agent_inactive_raises_400(session_factory):
 
 
 # ---------------------------------------------------------------------------
-# voice.preferred_realtime_voice / preferred_voice_mode_language (DB)
+# voice.preferred_realtime_voice (DB)
 # ---------------------------------------------------------------------------
 async def test_preferred_realtime_voice_uses_requested(session_factory, seeded_user):
     async with session_factory() as session:
@@ -212,7 +239,6 @@ async def test_preferred_realtime_voice_reads_preferences(session_factory, seede
             UserPreferencesTable(
                 user_id=seeded_user.id,
                 voice_mode_voice="sage",
-                voice_mode_language="english",
             )
         )
         await session.commit()
@@ -227,33 +253,6 @@ async def test_preferred_realtime_voice_defaults_when_no_preferences(session_fac
         assert voice == "alloy"
 
 
-async def test_preferred_voice_mode_language_uses_requested(session_factory, seeded_user):
-    async with session_factory() as session:
-        lang = await preferred_voice_mode_language(session, seeded_user.id, "greek")
-        assert lang == "greek"
-
-
-async def test_preferred_voice_mode_language_reads_preferences(session_factory, seeded_user):
-    async with session_factory() as session:
-        session.add(
-            UserPreferencesTable(
-                user_id=seeded_user.id,
-                voice_mode_voice="alloy",
-                voice_mode_language="greek",
-            )
-        )
-        await session.commit()
-    async with session_factory() as session:
-        lang = await preferred_voice_mode_language(session, seeded_user.id, None)
-        assert lang == "greek"
-
-
-async def test_preferred_voice_mode_language_defaults_when_no_preferences(session_factory, seeded_user):
-    async with session_factory() as session:
-        lang = await preferred_voice_mode_language(session, seeded_user.id, None)
-        assert lang == "english"
-
-
 # ---------------------------------------------------------------------------
 # voice.create_realtime_session_with_agents (httpx)
 # ---------------------------------------------------------------------------
@@ -265,7 +264,7 @@ async def test_create_realtime_session_returns_payload(monkeypatch):
     )
     data = await create_realtime_session_with_agents(
         user_id="u1",
-        sdp="offer", model="m", voice="v", instructions="i", metadata={}
+        sdp="offer", model="m", voice="v", instructions="i", transcription_prompt="", metadata={}
     )
     assert data["sdp"] == "answer"
 
@@ -285,7 +284,7 @@ async def test_create_realtime_session_upstream_failure(monkeypatch, make_reply,
     with pytest.raises(Exception) as exc:
         await create_realtime_session_with_agents(
             user_id="u1",
-            sdp="o", model="m", voice="v", instructions="i", metadata={}
+            sdp="o", model="m", voice="v", instructions="i", transcription_prompt="", metadata={}
         )
     assert getattr(exc.value, "status_code", None) == expected_status
 

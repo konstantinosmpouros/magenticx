@@ -7,7 +7,6 @@ import {
   normalizeCustomInstructions,
   normalizePersonality,
   normalizeRealtimeVoice,
-  normalizeVoiceModeLanguage,
 } from "../utils";
 import { PREFERENCES_BASE_PATH } from "./paths";
 
@@ -28,7 +27,6 @@ function mapUserPreferences(data: unknown) {
   const personality = normalizePersonality(record.personality);
   const customInstructions = normalizeCustomInstructions(record.customInstructions);
   const voiceModeVoice = normalizeRealtimeVoice(record.voiceModeVoice);
-  const voiceModeLanguage = normalizeVoiceModeLanguage(record.voiceModeLanguage);
 
   return {
     suggestionsEnabled,
@@ -39,7 +37,6 @@ function mapUserPreferences(data: unknown) {
     personality,
     customInstructions,
     voiceModeVoice,
-    voiceModeLanguage,
   };
 }
 

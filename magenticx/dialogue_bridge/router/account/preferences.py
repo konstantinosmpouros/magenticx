@@ -130,6 +130,5 @@ async def upsert_user_preferences(
         personality=saved.personality,
         custom_instructions_enabled=saved.customInstructions.enabled,
         voice_mode_voice=saved.voiceModeVoice,
-        voice_mode_language=saved.voiceModeLanguage,
     )
     return saved

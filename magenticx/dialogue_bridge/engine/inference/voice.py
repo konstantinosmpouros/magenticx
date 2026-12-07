@@ -10,6 +10,7 @@ from core.security.internal_trust import internal_service_headers
 from core.settings import settings
 from core.security.tls import get_httpx_verify
 from engine.account import providers
+from engine.inference import voice_languages
 from utils.validators import validate_convId_full
 
 
@@ -21,18 +22,6 @@ _REALTIME_SESSION_ENDPOINT = f"{settings.upstream.agents_service_url.rstrip('/')
 def normalize_realtime_voice(voice: str | None) -> str:
     selected = (voice or settings.voice.default_realtime_voice).strip().lower()
     return selected if selected in settings.voice.supported_realtime_voices else settings.voice.default_realtime_voice
-
-
-def normalize_voice_mode_language(language: str | None) -> str:
-    """
-    Clamp a requested voice-mode language to the configured allow-list.
-
-    The value is interpolated into the model's system instruction, so it is
-    validated against settings rather than passed through — arbitrary client
-    text here would be a prompt-injection surface.
-    """
-    selected = (language or settings.voice.default_voice_mode_language).strip().lower()
-    return selected if selected in settings.voice.supported_voice_mode_languages else settings.voice.default_voice_mode_language
 
 
 async def load_realtime_agent(db: AsyncSession, agent_id: str) -> AgentTable:
@@ -59,38 +48,65 @@ def recent_history_for_voice_instructions(conversation: ConversationTable) -> st
     return "\n".join(lines)
 
 
+#: An agent's description in the voice instruction is cut here: it introduces
+#: the persona, it is not a document.
+_DESCRIPTION_MAX_CHARS = 2000
+#: The instruction's ceiling, under the agents service's 20,000-character limit.
+_INSTRUCTIONS_MAX_CHARS = 16000
+
+
+def recent_texts(conversation: ConversationTable | None) -> list[str]:
+    """The conversation's message texts, oldest first: what its languages are read from."""
+    if conversation is None:
+        return []
+    return [(message.content or "") for message in (getattr(conversation, "messages", []) or [])]
+
+
 def build_voice_instructions(
     agent: AgentTable,
     conversation: ConversationTable | None = None,
-    language: str | None = None,
+    languages: list[str] | None = None,
 ) -> str:
+    """The realtime session's system instruction: who it is, the context, and its languages.
+
+    ``languages`` are the codes the user is likely to speak, most likely first
+    (``voice_languages.likely_languages``). The model is kept to them: it opens
+    in the first, mirrors whichever of them the user speaks, holds the current
+    one through a short or unclear utterance, and moves to another language only
+    for a full sentence in it — never to one the user did not speak (the Greek
+    heard as Spanish this exists to stop). Only names from the known-language
+    table reach the text, never client input.
+    """
     recent_history = recent_history_for_voice_instructions(conversation) if conversation else ""
-    # ONE template with the language interpolated — not a hand-written sentence
-    # per language. Adding a language is then a settings entry plus a picker
-    # row, with no prompt to author, which is what makes the list cheap to widen.
-    #
-    # The preference only decides the OPENING language. Detection does the rest:
-    # the Realtime session pins no transcription locale (see agents/router/
-    # voice.py), so the model hears whatever is actually spoken and the second
-    # line below tells it to follow that instead of the opening default.
-    opening_language = normalize_voice_mode_language(language).title()
+    names = voice_languages.language_names(languages or []) or ["English"]
+    spoken = " or ".join(names)
     parts = [
         f"You are {agent.name}.",
-        agent.description,
+        (agent.description or "")[:_DESCRIPTION_MAX_CHARS],
         "You are speaking in a live voice conversation. Keep responses concise, natural, and interruptible.",
-        f"Open this conversation in {opening_language}.",
         (
-            "From the user's first utterance onward, detect the language they are actually "
-            "speaking and reply in that same language, even if it differs from the opening "
-            "one. If they switch language mid-conversation, switch with them immediately and "
-            "stay in the new language until they change again. Never ask which language to "
-            "use — infer it from what you hear."
+            f"Language: the user speaks {spoken}. Open the conversation in {names[0]}. Reply in the "
+            "language of the user's last utterance, as long as it is one of these. If an utterance is "
+            "short or unclear, keep the language you are already speaking. Never reply in a language "
+            "the user has not spoken; switch to another language only if the user says a full, clear "
+            "sentence in it. Never ask which language to use."
         ),
         "Do not describe UI state. Answer as a helpful assistant.",
     ]
     if recent_history:
         parts.append("Recent conversation context:\n" + recent_history)
-    return "\n\n".join(part for part in parts if part.strip())
+    # Under the agents service's 20,000-character cap on instructions, so a long
+    # agent description or history can never get the session refused.
+    return "\n\n".join(part for part in parts if part.strip())[:_INSTRUCTIONS_MAX_CHARS]
+
+
+def transcription_prompt(languages: list[str]) -> str:
+    """The speech-to-text hint for the session: the likely languages, by name.
+
+    A hint, not a locale lock: speech in another language is still transcribed.
+    """
+    names = voice_languages.language_names(languages)
+    return f"The speaker speaks {' or '.join(names)}." if names else ""
 
 
 async def preferred_realtime_voice(db: AsyncSession, user_id: str, requested_voice: str | None) -> str:
@@ -101,14 +117,6 @@ async def preferred_realtime_voice(db: AsyncSession, user_id: str, requested_voi
     return normalize_realtime_voice(preferences.voice_mode_voice if preferences else None)
 
 
-async def preferred_voice_mode_language(db: AsyncSession, user_id: str, requested_language: str | None) -> str:
-    if requested_language:
-        return normalize_voice_mode_language(requested_language)
-    result = await db.execute(select(UserPreferencesTable).where(UserPreferencesTable.user_id == user_id))
-    preferences = result.scalar_one_or_none()
-    return normalize_voice_mode_language(preferences.voice_mode_language if preferences else None)
-
-
 async def create_realtime_session_with_agents(
     *,
     user_id: str,
@@ -116,6 +124,7 @@ async def create_realtime_session_with_agents(
     model: str,
     voice: str,
     instructions: str,
+    transcription_prompt: str,
     metadata: dict,
 ) -> dict:
     """Ask the agents service to create an OpenAI Realtime WebRTC session.
@@ -131,6 +140,7 @@ async def create_realtime_session_with_agents(
         "model": model,
         "voice": voice,
         "instructions": instructions,
+        "transcription_prompt": transcription_prompt,
         "metadata": metadata,
     }
     timeout = settings.http.voice_timeout

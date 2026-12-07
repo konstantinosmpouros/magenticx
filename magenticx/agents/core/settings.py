@@ -477,6 +477,10 @@ class RealtimeSettings(BaseSettings):
     write_timeout_seconds: float = Field(60.0, validation_alias="REALTIME_WRITE_TIMEOUT_SECONDS")
     pool_timeout_seconds: float = Field(15.0, validation_alias="REALTIME_POOL_TIMEOUT_SECONDS")
     error_body_max_chars: int = Field(1000, validation_alias="REALTIME_ERROR_BODY_MAX_CHARS")
+    # The longest one voice reply may be, in output tokens (audio included):
+    # ~1024 is a minute or two of speech, well past a conversational answer,
+    # and it bounds what a single runaway reply can cost. OpenAI allows 1–4096.
+    max_output_tokens: int = Field(1024, ge=1, le=4096, validation_alias="REALTIME_MAX_OUTPUT_TOKENS")
 
     @property
     def timeout(self) -> httpx.Timeout:
