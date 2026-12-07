@@ -27,6 +27,9 @@ from engine.automation.workflow_runs import cleanup_orphaned_workflow_runs, run_
 # Importing task_consumers also registers the run-end hook of engine.inference.tasks.wakeups
 # (queued composer message, wake-up safety net) with the run manager.
 from engine.inference.tasks.consumers import task_consumers
+# Importing thumbnail_warmup registers its run-end hook: documents' first pages
+# are pre-rendered in the background once a run ends.
+from engine.conversations.thumbnail_warmup import cancel_thumbnail_warmups
 from core.logging import (
     RequestLoggingMiddleware,
     configure_logging,
@@ -216,6 +219,7 @@ async def lifespan(app: FastAPI):
             await asyncio.wait_for(task, timeout=10)
         except asyncio.TimeoutError:
             task.cancel()
+    await cancel_thumbnail_warmups()
     # Let secret use counts still being written land (plan 46); bounded wait.
     try:
         await asyncio.wait_for(drain_usage_writes(), timeout=5)

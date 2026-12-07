@@ -297,7 +297,7 @@ services:
 
   dialogue_bridge: # 8002
     container_name: dialogue_bridge
-    image: ghcr.io/konstantinosmpouros/magenticx_dialogue_bridge:v2.21.7
+    image: ghcr.io/konstantinosmpouros/magenticx_dialogue_bridge:v2.21.8
     entrypoint: ["/bin/sh", "/app/tls/entrypoint-tls.sh"]
     # --timeout-graceful-shutdown: on SIGTERM uvicorn otherwise waits for every
     # open stream (SSE run streams can last minutes) before it runs the app's

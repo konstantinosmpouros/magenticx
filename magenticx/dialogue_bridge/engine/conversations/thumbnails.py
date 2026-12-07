@@ -423,6 +423,25 @@ async def _page_pdf(db: AsyncSession, user_id: str, attachment: _Attachment,
     return pdf
 
 
+async def _render_page(
+    db: AsyncSession, user_id: str, attachment: _Attachment, source: Literal["pdf", "office"]
+) -> bytes:
+    """Render a document's first page at the largest width and cache it.
+
+    Raises :class:`OfficePdfUnavailable` (the box down, the file unconverted)
+    or :class:`HTTPException` (refused: too large, unreadable, busy)."""
+    pdf = await _page_pdf(db, user_id, attachment, source)
+    try:
+        master = await _PAGE_SLOTS.run(settings.attachments.thumbnail_page_timeout_seconds,
+                                       render_pdf_first_page, pdf, MAX_WIDTH)
+    except ThumbnailRejected as exc:
+        raise _refuse(attachment, "page", exc.status_code, exc.reason) from exc
+    await _store_page(db, attachment.id, master)
+    logger.info("attachment_page_rendered", "Rendered and cached a document's first page",
+                attachment_id=attachment.id, source=source, source_bytes=len(pdf), size_bytes=len(master))
+    return master
+
+
 async def _page_thumbnail(
     db: AsyncSession, user_id: str, attachment: _Attachment, source: Literal["pdf", "office"], width: int,
     if_none_match: str | None,
@@ -436,7 +455,7 @@ async def _page_thumbnail(
     master = await _cached_page(db, attachment.id)
     if master is None:
         try:
-            pdf = await _page_pdf(db, user_id, attachment, source)
+            master = await _render_page(db, user_id, attachment, source)
         except OfficePdfUnavailable as exc:
             # The box is down or the file did not convert: its structured
             # 502 / 503 / 504; the UI keeps the icon tile.
@@ -444,14 +463,6 @@ async def _page_thumbnail(
                         attachment_id=attachment.id, kind="page", status_code=exc.response.status_code,
                         reason="office_pdf_unavailable")
             return exc.response
-        try:
-            master = await _PAGE_SLOTS.run(settings.attachments.thumbnail_page_timeout_seconds,
-                                           render_pdf_first_page, pdf, MAX_WIDTH)
-        except ThumbnailRejected as exc:
-            raise _refuse(attachment, "page", exc.status_code, exc.reason) from exc
-        await _store_page(db, attachment.id, master)
-        logger.info("attachment_page_rendered", "Rendered and cached a document's first page",
-                    attachment_id=attachment.id, source=source, source_bytes=len(pdf), size_bytes=len(master))
     try:
         async with _RENDER_SLOTS:
             webp = await asyncio.to_thread(shrink_webp, master, width)
@@ -510,6 +521,32 @@ async def _image_thumbnail(
     return Response(content=webp, media_type="image/webp", headers=_headers(etag))
 
 
+async def warm_page_thumbnail(db: AsyncSession, user_id: str, attachment_id: str) -> bool:
+    """Render and cache a document's first page ahead of its first view
+    (:mod:`engine.conversations.thumbnail_warmup`), so its card or tile shows
+    at once. The same owner check, bounds, slots and cache as the route.
+
+    True when a page was rendered now; False when there was nothing to do (not
+    a document, already cached) or it failed — never raises: the route renders
+    it on demand as before."""
+    try:
+        attachment = await _owned_attachment(db, user_id, attachment_id)
+        if is_image_thumbnailable(attachment.mime, attachment.file_name):
+            return False
+        source = page_source(attachment.mime, attachment.file_name)
+        if source is None or await _cached_page(db, attachment.id) is not None:
+            return False
+        await _render_page(db, user_id, attachment, source)
+        return True
+    except (HTTPException, OfficePdfUnavailable):
+        # Refused or the box unavailable: already logged; the route tries again on view.
+        return False
+    except Exception:
+        logger.warning("attachment_page_warm_failed", "Could not pre-render a document's first page",
+                       exc_info=True, attachment_id=attachment_id)
+        return False
+
+
 async def attachment_thumbnail(
     db: AsyncSession,
     user_id: str,
@@ -555,4 +592,5 @@ __all__ = [
     "page_source",
     "render_image_thumbnail",
     "utf8_head",
+    "warm_page_thumbnail",
 ]
