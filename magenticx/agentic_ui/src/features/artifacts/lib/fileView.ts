@@ -1,23 +1,16 @@
 /**
  * What a card or a row of the Artifacts page shows for one file, derived in
  * one place so the grid and the list never disagree about a file's title, its
- * badge, whether it gets a thumbnail or a page snippet, or whether it opens
+ * badge, whether it gets a picture, a page snippet or a sheet grid, or whether it opens
  * in the canvas.
  */
 import type { LucideIcon } from "lucide-react";
 
 import { canvasDocumentPath } from "@/shared/lib/canvasDocuments";
-import type { UserFile } from "@/shared/lib/types";
+import { fileExtension, fileIcon, fileIconTone, filePreviewKind, type FilePicture } from "@/shared/lib/fileKind";
+import type { ThumbnailFile, UserFile } from "@/shared/lib/types";
 import { formatBytes } from "@/features/attachments/components/attachment_preview_parts/registry";
-import {
-  FILE_TYPE_META,
-  fileExtension,
-  fileIcon,
-  fileIconTone,
-  formatFileAge,
-  isCode,
-  formatFileDate,
-} from "@/features/artifacts/lib/fileFilters";
+import { FILE_TYPE_META, formatFileAge, formatFileDate } from "@/features/artifacts/lib/fileFilters";
 
 export type FileView = {
   /** "Made by agent" or "Attached": the meta line's first word. */
@@ -40,38 +33,29 @@ export type FileView = {
   /** A generated `.md` can open in its conversation's canvas (the ⋯ menu; plan 44, Phase 4.1); null otherwise. */
   canvasPath: string | null;
   /**
-   * An image the bridge thumbnails (any size: the route bounds the work). An
-   * SVG keeps its icon tile — the route never rasterises one.
+   * A picture the bridge renders (any size: the route bounds the work): an
+   * image's own (`image`; an SVG keeps its icon tile — the route never
+   * rasterises one), a PDF's or Word file's first page (`page`), or a
+   * presentation's first slide (`slide`); null for none.
    */
-  thumbnail: boolean;
+  thumbnail: FilePicture | null;
   /**
    * A text file whose first lines show as a page (any size: the route sends
    * only its first 2 KB): `prose` (Markdown, plain text — syntax stripped) or
    * `raw` (code, JSON, CSV — lines as written); null keeps the icon tile.
    */
   snippet: "prose" | "raw" | null;
+  /** A workbook whose first sheet's corner shows as a tiny spreadsheet. */
+  grid: boolean;
+  /** The file as the shared previews (`FileThumbnail`, `FilePageSnippet`, `FileSheetGrid`) take it. */
+  preview: ThumbnailFile;
 };
-
-/** Tabular text: the bridge files it as a sheet, but its bytes read as lines. */
-const DELIMITED_EXTENSIONS = new Set(["CSV", "TSV"]);
-
-/** Vector images: the thumbnail route refuses them (an SVG can carry script). */
-const VECTOR_EXTENSIONS = new Set(["SVG", "SVGZ"]);
-
-function isVector(file: UserFile, extension: string): boolean {
-  return VECTOR_EXTENSIONS.has(extension) || file.mime.toLowerCase().startsWith("image/svg");
-}
-
-function snippetFormat(file: UserFile, extension: string): FileView["snippet"] {
-  if (DELIMITED_EXTENSIONS.has(extension) || file.mime === "text/csv") return "raw";
-  if (file.type !== "text") return null;
-  return isCode(file.type, file.fileName) ? "raw" : "prose";
-}
 
 export function describeFile(file: UserFile, now: number = Date.now()): FileView {
   const output = file.kind === "output";
   const extension = fileExtension(file.fileName);
   const image = file.type === "image";
+  const { thumbnail, snippet, grid } = filePreviewKind(file.type, file.mime, file.fileName);
   return {
     origin: output ? "Made by agent" : "Attached",
     title: file.title?.trim() || file.fileName,
@@ -84,8 +68,10 @@ export function describeFile(file: UserFile, now: number = Date.now()): FileView
     age: formatFileAge(file.createdAt, now),
     date: formatFileDate(file.createdAt),
     canvasPath: output ? canvasDocumentPath(file) : null,
-    thumbnail: image && !isVector(file, extension),
-    snippet: snippetFormat(file, extension),
+    thumbnail,
+    snippet,
+    grid,
+    preview: { attachmentId: file.attachmentId, name: file.fileName, mime: file.mime, size: file.size },
   };
 }
 

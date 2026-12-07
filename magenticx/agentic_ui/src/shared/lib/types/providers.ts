@@ -38,8 +38,13 @@ export type ProviderBlock = {
   agentId: string | null;
 };
 
-/** A block in words, as the composer's and Try it's banner shows it, led by the one provider it names. */
-export type ProviderBlockCopy = { title: string; description: string; provider: string | null };
+/**
+ * A block in words, as the composer's and Try it's banner shows it, led by the
+ * marks of every provider it names (the main agent's and its sub-agents' can
+ * differ), plus `action`: the one-line "what to do" a disabled run control
+ * shows as its tooltip.
+ */
+export type ProviderBlockCopy = { title: string; description: string; providers: string[]; action: string };
 
 /**
  * What the model picker needs of a model: its spec and name, plus the facts it

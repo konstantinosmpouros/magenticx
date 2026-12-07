@@ -735,6 +735,28 @@ class AttachmentPdfPreviewTable(Base):
     created_at = Column(DateTime, server_default=func.now(), nullable=False)
 
 
+class AttachmentThumbnailTable(Base):
+    """A PDF, Word or PowerPoint attachment's first page as a picture, for the
+    Artifacts page's cards and the chat's artifact tiles.
+
+    A cache, one row per attachment: the page is rendered once (a PDF with
+    pypdfium2; an Office file from its cached LibreOffice PDF, never rendered
+    twice) at the largest thumbnail width, and every smaller width the UI asks
+    for is scaled down from it. ``version`` is the rendering's algorithm
+    version: a row from an older one is rendered again. Hangs off its
+    attachment (``ON DELETE CASCADE``), so a deleted message, conversation or
+    account takes it along. A WebP of at most 960 px, so tens of KB.
+    """
+
+    __tablename__ = "attachment_thumbnails"
+
+    attachment_id = Column(String, ForeignKey("attachments.id", ondelete="CASCADE"), primary_key=True)
+    version = Column(String(16), nullable=False)
+    data = Column(LargeBinary, nullable=False)
+    size_bytes = Column(Integer, nullable=False)
+    created_at = Column(DateTime, server_default=func.now(), nullable=False)
+
+
 class UserAvatarTable(Base):
     """The photo a user set in Edit profile: a 256 px WebP the bridge re-encoded.
 

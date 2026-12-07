@@ -8,9 +8,11 @@ import type {
   SubagentRunStatus,
   TimelineBlock,
 } from "@/shared/lib/types";
+import { ArtifactTileRow } from "./ArtifactCard";
 import { BLOCK_REGISTRY, type BlockRenderContext } from "./block-registry";
 import { useStableHandlers } from "@/shared/hooks/useStableHandlers";
 import { splitWholeBlocks, splitWorkedBlocks } from "@/features/chat/lib/workedRow";
+import { artifactRuns } from "@/features/chat/lib/artifactRuns";
 
 /**
  * How sub-agent cards behave when the timeline is not an answer of its own —
@@ -55,6 +57,11 @@ type TimelineSequenceProps = {
    */
   only?: "inside" | "outside";
   whole?: boolean;
+  /**
+   * Blocks drawn elsewhere, by id: a folded group's later member leaves the
+   * deliverables its head draws together under the row (`foldedDeliverables`).
+   */
+  skip?: ReadonlySet<string>;
 };
 
 // The timeline construction object: walks the folded block sequence, computes
@@ -75,6 +82,7 @@ export function TimelineSequence({
   stepsFrame,
   only,
   whole = false,
+  skip,
 }: TimelineSequenceProps) {
   // Sub-agent cards stay inline for good — while the run streams and after it
   // settles (also on reload), each with its final status. Only a `task` call
@@ -197,17 +205,35 @@ export function TimelineSequence({
     return <Fragment key={block.id}>{BLOCK_REGISTRY[block.kind](block, ctx)}</Fragment>;
   });
 
+  // Presented files that end up next to each other (in the order shown, so
+  // deliverables lifted out of the "Worked for" row join the ones after it)
+  // share one row of tiles that wraps, instead of stacking one per line.
+  const place = (indexes: number[]): ReactNode[] =>
+    artifactRuns(
+      skip ? indexes.filter((index) => !skip.has(renderBlocks[index].id)) : indexes,
+      (index) => renderBlocks[index],
+    ).map((run) =>
+      run.kind === "single" ? (
+        nodes[run.item]
+      ) : (
+        <ArtifactTileRow key={`artifacts:${renderBlocks[run.items[0]].id}`}>
+          {run.items.map((index) => nodes[index])}
+        </ArtifactTileRow>
+      ),
+    );
+  const all = () => place(renderBlocks.map((_, index) => index));
+
   if (only) {
     // No step at all: nothing goes inside, the whole answer stays outside.
     const part = split ? (only === "inside" ? split.steps : split.final) : null;
-    if (!part) return only === "inside" ? null : <>{nodes}</>;
-    return <>{part.map((index) => nodes[index])}</>;
+    if (!part) return only === "inside" ? null : <>{all()}</>;
+    return <>{place(part)}</>;
   }
-  if (!split || !stepsFrame) return <>{nodes}</>;
+  if (!split || !stepsFrame) return <>{all()}</>;
   return (
     <>
-      {stepsFrame(split.steps.map((index) => nodes[index]))}
-      {split.final.map((index) => nodes[index])}
+      {stepsFrame(place(split.steps))}
+      {place(split.final)}
     </>
   );
 }

@@ -135,8 +135,6 @@ async def _fetch_tool_manifest(db: AsyncSession, user_id: str, slug: str) -> dic
     return payload
 
 
-#: Why every tool of a server the user has not marked Trusted asks first, even in Autopilot.
-UNTRUSTED_REASON = "Asks: server not trusted"
 _UNAVAILABLE_REASONS = {
     "changed": "This server's tools changed: review them in Plugins.",
     "blocked": "This server's address isn't allowed.",
@@ -144,10 +142,13 @@ _UNAVAILABLE_REASONS = {
 }
 
 
-def _tool_category(tool: dict[str, Any], trusted: bool) -> str:
-    """An untrusted server's hints are ignored: every tool is destructive (plan 46)."""
-    if not trusted:
-        return "destructive"
+def _tool_category(tool: dict[str, Any]) -> str:
+    """A tool's category from its server's hints, for display only.
+
+    The hints are the server's own claims, so no approval mode relaxes on
+    them: in "Ask before changes" every MCP tool asks whatever its category.
+    No hint means destructive, the cautious label.
+    """
     if tool.get("read_only"):
         return "read"
     return "destructive" if tool.get("destructive", True) else "change"
@@ -157,9 +158,10 @@ async def user_server_tool_rows(db: AsyncSession, user_id: str) -> list[dict[str
     """Tool rows for the user's own servers (catalogue vendor and custom), from their snapshots.
 
     Plan 46: off on every agent until switched on (never declared: an agent
-    may not name a user's server), Ask first on by default, and while the
-    server is not Trusted every tool is destructive and always asks: the gate
-    is locked, with the reason "Asks: server not trusted". The agents service
+    may not name a user's server) and Ask first on by default, an ordinary
+    switch the user can turn off. Whether the server is marked Trusted plays
+    no part in approvals: the row carries ``trusted`` for display only, and
+    its gate is never locked. The agents service
     cannot list these: only the bridge holds the snapshot, and the agents'
     process-wide tool cache must never hold one user's tools.
     """
@@ -169,7 +171,6 @@ async def user_server_tool_rows(db: AsyncSession, user_id: str) -> list[dict[str
         entry = entries.get(server.catalogue_id or "")
         if not server.enabled:
             continue
-        trusted = bool(server.trusted)
         reason = _UNAVAILABLE_REASONS.get(server.health)
         group = server.display_name or (entry.display_name if entry is not None else server.server_id)
         for tool in mcp_registry.approved_tools(server):
@@ -179,17 +180,16 @@ async def user_server_tool_rows(db: AsyncSession, user_id: str) -> list[dict[str
                 "description": tool.get("description") or "",
                 "kind": "mcp",
                 "group": group,
-                "category": _tool_category(tool, trusted),
+                "category": _tool_category(tool),
                 "declared": False,
                 "available": reason is None,
                 "unavailableReason": reason,
                 "enabled": False,
                 "approval": True,
-                "approvalLocked": not trusted,
-                "approvalReason": None if trusted else UNTRUSTED_REASON,
+                "approvalLocked": False,
                 "serverId": server.server_id,
                 "serverKind": server.kind,
-                "trusted": trusted,
+                "trusted": bool(server.trusted),
                 "serverInstalled": True,
             })
     return sorted(rows, key=lambda r: (str(r["group"]).lower(), str(r["name"]).lower()))

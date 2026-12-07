@@ -1,40 +1,18 @@
 import * as React from "react";
 import Papa from "papaparse";
-import { Check, Copy } from "lucide-react";
 
-import { Button } from "@/shared/ui/button";
 import { MarkdownRenderer } from "@/shared/ui/markdownRenderer";
 import { getCachedTokens, tokenizeCode, type TokenizedCode } from "@/shared/lib/highlighter";
-import { cn } from "@/shared/lib/utils";
+
+/*
+ * The text previews draw straight onto the preview's surface: no inner card,
+ * no label row. Copy lives in the preview header.
+ */
 
 type TextPreviewProps = {
   content: string;
   language?: string;
-  className?: string;
 };
-
-function CopyButton({ content }: { content: string }) {
-  const [copied, setCopied] = React.useState(false);
-
-  const handleCopy = async () => {
-    await navigator.clipboard.writeText(content);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1400);
-  };
-
-  return (
-    <Button
-      type="button"
-      size="sm"
-      variant="ghost"
-      className="h-8 gap-2 rounded-md border border-white/10 bg-white/[0.04] px-3 text-xs text-white/75 hover:bg-white/[0.08] hover:text-white"
-      onClick={() => void handleCopy()}
-    >
-      {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-      {copied ? "Copied" : "Copy"}
-    </Button>
-  );
-}
 
 /**
  * Above this size a code file is shown as plain text: tokenizing (and rendering
@@ -80,60 +58,45 @@ function usePreviewTokens(content: string, language: string | undefined): Tokeni
   return loaded && loaded.content === content && loaded.lang === lang ? loaded.tokens : null;
 }
 
-export function CodeTextPreview({ content, language, className }: TextPreviewProps) {
+export function CodeTextPreview({ content, language }: TextPreviewProps) {
   const tokenized = usePreviewTokens(content, language);
 
   return (
-    <div
-      className={cn(
-        "flex h-full min-h-0 flex-col overflow-hidden rounded-[1.4rem] border border-white/10 bg-[#151515]",
-        className,
+    <pre className="h-full overflow-auto px-5 py-5 font-mono text-[13px] leading-6 text-foreground sm:px-8 sm:py-6">
+      {tokenized ? (
+        <code>
+          {tokenized.tokens.map((line, lineIndex) => (
+            // Lines and tokens never reorder; the index is their identity.
+            <React.Fragment key={lineIndex}>
+              {lineIndex > 0 ? "\n" : null}
+              {line.map((token, tokenIndex) => (
+                <span
+                  key={tokenIndex}
+                  // Light theme colour inline; the dark theme reads shiki's
+                  // `--shiki-dark` value (as the approval panel does).
+                  className="dark:!text-[var(--shiki-dark)]"
+                  style={{ color: token.color, ...(token.htmlStyle as React.CSSProperties | undefined) }}
+                >
+                  {token.content}
+                </span>
+              ))}
+            </React.Fragment>
+          ))}
+        </code>
+      ) : (
+        <code>{content}</code>
       )}
-    >
-      <div className="flex items-center justify-between border-b border-white/10 px-3 py-2">
-        <span className="text-xs font-medium uppercase tracking-wide text-white/45">
-          {language || "text"}
-        </span>
-        <CopyButton content={content} />
-      </div>
-      <pre className="min-h-0 flex-1 overflow-auto p-4 text-[13px] leading-6 text-white/85">
-        {tokenized ? (
-          <code>
-            {tokenized.tokens.map((line, lineIndex) => (
-              // Lines and tokens never reorder; the index is their identity.
-              <React.Fragment key={lineIndex}>
-                {lineIndex > 0 ? "\n" : null}
-                {line.map((token, tokenIndex) => (
-                  <span
-                    key={tokenIndex}
-                    // The panel is dark in every theme, so it takes the dark
-                    // theme's colour (shiki's `--shiki-dark` value).
-                    style={{ color: token.htmlStyle?.["--shiki-dark"] ?? token.color }}
-                  >
-                    {token.content}
-                  </span>
-                ))}
-              </React.Fragment>
-            ))}
-          </code>
-        ) : (
-          <code>{content}</code>
-        )}
-      </pre>
-    </div>
+    </pre>
   );
 }
 
+/** A markdown file as a document: one readable column, centred on the surface. */
 export function MarkdownPreview({ content }: { content: string }) {
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-[1.4rem] border border-white/10 bg-[#202020]">
-      <div className="flex items-center justify-between border-b border-white/10 px-3 py-2">
-        <span className="text-xs font-medium uppercase tracking-wide text-white/45">markdown</span>
-        <CopyButton content={content} />
-      </div>
-      <div className="min-h-0 flex-1 overflow-auto bg-[#f8f8f5] p-6 text-[#1f1f1f] dark:bg-[#1d1d1d] dark:text-white">
+    <div className="h-full overflow-auto">
+      <article className="mx-auto max-w-[46rem] px-6 py-8 text-[15.5px] leading-relaxed text-foreground sm:px-10 sm:py-10">
         <MarkdownRenderer content={content} />
-      </div>
+      </article>
     </div>
   );
 }
@@ -168,36 +131,46 @@ export function CsvPreview({ content }: { content: string }) {
     80,
     rows.reduce((max, row) => Math.max(max, row.length), 0),
   );
+  const [header, ...body] = rows;
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-[1.4rem] border border-white/10 bg-[#171717]">
-      <div className="flex items-center justify-between border-b border-white/10 px-3 py-2">
-        <span className="text-xs font-medium uppercase tracking-wide text-white/45">
-          csv · {rows.length} rows previewed
-        </span>
-        <CopyButton content={content} />
-      </div>
-      <div className="min-h-0 flex-1 overflow-auto">
-        <table className="min-w-full border-collapse text-left text-xs text-white/80">
-          <tbody>
-            {rows.map((row, rowIndex) => (
-              <tr
-                key={`csv-row-${rowIndex}`}
-                className={rowIndex === 0 ? "bg-white/[0.06] text-white" : undefined}
-              >
-                {Array.from({ length: maxColumns }).map((_, columnIndex) => (
-                  <td
-                    key={`csv-cell-${rowIndex}-${columnIndex}`}
-                    className="max-w-[22rem] whitespace-pre-wrap border border-white/10 px-3 py-2 align-top"
-                  >
-                    {row[columnIndex] ?? ""}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+    <div className="h-full overflow-auto">
+      <table className="min-w-full border-separate border-spacing-0 text-left text-[13px] text-foreground">
+        {header ? (
+          <thead>
+            <tr>
+              {Array.from({ length: maxColumns }).map((_, columnIndex) => (
+                <th
+                  key={`csv-head-${columnIndex}`}
+                  scope="col"
+                  className="sticky top-0 z-10 max-w-[22rem] whitespace-pre-wrap border-b border-r border-border/50 bg-muted/60 px-3 py-2 align-top font-semibold backdrop-blur last:border-r-0"
+                >
+                  {header[columnIndex] ?? ""}
+                </th>
+              ))}
+            </tr>
+          </thead>
+        ) : null}
+        <tbody>
+          {body.map((row, rowIndex) => (
+            <tr key={`csv-row-${rowIndex}`} className="hover:bg-[hsl(var(--hover-surface))]">
+              {Array.from({ length: maxColumns }).map((_, columnIndex) => (
+                <td
+                  key={`csv-cell-${rowIndex}-${columnIndex}`}
+                  className="max-w-[22rem] whitespace-pre-wrap border-b border-r border-border/40 px-3 py-2 align-top tabular-nums last:border-r-0"
+                >
+                  {row[columnIndex] ?? ""}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {rows.length >= CSV_PREVIEW_ROWS ? (
+        <p className="px-4 py-3 text-xs text-muted-foreground">
+          Showing the first {CSV_PREVIEW_ROWS} rows. Download the file to see all of it.
+        </p>
+      ) : null}
     </div>
   );
 }

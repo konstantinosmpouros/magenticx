@@ -1,11 +1,9 @@
-import { AlertCircle, KeySquare, Loader2, RotateCw } from "lucide-react";
+import { Loader2, RotateCw } from "lucide-react";
 
 import { ModelPicker } from "@/shared/ui/model-picker";
-import { ProviderLogo } from "@/shared/ui/provider-logo";
 import { StatusChip } from "@/shared/ui/status-chip";
 import { SoftPanel } from "@/shared/ui/surfaces";
-import { PROVIDERS_TAB, requestOpenSettings } from "@/shared/lib/consts";
-import { agentModelStatus, modelName, slotStatus } from "@/shared/lib/providers";
+import { modelName, slotStatus } from "@/shared/lib/providers";
 import { cn } from "@/shared/lib/utils";
 import type { useAgentModelSlots } from "@/features/agents/hooks/useAgentModelSlots";
 
@@ -28,23 +26,13 @@ function TextAction({ label, onClick, disabled }: { label: string; onClick: () =
 /**
  * The agent page's Model section (plan 47 §3.5): which model each slot of the
  * agent runs on for you — the main agent, each sub-agent, the summarizer —
- * picked from your active providers, with "Use one model for all" and "Back
- * to default". Every agent has it, platform ones included, and the choice is
- * yours only. An agent that cannot run says so first: a platform agent still
- * on a default whose provider is off asks you to choose a model (no
- * substitute is picked for you); otherwise it names the provider it needs.
+ * picked from your active providers, with "All back to default". Every agent
+ * has it, platform ones included, and the choice is yours only. A slot whose
+ * provider is off says so on its own row (its status chip); there is no
+ * separate banner above the list.
  */
-export function AgentModelSection({
-  agentName,
-  platform,
-  slots,
-}: {
-  agentName: string;
-  platform: boolean;
-  slots: ModelSlots;
-}) {
+export function AgentModelSection({ slots }: { slots: ModelSlots }) {
   const { choice, groups, providers } = slots;
-  const status = agentModelStatus(choice, providers, { platform });
   const anyOverride = choice?.slots.some((slot) => slot.spec !== null) ?? false;
   const busy = slots.saving !== null;
 
@@ -64,50 +52,10 @@ export function AgentModelSection({
             {anyOverride ? (
               <TextAction label="All back to default" onClick={() => void slots.setAll(null)} disabled={busy} />
             ) : null}
-            <ModelPicker
-              variant="field"
-              aria-label="Use one model for every slot"
-              placeholder="Use one model for all"
-              value=""
-              groups={groups}
-              providers={providers}
-              loading={slots.modelsLoading}
-              disabled={busy}
-              onChange={(spec) => {
-                if (spec) void slots.setAll(spec);
-              }}
-              className="min-h-9 w-56 rounded-full py-1 text-[13px]"
-            />
           </div>
         ) : null}
       </div>
 
-      {status ? (
-        <SoftPanel className="flex items-start gap-3 border border-destructive/30 bg-destructive/[0.06] px-4 py-3">
-          {status.provider ? (
-            <ProviderLogo providerId={status.provider} size="sm" className="mt-0.5" />
-          ) : (
-            <AlertCircle size={16} className="mt-0.5 shrink-0 text-destructive" aria-hidden />
-          )}
-          <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-foreground">{status.label}</p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                {status.reason === "choose_model"
-                  ? `${agentName}'s default model needs a provider you have not turned on. Pick one of your models below, or turn its provider on.`
-                  : `${agentName} cannot run until its provider is on or you pick another model below.`}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => requestOpenSettings(PROVIDERS_TAB)}
-              className="relative -ml-3 inline-flex shrink-0 items-center gap-1.5 self-start rounded-full px-3 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-primary/10 focus-ring after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-[''] sm:ml-0 sm:self-center"
-            >
-              <KeySquare className="h-3.5 w-3.5" aria-hidden /> Providers
-            </button>
-          </div>
-        </SoftPanel>
-      ) : null}
 
       {slots.loading ? (
         <SoftPanel className="flex items-center gap-2 px-5 py-4 text-sm text-muted-foreground">

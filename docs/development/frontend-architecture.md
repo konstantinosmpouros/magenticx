@@ -55,8 +55,10 @@ src/
                    #   AgentBuilderPage), hooks (useAgentTools, useMemories, …), lib/;
                    #   detail/AgentSkills (which installed skills the agent uses, one switch
                    #   each, on the shell's skill library via AgentsPageContext.skills, plus
-                   #   the platform skills read-only); ToolList says "Not in your Plugins"
-                   #   for a server only the agent's definition lists, and links to Plugins
+                   #   the platform skills read-only); detail/ToolList (Tools) and
+                   #   detail/AgentApprovals (Approvals) draw the builder's own cards from
+                   #   components/tools/ (ToolGroupList, ToolsFilter, AskFirstList; data in
+                   #   lib/toolGroups), so the builder and the agent page look the same
     chat/          # conversation rendering + chat handlers/hooks + sidebar
       components/  #   ChatBody, ChatMessage, ChatInputBar (+ GreetingPet: the new chat's pet, § The pet's scenes;
                    #   private_pet_parts/*: a private chat's persona disguises, § The private personas), ChatHeader, ChatSidebar,
@@ -83,10 +85,14 @@ src/
                    #   sources (the citation source registry: durable + events + live,
                    #   plan 42), citationText (markers → [1] + "Sources:" for Copy),
                    #   answerSources (an answer's sources: pointed-at first, then More),
-                   #   canvasOpener (the context ChatView provides so ArtifactCard can open a
-                   #   presented `.md` in the canvas; absent on a share, so no button there —
+                   #   canvasOpener (the context ChatView provides so ArtifactCard's tile can open a
+                   #   presented `.md` in the canvas; absent on a share, so no canvas there —
                    #   the user bubble's CanvasEditChip, plan 44 Phase 4.3, opens through it too),
-                   #   workedRow (the answer's "Worked for …" row: block split, duration, title),
+                   #   workedRow (the answer's "Worked for …" row: block split, duration, title,
+                   #   foldedDeliverables — what a folded group's head draws under it),
+                   #   artifactRuns (consecutive presented files → one wrapping row of tiles),
+                   #   thumbnailContext (the chat body's ThumbnailStore for the artifact tiles;
+                   #   ChatBody provides it, null on a share),
                    #   remoteImageSaver (the context ChatView provides so an answer's remote
                    #   images are saved on it, see § Images in an answer's Markdown)
       hooks/       #   useChatEffects, useActiveRunBranchSnap, useConversationRail,
@@ -134,8 +140,8 @@ src/
                    #   McpStepUpNotice, McpModal, McpJsonPanel, McpJsonView, McpJsonEditor,
                    #   McpJsonReview); hooks also hold useRowMotion (the rows' entrance);
                    #   hooks (useSkillLibrary — the shell's one skill library, wrapping useSkills;
-                   #   useCatalogueSearch; useMcpServers — TanStack query, optimistic on/off and
-                   #   Trusted with rollback + toast; useMcpServerForm; useMcpCatalogueAdd;
+                   #   useCatalogueSearch; useMcpServers — TanStack query, optimistic on/off
+                   #   with rollback + toast (no Trusted switch); useMcpServerForm; useMcpCatalogueAdd;
                    #   useMcpOAuthConnect; useMcpConfigJson; useFillAvailableHeight), lib/ (routes:
                    #   PLUGINS_PATH, `?tab=`; tabs; mcpServers — counts, optimistic patch; mcpJson)
     sharing/       # SharePanel + share handler
@@ -145,21 +151,17 @@ src/
     attachments/   # AttachmentPreviewPanel + attachment_preview_parts/* + attachment handler
     artifacts/     # the Artifacts page (plan 44): ArtifactsPage (title + Grid / List, pinned toolbar,
                    #   date-grouped files), artifacts_parts/* (ArtifactList — the virtualized grid / list;
-                   #   ArtifactCard, ArtifactRow, ArtifactThumbnail (an image's bridge thumbnail, lazy),
-                   #   ArtifactPageSnippet (a text file's first lines as a page),
+                   #   ArtifactCard, ArtifactRow (previews from shared/ui file-thumbnail + file-page-snippet),
                    #   ArtifactActions (a row's Open / Download + the ⋯ menu), ArtifactsToolbar,
                    #   SegmentedToggle (Grid / List), ArtifactsStates),
                    #   hooks (useUserFiles — keyset pages of GET /v1/attachments/files;
                    #   useArtifactActions — preview/download through features/attachments' panel +
                    #   ImageLightbox, which always fetches the full file; useArtifactsView — Grid /
-                   #   List, remembered, grid by default; useThumbnailStore — the page's one store;
-                   #   useLazyThumbnail — IntersectionObserver, 320px margin; useDebouncedValue,
+                   #   List, remembered, grid by default; useDebouncedValue,
                    #   useLoadMoreSentinel), lib/ (routes: ARTIFACTS_PATH; fileFilters — origin
-                   #   (Attached / Made by agent) and type filters, icon tones, date groups, ages;
-                   #   fileView — one file's display fields (SVGs get no thumbnail); thumbnailStore —
-                   #   at most 3 fetches at once from GET /v1/attachments/thumbnail (a WebP per file
-                   #   and size — 480 card / 96 row — or a text file's first 2 KB, never the whole
-                   #   file), object URLs revoked when the page unmounts);
+                   #   (Attached / Made by agent) and type filters and labels, date groups, ages;
+                   #   fileView — one file's display fields (SVGs get no thumbnail)); the page's
+                   #   ThumbnailStore is shared/hooks/useThumbnailStore;
                    #   a click only previews; a generated `.md`'s canvas (`/c/:id?doc=`) and the chat
                    #   at the file's message (`/c/:id?message=`, chat/hooks/useMessageDeepLink) are in ⋯
     canvas/        # the document canvas (plan 44, Phases 4.1–4.6 + v2): CanvasDock (docks the
@@ -264,7 +266,9 @@ src/
                              #   plate/: the canvas editor's node components, from Plate's
                              #   shadcn registry; SectionBoundary: a section's error boundary;
                              #   pet-stage + pet-props: the box a pet plays its scenes in, see
-                             #   § The pet's scenes)
+                             #   § The pet's scenes; file-thumbnail + file-page-snippet: a stored
+                             #   file's lazy preview — an image's bridge thumbnail, a text file's
+                             #   first lines — for the Artifacts page and the chat's artifact tiles)
     lib/                     # api, http, schemas, types, consts, utils + persistence
                              #   (authStorage, uiStateStorage, cookieConsentStorage), shortcuts,
                              #   schedule + workflowSchedule (schedule wording / preview shared
@@ -274,7 +278,12 @@ src/
                              #   tabs and the Plugins server cards),
                              #   citations + remarkCitations + citations-context (inline
                              #   citation markers, the remark plugin, the sources context),
-                             #   siteIcons (favicon host + failed-host memo), canvasDocuments
+                             #   siteIcons (favicon host + failed-host memo), thumbnailStore (the
+                             #   bounded preview queue: at most 3 fetches from GET /v1/attachments/
+                             #   thumbnail, a WebP per file and size or a text file's first 2 KB,
+                             #   object URLs revoked with the view), pageSnippet (a text head as a
+                             #   heading + lines), fileKind (a file's type, icon, colour and preview
+                             #   kind — `fileTypeOf` mirrors the bridge's rules), canvasDocuments
                              #   (which files are canvas documents: `sourcePath ?? "/conversation/
                              #   output/" + name`, `.md` only; the `?doc=` URL; a document's
                              #   title and a passage's chip excerpt), pet-motion/ (the pet's
@@ -288,7 +297,10 @@ src/
                              #   the Artifacts page's touch menu), usePetStage
                              #   (brings a pet stage to life: scenes, hover, sleep),
                              #   useAttachmentObjectUrl (a stored attachment's bytes as an
-                             #   object URL: ArtifactCard, MarkdownImage), useMessageImages
+                             #   object URL: ArtifactCard's lightbox, MarkdownImage), useMessageImages,
+                             #   useThumbnailStore (one view's ThumbnailStore: the Artifacts page's,
+                             #   a chat body's) + useLazyThumbnail (IntersectionObserver on the
+                             #   store's scroll box, 320px margin)
 
 ```
 
@@ -433,7 +445,7 @@ on its own page. Skills and MCP servers left Settings for it.
 | MCP servers (plan 46) | `shared/lib/api/plugins.ts` (`getMcpServers`, `addMcpServer`, `updateMcpServer`, `deleteMcpServer`, `testNewMcpServer`, `testMcpServer`, `getMcpConfig`, `previewMcpConfig`, `applyMcpConfig`, `startMcpOAuth`), `McpServersResponseSchema`, `features/plugins/hooks/useMcpServers.ts` | The user's own registry: catalogue vendor servers and their own servers, every one added by the user (no server is built in) — the flow end to end is [mcp-servers.md](../flows/mcp-servers.md). **+ New MCP server** opens `AddMcpServerDialog`: a catalogue pick (`McpCataloguePicker`, cmdk) or the custom form with the Claude API connector's fields (Name, URL, Authorization token, and under Advanced one custom header), **Test connection** (`McpTestResult`) before Save. Rows carry a health chip, Connect / Reconnect for OAuth (`McpConnectButton`, `useMcpOAuthConnect`), the on/off switch and a ⋯ menu (Test connection, its answer a toast; Edit; Trusted; Remove, confirmed); the tool-change banner shows under its row. There is no Details sheet. On/off and Trusted are optimistic, rolled back with a toast. Secrets are write-only (`McpSecretField`: "Saved · ends in abcd · last used …" only inside the fresh-sign-in window). Every server carries the MCP mark (`shared/ui/mcp-icon.tsx`) in its `McpServerTile` (`shared/ui/McpServerTile.tsx`, with `McpStatusDot`; status words in `shared/lib/mcpStatus.ts`, also read by the agent builder's Tools tab). The step-up notice is the shared `shared/ui/step-up-notice.tsx` (Settings → Providers shows it too) |
 | mcp.json | `McpJsonPanel`, `McpJsonView`, `McpJsonEditor`, `McpJsonReview`, `features/plugins/hooks/useMcpConfigJson.ts`, `features/plugins/lib/mcpJson.ts` | The tab's `mcp.json` button opens the universal `mcp.json` in a dialog (`McpModal`, a bottom sheet on a phone; closing it drops a draft): a file window, read-only and highlighted (`shared/ui/code-view.tsx`), with Copy (`shared/ui/copy-button.tsx`), Download and Edit in its title bar, the Variables as chips; **Edit JSON** → **Review changes** (the bridge's per-server review, per-line errors, write-only fields for missing `${VARIABLE}`s) → **Apply** |
 | Fresh sign-in (step-up) | `shared/hooks/useStepUp.ts`, `shared/lib/popupAuth.ts`, `secretsStepUpUrl` in `shared/lib/api/auth.ts`, `public/step-up-done.html` + `.js`, `public/mcp-oauth-done.html` + `.js`, `public/popup-done.css` | A secret write that answers `403 step_up_required` opens the Microsoft re-authentication (`/api/v1/auth/oidc/login?reauth=true&purpose=secrets&popup=1`) in a popup and retries once on its answer. The popup's last page is a static file (the CSP allows no inline script) that posts `{type: "magenticx:step-up", ok}` to `window.opener` **and** on `BroadcastChannel("magenticx:popup")`, because `Cross-Origin-Opener-Policy: same-origin` severs the opener after the trip to Microsoft — so there is no "popup closed" polling; the wait ends on the answer, Cancel or a 5-minute timeout. Popups blocked → the whole page goes to the sign-in and comes back to `/plugins?tab=mcp&reauth=done\|failed`. An MCP server's OAuth popup ends the same way on `mcp-oauth-done.html`. Shared with plan 47 |
-| Agent side | `AgentToolRow.serverInstalled` (`null` for built-ins and from an older bridge), `serverId`, `serverKind`, `trusted`, `approvalReason`, `features/agents/components/detail/ToolList.tsx`, `AgentSkills.tsx` | A server the agent's definition lists loads even when not installed (Q6): its source header says "Not in your Plugins · loaded because this agent lists it"; both tabs link to Plugins. A user-added server's tools are listed under it, off until switched on, Ask first on; while the server is not Trusted the approval is locked with "Asks: server not trusted" |
+| Agent side | `AgentToolRow.serverInstalled` (`null` for built-ins and from an older bridge), `serverId`, `serverKind`, `features/agents/components/detail/ToolList.tsx`, `AgentSkills.tsx` | A server the agent's definition lists loads even when not installed (Q6): its card says "not in your Plugins, this agent lists it"; both tabs link to Plugins. A user-added server's tools are listed under it, off until switched on, Ask first on — an ordinary switch (a server's Trusted flag plays no part in approvals) |
 | Old links | `features/settings/lib/settingsTabs.ts` (`PLUGINS_TAB_FOR_SETTINGS_TAB`), `useSettingsPanels` | Opening Settings on `skills`, `mcp` or `plugins` (a link, `/skills`, a stored id) navigates to `/plugins?tab=…` instead; the shell hands in `openPluginsPage` |
 
 Every list on the page — your skills, the catalogue results, the MCP servers —
@@ -461,7 +473,7 @@ camelCase on this edge, so the Zod schemas are the app shapes.
 | Settings → Personalization → Memory | `profile_parts/PersonalizationTab.tsx`, `SearchModelRow.tsx`, `features/settings/hooks/useEmbeddingModel.ts`, `features/settings/lib/searchModel.ts` | Agent memory, Reference chat history and the **Search model** row (each agent's memories are on its page). The status line under the row shows only when there is something to know (indexing, paused, no option); it is hidden once everything is indexed. The row is the shared `ModelPicker` (menus portal with `menuClassName="dark"`, the Settings shell being dark) fed by `GET /v1/providers/{uid}/embedding-model`; a pick goes through `ConfirmDialog` before `PUT`. The query key `embeddingModelKey` lives in `shared/hooks/useProviderData.ts`, so `useInvalidateProviderData` refreshes it after any provider change. Reference chat history uses `PrefToggleRow`'s `disabledReason` (aria-disabled, focusable, tooltip) without a search model |
 | The picker rule | `shared/ui/model-picker.tsx` | Popover + Command, grouped by provider, context window / reasoning per model (an embedding model: "1,536 dimensions"), "Same as above" or "Default" entries, the empty state "Turn on a provider to choose a model" linking to Settings, and the chip on a saved spec that is no longer offered. Used by the builder's `ModelSelect` (`useAgentCatalogs(userId)` reads `useProviderModels`), the agent page a workflow LLM step's header (`LlmModelPicker`; the canvas card shows `NodeModelStatus`) and the Personalization Search model row |
 | Agent page | `features/agents/components/detail/AgentModelSection.tsx`, `features/agents/hooks/useAgentModelSlots.ts`, `components/gallery/AgentModelChip.tsx` | The Overview's Model section for every agent: a picker per slot, "Use one model for all", "Back to default", the blocked callout; the header and the gallery card wear the chip |
-| Composer and Try it | `features/chat/hooks/useComposerProviderGate.ts`, `shared/ui/provider-block-banner.tsx` (`ProviderBlockBanner`, one `block` prop: the copy and, when it names one, the provider whose mark leads it), `shared/stores/providerBlockStore.ts`, `reportProviderBlock` in `features/inference/inferenceErrors.ts`, `shared/lib/speech-context.ts`, `features/agents/lib/modelAvailability.ts` | Blocked before sending (the agent's `runnable`, or a draft's models for Try it) or after a refusal the send handlers report: the banner "OpenAI is off. Turn it on or pick another model" with Providers and the agent's model choice, Send disabled. Dictation, voice mode and read-aloud are `aria-disabled` with their reason when OpenAI is not active. The run settings' effort levels are the main model's `effortLevels` / `defaultEffort` (`useAgentEffort`), hidden without known levels |
+| Composer and Try it | `features/chat/hooks/useComposerProviderGate.ts` (called once in `app/useChatWorkspace.tsx`, so the shortcuts and the retry / edit handlers share it), `features/chat/lib/runBlockContext.ts` (`RunBlockContext`: the hint for Try again and the edit's Send deep in the message list), `shared/ui/provider-block-banner.tsx` (`ProviderBlockBanner`, one `block` prop: the copy, every provider it names — their marks fanned like playing cards, at most four then "+N" — and `action`, the hint a disabled control shows), `shared/stores/providerBlockStore.ts`, `reportProviderBlock` in `features/inference/inferenceErrors.ts`, `shared/lib/speech-context.ts`, `features/agents/lib/modelAvailability.ts` | Blocked before sending (the agent's `runnable`, or a draft's models for Try it) or after a refusal the send handlers report: the banner "OpenAI is off. Turn it on or pick another model" with Providers and the agent's model choice. Everything that starts a run is then `aria-disabled` with the hint ("Turn on OpenAI in Settings → Providers") as its tooltip: Send and Enter (typing stays allowed), dictation and Alt+J, voice mode and Alt+M, Try again, and an edit's Send and Enter — for a new chat and for a past conversation of that agent alike; the workspace handlers refuse too. Dictation, voice mode and read-aloud are also `aria-disabled` with their reason when OpenAI is not active. The run settings' effort levels are the main model's `effortLevels` / `defaultEffort` (`useAgentEffort`), hidden without known levels |
 | Opening Settings from a feature | `shared/lib/consts/settings-events.ts`, `app/WorkspaceShell.tsx` | `requestOpenSettings(tab)` raises `mx:open-settings`; the shell opens the panel (features may not import the shell) |
 
 ## Code splitting and delivery (plan 45)

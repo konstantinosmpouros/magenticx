@@ -21,7 +21,7 @@ import type { ReactNode } from "react";
  * confirmed Remove); the catalogue and builder as inner pages the header
  * opens; the user's own MCP servers (plan 46): status, an on/off switch that
  * is optimistic with a rollback, a row that opens in place, a ⋯ menu with
- * Test, Trusted and a confirmed Remove, the tool-change review under the row; an agent's Skills
+ * Test and a confirmed Remove (no Trusted switch), the tool-change review under the row; an agent's Skills
  * tab and the
  * Tools tab's "Not in your Plugins" line; and the old Settings tab ids that now
  * open this page.
@@ -434,19 +434,12 @@ describe("MCP servers", () => {
     );
   });
 
-  it("switches Trusted from the ⋯ menu", async () => {
-    api.updateMcpServer.mockResolvedValue(myTools({ trusted: true }));
+  it("offers no Trusted switch: trust plays no part in approvals", async () => {
     withMcp(<McpServersTab userId="u1" addOpen={false} onAddOpenChange={vi.fn()} />);
-    const trusted = within(await openMenu("My tools")).getByRole("menuitemcheckbox", { name: /Trusted/ });
-    expect(trusted).toHaveAttribute("aria-checked", "false");
-    fireEvent.click(trusted);
-    await waitFor(() =>
-      expect(api.updateMcpServer).toHaveBeenCalledWith("u1", "r-my-tools", { trusted: true }),
-    );
-    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
-    expect(
-      within(await openMenu("My tools")).getByRole("menuitemcheckbox", { name: /Trusted/ }),
-    ).toHaveAttribute("aria-checked", "true");
+    const menu = await openMenu("My tools");
+    expect(within(menu).getByRole("menuitem", { name: "Test connection" })).toBeInTheDocument();
+    expect(within(menu).queryByRole("menuitemcheckbox")).toBeNull();
+    expect(within(menu).queryByText(/Trusted/)).toBeNull();
   });
 
   it("asks to review changed tools, and accepts the change", async () => {
@@ -659,16 +652,10 @@ describe("the Tools tab and Plugins", () => {
         </MemoryRouter>
       </TooltipProvider>,
     );
-    // arxiv sorts first, so it is the open source.
-    expect(
-      screen.getByText("Not in your Plugins · loaded because this agent lists it"),
-    ).toBeTruthy();
-    fireEvent.click(
-      within(screen.getByRole("navigation", { name: "Sources" })).getByText("tavily"),
-    );
-    expect(screen.queryByText(/not in your plugins/i)).toBeNull();
-    expect(screen.getByText("MCP server · 1 of 1 on")).toBeTruthy();
-    expect(screen.getByRole("link", { name: /install more servers in plugins/i })).toHaveAttribute(
+    // Each server is its own card; only the one the agent lists without your Plugins says so.
+    expect(screen.getByText("1 of 1 on · not in your Plugins, this agent lists it")).toBeTruthy();
+    expect(screen.getByText("1 of 1 on")).toBeTruthy();
+    expect(screen.getAllByRole("link", { name: "Plugins → MCP servers" })[0]).toHaveAttribute(
       "href",
       "/plugins?tab=mcp",
     );

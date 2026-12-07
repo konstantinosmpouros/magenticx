@@ -1,23 +1,13 @@
 /**
- * The Artifacts page's filters and per-type presentation: which origins and
- * types can be picked, what each file type looks like (icon, icon colour),
- * how the list is grouped by date, and how a file's age reads.
+ * The Artifacts page's filters and per-type labels: which origins and types
+ * can be picked, what each file type is called, how the list is grouped by
+ * date, and how a file's age reads. A type's icon and colour are shared with
+ * the chat's artifact tiles (`shared/lib/fileKind.ts`).
  *
  * The type list mirrors the bridge's (`engine/conversations/user_files.py`),
  * which derives a file's type from its MIME type or extension; the page only
  * labels it.
  */
-import {
-  File,
-  FileCode2,
-  FileImage,
-  FileSpreadsheet,
-  FileText,
-  FileType2,
-  Presentation,
-  type LucideIcon,
-} from "lucide-react";
-
 import type { UserFileKind, UserFileType } from "@/shared/lib/types";
 
 /** "All" is no filter; the others are the bridge's `kind` values. */
@@ -44,65 +34,16 @@ export const TYPE_FILTERS: { id: TypeFilter; label: string }[] = [
   { id: "other", label: "Other" },
 ];
 
-/** Each type's icon and short label, for a row's leading tile. */
-export const FILE_TYPE_META: Record<UserFileType, { icon: LucideIcon; label: string }> = {
-  doc: { icon: FileText, label: "Document" },
-  sheet: { icon: FileSpreadsheet, label: "Sheet" },
-  slides: { icon: Presentation, label: "Slides" },
-  pdf: { icon: FileType2, label: "PDF" },
-  image: { icon: FileImage, label: "Image" },
-  text: { icon: FileText, label: "Text" },
-  other: { icon: File, label: "File" },
+/** Each type's short label, for a card's badge. */
+export const FILE_TYPE_META: Record<UserFileType, { label: string }> = {
+  doc: { label: "Document" },
+  sheet: { label: "Sheet" },
+  slides: { label: "Slides" },
+  pdf: { label: "PDF" },
+  image: { label: "Image" },
+  text: { label: "Text" },
+  other: { label: "File" },
 };
-
-/** Extensions that are code or data rather than prose: they get the code icon, colour and cover. */
-const CODE_EXTENSIONS = new Set([
-  "json", "yaml", "yml", "xml", "html", "css", "js", "jsx", "ts", "tsx", "py", "sh", "sql", "toml", "ini",
-]);
-
-/** A file's extension in upper case (`MD`, `DOCX`), or "" when it has none. */
-export function fileExtension(fileName: string): string {
-  const dot = fileName.lastIndexOf(".");
-  return dot > 0 && dot < fileName.length - 1 ? fileName.slice(dot + 1).toUpperCase() : "";
-}
-
-/** A text file that is code or data (JSON, YAML, a script) rather than prose. */
-export const isCode = (type: UserFileType, fileName: string) =>
-  type === "text" && CODE_EXTENSIONS.has(fileExtension(fileName).toLowerCase());
-
-/** The row's icon: the type's, except code and data files read as code. */
-export function fileIcon(type: UserFileType, fileName: string): LucideIcon {
-  if (isCode(type, fileName)) return FileCode2;
-  return FILE_TYPE_META[type].icon;
-}
-
-/** A file's family for its icon colour: the bridge's type, with code split out of text. */
-type FileVisual = UserFileType | "code";
-
-function fileVisual(type: UserFileType, fileName: string): FileVisual {
-  return isCode(type, fileName) ? "code" : type;
-}
-
-/**
- * Each family's icon colour, over the `--file-*` theme tokens
- * (styles/theme/light.css, obsidian.css): whole literal class names, so the
- * build keeps them. Only the icon carries the colour; tiles stay neutral.
- */
-const ICON_TONES: Record<FileVisual, string> = {
-  doc: "text-file-word",
-  pdf: "text-file-pdf",
-  sheet: "text-file-sheet",
-  slides: "text-file-slides",
-  image: "text-file-image",
-  code: "text-file-code",
-  text: "text-file-text",
-  other: "text-muted-foreground",
-};
-
-/** The colour class for a file's type icon. */
-export function fileIconTone(type: UserFileType, fileName: string): string {
-  return ICON_TONES[fileVisual(type, fileName)];
-}
 
 /** How long the search box waits after the last keystroke before it asks the bridge. */
 export const SEARCH_DEBOUNCE_MS = 250;

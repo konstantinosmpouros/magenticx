@@ -48,7 +48,7 @@ from engine.agents import mcp_registry, mcp_sweep
 from engine.agents.mcp_access import default_ask_first, user_server_tool_keys
 from engine.agents.mcp_probe import probe_server
 from engine.agents.mcp_snapshot import tools_hash
-from engine.agents.tools import UNTRUSTED_REASON, user_server_tool_rows
+from engine.agents.tools import user_server_tool_rows
 from utils.validators import validate_userId
 
 from mcp_fakes import FakeMcpServer, tool
@@ -417,15 +417,19 @@ async def test_tool_rows_for_a_user_server_are_off_and_ask_first(
         rows = await user_server_tool_rows(db, seeded_user.id)
     assert [r["key"] for r in rows] == ["r-open/search", "r-open/write_note"]
     assert all(r["enabled"] is False and r["approval"] is True and r["declared"] is False for r in rows)
-    # Untrusted: every tool destructive, the gate locked, with its reason.
-    assert {r["category"] for r in rows} == {"destructive"}
-    assert all(r["approvalLocked"] and r["approvalReason"] == UNTRUSTED_REASON for r in rows)
+    # Never marked Trusted, yet nothing is locked: trust plays no part in
+    # approvals, and the hints set the category (display only).
+    assert [r["category"] for r in rows] == ["read", "destructive"]
+    assert not any(r["approvalLocked"] for r in rows)
+    assert all("approvalReason" not in r and r["trusted"] is False for r in rows)
     await client.patch(f"{_base(seeded_user.id)}/r-open", json={"trusted": True})
     async with session_factory() as db:
         trusted = await user_server_tool_rows(db, seeded_user.id)
         keys = await user_server_tool_keys(db, seeded_user.id)
-    assert [r["category"] for r in trusted] == ["read", "destructive"]
-    assert not any(r["approvalLocked"] for r in trusted)
+    # Marking it Trusted changes nothing but the flag the row mirrors.
+    assert [{k: v for k, v in r.items() if k != "trusted"} for r in trusted] == [
+        {k: v for k, v in r.items() if k != "trusted"} for r in rows
+    ]
     config = default_ask_first({"enabled": ["r-open/search"], "disabled": [], "approvals": {"r-open/search": False}},
                                keys)
     assert config["approvals"] == {"r-open/search": False, "r-open/write_note": True}

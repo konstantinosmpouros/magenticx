@@ -1,15 +1,18 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 
-import { ApprovalsTable } from "@/features/agents/components/detail/ApprovalsTable";
+import { MemoryRouter } from "react-router-dom";
+
+import { AgentApprovals } from "@/features/agents/components/detail/AgentApprovals";
 import { gateRowsFromTools, type GateRow } from "@/features/agents/lib/approvalGates";
 import { TooltipProvider } from "@/shared/ui/tooltip";
 import type { AgentToolRow } from "@/shared/lib/types";
 
 /**
  * The Approvals tab (plan 39 A4): the tools that ask you first in the "Ask for
- * selected tools" mode — the rows built from the agent's tools, and the table.
+ * selected tools" mode — the rows built from the agent's tools, and the cards
+ * the agent page draws them in (the builder's own, `AskFirstList`).
  */
 
 const gate = (over: Partial<GateRow> & { name: string }): GateRow => ({
@@ -43,96 +46,83 @@ describe("the agent page's rows", () => {
     expect(rows.find((r) => r.key === "ask_user")).toMatchObject({ gateable: false });
   });
 
-  it("locks an untrusted server's tool on, with the bridge's reason, under the server's name", () => {
-    const [untrusted, unnamed] = gateRowsFromTools([
+  it("gives a server's tool an ordinary switch under the server's name, whatever its trust", () => {
+    const [never, unnamed] = gateRowsFromTools([
       row({
         key: "r-7f3a/delete_page", kind: "mcp", group: "My Notion", category: "destructive",
-        approval: true, approvalLocked: true, serverId: "r-7f3a", serverKind: "remote", trusted: false,
-        approvalReason: "Asks: server not trusted",
+        approval: true, serverId: "r-7f3a", serverKind: "remote",
       }),
       row({
         key: "r-9c1d/list", kind: "mcp", group: "r-9c1d", category: "read",
-        serverId: "r-9c1d", serverKind: "remote", trusted: true, approvalReason: null,
+        serverId: "r-9c1d", serverKind: "remote",
       }),
     ]);
-    expect(untrusted).toMatchObject({
-      group: "My Notion", serverId: "r-7f3a", builtin: false, on: true,
-      locked: true, gateable: true, untrusted: true, reason: "Asks: server not trusted",
+    // Trust plays no part in approvals: nothing is locked, the switch is the user's.
+    expect(never).toMatchObject({
+      group: "My Notion", serverId: "r-7f3a", builtin: false, on: true, locked: false, gateable: true,
     });
-    // No display name: the id without its `r-` marker; trusted, so nothing locked.
+    // No display name: the id without its `r-` marker.
     expect(unnamed).toMatchObject({ group: "9c1d", locked: false, gateable: true });
-    expect(unnamed.untrusted).toBeUndefined();
-    expect(unnamed.reason).toBeUndefined();
   });
 });
 
-describe("the table", () => {
+describe("the Approvals cards", () => {
   const rows = [
     gate({ name: "read_file", category: "read" }),
     gate({ name: "write_file", category: "change", on: true }),
+    gate({ name: "execute", category: "execute", on: true, locked: true }),
     gate({ name: "present_artifact", category: "ux", gateable: false, group: "Output" }),
     gate({ name: "search", key: "tavily/search", builtin: false, group: "tavily", category: "read" }),
+    gate({ name: "extract", key: "tavily/extract", builtin: false, group: "tavily", category: "read", on: true }),
   ];
-  const table = (list: GateRow[], onToggle = vi.fn()) =>
+  const view = (props: Partial<Parameters<typeof AgentApprovals>[0]> = {}) =>
     render(
-      <TooltipProvider>
-        <ApprovalsTable rows={list} onToggle={onToggle} />
-      </TooltipProvider>,
+      <MemoryRouter>
+        <TooltipProvider>
+          <AgentApprovals rows={rows} onToggle={vi.fn()} {...props} />
+        </TooltipProvider>
+      </MemoryRouter>,
     );
 
-  it("says it is the Ask for selected tools mode's list, counts the selected, and toggles one", () => {
+  it("counts what asks, opens the built-ins, and toggles one tool", () => {
     const onToggle = vi.fn();
-    table(rows, onToggle);
-    expect(screen.getByText(/Applies in the Ask for selected tools mode/)).toBeTruthy();
-    const sources = screen.getByRole("navigation", { name: "Sources" });
-    expect(within(sources).getAllByRole("button").map((b) => b.textContent)).toEqual([
-      "Built-in1 selected",
-      "tavily0 selected",
-    ]);
-    // A helper never asks: there is nothing to set, so it is not listed.
-    expect(screen.queryByText("present_artifact")).toBeNull();
+    view({ onToggle });
+    expect(screen.getByText("3 ask")).toBeTruthy();
+    expect(screen.getByText("1 used")).toBeTruthy();
+    expect(screen.getByText("2 of 4 ask")).toBeTruthy();
     expect(screen.getByRole("switch", { name: "write_file: asks you" })).toHaveAttribute("aria-checked", "true");
     fireEvent.click(screen.getByRole("switch", { name: "read_file: asks you" }));
     expect(onToggle).toHaveBeenCalledWith(expect.objectContaining({ name: "read_file" }), true);
   });
 
-  it("shows a tool that asks whatever you set as Always asks, with no switch", () => {
-    const untrusted = gate({
-      name: "delete_page", key: "r-7f3a/delete_page", builtin: false, group: "My Notion",
-      serverId: "r-7f3a", category: "destructive", on: true, locked: true, untrusted: true,
-      reason: "Asks: server not trusted",
-    });
-    // A second server of yours with the same name stays its own source.
-    const twin = gate({
-      name: "search", key: "r-0b2e/search", builtin: false, group: "My Notion", serverId: "r-0b2e",
-    });
-    table([...rows, untrusted, twin]);
-    const sources = within(screen.getByRole("navigation", { name: "Sources" })).getAllByRole("button");
-    // Same name: ordered by id, so r-0b2e (the twin) comes first.
-    expect(sources.map((b) => b.textContent)).toEqual([
-      "Built-in1 selected", "My Notion0 selected", "My Notion1 selected", "tavily0 selected",
-    ]);
-    fireEvent.click(sources[2]!);
-    const item = screen.getByText("delete_page").closest("li")!;
-    expect(within(item).getByText("Always asks")).toBeTruthy();
-    expect(within(item).queryByRole("switch")).toBeNull();
+  it("holds execute on and a helper off, each saying so in its line", () => {
+    view();
+    expect(screen.getByRole("switch", { name: "execute: asks you" })).toBeDisabled();
+    expect(screen.getByRole("switch", { name: "present_artifact: asks you" })).toBeDisabled();
+    expect(screen.getByText(/^Always asks/)).toBeTruthy();
+    expect(screen.getByText(/^Never asks/)).toBeTruthy();
   });
 
-  it("switches source and searches across every source", () => {
-    table(rows);
-    fireEvent.click(within(screen.getByRole("navigation", { name: "Sources" })).getByText("tavily"));
-    expect(screen.getByText("search")).toBeTruthy();
-    expect(screen.queryByText("read_file")).toBeNull();
-    fireEvent.change(screen.getByLabelText("Search tools"), { target: { value: "file" } });
-    expect(screen.getByText("read_file")).toBeTruthy();
-    expect(screen.getByText("write_file")).toBeTruthy();
+  it("switches a whole server in one call, sending only the rows that change", () => {
+    const onSetGroup = vi.fn();
+    view({ onSetGroup });
+    fireEvent.click(screen.getByRole("switch", { name: "tavily: ask before every tool" }));
+    expect(onSetGroup).toHaveBeenCalledTimes(1);
+    const [busyKey, sent, on] = onSetGroup.mock.calls[0];
+    expect(busyKey).toBe("source:tavily");
+    expect(sent.map((row: GateRow) => row.key)).toEqual(["tavily/search"]);
+    expect(on).toBe(true);
   });
 
-  it("filters to the selected tools from the toolbar filter", async () => {
-    table(rows);
-    fireEvent.keyDown(screen.getByRole("button", { name: "Filter tools" }), { key: "Enter" });
-    fireEvent.click(await screen.findByRole("menuitemradio", { name: /Asks you/ }));
-    expect(screen.getByText("write_file")).toBeTruthy();
-    expect(screen.queryByText("read_file")).toBeNull();
+  it("searches across every card, opening each to its matches", () => {
+    view();
+    fireEvent.change(screen.getByLabelText("Search tools"), { target: { value: "extr" } });
+    expect(screen.getByRole("switch", { name: "extract: asks you" })).toBeTruthy();
+    expect(screen.queryByRole("switch", { name: "read_file: asks you" })).toBeNull();
+  });
+
+  it("marks the row being saved busy", () => {
+    view({ togglingKey: "write_file" });
+    expect(screen.getByRole("switch", { name: "write_file: asks you" })).toBeDisabled();
   });
 });

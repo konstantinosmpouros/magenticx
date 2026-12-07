@@ -64,7 +64,7 @@ describe("the run settings button", () => {
       "Autopilot",
     ]);
     expect(modeTabs[1]).toHaveAttribute("aria-checked", "true");
-    expect(within(dialog).getByText("Reading runs; anything that changes something asks")).toBeInTheDocument();
+    expect(within(dialog).getByText("Built-in edits, code and every MCP tool ask; reading runs")).toBeInTheDocument();
     fireEvent.click(modeTabs[3]);
     expect(onModeChange).toHaveBeenCalledWith("autopilot");
 

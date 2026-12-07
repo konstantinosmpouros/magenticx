@@ -24,6 +24,7 @@ import { MessageAttachments } from "./message_parts/MessageAttachments";
 import { MessageContent } from "./message_parts/Content";
 import { EditAttachmentStrip } from "./message_parts/EditAttachmentStrip";
 import { useEditDictation } from "@/features/chat/hooks/useEditDictation";
+import { useRunBlockedReason, useSpeechOffReason } from "@/features/chat/lib/runBlockContext";
 import { CanvasEditChip } from "./message_parts/CanvasEditChip";
 import { PlanSidePanel, SubagentsSidePanel } from "./message_parts/RunSidePanels";
 import { AnswerSourcesPanel } from "./message_parts/AnswerSourcesPanel";
@@ -160,6 +161,10 @@ function ChatMessageView({
   const isAi = message.sender === "ai";
   const isTempUserMessage = isUser && String(message.id ?? "").startsWith("temp-");
   const reduceMotion = useReducedMotion();
+  // Why the edit's Send can't start a run now (plan 47), or null.
+  const runBlockedReason = useRunBlockedReason();
+  // Dictation transcribes on OpenAI: off with it, like the composer's mic.
+  const speechOffReason = useSpeechOffReason();
   const editFileInputRef = useRef<HTMLInputElement>(null);
   const editCardRef = useRef<HTMLDivElement>(null);
   // Dictation appends to the draft as it is when the transcript lands.
@@ -453,16 +458,28 @@ function ChatMessageView({
                       className={cn(
                         "h-8 w-8 rounded-full text-muted-foreground [&_svg]:size-5 hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:bg-[hsl(var(--hover-surface-strong))] focus-visible:bg-[hsl(var(--hover-surface-strong))]",
                         dictation.status === "recording" && "text-destructive hover:text-destructive",
+                        speechOffReason && dictation.status === "idle" && "cursor-not-allowed opacity-40 hover:bg-transparent hover:text-muted-foreground",
                       )}
                       disabled={editingBusy || dictation.status === "transcribing" || !onChangeEditDraft}
-                      onClick={dictation.toggle}
-                      aria-label={dictation.status === "recording" ? "Stop dictation" : "Dictate"}
+                      // Hoverable while OpenAI is off, so the title says why; a press records nothing.
+                      aria-disabled={speechOffReason && dictation.status === "idle" ? true : undefined}
+                      onClick={() => {
+                        if (speechOffReason && dictation.status === "idle") return;
+                        dictation.toggle();
+                      }}
+                      aria-label={
+                        dictation.status === "recording"
+                          ? "Stop dictation"
+                          : speechOffReason
+                            ? `Dictate: ${speechOffReason}`
+                            : "Dictate"
+                      }
                       title={
                         dictation.status === "recording"
                           ? "Stop and add the text"
                           : dictation.status === "transcribing"
                             ? "Transcribing..."
-                            : "Dictate"
+                            : (speechOffReason ?? "Dictate")
                       }
                     >
                       {dictation.status === "recording" ? (
@@ -478,13 +495,20 @@ function ChatMessageView({
                       as="button"
                       type="button"
                       innerClassName="w-9 h-9"
-                      className="shadow-elegant transition-smooth hover:opacity-90 active:scale-110 disabled:cursor-not-allowed disabled:opacity-40"
+                      className="shadow-elegant transition-smooth hover:opacity-90 active:scale-110 disabled:cursor-not-allowed disabled:opacity-40 data-[unavailable=true]:cursor-not-allowed data-[unavailable=true]:opacity-40 data-[unavailable=true]:active:scale-100"
                       color="hsl(var(--primary))"
                       thickness={2}
                       disabled={editingBusy || isStreaming || !editingDraft?.trim() || dictation.status !== "idle"}
-                      onClick={() => onSubmitEdit?.()}
-                      aria-label="Send the edited message"
-                      title="Send the edited message"
+                      // Blocked by the agent's providers (plan 47): hoverable, so the
+                      // title can say what to do, but it sends nothing.
+                      aria-disabled={runBlockedReason ? true : undefined}
+                      data-unavailable={runBlockedReason ? "true" : undefined}
+                      onClick={() => {
+                        if (runBlockedReason) return;
+                        onSubmitEdit?.();
+                      }}
+                      aria-label={runBlockedReason ? `Send the edited message: ${runBlockedReason}` : "Send the edited message"}
+                      title={runBlockedReason ?? "Send the edited message"}
                     >
                       <HiArrowUp size={16} aria-hidden="true" />
                     </StarBorder>

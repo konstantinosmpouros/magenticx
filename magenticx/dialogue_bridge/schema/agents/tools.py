@@ -26,13 +26,11 @@ class AgentToolRow(BaseModel):
     # library; None for a builtin. A row shown with ``False`` is one the agent
     # declares itself, which loads regardless (Q6).
     serverInstalled: Optional[bool] = None
-    # Plan 46: a tool of a server the user added. ``trusted`` false means its
-    # hints are ignored and it always asks (``approvalLocked``), for the
-    # reason in ``approvalReason`` ("Asks: server not trusted").
+    # Plan 46: a tool of a server the user added. ``trusted`` mirrors the
+    # server's flag and is unused for approvals: the mode alone decides.
     serverId: Optional[str] = None
     serverKind: Optional[Literal["catalogue", "remote"]] = None
     trusted: Optional[bool] = None
-    approvalReason: Optional[str] = None
 
 
 class AgentToolsResponse(BaseModel):

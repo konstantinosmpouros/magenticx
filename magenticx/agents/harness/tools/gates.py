@@ -168,6 +168,11 @@ def resolve_interrupt_on(
     Then the ungateable tools are dropped from the result, whichever layer set
     them: ``ask_user`` is itself the pause, and a gate in front of it would
     stop for an approval before asking the question.
+
+    This map decides alone only for a run that carries no approval mode (a
+    bridge from before modes). With a mode, ``approval_policy`` decides per
+    call: ``execute`` then asks in every mode except Autopilot, which the
+    person picks precisely so that nothing asks.
     """
     resolved = {**builtin_hitl_defaults(), **(own_gates or {})}
     chosen = user_gates(tools, approvals, agent_slug=agent_slug)

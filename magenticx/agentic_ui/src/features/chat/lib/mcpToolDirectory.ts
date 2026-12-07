@@ -51,7 +51,8 @@ const originOf = (server: McpServer, tool: string, data: McpServersResponse): Mc
     // The bridge names it (a catalogue entry's vendor site, else the URL's domain).
     site: server.logoHost,
     tool,
-    readOnly: Boolean(server.trusted && served?.readOnly),
+    // The server's own hint, for the tile's tone only: it never relaxes an approval.
+    readOnly: Boolean(served?.readOnly),
     destructive: Boolean(served?.destructive),
   };
 };

@@ -150,3 +150,26 @@ class UserFilesPage(BaseModel):
     null on the last page."""
     items: list[UserFileOut]
     nextCursor: Optional[str] = None
+
+
+#: A workbook's grid snippet: rows × columns × characters per cell, at most.
+SHEET_GRID_ROWS = 8
+SHEET_GRID_COLUMNS = 5
+SHEET_GRID_CELL_CHARS = 40
+
+
+class SheetGridOut(BaseModel):
+    """The top-left corner of a workbook's first sheet, for its Artifacts card
+    (``GET /v1/attachments/thumbnail/…?kind=grid``): at most 8 rows of at most
+    5 cells, each the cell's stored value as short text (formulas are never
+    evaluated — a formula cell shows the value Excel last saved, or nothing).
+    Rows are equally long; empty when the corner holds nothing."""
+    rows: list[list[str]] = Field(..., max_length=SHEET_GRID_ROWS)
+
+    @field_validator("rows")
+    @classmethod
+    def _bounded(cls, rows: list[list[str]]) -> list[list[str]]:
+        for row in rows:
+            if len(row) > SHEET_GRID_COLUMNS or any(len(cell) > SHEET_GRID_CELL_CHARS for cell in row):
+                raise ValueError("A grid row is past its bounds.")
+        return rows

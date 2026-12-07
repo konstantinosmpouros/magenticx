@@ -148,6 +148,7 @@ export { likeMessage, dislikeMessage } from "./messages";
 export {
   downloadAttachment,
   fetchAttachmentBlob,
+  fetchAttachmentGrid,
   fetchAttachmentPreviewBlob,
   fetchAttachmentPreviewPdf,
   fetchAttachmentTextHead,

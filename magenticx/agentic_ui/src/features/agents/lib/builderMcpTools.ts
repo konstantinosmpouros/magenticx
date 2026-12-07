@@ -10,6 +10,9 @@
  * the picks live in builder state only (never in `draft.tools` or the YAML),
  * and once Create / Commit has stored the agent, the builder switches the
  * changed ones on or off with `setAgentToolsEnabled` (see BuilderWorkspace).
+ * Until then they still count: Try it sends the changes with every message
+ * (`changedPicks`; the bridge applies them to that run only), and the
+ * autosave stores the picks next to the draft (`draftStorage.ts`).
  *
  * Each tool has three values, like an approval (`agentApprovals.ts`):
  * - its **baseline**: on a saved agent its current row's `enabled`; on a new
@@ -56,6 +59,18 @@ export function toolEnableChanges(
     (value ? on : off).push(key);
   }
   return { on: on.sort(), off: off.sort() };
+}
+
+/**
+ * The changes as one `key → on/off` map: what a Try it message carries (the
+ * saved rows already apply to a saved agent's trial, so only what differs
+ * from them goes), and what a save records as applied.
+ */
+export function changedPicks(changes: { on: string[]; off: string[] }): Record<string, boolean> {
+  const picks: Record<string, boolean> = {};
+  for (const key of changes.on) picks[key] = true;
+  for (const key of changes.off) picks[key] = false;
+  return picks;
 }
 
 /**
@@ -114,8 +129,6 @@ export type PickedMcpTool = {
   description: string;
   serverId: string;
   serverName: string;
-  /** False while the server is not marked Trusted: its tools always ask. */
-  trusted: boolean;
 };
 
 export const pickedMcpTools = (entries: McpServerPicks[]): PickedMcpTool[] =>
@@ -128,46 +141,5 @@ export const pickedMcpTools = (entries: McpServerPicks[]): PickedMcpTool[] =>
         description: entry.tool.description,
         serverId: server.id,
         serverName: server.name,
-        trusted: server.trusted,
       })),
   );
-
-/** The Tools tab's "Show" filter. */
-export type McpToolShow = "all" | "on" | "off";
-
-/** The Tools tab's search and filter: Show, and the servers to keep (empty = every server). */
-export type McpToolFilter = { query: string; show: McpToolShow; servers: ReadonlySet<string> };
-
-/** A server card as the filter leaves it: its tools on show, and whether it opens by itself. */
-export type VisibleServer = McpServerPicks & {
-  visible: McpServerPicks["tools"];
-  /** A search or a Show filter is on: the card opens to what matched. */
-  narrowed: boolean;
-};
-
-/** Case-insensitive match on a tool's name or description. */
-export const toolMatches = (tool: McpServerTool, query: string): boolean => {
-  const q = query.trim().toLowerCase();
-  return !q || tool.name.toLowerCase().includes(q) || tool.description.toLowerCase().includes(q);
-};
-
-/**
- * The server cards a search and filter keep. With neither, every server (the
- * picked ones) with all its tools; with a search or Show set, only servers that
- * still have a tool to show, each narrowed to those tools.
- */
-export function visibleServers(entries: McpServerPicks[], filter: McpToolFilter): VisibleServer[] {
-  const narrowed = Boolean(filter.query.trim()) || filter.show !== "all";
-  return entries
-    .filter((entry) => !filter.servers.size || filter.servers.has(entry.server.id))
-    .map((entry) => ({
-      ...entry,
-      narrowed,
-      visible: entry.tools.filter(
-        (item) =>
-          toolMatches(item.tool, filter.query) &&
-          (filter.show === "all" || (filter.show === "on") === item.on),
-      ),
-    }))
-    .filter((entry) => !narrowed || entry.visible.length > 0);
-}

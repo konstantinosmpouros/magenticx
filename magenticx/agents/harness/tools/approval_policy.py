@@ -5,23 +5,30 @@ hands-off:
 
 =================  ==========================================================
 ``always_ask``     Every tool call asks.
-``ask_changes``    Reads run; anything that changes something asks.
-``ask_selected``   Only ``execute`` and the tools the person gated ask.
-``autopilot``      Nothing asks — except the tools of an MCP server the
-                   person added and has not marked Trusted (plan 46).
+``ask_changes``    Built-in tools that change something ask (``execute``
+                   included); read-only built-ins run; **every MCP tool**
+                   asks, whatever its server's hints say.
+``ask_selected``   Only the tools the person switched on in Approvals (their
+                   per-tool gates) ask, plus ``execute`` always.
+``autopilot``      Nothing asks — not ``execute``, not any MCP tool.
 =================  ==========================================================
 
-**Untrusted servers.** A server a person added (``catalogue`` / ``remote``)
-is untrusted until they mark it Trusted: its own ``readOnlyHint`` /
-``destructiveHint`` are ignored (``utils.mcp_sessions`` leaves them out of the
-tool's metadata, so every tool is destructive), and its tools still ask in
-Autopilot.
+**MCP tools in ``ask_changes``.** A server's ``readOnlyHint`` /
+``destructiveHint`` are its own claims, and nothing on our side checks them,
+so they never relax an approval: in "Ask before changes" every MCP tool asks.
+The hints still set the tool's category (shown in the UI), nothing more.
+
+**No trust.** Whether a person marked a server Trusted (the ``trusted``
+column the bridge keeps) plays no part here, in any mode: the mode alone
+decides, so a server is never more or less careful than the mode the person
+picked.
 
 The **UX tools** (``ask_user``, ``present_artifact``, ``write_todos``,
-``render_chart``, the canvas tools) never ask, in any mode. The per-tool
+``render_chart``, the canvas tools) never ask, in any mode — ``ask_user`` is
+itself a question, and a question cannot need approval. The per-tool
 **Ask first** gates count only in ``ask_selected``: they are that mode's
-"selected tools". In ``ask_changes`` the mode alone decides (changes ask, reads
-run), so one switch never means two things depending on the mode.
+"selected tools". In ``ask_changes`` the mode alone decides, so one switch
+never means two things depending on the mode.
 
 **Where it is decided.** Not at build time any more: every tool reaches
 LangChain's ``HumanInTheLoopMiddleware`` (built by deepagents, in its usual
@@ -65,7 +72,6 @@ from harness.tools.builtins import (
     ToolCategory,
 )
 from utils import get_tool_cache_key
-from utils.mcp_sessions import META_TRUSTED
 
 logger = get_logger(__name__)
 
@@ -183,8 +189,6 @@ class ApprovalPolicy:
       mode reached it.
     * ``start`` — the snapshot from the run context, the fallback when Redis has
       nothing (or is down).
-    * ``untrusted`` — names of tools from an MCP server the person has not
-      marked Trusted: they ask even in Autopilot.
     """
 
     key_of: Mapping[str, str]
@@ -192,7 +196,6 @@ class ApprovalPolicy:
     author_gates: Mapping[str, bool]
     legacy_gated: frozenset[str]
     start: Snapshot
-    untrusted: frozenset[str] = frozenset()
 
     def gate(self, name: str, snapshot: Snapshot) -> bool:
         """Whether "Ask first" is on for ``name``: the person's choice, else the author's."""
@@ -212,12 +215,14 @@ class ApprovalPolicy:
         if mode is ApprovalMode.ALWAYS_ASK:
             return True, "mode"
         if mode is ApprovalMode.AUTOPILOT:
-            if name in self.untrusted:
-                return True, "untrusted_server"
             return False, "mode"
         if name == EXECUTE_TOOL_NAME:
             return True, "execute"
         if mode is ApprovalMode.ASK_CHANGES:
+            # An MCP tool's hints are the server's own unchecked claims: in
+            # this mode every MCP tool asks, whatever they say.
+            if name not in BUILTIN_BY_NAME:
+                return True, "mcp_tool"
             return category in _CHANGES, "mode"
         # ask_selected: only the selected tools ("Ask first" on) ask.
         if self.gate(name, snapshot):
@@ -268,16 +273,12 @@ def build_policy(
     """
     key_of: dict[str, str] = {}
     categories: dict[str, ToolCategory] = {}
-    untrusted: set[str] = set()
     for tool in tools:
         name = getattr(tool, "name", None)
         if not isinstance(name, str) or not name:
             continue
         key_of[name] = name if name in BUILTIN_BY_NAME else get_tool_cache_key(tool)
         categories[name] = category_of(name, tool)
-        meta = getattr(tool, "metadata", None)
-        if isinstance(meta, Mapping) and meta.get(META_TRUSTED) is False:
-            untrusted.add(name)
     for name in builtin_names:
         key_of.setdefault(name, name)
         categories.setdefault(name, category_of(name))
@@ -294,7 +295,6 @@ def build_policy(
         author_gates=author,
         legacy_gated=frozenset(name for name, wanted in legacy_gated.items() if wanted),
         start=start,
-        untrusted=frozenset(untrusted),
     )
 
 

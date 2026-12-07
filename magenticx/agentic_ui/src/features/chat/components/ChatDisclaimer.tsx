@@ -1,8 +1,10 @@
+import type { ReactNode } from "react";
+
 import { cn } from "@/shared/lib/utils";
 
 // At the foot of every chat screen. One constant, so the wording is changed in
 // one place.
-export const CHAT_DISCLAIMER = "mAgenticX is an AI and can make mistakes. Check important answers.";
+export const CHAT_DISCLAIMER = "mAgenticX is an AI and can make mistakes.";
 
 /**
  * The disclaimer, pinned to the bottom edge of the chat card: the last row of
@@ -12,7 +14,14 @@ export const CHAT_DISCLAIMER = "mAgenticX is an AI and can make mistakes. Check 
  * suggestions or the "/" menu. Plain text, not a tooltip; clears the home
  * indicator on phones, where the card is full-bleed.
  */
-export function ChatDisclaimer({ className }: { className?: string }) {
+export function ChatDisclaimer({
+  className,
+  children = CHAT_DISCLAIMER,
+}: {
+  className?: string;
+  /** Another line in the same place (the agent builder's Try it says what it runs). */
+  children?: ReactNode;
+}) {
   return (
     <p
       className={cn(
@@ -20,7 +29,7 @@ export function ChatDisclaimer({ className }: { className?: string }) {
         className,
       )}
     >
-      {CHAT_DISCLAIMER}
+      {children}
     </p>
   );
 }

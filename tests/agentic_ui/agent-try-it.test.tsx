@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * The builder's "Try it" (plan 40 P3): the panel opens from the bar, a message
  * sends the draft as it is now (with the approval choices and the saved
  * agent's id), a later message after an edit carries the new draft under a
- * "Draft changed" marker, the builder's own rules block a send, Reset deletes
+ * "Draft changed" marker, the builder's own rules block a send, New test deletes
  * the trial conversation, and the server's 422 shows in the panel. The bridge
  * is mocked; React Flow is swapped for a light stand-in as in the page test.
  */
@@ -95,6 +95,8 @@ vi.mock("@xyflow/react", () => {
 });
 
 import AgentBuilderPage from "@/features/agents/pages/AgentBuilderPage";
+import { emptyDraft } from "@/features/agents/lib/agentSpec";
+import { draftStorageKey, writeStoredDraft } from "@/features/agents/lib/draftStorage";
 // Loaded up front: the builder lazy-loads the panel, and a cold load can outlast findBy's wait.
 import "@/features/agents/components/builder/TryItPanel";
 import type { AgentsPageContext } from "@/features/agents/context";
@@ -251,7 +253,8 @@ describe("Try it", () => {
     renderAt("/agents/new?via=canvas");
     await screen.findByRole("textbox", { name: "Agent name" });
     const panel = await openTryIt();
-    expect(within(panel).getByText(/Runs the uncommitted draft/)).toBeInTheDocument();
+    expect(within(panel).getAllByText(/Runs the draft as it is now/).length).toBeGreaterThan(0);
+    expect(within(panel).getByRole("heading", { name: "Try Untitled agent" })).toBeInTheDocument();
     expect(within(panel).getByRole("textbox", { name: "Message the draft" })).toBeInTheDocument();
   });
 
@@ -268,7 +271,7 @@ describe("Try it", () => {
     expect(api.startAgentTrial).toHaveBeenCalledTimes(1);
     const [owner, first] = api.startAgentTrial.mock.calls[0];
     expect(owner).toBe("u1");
-    expect(first).toMatchObject({ agentId: null, conversationId: null, message: "Hi", approvals: {} });
+    expect(first).toMatchObject({ agentId: null, conversationId: null, message: "Hi", approvals: {}, tools: {} });
     expect(first.draft.spec).toMatchObject({ slug: "market-researcher", name: "Market Researcher" });
     expect(first.draft.files).toEqual([
       expect.objectContaining({ path: "AGENT.md", content: "You research." }),
@@ -288,6 +291,24 @@ describe("Try it", () => {
       expect.objectContaining({ path: "AGENT.md", content: "You research, briefly." }),
     ]);
     expect(within(panel).getAllByText("Draft changed")).toHaveLength(1);
+  });
+
+  it("runs with the MCP tools picked in the builder, before the agent is saved", async () => {
+    api.startAgentTrial.mockResolvedValueOnce(started(1, "Hi", "With my tools"));
+    // An unsaved agent left with two picks: one switched on, one left off.
+    writeStoredDraft(
+      draftStorageKey("u1", null),
+      { ...emptyDraft("openai:gpt-5"), slug: "market-researcher", name: "Market Researcher", prompt: "You research." },
+      Date.now(),
+      { "r-mine/search": true, "r-mine/fetch": false },
+    );
+    renderAt("/agents/new?via=canvas&resume=1");
+    expect(await screen.findByRole("textbox", { name: "Agent name" })).toHaveValue("Market Researcher");
+    const panel = await openTryIt();
+    await sendFrom(panel, "Hi");
+    await within(panel).findByText("With my tools");
+    // A new agent's MCP tools all start off: only the one switched on goes.
+    expect(api.startAgentTrial.mock.calls[0][1].tools).toEqual({ "r-mine/search": true });
   });
 
   it("sends the saved agent's id and says it uses its real memory", async () => {
@@ -314,7 +335,7 @@ describe("Try it", () => {
     expect(within(panel).getByRole("textbox", { name: "Message the draft" })).toHaveValue("Hi");
   });
 
-  it("Reset deletes the trial conversation and clears the chat", async () => {
+  it("New test deletes the trial conversation and clears the chat", async () => {
     api.startAgentTrial.mockResolvedValueOnce(started(1, "Hi", "First answer"));
     renderAt("/agents/new?via=canvas");
     await fill();
@@ -322,7 +343,7 @@ describe("Try it", () => {
     await sendFrom(panel, "Hi");
     await within(panel).findByText("First answer");
     await act(async () => {
-      fireEvent.click(within(panel).getByRole("button", { name: "Reset" }));
+      fireEvent.click(within(panel).getByRole("button", { name: "New test" }));
     });
     expect(api.resetAgentTrial).toHaveBeenCalledWith("u1", "t1");
     expect(within(panel).queryByText("First answer")).toBeNull();
@@ -382,7 +403,7 @@ describe("Try it", () => {
     );
     expect((await screen.findAllByText("That model isn't allowed.")).length).toBeGreaterThan(0);
     // The question did not stay in the transcript; it is still in the composer.
-    expect(within(panel).getByText(/Send a message to try/)).toBeInTheDocument();
+    expect(within(panel).getByRole("heading", { name: "Try Market Researcher" })).toBeInTheDocument();
     expect(within(panel).getByRole("textbox", { name: "Message the draft" })).toHaveValue("Hi");
   });
 
@@ -414,7 +435,7 @@ describe("Try it", () => {
     expect((opened.mock.calls[0][0] as CustomEvent).detail).toEqual({ tab: "providers" });
 
     fireEvent.change(within(panel).getByRole("textbox", { name: "Message the draft" }), { target: { value: "Hi" } });
-    expect(within(panel).getByRole("button", { name: "Send" })).toBeDisabled();
+    expect(within(panel).getByRole("button", { name: "Send message" })).toHaveAttribute("aria-disabled", "true");
     await sendFrom(panel, "Hi");
     expect(api.startAgentTrial).not.toHaveBeenCalled();
   });

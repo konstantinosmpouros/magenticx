@@ -111,6 +111,7 @@ class McpServerOut(BaseModel):
     auth_type: Literal["none", "token", "header", "oauth"] = "none"
     auth_header: str | None = None
     enabled: bool
+    #: Kept (column + API) but unused for approvals: the approval mode alone decides.
     trusted: bool
     web_search: bool = False
     health: McpHealth = "unknown"
@@ -221,6 +222,7 @@ class McpPatchBody(BaseModel):
     authorization_token: SecretStr | None = Field(None, min_length=1, max_length=8192)
     custom_header: McpCustomHeader | None = None
     enabled: bool | None = None
+    #: Still stored, but nothing reads it for approvals (the UI no longer offers it).
     trusted: bool | None = None
     web_search: StrictBool | None = None
     accept_tool_change: Literal[True] | None = None

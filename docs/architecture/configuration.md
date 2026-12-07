@@ -338,6 +338,11 @@ Per-user MCP servers (plan 46 Part D): the registry, test connection, OAuth and 
 | `ATTACHMENT_THUMBNAIL_MAX_SOURCE_BYTES` | `26214400` (25 MiB) | Largest image the thumbnail route reads from the database and decodes; larger → 413. |
 | `ATTACHMENT_THUMBNAIL_MAX_PIXELS` | `40000000` | Most pixels (width × height, read from the header before decoding) an image may have to be thumbnailed; more → 413. Also set as Pillow's process-wide `MAX_IMAGE_PIXELS` (decompression-bomb guard). Min `65536`. |
 | `ATTACHMENT_THUMBNAIL_MAX_CONCURRENT` | `2` | Thumbnail decodes running at once across the process (a decoded 40 MP image is ~160 MB). |
+| `ATTACHMENT_THUMBNAIL_PAGE_TIMEOUT_SECONDS` | `20` | How long a document's first-page render (or a workbook's grid read) may wait for its worker slot and run, together; past it → 503. One PDFium render runs at a time (not thread-safe). |
+| `ATTACHMENT_THUMBNAIL_PDF_MAX_PAGES` | `10000` | A PDF with more pages is not thumbnailed → 413. |
+| `ATTACHMENT_THUMBNAIL_OFFICE_MAX_CONCURRENT` | `2` | Office → PDF conversions in the sandbox box started by thumbnails at once (only when the Office PDF is not cached yet). |
+| `ATTACHMENT_THUMBNAIL_SHEET_MAX_PART_BYTES` | `16777216` (16 MiB) | Largest unpacked size, from the zip directory, of a workbook part openpyxl reads whole (shared strings, styles…) for the grid snippet → 413. |
+| `ATTACHMENT_THUMBNAIL_SHEET_MAX_UNPACKED_BYTES` | `209715200` (200 MiB) | Largest unpacked size of a whole workbook for the grid snippet → 413. |
 | `ATTACHMENT_THUMBNAIL_CACHE_MAX_AGE_SECONDS` | `86400` | `Cache-Control: private, max-age` on thumbnails; after it the browser revalidates with the ETag (304). |
 | `OUTPUT_CAPTURE_BATCH_FILES` | `20` | Presented files fetched per request for the run-end snapshot (≤ 20, the agents service's per-request cap). |
 | `SPEECH_DICTATION_MAX_BYTES` | `26214400` (25 MB) | Max dictation upload. |

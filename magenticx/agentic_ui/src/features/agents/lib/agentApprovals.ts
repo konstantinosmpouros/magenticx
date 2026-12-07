@@ -31,10 +31,8 @@ export type ApprovalRow = {
   /** A server you added in Plugins: its id (two of yours may share a name). */
   serverId?: string;
   builtin: boolean;
-  /** `execute`, or a tool of a server you have not marked Trusted: always asks, whatever anyone chooses. */
+  /** `execute`: always asks (in every mode but Autopilot), whatever anyone chooses. */
   locked: boolean;
-  /** A tool of a server you have not marked Trusted (why it is locked). */
-  untrusted?: boolean;
   /** False for a tool that is itself a question to the user (`ask_user`). */
   gateable: boolean;
   /** What the definition asks before anyone chooses. */
@@ -47,24 +45,6 @@ export type ApprovalRow = {
 };
 
 /**
- * Plain words for turning off a tool that asks by default. Named per tool where
- * we know what it does; any other risky one gets the generic line.
- */
-const RISK_NOTES: Record<string, string> = {
-  write_file: "This agent will write files without asking.",
-  edit_file: "This agent will change files without asking.",
-  task: "This agent will hand work to its sub-agents without asking.",
-  forget: "This agent will forget things it remembered without asking.",
-  create_skill: "This agent will create skills without asking.",
-};
-
-/** The warning to show when this row is set not to ask, or null when that is not risky. */
-export const riskNote = (row: ApprovalRow): string | null =>
-  row.value || !row.defaultValue || row.locked
-    ? null
-    : (RISK_NOTES[row.name] ?? `This agent will use ${row.name} without asking.`);
-
-/**
  * The rows the Approvals tab lists: every built-in, then the MCP tools the
  * agent declares, in their order, then the tools of the user's own servers
  * switched on in the builder's Tools tab (`mcpTools`; one already declared is
@@ -73,8 +53,8 @@ export const riskNote = (row: ApprovalRow): string | null =>
  *
  * A tool of a server the user added asks first by default (the bridge's
  * `default_ask_first`), so its default is on — which also makes a switch back
- * to "asks" send `null` (follow the default) rather than pin it. While that
- * server is not Trusted, its tools always ask: locked, like `execute`.
+ * to "asks" send `null` (follow the default) rather than pin it. Its switch
+ * is an ordinary one: whether the server is marked Trusted plays no part.
  */
 export function approvalRows({
   draft,
@@ -137,10 +117,9 @@ export function approvalRows({
     group: tool.serverName || tool.serverId.replace(/^r-/, ""),
     serverId: tool.serverId,
     builtin: false,
-    locked: !tool.trusted,
-    ...(tool.trusted ? {} : { untrusted: true }),
+    locked: false,
     gateable: true,
-    defaultValue: tool.trusted ? (hitl[tool.name] ?? true) : true,
+    defaultValue: hitl[tool.name] ?? true,
   });
 
   const declaredRows = draft.tools.map((key) => {

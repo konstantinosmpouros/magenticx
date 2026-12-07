@@ -1,16 +1,17 @@
 // @vitest-environment happy-dom
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { ToolList } from "@/features/agents/components/detail/ToolList";
 import { TooltipProvider } from "@/shared/ui/tooltip";
-import type { AgentToolRow } from "@/shared/lib/types";
+import type { AgentToolRow, McpServer } from "@/shared/lib/types";
 
 /**
- * The agent page's Tools tab: sources on the left, the chosen source's tools
- * on the right, one search across all of them, and "Turn all on / off" per
- * MCP server. Built-ins are always on and never get a switch.
+ * The agent page's Tools tab, drawn with the builder's cards: one card per MCP
+ * server (its whole-server switch one batch request), search and filter in one
+ * bar, and the built-ins folded into one card without switches.
  */
 
 const tool = (over: Partial<AgentToolRow> & { key: string }): AgentToolRow => ({
@@ -36,105 +37,97 @@ const rows = [
   tool({ key: "read_file", kind: "builtin", group: "Filesystem" }),
 ];
 
-/** The filter is the shared toolbar button, whose tooltip needs the app's provider. */
-const renderList = (ui: ReactElement) => render(<TooltipProvider>{ui}</TooltipProvider>);
+const renderList = (ui: ReactElement) =>
+  render(
+    <MemoryRouter>
+      <TooltipProvider>{ui}</TooltipProvider>
+    </MemoryRouter>,
+  );
+
+const exa: McpServer = {
+  id: "exa", kind: "catalogue", catalogueId: "exa", name: "Exa", url: "https://mcp.exa.ai/mcp",
+  transport: "streamable_http", authType: "none", authHeader: null, enabled: false, trusted: false,
+  webSearch: true, health: "ok", lastCheckedAt: null, lastErrorCode: null,
+  tools: [{ name: "web_search_exa", description: "Search with Exa", readOnly: true, destructive: false }],
+  secret: null, oauth: null, pendingToolChange: null, key: null, logoHost: null,
+};
 
 describe("ToolList", () => {
-  it("filters on or off from the toolbar filter menu, each choice with its count", async () => {
+  it("draws one card per server with its count, closed until opened", () => {
     renderList(<ToolList tools={rows} onToggle={vi.fn()} />);
-    fireEvent.click(within(screen.getByRole("navigation", { name: "Sources" })).getByText("tavily"));
-    fireEvent.keyDown(screen.getByRole("button", { name: "Filter tools" }), { key: "Enter" });
-    const off = await screen.findByRole("menuitemradio", { name: /Off/ });
-    expect(within(off).getByText("1")).toBeTruthy();
-    fireEvent.click(off);
+    expect(screen.getByText("2 on")).toBeTruthy();
+    expect(screen.getByText("1 of 2 on")).toBeTruthy();
+    expect(screen.queryByText("extract")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show tavily's tools" }));
     expect(screen.getByText("extract")).toBeTruthy();
-    expect(screen.queryByText("search")).toBeNull();
-    expect(screen.getByRole("button", { name: "Filter: Off" })).toBeTruthy();
-  });
-
-
-  it("opens on the first MCP server and shows only its tools", () => {
-    renderList(<ToolList tools={rows} onToggle={vi.fn()} />);
-    expect(screen.getByText("search_papers")).toBeTruthy();
-    expect(screen.queryByText("search")).toBeNull();
-  });
-
-  it("turns a whole server off in one call, sending only that server's rows", () => {
-    const onSetAll = vi.fn();
-    renderList(<ToolList tools={rows} onToggle={vi.fn()} onSetAll={onSetAll} />);
-    fireEvent.click(within(screen.getByRole("navigation", { name: "Sources" })).getByText("tavily"));
-    fireEvent.click(screen.getByRole("button", { name: "Turn all off" }));
-    expect(onSetAll).toHaveBeenCalledTimes(1);
-    const [busyKey, sent, on] = onSetAll.mock.calls[0];
-    expect(busyKey).toBe("source:tavily");
-    expect(sent.map((r: AgentToolRow) => r.key)).toEqual(["tavily/search", "tavily/extract"]);
-    expect(on).toBe(false);
-  });
-
-  it("disables Turn all on when everything is already on", () => {
-    renderList(<ToolList tools={rows} onToggle={vi.fn()} onSetAll={vi.fn()} />);
-    expect((screen.getByRole("button", { name: "Turn all on" }) as HTMLButtonElement).disabled).toBe(true);
-  });
-
-  it("shows built-ins as always on, without a switch or bulk actions", () => {
-    renderList(<ToolList tools={rows} onToggle={vi.fn()} onSetAll={vi.fn()} />);
-    fireEvent.click(within(screen.getByRole("navigation", { name: "Sources" })).getByText("Built-in"));
-    expect(screen.getByText("read_file")).toBeTruthy();
-    expect(screen.getAllByText("Always on").length).toBeGreaterThan(0);
-    expect(screen.queryByRole("switch")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Turn all off" })).toBeNull();
-  });
-
-  it("searches across every source", () => {
-    renderList(<ToolList tools={rows} onToggle={vi.fn()} />);
-    fireEvent.change(screen.getByLabelText("Search tools"), { target: { value: "search" } });
-    expect(screen.getByText("search")).toBeTruthy();
-    expect(screen.getByText("search_papers")).toBeTruthy();
-  });
-
-  it("shows the first sentence and the rest on request", () => {
-    renderList(<ToolList tools={rows} onToggle={vi.fn()} />);
-    fireEvent.click(within(screen.getByRole("navigation", { name: "Sources" })).getByText("tavily"));
-    expect(screen.getByText("Search the web.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Show more" }));
     expect(screen.getByText("Search the web. Returns ten results.")).toBeTruthy();
   });
 
-  it("groups your own servers under their name and shows an untrusted tool's locked gate with the reason", () => {
+  it("turns a whole server on in one call, sending only the rows that change", () => {
+    const onSetAll = vi.fn();
+    renderList(<ToolList tools={rows} onToggle={vi.fn()} onSetAll={onSetAll} />);
+    fireEvent.click(screen.getByRole("switch", { name: "tavily: switch every tool on" }));
+    expect(onSetAll).toHaveBeenCalledTimes(1);
+    const [busyKey, sent, on] = onSetAll.mock.calls[0];
+    expect(busyKey).toBe("source:tavily");
+    expect(sent.map((r: AgentToolRow) => r.key)).toEqual(["tavily/extract"]);
+    expect(on).toBe(true);
+  });
+
+  it("keys the whole-server switch by the server's id, and shows a busy card", () => {
     const mine = [
       ...rows,
-      tool({
-        key: "r-7f3a/delete_page", group: "My Notion", category: "destructive", enabled: false,
-        approval: true, approvalLocked: true, serverId: "r-7f3a", serverKind: "remote", trusted: false,
-        approvalReason: "Asks: server not trusted", serverInstalled: true,
-      }),
-      // No display name: the bridge sends the id as the group.
-      tool({ key: "r-9c1d/list", group: "r-9c1d", serverId: "r-9c1d", serverKind: "remote", trusted: true }),
+      tool({ key: "r-7f3a/delete_page", group: "My Notion", enabled: true, serverId: "r-7f3a", serverKind: "remote" }),
     ];
     const onSetAll = vi.fn();
-    renderList(<ToolList tools={mine} onToggle={vi.fn()} onSetAll={onSetAll} />);
-
-    const nav = screen.getByRole("navigation", { name: "Sources" });
-    expect(within(nav).getAllByRole("button").map((b) => b.textContent)).toEqual([
-      "9c1d1/1", "arxiv1/1", "My Notion0/1", "tavily1/2", "Built-in",
-    ]);
-    fireEvent.click(within(nav).getByText("My Notion"));
-    expect(screen.getByRole("heading", { name: "My Notion" })).toBeTruthy();
-    const item = screen.getByText("delete_page").closest("li")!;
-    expect(within(item).getByText("Asks: server not trusted")).toBeTruthy();
-    expect(within(item).queryByText("Asks first")).toBeNull();
-    // Whether the agent may use it is still yours to switch.
-    expect(within(item).getByRole("switch", { name: "Enable delete_page" })).toBeTruthy();
-
-    // The bulk switch is keyed by the server's id, not its name.
-    fireEvent.click(screen.getByRole("button", { name: "Turn all on" }));
+    const { rerender } = renderList(<ToolList tools={mine} onToggle={vi.fn()} onSetAll={onSetAll} />);
+    fireEvent.click(screen.getByRole("switch", { name: "My Notion: switch every tool off" }));
     expect(onSetAll.mock.calls[0]?.[0]).toBe("source:r-7f3a");
+    rerender(
+      <MemoryRouter>
+        <TooltipProvider>
+          <ToolList tools={mine} onToggle={vi.fn()} onSetAll={onSetAll} togglingKey="source:r-7f3a" />
+        </TooltipProvider>
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("switch", { name: "My Notion: switch every tool off" })).toBeDisabled();
+  });
+
+  it("shows a server that is off as such, with a link to Plugins and no live switch", () => {
+    renderList(<ToolList tools={rows} servers={[exa]} onToggle={vi.fn()} pluginsHref="/plugins?tab=mcp" />);
+    expect(screen.getByText("Off in Plugins")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Open Plugins/ }).getAttribute("href")).toBe("/plugins?tab=mcp");
+    expect(screen.getByRole("switch", { name: "Exa: switch every tool on" })).toBeDisabled();
+  });
+
+  it("folds the built-ins into one card, without switches", () => {
+    renderList(<ToolList tools={rows} onToggle={vi.fn()} onSetAll={vi.fn()} />);
+    expect(screen.getByText("1 tools every agent has")).toBeTruthy();
+    expect(screen.queryByRole("switch", { name: /read_file/ })).toBeNull();
+  });
+
+  it("searches across every server, opening each to its matches", () => {
+    renderList(<ToolList tools={rows} onToggle={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText("Search tools"), { target: { value: "search" } });
+    expect(screen.getByRole("switch", { name: "search: on for this agent" })).toBeTruthy();
+    expect(screen.getByRole("switch", { name: "search_papers: on for this agent" })).toBeTruthy();
+    expect(screen.queryByRole("switch", { name: /extract/ })).toBeNull();
+  });
+
+  it("filters to the tools that are off from the filter in the search bar", async () => {
+    renderList(<ToolList tools={rows} onToggle={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Filter tools" }));
+    fireEvent.click(await screen.findByRole("radio", { name: "Off" }));
+    expect(screen.getByRole("button", { name: "Filter tools (1 on)" })).toBeTruthy();
+    expect(screen.getByText(/Showing tools that are off · 1 tool/)).toBeTruthy();
+    expect(screen.getByRole("switch", { name: "extract: off for this agent" })).toBeTruthy();
   });
 
   it("toggles one tool through its switch", () => {
     const onToggle = vi.fn();
     renderList(<ToolList tools={rows} onToggle={onToggle} />);
-    fireEvent.click(screen.getByRole("switch", { name: "Disable search_papers" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show arxiv's tools" }));
+    fireEvent.click(screen.getByRole("switch", { name: "search_papers: on for this agent" }));
     expect(onToggle).toHaveBeenCalledWith(expect.objectContaining({ key: "arxiv/search_papers" }));
   });
 });

@@ -18,7 +18,7 @@ import { useArtifactActions } from "@/features/artifacts/hooks/useArtifactAction
 import { useArtifactsView } from "@/features/artifacts/hooks/useArtifactsView";
 import { useDebouncedValue } from "@/features/artifacts/hooks/useDebouncedValue";
 import { useLoadMoreSentinel } from "@/features/artifacts/hooks/useLoadMoreSentinel";
-import { useThumbnailStore } from "@/features/artifacts/hooks/useThumbnailStore";
+import { useThumbnailStore } from "@/shared/hooks/useThumbnailStore";
 import { useUserFiles } from "@/features/artifacts/hooks/useUserFiles";
 import {
   SEARCH_DEBOUNCE_MS,
@@ -103,7 +103,7 @@ export default function ArtifactsPage({
   const [view, setView] = useArtifactsView();
   const debouncedQuery = useDebouncedValue(query, SEARCH_DEBOUNCE_MS);
   const files = useUserFiles(userId, { kind, type, query: debouncedQuery });
-  const thumbnails = useThumbnailStore(userId);
+  const thumbnails = useThumbnailStore(userId, "[data-artifacts-scroll]");
   const actions = useArtifactActions(userId);
   // Scrolling near the end loads the next page by itself; the button below
   // is the same action for keyboards and for browsers without the observer.

@@ -1,8 +1,9 @@
 /**
- * A text file's first lines as a grid card's "page": the heading the file
- * opens with, then a few lines of its body, as plain text.
+ * A text file's first lines as a preview's "page" (an Artifacts grid card, a
+ * chat artifact tile): the heading the file opens with, then a few lines of
+ * its body, as plain text.
  *
- * Why its own small parser and not the chat's Markdown renderer: a card only
+ * Why its own small parser and not the chat's Markdown renderer: a tile only
  * needs a glance of the words (a few dozen per card, for many cards at once),
  * so the common Markdown syntax is stripped rather than rendered — headings,
  * emphasis, code ticks, quotes, list markers, links and images, fences, rules

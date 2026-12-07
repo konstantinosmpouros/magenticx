@@ -4,8 +4,8 @@ import type { McpServerStatus } from "@/shared/lib/mcpStatus";
 /**
  * A server's status as a small dot, like an online dot: green when it works,
  * amber when it needs the user, red when it fails, grey when off or not yet
- * checked. On the row it sits on the logo's corner (`overlay`), or before the
- * name where there is no logo (phones). The dot alone is colour, so the row
+ * checked. On a row it sits on the logo's corner (`overlay`); without
+ * `overlay` it stands inline. The dot alone is colour, so the row
  * always carries the status in words too: spelled out under the name when it
  * needs attention, and for screen readers when all is well.
  */

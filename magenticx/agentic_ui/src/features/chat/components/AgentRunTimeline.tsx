@@ -1,9 +1,10 @@
-import { useCallback, type ReactNode } from "react";
+import { useCallback, useMemo, type ReactNode } from "react";
 import { TimelineSequence } from "@/features/chat/components/message_parts/TimelineSequence";
 import { TaskNoticeRow } from "@/features/chat/components/message_parts/TaskNoticeRow";
+import { DeliverableFlow, type DeliverableItem } from "@/features/chat/components/message_parts/DeliverableFlow";
 import { WorkedRow } from "@/features/chat/components/message_parts/WorkedRow";
 import { useRunDuration } from "@/features/chat/hooks/useRunDuration";
-import { workedTitle } from "@/features/chat/lib/workedRow";
+import { foldedDeliverables, workedTitle } from "@/features/chat/lib/workedRow";
 import { ShimmeringText } from "@/shared/ui/shadcn-io/shimmering-text";
 import { cn } from "@/shared/lib/utils";
 import type {
@@ -107,6 +108,28 @@ export function AgentRunTimeline({
     </WorkedRow>
   );
 
+  // A folded group's deliverables, every member's, drawn together by its head
+  // under the row (one wrapping row of tiles for files presented side by side
+  // by different messages); a later member then leaves out the ones drawn there.
+  const groupDeliverables = useMemo<DeliverableItem[]>(() => {
+    if (!workedGroup?.folded) return [];
+    return workedGroup.segments.flatMap((segment) =>
+      segment.kind === "member"
+        ? foldedDeliverables(segment.timeline.blocks, segment.isTail).map((index) => ({
+            block: segment.timeline.blocks[index],
+            message: segment.message,
+          }))
+        : [],
+    );
+  }, [workedGroup]);
+  const drawnByHead = useMemo(
+    () =>
+      foldedInto
+        ? new Set(foldedDeliverables(timeline.blocks, foldedInto === "tail").map((index) => timeline.blocks[index].id))
+        : undefined,
+    [foldedInto, timeline],
+  );
+
   const sequenceProps = {
     expandedThinking,
     onToggleThinking,
@@ -141,15 +164,11 @@ export function AgentRunTimeline({
             ),
           ),
         )}
-        <TimelineSequence
-          {...sequenceProps}
-          timeline={timeline}
-          runId={runId}
-          isStreaming={isStreaming}
-          fallbackThinkingSeconds={fallbackThinkingSeconds}
-          message={message}
-          only="outside"
-          whole
+        <DeliverableFlow
+          items={groupDeliverables}
+          onDownloadAttachment={onDownloadAttachment}
+          onLoadAttachment={onLoadAttachment}
+          onPreviewAttachment={onPreviewAttachment}
         />
       </div>
     );
@@ -181,7 +200,7 @@ export function AgentRunTimeline({
         fallbackThinkingSeconds={fallbackThinkingSeconds}
         message={message}
         {...(foldedInto
-          ? { only: "outside" as const, whole: foldedInto === "middle" }
+          ? { only: "outside" as const, whole: foldedInto === "middle", skip: drawnByHead }
           : working
             ? {}
             : { stepsFrame: (steps: ReactNode[]) => stepsFrame(steps) })}

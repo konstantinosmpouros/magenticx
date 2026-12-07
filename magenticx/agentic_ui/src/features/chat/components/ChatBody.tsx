@@ -24,6 +24,9 @@ import { groupAnswers } from "@/features/chat/lib/answerGroups";
 import { useWorkedGroups } from "@/features/chat/hooks/useWorkedGroups";
 import { useMessageDeepLink } from "@/features/chat/hooks/useMessageDeepLink";
 import { useStableHandlers } from "@/shared/hooks/useStableHandlers";
+import { useSessionUserId } from "@/shared/hooks/useSessionUserId";
+import { useThumbnailStore } from "@/shared/hooks/useThumbnailStore";
+import { CHAT_SCROLL_ROOT, ChatThumbnailContext } from "@/features/chat/lib/thumbnailContext";
 
 // Distance (px) of the newest REAL content below the fold before the
 // jump-to-bottom button appears.
@@ -147,6 +150,10 @@ type ChatBody = {
   compactingMessageId?: string | null;
 };
 
+// One empty map for every render without branches: a fresh `{}` default
+// would re-run the effects that depend on it (the deep link) on each render.
+const NO_BRANCHES: Record<string, MessageOut[]> = {};
+
 export default function ChatBody({
   messages,
   showMessageTokenUsage = false,
@@ -174,7 +181,7 @@ export default function ChatBody({
   currentAgent,
   resolveMessageAgent,
   onScrolledPastTop,
-  branchChildrenMap = {},
+  branchChildrenMap = NO_BRANCHES,
   branchSelections = {},
   onSelectBranch,
   branchRootKey = "__root__",
@@ -200,8 +207,19 @@ export default function ChatBody({
   compactingMessageId = null,
 }: ChatBody) {
   const viewportRef = React.useRef<HTMLDivElement | null>(null);
-  // "Open in chat" from Artifacts: open at the file's message (`?message=`).
-  useMessageDeepLink({ viewportRef, loading: loadingConversation, messageCount: messages.length });
+  // One thumbnail store for the conversation's artifact tiles (none on a
+  // read-only share: the files are not the viewer's to fetch).
+  const sessionUserId = useSessionUserId();
+  const thumbnails = useThumbnailStore(readOnly ? null : sessionUserId, CHAT_SCROLL_ROOT);
+  // "Open in chat" from Artifacts: open at the file's message (`?message=`),
+  // switching to the branch that holds it when a retry or an edit forked it.
+  useMessageDeepLink({
+    viewportRef,
+    loading: loadingConversation,
+    messages,
+    branchChildrenMap,
+    onSelectBranch: readOnly ? undefined : onSelectBranch,
+  });
   const columnRef = React.useRef<HTMLDivElement | null>(null);
   // Spacer rendered just past the real content end. While a run streams it grows
   // to give the answer room to breathe (and to let the question sit at the top).
@@ -832,6 +850,7 @@ export default function ChatBody({
   }, [messages.length, onScrolledPastTop]);
 
   return (
+    <ChatThumbnailContext.Provider value={readOnly ? null : thumbnails}>
     <div className="relative min-h-0 flex-1 overflow-hidden">
       <ScrollArea
         className="h-full"
@@ -1041,5 +1060,6 @@ export default function ChatBody({
         <ArrowDown className="h-5 w-5" aria-hidden="true" />
       </button>
     </div>
+    </ChatThumbnailContext.Provider>
   );
 }

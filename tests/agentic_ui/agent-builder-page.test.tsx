@@ -266,9 +266,9 @@ describe("saving", () => {
       target: { value: "You research." },
     });
     fireEvent.click(screen.getByRole("button", { name: /Approvals/ }));
-    // Plan 39: one "Ask first" switch per tool; write_file starts on.
+    // One "Ask first" switch per tool, in the built-ins' card (open at first); write_file starts on.
     fireEvent.click(await screen.findByRole("switch", { name: "write_file: asks you" }));
-    expect(screen.getByText("This agent will write files without asking.")).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "write_file: asks you" })).toHaveAttribute("aria-checked", "false");
   };
 
   it("creates the agent, then saves the approval choices, and lands on its page", async () => {
@@ -402,7 +402,7 @@ describe("MCP tools in the builder", () => {
     authType: "token",
     authHeader: null,
     enabled: true,
-    trusted: true,
+    trusted: false,
     webSearch: false,
     health: "ok",
     lastCheckedAt: null,
@@ -466,13 +466,29 @@ describe("MCP tools in the builder", () => {
     expect(api.setAgentToolsEnabled).toHaveBeenCalledTimes(2);
   });
 
-  it("lists a picked MCP tool in Approvals", async () => {
+  it("lists a picked MCP tool in its server's card in Approvals, and its switch sets the approval", async () => {
     await fillAndPick();
     fireEvent.click(screen.getByRole("button", { name: /^Approvals/ }));
-    const sources = await screen.findByRole("navigation", { name: "Sources" });
-    fireEvent.click(within(sources).getByRole("button", { name: /GitHub/ }));
-    expect(await screen.findByRole("switch", { name: "create_issue: asks you" })).toBeInTheDocument();
+    expect(await screen.findByText("1 used")).toBeInTheDocument();
+    // execute always asks and ask_user never does: greyed switches, said in their line.
+    expect(screen.getByRole("switch", { name: "execute: asks you" })).toBeDisabled();
+    expect(screen.getByRole("switch", { name: "ask_user: asks you" })).toBeDisabled();
+    expect(screen.getByText(/Never asks · Ask you\./)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show GitHub's tools" }));
+    const row = await screen.findByRole("switch", { name: "create_issue: asks you" });
     // Only the tools switched on are the agent's.
     expect(screen.queryByRole("switch", { name: "search_code: asks you" })).toBeNull();
+    // Never marked Trusted, yet nothing is locked: its tool asks by default and
+    // switching it off is this user's choice (trust plays no part in approvals).
+    expect(row).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(row);
+    expect(row).toHaveAttribute("aria-checked", "false");
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    await waitFor(() => expect(where()).toBe("/agents/c9"));
+    expect(api.setAgentToolApprovals).toHaveBeenCalledWith("u1", "c9", { "github/create_issue": false });
+    // Tools first: the approval of an MCP tool needs its row on.
+    expect(api.setAgentToolsEnabled.mock.invocationCallOrder[0]).toBeLessThan(
+      api.setAgentToolApprovals.mock.invocationCallOrder[0],
+    );
   });
 });

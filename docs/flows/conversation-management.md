@@ -183,12 +183,13 @@ A run lives on a specific path through the message tree — `MessageTable.stream
 
 | Priority | Branch shown | Source |
 | --- | --- | --- |
+| 0 | A link to one message (`?message=<id>`, the Artifacts page's "Open in chat"): the branch that holds it; an active run does not move it | `branchSelectionsForMessage(deepLinkMessageId)` |
 | 1 | A reload of the tab: the branch the user was reading before it (first conversation after the reload only) | `loadBranchSelections` (sessionStorage `mx.branch.<conversationId>`), reconciled against the current tree |
 | 2 | An active run: that run's branch | `deriveBranchSelectionsForActiveRun` |
 | 3 | Background tasks still working: the branch of the answer that started the latest of them | `branchSelectionsForMessage(activeTaskMessageId)` |
 | 4 | The branch last read in this tab, else the default (index 0 at every fork) | `loadBranchSelections`, else `{}` |
 
-On a refresh the detail can arrive before `getActiveInferenceRuns` has filled `runsByConversation`; a later pass then snaps once the run appears (2 outranks 3 and 4, never a restored reload branch). `snappedRunIdRef` makes the snap fire exactly once per run id, so the user can navigate branches manually without being snapped back, and a brand-new run (the next user turn) gets its own one-time snap. Every change of `branchSelections` is saved per conversation (`saveBranchSelections`; never for a shared view), and storage that is missing or throws just falls back to the default branch (`features/chat/lib/branchMemory.ts`).
+On a refresh the detail can arrive before `getActiveInferenceRuns` has filled `runsByConversation`; a later pass then snaps once the run appears (2 outranks 3 and 4, never a restored reload branch). `snappedRunIdRef` makes the snap fire exactly once per run id, so the user can navigate branches manually without being snapped back, and a brand-new run (the next user turn) gets its own one-time snap. Every change of `branchSelections` is saved per conversation (`saveBranchSelections`; never for a shared view), and storage that is missing or throws just falls back to the default branch (`features/chat/lib/branchMemory.ts`). When the linked conversation is already open (no entry), `useMessageDeepLink` selects the linked message's branch itself before scrolling to it.
 
 ---
 

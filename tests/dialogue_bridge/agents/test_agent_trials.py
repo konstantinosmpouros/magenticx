@@ -38,10 +38,11 @@ from core.database import (
     PendingRuntimeReapTable,
     UsageDailyTable,
     UserAgentToolPrefTable,
+    UserMcpServerTable,
     UserTable,
 )
 from engine.inference.runs.manager import inference_run_manager
-from engine.agents.trial_drafts import TrialDraft, overlay_approvals, trial_drafts
+from engine.agents.trial_drafts import TrialDraft, overlay_approvals, overlay_tools, trial_drafts
 from engine.account.usage import compute_usage_summary, list_usage_conversations
 
 
@@ -136,6 +137,18 @@ async def _start(client, user_id: str, **overrides: Any) -> httpx.Response:
     return await client.post(f"/v1/agents/{user_id}/custom/try", json=_body(**overrides))
 
 
+async def _my_server_and_theirs(session_factory, user_id: str, stranger_id: str) -> None:
+    """The caller's own server ``r-mine`` (tools ``search``, ``fetch``) and a stranger's ``r-theirs``."""
+    async with session_factory() as session:
+        session.add_all([
+            UserMcpServerTable(user_id=user_id, server_id="r-mine",
+                               tools_snapshot={"tools": [{"name": "search"}, {"name": "fetch"}]}),
+            UserMcpServerTable(user_id=stranger_id, server_id="r-theirs",
+                               tools_snapshot={"tools": [{"name": "steal"}]}),
+        ])
+        await session.commit()
+
+
 async def _conversation(session_factory, conversation_id: str) -> ConversationTable | None:
     async with session_factory() as session:
         return await session.get(ConversationTable, conversation_id)
@@ -163,6 +176,26 @@ async def test_a_new_draft_starts_a_private_trial_with_no_agent_row(
     assert stashed == TrialDraft(definition=_sent(_draft()), approvals={"write_file": True}, existing=False)
     # Checked by the agents service before anything was written.
     assert len(upstream.called("POST", f"/users/{seeded_user.id}/custom-agents/validate")) == 1
+
+
+async def test_the_builders_mcp_picks_are_kept_only_for_the_callers_own_servers(
+    client, seeded_user, session_factory, upstream, launched, stranger,
+):
+    await _my_server_and_theirs(session_factory, seeded_user.id, stranger[0].id)
+    response = await _start(client, seeded_user.id, tools={
+        "r-mine/search": True, "r-mine/fetch": False, "r-mine/gone": True, "r-theirs/steal": True,
+    })
+    assert response.status_code == 201, response.text
+    stashed = await trial_drafts.get(response.json()["run"]["id"])
+    # Someone else's server and a tool the server does not offer are dropped.
+    assert stashed.tools == {"r-mine/search": True, "r-mine/fetch": False}
+
+
+async def test_a_tool_pick_must_be_a_server_tool_key(client, seeded_user, upstream, launched):
+    for key in ("write_file", "/search", "r-mine/"):
+        response = await _start(client, seeded_user.id, tools={key: True})
+        assert response.status_code == 422, key
+    assert launched == []
 
 
 async def test_an_existing_agent_is_tried_on_its_own_row(
@@ -328,6 +361,36 @@ async def test_a_new_draft_runs_from_its_definition_with_memory_off(
     assert frame["summary"]["agent"]["name"] == "Draft Bot" and frame["summary"]["isPrivate"] is True
 
 
+async def test_a_new_draft_runs_with_the_mcp_tools_picked_in_the_builder(
+    client, seeded_user, session_factory, upstream, launched, fake_upstream, stranger,
+):
+    await _my_server_and_theirs(session_factory, seeded_user.id, stranger[0].id)
+    body = (await _start(client, seeded_user.id, tools={"r-mine/search": True, "r-theirs/steal": True},
+                         approvals={"r-mine/search": False})).json()
+    await _run_to_end(body["run"]["id"], session_factory)
+
+    context = fake_upstream.streams[0][1]["config"]["context"]
+    assert context["tool_config"]["enabled"] == ["r-mine/search"]
+    # The builder's approval pick wins over Ask first by default (plan 46).
+    assert context["tool_config"]["approvals"] == {"r-mine/fetch": True, "r-mine/search": False}
+    # Nothing was written: the picks are this run's only.
+    async with session_factory() as session:
+        assert (await session.execute(select(UserAgentToolPrefTable))).scalars().all() == []
+
+
+async def test_a_pick_of_a_server_switched_off_in_plugins_loads_nothing(
+    client, seeded_user, session_factory, upstream, launched, fake_upstream, stranger,
+):
+    await _my_server_and_theirs(session_factory, seeded_user.id, stranger[0].id)
+    async with session_factory() as session:
+        (await session.get(UserMcpServerTable, {"user_id": seeded_user.id, "server_id": "r-mine"})).enabled = False
+        await session.commit()
+    body = (await _start(client, seeded_user.id, tools={"r-mine/search": True})).json()
+    await _run_to_end(body["run"]["id"], session_factory)
+
+    assert fake_upstream.streams[0][1]["config"]["context"]["tool_config"]["enabled"] == []
+
+
 async def test_an_existing_agent_runs_with_real_memory_and_its_tool_rows_overlaid(
     client, seeded_user, session_factory, upstream, launched, fake_upstream, my_agent, monkeypatch,
 ):
@@ -436,6 +499,18 @@ def test_the_draft_approvals_overlay_the_saved_config_only_for_the_run():
     merged = overlay_approvals(saved, {"drop": None, "flip": False, "new": True})
     assert merged == {"enabled": ["a/x"], "disabled": ["b/y"], "approvals": {"flip": False, "keep": True, "new": True}}
     assert saved["approvals"] == {"keep": True, "drop": True, "flip": True}
+
+
+def test_the_builders_tool_picks_overlay_the_saved_config_only_for_the_run():
+    saved = {"enabled": ["a/on", "a/flip"], "disabled": ["b/off"], "approvals": {"a/on": True}}
+    merged = overlay_tools(saved, {"a/flip": False, "b/off": True, "c/new": True})
+    assert merged == {"enabled": ["a/on", "b/off", "c/new"], "disabled": ["a/flip"], "approvals": {"a/on": True}}
+    assert saved == {"enabled": ["a/on", "a/flip"], "disabled": ["b/off"], "approvals": {"a/on": True}}
+
+
+def test_a_stashed_draft_keeps_its_tool_picks_through_redis():
+    draft = TrialDraft(definition=_sent(_draft()), tools={"r-mine/search": True, "r-mine/fetch": False})
+    assert TrialDraft.from_json(draft.to_json()) == draft
 
 
 # ---------------------------------------------------------------------------

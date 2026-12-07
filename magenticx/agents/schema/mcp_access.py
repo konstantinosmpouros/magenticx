@@ -42,8 +42,9 @@ class McpServerAccess(BaseModel):
     registry in the bridge — a ``catalogue`` vendor pick or a ``remote`` custom
     server. There are no built-in servers: every entry carries its URL and its
     own headers (credentials included), and only that server's session ever
-    sees them. ``trusted=False`` means the server's own tool hints
-    are ignored (every tool asks, even in Autopilot). ``tools_hash`` is the
+    sees them. ``trusted`` is accepted and ignored: approvals no longer
+    depend on it (the mode alone decides), and a bridge mid-rollout may still
+    send it. ``tools_hash`` is the
     snapshot the user approved; a live list that differs drops the server's
     tools for the run. ``web_search=True`` marks a server that searches or
     fetches the web: its tools' results are read for citable sources
@@ -58,6 +59,7 @@ class McpServerAccess(BaseModel):
     transport: Literal["streamable_http", "sse"] = "streamable_http"
     prefix: str | None = Field(default=None, pattern=PREFIX_PATTERN)
     headers: dict[str, SecretStr] = Field(default_factory=dict)
+    #: Ignored (see the class doc); kept only so a bundle that still carries it validates.
     trusted: bool = False
     tools_hash: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     #: The server searches / fetches the web: its tools' results are cited.

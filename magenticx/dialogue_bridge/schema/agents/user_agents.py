@@ -42,6 +42,8 @@ class CustomAgentWrite(BaseModel):
 TRIAL_MESSAGE_MAX_CHARS = 100_000
 #: More tool keys than any definition can declare.
 TRIAL_MAX_APPROVALS = 500
+#: More MCP tool picks than the builder's Tools tab can hold.
+TRIAL_MAX_TOOL_PICKS = 500
 
 
 class AgentTrialStart(BaseModel):
@@ -52,7 +54,10 @@ class AgentTrialStart(BaseModel):
     chat; ``None`` starts a new one. ``draft`` is the definition exactly as
     Commit would send it, and ``approvals`` the draft's Approvals choices
     (``True``/``False`` to gate or not, ``None`` to follow the baseline) —
-    they override the saved tool rows for this run only.
+    they override the saved tool rows for this run only. ``tools`` are the
+    builder's MCP tool picks (``server/tool`` → on or off) for the user's own
+    servers, which a definition cannot name: they too apply to this run only,
+    and the start keeps only the keys of the caller's own servers' tools.
     """
     model_config = ConfigDict(populate_by_name=True)
 
@@ -61,6 +66,7 @@ class AgentTrialStart(BaseModel):
     message: str = Field(..., min_length=1, max_length=TRIAL_MESSAGE_MAX_CHARS)
     draft: CustomAgentWrite
     approvals: dict[str, Optional[bool]] = Field(default_factory=dict, max_length=TRIAL_MAX_APPROVALS)
+    tools: dict[str, bool] = Field(default_factory=dict, max_length=TRIAL_MAX_TOOL_PICKS)
     # The browser's time zone and language tag, as on a chat run start
     # (``InferenceStartPayload``): hints, dropped to None when invalid.
     timeZone: ClientTimeZone = None
@@ -78,6 +84,16 @@ class AgentTrialStart(BaseModel):
     def _approval_keys_are_bounded(cls, value: dict[str, Optional[bool]]) -> dict[str, Optional[bool]]:
         if any(not key or len(key) > 200 for key in value):
             raise ValueError("approval keys must be 1-200 characters.")
+        return value
+
+    @field_validator("tools")
+    @classmethod
+    def _tool_keys_are_mcp_keys(cls, value: dict[str, bool]) -> dict[str, bool]:
+        """Only ``server/tool`` keys: a built-in cannot be switched on or off."""
+        for key in value:
+            server, sep, tool = key.partition("/")
+            if not sep or not server or not tool or len(key) > 200:
+                raise ValueError("tool keys must be 'server/tool', at most 200 characters.")
         return value
 
 

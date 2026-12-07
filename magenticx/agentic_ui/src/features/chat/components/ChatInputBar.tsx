@@ -86,13 +86,17 @@ export type ChatInputBarProps = {
    */
   composerNotices?: React.ReactNode;
   /**
-   * The agent cannot run on the user's providers (plan 47): a draft is kept
-   * but not sent; the banner in `composerNotices` says why and what to do.
+   * Why the agent cannot run on the user's providers (plan 47), or null: a
+   * draft is kept but not sent (button and Enter); the banner in
+   * `composerNotices` says why, and this hint is the Send button's tooltip.
    */
-  sendBlocked?: boolean;
-  /** Dictation needs OpenAI turned on (plan 47 §3.6): the reason, shown on the disabled button. */
+  sendBlockedReason?: string | null;
+  /**
+   * Why dictation cannot start (the agent is blocked, or OpenAI is off, plan
+   * 47 §3.6): shown on the disabled button; the Alt+J shortcut obeys it too.
+   */
   dictationUnavailableReason?: string | null;
-  /** Voice mode needs OpenAI turned on: the reason, shown on the disabled button. */
+  /** Why voice mode cannot start, for the same reasons: shown on the disabled button. */
   voiceUnavailableReason?: string | null;
 
   // Helpers/refs you already have
@@ -179,7 +183,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
     handleStopStreaming,
     canQueueWhileStreaming = false,
     composerNotices = null,
-    sendBlocked = false,
+    sendBlockedReason = null,
     dictationUnavailableReason = null,
     voiceUnavailableReason = null,
     isImageFile,
@@ -263,6 +267,10 @@ export function ChatInputBar(props: ChatInputBarProps) {
   const queueOnSend = Boolean(isStreaming && canQueueWhileStreaming && hasDraft);
   // With no draft the round button starts voice mode, which needs OpenAI on (plan 47).
   const voiceUnavailable = Boolean(!isStreaming && !hasDraft && voiceUnavailableReason);
+  // A draft the blocked agent can't take: sending (or queueing behind the
+  // running answer) is refused. While a run streams with nothing to queue the
+  // button is Stop, which always works.
+  const sendUnavailable = Boolean(sendBlockedReason && hasDraft && (queueOnSend || !isStreaming));
   // A draft whose command is an action (`/rename …`) runs it instead of sending.
   // The send button turns into Stop the moment a send clears the draft (a
   // message queued while the answer runs, or a fresh run starting). A second
@@ -278,7 +286,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
   const submitDraft = () => {
     if (slash?.submitAction()) return;
     // A blocked agent keeps the draft: nothing is sent, the banner says why.
-    if (sendBlocked) return;
+    if (sendBlockedReason) return;
     submittedAtRef.current = Date.now();
     if (isMessagesEmpty) setGreetingSent(true);
     handleSendMessage();
@@ -519,8 +527,11 @@ export function ChatInputBar(props: ChatInputBarProps) {
       return;
     }
     lastDictationRequestSignalRef.current = nextSignal;
+    // The Alt+J shortcut asks through this signal: it obeys the same reason
+    // the disabled mic shows (the signal is consumed, so it never fires late).
+    if (dictationUnavailableReason) return;
     handleDictationRequest();
-  }, [dictationRequestSignal, handleDictationRequest]);
+  }, [dictationRequestSignal, dictationUnavailableReason, handleDictationRequest]);
 
   const handleCancelDictation = React.useCallback(() => {
     if (dictationStatus === "idle" || dictationStatus === "submitting") return;
@@ -1153,7 +1164,9 @@ export function ChatInputBar(props: ChatInputBarProps) {
                                   color="hsl(var(--primary))"
                                   thickness={2}
                                   aria-label={
-                                    queueOnSend
+                                    sendUnavailable
+                                      ? `${queueOnSend ? "Queue message" : "Send message"}: ${sendBlockedReason}`
+                                      : queueOnSend
                                       ? "Queue message"
                                       : isStreaming
                                         ? "Stop"
@@ -1164,6 +1177,8 @@ export function ChatInputBar(props: ChatInputBarProps) {
                                           : "Send message"
                                   }
                                   onClick={() => {
+                                    // Hoverable for its tooltip, but starts nothing.
+                                    if (sendUnavailable) return;
                                     if (queueOnSend) {
                                       submitDraft();
                                       textareaRef.current?.focus();
@@ -1181,14 +1196,13 @@ export function ChatInputBar(props: ChatInputBarProps) {
                                   disabled={
                                     isInDictationMode ||
                                     isDictationSubmitting ||
-                                    (!isStreaming && !!thinkingActive) ||
-                                    // A blocked send has nothing this button can start. Voice mode
-                                    // without OpenAI stays hoverable instead (aria-disabled), so
-                                    // its tooltip can say why.
-                                    (!isStreaming && !queueOnSend && hasDraft && sendBlocked)
+                                    (!isStreaming && !!thinkingActive)
                                   }
-                                  aria-disabled={voiceUnavailable ? true : undefined}
-                                  data-unavailable={voiceUnavailable ? "true" : undefined}
+                                  // A blocked send and voice mode without OpenAI stay focusable
+                                  // and hoverable (aria-disabled, not disabled), so the tooltip
+                                  // can say why and what to do.
+                                  aria-disabled={voiceUnavailable || sendUnavailable ? true : undefined}
+                                  data-unavailable={voiceUnavailable || sendUnavailable ? "true" : undefined}
                                 >
                                   {queueOnSend ? (
                                     <HiArrowUp size={18} />
@@ -1202,9 +1216,9 @@ export function ChatInputBar(props: ChatInputBarProps) {
                                   )}
                                 </StarBorder>
                               </TooltipTrigger>
-                              {voiceUnavailable ? (
+                              {voiceUnavailable || sendUnavailable ? (
                                 <TooltipContent side="top" align="center">
-                                  <p>{voiceUnavailableReason}</p>
+                                  <p>{sendUnavailable ? sendBlockedReason : voiceUnavailableReason}</p>
                                 </TooltipContent>
                               ) : null}
                             </Tooltip>

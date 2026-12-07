@@ -1,6 +1,6 @@
 /**
- * The Artifacts page's card previews: how many load at once, how early, and
- * at which size.
+ * File previews (the Artifacts page's cards and rows, the chat's artifact
+ * tiles): how many load at once, how early, and at which size.
  *
  * Previews come from the bridge's thumbnail route, which bounds the work
  * itself (a small WebP of an image, the first 2 KB of a text file), so no file
@@ -19,6 +19,9 @@ export const THUMBNAIL_CARD_WIDTH = 480;
 
 /** Longest edge asked for a list row's 48×36 tile (sharp at 2x). */
 export const THUMBNAIL_ROW_WIDTH = 96;
+
+/** Longest edge asked for a chat artifact tile's ~150×96 preview (sharp at 2x). */
+export const THUMBNAIL_TILE_WIDTH = 320;
 
 /** The type every thumbnail's object URL carries: the route only ever answers WebP. */
 export const THUMBNAIL_MIME = "image/webp";

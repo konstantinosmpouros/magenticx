@@ -288,10 +288,23 @@ def _pdf_response(pdf: bytes, file_name: str | None) -> Response:
     )
 
 
-async def office_pdf_preview(db: AsyncSession, user_id: str, attachment_id: str) -> Response:
-    """An owned Office attachment as a PDF: from the cache, else rendered in
-    the box and cached. 404 not the user's, 415 not an Office file, 413 too
-    large, and the structured 502/503/504 of the module docstring."""
+class OfficePdfUnavailable(Exception):
+    """The box could not produce the PDF; ``response`` is the structured
+    502 / 503 / 504 body of the module docstring, for the caller to return."""
+
+    def __init__(self, response: Response) -> None:
+        super().__init__(response.status_code)
+        self.response = response
+
+
+async def office_pdf(db: AsyncSession, user_id: str, attachment_id: str) -> tuple[bytes, str | None]:
+    """An owned Office attachment's PDF and its file name: from the cache, else
+    rendered in the box and cached. Shared by the preview route and the
+    Artifacts thumbnails, so a file is converted once whichever asks first.
+
+    404 not the user's, 415 not an Office file, 413 too large (as
+    ``HTTPException``); :class:`OfficePdfUnavailable` when the box cannot
+    render it."""
     operation = "office_preview"
     row = await _owned_attachment(db, user_id, attachment_id)
     ext = office_extension(row["file_name"], row["mime_type"])
@@ -305,7 +318,7 @@ async def office_pdf_preview(db: AsyncSession, user_id: str, attachment_id: str)
         cached = await _cached_preview(db, user_id, source_sha256)
         if cached is not None:
             logger.info("office_preview_cache_hit", "Served a cached Office PDF preview", extension=ext)
-            return _pdf_response(cached, row["file_name"])
+            return cached, row["file_name"]
 
     data = (await db.execute(select(BlobTable.data).where(BlobTable.id == row["blob_id"]))).scalar_one_or_none()
     if not data:
@@ -319,7 +332,7 @@ async def office_pdf_preview(db: AsyncSession, user_id: str, attachment_id: str)
         cached = await _cached_preview(db, user_id, source_sha256)
         if cached is not None:
             logger.info("office_preview_cache_hit", "Served a cached Office PDF preview", extension=ext)
-            return _pdf_response(cached, row["file_name"])
+            return cached, row["file_name"]
 
     response = await _post(
         build_conversation_office_preview_url(user_id, row["conversation_id"]),
@@ -333,25 +346,37 @@ async def office_pdf_preview(db: AsyncSession, user_id: str, attachment_id: str)
     if failure is not None:
         logger.warning("office_preview_unavailable", "An Office PDF preview could not run in the sandbox",
                        extension=ext, status_code=response.status_code)
-        return failure
+        raise OfficePdfUnavailable(failure)
     _raise_unexpected(response, operation)
 
     pdf = response.content
     if response.headers.get("content-type", "").split(";")[0].strip().lower() != "application/pdf":
-        return _bad_payload(operation, "content_type")
+        raise OfficePdfUnavailable(_bad_payload(operation, "content_type"))
     if not pdf.startswith(b"%PDF-") or len(pdf) > settings.attachments.pdf_preview_max_bytes:
-        return _bad_payload(operation, "not_a_pdf_or_too_large")
+        raise OfficePdfUnavailable(_bad_payload(operation, "not_a_pdf_or_too_large"))
     await _store_preview(db, attachment_id, source_sha256, pdf)
     logger.info("office_preview_rendered", "Rendered and cached an Office PDF preview", extension=ext,
                 size_bytes=len(pdf))
-    return _pdf_response(pdf, row["file_name"])
+    return pdf, row["file_name"]
+
+
+async def office_pdf_preview(db: AsyncSession, user_id: str, attachment_id: str) -> Response:
+    """The preview route's answer: :func:`office_pdf` as an inline PDF, or the
+    structured failure the UI falls back on."""
+    try:
+        pdf, file_name = await office_pdf(db, user_id, attachment_id)
+    except OfficePdfUnavailable as exc:
+        return exc.response
+    return _pdf_response(pdf, file_name)
 
 
 __all__ = [
     "EXPORT_MEDIA_TYPES",
     "OFFICE_PDF_PREVIEW_MIME_BY_EXT",
+    "OfficePdfUnavailable",
     "export_document",
     "office_extension",
+    "office_pdf",
     "office_pdf_preview",
     "sandbox_error",
 ]

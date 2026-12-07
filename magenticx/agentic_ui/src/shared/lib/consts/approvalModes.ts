@@ -27,10 +27,14 @@ export const APPROVAL_MODE_SHORT_LABELS: Record<ApprovalMode, string> = {
   autopilot: "Auto",
 };
 
-/** The one-line hint of each mode: the run-settings panel's header for the chosen one. */
+/**
+ * The one-line hint of each mode: the run-settings panel's header for the chosen
+ * one. Mirrors the agents service's `approval_policy` table exactly; a server's
+ * Trusted flag plays no part in any mode.
+ */
 export const APPROVAL_MODE_HINTS: Record<ApprovalMode, string> = {
-  always_ask: "Every tool call waits for you",
-  ask_changes: "Reading runs; anything that changes something asks",
-  ask_selected: "Only code execution and the tools you picked ask",
-  autopilot: "Nothing asks",
+  always_ask: "Every tool call asks you first",
+  ask_changes: "Built-in edits, code and every MCP tool ask; reading runs",
+  ask_selected: "Only the tools you picked and code execution ask",
+  autopilot: "Nothing asks, not even code execution",
 };

@@ -157,7 +157,10 @@ export type CustomAgentWritePayload = {
 // "Try it" (plan 40): one message to the builder's uncommitted draft. The
 // draft rides inline on every message, so each turn runs the draft as it is
 // now; `approvals` are the builder's Ask / Don't ask choices (the same changes
-// a save would send), applied to this run only.
+// a save would send), applied to this run only. `tools` are the Tools tab's MCP
+// picks (`server/tool` → on/off) for the user's own servers, which a definition
+// cannot name: also this run's only, and narrowed by the bridge to the caller's
+// own servers' tools.
 export type AgentTrialStartRequest = {
   /** The saved agent being edited; null for a draft that was never created. */
   agentId: string | null;
@@ -166,6 +169,7 @@ export type AgentTrialStartRequest = {
   message: string;
   draft: CustomAgentWritePayload;
   approvals: Record<string, boolean | null>;
+  tools: Record<string, boolean>;
 };
 
 /** The trial message's wire body: the request plus the browser's clock context. */

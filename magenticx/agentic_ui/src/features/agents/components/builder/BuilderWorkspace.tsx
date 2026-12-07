@@ -53,6 +53,7 @@ import {
   approvalRows as buildApprovalRows,
 } from "@/features/agents/lib/agentApprovals";
 import {
+  changedPicks,
   enabledBaseline,
   pickedMcpTools,
   serverPicks,
@@ -105,7 +106,8 @@ export type BuilderSaved = { agentId: string; created: boolean };
  * It owns the draft (`useAgentDraft`) and everything that watches it: the
  * builder's own checks on every change, the server's ~800 ms later, the
  * autosave and the leave guard. It also owns the MCP tool picks of the Tools
- * tab, which are not part of the draft (`lib/builderMcpTools.ts` says why).
+ * tab, which are not part of the draft (`lib/builderMcpTools.ts` says why):
+ * Try it runs with them and the autosave stores them next to the draft.
  * Save is: check, validate, create or update, then the MCP tools switched on
  * or off, then the approval choices in one batch — tools first, because an
  * MCP tool's approval needs its tool row on. If either of the last two steps
@@ -116,6 +118,7 @@ export function BuilderWorkspace({
   agentId,
   initialDraft,
   initialServerIssues = [],
+  initialMcpPicks,
   savedDraft,
   unsaved = false,
   offerRestore = true,
@@ -141,6 +144,8 @@ export function BuilderWorkspace({
   initialDraft: AgentDraft;
   /** Issues already known for the initial draft (an import's), placed on its nodes. */
   initialServerIssues?: PlacedIssue[];
+  /** The Tools tab's picks to start with (a resumed autosave's). */
+  initialMcpPicks?: McpPicks;
   /** The agent as saved, when the initial draft is not it (a YAML replacing it). */
   savedDraft?: AgentDraft;
   /** The initial draft is itself unsaved work (an imported YAML): guard and autosave it. */
@@ -191,7 +196,7 @@ export function BuilderWorkspace({
   const [approvalsFailed, setApprovalsFailed] = React.useState(false);
   const [toolsFailed, setToolsFailed] = React.useState(false);
   // The Tools tab's MCP picks (builder state, never the draft: see builderMcpTools).
-  const [mcpPicks, setMcpPicks] = React.useState<McpPicks>({});
+  const [mcpPicks, setMcpPicks] = React.useState<McpPicks>(() => initialMcpPicks ?? {});
   // What a save already switched, so a Retry (or a later Commit) sends only the rest.
   const [appliedTools, setAppliedTools] = React.useState<McpPicks>({});
   const [sheetOpen, setSheetOpen] = React.useState(false);
@@ -300,15 +305,16 @@ export function BuilderWorkspace({
   );
 
   // ---- autosave and leaving ------------------------------------------------
+  // Tool picks are unsaved work too: autosaved with the draft, and guarded.
   const autosave = useDraftAutosave({
     userId,
     agentId,
     draft,
-    dirty,
+    mcpPicks,
+    dirty: dirty || toolsDirty,
     initial: savedAs,
     offerStored: offerRestore,
   });
-  // Tool picks are unsaved work too (though not autosaved: they are not the draft).
   const guard = useLeaveGuard((dirty || toolsDirty) && saving === null);
   const leave = () => guard.confirmLeave(onExit);
   const openPlugins = React.useCallback(
@@ -426,9 +432,7 @@ export function BuilderWorkspace({
       try {
         if (toolChanges.on.length) await setAgentToolsEnabled(userId, id, toolChanges.on, true);
         if (toolChanges.off.length) await setAgentToolsEnabled(userId, id, toolChanges.off, false);
-        const applied: Record<string, boolean> = {};
-        for (const key of toolChanges.on) applied[key] = true;
-        for (const key of toolChanges.off) applied[key] = false;
+        const applied = changedPicks(toolChanges);
         setAppliedTools((prev) => ({ ...prev, ...applied }));
         return true;
       } catch (error) {
@@ -582,6 +586,9 @@ export function BuilderWorkspace({
       agentId: savedRef.current?.id ?? null,
       draft: payload,
       approvals: approvalChanges(approvalRows),
+      // The Tools tab's picks, unsaved: this run's only (the bridge keeps the
+      // user's own servers' tools and writes nothing).
+      tools: changedPicks(toolChanges),
     });
     if (result.ok) return true;
     const providerBlock = providerBlockFrom(result.error);
@@ -799,6 +806,7 @@ export function BuilderWorkspace({
                     const stored = autosave.offer;
                     if (!stored) return;
                     reset(ensureUids(stored.draft), { clean: false });
+                    setMcpPicks(stored.mcpPicks);
                     setSelectedUid(ROOT_UID);
                     autosave.dismiss({ discard: false });
                   }}
@@ -966,6 +974,7 @@ export function BuilderWorkspace({
             trial={trial}
             existing={Boolean(savedRef.current)}
             agentName={draft.name.trim() || "Untitled agent"}
+            description={draft.description.trim() || undefined}
             AgentIcon={Glyph}
             note={trialNote}
             block={trialBlockCopy}

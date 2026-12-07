@@ -234,7 +234,7 @@ describe("the canvas document path rule", () => {
   });
 });
 
-describe("artifact card — Open in canvas", () => {
+describe("artifact tile — opens in the canvas", () => {
   const message = (name: string, mime: string, extra: Record<string, unknown> = {}) =>
     ({
       id: "m1",
@@ -251,7 +251,7 @@ describe("artifact card — Open in canvas", () => {
       summary: "A plan.",
     }) as unknown as ArtifactBlock;
 
-  it("opens a presented .md in the canvas, by the card and by its button", () => {
+  it("opens a presented .md in the canvas from the tile, with its download beside it", () => {
     const open = vi.fn();
     render(
       <CanvasOpenerContext.Provider value={open}>
@@ -264,14 +264,12 @@ describe("artifact card — Open in canvas", () => {
         />
       </CanvasOpenerContext.Provider>,
     );
-    expect(screen.getByText("Open in canvas")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Open The brief in canvas" }));
-    expect(open).toHaveBeenLastCalledWith(
-      "/conversation/output/x/brief.md",
-      expect.any(HTMLElement),
-    );
-    fireEvent.click(screen.getByText("A plan."));
-    expect(open).toHaveBeenCalledTimes(2);
+    const tile = screen.getByRole("button", { name: "Open The brief in canvas" });
+    expect(tile).toHaveAttribute("title", "The brief\nA plan.");
+    fireEvent.click(tile);
+    expect(open).toHaveBeenLastCalledWith("/conversation/output/x/brief.md", tile);
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Download The brief" })).toBeInTheDocument();
   });
 
   it("offers no canvas for a PDF, nor where the chat has no canvas (a share)", () => {
@@ -293,7 +291,6 @@ describe("artifact card — Open in canvas", () => {
         message={message("brief.md", "text/markdown")}
       />,
     );
-    expect(screen.queryByText("Open in canvas")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /in canvas/ })).not.toBeInTheDocument();
   });
 });

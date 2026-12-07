@@ -50,6 +50,7 @@ from schema.conversations.attachments import (
     BlobOut,
     DocxPreviewTokenOut,
     ImageOut,
+    SheetGridOut,
     UserFileOut,
     UserFilesPage,
 )
@@ -437,6 +438,7 @@ __all__ = [
     "DocxPreviewTokenOut",
     "ImageOut",
     "UserFileOut",
+    "SheetGridOut",
     "UserFilesPage",
     "InferenceRunOut",
     "InferenceRunResumeIn",

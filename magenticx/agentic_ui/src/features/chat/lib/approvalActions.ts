@@ -401,7 +401,7 @@ const TAVILY: Record<string, (a: ToolArgs, via: string) => Presented> = {
 /**
  * An MCP tool: Tavily's read as the web, any other as its own name "via" its
  * server. With the server known from the user's list (`origin`), the tile
- * shows that server and its own hints set the tone (a trusted read-only tool
+ * shows that server and its own hints set the tone (a read-only tool
  * stays neutral, a destructive one is red); without it, the name's prefix is
  * all there is.
  */

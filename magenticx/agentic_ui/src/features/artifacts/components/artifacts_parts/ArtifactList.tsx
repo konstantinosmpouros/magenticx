@@ -19,7 +19,7 @@ import { useVirtualList } from "@/shared/hooks/useVirtualList";
 import { ArtifactCard } from "@/features/artifacts/components/artifacts_parts/ArtifactCard";
 import { ArtifactRow } from "@/features/artifacts/components/artifacts_parts/ArtifactRow";
 import { dateGroupLabel } from "@/features/artifacts/lib/fileFilters";
-import type { ThumbnailStore } from "@/features/artifacts/lib/thumbnailStore";
+import type { ThumbnailStore } from "@/shared/lib/thumbnailStore";
 
 /** Expected heights (px) before an entry is measured: a row of cards, a list row. */
 const CARD_ROW_ESTIMATE_PX = 280;

@@ -186,35 +186,39 @@ function joinNames(names: readonly string[]): string {
 
 /**
  * The banner's words for a blocked run (plan 47 §3.4): what is wrong, in the
- * provider's name, and what to do. Never a generic "failed to send".
+ * provider's name, and what to do. Never a generic "failed to send". Every
+ * provider it names rides along (`providers`) so the banner can show each
+ * one's mark, and `action` is the short "what to do" a disabled Send, Try
+ * again, Edit, dictation or voice control says on hover.
  */
 export function describeProviderBlock(
   block: ProviderBlock,
   providers: ReadonlyArray<{ id: string; name: string }>,
 ): ProviderBlockCopy {
   const names = block.providers.map((id) => providerName(providers, id));
-  // The banner leads with the mark of the one provider it names.
-  const provider = block.providers.length === 1 ? block.providers[0] : null;
   if (block.code === "provider_key_missing" || names.length === 0) {
     return {
-      provider: null,
+      providers: [],
       title: "No model provider is on",
       description: "Set up a provider with your own key in Settings to start chatting.",
+      action: "Turn on a provider in Settings → Providers",
     };
   }
   const who = joinNames(names);
   const plural = names.length > 1;
   if (block.code === "provider_key_invalid") {
     return {
-      provider,
+      providers: [...block.providers],
       title: `${who} rejected your key`,
       description: `Replace the key in Settings, or pick a model from another provider.`,
+      action: `Replace the ${who} key in Settings → Providers`,
     };
   }
   return {
-    provider,
+    providers: [...block.providers],
     title: `${who} ${plural ? "are" : "is"} off. Turn ${plural ? "them" : "it"} on or pick another model.`,
     description: "This agent's model needs a provider that is not on right now.",
+    action: `Turn on ${who} in Settings → Providers`,
   };
 }
 

@@ -11,7 +11,8 @@ the agents service's database:
   creates the run through the same tail as every chat start
   (:func:`engine.inference.start.create_run_and_respond`: per-user active-run
   cap, one active run per conversation) and, before committing, stashes the
-  draft in Redis for the run (:mod:`engine.agents.trial_drafts`).
+  draft in Redis for the run (:mod:`engine.agents.trial_drafts`), with the
+  builder's MCP tool picks narrowed to the caller's own servers' tools.
 * An **existing** agent is tried on its own row: the trial conversation points
   at it, memory and tool rows are its real ones. A **new** draft has no row:
   ``agent_id`` stays NULL (allowed only on a trial) and the run uses a
@@ -45,6 +46,7 @@ from engine.conversations.conversations import _preview, init_message
 from engine.inference.runs.manager import inference_run_manager
 from engine.inference.start import create_run_and_respond
 from engine.conversations.runtime_reaps import delete_conversation, drain_runtime_reaps, enqueue_runtime_reap
+from engine.agents.mcp_access import user_server_tool_keys
 from engine.agents.trial_drafts import TrialDraft, trial_drafts
 from engine.agents.user_agents import validate_custom_agent_definition
 from utils.validators import load_conversation_full
@@ -104,6 +106,25 @@ async def _check_draft(user_id: str, definition: dict[str, Any], existing: Agent
         raise _invalid(errors or ["The agent definition is not valid."], issues)
 
 
+async def _own_tool_picks(db: AsyncSession, user_id: str, picks: dict[str, bool]) -> dict[str, bool]:
+    """The builder's MCP tool picks, kept only for tools of the caller's own servers.
+
+    The keys come from the browser: only a tool the user's own registry lists
+    (an approved tool of one of their servers) may be switched for the run.
+    Anything else — another user's server id, a tool the server no longer
+    offers, a server removed since it was picked — is dropped, not refused, so
+    a stale pick never blocks Try it and never switches anything on.
+    """
+    if not picks:
+        return {}
+    own = {key for keys in (await user_server_tool_keys(db, user_id)).values() for key in keys}
+    kept = {key: on for key, on in picks.items() if key in own}
+    if len(kept) < len(picks):
+        logger.info("agent_trial_tool_picks_dropped", "Dropped Try it tool picks that are not the user's own",
+                    dropped=len(picks) - len(kept))
+    return kept
+
+
 async def _new_trial_conversation(
     db: AsyncSession, user: UserTable, agent: Any, message: MessageIn
 ) -> tuple[ConversationTable, str]:
@@ -153,7 +174,12 @@ async def start_agent_trial(
     )
     await _check_draft(user_id, definition, existing)
 
-    draft = TrialDraft(definition=definition, approvals=dict(payload.approvals), existing=existing is not None)
+    draft = TrialDraft(
+        definition=definition,
+        approvals=dict(payload.approvals),
+        existing=existing is not None,
+        tools=await _own_tool_picks(db, user_id, payload.tools),
+    )
     agent: Any = existing if existing is not None else draft.agent_for(user_id)
     message = MessageIn(sender="user", content=payload.message)
 

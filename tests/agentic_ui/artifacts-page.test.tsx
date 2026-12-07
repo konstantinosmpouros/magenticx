@@ -27,6 +27,7 @@ const { api } = vi.hoisted(() => ({
     fetchAttachmentPreviewBlob: vi.fn(),
     fetchAttachmentThumbnail: vi.fn(),
     fetchAttachmentTextHead: vi.fn(),
+    fetchAttachmentGrid: vi.fn(),
     fetchDocxPreviewToken: vi.fn(),
   },
 }));
@@ -34,11 +35,11 @@ vi.mock("@/shared/lib/api", () => api);
 
 import ArtifactsPage from "@/features/artifacts/components/ArtifactsPage";
 import { dateGroupLabel, formatFileAge } from "@/features/artifacts/lib/fileFilters";
-import { pageSnippet, stripMarkdownLine } from "@/features/artifacts/lib/pageSnippet";
+import { pageSnippet, stripMarkdownLine } from "@/shared/lib/pageSnippet";
 import { ARTIFACTS_PATH, isArtifactsPath } from "@/features/artifacts/lib/routes";
-import { ThumbnailStore } from "@/features/artifacts/lib/thumbnailStore";
+import { ThumbnailStore } from "@/shared/lib/thumbnailStore";
 import { UserFilesPageSchema } from "@/shared/lib/schemas";
-import type { UserFile } from "@/shared/lib/types";
+import type { ThumbnailFile } from "@/shared/lib/types";
 import { SidebarProvider } from "@/shared/ui/sidebar";
 import { TooltipProvider } from "@/shared/ui/tooltip";
 
@@ -427,8 +428,9 @@ describe("the Artifacts page", () => {
   });
 
   it("opens a document in the preview panel, against the file's own conversation", async () => {
-    // A markdown upload, not a PDF: the PDF renderer is an iframe, which the
-    // test DOM tries (and fails, noisily) to load.
+    // A markdown upload, not a PDF: the PDF renderer draws with pdf.js on
+    // canvases, which the test DOM does not have (attachment-preview.test.tsx
+    // covers it with pdf.js mocked).
     api.listUserFiles.mockResolvedValue(
       page([file({ fileName: "brief.md", mime: "text/markdown", type: "text", kind: "input", conversationId: "conv-9" })]),
     );
@@ -519,7 +521,9 @@ describe("the Artifacts page", () => {
 
 describe("image thumbnails", () => {
   it("fetches an image's thumbnail only once its card nears the viewport, then shows it", async () => {
-    api.listUserFiles.mockResolvedValue(page([image(), file()]));
+    api.listUserFiles.mockResolvedValue(
+      page([image(), file({ fileName: "bundle.zip", mime: "application/zip", type: "other" })]),
+    );
     api.fetchAttachmentThumbnail.mockResolvedValue(new Blob(["webp"], { type: "image/webp" }));
     URL.createObjectURL = vi.fn(() => "blob:thumb-1");
     renderPage();
@@ -531,7 +535,7 @@ describe("image thumbnails", () => {
     expect(box.closest(".aspect-\\[16\\/10\\]")).not.toBeNull();
     expect(box.querySelector(".loading-skeleton")).not.toBeNull();
     expect(api.fetchAttachmentThumbnail).not.toHaveBeenCalled();
-    // Only the image has a thumbnail; the PDF shows its type preview.
+    // Only the image has a thumbnail; the zip shows its type preview.
     expect(cards[1].querySelector("[data-thumbnail-state]")).toBeNull();
     // It loads ahead of the scroll box's edge, not on it.
     expect(thumbnailObservers()[0].options?.rootMargin).toBe("320px 0px");
@@ -684,7 +688,9 @@ describe("text page snippets", () => {
     });
 
   it("shows a text file's first lines as a page once its card nears the viewport", async () => {
-    api.listUserFiles.mockResolvedValue(page([markdown(), file()]));
+    api.listUserFiles.mockResolvedValue(
+      page([markdown(), file({ fileName: "bundle.zip", mime: "application/zip", type: "other" })]),
+    );
     // The bridge sends only the head (2 KB), already cut at a UTF-8 boundary.
     api.fetchAttachmentTextHead.mockResolvedValue(
       "# Weekly **status**\n\nShipped the [new page](x).\n- Fixed the cache\n" + "x".repeat(1900),
@@ -696,7 +702,7 @@ describe("text page snippets", () => {
     expect(box).toHaveAttribute("data-thumbnail-state", "loading");
     expect(box.querySelector(".loading-skeleton")).not.toBeNull();
     expect(api.fetchAttachmentTextHead).not.toHaveBeenCalled();
-    // A PDF keeps its icon tile.
+    // A file with no preview keeps its icon tile.
     expect(cards[1].querySelector("[data-snippet]")).toBeNull();
 
     intersectThumbnails();
@@ -712,7 +718,42 @@ describe("text page snippets", () => {
     expect(URL.createObjectURL).not.toHaveBeenCalled();
   });
 
-  it("snippets a big text file too, keeps the icon tile for sheets and slides, and none in the list", async () => {
+  it("draws a PDF's and a Word file's first page, a deck's first slide, and a workbook as a grid", async () => {
+    api.listUserFiles.mockResolvedValue(
+      page([
+        file(),
+        file({ attachmentId: "d-1", fileName: "brief.docx", type: "doc", mime: "application/octet-stream" }),
+        file({ attachmentId: "p-1", fileName: "deck.pptx", type: "slides", mime: "application/octet-stream" }),
+        file({ attachmentId: "x-1", fileName: "budget.xlsx", type: "sheet", mime: "application/octet-stream" }),
+        file({ attachmentId: "l-1", fileName: "legacy.xls", type: "sheet", mime: "application/vnd.ms-excel" }),
+      ]),
+    );
+    api.fetchAttachmentThumbnail.mockResolvedValue(new Blob(["webp"], { type: "image/webp" }));
+    api.fetchAttachmentGrid.mockResolvedValue({ rows: [["Region", "Q1"], ["North", "1,200"]] });
+    URL.createObjectURL = vi.fn(() => "blob:page");
+    renderPage();
+    const cards = await screen.findAllByTestId("artifact-item");
+    intersectThumbnails();
+
+    await waitFor(() => expect(api.fetchAttachmentThumbnail).toHaveBeenCalledTimes(3));
+    expect(api.fetchAttachmentThumbnail.mock.calls.map(([, id, width]) => [id, width])).toEqual([
+      ["att-1", 480],
+      ["d-1", 480],
+      ["p-1", 480],
+    ]);
+    // A page shows from its top on an inset sheet; a slide floats whole.
+    await waitFor(() => expect(cards[0].querySelector("img.object-top")).not.toBeNull());
+    expect(cards[2].querySelector("img.max-w-full")).not.toBeNull();
+    // The workbook is drawn as a spreadsheet, never fetched as a picture.
+    await waitFor(() => expect(within(cards[3]).getByText("North")).toBeInTheDocument());
+    expect(api.fetchAttachmentGrid).toHaveBeenCalledWith("user-1", "x-1");
+    expect(within(cards[3]).getByText("1,200")).toHaveClass("text-right");
+    // An .xls has no cheap safe reader: its icon tile.
+    expect(cards[4].querySelector("[data-thumbnail-state]")).toBeNull();
+    expect(api.fetchAttachmentBlob).not.toHaveBeenCalled();
+  });
+
+  it("snippets a big text file too, keeps sheets and slides off the snippet, and none in the list", async () => {
     api.listUserFiles.mockResolvedValue(
       page([
         markdown({ attachmentId: "md-big", size: 3 * 1024 * 1024 }),
@@ -746,16 +787,17 @@ describe("text page snippets", () => {
 });
 
 describe("the thumbnail store", () => {
-  const userFile = (i: number) => page([image({ attachmentId: `img-${i}` })]).items[0] as UserFile;
+  const userFile = (i: number): ThumbnailFile => ({ attachmentId: `img-${i}`, name: `img-${i}.png`, mime: "image/png" });
 
   function deferredFetchers() {
     const pending = new Map<string, (blob: Blob) => void>();
     const image = vi.fn(
-      (f: UserFile, width: number) =>
+      (f: ThumbnailFile, width: number) =>
         new Promise<Blob>((resolve) => pending.set(`${f.attachmentId}@${width}`, resolve)),
     );
-    const text = vi.fn((_f: UserFile) => Promise.resolve(""));
-    return { fetchers: { image, text }, image, pending };
+    const text = vi.fn((_f: ThumbnailFile) => Promise.resolve(""));
+    const grid = vi.fn((_f: ThumbnailFile) => Promise.resolve({ rows: [] }));
+    return { fetchers: { image, text, grid }, image, pending };
   }
 
   it("runs at most three fetches at once and drops what nobody waits for", async () => {
@@ -818,7 +860,8 @@ describe("the thumbnail store", () => {
   it("keeps a text head as the string the route sent, and remembers a failure", async () => {
     const image = vi.fn(() => Promise.reject(new Error("415")));
     const text = vi.fn(() => Promise.resolve("# Head"));
-    const store = new ThumbnailStore({ image, text });
+    const grid = vi.fn(() => Promise.resolve({ rows: [["a"]] }));
+    const store = new ThumbnailStore({ image, text, grid });
     store.load(userFile(1), "text", 0);
     store.load(userFile(2), "image", 480);
 

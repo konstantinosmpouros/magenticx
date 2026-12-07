@@ -10,12 +10,15 @@ A separate module from :mod:`engine.agents.trials` because the run module reads
 it, and the trial start imports the run module.
 
 * :class:`TrialDraft` — the stash: the definition, the draft's Approvals
-  choices, and whether the trial is of an agent that already exists.
+  choices, its MCP tool picks, and whether the trial is of an agent that
+  already exists.
 * :class:`TrialAgent` — the stand-in for an agent row when the draft was never
   created: what ``_run`` and the start flow read off an agent (slug, name,
   icon, owner, type), with no id, so nothing points at a row that is not there.
 * :func:`overlay_approvals` — the draft's Approvals choices over the saved
   tool rows, for this run only.
+* :func:`overlay_tools` — the builder's MCP tool picks over the saved rows'
+  ``enabled``/``disabled``, for this run only.
 """
 from __future__ import annotations
 
@@ -71,13 +74,16 @@ class TrialDraft:
     ``definition`` is ``{spec, files}`` exactly as the builder sent it (the
     ``CustomAgentWrite`` shape the agents service validates). ``approvals``
     maps a tool key to the draft's choice — ``True``/``False`` to gate or not,
-    ``None`` to follow the baseline. ``existing`` says the trial is of a saved
-    agent (its row is the run's agent; memory is real), not a new draft.
+    ``None`` to follow the baseline. ``tools`` maps a tool key of the user's
+    own MCP servers to the builder's pick (on or off) — already narrowed at
+    start to the caller's servers' tools. ``existing`` says the trial is of a
+    saved agent (its row is the run's agent; memory is real), not a new draft.
     """
 
     definition: dict[str, Any]
     approvals: dict[str, bool | None] = field(default_factory=dict)
     existing: bool = False
+    tools: dict[str, bool] = field(default_factory=dict)
 
     @property
     def spec(self) -> dict[str, Any]:
@@ -97,7 +103,8 @@ class TrialDraft:
 
     def to_json(self) -> str:
         return json.dumps(
-            {"definition": self.definition, "approvals": self.approvals, "existing": self.existing},
+            {"definition": self.definition, "approvals": self.approvals, "existing": self.existing,
+             "tools": self.tools},
             ensure_ascii=False,
             separators=(",", ":"),
         )
@@ -111,10 +118,13 @@ class TrialDraft:
         if not isinstance(data, dict) or not isinstance(data.get("definition"), dict):
             return None
         approvals = data.get("approvals") if isinstance(data.get("approvals"), dict) else {}
+        tools = data.get("tools") if isinstance(data.get("tools"), dict) else {}
         return cls(
             definition=data["definition"],
             approvals={str(k): (v if isinstance(v, bool) else None) for k, v in approvals.items()},
             existing=bool(data.get("existing")),
+            # Only real booleans: anything else is no pick at all.
+            tools={str(k): v for k, v in tools.items() if isinstance(v, bool)},
         )
 
 
@@ -137,6 +147,27 @@ def overlay_approvals(tool_config: dict[str, Any], approvals: dict[str, bool | N
         "disabled": list(tool_config.get("disabled") or []),
         "approvals": dict(sorted(merged.items())),
     }
+
+
+def overlay_tools(tool_config: dict[str, Any], tools: dict[str, bool]) -> dict[str, Any]:
+    """The saved tool config with the builder's MCP tool picks on top.
+
+    A tool picked on joins ``enabled`` (and leaves ``disabled``); one picked off
+    leaves ``enabled`` and joins ``disabled``. The run's usual filter
+    (:func:`engine.agents.mcp_servers.filter_tool_config`) runs after this, so
+    a pick of a server that is switched off still loads nothing. Nothing is
+    written back: the overlay lives on this run's config only.
+    """
+    enabled = set(tool_config.get("enabled") or [])
+    disabled = set(tool_config.get("disabled") or [])
+    for key, on in tools.items():
+        if on:
+            enabled.add(key)
+            disabled.discard(key)
+        else:
+            enabled.discard(key)
+            disabled.add(key)
+    return {**tool_config, "enabled": sorted(enabled), "disabled": sorted(disabled)}
 
 
 class TrialDraftStore:

@@ -34,6 +34,8 @@ import { useOverlayMenus } from "@/features/chat/hooks/useOverlayMenus";
 import { useComposer } from "@/features/chat/hooks/useComposer";
 import { useAgentEffort } from "@/features/chat/hooks/useAgentEffort";
 import { useApprovalMode } from "@/features/chat/hooks/useApprovalMode";
+import { useComposerProviderGate } from "@/features/chat/hooks/useComposerProviderGate";
+import { MESSAGE_PARAM } from "@/features/chat/hooks/useMessageDeepLink";
 import { toastError } from "@/shared/lib/toast";
 import {
   useMessageInteraction,
@@ -518,6 +520,8 @@ export function useChatWorkspace({
     deriveBranchSelectionsForActiveRun,
     branchSelections,
     setBranchSelections,
+    // "Open in chat" from Artifacts: enter on the branch of the file's message.
+    deepLinkMessageId: new URLSearchParams(location.search).get(MESSAGE_PARAM),
   });
 
   useTaskBusySidebar({
@@ -769,6 +773,29 @@ export function useChatWorkspace({
     [activeMessages, activeConversationRun],
   );
 
+  // The picker follows the agent of the last message on the visible branch,
+  // not the conversation's first agent: a chat can switch agents mid-way, and
+  // the next message continues the branch on screen. It re-syncs only when
+  // that branch's last agent changes (opening the chat, its branch settling a
+  // moment after the detail loads, switching branch), so a pick the user
+  // makes while staying on the branch is never overridden.
+  const openedConversationId = currentConversation?.id ?? null;
+  const branchAgentId = useMemo(() => {
+    for (let index = activeMessages.length - 1; index >= 0; index -= 1) {
+      const agentId = activeMessages[index].agentId;
+      if (agentId) return agentId;
+    }
+    return null;
+  }, [activeMessages]);
+  useEffect(() => {
+    if (!openedConversationId || !branchAgentId) return;
+    // A removed or switched-off agent can't be picked: the header keeps its own fallback.
+    if (!agents.some((agent) => agent.id === branchAgentId && agent.isActive)) return;
+    if (useWorkspaceStore.getState().selectedAgent === branchAgentId) return;
+    setSelectedAgent(branchAgentId);
+    requestPersist();
+  }, [openedConversationId, branchAgentId, agents, requestPersist, setSelectedAgent]);
+
   // The context card's "This conversation" block: every finished answer in the
   // tree, replaced ones included, with their model and tool calls.
   const conversationMessages = currentConversation?.messages;
@@ -810,6 +837,31 @@ export function useChatWorkspace({
   });
   const isCompacting = conversationCompaction?.status === "compacting";
 
+  // Determine current agent and its icon
+  const conversationAgent = currentConversation?.agent ?? null;
+  const selectedAgentFromList = agents.find((a) => a.id === selectedAgent) ?? null;
+  const fallbackSelectedAgent =
+    inactiveAgentFallback && inactiveAgentFallback.id === selectedAgent
+      ? inactiveAgentFallback
+      : null;
+  const effectiveSelectedAgent = selectedAgentFromList ?? fallbackSelectedAgent ?? null;
+  const currentAgent = conversationAgent ?? effectiveSelectedAgent ?? null;
+  // The input bar reflects ONLY the header dropdown selection (the agent the
+  // next message is sent to) — never the conversation's stored agent. With no
+  // selection it stays null so the placeholder is vague and name-free rather
+  // than showing the wrong agent.
+  const inputBarAgent = effectiveSelectedAgent;
+  const AgentIcon = currentAgent?.icon || Building2;
+
+  // Plan 47: whether the composer's agent can run on the user's providers.
+  // Computed here, not in the chat view, because the keyboard shortcuts that
+  // start runs (voice mode, dictation) live in the shell, and the retry and
+  // edit handlers below are wired here too: every way to start a run asks
+  // the same gate. `runBlockedReason` is the hint a disabled control shows.
+  const providerGate = useComposerProviderGate(userId, inputBarAgent?.id ?? null);
+  const runBlockedReason = providerGate.block?.action ?? null;
+  const speechOffReason = providerGate.speech.available ? null : providerGate.speech.reason;
+
   const reduceMotion = useReducedMotion();
   const { voiceSession, handleVoiceMode } = useChatVoiceMode({
     toast: toastWrapper,
@@ -822,10 +874,17 @@ export function useChatWorkspace({
   // is current. From a page (Automations, Agents) there is no conversation
   // surface, so leave it for "/" first; "/" ↔ a page doesn't change
   // :conversationId, so the load effect won't re-close voice and race this start.
+  // Alt+M lands here as well as the button: an agent that cannot run, or no
+  // OpenAI for the voice itself, never starts voice mode — it says why.
+  const voiceBlockedReason = runBlockedReason ?? speechOffReason;
   const triggerVoiceMode = useCallback(() => {
+    if (voiceBlockedReason) {
+      toastWrapper({ title: "Voice mode is unavailable", description: voiceBlockedReason });
+      return;
+    }
     if (isPageRoute) navigate("/");
     handleVoiceMode();
-  }, [isPageRoute, navigate, handleVoiceMode]);
+  }, [voiceBlockedReason, toastWrapper, isPageRoute, navigate, handleVoiceMode]);
 
   // Staged voice-mode transition (empty conversation only):
   //   forward (chat -> voice): chat-bar erases at center -> persona orb enters
@@ -1421,21 +1480,6 @@ export function useChatWorkspace({
     toast: toastWrapper,
   });
 
-  // Determine current agent and its icon
-  const conversationAgent = currentConversation?.agent ?? null;
-  const selectedAgentFromList = agents.find((a) => a.id === selectedAgent) ?? null;
-  const fallbackSelectedAgent =
-    inactiveAgentFallback && inactiveAgentFallback.id === selectedAgent
-      ? inactiveAgentFallback
-      : null;
-  const effectiveSelectedAgent = selectedAgentFromList ?? fallbackSelectedAgent ?? null;
-  const currentAgent = conversationAgent ?? effectiveSelectedAgent ?? null;
-  // The input bar reflects ONLY the header dropdown selection (the agent the
-  // next message is sent to) — never the conversation's stored agent. With no
-  // selection it stays null so the placeholder is vague and name-free rather
-  // than showing the wrong agent.
-  const inputBarAgent = effectiveSelectedAgent;
-  const AgentIcon = currentAgent?.icon || Building2;
 
   // Per-message agent: each AI message renders the agent that produced it,
   // resolved from the catalog by id, falling back to the denormalized
@@ -1554,6 +1598,18 @@ export function useChatWorkspace({
 
   const handleStarterSuggestionSelect = composer.applyDraft;
 
+  // A retry or an edit starts a run like a send: with the agent blocked by its
+  // providers the controls are disabled (RunBlockContext), and these refuse
+  // too, so a keyboard path or a stale render can't start one.
+  const retryUnlessBlocked = (message: MessageOut) => {
+    if (runBlockedReason) return;
+    void handleRetryAiMessage(message);
+  };
+  const submitEditUnlessBlocked = () => {
+    if (runBlockedReason) return;
+    void submitEditFromState();
+  };
+
   const renderConversationBody = (mode: ConversationBodyMode) => {
     if (mode === "voice") {
       return (
@@ -1611,8 +1667,8 @@ export function useChatWorkspace({
         onChangeEditDraft={handleEditDraftChange}
         onChangeEditAttachments={handleEditAttachmentsChange}
         onCancelEdit={handleCancelEditMessage}
-        onSubmitEdit={submitEditFromState}
-        onRetryMessage={handleRetryAiMessage}
+        onSubmitEdit={submitEditUnlessBlocked}
+        onRetryMessage={retryUnlessBlocked}
         onForkMessage={handleForkConversation}
         onShareMessage={openShareDialog}
         onReadAloud={handleReadAloud}
@@ -1727,6 +1783,9 @@ export function useChatWorkspace({
     accountSwitching,
     // derived
     inputBarAgent,
+    providerGate,
+    runBlockedReason,
+    speechOffReason,
     agentEffort,
     approvalMode,
     settledVoiceActive,
