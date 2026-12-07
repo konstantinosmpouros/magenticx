@@ -245,23 +245,34 @@ export function createInferenceHandlers(ctx: InferenceCtx) {
     return null;
   };
 
-  const handleSendMessage = async () => {
-    const currentMessage =
-      typeof ctx.currentMessage === "function" ? ctx.currentMessage() : ctx.currentMessage;
+  /**
+   * Send the composer's message — or, from voice mode, `voiceText`: a spoken
+   * turn, sent through this same path (queue, branch, new conversation, the
+   * agent run) without touching the composer's draft, command or attachments.
+   */
+  const handleSendMessage = async (voiceText?: string) => {
+    const fromVoice = typeof voiceText === "string";
+    const currentMessage = fromVoice
+      ? voiceText.trim()
+      : typeof ctx.currentMessage === "function"
+        ? ctx.currentMessage()
+        : ctx.currentMessage;
     // A slash command lasts this one send; it may run with no text (`/summarize`).
-    const command = ctx.pendingCommand ?? undefined;
+    const command = fromVoice ? undefined : (ctx.pendingCommand ?? undefined);
+    // A spoken turn carries no attachments: the composer's stay where they are.
+    const sendAttachments = fromVoice ? [] : attachments;
     // The `/name` in the draft is the composer's highlight, nothing more: the
     // command travels as `message.command`, and the prompt is the text without
     // it. The draft itself stays whole, so a failed send restores it as typed.
     const promptText = command ? withoutCommandWord(currentMessage, command.name) : currentMessage;
 
     // Ignore empty sends and duplicate submissions while another send is still in flight.
-    if (!currentMessage && attachments.length === 0 && !command) return;
+    if (!currentMessage && sendAttachments.length === 0 && !command) return;
     if (ctx.isSendingMessage) return;
 
     // Validate attachments upfront
-    if (attachments.length) {
-      const sizeErr = validateAttachmentsForUpload(attachments);
+    if (sendAttachments.length) {
+      const sizeErr = validateAttachmentsForUpload(sendAttachments);
       if (sizeErr) {
         toast({ title: "Attachment too large", description: sizeErr, variant: "destructive" });
         return;
@@ -283,13 +294,15 @@ export function createInferenceHandlers(ctx: InferenceCtx) {
     const currentAgent = agents.find((a) => a.id === selectedAgent);
 
     // Prepare attachments once for the backend-owned start flow.
-    const apiAttachments = await convertFileAttachments(attachments);
+    const apiAttachments = await convertFileAttachments(sendAttachments);
 
     const lastPersistedMessageId = resolveLastPersistedMessageId();
 
-    setCurrentMessage("");
-    ctx.setPendingCommand(null);
-    setAttachments([]);
+    if (!fromVoice) {
+      setCurrentMessage("");
+      ctx.setPendingCommand(null);
+      setAttachments([]);
+    }
 
     // A run is going in this conversation (plan 41 §3.6): the message is held
     // as the conversation's one queued message — no optimistic bubble and no
@@ -329,9 +342,11 @@ export function createInferenceHandlers(ctx: InferenceCtx) {
         }
         persistUIState?.();
       } catch (error) {
-        setCurrentMessage(currentMessage);
-        ctx.setPendingCommand(command ?? null);
-        setAttachments(attachments);
+        if (!fromVoice) {
+          setCurrentMessage(currentMessage);
+          ctx.setPendingCommand(command ?? null);
+          setAttachments(attachments);
+        }
         toastStartError(toast, error, {
           title: "Error",
           description: "Failed to send message. Please try again.",
@@ -452,9 +467,11 @@ export function createInferenceHandlers(ctx: InferenceCtx) {
       // is lost.
       setMessages((prev) => prev.filter((m) => m.id !== tempId));
       setCurrentConversation((prev) => (prev && !prev.id ? null : prev));
-      setCurrentMessage(currentMessage);
-      ctx.setPendingCommand(command ?? null);
-      setAttachments(attachments);
+      if (!fromVoice) {
+        setCurrentMessage(currentMessage);
+        ctx.setPendingCommand(command ?? null);
+        setAttachments(attachments);
+      }
       if (setShowAiTransition) setShowAiTransition(false);
       toastStartError(toast, error, {
         title: "Error",

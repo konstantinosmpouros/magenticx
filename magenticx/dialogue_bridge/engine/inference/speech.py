@@ -69,7 +69,13 @@ async def transcribe_dictation_audio(
     user_id: str,
     filename: str | None = None,
     content_type: str | None = None,
+    prompt: str | None = None,
 ) -> DictationResponse:
+    """Speech to text on the user's own OpenAI key (plan 47 §3.6).
+
+    ``prompt`` is the voice mode's language hint ("The speaker speaks Greek or
+    English."), built from the known-language table — never client text.
+    """
     if not audio_bytes:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -89,7 +95,12 @@ async def transcribe_dictation_audio(
         async with httpx.AsyncClient(timeout=settings.http.generation_timeout, verify=get_httpx_verify()) as client:
             response = await upstream_error_handler.run_with_retries(
                 logger,
-                lambda: client.post(_DICTATION_ENDPOINT, files=files, headers=upstream_headers),
+                lambda: client.post(
+                    _DICTATION_ENDPOINT,
+                    files=files,
+                    data={"prompt": prompt} if prompt else None,
+                    headers=upstream_headers,
+                ),
                 upstream_service="agents",
                 operation="dictation",
             )

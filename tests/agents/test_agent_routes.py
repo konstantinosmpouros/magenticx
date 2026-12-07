@@ -106,6 +106,31 @@ async def test_dictation_route_transcribes_audio(client, agents_service, interna
     assert keys == ["test-openai-key"]
 
 
+async def test_dictation_route_forwards_voice_modes_language_hint(client, agents_service, internal_headers, monkeypatch):
+    calls: list[dict] = []
+
+    class _Recording:
+        def create(self, **kwargs):
+            calls.append(kwargs)
+            return SimpleNamespace(text="γεια")
+
+    monkeypatch.setattr(
+        agents_service.router_voice, "sdk_client",
+        lambda api_key: SimpleNamespace(audio=SimpleNamespace(transcriptions=_Recording())),
+    )
+    hinted = await client.post(
+        "/dictate/transcribe", headers=internal_headers,
+        files={"file": ("turn.wav", b"wave", "audio/wav")},
+        data={"prompt": "The speaker speaks Greek or English."},
+    )
+    plain = await client.post(
+        "/dictate/transcribe", headers=internal_headers, files={"file": ("memo.wav", b"wave", "audio/wav")},
+    )
+    assert hinted.status_code == plain.status_code == 200
+    assert calls[0]["prompt"] == "The speaker speaks Greek or English."
+    assert "prompt" not in calls[1]  # dictation: no hint, no lock
+
+
 async def test_dictation_route_rejects_empty_audio(client, internal_headers):
     response = await client.post(
         "/dictate/transcribe",

@@ -279,6 +279,7 @@ from schema.inference.voice import (
     RealtimeVoiceEndOut,
     RealtimeVoiceSessionIn,
     RealtimeVoiceSessionOut,
+    VoiceSpeakIn,
 )
 
 from schema.automation.workflows import (
@@ -458,6 +459,7 @@ __all__ = [
     "RealtimeVoiceEndOut",
     "RealtimeVoiceSessionIn",
     "RealtimeVoiceSessionOut",
+    "VoiceSpeakIn",
     "ResumeActionDecisionIn",
     "ScheduleKind",
     "ScheduledTaskCreate",

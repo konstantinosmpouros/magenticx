@@ -127,6 +127,15 @@ voice_session_rate_limit = rate_limit(
     emit_headers=True,
 )
 
+# Voice mode's turns (transcribe a spoken turn, speak a piece of the answer):
+# each a paid OpenAI audio call, many per minute in a conversation.
+voice_turn_rate_limit = rate_limit(
+    (settings.rate_limit.voice_turn_max_attempts, settings.rate_limit.voice_turn_window_seconds),
+    scope="voice-turn",
+    identifier=user_path_identity,
+    emit_headers=True,
+)
+
 export_pdf_rate_limit = rate_limit(
     (settings.rate_limit.export_pdf_max_attempts, settings.rate_limit.export_pdf_window_seconds),
     scope="export-pdf",

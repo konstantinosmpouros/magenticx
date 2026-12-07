@@ -1,8 +1,54 @@
 # Voice Mode
 
-The platform has three distinct audio features that share infrastructure but serve different purposes: **dictation** (speech-to-text for composing messages), **read-aloud** (text-to-speech playback of AI responses), and **realtime voice** (a full-duplex WebRTC conversation with the agent using OpenAI's Realtime API). All three funnel through the dialogue bridge and then to the agents service, which holds the OpenAI API key and the actual provider calls.
+The platform has three audio features that share infrastructure: **dictation** (speech-to-text for composing messages), **read-aloud** (text-to-speech playback of AI responses), and **voice mode** (a spoken conversation with the agent). All three funnel through the dialogue bridge and then to the agents service, which makes the provider calls on the user's own OpenAI key.
+
+> **Voice mode runs the real agent** (see [Voice mode: the agent, spoken](#voice-mode-the-agent-spoken) right below). Every spoken turn is an ordinary message of the conversation, answered by the agent with its tools, memory, skills and approvals, and the answer is read out as it streams. The OpenAI Realtime session described further down (Full Sequence, Phases 3–6) is what voice mode **used to be** — a model answering on its own, with nothing saved; the UI no longer opens it, and its bridge and agents routes are left for the voice plan's Phase 3 to remove.
 
 > **Realtime voice is URL-less.** It is in-component session state (`useChatVoiceMode`) layered over whatever conversation is current — it never has its own route. Any navigation (selecting another conversation, New chat, or opening the `/automations` page) **force-closes** the session, so the WebRTC mic is always torn down rather than left running behind another view. See the routing model in [conversation-management.md](conversation-management.md).
+
+---
+
+## Voice mode: the agent, spoken
+
+```mermaid
+sequenceDiagram
+    participant B as Browser (useVoiceAgentSession)
+    participant Br as dialogue_bridge
+    participant A as agents service
+    participant O as OpenAI
+
+    B->>B: microphone → turn detector (loudness): a turn starts, a pause ends it
+    B->>Br: POST /v1/voice/agent/{uid}/transcribe (16 kHz WAV, conversationId, browserLanguages)
+    Br->>Br: likely languages (conversation script, browser) → hint
+    Br->>A: POST /dictate/transcribe (+ prompt "The speaker speaks Greek or English.")
+    A->>O: audio.transcriptions (gpt-4o-transcribe, prompt)
+    O-->>B: the turn's text (via agents, bridge)
+    B->>Br: the chat's own send (handleSendMessage(text)) → an ordinary run
+    Note over Br,A: the agent answers with tools, memory, approvals; saved like any turn,<br/>and the run goes on on the server if the tab closes
+    Br-->>B: the run streams into the chat (AG-UI)
+    loop as the answer streams
+        B->>Br: POST /v1/voice/agent/{uid}/speak (a sentence or a few)
+        Br->>Br: speakable(): no address, citation marker or Markdown read out
+        Br->>A: POST /speech/read-aloud
+        A->>O: TTS (gpt-4o-mini-tts)
+        O-->>B: audio/mpeg, played in order
+    end
+```
+
+**The browser listens** (`features/voice/hooks/useVoiceAgentSession.ts`, `features/voice/lib/voiceTurns.ts`). The microphone (echo cancellation, noise suppression on) feeds a `ScriptProcessorNode`; each frame's loudness goes to `createTurnDetector`: an adaptive noise floor, ~150 ms of speech to start a turn, a ~0.9 s pause to end it, a turn under ~0.35 s discarded (a click), a turn of 60 s ended anyway. A few frames before the start are kept, so the first syllable is not cut. While an answer plays the bar is 2.5× higher, so what echo cancellation leaves of the speakers does not count as the user. The turn goes to the bridge as a 16 kHz mono WAV (`encodeWav`).
+
+**The turn is a message.** `useChatWorkspace` gives voice mode `handleSendMessage(text)` — the composer's own send path with the text in place of the draft (the draft, command and attachments are left alone) — so the turn is queued behind a live run, branches, or starts a new conversation exactly as a typed one would, and the agent the composer shows answers it. The provider gate applies as for typing (`runBlockedReason`), plus OpenAI for the voice itself.
+
+**The answer is spoken as it streams.** Voice mode follows the conversation's run (`getRunForConversation`): `answerText()` is the main agent's own text, block after block (tool and sub-agent output is not read; the notes between steps are — "let me look that up" is what a person would say). `nextSpokenPieces()` takes the first sentence as soon as it is complete, then pieces of ~180–500 characters at sentence ends (a period counts only before a space, so a streaming "3." is not cut from "3.14"), and the rest when the run ends. Each piece's audio is fetched as soon as it is queued, while the one before plays. An answer is spoken up to 1,500 characters, then "the rest of the answer is in the chat". A pending approval is announced ("I need your approval to continue — check the card in the chat"), in Greek after a Greek turn.
+
+**Speaking over the answer** stops the audio, drops the queued pieces and stops the run (`handleStopStreaming`); the new turn is heard as usual. **Mute** stops listening; the answer still plays.
+
+**Limits** (see also Limits below): the session closes after 3 minutes nobody speaks in (a long turn restarts the clock every few seconds) and ends at 30 minutes with a notice a minute before; a typed message is cut at 4,000 characters; the bridge caps a spoken piece at `VOICE_SPEAK_MAX_CHARS` (600) and both routes share the `voice-turn` rate limit (`VOICE_TURN_RATE_LIMIT_*`, 120 a minute per user).
+
+| Route | What |
+| --- | --- |
+| `POST /v1/voice/agent/{user_id}/transcribe` | multipart `audio` (any `audio/*`, the dictation size cap), optional `conversationId` (must be the user's) and `browserLanguages` (comma-separated, ≤ 8) → `{text}` |
+| `POST /v1/voice/agent/{user_id}/speak` | `{text (≤ 600 after the schema's 4,000), voice?}` → `audio/mpeg`; 400 when nothing speakable is left, 413 over the limit |
 
 ---
 
@@ -142,7 +188,7 @@ The realtime mode establishes a full-duplex WebRTC connection between the browse
 
 ```mermaid
 flowchart TD
-    A["useRealtimeVoiceSession.start()"] --> B["getUserMedia({audio:true})"]
+    A["(former) Realtime session start()"] --> B["getUserMedia({audio:true})"]
     B --> C["new RTCPeerConnection()"]
     C --> D["addTrack() — local audio tracks"]
     D --> E["createDataChannel('oai-events')"]
@@ -268,7 +314,7 @@ The mapping is `petStateForVoice()` (`features/voice/lib/voicePet.ts`).
 | Shimmer | Light | floats high, light twinkling around it |
 | Verse | Expressive | big head tilts, lively nods, wide eyes |
 
-**It reacts to the voices.** `useRealtimeVoiceSession` exposes the two live streams (`micStream`, the user's microphone; `replyStream`, the reply's voice). `useVoiceLevel` feeds each to a WebAudio analyser **on the device only**: nothing is recorded, sent or routed to the speakers. Every animation frame it writes the eased level (0..1) to `--voice-level` on the pet's wrapper, without a React render:
+**It reacts to the voices.** `useVoiceAgentSession` exposes the two live streams (`micStream`, the user's microphone; `replyStream`, the reply's voice). `useVoiceLevel` feeds each to a WebAudio analyser **on the device only**: nothing is recorded, sent or routed to the speakers. Every animation frame it writes the eased level (0..1) to `--voice-level` on the pet's wrapper, without a React render:
 
 - while `speaking`, the reply's level opens the mouth (it closes to a line between words);
 - while `listening`, the microphone's level makes the sound arcs reach out;
@@ -286,7 +332,7 @@ Under reduced motion, or without WebAudio, there is no live level, and the pet k
 
 ## Phase 5 — Transcript Persistence
 
-OpenAI generates server-side transcripts of both the user's speech and the assistant's responses, and they arrive over the data channel. **Today the UI does not persist them**: `useRealtimeVoiceSession` never calls the two routes below, so a voice session leaves nothing in the conversation (it only *reads* it, as context — see Voice Instructions). The routes stay bounded and ready for the voice pipeline that runs the real agent and saves turns server-side (the voice plan's Phase 2).
+OpenAI generates server-side transcripts of both the user's speech and the assistant's responses, and they arrive over the data channel. The UI never called the two routes below, so a Realtime session left nothing in the conversation. Voice mode no longer uses them: every spoken turn is now an ordinary message, saved by its run (see [Voice mode: the agent, spoken](#voice-mode-the-agent-spoken)).
 
 **`persistRealtimeVoiceConversationEvent(userId, payload)`** — `POST /v1/voice/realtime/{userId}/conversation-event`:
 
@@ -309,7 +355,7 @@ Realtime voice conversations are not subject to the inference run machinery — 
 
 `POST /v1/voice/realtime/{user_id}/end { conversationId }` — the bridge refreshes the conversation from the DB and returns a final `ConversationSummary`. No server-side session is closed; the bridge has no record of the ongoing WebRTC call.
 
-The `close()` call in `useRealtimeVoiceSession` does all cleanup client-side:
+The Realtime hook's `close()` (removed with the switch to the agent) did all cleanup client-side:
 
 1. Close the `"oai-events"` data channel.
 2. Close the `RTCPeerConnection`.
@@ -408,13 +454,15 @@ Dictation, read-aloud and the realtime session run on the **user's own OpenAI ke
 | Realtime session endpoint (agents) | [magenticx/agents/main.py](../../magenticx/agents/main.py) | `create_realtime_session()` |
 | TTS endpoint (agents) | [magenticx/agents/main.py](../../magenticx/agents/main.py) | `generate_read_aloud_speech()` |
 | Whisper endpoint (agents) | [magenticx/agents/main.py](../../magenticx/agents/main.py) | `transcribe_audio()` |
-| WebRTC session hook | [magenticx/agentic_ui/src/features/voice/hooks/useRealtimeVoiceSession.ts](../../magenticx/agentic_ui/src/features/voice/hooks/useRealtimeVoiceSession.ts) | `start()`, `close()`, `toggleMute()`, `interrupt()`, `handleRealtimeEvent()` |
+| Voice mode hook | [magenticx/agentic_ui/src/features/voice/hooks/useVoiceAgentSession.ts](../../magenticx/agentic_ui/src/features/voice/hooks/useVoiceAgentSession.ts) | `start()`, `close()`, `toggleMute()`, `interrupt()`, `sendText()`: listening, the turn as a message, the answer spoken |
+| Voice mode's pure pieces | [magenticx/agentic_ui/src/features/voice/lib/voiceTurns.ts](../../magenticx/agentic_ui/src/features/voice/lib/voiceTurns.ts) | `createTurnDetector()`, `encodeWav()`, `answerText()`, `nextSpokenPieces()` |
+| Voice mode routes (bridge) | [magenticx/dialogue_bridge/router/inference/voice_agent.py](../../magenticx/dialogue_bridge/router/inference/voice_agent.py), [engine/inference/voice_agent.py](../../magenticx/dialogue_bridge/engine/inference/voice_agent.py) | `transcribeVoiceTurn()`, `speakVoiceAnswer()`; `transcribe_turn()`, `speak()` |
 | Voice body (the pet) | [magenticx/agentic_ui/src/features/voice/components/VoiceModeBody.tsx](../../magenticx/agentic_ui/src/features/voice/components/VoiceModeBody.tsx) | `VoiceModeBody` |
 | Pet state for a session status | [magenticx/agentic_ui/src/features/voice/lib/voicePet.ts](../../magenticx/agentic_ui/src/features/voice/lib/voicePet.ts) | `petStateForVoice()` |
 | Live sound level | [magenticx/agentic_ui/src/features/voice/hooks/useVoiceLevel.ts](../../magenticx/agentic_ui/src/features/voice/hooks/useVoiceLevel.ts) | `useVoiceLevel()` |
 | Voice mode chat hook | [magenticx/agentic_ui/src/features/voice/hooks/useChatVoiceMode.ts](../../magenticx/agentic_ui/src/features/voice/hooks/useChatVoiceMode.ts) | `handleStartVoiceMode()` |
 | Voice mode status type | [magenticx/agentic_ui/src/shared/lib/types/](../../magenticx/agentic_ui/src/shared/lib/types/) | `VoiceModeStatus` |
 | Voice catalogs | [magenticx/agentic_ui/src/shared/lib/consts/voice.ts](../../magenticx/agentic_ui/src/shared/lib/consts/voice.ts) | `REALTIME_VOICES` |
-| Voice API calls | [magenticx/agentic_ui/src/shared/lib/api/](../../magenticx/agentic_ui/src/shared/lib/api/) | `createRealtimeVoiceSession()`, `persistRealtimeVoiceConversationEvent()`, `transcribeDictation()`, `generateMessageReadAloudAudio()` |
+| Voice API calls | [magenticx/agentic_ui/src/shared/lib/api/](../../magenticx/agentic_ui/src/shared/lib/api/) | `transcribeVoiceTurn()`, `speakVoiceText()`, `transcribeDictation()`, `generateMessageReadAloudAudio()` |
 | Voice normalization (frontend) | [magenticx/agentic_ui/src/shared/lib/api/](../../magenticx/agentic_ui/src/shared/lib/api/) | `normalizeRealtimeVoice()`, `normalizeVoiceModeLanguage()` |
 | Voice selector component | [magenticx/agentic_ui/src/shared/ui/ai-elements/voice-selector.tsx](../../magenticx/agentic_ui/src/shared/ui/ai-elements/voice-selector.tsx) | `VoiceSelector`, `VoiceSelectorItem`, `VoiceSelectorPreview` |

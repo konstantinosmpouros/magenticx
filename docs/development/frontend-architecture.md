@@ -147,7 +147,7 @@ src/
     sharing/       # SharePanel + share handler
     reporting/     # ReportPanel + report handler
     search/        # SearchPanel + search handler
-    voice/         # VoiceModeBody (the pet) + useChatVoiceMode + useRealtimeVoiceSession + useVoiceLevel + voice handler
+    voice/         # VoiceModeBody (the pet) + useChatVoiceMode + useVoiceAgentSession (voice mode runs the agent: lib/voiceTurns) + useVoiceLevel + voice handler
     attachments/   # AttachmentPreviewPanel + attachment_preview_parts/* + attachment handler
     artifacts/     # the Artifacts page (plan 44): ArtifactsPage (title + Grid / List, pinned toolbar,
                    #   date-grouped files), artifacts_parts/* (ArtifactList — the virtualized grid / list;

@@ -1339,6 +1339,9 @@ class VoiceSettings(BaseSettings):
     # user is likely to speak, inferred per session
     # (engine/inference/voice_languages.py); a code it does not know is ignored.
     default_voice_languages: str = Field("en", validation_alias="VOICE_MODE_DEFAULT_LANGUAGES")
+    # The longest piece of an answer voice mode speaks in one call: the browser
+    # sends the answer a sentence or a few at a time, as it streams.
+    speak_max_chars: int = Field(600, ge=50, le=4000, validation_alias="VOICE_SPEAK_MAX_CHARS")
 
 
 class ProxySettings(BaseSettings):
@@ -1416,6 +1419,11 @@ class RateLimitSettings(BaseSettings):
     # Realtime voice session creation opens a paid OpenAI Realtime session —
     # the most expensive single call in the API.
     voice_session_max_attempts: int = Field(15, validation_alias="VOICE_SESSION_RATE_LIMIT_MAX_ATTEMPTS")
+    # Voice mode's turns: every spoken turn is one transcription and a few
+    # spoken pieces of the answer, so it gets its own, wider bucket than the
+    # "speech" one (dictation, read-aloud) it would otherwise exhaust.
+    voice_turn_max_attempts: int = Field(120, validation_alias="VOICE_TURN_RATE_LIMIT_MAX_ATTEMPTS")
+    voice_turn_window_seconds: int = Field(60, validation_alias="VOICE_TURN_RATE_LIMIT_WINDOW_SECONDS")
     voice_session_window_seconds: int = Field(60, validation_alias="VOICE_SESSION_RATE_LIMIT_WINDOW_SECONDS")
     # PDF export renders a whole conversation server-side (CPU/memory heavy).
     export_pdf_max_attempts: int = Field(10, validation_alias="EXPORT_PDF_RATE_LIMIT_MAX_ATTEMPTS")

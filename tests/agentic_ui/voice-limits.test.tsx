@@ -1,140 +1,191 @@
 // @vitest-environment happy-dom
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * Voice mode's limits, kept by the browser because the audio goes straight to
- * OpenAI: a session nobody speaks in closes after VOICE_IDLE_MS, any session
- * after VOICE_SESSION_MAX_MS (a notice a minute before), a typed message is cut
- * at VOICE_TEXT_MAX_CHARS, and the open conversation and the browser's
- * languages go with the session request.
+ * Voice mode running the real agent (useVoiceAgentSession), end to end with a
+ * fake microphone: a spoken turn is transcribed and sent as the conversation's
+ * message, the streaming answer is spoken piece by piece, speaking over it
+ * stops the voice and the run, and the session's limits close it.
  */
 
-const api = vi.hoisted(() => ({ createRealtimeVoiceSession: vi.fn() }));
+const api = vi.hoisted(() => ({ transcribeVoiceTurn: vi.fn(), speakVoiceText: vi.fn() }));
 vi.mock("@/shared/lib/api", () => api);
 
-import { useRealtimeVoiceSession } from "@/features/voice/hooks/useRealtimeVoiceSession";
+import { useVoiceAgentSession } from "@/features/voice/hooks/useVoiceAgentSession";
 import { VOICE_IDLE_MS, VOICE_SESSION_MAX_MS, VOICE_TEXT_MAX_CHARS } from "@/shared/lib/consts";
+import type { InferenceRun } from "@/shared/lib/types";
 
-/** The data channel the hook opens: an EventTarget that records what is sent. */
-class FakeChannel extends EventTarget {
-  readyState = "open";
-  sent: string[] = [];
-  send(data: string) {
-    this.sent.push(data);
-  }
-  close() {}
-}
+const RATE = 16_000;
+const FRAME = 2048; // 128 ms at 16 kHz
 
-let channel: FakeChannel;
+let processor: { onaudioprocess: ((event: unknown) => void) | null; connect: () => void; disconnect: () => void };
+let clock = 0;
 
-class FakePeer {
-  connectionState = "new";
-  onconnectionstatechange: (() => void) | null = null;
-  ontrack: ((event: unknown) => void) | null = null;
-  addTrack() {}
-  createDataChannel() {
-    channel = new FakeChannel();
-    return channel;
+class FakeAudioContext {
+  sampleRate = RATE;
+  destination = {};
+  get currentTime() {
+    return clock / 1000;
   }
-  async createOffer() {
-    return { type: "offer", sdp: "v=0 offer" };
+  createMediaStreamSource() {
+    return { connect: () => undefined };
   }
-  async setLocalDescription() {}
-  async setRemoteDescription() {}
-  close() {}
+  createScriptProcessor() {
+    processor = { onaudioprocess: null, connect: () => undefined, disconnect: () => undefined };
+    return processor;
+  }
+  createGain() {
+    return { gain: { value: 1 }, connect: () => undefined };
+  }
+  createMediaElementSource() {
+    return { connect: () => undefined };
+  }
+  createMediaStreamDestination() {
+    return { stream: { id: "reply" } };
+  }
+  async close() {}
 }
 
 const track = { stop: vi.fn(), enabled: true };
 const stream = { getTracks: () => [track], getAudioTracks: () => [track] };
 
+/** `ms` of microphone frames at loudness `level`. */
+function speakFor(ms: number, level: number) {
+  for (let at = 0; at < ms; at += (FRAME / RATE) * 1000) {
+    clock += (FRAME / RATE) * 1000;
+    processor.onaudioprocess?.({ inputBuffer: { getChannelData: () => new Float32Array(FRAME).fill(level) } });
+  }
+}
+
+const run = (over: Partial<InferenceRun> & { text: string }): InferenceRun =>
+  ({
+    id: "run-1",
+    userId: "u1",
+    conversationId: "conv-1",
+    assistantMessageId: "m2",
+    status: "running",
+    messagePath: [],
+    timeline: { blocks: [{ kind: "content", id: "c1", text: over.text }] },
+    ...over,
+  }) as unknown as InferenceRun;
+
 beforeEach(() => {
-  vi.useFakeTimers();
-  api.createRealtimeVoiceSession.mockReset().mockResolvedValue({ sdp: "answer", model: "m", voice: "alloy" });
-  vi.stubGlobal("RTCPeerConnection", FakePeer);
+  clock = 0;
+  track.stop.mockClear();
+  api.transcribeVoiceTurn.mockReset().mockResolvedValue("Γεια σου, τι κάνεις;");
+  api.speakVoiceText.mockReset().mockResolvedValue(new Blob(["mp3"], { type: "audio/mpeg" }));
+  vi.stubGlobal("AudioContext", FakeAudioContext);
   Object.defineProperty(navigator, "mediaDevices", {
     configurable: true,
     value: { getUserMedia: vi.fn(async () => stream) },
   });
   Object.defineProperty(navigator, "languages", { configurable: true, value: ["el-GR", "en-US"] });
+  vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+  vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => undefined);
+  URL.createObjectURL = vi.fn(() => "blob:voice");
+  URL.revokeObjectURL = vi.fn();
 });
 
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
-async function openSession(toast = vi.fn()) {
-  const hook = renderHook(() => useRealtimeVoiceSession({ toast }));
+async function openSession(props: { run: InferenceRun | null } = { run: null }) {
+  const toast = vi.fn();
+  const sendTurn = vi.fn();
+  const stopRun = vi.fn();
+  const hook = renderHook(
+    ({ current }: { current: InferenceRun | null }) => useVoiceAgentSession({ toast, run: current, sendTurn, stopRun }),
+    { initialProps: { current: props.run } },
+  );
   await act(async () => {
     await hook.result.current.start({ userId: "u1", selectedAgent: "omni", conversationId: "conv-1" });
   });
-  await act(async () => {
-    channel.dispatchEvent(new Event("open"));
-  });
-  return { hook, toast };
+  speakFor(500, 0.001); // the room, so the noise floor settles
+  return { hook, toast, sendTurn, stopRun };
 }
 
-const speak = () =>
-  act(async () => {
-    channel.dispatchEvent(new MessageEvent("message", { data: JSON.stringify({ type: "input_audio_buffer.speech_started" }) }));
-  });
-
-describe("voice mode's limits", () => {
-  it("sends the open conversation and the browser's languages with the session", async () => {
-    await openSession();
-    expect(api.createRealtimeVoiceSession).toHaveBeenCalledWith(
+describe("voice mode running the agent", () => {
+  it("sends a spoken turn as the conversation's message, hinted with the languages", async () => {
+    const { hook, sendTurn } = await openSession();
+    await act(async () => {
+      speakFor(800, 0.3);
+      speakFor(1200, 0.001);
+    });
+    await waitFor(() => expect(sendTurn).toHaveBeenCalledWith("Γεια σου, τι κάνεις;"));
+    expect(api.transcribeVoiceTurn).toHaveBeenCalledWith(
       "u1",
-      expect.objectContaining({ conversationId: "conv-1", browserLanguages: ["el-GR", "en-US"] }),
+      expect.any(Blob),
+      { conversationId: "conv-1", browserLanguages: ["el-GR", "en-US"] },
     );
+    expect(hook.result.current.status).toBe("thinking");
   });
 
-  it("closes a session nobody speaks in, and speech keeps it open", async () => {
-    const { hook, toast } = await openSession();
+  it("speaks the answer as it streams, the first sentence at once", async () => {
+    const { hook } = await openSession();
     await act(async () => {
-      vi.advanceTimersByTime(VOICE_IDLE_MS - 1_000);
+      speakFor(800, 0.3);
+      speakFor(1200, 0.001);
     });
-    await speak();
+    await waitFor(() => expect(api.transcribeVoiceTurn).toHaveBeenCalled());
     await act(async () => {
-      vi.advanceTimersByTime(VOICE_IDLE_MS - 1_000);
+      hook.rerender({ current: run({ text: "Καλά είμαι! Εσύ " }) });
     });
-    expect(hook.result.current.status).not.toBe("closed");
+    await waitFor(() => expect(api.speakVoiceText).toHaveBeenCalledWith("u1", "Καλά είμαι!", undefined));
+    await act(async () => {
+      hook.rerender({ current: run({ text: "Καλά είμαι! Εσύ πώς είσαι;", status: "completed" }) });
+    });
+    await waitFor(() => expect(api.speakVoiceText).toHaveBeenCalledWith("u1", "Εσύ πώς είσαι;", undefined));
+  });
 
+  it("stops the voice and the run when spoken over", async () => {
+    const { hook, stopRun } = await openSession();
     await act(async () => {
-      vi.advanceTimersByTime(2_000);
+      speakFor(800, 0.3);
+      speakFor(1200, 0.001);
     });
-    expect(hook.result.current.status).toBe("closed");
+    await waitFor(() => expect(api.transcribeVoiceTurn).toHaveBeenCalled());
+    await act(async () => {
+      hook.rerender({ current: run({ text: "Μια μεγάλη απάντηση. " }) });
+    });
+    await waitFor(() => expect(hook.result.current.status).toBe("speaking"));
+    await act(async () => {
+      speakFor(800, 0.6); // loud enough over the answer
+    });
+    expect(stopRun).toHaveBeenCalled();
+    expect(hook.result.current.status).toBe("listening");
+  });
+
+  it("closes a session nobody speaks in, and ends any at its maximum", async () => {
+    vi.useFakeTimers();
+    const first = await openSession();
+    await act(async () => {
+      vi.advanceTimersByTime(VOICE_IDLE_MS + 1_000);
+    });
+    expect(first.hook.result.current.status).toBe("closed");
     expect(track.stop).toHaveBeenCalled();
-    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Voice mode ended" }));
-  });
+    expect(first.toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Voice mode ended" }));
 
-  it("ends any session at its maximum, with a notice a minute before", async () => {
-    const { hook, toast } = await openSession();
-    // Talk every two minutes so the idle limit never fires, up to a minute before the end.
-    for (let elapsed = 0; elapsed < VOICE_SESSION_MAX_MS - 120_000; elapsed += 120_000) {
+    const second = await openSession();
+    for (let elapsed = 0; elapsed < VOICE_SESSION_MAX_MS; elapsed += 120_000) {
       await act(async () => {
         vi.advanceTimersByTime(120_000);
+        speakFor(300, 0.3); // a turn starts: the session is in use
+        speakFor(1200, 0.001); // the turn ends
       });
-      await speak();
     }
-    expect(toast).not.toHaveBeenCalledWith(expect.objectContaining({ title: "Voice mode ends in a minute" }));
-    await act(async () => {
-      vi.advanceTimersByTime(60_000);
-    });
-    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Voice mode ends in a minute" }));
-    expect(hook.result.current.status).not.toBe("closed");
-    await act(async () => {
-      vi.advanceTimersByTime(60_000);
-    });
-    expect(hook.result.current.status).toBe("closed");
+    expect(second.toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Voice mode ends in a minute" }));
+    expect(second.hook.result.current.status).toBe("closed");
   });
 
   it("cuts a typed message at its limit", async () => {
-    const { hook } = await openSession();
+    const { hook, sendTurn } = await openSession();
     await act(async () => {
       hook.result.current.sendText("a".repeat(VOICE_TEXT_MAX_CHARS + 500));
     });
-    const item = JSON.parse(channel.sent[0]!);
-    expect(item.item.content[0].text).toHaveLength(VOICE_TEXT_MAX_CHARS);
+    expect(sendTurn).toHaveBeenCalledWith("a".repeat(VOICE_TEXT_MAX_CHARS));
   });
 });

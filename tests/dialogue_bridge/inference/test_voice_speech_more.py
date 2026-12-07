@@ -269,6 +269,19 @@ async def test_create_realtime_session_returns_payload(monkeypatch):
     assert data["sdp"] == "answer"
 
 
+async def test_transcribe_dictation_forwards_the_language_hint_and_dictation_sends_none(monkeypatch):
+    sent: list = []
+    install_fake_client(
+        speech_mod,
+        monkeypatch,
+        lambda url, k: (sent.append(k.get("data")), FakeResponse(json_data={"text": "γεια"}))[1],
+    )
+    await transcribe_dictation_audio(user_id="u1", audio_bytes=b"wave", filename="x.wav",
+                                     content_type="audio/wav", prompt="The speaker speaks Greek or English.")
+    await transcribe_dictation_audio(user_id="u1", audio_bytes=b"wave", filename="x.wav", content_type="audio/wav")
+    assert sent == [{"prompt": "The speaker speaks Greek or English."}, None]
+
+
 @pytest.mark.parametrize(
     ("make_reply", "expected_status"),
     [

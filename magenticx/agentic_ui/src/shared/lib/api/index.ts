@@ -162,7 +162,8 @@ export {
   generateMessageReadAloudAudio,
   generateReadAloudPreviewAudio,
   transcribeDictation,
-  createRealtimeVoiceSession,
+  transcribeVoiceTurn,
+  speakVoiceText,
 } from "./voice";
 
 export {

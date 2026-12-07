@@ -134,6 +134,7 @@ Who signs session JWTs and which public keys verify them. Production signs with 
 | `SPEECH_RATE_LIMIT_MAX_ATTEMPTS` | `20` | Speech calls (dictation, read-aloud, previews) per window (per user). |
 | `SPEECH_RATE_LIMIT_WINDOW_SECONDS` | `60` | Speech rate-limit window. |
 | `VOICE_SESSION_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `15` / `60` | Realtime voice session creation (paid OpenAI Realtime) per user. |
+| `VOICE_TURN_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `120` / `60` | Voice mode's turns per user: transcribing a spoken turn and speaking pieces of the answer (`/v1/voice/agent/…`). |
 | `EXPORT_PDF_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `10` / `60` | Conversation PDF exports (CPU-heavy render) per user. |
 | `SHARE_CREATE_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `10` / `60` | Share-link creation (mints public tokens) per user. |
 | `SKILL_UPLOAD_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `10` / `60` | Custom-skill uploads (agents-service disk writes) per user. |
@@ -398,6 +399,7 @@ Plan 38, Step 1: the bridge's side of running a workflow (the agents service own
 | `OPENAI_REALTIME_MODEL` | `gpt-realtime` | Realtime model for voice mode. |
 | `REALTIME_DEFAULT_VOICE` | `alloy` | Default TTS voice (lowercased). |
 | `REALTIME_SUPPORTED_VOICES` | `alloy,ash,ballad,coral,echo,sage,shimmer,verse,marin,cedar` | CSV allow-list of selectable voices. |
+| `VOICE_SPEAK_MAX_CHARS` | `600` | The longest piece of an answer voice mode speaks in one `/v1/voice/agent/{uid}/speak` call (50–4000). |
 | `VOICE_MODE_DEFAULT_LANGUAGES` | `en` | Comma-separated ISO 639-1 codes voice mode falls back on when neither the conversation's script nor the browser names a language. There is no language picker: a session is told the one or two languages the user likely speaks (`engine/inference/voice_languages.py`). |
 
 ### HTTP timeouts (`HttpTimeoutSettings`)

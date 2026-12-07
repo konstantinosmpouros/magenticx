@@ -1352,15 +1352,6 @@ export const CanvasCommentListSchema = z.record(z.string(), z.unknown()).transfo
     .filter((comment) => comment.id && (comment.parentId !== null || comment.anchor !== null)),
 );
 
-// ---------------------------------------------------------------------------
-// Realtime voice session (WebRTC SDP answer)
-// ---------------------------------------------------------------------------
-export const RealtimeVoiceSessionResponseSchema = z.record(z.string(), z.unknown()).transform((raw) => ({
-  sdp: typeof raw.sdp === "string" ? raw.sdp : "",
-  model: typeof raw.model === "string" ? raw.model : "",
-  voice: typeof raw.voice === "string" ? raw.voice : "",
-}));
-export type RealtimeVoiceSessionResponse = z.infer<typeof RealtimeVoiceSessionResponseSchema>;
 
 // ---------------------------------------------------------------------------
 // Workspace search results

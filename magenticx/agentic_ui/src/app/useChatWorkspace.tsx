@@ -862,12 +862,22 @@ export function useChatWorkspace({
   const speechOffReason = providerGate.speech.available ? null : providerGate.speech.reason;
 
   const reduceMotion = useReducedMotion();
+  // Voice mode sends each spoken turn through the chat's own send path and
+  // stops the run when spoken over; both handlers are built further down, so
+  // they reach voice mode through refs kept current by an effect there.
+  const voiceSendRef = useRef<(text: string) => Promise<void>>(async () => undefined);
+  const voiceStopRef = useRef<() => void>(() => undefined);
+  const sendVoiceTurn = useCallback((text: string) => voiceSendRef.current(text), []);
+  const stopVoiceRun = useCallback(() => voiceStopRef.current(), []);
   const { voiceSession, handleVoiceMode } = useChatVoiceMode({
     toast: toastWrapper,
     userId,
     selectedAgent,
     voiceModeVoice: resolvedPreferences.voiceModeVoice,
     conversationId: currentConversation?.id ?? null,
+    run: activeConversationRun,
+    sendTurn: sendVoiceTurn,
+    stopRun: stopVoiceRun,
   });
   // Voice mode is in-component state (no URL) and runs on whatever conversation
   // is current. From a page (Automations, Agents) there is no conversation
@@ -1257,6 +1267,10 @@ export function useChatWorkspace({
     stopActiveInferenceRun,
     sharedConversationToken,
     persistUIState: requestPersist,
+  });
+  useEffect(() => {
+    voiceSendRef.current = (text: string) => handleSendMessage(text);
+    voiceStopRef.current = handleStopStreaming;
   });
 
   /**

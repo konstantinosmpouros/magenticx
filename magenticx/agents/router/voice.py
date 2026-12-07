@@ -3,7 +3,7 @@ import io
 import json
 
 import httpx
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from fastapi.responses import StreamingResponse
 from pydantic import SecretStr
 
@@ -43,6 +43,10 @@ def openai_key(credentials: ProviderCredentials) -> SecretStr:
 )
 async def transcribe_audio(
     file: UploadFile = File(...),
+    # The languages the speaker likely uses, as a hint ("The speaker speaks Greek
+    # or English."), built by the bridge from its known-language table; a hint,
+    # never a locale lock. Voice mode sends it, dictation does not.
+    prompt: str | None = Form(default=None, max_length=200),
     credentials: ProviderCredentials = Depends(require_provider_credentials),
 ) -> TranscriptionResponse:
     """
@@ -88,7 +92,10 @@ async def transcribe_audio(
         logger.info("dictation_provider_started", "Dictation provider request started", provider="openai", model=stt_model)
         # One client per request on the caller's key; the SDK call is blocking.
         transcription = await asyncio.to_thread(
-            sdk_client(api_key).audio.transcriptions.create, model=stt_model, file=audio_stream,
+            sdk_client(api_key).audio.transcriptions.create,
+            model=stt_model,
+            file=audio_stream,
+            **({"prompt": prompt} if prompt else {}),
         )
     except Exception as exc:
         if auth_failure_provider(exc) is not None:

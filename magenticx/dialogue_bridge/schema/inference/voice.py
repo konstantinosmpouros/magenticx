@@ -40,6 +40,16 @@ class RealtimeVoiceSessionIn(BaseModel):
     browserLanguages: list[Annotated[str, Field(max_length=35)]] = Field(default_factory=list, max_length=8)
 
 
+class VoiceSpeakIn(BaseModel):
+    """One piece of a streaming answer for voice mode to speak.
+
+    `text` is bounded here and again, tighter, by ``VOICE_SPEAK_MAX_CHARS`` in the
+    engine; `voice` falls back to the user's saved voice.
+    """
+    text: str = Field(..., min_length=1, max_length=4000)
+    voice: Optional[str] = Field(default=None, max_length=32)
+
+
 class RealtimeVoiceSessionOut(BaseModel):
     """SDP answer and conversation context for a realtime voice session."""
     sdp: str

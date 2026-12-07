@@ -62,6 +62,7 @@ from router import (
     attachments_router,
     shared_conv_router,
     speech_router,
+    voice_agent_router,
     voice_router,
     search_router,
     skills_router,
@@ -289,6 +290,11 @@ app.include_router(
 )
 app.include_router(
     voice_router,
+    prefix="/v1/voice",
+    tags=["Voice"],
+)
+app.include_router(
+    voice_agent_router,
     prefix="/v1/voice",
     tags=["Voice"],
 )
