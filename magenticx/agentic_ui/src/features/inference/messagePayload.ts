@@ -41,6 +41,13 @@ export function buildUserMessage({
   };
 }
 
+/**
+ * The effort a spoken turn runs with: reasoning off. A model without "none"
+ * runs on its lowest level (the agents service's `nearest_effort`), so voice
+ * mode answers as fast as the agent's model can.
+ */
+export const VOICE_EFFORT: EffortLevel = "none";
+
 /** The picked effort when the run goes to the agent it was picked for; otherwise none. */
 export function effortForAgent(
   choice: AgentEffortChoice | null | undefined,

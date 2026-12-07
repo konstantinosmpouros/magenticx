@@ -14,7 +14,7 @@ vi.mock("@/shared/lib/api", () => api);
 
 import { useVoiceAgentSession } from "@/features/voice/hooks/useVoiceAgentSession";
 import { VOICE_IDLE_MS, VOICE_SESSION_MAX_MS, VOICE_TEXT_MAX_CHARS } from "@/shared/lib/consts";
-import type { InferenceRun } from "@/shared/lib/types";
+import type { InferenceRun, MessageOut } from "@/shared/lib/types";
 
 const RATE = 16_000;
 const FRAME = 2048; // 128 ms at 16 kHz
@@ -98,8 +98,9 @@ async function openSession(props: { run: InferenceRun | null } = { run: null }) 
   const sendTurn = vi.fn();
   const stopRun = vi.fn();
   const hook = renderHook(
-    ({ current }: { current: InferenceRun | null }) => useVoiceAgentSession({ toast, run: current, sendTurn, stopRun }),
-    { initialProps: { current: props.run } },
+    ({ current, messages = [] }: { current: InferenceRun | null; messages?: MessageOut[] }) =>
+      useVoiceAgentSession({ toast, run: current, messages, sendTurn, stopRun }),
+    { initialProps: { current: props.run } as { current: InferenceRun | null; messages?: MessageOut[] } },
   );
   await act(async () => {
     await hook.result.current.start({ userId: "u1", selectedAgent: "omni", conversationId: "conv-1" });
@@ -139,6 +140,50 @@ describe("voice mode running the agent", () => {
       hook.rerender({ current: run({ text: "Καλά είμαι! Εσύ πώς είσαι;", status: "completed" }) });
     });
     await waitFor(() => expect(api.speakVoiceText).toHaveBeenCalledWith("u1", "Εσύ πώς είσαι;", undefined));
+  });
+
+  it("speaks the end of an answer whose run has already left, from the saved message", async () => {
+    // A run drops out of the run map the moment it ends: the last words (all
+    // of a short answer) are only in the message it was saved as.
+    const { hook } = await openSession();
+    await act(async () => {
+      speakFor(800, 0.3);
+      speakFor(1200, 0.001);
+    });
+    await waitFor(() => expect(api.transcribeVoiceTurn).toHaveBeenCalled());
+    await act(async () => {
+      hook.rerender({ current: run({ text: "Γεια" }) });
+    });
+    const saved = { id: "m2", sender: "ai", content: "Γεια σου! Πώς μπορώ να βοηθήσω;" } as unknown as MessageOut;
+    await act(async () => {
+      hook.rerender({ current: null, messages: [saved] });
+    });
+    await waitFor(() =>
+      expect(api.speakVoiceText).toHaveBeenCalledWith("u1", "Γεια σου! Πώς μπορώ να βοηθήσω;", undefined),
+    );
+    // The piece finishes playing: nothing is left, so it listens again.
+    await act(async () => {
+      document.querySelector("audio")?.dispatchEvent(new Event("ended"));
+    });
+    await waitFor(() => expect(hook.result.current.status).toBe("listening"));
+  });
+
+  it("a new turn while the agent still works stops that run", async () => {
+    const { hook, stopRun, sendTurn } = await openSession();
+    await act(async () => {
+      speakFor(800, 0.3);
+      speakFor(1200, 0.001);
+    });
+    await waitFor(() => expect(sendTurn).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      hook.rerender({ current: run({ text: "" }) });
+    });
+    await act(async () => {
+      speakFor(800, 0.3);
+      speakFor(1200, 0.001);
+    });
+    expect(stopRun).toHaveBeenCalled();
+    await waitFor(() => expect(sendTurn).toHaveBeenCalledTimes(2));
   });
 
   it("stops the voice and the run when spoken over", async () => {

@@ -9,7 +9,7 @@ import {
   type RealtimeVoice,
 } from "@/shared/lib/consts";
 import { toastError } from "@/shared/lib/toast";
-import type { InferenceRun, VoiceModeStatus } from "@/shared/lib/types";
+import type { InferenceRun, MessageOut, VoiceModeStatus } from "@/shared/lib/types";
 import { isActiveRun } from "@/features/inference/runState";
 import {
   answerText,
@@ -50,6 +50,12 @@ type UseVoiceAgentSessionArgs = {
   toast: ToastFn;
   /** The open conversation's run, if any: its answer is what gets spoken. */
   run: InferenceRun | null;
+  /**
+   * The visible messages. A run leaves `run` the moment it ends, so the end of
+   * the answer (its last words, often all of a short one) is read from the
+   * message it was saved as.
+   */
+  messages: MessageOut[];
   /** Send one turn through the chat's send path (a new conversation if none is open). */
   sendTurn: (text: string) => Promise<void> | void;
   /** Stop the conversation's run (speaking over the answer). */
@@ -70,15 +76,31 @@ const PRE_ROLL_FRAMES = 8;
 const FRAME_SIZE = 2048;
 /** While the user speaks, the idle clock restarts at most this often. */
 const SPEECH_MARK_EVERY_MS = 5_000;
+/**
+ * A sent turn whose run never shows up (the send failed and said so, or was
+ * refused) stops "thinking" after this long and listens again.
+ */
+const RUN_WAIT_MS = 20_000;
 
 const browserLanguages = (): string[] => {
   const list = typeof navigator === "undefined" ? [] : navigator.languages?.length ? navigator.languages : [navigator.language];
   return list.filter((tag): tag is string => typeof tag === "string" && tag.length > 0 && tag.length <= 35).slice(0, 8);
 };
 
-type Bound = { runId: string; spokenUpTo: number; budget: number; first: boolean; approvalSaid: boolean; restSaid: boolean };
+type Bound = {
+  runId: string;
+  /** The message the answer is saved as when the run ends. */
+  messageId: string;
+  /** The answer as last seen while the run streamed. */
+  text: string;
+  spokenUpTo: number;
+  budget: number;
+  first: boolean;
+  approvalSaid: boolean;
+  restSaid: boolean;
+};
 
-export function useVoiceAgentSession({ toast, run, sendTurn, stopRun }: UseVoiceAgentSessionArgs) {
+export function useVoiceAgentSession({ toast, run, messages, sendTurn, stopRun }: UseVoiceAgentSessionArgs) {
   const [status, setStatus] = useState<VoiceModeStatus>("closed");
   const [muted, setMuted] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -109,6 +131,7 @@ export function useVoiceAgentSession({ toast, run, sendTurn, stopRun }: UseVoice
   const sessionTimersRef = useRef<number[]>([]);
   const idleTimerRef = useRef<number | null>(null);
   const endRef = useRef<(title: string, description: string) => void>(() => {});
+  const runWaitRef = useRef<number | null>(null);
   // The latest props, for the audio callbacks.
   const runRef = useRef(run);
   const sendTurnRef = useRef(sendTurn);
@@ -192,17 +215,36 @@ export function useVoiceAgentSession({ toast, run, sendTurn, stopRun }: UseVoice
 
   /** Speak the next ready pieces of the answer to the last spoken turn. */
   useEffect(() => {
-    if (!sessionRef.current || !run) return;
-    if (awaitingRunRef.current && isActiveRun(run) && !handledRunsRef.current.has(run.id)) {
+    if (!sessionRef.current) return;
+    if (run && awaitingRunRef.current && isActiveRun(run) && !handledRunsRef.current.has(run.id)) {
       handledRunsRef.current.add(run.id);
       awaitingRunRef.current = false;
-      boundRef.current = { runId: run.id, spokenUpTo: 0, budget: SPOKEN_BUDGET, first: true, approvalSaid: false, restSaid: false };
+      if (runWaitRef.current !== null) window.clearTimeout(runWaitRef.current);
+      runWaitRef.current = null;
+      boundRef.current = {
+        runId: run.id,
+        messageId: run.assistantMessageId,
+        text: "",
+        spokenUpTo: 0,
+        budget: SPOKEN_BUDGET,
+        first: true,
+        approvalSaid: false,
+        restSaid: false,
+      };
     }
     const bound = boundRef.current;
-    if (!bound || bound.runId !== run.id) return;
+    if (!bound) return;
+    // A run drops out of `run` the moment it ends: gone (or another run in its
+    // place) is its end, and what it said last is in the saved message.
+    const live = run && run.id === bound.runId ? run : null;
+    const final = !live || !isActiveRun(live);
+    let text = live ? answerText(live) : bound.text;
+    if (final) {
+      const saved = messages.find((message) => message.id === bound.messageId)?.content ?? "";
+      if (saved.length >= text.length && saved.startsWith(text.slice(0, bound.spokenUpTo))) text = saved;
+    }
+    bound.text = text;
     const lang = spokenLanguageOf(lastTurnTextRef.current);
-    const final = !isActiveRun(run);
-    const text = answerText(run);
     const { pieces, spokenUpTo } = nextSpokenPieces(text, bound.spokenUpTo, { final, first: bound.first });
     bound.spokenUpTo = spokenUpTo;
     for (const piece of pieces) {
@@ -215,12 +257,29 @@ export function useVoiceAgentSession({ toast, run, sendTurn, stopRun }: UseVoice
       bound.first = false;
       bound.budget -= piece.length;
     }
-    if ((run.pendingInterrupts ?? 0) > 0 && !bound.approvalSaid) {
+    if (live && (live.pendingInterrupts ?? 0) > 0 && !bound.approvalSaid) {
       bound.approvalSaid = true;
       enqueue(VOICE_PHRASES.approval[lang]);
     }
-    if (final && !playingRef.current && queueRef.current.length === 0) setStatus(mutedRef.current ? "muted" : "listening");
-  }, [enqueue, run]);
+    if (final) {
+      boundRef.current = null;
+      if (!playingRef.current && queueRef.current.length === 0 && !awaitingRunRef.current) {
+        setStatus(mutedRef.current ? "muted" : "listening");
+      }
+    }
+  }, [enqueue, messages, run]);
+
+  /** Wait for the run a turn starts; one that never comes stops "thinking". */
+  const awaitRun = useCallback(() => {
+    awaitingRunRef.current = true;
+    if (runWaitRef.current !== null) window.clearTimeout(runWaitRef.current);
+    runWaitRef.current = window.setTimeout(() => {
+      runWaitRef.current = null;
+      if (!awaitingRunRef.current || !sessionRef.current) return;
+      awaitingRunRef.current = false;
+      if (!playingRef.current && queueRef.current.length === 0) setStatus(mutedRef.current ? "muted" : "listening");
+    }, RUN_WAIT_MS);
+  }, []);
 
   /** One spoken turn: written down, then sent as the conversation's next message. */
   const sendSpokenTurn = useCallback(
@@ -242,7 +301,7 @@ export function useVoiceAgentSession({ toast, run, sendTurn, stopRun }: UseVoice
           return;
         }
         lastTurnTextRef.current = text;
-        awaitingRunRef.current = true;
+        awaitRun();
         await sendTurnRef.current(text);
       } catch (error) {
         awaitingRunRef.current = false;
@@ -251,7 +310,7 @@ export function useVoiceAgentSession({ toast, run, sendTurn, stopRun }: UseVoice
         toastError(toast, "Voice mode did not catch that", error, { description: "Please say it again." });
       }
     },
-    [toast],
+    [awaitRun, toast],
   );
 
   /** The user spoke over the answer: stop it, and listen. */
@@ -291,7 +350,12 @@ export function useVoiceAgentSession({ toast, run, sendTurn, stopRun }: UseVoice
         } else {
           const turn = captureRef.current;
           captureRef.current = null;
-          if (event === "end" && turn) void sendSpokenTurn(turn, sampleRate);
+          if (event === "end" && turn) {
+            // A new turn while the agent still works on the last one replaces
+            // it, as in a conversation: that run stops, this one goes.
+            if (boundRef.current) bargeIn();
+            void sendSpokenTurn(turn, sampleRate);
+          }
         }
       }
     },
@@ -320,6 +384,8 @@ export function useVoiceAgentSession({ toast, run, sendTurn, stopRun }: UseVoice
     preRollRef.current = [];
     boundRef.current = null;
     awaitingRunRef.current = false;
+    if (runWaitRef.current !== null) window.clearTimeout(runWaitRef.current);
+    runWaitRef.current = null;
     detectorRef.current.reset();
     setMicStream(null);
     setReplyStream(null);
@@ -439,15 +505,16 @@ export function useVoiceAgentSession({ toast, run, sendTurn, stopRun }: UseVoice
       const trimmed = text.trim().slice(0, VOICE_TEXT_MAX_CHARS);
       if (!trimmed || !sessionRef.current) return;
       if (playingRef.current || queueRef.current.length) bargeIn();
+      if (boundRef.current) bargeIn();
       lastTurnTextRef.current = trimmed;
-      awaitingRunRef.current = true;
+      awaitRun();
       setStatus("thinking");
       markActivity();
       void Promise.resolve(sendTurnRef.current(trimmed)).catch(() => {
         awaitingRunRef.current = false;
       });
     },
-    [bargeIn, markActivity],
+    [awaitRun, bargeIn, markActivity],
   );
 
   useEffect(() => () => teardown(), [teardown]);

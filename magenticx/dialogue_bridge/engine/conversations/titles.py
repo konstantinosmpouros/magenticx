@@ -5,6 +5,10 @@ Two ways in, one call to the agents service (``POST /titles/generate``):
 * **The first title** of a new conversation (:func:`resolve_conversation_title`):
   a side call, skipped — never failed — when the agent's main model is
   unknown or its provider is not active; the fallback title is used then.
+  A conversation started by a run is not held up by it: it opens under the
+  fallback title and :func:`title_in_background` writes the generated one
+  while the agent answers; the run's end waits a moment for it
+  (:func:`settle_pending_title`), so the end frame carries it to the sidebar.
 * **``/rename`` with no text** (:func:`retitle_conversation`): the user asks
   for a title for the branch on screen. The branch is read root → leaf
   (parent links; the message tree is append-only with sibling branches),
@@ -16,15 +20,18 @@ Both send the user's **effective main model** (default + their ``main``
 override) as ``model`` and only that provider's key; agents runs it at the
 lowest effort the model lists. No other model or provider is ever tried.
 """
+import asyncio
 import random
 from typing import Any, Dict, List, Optional
 
 import httpx
 from fastapi import HTTPException, status
+from sqlalchemy import update
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from schema import MessageIn, TitleOut
-from core.database import ConversationTable, MessageTable
+from core.database import ConversationTable, MessageTable, SessionLocal
 from core.logging import get_context, get_logger
 from core.security.tls import get_httpx_verify
 from core.settings import settings
@@ -37,6 +44,13 @@ from engine.conversations.conversations import _preview
 logger = get_logger(__name__)
 
 _TITLE_ENDPOINT = f"{settings.upstream.agents_service_url.rstrip('/')}/titles/generate"
+
+#: How long a run's end waits for its conversation's title still being written.
+TITLE_SETTLE_SECONDS = 5.0
+
+#: Titles being written for new conversations, by conversation id: held so the
+#: event loop keeps the task, and so the run's end can wait for it.
+_pending_titles: dict[str, "asyncio.Task[None]"] = {}
 
 
 class TitleGenerationError(Exception):
@@ -113,15 +127,82 @@ async def resolve_conversation_title(
     generated = await generate_conversation_title(first_message, user_id=user_id, model=model)
     if generated:
         return generated
-    preview = _preview(first_message.content)
-    fallback_source = "preview" if preview else ("agent_name" if agent_name else "default")
+    title = fallback_title(first_message, agent_name)
     logger.info(
         "title_generation_fallback_used",
         "Conversation title fallback was used",
         agent_id=agent_id,
-        fallback_source=fallback_source,
+        fallback_source="preview" if _preview(first_message.content) else ("agent_name" if agent_name else "default"),
     )
-    return preview or agent_name or "New conversation"
+    return title
+
+
+def fallback_title(first_message: MessageIn, agent_name: Optional[str]) -> str:
+    """The title a conversation has while none is generated: its first words, else the agent's name."""
+    return _preview(first_message.content) or agent_name or "New conversation"
+
+
+def title_in_background(
+    conversation_id: str,
+    first_message: MessageIn,
+    *,
+    fallback: str,
+    user_id: str,
+    model: Optional[str],
+) -> None:
+    """Write a generated title for a conversation that opened under ``fallback``, off the request.
+
+    Called once the conversation is committed. The title call takes seconds;
+    the agent's first words should not wait for it.
+    """
+    task = asyncio.create_task(
+        _write_generated_title(conversation_id, first_message, fallback=fallback, user_id=user_id, model=model)
+    )
+    _pending_titles[conversation_id] = task
+    task.add_done_callback(lambda _task: _pending_titles.pop(conversation_id, None))
+
+
+async def _write_generated_title(
+    conversation_id: str,
+    first_message: MessageIn,
+    *,
+    fallback: str,
+    user_id: str,
+    model: Optional[str],
+) -> None:
+    """Generate the title and save it, unless the conversation was renamed meanwhile."""
+    generated = await generate_conversation_title(first_message, user_id=user_id, model=model)
+    if not generated or generated == fallback:
+        return
+    try:
+        async with SessionLocal() as db:
+            # Only over the fallback: a rename the user made meanwhile stays.
+            await db.execute(
+                update(ConversationTable)
+                .where(ConversationTable.id == conversation_id, ConversationTable.title == fallback)
+                .values(title=generated)
+            )
+            await db.commit()
+    except SQLAlchemyError as exc:
+        logger.warning("title_background_write_failed", "The generated title could not be saved",
+                       conversation_id=conversation_id, error_type=type(exc).__name__)
+
+
+async def settle_pending_title(conversation_id: str, timeout: float = TITLE_SETTLE_SECONDS) -> None:
+    """Wait (briefly) for the conversation's title still being written, if any.
+
+    A run's end frame carries the conversation's summary; waiting here lets a
+    quick answer still bring its generated title to the sidebar. Never waits
+    longer than ``timeout`` and never cancels the write (``shield``).
+    """
+    task = _pending_titles.get(conversation_id)
+    if task is None:
+        return
+    try:
+        await asyncio.wait_for(asyncio.shield(task), timeout)
+    except asyncio.TimeoutError:
+        logger.info("title_settle_timed_out", "A run ended before its conversation's title was written",
+                    conversation_id=conversation_id)
 
 
 async def generate_conversation_title(message: MessageIn, *, user_id: str, model: Optional[str]) -> Optional[str]:

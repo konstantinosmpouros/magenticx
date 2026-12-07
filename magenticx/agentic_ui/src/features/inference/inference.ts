@@ -8,6 +8,7 @@ import type {
   CommandRef,
   ConversationDetail,
   EditAttachments,
+  EffortLevel,
   MessageIn,
   MessageOut,
   InferenceStartOutcome,
@@ -17,7 +18,7 @@ import type {
 } from "@/shared/lib/types";
 import type { MutableRefObject, Dispatch, SetStateAction } from "react";
 import { updateSession } from "@/shared/lib/authStorage";
-import { buildUserMessage, effortForAgent, effortForEdit, rerunAgent } from "./messagePayload";
+import { buildUserMessage, effortForAgent, effortForEdit, rerunAgent, VOICE_EFFORT } from "./messagePayload";
 
 // Inference handlers own every flow that starts an agent run:
 // send, edit-submit, retry, and stop-streaming.
@@ -261,6 +262,10 @@ export function createInferenceHandlers(ctx: InferenceCtx) {
     const command = fromVoice ? undefined : (ctx.pendingCommand ?? undefined);
     // A spoken turn carries no attachments: the composer's stay where they are.
     const sendAttachments = fromVoice ? [] : attachments;
+    // A spoken turn runs with reasoning off ("none"; a model without it runs
+    // on its lowest level): a conversation can't wait for the model to think.
+    const effortFor = (agentId: string | null | undefined): EffortLevel | undefined =>
+      fromVoice ? VOICE_EFFORT : effortForAgent(ctx.effort, agentId);
     // The `/name` in the draft is the composer's highlight, nothing more: the
     // command travels as `message.command`, and the prompt is the text without
     // it. The draft itself stays whole, so a failed send restores it as typed.
@@ -331,7 +336,7 @@ export function createInferenceHandlers(ctx: InferenceCtx) {
             content: promptText || undefined,
             attachments: apiAttachments,
             command,
-            effort: effortForAgent(ctx.effort, queuedAgentId),
+            effort: effortFor(queuedAgentId),
           }),
         });
         if (outcome.queued) {
@@ -401,7 +406,7 @@ export function createInferenceHandlers(ctx: InferenceCtx) {
             content: promptText || undefined,
             attachments: apiAttachments,
             command,
-            effort: effortForAgent(ctx.effort, currentAgent.id),
+            effort: effortFor(currentAgent.id),
           }),
         });
         persistUIState?.();
@@ -442,7 +447,7 @@ export function createInferenceHandlers(ctx: InferenceCtx) {
           content: promptText || undefined,
           attachments: apiAttachments,
           command,
-          effort: effortForAgent(ctx.effort, currentAgent?.id ?? currentConversation.agent.id),
+          effort: effortFor(currentAgent?.id ?? currentConversation.agent.id),
         });
 
         await beginInferenceRun({

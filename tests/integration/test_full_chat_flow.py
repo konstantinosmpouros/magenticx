@@ -5,7 +5,7 @@ from router.inference import runs as inference_router
 from engine.inference import start as inference_start_utils
 
 
-async def test_create_run_and_finalize_chat_flow(client, seeded_user, seeded_agent, monkeypatch):
+async def test_create_run_and_finalize_chat_flow(client, seeded_user, seeded_agent, monkeypatch, session_factory):
     async def fake_get_agent_by_id(_agent_id):
         return seeded_agent
 
@@ -14,6 +14,7 @@ async def test_create_run_and_finalize_chat_flow(client, seeded_user, seeded_age
 
     monkeypatch.setattr(inference_start_utils, "get_agent_by_id", fake_get_agent_by_id)
     monkeypatch.setattr(engine.conversations.titles, "generate_conversation_title", fake_generate_title)
+    monkeypatch.setattr(engine.conversations.titles, "SessionLocal", session_factory)
     monkeypatch.setattr(inference_router.inference_run_manager, "launch", lambda _run_id: None)
 
     run_response = await client.post(
@@ -35,7 +36,10 @@ async def test_create_run_and_finalize_chat_flow(client, seeded_user, seeded_age
     conversation_id = run_payload["detail"]["id"]
     user_message_id = run_payload["detail"]["messages"][0]["id"]
     ai_message_id = run_payload["message"]["id"]
-    assert run_payload["summary"]["title"] == "Planned onboarding"
+    # The run starts under the message's first words; the generated title is
+    # written in the background, and the run's end waits for it.
+    assert run_payload["summary"]["title"] == "Help me plan a new onboarding flow."
+    await engine.conversations.titles.settle_pending_title(conversation_id)
     assert [message["sender"] for message in run_payload["detail"]["messages"]] == ["user", "ai"]
     assert run_payload["detail"]["activeRunId"] == run_payload["run"]["id"]
     assert run_payload["run"]["assistantMessageId"] == ai_message_id
@@ -57,6 +61,7 @@ async def test_create_run_and_finalize_chat_flow(client, seeded_user, seeded_age
     details_response = await client.get(f"/v1/conversations/{seeded_user.id}/{conversation_id}")
 
     assert details_response.status_code == 200
+    assert details_response.json()["title"] == "Planned onboarding"
     messages = details_response.json()["messages"]
     assert [message["sender"] for message in messages] == ["user", "ai"]
     assert messages[1]["parentMessageId"] == user_message_id

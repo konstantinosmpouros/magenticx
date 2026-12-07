@@ -45,6 +45,7 @@ describe("useChatVoiceMode", () => {
         userId: "u1",
         selectedAgent: "agent-1",
         run: null,
+        messages: [],
         sendTurn: vi.fn(),
         stopRun: vi.fn(),
         ...overrides,

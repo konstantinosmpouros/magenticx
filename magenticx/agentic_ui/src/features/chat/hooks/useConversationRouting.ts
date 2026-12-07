@@ -173,8 +173,11 @@ export function useConversationRouting({
   useEffect(() => {
     if (!canLoad || !isLoggedIn || !userId || sharedConversationToken) return;
     const gen = ++loadGenRef.current;
-    // Voice never survives a navigation between conversations/pages.
-    closeVoiceSession();
+    // Voice never survives a navigation between conversations/pages. Promoting
+    // the conversation on screen into the URL is not one: voice mode's first
+    // spoken turn on "/" creates the conversation, and closing here would drop
+    // the user out of voice mode mid-answer.
+    if (!conversationId || currentConversation?.id !== conversationId) closeVoiceSession();
 
     // Leaving a conversation: its cached detail survives only if it is still
     // exactly what the screen shows (nothing was sent, streamed or edited).

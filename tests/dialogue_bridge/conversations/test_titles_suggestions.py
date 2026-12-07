@@ -8,12 +8,14 @@ title pin ``random.randrange`` to a fixed index.
 """
 from __future__ import annotations
 
+import asyncio
 from types import SimpleNamespace
 
 import httpx
 import pytest
 from fastapi import HTTPException
 
+from core.database import ConversationTable
 import engine.conversations.titles as titles_mod
 import engine.conversations.suggestions as suggestions_mod
 from schema import AttachmentIn, MessageIn
@@ -338,3 +340,70 @@ def test_branch_excerpt_skips_notifications_and_names_files():
             _row("q", "user", None, attachments=[attachment]), _row("a", "ai", "")]
     assert titles_mod.branch_excerpt(rows) == "User: (attached: plan.pdf)"
     assert titles_mod.branch_excerpt([_row("a", "ai", "  ")]) is None
+
+
+# ---------------------------------------------------------------------------
+# title_in_background / settle_pending_title
+# ---------------------------------------------------------------------------
+
+async def _conversation_titled(session_factory, user, agent, title):
+    """A conversation row titled ``title``; returns its id."""
+    async with session_factory() as s:
+        conv = ConversationTable(user_id=user.id, agent_id=agent.id, title=title)
+        s.add(conv)
+        await s.commit()
+        return conv.id
+
+
+async def _title_of(session_factory, conversation_id):
+    async with session_factory() as s:
+        return (await s.get(ConversationTable, conversation_id)).title
+
+
+async def test_a_background_title_replaces_the_fallback(session_factory, seeded_user, seeded_agent, monkeypatch):
+    async def fake_generate(_message, **_):
+        return "Onboarding plan"
+
+    monkeypatch.setattr(titles_mod, "generate_conversation_title", fake_generate)
+    monkeypatch.setattr(titles_mod, "SessionLocal", session_factory)
+    cid = await _conversation_titled(session_factory, seeded_user, seeded_agent, "Help me plan")
+
+    titles_mod.title_in_background(cid, MessageIn(sender="user", content="Help me plan"),
+                                   fallback="Help me plan", user_id=seeded_user.id, model="openai:gpt-test")
+    await titles_mod.settle_pending_title(cid)
+
+    assert await _title_of(session_factory, cid) == "Onboarding plan"
+
+
+async def test_a_background_title_never_overwrites_a_rename(session_factory, seeded_user, seeded_agent, monkeypatch):
+    async def fake_generate(_message, **_):
+        return "Onboarding plan"
+
+    monkeypatch.setattr(titles_mod, "generate_conversation_title", fake_generate)
+    monkeypatch.setattr(titles_mod, "SessionLocal", session_factory)
+    # The user renamed it before the title came back.
+    cid = await _conversation_titled(session_factory, seeded_user, seeded_agent, "My own name")
+
+    titles_mod.title_in_background(cid, MessageIn(sender="user", content="Help me plan"),
+                                   fallback="Help me plan", user_id=seeded_user.id, model="openai:gpt-test")
+    await titles_mod.settle_pending_title(cid)
+
+    assert await _title_of(session_factory, cid) == "My own name"
+
+
+async def test_settling_a_title_waits_only_so_long(monkeypatch):
+    gate = asyncio.Event()
+
+    async def slow_generate(_message, **_):
+        await gate.wait()
+        return None
+
+    monkeypatch.setattr(titles_mod, "generate_conversation_title", slow_generate)
+    titles_mod.title_in_background("c-slow", MessageIn(sender="user", content="hi"),
+                                   fallback="hi", user_id="u", model="openai:gpt-test")
+
+    await titles_mod.settle_pending_title("c-slow", timeout=0.05)  # returns, the write goes on
+
+    assert "c-slow" in titles_mod._pending_titles
+    gate.set()
+    await titles_mod._pending_titles["c-slow"]

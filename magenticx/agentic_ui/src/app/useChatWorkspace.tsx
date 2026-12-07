@@ -876,6 +876,7 @@ export function useChatWorkspace({
     voiceModeVoice: resolvedPreferences.voiceModeVoice,
     conversationId: currentConversation?.id ?? null,
     run: activeConversationRun,
+    messages: activeMessages,
     sendTurn: sendVoiceTurn,
     stopRun: stopVoiceRun,
   });

@@ -170,6 +170,18 @@ describe("useConversationRouting", () => {
     expect(s.closeVoiceSession).toHaveBeenCalled();
   });
 
+  it("keeps voice open when the conversation it just created reaches the URL", async () => {
+    // Voice mode's first spoken turn on "/" creates the conversation; the URL
+    // catching up to it is not a navigation away, so voice mode stays on.
+    const s = setup({ conversationId: undefined, currentConversation: null });
+    s.rerender({ conversationId: undefined, currentConversation: detail("new-1") });
+    s.closeVoiceSession.mockClear();
+
+    s.rerender({ conversationId: "new-1", currentConversation: detail("new-1") });
+
+    expect(s.closeVoiceSession).not.toHaveBeenCalled();
+  });
+
   it("promotes a newly created conversation into the URL", async () => {
     // First send from "/": the conversation appears in the store with no
     // :conversationId in the URL, so the route has to catch up.
