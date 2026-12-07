@@ -330,6 +330,9 @@ describe("the workflow view header", () => {
     expect(items.map((item) => item.textContent?.trim())).toEqual(["Edit", "Version history", "Delete workflow"]);
     fireEvent.click(items[0]);
     expect(onEdit).toHaveBeenCalledTimes(1);
+    // The first menu plays its exit before it unmounts: reopening while it is
+    // still there would find (and click) its stale "Delete workflow" item.
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
 
     fireEvent.keyDown(screen.getByRole("button", { name: "More actions" }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: /Delete workflow/ }));

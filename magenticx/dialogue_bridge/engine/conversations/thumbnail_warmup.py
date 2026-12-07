@@ -21,6 +21,7 @@ import asyncio
 from typing import Callable
 
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import AttachmentTable, ConversationTable, MessageTable
@@ -77,7 +78,8 @@ async def warm_run_documents(run_id: str, session_factory: Callable[[], AsyncSes
             for user_id, attachment_id in targets[:MAX_WARM_PER_RUN]:
                 if await warm_page_thumbnail(db, user_id, attachment_id):
                     rendered += 1
-    except Exception:
+    except (SQLAlchemyError, OSError):
+        # The database went away mid-way: the rest render on view.
         logger.warning("thumbnail_warmup_failed", "Pre-rendering a run's document pages failed",
                        exc_info=True, run_id=run_id)
         return rendered

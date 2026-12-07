@@ -56,7 +56,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from core.database import AttachmentTable, AttachmentThumbnailTable, BlobTable, ConversationTable, MessageTable
 from core.logging import get_logger
@@ -541,7 +541,8 @@ async def warm_page_thumbnail(db: AsyncSession, user_id: str, attachment_id: str
     except (HTTPException, OfficePdfUnavailable):
         # Refused or the box unavailable: already logged; the route tries again on view.
         return False
-    except Exception:
+    except (SQLAlchemyError, OSError):
+        # The database or a socket failed mid-way: the view renders it later.
         logger.warning("attachment_page_warm_failed", "Could not pre-render a document's first page",
                        exc_info=True, attachment_id=attachment_id)
         return False
