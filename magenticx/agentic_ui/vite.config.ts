@@ -69,6 +69,16 @@ export default defineConfig(() => ({
   build: {
     rollupOptions: {
       output: {
+        // A `.mjs` asset (pdf.js's worker, imported with `?url`) is published
+        // as `.js`: nginx's stock mime.types has no `mjs` entry, so it would be
+        // served as application/octet-stream, and a browser refuses to start a
+        // module worker from a file that is not served as JavaScript.
+        assetFileNames(assetInfo) {
+          const names = assetInfo.names ?? [];
+          return names.some((name) => name.endsWith(".mjs"))
+            ? "assets/[name]-[hash].js"
+            : "assets/[name]-[hash][extname]";
+        },
         manualChunks(id: string) {
           const normalized = id.replace(/\\/g, "/");
           for (const [name, pattern] of VENDOR_GROUPS) {

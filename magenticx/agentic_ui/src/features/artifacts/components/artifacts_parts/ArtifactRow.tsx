@@ -1,6 +1,7 @@
 /**
  * One file as a row in the Artifacts list view, for scanning many files: a
- * 48×36 leading tile (an image's own picture, loaded lazily, or the type's
+ * 48×36 leading tile (an image's own picture or a document's first page or
+ * slide, loaded lazily, or the type's
  * icon), the title, one meta line (origin · chat · age · size), then Open and
  * Download.
  *
@@ -77,6 +78,7 @@ function ArtifactRowImpl({
             store={thumbnails}
             width={THUMBNAIL_ROW_WIDTH}
             fallback={<TypeTile view={view} />}
+            fit={view.thumbnail}
             className="h-full w-full"
           />
         ) : (

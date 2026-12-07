@@ -573,6 +573,30 @@ class AttachmentSettings(BaseSettings):
     )
     thumbnail_max_pixels: int = Field(40_000_000, ge=65_536, validation_alias="ATTACHMENT_THUMBNAIL_MAX_PIXELS")
     thumbnail_max_concurrent: int = Field(2, ge=1, validation_alias="ATTACHMENT_THUMBNAIL_MAX_CONCURRENT")
+    # First-page thumbnails of PDF / Word / PowerPoint files. PDFium is not
+    # thread-safe, so one page renders at a time; a request waits for its turn
+    # and for the render at most this long (then 503, and the UI keeps the
+    # icon). A PDF with more pages than the cap is not opened past its header.
+    thumbnail_page_timeout_seconds: float = Field(
+        20.0, gt=0, validation_alias="ATTACHMENT_THUMBNAIL_PAGE_TIMEOUT_SECONDS"
+    )
+    thumbnail_pdf_max_pages: int = Field(10_000, ge=1, validation_alias="ATTACHMENT_THUMBNAIL_PDF_MAX_PAGES")
+    # Office files with no cached PDF yet are converted in the sandbox box for
+    # their thumbnail: at most this many at once from thumbnails, so a grid of
+    # new Word files never fills the box for everyone else.
+    thumbnail_office_max_concurrent: int = Field(
+        2, ge=1, validation_alias="ATTACHMENT_THUMBNAIL_OFFICE_MAX_CONCURRENT"
+    )
+    # A workbook's grid snippet: every zip part openpyxl reads whole (shared
+    # strings, styles, the workbook) must unpack to at most the first cap, and
+    # the whole archive to at most the second — a zip bomb is refused from
+    # its directory before anything is inflated.
+    thumbnail_sheet_max_part_bytes: int = Field(
+        16 * 1024 * 1024, ge=1, validation_alias="ATTACHMENT_THUMBNAIL_SHEET_MAX_PART_BYTES"
+    )
+    thumbnail_sheet_max_unpacked_bytes: int = Field(
+        200 * 1024 * 1024, ge=1, validation_alias="ATTACHMENT_THUMBNAIL_SHEET_MAX_UNPACKED_BYTES"
+    )
     # A thumbnail never changes for a given blob (blobs are immutable), so the
     # browser keeps it a day and revalidates with its ETag after that.
     thumbnail_cache_max_age_seconds: int = Field(

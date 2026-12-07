@@ -1114,6 +1114,17 @@ export const UserFilesPageSchema = z.record(z.string(), z.unknown()).transform((
 export type UserFilesPage = z.infer<typeof UserFilesPageSchema>;
 export type UserFile = UserFilesPage["items"][number];
 
+/**
+ * A workbook's grid snippet from the bridge's thumbnail route (`kind=grid`):
+ * its first sheet's top-left corner, at most 8 rows × 5 cells of short text.
+ * Validated strictly, bounds included — a reply past them fails, and the
+ * card keeps its icon tile.
+ */
+export const SheetGridSchema = z
+  .object({ rows: z.array(z.array(z.string().max(40)).max(5)).max(8) })
+  .strip();
+export type SheetGrid = z.infer<typeof SheetGridSchema>;
+
 // ---------------------------------------------------------------------------
 // Canvas documents (plan 44, Phase 4.1): a presented `.md` file under
 // `/conversation/output/` with versions, each written by the agent or the user.

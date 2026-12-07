@@ -42,7 +42,14 @@ const block = (filename: string, mime: string, id = "blk-1") =>
   }) as ArtifactBlock;
 
 /** A store whose fetches resolve at once, provided as the chat's. */
-function withStore(node: ReactNode, fetchers = { image: vi.fn(async () => new Blob(["x"])), text: vi.fn(async () => "") }) {
+function withStore(
+  node: ReactNode,
+  fetchers = {
+    image: vi.fn(async () => new Blob(["x"])),
+    text: vi.fn(async () => ""),
+    grid: vi.fn(async () => ({ rows: [["Region", "Q1"], ["North", "12"]] })),
+  },
+) {
   const store = new ThumbnailStore(fetchers);
   return { fetchers, ui: <ChatThumbnailContext.Provider value={store}>{node}</ChatThumbnailContext.Provider> };
 }
@@ -89,7 +96,7 @@ describe("artifact tile", () => {
     const text = vi.fn(async () => "# Quarterly brief\nRevenue grew 12%.");
     const { ui } = withStore(
       <ArtifactCard block={block("brief.md", "text/markdown")} message={message("brief.md", "text/markdown")} onDownload={vi.fn()} />,
-      { image: vi.fn(), text },
+      { image: vi.fn(), text, grid: vi.fn() },
     );
     render(ui);
     expect(await screen.findByText("Revenue grew 12%.")).toBeInTheDocument();
@@ -114,6 +121,37 @@ describe("artifact tile", () => {
     fireEvent.click(screen.getByRole("button", { name: "Download Flipped photo" }));
     expect(onDownload).toHaveBeenCalledTimes(1);
     expect(screen.getByText("PDF · 2.0 KB")).toBeInTheDocument();
+  });
+
+  it("shows a PDF as its first page, which previews as the document rather than opening larger", async () => {
+    const onLoad = vi.fn(async () => new Blob(["x"]));
+    const onPreview = vi.fn();
+    const { fetchers, ui } = withStore(
+      <ArtifactCard
+        block={block("report.pdf", "application/pdf")}
+        message={message("report.pdf", "application/pdf")}
+        onLoad={onLoad}
+        onPreview={onPreview}
+        onDownload={vi.fn()}
+      />,
+    );
+    URL.createObjectURL = vi.fn(() => "blob:page");
+    render(ui);
+    await waitFor(() => expect(fetchers.image).toHaveBeenCalledWith(expect.objectContaining({ attachmentId: "a1" }), 320));
+    await waitFor(() => expect(document.querySelector("img.object-top")).not.toBeNull());
+    expect(screen.queryByRole("button", { name: "View Flipped photo larger" })).toBeNull();
+    expect(onLoad).not.toHaveBeenCalled();
+  });
+
+  it("shows a workbook as a small grid of its first cells", async () => {
+    const { fetchers, ui } = withStore(
+      <ArtifactCard block={block("q3.xlsx", "application/octet-stream")} message={message("q3.xlsx", "application/octet-stream")} onDownload={vi.fn()} />,
+    );
+    render(ui);
+    expect(await screen.findByText("North")).toBeInTheDocument();
+    expect(screen.getByText("Region")).toHaveClass("font-semibold");
+    expect(fetchers.image).not.toHaveBeenCalled();
+    expect(fetchers.text).not.toHaveBeenCalled();
   });
 
   it("is a skeleton saying Preparing… until the attachment exists", () => {

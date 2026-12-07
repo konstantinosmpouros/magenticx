@@ -1,5 +1,6 @@
-"""Server-side previews for the Artifacts page's cards: a small WebP of an
-image, or the first 2 KB of a text file.
+"""Server-side previews for the Artifacts page's cards and the chat's
+artifact tiles: a small WebP of an image or of a document's first page, the
+first 2 KB of a text file, or the top-left corner of a workbook as a grid.
 
 Before this route, every grid card downloaded the whole file through
 ``/download`` (an image skipped above 8 MiB, a text file decoded only its
@@ -23,6 +24,19 @@ result a day:
 * **Cacheable.** A blob never changes, so the strong ``ETag`` (blob id, hash,
   kind, width, algorithm version) is stable; ``If-None-Match`` gets a 304.
 
+* **Documents as their first page** (``kind=image`` on a PDF, Word or
+  PowerPoint file). A PDF's page 1 is rendered with PDFium; an Office file's
+  page 1 comes from the PDF its preview uses (LibreOffice in the sandbox box,
+  cached in ``attachment_pdf_previews`` — converted once, whichever asks
+  first). The page is rendered once at the largest width and kept in
+  ``attachment_thumbnails``; every width the UI asks for is cut from it. The
+  sandbox down or the file unreadable fails the request (503 / 502 / 415) and
+  the UI keeps its icon tile. Bounds: :mod:`engine.conversations.thumbnail_render`.
+* **Workbooks as a grid** (``kind=grid`` on an ``.xlsx`` / ``.xlsm``): the
+  first sheet's first 8 rows × 5 columns as JSON (:class:`schema.SheetGridOut`),
+  read with openpyxl (never evaluating a formula), cached like the text head
+  by the browser only. ``.xls`` and ``.ods`` are a 415 (no cheap safe reader).
+
 There is deliberately no Redis cache of the encoded WebP: the bridge's Redis
 runs ``allkeys-lru`` under a 256 MB cap, so thumbnails would evict the run
 event logs and the logout denylist. The browser cache covers repeat views.
@@ -42,14 +56,26 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.database import AttachmentTable, BlobTable, ConversationTable, MessageTable
+from sqlalchemy.exc import IntegrityError
+
+from core.database import AttachmentTable, AttachmentThumbnailTable, BlobTable, ConversationTable, MessageTable
 from core.logging import get_logger
 from core.settings import settings
+from engine.conversations.thumbnail_render import (
+    WEBP_QUALITY,
+    RenderSlots,
+    ThumbnailRejected,
+    read_sheet_grid,
+    render_pdf_first_page,
+    shrink_webp,
+)
 from engine.conversations.user_files import classify_file_type
+from engine.documents.export import OfficePdfUnavailable, office_extension, office_pdf
+from schema import SheetGridOut
 
 logger = get_logger(__name__)
 
-ThumbnailKind = Literal["image", "text"]
+ThumbnailKind = Literal["image", "text", "grid"]
 
 # Process-wide (Pillow has no per-call limit): an image above this is refused
 # by Pillow itself, a second line behind the explicit header check below.
@@ -67,11 +93,20 @@ DEFAULT_WIDTH = 480
 #: How much of a text file's head is served for its page snippet.
 TEXT_HEAD_BYTES = 2048
 
-#: WebP quality: small enough for a grid, sharp enough for a 2x screen.
-WEBP_QUALITY = 78
-
 #: Bumped whenever the rendering changes, so every old ETag stops matching.
 _ALGORITHM_VERSION = "1"
+#: The first-page rendering's version: a cached page from another one is
+#: rendered again (``attachment_thumbnails.version``).
+PAGE_VERSION = "1"
+
+#: Office types previewed as their first page; a workbook is a grid instead.
+_PAGE_OFFICE_EXTENSIONS = frozenset({"docx", "odt", "pptx", "odp"})
+#: Workbooks openpyxl reads (Office Open XML). ``.xls`` / ``.ods`` are not.
+_GRID_EXTENSIONS = frozenset({"xlsx", "xlsm"})
+_GRID_MIMES = frozenset({
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "application/vnd.ms-excel.sheet.macroenabled.12",
+})
 
 #: Pillow format names that are decoded. Pillow tries only these parsers.
 _RASTER_FORMATS = ("PNG", "JPEG", "WEBP", "GIF")
@@ -85,22 +120,17 @@ _DELIMITED_EXTENSIONS = frozenset({"csv", "tsv"})
 
 _NOT_THUMBNAILABLE = "This file has no thumbnail."
 _TOO_LARGE = "The file is too large for a thumbnail."
+_BUSY = "Thumbnails are busy. Please try again shortly."
 
 # At most this many decodes at once across the process: one decoded image can
 # be ~160 MB, so the bound is on memory as much as on CPU.
 _RENDER_SLOTS = asyncio.Semaphore(settings.attachments.thumbnail_max_concurrent)
-
-
-class ThumbnailRejected(Exception):
-    """The bytes cannot be thumbnailed; ``status_code`` is 413 or 415.
-
-    Not a ``ValueError``: the decoder's own ``ValueError`` is caught and
-    turned into a 415, and that must never swallow a 413 raised here."""
-
-    def __init__(self, status_code: int, reason: str) -> None:
-        super().__init__(reason)
-        self.status_code = status_code
-        self.reason = reason
+# PDFium is not thread-safe: one page render at a time, process-wide.
+_PAGE_SLOTS = RenderSlots(1)
+# A workbook holds its shared strings in memory while its corner is read.
+_GRID_SLOTS = RenderSlots(settings.attachments.thumbnail_max_concurrent)
+# Office files converted in the sandbox box for a thumbnail, at once.
+_OFFICE_SLOTS = asyncio.Semaphore(settings.attachments.thumbnail_office_max_concurrent)
 
 
 @dataclass(frozen=True)
@@ -146,6 +176,25 @@ def is_text_snippetable(mime: str, file_name: str) -> bool:
     if base in _DELIMITED_MIMES or ext in _DELIMITED_EXTENSIONS:
         return True
     return classify_file_type(mime, file_name) == "text"
+
+
+def page_source(mime: str, file_name: str) -> Literal["pdf", "office"] | None:
+    """Whether a file previews as its first page, and where that page comes
+    from: the PDF itself, or the PDF its Office preview renders (Word,
+    PowerPoint and their OpenDocument twins — a workbook is a grid instead).
+    ``.doc`` / ``.ppt`` / ``.rtf`` are not: the box converts only Open XML /
+    OpenDocument files."""
+    office = office_extension(file_name, mime)
+    if office is not None:
+        return "office" if office in _PAGE_OFFICE_EXTENSIONS else None
+    return "pdf" if classify_file_type(mime, file_name) == "pdf" else None
+
+
+def is_sheet_griddable(mime: str, file_name: str) -> bool:
+    """An Office Open XML workbook, by its extension — or, with none, by its
+    stored MIME. The bytes still decide (a non-workbook is a 415)."""
+    ext = _extension(file_name)
+    return ext in _GRID_EXTENSIONS or (not ext and _base_mime(mime) in _GRID_MIMES)
 
 
 def utf8_head(data: bytes) -> bytes:
@@ -208,9 +257,11 @@ def render_image_thumbnail(raw: bytes, width: int) -> bytes:
     return out.getvalue()
 
 
-def make_etag(attachment: _Attachment, kind: ThumbnailKind, width: int | None) -> str:
-    """A strong ETag: the same blob, kind and width always render the same bytes."""
-    source = f"{_ALGORITHM_VERSION}:{attachment.blob_id}:{attachment.content_sha256 or ''}:{kind}:{width or 0}"
+def make_etag(attachment: _Attachment, kind: str, width: int | None) -> str:
+    """A strong ETag: the same blob, kind and width always render the same bytes.
+    ``kind`` is the rendering (``image``, ``page``, ``text``, ``grid``)."""
+    version = f"{_ALGORITHM_VERSION}.{PAGE_VERSION}" if kind == "page" else _ALGORITHM_VERSION
+    source = f"{version}:{attachment.blob_id}:{attachment.content_sha256 or ''}:{kind}:{width or 0}"
     return f'"{hashlib.sha256(source.encode()).hexdigest()[:40]}"'
 
 
@@ -285,7 +336,7 @@ def _headers(etag: str) -> dict[str, str]:
     }
 
 
-def _refuse(attachment: _Attachment, kind: ThumbnailKind, status_code: int, reason: str) -> HTTPException:
+def _refuse(attachment: _Attachment, kind: str, status_code: int, reason: str) -> HTTPException:
     logger.info(
         "attachment_thumbnail_refused",
         "An attachment thumbnail was refused",
@@ -294,11 +345,16 @@ def _refuse(attachment: _Attachment, kind: ThumbnailKind, status_code: int, reas
         status_code=status_code,
         reason=reason,
     )
-    detail = _TOO_LARGE if status_code == status.HTTP_413_CONTENT_TOO_LARGE else _NOT_THUMBNAILABLE
+    if status_code == status.HTTP_413_CONTENT_TOO_LARGE:
+        detail = _TOO_LARGE
+    elif status_code == status.HTTP_503_SERVICE_UNAVAILABLE:
+        detail = _BUSY
+    else:
+        detail = _NOT_THUMBNAILABLE
     return HTTPException(status_code, detail)
 
 
-def _not_modified(attachment: _Attachment, kind: ThumbnailKind, width: int | None, etag: str) -> Response:
+def _not_modified(attachment: _Attachment, kind: str, width: int | None, etag: str) -> Response:
     logger.info("attachment_thumbnail_not_modified", "An attachment thumbnail is still current",
                 attachment_id=attachment.id, kind=kind, width=width)
     return Response(status_code=status.HTTP_304_NOT_MODIFIED, headers=_headers(etag))
@@ -317,12 +373,120 @@ async def _text_head(db: AsyncSession, attachment: _Attachment, if_none_match: s
     return Response(content=head, media_type="text/plain; charset=utf-8", headers=_headers(etag))
 
 
+async def _read_capped(db: AsyncSession, attachment: _Attachment, kind: str, cap: int) -> bytes:
+    """The whole blob, refused (413) above ``cap`` — by its stored size first,
+    then by the bytes, read one past the cap so an understated size is caught."""
+    if attachment.size is not None and attachment.size > cap:
+        raise _refuse(attachment, kind, status.HTTP_413_CONTENT_TOO_LARGE, "source_too_large")
+    raw = await _read_head(db, attachment.blob_id, cap + 1)
+    if len(raw) > cap:
+        raise _refuse(attachment, kind, status.HTTP_413_CONTENT_TOO_LARGE, "source_too_large")
+    return raw
+
+
+async def _cached_page(db: AsyncSession, attachment_id: str) -> bytes | None:
+    """The first page already rendered for this attachment by this version."""
+    value = (
+        await db.execute(
+            select(AttachmentThumbnailTable.data).where(
+                AttachmentThumbnailTable.attachment_id == attachment_id,
+                AttachmentThumbnailTable.version == PAGE_VERSION,
+            )
+        )
+    ).scalar_one_or_none()
+    return bytes(value) if value is not None else None
+
+
+async def _store_page(db: AsyncSession, attachment_id: str, master: bytes) -> None:
+    """Keep the rendered first page beside its attachment, replacing one from
+    an older version. A concurrent request that stored it first wins."""
+    row = await db.get(AttachmentThumbnailTable, attachment_id)
+    if row is None:
+        db.add(AttachmentThumbnailTable(attachment_id=attachment_id, version=PAGE_VERSION, data=master,
+                                        size_bytes=len(master)))
+    else:
+        row.version, row.data, row.size_bytes = PAGE_VERSION, master, len(master)
+    try:
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+
+
+async def _page_pdf(db: AsyncSession, user_id: str, attachment: _Attachment,
+                    source: Literal["pdf", "office"]) -> bytes:
+    """The PDF whose first page is drawn: the file itself, or its Office
+    preview's PDF (cached; converted in the box only when not yet)."""
+    if source == "pdf":
+        return await _read_capped(db, attachment, "page", settings.attachments.thumbnail_max_source_bytes)
+    async with _OFFICE_SLOTS:
+        pdf, _ = await office_pdf(db, user_id, attachment.id)
+    return pdf
+
+
+async def _page_thumbnail(
+    db: AsyncSession, user_id: str, attachment: _Attachment, source: Literal["pdf", "office"], width: int,
+    if_none_match: str | None,
+) -> Response:
+    """A document's first page as a WebP whose longest edge is ``width``: cut
+    from the cached page, which is rendered (once) when missing."""
+    etag = make_etag(attachment, "page", width)
+    if etag_matches(if_none_match, etag):
+        return _not_modified(attachment, "page", width, etag)
+
+    master = await _cached_page(db, attachment.id)
+    if master is None:
+        try:
+            pdf = await _page_pdf(db, user_id, attachment, source)
+        except OfficePdfUnavailable as exc:
+            # The box is down or the file did not convert: its structured
+            # 502 / 503 / 504; the UI keeps the icon tile.
+            logger.info("attachment_thumbnail_refused", "An attachment thumbnail was refused",
+                        attachment_id=attachment.id, kind="page", status_code=exc.response.status_code,
+                        reason="office_pdf_unavailable")
+            return exc.response
+        try:
+            master = await _PAGE_SLOTS.run(settings.attachments.thumbnail_page_timeout_seconds,
+                                           render_pdf_first_page, pdf, MAX_WIDTH)
+        except ThumbnailRejected as exc:
+            raise _refuse(attachment, "page", exc.status_code, exc.reason) from exc
+        await _store_page(db, attachment.id, master)
+        logger.info("attachment_page_rendered", "Rendered and cached a document's first page",
+                    attachment_id=attachment.id, source=source, source_bytes=len(pdf), size_bytes=len(master))
+    try:
+        async with _RENDER_SLOTS:
+            webp = await asyncio.to_thread(shrink_webp, master, width)
+    except ThumbnailRejected as exc:
+        raise _refuse(attachment, "page", exc.status_code, exc.reason) from exc
+    logger.info("attachment_thumbnail_served", "Served a document's first page",
+                attachment_id=attachment.id, kind="page", width=width, size_bytes=len(webp))
+    return Response(content=webp, media_type="image/webp", headers=_headers(etag))
+
+
+async def _sheet_grid(db: AsyncSession, attachment: _Attachment, if_none_match: str | None) -> Response:
+    """A workbook's first sheet's top-left corner as :class:`SheetGridOut` JSON."""
+    if not is_sheet_griddable(attachment.mime, attachment.file_name):
+        raise _refuse(attachment, "grid", status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "not_a_workbook")
+    cap = settings.attachments.thumbnail_max_source_bytes
+    if attachment.size is not None and attachment.size > cap:
+        raise _refuse(attachment, "grid", status.HTTP_413_CONTENT_TOO_LARGE, "source_too_large")
+    etag = make_etag(attachment, "grid", None)
+    if etag_matches(if_none_match, etag):
+        return _not_modified(attachment, "grid", None, etag)
+    raw = await _read_capped(db, attachment, "grid", cap)
+    try:
+        rows = await _GRID_SLOTS.run(settings.attachments.thumbnail_page_timeout_seconds, read_sheet_grid, raw)
+    except ThumbnailRejected as exc:
+        raise _refuse(attachment, "grid", exc.status_code, exc.reason) from exc
+    body = SheetGridOut(rows=rows).model_dump_json()
+    logger.info("attachment_thumbnail_served", "Served a workbook's grid snippet",
+                attachment_id=attachment.id, kind="grid", rows=len(rows))
+    return Response(content=body, media_type="application/json", headers=_headers(etag))
+
+
 async def _image_thumbnail(
     db: AsyncSession, attachment: _Attachment, width: int, if_none_match: str | None
 ) -> Response:
     """A raster image as a WebP whose longest edge is at most ``width``."""
-    if not is_image_thumbnailable(attachment.mime, attachment.file_name):
-        raise _refuse(attachment, "image", status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "not_a_raster_image")
     cap = settings.attachments.thumbnail_max_source_bytes
     if attachment.size is not None and attachment.size > cap:
         raise _refuse(attachment, "image", status.HTTP_413_CONTENT_TOO_LARGE, "source_too_large")
@@ -356,12 +520,21 @@ async def attachment_thumbnail(
     if_none_match: str | None,
 ) -> Response:
     """An owned attachment's card preview: a WebP (``image``, ``width``
-    clamped by :func:`clamp_width`) or the first 2 KB of text (``text``).
-    404 not the user's, 415 not that kind (SVG always), 413 too large, 304
-    when the browser's copy is current."""
+    clamped by :func:`clamp_width`) of a raster image or of a PDF / Word /
+    PowerPoint file's first page, the first 2 KB of text (``text``), or a
+    workbook's corner as a grid (``grid``). 404 not the user's, 415 not that
+    kind (SVG always), 413 too large, 503 busy or the sandbox down (Office),
+    304 when the browser's copy is current."""
     attachment = await _owned_attachment(db, user_id, attachment_id)
     if kind == "text":
         return await _text_head(db, attachment, if_none_match)
+    if kind == "grid":
+        return await _sheet_grid(db, attachment, if_none_match)
+    if not is_image_thumbnailable(attachment.mime, attachment.file_name):
+        source = page_source(attachment.mime, attachment.file_name)
+        if source is None:
+            raise _refuse(attachment, "image", status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "not_a_picture")
+        return await _page_thumbnail(db, user_id, attachment, source, clamp_width(width), if_none_match)
     return await _image_thumbnail(db, attachment, clamp_width(width), if_none_match)
 
 
@@ -369,15 +542,17 @@ __all__ = [
     "DEFAULT_WIDTH",
     "MAX_WIDTH",
     "MIN_WIDTH",
+    "PAGE_VERSION",
     "TEXT_HEAD_BYTES",
     "ThumbnailKind",
-    "ThumbnailRejected",
     "attachment_thumbnail",
     "clamp_width",
     "etag_matches",
     "is_image_thumbnailable",
+    "is_sheet_griddable",
     "is_text_snippetable",
     "make_etag",
+    "page_source",
     "render_image_thumbnail",
     "utf8_head",
 ]

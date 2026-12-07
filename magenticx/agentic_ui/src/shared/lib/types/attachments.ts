@@ -4,8 +4,9 @@
 // `DocxPreviewTokenResponse` is inferred from its Zod schema (see `../schemas`).
 export type { DocxPreviewTokenResponse } from "../schemas";
 // The Artifacts page's listing (plan 44), inferred the same way.
-export type { UserFile, UserFileKind, UserFileType, UserFilesPage } from "../schemas";
-import type { UserFile } from "../schemas";
+export type { SheetGrid, UserFile, UserFileKind, UserFileType, UserFilesPage } from "../schemas";
+import type { MutableRefObject } from "react";
+import type { SheetGrid, UserFile } from "../schemas";
 
 /** The Artifacts page's two layouts: cards in a grid, or one row per file. */
 export type ArtifactsView = "grid" | "list";
@@ -33,16 +34,33 @@ export type ThumbnailFile = {
 };
 
 /**
- * Fetches one file's preview from the bridge's thumbnail route: an image's
- * WebP at a longest edge, or a text file's first 2 KB.
+ * Fetches one file's preview from the bridge's thumbnail route: a WebP at a
+ * longest edge (an image, or a PDF / Word / PowerPoint file's first page), a
+ * text file's first 2 KB, or a workbook's top-left corner.
  */
 export type ThumbnailFetchers = {
   image: (file: ThumbnailFile, width: number) => Promise<Blob>;
   text: (file: ThumbnailFile) => Promise<string>;
+  grid: (file: ThumbnailFile) => Promise<SheetGrid>;
 };
 
-/** What a preview shows of a file: an image's picture, or a text file's first lines. */
-export type ThumbnailMode = "image" | "text";
+/**
+ * What a preview shows of a file: a picture (an image's own, or a document's
+ * first page), a text file's first lines, or a workbook's corner as a grid.
+ */
+export type ThumbnailMode = "image" | "text" | "grid";
+
+/**
+ * What a preview tile reads from `useLazyThumbnail`: attach `ref` to its box;
+ * `value` is null until the preview lands; `cached` says it was already there
+ * when the tile mounted (so it shows at once, without its entrance).
+ */
+export type LazyThumbnail<T extends HTMLElement, V> = {
+  ref: MutableRefObject<T | null>;
+  value: V | null;
+  failed: boolean;
+  cached: boolean;
+};
 
 // Backend attachment type from API response
 export type AttachmentOut = {

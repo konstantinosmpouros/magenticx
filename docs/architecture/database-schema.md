@@ -550,6 +550,20 @@ An Office attachment rendered as a PDF in the sandbox box (migration `0051`, pla
 
 ---
 
+### `attachment_thumbnails`
+
+A PDF, Word or PowerPoint attachment's first page as a picture (migration `0074`) — the cache behind `GET /v1/attachments/thumbnail/…?kind=image` for documents. One row per attachment: the page is rendered once at 960 px (PDFium, from the PDF itself or from the Office file's `attachment_pdf_previews` PDF) and every smaller width is cut from it. `version` is the rendering's version (`PAGE_VERSION` in `engine/conversations/thumbnails.py`): a row from another one is rendered again and replaced. Deleted with its attachment. Stored like the blobs (plain bytea, not app-encrypted). See [attachments](../flows/attachments.md).
+
+| Column | Type | Null | Default | Notes |
+| --- | --- | --- | --- | --- |
+| `attachment_id` | `String` | No | — | PK; FK → `attachments.id` `ON DELETE CASCADE` |
+| `version` | `String(16)` | No | — | The rendering's version |
+| `data` | `LargeBinary` | No | — | The first page as a WebP (longest edge 960 px; tens of KB) |
+| `size_bytes` | `Integer` | No | — | |
+| `created_at` | `DateTime` | No | `now()` | |
+
+---
+
 ### `user_avatars`
 
 The photo a user set in Edit profile (migration `0037`). One row per user at most. Never the uploaded file: the bridge decodes it, accepts only PNG, JPEG or WebP, crops a square and re-encodes a 256 px WebP, which drops EXIF and anything else the user did not see. Its own table rather than a column on `users`, because the users row is read on every request and the image must not ride along.
@@ -1198,6 +1212,7 @@ One "delete my account" request (plan 32): the purge's state machine **and** the
 | `attachments.message_id` | `messages.id` | CASCADE |
 | `attachments.blob_id` | `blobs.id` | CASCADE |
 | `attachment_pdf_previews.attachment_id` | `attachments.id` | CASCADE |
+| `attachment_thumbnails.attachment_id` | `attachments.id` | CASCADE |
 | `scheduled_tasks.user_id` | `users.id` | CASCADE |
 | `user_mcp_servers.user_id` | `users.id` | CASCADE (the purge also deletes it explicitly) |
 | `user_mcp_servers.catalogue_id` | `mcp_catalogue_entries.id` | NO ACTION — an entry is deleted only by a migration that first deletes the users' servers added from it |

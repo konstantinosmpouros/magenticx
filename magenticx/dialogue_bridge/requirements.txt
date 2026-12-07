@@ -18,6 +18,9 @@ requests==2.34.2  # imported directly by core/auth/signing.py (KMS transport err
 python-multipart==0.0.31
 Pillow==13.0.0  # re-encodes uploaded avatars (engine/account/profile.py) and Artifacts thumbnails (engine/conversations/thumbnails.py): strips metadata, bounds size
 fonttools==4.60.2
+pypdfium2==5.15.2  # Apache-2.0 / BSD-3: a PDF's (or an Office file's preview PDF's) first page as its Artifacts thumbnail (engine/conversations/thumbnail_render.py). Not PyMuPDF (AGPL)
+openpyxl==3.1.5  # MIT: a workbook's top-left corner as its Artifacts grid snippet, read_only + data_only (engine/conversations/thumbnail_render.py)
+defusedxml==0.7.1  # PSF: openpyxl parses through it when installed (no entity expansion in a workbook's XML)
 redis==8.1.0
 fastapi-redis-sdk==0.8.0
 croniter==2.0.5  # cron-expression next-fire computation for scheduled tasks

@@ -51,12 +51,12 @@ vi.mock("@/shared/lib/download", async (importOriginal) => ({
   triggerBrowserDownload: download.triggerBrowserDownload,
 }));
 vi.mock("@/shared/hooks/use-toast", () => ({ useToast: () => ({ toast, dismiss: vi.fn() }) }));
-// The previews are iframes the test DOM would try to load: stand-ins say what they got.
+// The previews draw on canvases / load iframes the test DOM can't: stand-ins say what they got.
 vi.mock("@/features/attachments/components/attachment_preview_parts", async (importOriginal) => ({
   ...(await importOriginal<
     typeof import("@/features/attachments/components/attachment_preview_parts")
   >()),
-  PdfPreview: ({ url }: { url: string }) => <div data-testid="pdf-preview">{url}</div>,
+  PdfPreview: ({ data }: { data: Blob }) => <div data-testid="pdf-preview">{data.type}</div>,
   DocxPreview: ({ viewerUrl }: { viewerUrl: string }) => (
     <div data-testid="office-viewer">{viewerUrl}</div>
   ),
@@ -307,8 +307,6 @@ describe("Export panel in the canvas header", () => {
 describe("Office previews as PDF", () => {
   beforeEach(() => {
     for (const fn of Object.values(api)) fn.mockReset();
-    URL.createObjectURL = vi.fn(() => "blob:office-pdf");
-    URL.revokeObjectURL = vi.fn();
   });
 
   const renderPanel = () =>
@@ -331,10 +329,10 @@ describe("Office previews as PDF", () => {
       />,
     );
 
-  it("renders the server's PDF in the PDF viewer", async () => {
+  it("renders the server's PDF in the PDF viewer, typed as a PDF", async () => {
     api.fetchAttachmentPreviewPdf.mockResolvedValue(new Blob(["%PDF"]));
     renderPanel();
-    expect(await screen.findByTestId("pdf-preview")).toHaveTextContent("blob:office-pdf");
+    expect(await screen.findByTestId("pdf-preview")).toHaveTextContent("application/pdf");
     expect(api.fetchAttachmentPreviewPdf).toHaveBeenCalledWith("user-1", "att-7");
     expect(api.fetchDocxPreviewToken).not.toHaveBeenCalled();
   });

@@ -3,15 +3,17 @@ type DocxPreviewProps = {
   name: string;
 };
 
+/**
+ * The fallback for an Office file the server could not render to PDF:
+ * Microsoft's online viewer, filling the preview body edge to edge.
+ */
 export function DocxPreview({ viewerUrl, name }: DocxPreviewProps) {
   return (
-    <div className="h-full overflow-hidden rounded-[1.4rem] border border-white/10">
-      <iframe
-        src={viewerUrl}
-        className="h-full w-full border-0"
-        title={name}
-        sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
-      />
-    </div>
+    <iframe
+      src={viewerUrl}
+      className="block h-full w-full border-0 bg-muted/30"
+      title={name}
+      sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
+    />
   );
 }

@@ -1,7 +1,8 @@
 /**
  * What kind of file a stored file is, as every preview of it shows it: its
  * type (the bridge's seven), its extension, its icon and icon colour, and
- * whether it previews as its own picture, as its first lines, or as its icon.
+ * whether it previews as a picture (its own, or its first page or slide), as
+ * its first lines, as a tiny grid (a workbook), or as its icon.
  *
  * One place for the Artifacts page (whose listing already carries the bridge's
  * `type`) and the chat's artifact tiles (whose attachments carry only a name
@@ -146,23 +147,68 @@ const DELIMITED_EXTENSIONS = new Set(["CSV", "TSV"]);
 const VECTOR_EXTENSIONS = new Set(["SVG", "SVGZ"]);
 
 /**
+ * Office files the bridge draws as their first page (from the PDF the sandbox
+ * box renders for their preview), by extension or — with none — by MIME, as
+ * the bridge decides (`engine/documents/export.py`, `office_extension`).
+ * `.doc` / `.ppt` / `.rtf` are not among them: the box converts only Open
+ * XML and OpenDocument files.
+ */
+const PAGE_OFFICE: Record<string, "page" | "slide"> = {
+  DOCX: "page",
+  ODT: "page",
+  PPTX: "slide",
+  ODP: "slide",
+};
+const PAGE_OFFICE_MIMES: Record<string, "page" | "slide"> = {
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "page",
+  "application/vnd.oasis.opendocument.text": "page",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation": "slide",
+  "application/vnd.oasis.opendocument.presentation": "slide",
+};
+/** Other Office extensions the bridge knows: with one of these the MIME never decides. */
+const OTHER_OFFICE_EXTENSIONS = new Set(["XLSX", "ODS"]);
+
+/** Workbooks the bridge reads as a grid (Office Open XML; `.xls` / `.ods` keep their icon). */
+const GRID_EXTENSIONS = new Set(["XLSX", "XLSM"]);
+const GRID_MIMES = new Set([
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/vnd.ms-excel.sheet.macroenabled.12",
+]);
+
+/** How a file's picture sits in its box: a photo, a document page (shown from its top), or a slide (whole). */
+export type FilePicture = "image" | "page" | "slide";
+
+/**
  * How a file previews:
- * - `thumbnail` — an image the bridge thumbnails (any size: the route bounds
- *   the work). An SVG keeps its icon tile: the route never rasterises one.
+ * - `thumbnail` — a picture the bridge renders (any size: the route bounds
+ *   the work): `image` (its own; an SVG keeps its icon tile, the route never
+ *   rasterises one), `page` (a PDF's or a Word file's first page) or `slide`
+ *   (a presentation's first slide); null for none.
  * - `snippet` — a text file whose first lines show as a page (any size: the
  *   route sends only its first 2 KB): `prose` (Markdown, plain text — syntax
- *   stripped) or `raw` (code, JSON, CSV — lines as written); null keeps the
- *   icon tile.
+ *   stripped) or `raw` (code, JSON, CSV — lines as written); null for none.
+ * - `grid` — a workbook whose first sheet's corner shows as a tiny
+ *   spreadsheet (never as a PDF page).
+ * With none of them the file keeps its icon tile.
  */
 export function filePreviewKind(
   type: UserFileType,
   mime: string,
   fileName: string,
-): { thumbnail: boolean; snippet: "prose" | "raw" | null } {
+): { thumbnail: FilePicture | null; snippet: "prose" | "raw" | null; grid: boolean } {
   const extension = fileExtension(fileName);
-  const vector = VECTOR_EXTENSIONS.has(extension) || mime.toLowerCase().startsWith("image/svg");
+  const base = mime.split(";")[0].trim().toLowerCase();
+  const vector = VECTOR_EXTENSIONS.has(extension) || base.startsWith("image/svg");
   let snippet: "prose" | "raw" | null = null;
-  if (DELIMITED_EXTENSIONS.has(extension) || mime === "text/csv") snippet = "raw";
+  if (DELIMITED_EXTENSIONS.has(extension) || base === "text/csv") snippet = "raw";
   else if (type === "text") snippet = isCode(type, fileName) ? "raw" : "prose";
-  return { thumbnail: type === "image" && !vector, snippet };
+
+  let thumbnail: FilePicture | null = null;
+  if (type === "image" && !vector) thumbnail = "image";
+  else if (PAGE_OFFICE[extension]) thumbnail = PAGE_OFFICE[extension];
+  else if (!OTHER_OFFICE_EXTENSIONS.has(extension) && PAGE_OFFICE_MIMES[base]) thumbnail = PAGE_OFFICE_MIMES[base];
+  else if (type === "pdf") thumbnail = "page";
+
+  const grid = GRID_EXTENSIONS.has(extension) || (!extension && GRID_MIMES.has(base));
+  return { thumbnail, snippet: thumbnail || grid ? null : snippet, grid };
 }

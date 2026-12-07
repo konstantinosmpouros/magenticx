@@ -1,7 +1,9 @@
 /**
  * A file the agent presented (`present_artifact`), inline at its place in the
  * run timeline, as a small "paper thumbnail": a 150px tile with a preview box
- * — a document's first lines, an image's own picture, else its type's icon —
+ * — an image's own picture, a PDF / Word file's first page, a presentation's
+ * first slide, a text file's first lines, a workbook's first cells, else its
+ * type's icon —
  * then its title on one line and "MD · 11.1 KB" under it. Several presented
  * files in a row sit side by side and wrap (`ArtifactTileRow`, grouped by
  * `TimelineSequence`).
@@ -22,7 +24,7 @@
  * In a read-only render (a public share: no message handlers) the tile shows
  * the file without actions, and no preview is fetched (no thumbnail store).
  *
- * Built from the shared previews (`FileThumbnail`, `FilePageSnippet`, the
+ * Built from the shared previews (`FileThumbnail`, `FilePageSnippet`, `FileSheetGrid`, the
  * view's `ThumbnailStore`) the Artifacts page uses, so a file looks the same
  * in both places; the tile chrome itself is ours — no shadcn/Radix primitive
  * is a file tile.
@@ -38,6 +40,7 @@ import { cn } from "@/shared/lib/utils";
 import { useIsMobile } from "@/shared/hooks/use-mobile";
 import { useAttachmentObjectUrl } from "@/shared/hooks/useAttachmentObjectUrl";
 import { FilePageSnippet } from "@/shared/ui/file-page-snippet";
+import { FileSheetGrid } from "@/shared/ui/file-sheet-grid";
 import { FileThumbnail } from "@/shared/ui/file-thumbnail";
 import { ImageLightbox } from "@/shared/ui/ImageLightbox";
 import {
@@ -103,7 +106,7 @@ export function ArtifactCard({ block, message, onDownload, onPreview, onLoad }: 
   const primary = block.title || block.filename;
   const mime = block.mime || attachment?.mime || "";
   const type = fileTypeOf(mime, block.filename);
-  const { thumbnail, snippet } = filePreviewKind(type, mime, block.filename);
+  const { thumbnail, snippet, grid } = filePreviewKind(type, mime, block.filename);
   const meta = [fileExtension(block.filename), formatBytes(attachment?.size)].filter(Boolean).join(" · ");
   const tooltip = block.summary ? `${primary}\n${block.summary}` : primary;
 
@@ -118,7 +121,8 @@ export function ArtifactCard({ block, message, onDownload, onPreview, onLoad }: 
     actionable && openCanvas && attachment
       ? canvasDocumentPath({ fileName: attachment.name, sourcePath: attachment.sourcePath })
       : null;
-  const canEnlarge = actionable && thumbnail && Boolean(onLoad);
+  // Only a photo opens larger in the lightbox; a document's page previews as the document.
+  const canEnlarge = actionable && thumbnail === "image" && Boolean(onLoad);
 
   // The full image is fetched only once it is opened larger (the tile shows
   // the bridge's small thumbnail); a failed fetch just closes it again.
@@ -156,7 +160,16 @@ export function ArtifactCard({ block, message, onDownload, onPreview, onLoad }: 
   const preview = !ready ? (
     <div aria-hidden className="loading-skeleton absolute inset-0" />
   ) : previewFile && store && thumbnail ? (
-    <FileThumbnail file={previewFile} store={store} width={THUMBNAIL_TILE_WIDTH} fallback={icon} className="h-full w-full" />
+    <FileThumbnail
+      file={previewFile}
+      store={store}
+      width={THUMBNAIL_TILE_WIDTH}
+      fallback={icon}
+      fit={thumbnail}
+      className="h-full w-full"
+    />
+  ) : previewFile && store && grid ? (
+    <FileSheetGrid file={previewFile} store={store} fallback={icon} compact />
   ) : previewFile && store && snippet ? (
     <FilePageSnippet file={previewFile} store={store} raw={snippet === "raw"} fallback={icon} compact />
   ) : (

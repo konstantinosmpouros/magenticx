@@ -1,28 +1,32 @@
 import * as React from "react";
-import { Download, X } from "lucide-react";
-
 import {
   fetchAttachmentPreviewBlob,
   fetchAttachmentPreviewPdf,
   fetchDocxPreviewToken,
 } from "@/shared/lib/api";
 import type { AttachmentOut, MessageOut } from "@/shared/lib/types";
-import { Button } from "@/shared/ui/button";
+import { fileTypeOf } from "@/shared/lib/fileKind";
+import { SCRIM } from "@/shared/lib/motion/panels";
+import { cn } from "@/shared/lib/utils";
 import { ModalLayer } from "@/shared/ui/modal-layer";
 import {
   classifyAttachmentPreview,
   CodeTextPreview,
   CsvPreview,
   DocxPreview,
-  formatBytes,
   JsonPreview,
   MarkdownPreview,
   PdfPreview,
+  PreviewHeader,
   PreviewLoading,
   PreviewMessage,
+  SpreadsheetPreview,
   type AttachmentPreviewDescriptor,
   type AttachmentPreviewMeta,
 } from "@/features/attachments/components/attachment_preview_parts";
+import { previewSubtitle } from "@/features/attachments/lib/previewSubtitle";
+import type { WorkbookModel } from "@/features/attachments/lib/workbookModel";
+import { parseWorkbook } from "@/features/attachments/lib/workbookParser";
 
 type AttachmentLike = AttachmentOut | Record<string, unknown> | File | string;
 
@@ -46,12 +50,7 @@ type AttachmentPreviewPanelProps = {
 
 type PreviewState =
   | { status: "idle"; meta: AttachmentPreviewMeta; descriptor: AttachmentPreviewDescriptor }
-  | {
-      status: "loading";
-      meta: AttachmentPreviewMeta;
-      descriptor: AttachmentPreviewDescriptor;
-      previewUrl?: string;
-    }
+  | { status: "loading"; meta: AttachmentPreviewMeta; descriptor: AttachmentPreviewDescriptor }
   | {
       status: "error";
       meta: AttachmentPreviewMeta;
@@ -62,10 +61,12 @@ type PreviewState =
       status: "ready";
       meta: AttachmentPreviewMeta;
       descriptor: AttachmentPreviewDescriptor;
+      /** The Microsoft Office viewer's URL: the fallback when the server's PDF render fails. */
       previewUrl?: string;
-      /** An Office file rendered to PDF by the server: shown in the PDF viewer. */
-      asPdf?: boolean;
-      blob?: Blob;
+      /** A PDF's bytes, typed `application/pdf` — a PDF file, or an Office file the server rendered. */
+      pdf?: Blob;
+      /** An Excel workbook parsed in the browser, drawn as a spreadsheet. */
+      workbook?: WorkbookModel;
       text?: string;
     };
 
@@ -111,15 +112,22 @@ function shouldReadText(descriptor: AttachmentPreviewDescriptor) {
   return ["markdown", "json", "csv", "code", "text"].includes(descriptor.kind);
 }
 
-function renderReadyState(state: Extract<PreviewState, { status: "ready" }>) {
+function renderReadyState(
+  state: Extract<PreviewState, { status: "ready" }>,
+  onPageCount: (pages: number) => void,
+) {
   const { descriptor, meta, previewUrl, text } = state;
 
   if (!descriptor.previewable) {
     return null;
   }
 
-  if ((descriptor.kind === "pdf" || state.asPdf) && previewUrl) {
-    return <PdfPreview name={meta.name} url={previewUrl} />;
+  if (state.workbook) {
+    return <SpreadsheetPreview name={meta.name} workbook={state.workbook} />;
+  }
+
+  if (state.pdf) {
+    return <PdfPreview name={meta.name} data={state.pdf} onPageCount={onPageCount} />;
   }
 
   if (
@@ -169,6 +177,22 @@ export default function AttachmentPreviewPanel({
     meta: { name: "", mime: "" },
     descriptor,
   });
+  /** The open PDF's page count (also an Office file's), for the header. */
+  const [pageCount, setPageCount] = React.useState<number | null>(null);
+  const cardRef = React.useRef<HTMLDivElement>(null);
+  const titleId = React.useId();
+
+  // Focus moves into the dialog when it opens (so Tab starts inside it and
+  // screen readers announce it) and back to whatever opened it when it closes.
+  React.useEffect(() => {
+    if (!open) return;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const card = cardRef.current;
+    if (card && !card.contains(document.activeElement)) card.focus({ preventScroll: true });
+    return () => {
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, [open]);
 
   React.useEffect(() => {
     if (!open) return;
@@ -182,13 +206,14 @@ export default function AttachmentPreviewPanel({
   }, [onClose, open]);
 
   React.useEffect(() => {
+    setPageCount(null);
     if (!preview || !meta) {
       setState({ status: "idle", meta: { name: "", mime: "" }, descriptor });
       return;
     }
 
     let cancelled = false;
-    let objectUrl: string | undefined;
+    const controller = new AbortController();
 
     const loadPreview = async () => {
       if (!descriptor.previewable) {
@@ -198,8 +223,8 @@ export default function AttachmentPreviewPanel({
 
       if (descriptor.kind === "pdf") {
         if (meta.file) {
-          objectUrl = URL.createObjectURL(meta.file);
-          setState({ status: "ready", meta, descriptor, previewUrl: objectUrl });
+          // pdf.js only ever parses these bytes as a PDF; nothing navigates to them.
+          setState({ status: "ready", meta, descriptor, pdf: meta.file });
           return;
         }
 
@@ -222,11 +247,16 @@ export default function AttachmentPreviewPanel({
             blobId: meta.blobId,
           });
           if (cancelled) return;
-          // Force the object-URL MIME to application/pdf so the iframe always
-          // renders through the browser's PDF viewer and can never execute a
-          // blob whose stored bytes are HTML/SVG — a same-origin stored-XSS guard.
-          objectUrl = URL.createObjectURL(new Blob([pdfBytes], { type: "application/pdf" }));
-          setState({ status: "ready", meta, descriptor, previewUrl: objectUrl });
+          // Typed application/pdf whatever the stored MIME says, and handed to
+          // pdf.js as data: the bytes are parsed as a PDF and drawn on canvases,
+          // never loaded as a document, so a blob whose bytes are HTML/SVG can
+          // never run in the app's origin — the stored-XSS guard.
+          setState({
+            status: "ready",
+            meta,
+            descriptor,
+            pdf: new Blob([pdfBytes], { type: "application/pdf" }),
+          });
         } catch (error) {
           if (!cancelled) {
             setState({
@@ -238,6 +268,34 @@ export default function AttachmentPreviewPanel({
           }
         }
         return;
+      }
+
+      if (descriptor.kind === "xlsx") {
+        // A workbook is drawn as a spreadsheet from its own bytes, parsed in a
+        // worker (ExcelJS; formulas never evaluated). When that cannot be done
+        // — no bytes, a file the parser refuses — the server's PDF render below
+        // takes over, as for any Office file.
+        const canFetch = Boolean(userId && conversationId && meta.blobId);
+        if (meta.file || canFetch) {
+          setState({ status: "loading", meta, descriptor });
+          try {
+            const bytes =
+              meta.file ??
+              (await fetchAttachmentPreviewBlob({
+                userId: userId as string,
+                conversationId: conversationId as string,
+                messageId: preview.message.id,
+                blobId: meta.blobId as string,
+              }));
+            if (cancelled) return;
+            const workbook = await parseWorkbook(bytes, controller.signal);
+            if (cancelled) return;
+            setState({ status: "ready", meta, descriptor, workbook });
+            return;
+          } catch {
+            if (cancelled) return;
+          }
+        }
       }
 
       if (descriptor.kind === "docx" || descriptor.kind === "xlsx" || descriptor.kind === "pptx") {
@@ -264,17 +322,21 @@ export default function AttachmentPreviewPanel({
         setState({ status: "loading", meta, descriptor });
 
         // Plan 44, Phase 4.5: the server renders the file to PDF in the
-        // sandbox box (LibreOffice), shown in the app's own PDF viewer — no
+        // sandbox box (LibreOffice), shown in the app's own pdf.js viewer — no
         // file leaves for Microsoft's viewer. When the box can't (503), is
         // too slow (504) or anything else fails, the old preview takes over.
         if (meta.attachmentId) {
           try {
             const pdfBytes = await fetchAttachmentPreviewPdf(userId, meta.attachmentId);
             if (cancelled) return;
-            // Typed as a PDF whatever came back: the iframe only ever renders
-            // it through the browser's PDF viewer (the same guard as above).
-            objectUrl = URL.createObjectURL(new Blob([pdfBytes], { type: "application/pdf" }));
-            setState({ status: "ready", meta, descriptor, previewUrl: objectUrl, asPdf: true });
+            // Typed as a PDF whatever came back and only parsed by pdf.js
+            // (the same guard as above).
+            setState({
+              status: "ready",
+              meta,
+              descriptor,
+              pdf: new Blob([pdfBytes], { type: "application/pdf" }),
+            });
             return;
           } catch {
             if (cancelled) return;
@@ -322,7 +384,7 @@ export default function AttachmentPreviewPanel({
           }));
         const text = shouldReadText(descriptor) ? await blob.text() : undefined;
         if (!cancelled) {
-          setState({ status: "ready", meta, descriptor, blob, text });
+          setState({ status: "ready", meta, descriptor, text });
         }
       } catch (error) {
         if (!cancelled) {
@@ -340,60 +402,46 @@ export default function AttachmentPreviewPanel({
 
     return () => {
       cancelled = true;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      controller.abort();
     };
   }, [conversationId, descriptor, meta, preview, userId]);
 
   const handleDownload = () => {
     if (preview) onDownload(preview.attachment, preview.message);
   };
-  const readyContent = state.status === "ready" ? renderReadyState(state) : null;
-  const subtitle = meta
-    ? [descriptor.label, meta.mime, formatBytes(meta.size)].filter(Boolean).join(" · ")
-    : "";
+  const readyContent = state.status === "ready" ? renderReadyState(state, setPageCount) : null;
+  const sheetCount =
+    state.status === "ready" && state.workbook ? state.workbook.sheets.length : null;
+  const subtitle = meta ? previewSubtitle(descriptor, meta.size, pageCount, sheetCount) : "";
+  // Copy is for the text kinds, once their text is in.
+  const copyText = state.status === "ready" && state.pdf == null ? state.text : undefined;
 
   // Appears and leaves with the shared panel motion; the card keeps the file it
-  // showed while it leaves.
+  // showed while it leaves. One surface on the theme's tokens: the header row,
+  // then the file itself — no inner card. On a phone it is a full-height sheet.
   return (
     <ModalLayer
       open={Boolean(open && preview && meta)}
       onBackdropClick={onClose}
-      className="z-50 p-3 sm:p-5"
-      backdropClassName="bg-black/78 backdrop-blur-sm"
-      cardClassName="flex h-[min(94vh,64rem)] w-[min(96vw,76rem)] flex-col overflow-hidden rounded-[1.85rem] border border-white/10 bg-[#252525] text-white shadow-[0_28px_100px_-32px_rgba(0,0,0,0.92)]"
+      className="z-50 items-end p-0 pt-3 sm:items-center sm:p-5"
+      backdropClassName={cn(SCRIM, "backdrop-blur-sm")}
+      cardRef={cardRef}
+      cardProps={{ role: "dialog", "aria-modal": true, "aria-labelledby": titleId, tabIndex: -1 }}
+      cardClassName="flex h-full w-full flex-col overflow-hidden rounded-t-[1.4rem] border border-b-0 border-border/60 bg-background text-foreground shadow-2xl outline-none sm:h-[min(94vh,64rem)] sm:w-[min(96vw,76rem)] sm:rounded-[1.4rem] sm:border-b"
     >
       {meta ? (
         <>
-          <div className="flex items-center justify-between gap-4 border-b border-white/10 px-4 py-4 sm:px-5">
-            <div className="min-w-0">
-              <h2 className="truncate text-base font-medium text-white sm:text-lg">
-                {meta.name}
-              </h2>
-              {subtitle ? <p className="mt-1 truncate text-xs text-white/45">{subtitle}</p> : null}
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                className="h-9 gap-2 rounded-md border border-white/10 bg-white/[0.04] px-3 text-white/70 hover:bg-white/[0.08] hover:text-white"
-                onClick={handleDownload}
-              >
-                <Download className="h-4 w-4" />
-                Download
-              </Button>
-              <button
-                type="button"
-                aria-label="Close preview"
-                className="flex h-10 w-10 items-center justify-center rounded-full text-white/70 transition-colors hover:bg-white/8 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35"
-                onClick={onClose}
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-          </div>
+          <PreviewHeader
+            titleId={titleId}
+            name={meta.name}
+            fileType={fileTypeOf(meta.mime, meta.name)}
+            subtitle={subtitle}
+            copyText={copyText}
+            onDownload={handleDownload}
+            onClose={onClose}
+          />
 
-          <div className="relative min-h-0 flex-1 bg-[#1f1f1f] p-3 sm:p-4">
+          <div className="relative min-h-0 flex-1">
             {state.status === "loading" ? <PreviewLoading /> : null}
 
             {state.status === "error" ? (

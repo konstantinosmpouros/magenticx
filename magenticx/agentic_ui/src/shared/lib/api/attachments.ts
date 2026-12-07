@@ -7,13 +7,14 @@
 import type {
   DocxPreviewTokenResponse,
   DownloadAttachmentParams,
+  SheetGrid,
   UserFileKind,
   UserFileType,
   UserFilesPage,
 } from "../types";
 import { requestBlob, requestJson, requestRaw } from "../http";
 import { triggerBrowserDownload } from "../download";
-import { DocxPreviewTokenSchema, UserFilesPageSchema } from "../schemas";
+import { DocxPreviewTokenSchema, SheetGridSchema, UserFilesPageSchema } from "../schemas";
 import { ATTACHMENTS_BASE_PATH } from "./paths";
 
 // Download an attachment blob
@@ -99,11 +100,13 @@ function thumbnailPath(userId: string, attachmentId: string, query: Record<strin
 }
 
 /**
- * An image attachment's thumbnail for the Artifacts page: a WebP the bridge
- * renders with its longest edge at most `width` (clamped to 64–960 there).
- * Owner-checked like the download; 415 for anything but PNG / JPEG / WebP /
- * GIF (SVG never), 413 when too large — the caller shows its icon tile. The
- * browser caches it (private, a day, then an ETag revalidation).
+ * A file's picture for the Artifacts page and the chat's tiles: a WebP the
+ * bridge renders with its longest edge at most `width` (clamped to 64–960
+ * there) — an image's own (PNG / JPEG / WebP / GIF; SVG never), or the first
+ * page of a PDF, Word or PowerPoint file. Owner-checked like the download;
+ * 415 for anything else, 413 when too large, 503 when busy or the sandbox
+ * cannot convert an Office file — the caller shows its icon tile. The browser
+ * caches it (private, a day, then an ETag revalidation).
  */
 export async function fetchAttachmentThumbnail(
   userId: string,
@@ -139,6 +142,26 @@ export async function fetchAttachmentTextHead(
   const type = res.headers.get("content-type") ?? "";
   if (type && !type.toLowerCase().startsWith("text/plain")) throw new Error("The snippet is not text");
   return res.text();
+}
+
+/**
+ * A workbook's (`.xlsx` / `.xlsm`) grid snippet: its first sheet's first 8 rows
+ * × 5 columns as short text, formulas never evaluated by the bridge.
+ * Owner-checked like the download; 415 for anything else (`.xls` / `.ods`
+ * included), 413 when too large. Cached by the browser like the text head.
+ */
+export async function fetchAttachmentGrid(
+  userId: string,
+  attachmentId: string,
+  signal?: AbortSignal,
+): Promise<SheetGrid> {
+  const body = await requestJson(thumbnailPath(userId, attachmentId, { kind: "grid" }), {
+    fallbackMessage: "Failed to load the sheet's first cells",
+    signal,
+  });
+  // Fail closed (unlike `requestJson`'s production fail-open): a reply past
+  // the bounds is drawn as nothing, and the card keeps its icon tile.
+  return SheetGridSchema.parse(body);
 }
 
 export async function fetchDocxPreviewToken({

@@ -9,7 +9,7 @@ from core.database import get_db
 from core.auth.session import AuthUser
 from core.security.rate_limit import files_list_rate_limit, office_preview_rate_limit, thumbnail_rate_limit
 from core.settings import settings
-from schema import DocxPreviewTokenOut, ImageOut, UserFilesPage
+from schema import DocxPreviewTokenOut, ImageOut, SheetGridOut, UserFilesPage
 from utils.validators import validate_userId
 from engine.conversations.attachments import (
     _get_attachment_blob_row,
@@ -110,19 +110,23 @@ async def getOfficePdfPreview(
 @router.get(
     "/thumbnail/{user_id}/{attachment_id}",
     response_class=Response,
-    summary="An attachment's card preview: a small WebP of a raster image, or the first 2 KB of a text file",
+    summary=(
+        "An attachment's card preview: a small WebP of a raster image or of a PDF / Word / PowerPoint "
+        "file's first page, the first 2 KB of a text file, or a workbook's top-left corner as a grid"
+    ),
     responses={
-        200: {"content": {"image/webp": {}, "text/plain": {}}},
+        200: {"content": {"image/webp": {}, "text/plain": {}, "application/json": {"schema": SheetGridOut.model_json_schema()}}},
         304: {"description": "The browser's copy (If-None-Match) is current"},
         404: {"description": "Unknown, or not the caller's"},
         413: {"description": "Too large to thumbnail"},
         415: {"description": "Not thumbnailable as that kind (SVG never is)"},
+        503: {"description": "Busy, or (an Office file) the sandbox box cannot convert it now"},
     },
 )
 async def getAttachmentThumbnail(
     user_id: str,
     attachment_id: str,
-    kind: Literal["image", "text"] = Query("image"),
+    kind: Literal["image", "text", "grid"] = Query("image"),
     # Clamped to 64-960 (and snapped to a step of 32) by the engine.
     w: int = Query(DEFAULT_WIDTH, ge=1, le=10_000),
     if_none_match: str | None = Header(default=None, alias="If-None-Match"),
