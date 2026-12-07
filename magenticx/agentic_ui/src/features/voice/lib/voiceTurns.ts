@@ -44,7 +44,7 @@ const DEFAULTS: Required<TurnDetectorOptions> = {
   ratio: 3,
   minLevel: 0.012,
   startMs: 150,
-  endSilenceMs: 900,
+  endSilenceMs: 700,
   minSpeechMs: 350,
   maxTurnMs: 60_000,
   playbackFactor: 2.5,
@@ -181,6 +181,8 @@ export function answerText(run: Pick<InferenceRun, "timeline" | "content"> | nul
 
 /** A piece's size: the first one as soon as a sentence ends, later ones fuller. */
 export const FIRST_PIECE_MIN = 1;
+/** The first piece may end at a comma once it is this long (a clause, not "Yes,"). */
+export const FIRST_CLAUSE_MIN = 24;
 export const PIECE_MIN_CHARS = 180;
 /** Under the bridge's VOICE_SPEAK_MAX_CHARS (600). */
 export const PIECE_MAX_CHARS = 500;
@@ -188,6 +190,8 @@ export const PIECE_MAX_CHARS = 500;
 // A sentence ends at punctuation FOLLOWED by a space (a streamed "3." may yet
 // become "3.14"), or at a line break.
 const SENTENCE_END = /[.!?;…:](?=\s)|\n/g;
+// The first piece may also end at a comma (followed by a space, as above).
+const FIRST_PHRASE_END = /[.!?;…:,](?=\s)|\n/g;
 
 /** Split text at word boundaries into pieces of at most `max` characters. */
 function splitLong(text: string, max: number): string[] {
@@ -208,7 +212,8 @@ function splitLong(text: string, max: number): string[] {
  *
  * Only whole sentences are taken while the run streams; `final` (the run has
  * ended) takes the rest too. The first piece of an answer goes as soon as one
- * sentence is complete; later ones wait for about `PIECE_MIN_CHARS`, so the
+ * sentence — or a clause of `FIRST_CLAUSE_MIN`+ characters up to a comma — is
+ * complete; later ones wait for about `PIECE_MIN_CHARS`, so the
  * voice speaks in fewer, smoother calls.
  */
 export function nextSpokenPieces(
@@ -222,8 +227,9 @@ export function nextSpokenPieces(
     cut = pending.length;
   } else {
     const minimum = first ? FIRST_PIECE_MIN : PIECE_MIN_CHARS;
-    for (const match of pending.matchAll(SENTENCE_END)) {
+    for (const match of pending.matchAll(first ? FIRST_PHRASE_END : SENTENCE_END)) {
       const end = (match.index ?? 0) + match[0].length;
+      if (match[0] === "," && end < FIRST_CLAUSE_MIN) continue;
       if (end >= minimum) {
         cut = end;
         if (!first && end >= PIECE_MAX_CHARS) break;

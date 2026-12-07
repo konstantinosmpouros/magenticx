@@ -8,7 +8,7 @@ def fake_mcp_sessions(tools):
     """Stands in for ``open_mcp_sessions``: yields these tools, opens nothing."""
 
     @asynccontextmanager
-    async def open_sessions(_bundle):
+    async def open_sessions(_bundle, *, owner=None):
         yield SimpleNamespace(tools=list(tools), entries=list(tools), available=True)
 
     return open_sessions

@@ -174,7 +174,7 @@ class ToolNode(WorkflowNode):
         bundle = await fetch_background_mcp_access(
             user_id=ctx.run.owner_user_id, workflow_run_id=ctx.run.run_id
         )
-        async with open_mcp_sessions(bundle) as mcp_tools:
+        async with open_mcp_sessions(bundle, owner=ctx.run.owner_user_id) as mcp_tools:
             if not mcp_tools.available:
                 raise NodeExecutionError("No MCP server is available.", code="tool_unavailable")
             entry = mcp_tools.by_name(name)

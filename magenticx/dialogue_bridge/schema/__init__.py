@@ -275,6 +275,7 @@ from schema.inference.voice import (
     DictationResponse,
     ReadAloudPreviewRequest,
     VoiceSpeakIn,
+    VoiceWarmOut,
 )
 
 from schema.automation.workflows import (
@@ -450,6 +451,7 @@ __all__ = [
     "MessageUpdate",
     "ReadAloudPreviewRequest",
     "VoiceSpeakIn",
+    "VoiceWarmOut",
     "ResumeActionDecisionIn",
     "ScheduleKind",
     "ScheduledTaskCreate",

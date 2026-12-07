@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { speakVoiceText, transcribeVoiceTurn } from "@/shared/lib/api";
+import { speakVoiceText, transcribeVoiceTurn, warmVoiceSession } from "@/shared/lib/api";
 import {
   VOICE_IDLE_MS,
   VOICE_SESSION_MAX_MS,
@@ -398,6 +398,9 @@ export function useVoiceAgentSession({ toast, run, messages, sendTurn, stopRun }
       setErrorMessage(null);
       setMuted(false);
       mutedRef.current = false;
+      // The user's MCP sessions start opening now, while the microphone does;
+      // a failure only means the first turn opens them itself.
+      void warmVoiceSession(userId).catch(() => undefined);
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
           // The speakers' own sound must not come back as the user's voice.

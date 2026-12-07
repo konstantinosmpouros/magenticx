@@ -5,6 +5,9 @@ these are the two audio calls around it, on the user's own key.
 """
 from __future__ import annotations
 
+import asyncio
+from types import SimpleNamespace
+
 from engine.inference import voice_agent
 from engine.inference.voice_agent import parse_browser_languages
 from schema import DictationResponse
@@ -89,3 +92,32 @@ def test_browser_languages_are_bounded():
     assert parse_browser_languages("el-GR, en ,,x" + "y" * 40) == ["el-GR", "en"]
     assert len(parse_browser_languages(",".join(["en"] * 20))) == 8
     assert parse_browser_languages(None) == []
+
+
+async def test_starting_voice_mode_warms_the_user_s_mcp_sessions(client, seeded_user, monkeypatch):
+    posted: list[dict] = []
+
+    async def fake_bundle(_db, user_id):
+        assert user_id == seeded_user.id
+        return SimpleNamespace(servers=[object()], wire=lambda: {"servers": ["s"]})
+
+    async def fake_post(body, _request_id):
+        posted.append(body)
+
+    monkeypatch.setattr(voice_agent, "build_bundle", fake_bundle)
+    monkeypatch.setattr(voice_agent, "_post_warm", fake_post)
+    response = await client.post(f"/v1/voice/agent/{seeded_user.id}/warm")
+    assert response.status_code == 202
+    assert response.json() == {"warming": True}
+    await asyncio.gather(*list(voice_agent._warming))
+    assert posted == [{"user_id": seeded_user.id, "mcp_access": {"servers": ["s"]}}]
+
+
+async def test_no_mcp_servers_means_nothing_to_warm(client, seeded_user, monkeypatch):
+    async def no_bundle(_db, _user_id):
+        return None
+
+    monkeypatch.setattr(voice_agent, "build_bundle", no_bundle)
+    response = await client.post(f"/v1/voice/agent/{seeded_user.id}/warm")
+    assert response.status_code == 202
+    assert response.json() == {"warming": False}

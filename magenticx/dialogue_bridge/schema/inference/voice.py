@@ -8,6 +8,11 @@ class DictationResponse(BaseModel):
     text: str
 
 
+class VoiceWarmOut(BaseModel):
+    """Whether the user's MCP sessions are being opened ahead of their first spoken turn."""
+    warming: bool
+
+
 class ReadAloudPreviewRequest(BaseModel):
     """Payload for previewing a read-aloud voice from profile settings."""
     voice: str = Field(default="alloy", min_length=1)

@@ -535,7 +535,7 @@ async def test_the_bundle_never_reaches_the_run_config(client, agents_service, i
     opened: list = []
 
     @asynccontextmanager
-    async def fake_open(bundle):
+    async def fake_open(bundle, *, owner=None):
         opened.append(bundle)
         yield SimpleNamespace(tools=[], entries=[], available=True)
 
@@ -638,7 +638,7 @@ async def test_a_task_run_opens_the_fetched_bundle_and_stores_nothing(agents_ser
         return fetched
 
     @asynccontextmanager
-    async def fake_open(bundle):
+    async def fake_open(bundle, *, owner=None):
         opened.append(bundle)
         yield SimpleNamespace(tools=[], entries=[], available=False)
 
@@ -668,7 +668,7 @@ async def test_the_workflow_tool_node_uses_the_run_s_bundle(agents_service, monk
             return "ok"
 
     @asynccontextmanager
-    async def fake_open(bundle):
+    async def fake_open(bundle, *, owner=None):
         entry = SimpleNamespace(name="tavily-search", tool=_Tool())
         yield SimpleNamespace(available=True, by_name=lambda name: entry if name == "tavily-search" else None)
 

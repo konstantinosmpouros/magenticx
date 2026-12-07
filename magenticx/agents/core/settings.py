@@ -102,6 +102,12 @@ class McpSettings(BaseSettings):
     connect_timeout_seconds: float = Field(10.0, gt=0, le=120, validation_alias="MCP_CONNECT_TIMEOUT_SECONDS")
     # How long one MCP response (a tool call, an SSE event) may take to arrive.
     read_timeout_seconds: float = Field(300.0, gt=0, le=1800, validation_alias="MCP_READ_TIMEOUT_SECONDS")
+    # How long an unused session stays open for its owner's next run (the
+    # connect + handshake costs seconds per run otherwise). 0 closes every
+    # session at the end of its run.
+    session_idle_seconds: float = Field(600.0, ge=0, le=3600, validation_alias="MCP_SESSION_IDLE_SECONDS")
+    # A reused session must answer a ping within this before a run trusts it.
+    session_ping_seconds: float = Field(2.0, gt=0, le=30, validation_alias="MCP_SESSION_PING_SECONDS")
     @property
     def enabled(self) -> bool:
         """True when the egress proxy is configured — the one "is MCP on" check."""

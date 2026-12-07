@@ -98,6 +98,16 @@ describe("the answer, piece by piece", () => {
     ]);
   });
 
+  it("lets the first piece end at a comma once it is a real clause", () => {
+    // "Yes," alone is too short to be worth a call of its own.
+    expect(nextSpokenPieces("Ναι, θα ", 0, { final: false, first: true }).pieces).toEqual([]);
+    expect(
+      nextSpokenPieces("Ναι, θα σου πω για τον καιρό σήμερα, γιατί ", 0, { final: false, first: true }).pieces,
+    ).toEqual(["Ναι, θα σου πω για τον καιρό σήμερα,"]);
+    // Later pieces still wait for whole sentences.
+    expect(nextSpokenPieces("Και αύριο, ", 0, { final: false, first: false }).pieces).toEqual([]);
+  });
+
   it("never cuts a number that is still streaming", () => {
     expect(nextSpokenPieces("Pi is 3.", 0, { final: false, first: true }).pieces).toEqual([]);
     expect(nextSpokenPieces("Pi is 3.14. Nice", 0, { final: false, first: true }).pieces).toEqual(["Pi is 3.14."]);

@@ -164,6 +164,7 @@ export {
   transcribeDictation,
   transcribeVoiceTurn,
   speakVoiceText,
+  warmVoiceSession,
 } from "./voice";
 
 export {

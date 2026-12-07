@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * stops the voice and the run, and the session's limits close it.
  */
 
-const api = vi.hoisted(() => ({ transcribeVoiceTurn: vi.fn(), speakVoiceText: vi.fn() }));
+const api = vi.hoisted(() => ({ transcribeVoiceTurn: vi.fn(), speakVoiceText: vi.fn(), warmVoiceSession: vi.fn() }));
 vi.mock("@/shared/lib/api", () => api);
 
 import { useVoiceAgentSession } from "@/features/voice/hooks/useVoiceAgentSession";
@@ -75,6 +75,7 @@ beforeEach(() => {
   track.stop.mockClear();
   api.transcribeVoiceTurn.mockReset().mockResolvedValue("Γεια σου, τι κάνεις;");
   api.speakVoiceText.mockReset().mockResolvedValue(new Blob(["mp3"], { type: "audio/mpeg" }));
+  api.warmVoiceSession.mockReset().mockResolvedValue(undefined);
   vi.stubGlobal("AudioContext", FakeAudioContext);
   Object.defineProperty(navigator, "mediaDevices", {
     configurable: true,
@@ -224,6 +225,11 @@ describe("voice mode running the agent", () => {
     }
     expect(second.toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Voice mode ends in a minute" }));
     expect(second.hook.result.current.status).toBe("closed");
+  });
+
+  it("opens the user's MCP sessions as soon as voice mode starts", async () => {
+    await openSession();
+    expect(api.warmVoiceSession).toHaveBeenCalledWith("u1");
   });
 
   it("cuts a typed message at its limit", async () => {

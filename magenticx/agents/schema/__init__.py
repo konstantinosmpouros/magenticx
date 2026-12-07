@@ -80,7 +80,7 @@ from schema.inference import (
     UndoCompactionRequest,
     UndoCompactionResponse,
 )
-from schema.mcp_access import CredentialsResponse, McpAccessBundle, McpServerAccess
+from schema.mcp_access import CredentialsResponse, McpAccessBundle, McpServerAccess, McpWarmRequest, McpWarmResponse
 from schema.memories import MemoryDetail, MemoryEntry
 from schema.skills import (
     CatalogueSearchPage,
@@ -157,6 +157,8 @@ __all__ = [
     "CredentialsResponse",
     "McpAccessBundle",
     "McpServerAccess",
+    "McpWarmRequest",
+    "McpWarmResponse",
     "CustomAgentImport",
     "CustomAgentImportResult",
     "AgentManifest",

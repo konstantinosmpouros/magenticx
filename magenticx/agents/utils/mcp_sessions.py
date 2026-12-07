@@ -32,12 +32,25 @@ approved; a live list with another hash drops that server's tools for the run
 
 **Secrets.** Header values exist in plaintext only inside the server's own
 httpx client. Logs name the server id and kind, never a URL, header or value.
+
+**Warm sessions.** Opening a session (connect through the proxy, handshake,
+tool list) costs seconds, and a conversation runs turn after turn. So a run
+that names its owner (``open_mcp_sessions(bundle, owner=user_id)``) borrows
+its sessions from a pool, and leaves them open for the owner's next run for
+``MCP_SESSION_IDLE_SECONDS`` (10 minutes) after the last use. A pooled session
+belongs to one owner and one exact server configuration (URL, transport and
+headers, keyed by a hash — a changed credential is another session), so one
+user's session is never another's. A reused session must answer a ping
+first, or it is replaced; its tool list is read again when it no longer
+matches the approved hash, so a re-approval takes effect at once.
+:func:`warm_mcp_sessions` opens them ahead of a run (voice mode starting).
 """
 from __future__ import annotations
 
 import asyncio
 import contextlib
 import functools
+import hashlib
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
@@ -465,47 +478,254 @@ def build_run_tools(opened: Sequence[tuple[_Server, mcp.ClientSession, list[type
 
 
 # ---------------------------------------------------------------------------
+# Warm sessions: the owner's pool
+# ---------------------------------------------------------------------------
+@dataclass
+class _Pooled:
+    """One owner's open session in the pool, and who is using it now."""
+
+    held: _Held
+    #: Runs using it right now; it is closed only when this is 0.
+    users: int = 0
+    #: When the last run let go of it (loop time).
+    idle_since: float = 0.0
+    #: The tool list read again after the approved hash moved (None: the opening one).
+    served: list[types.Tool] | None = None
+
+
+_pool: dict[str, _Pooled] = {}
+_reaper: asyncio.Task[None] | None = None
+#: Sessions being closed off the request path; held so the loop keeps them.
+_closing: set[asyncio.Task[None]] = set()
+#: How often idle sessions are looked for.
+_REAP_EVERY_SECONDS = 30.0
+
+
+def _pool_key(owner: str, server: _Server) -> str:
+    """The pool slot of ``owner``'s session to ``server``: its exact configuration, hashed.
+
+    The headers (the owner's credential) are in the hash, so a new token is a
+    new session; nothing of them is kept in the key itself.
+    """
+    digest = hashlib.sha256()
+    parts = (owner, server.id, server.kind, server.url, server.transport,
+             *sorted(f"{name}\0{value}" for name, value in server.headers.items()))
+    for part in parts:
+        digest.update(part.encode("utf-8"))
+        digest.update(b"\0")
+    return digest.hexdigest()
+
+
+def _on_this_loop(task: asyncio.Task[Any] | None) -> bool:
+    """Whether ``task`` belongs to the running event loop (a stopped loop's never can be used)."""
+    return task is not None and task.get_loop() is asyncio.get_running_loop()
+
+
+def _alive(held: _Held) -> bool:
+    """Whether ``held``'s session is still open (or still opening) on this event loop."""
+    if held.task is None or held.task.done() or not _on_this_loop(held.task):
+        return False
+    return not (held.ready.done() and (held.ready.cancelled() or held.ready.exception() is not None))
+
+
+def _start(server: _Server) -> _Held:
+    """Open ``server``'s session in its own holder task."""
+    held = _Held(server=server, ready=asyncio.get_running_loop().create_future())
+    held.task = asyncio.create_task(_hold(held), name=f"mcp-session:{server.id}")
+    return held
+
+
+def _close_later(holders: Sequence[_Held]) -> None:
+    """Close sessions without making the caller wait for them."""
+    if not holders:
+        return
+    task = asyncio.create_task(_close_all(holders))
+    _closing.add(task)
+    task.add_done_callback(_closing.discard)
+
+
+def _evict(key: str) -> None:
+    """Take a session out of the pool and close it."""
+    pooled = _pool.pop(key, None)
+    # A session of a loop that has stopped is only forgotten: it cannot be closed from here.
+    if pooled is not None and _on_this_loop(pooled.held.task):
+        _close_later([pooled.held])
+
+
+def _acquire(owner: str, server: _Server) -> tuple[str, _Pooled, bool]:
+    """The owner's open session to ``server`` (reused), or a new one; marked in use."""
+    key = _pool_key(owner, server)
+    pooled = _pool.get(key)
+    if pooled is not None and not _alive(pooled.held):
+        _evict(key)
+        pooled = None
+    reused = pooled is not None
+    if pooled is None:
+        pooled = _Pooled(held=_start(server))
+        _pool[key] = pooled
+        _ensure_reaper()
+    pooled.users += 1
+    return key, pooled, reused
+
+
+def _release(key: str, pooled: _Pooled, *, ok: bool) -> None:
+    """A run let go of a pooled session: kept warm if it worked, closed if not."""
+    pooled.users = max(0, pooled.users - 1)
+    if _pool.get(key) is not pooled:
+        return  # already replaced or evicted
+    if not ok:
+        if pooled.users == 0:
+            _evict(key)
+        return
+    pooled.idle_since = asyncio.get_running_loop().time()
+
+
+def _ensure_reaper() -> None:
+    """Start the task that closes sessions idle past the limit, once."""
+    global _reaper
+    if _reaper is None or _reaper.done() or not _on_this_loop(_reaper):
+        _reaper = asyncio.create_task(_reap(), name="mcp-session-reaper")
+
+
+async def _reap() -> None:
+    """Close sessions nobody used for ``MCP_SESSION_IDLE_SECONDS``; stops when the pool is empty."""
+    while _pool:
+        await asyncio.sleep(_REAP_EVERY_SECONDS)
+        now = asyncio.get_running_loop().time()
+        for key, pooled in list(_pool.items()):
+            idle = pooled.users == 0 and now - pooled.idle_since >= settings.mcp.session_idle_seconds
+            if idle or not _alive(pooled.held):
+                if pooled.users == 0:
+                    _evict(key)
+
+
+async def _still_answers(session: mcp.ClientSession) -> bool:
+    """Whether a reused session answers a ping (a server may have expired it)."""
+    try:
+        await asyncio.wait_for(session.send_ping(), settings.mcp.session_ping_seconds)
+    except TimeoutError:
+        return False
+    # Any failure of a third-party server only means "open a new one".
+    except Exception:
+        return False
+    return True
+
+
+async def _ready_pooled(owner: str, server: _Server) -> tuple[str, _Pooled, tuple[mcp.ClientSession, list[types.Tool]] | str]:
+    """The owner's session to ``server``, ready for a run: reused if it still answers, else new."""
+    key, pooled, reused = _acquire(owner, server)
+    result = await _await_ready(pooled.held)
+    if reused and not isinstance(result, str) and not await _still_answers(result[0]):
+        pooled.users -= 1
+        _evict(key)
+        key, pooled, _ = _acquire(owner, server)
+        result = await _await_ready(pooled.held)
+    if isinstance(result, str):
+        return key, pooled, result
+    session, served = result
+    served = pooled.served if pooled.served is not None else served
+    if server.tools_hash is not None and served_tools_hash(served) != server.tools_hash and reused:
+        # The approved list moved since this session opened (a re-approval):
+        # read the tools again rather than drop the server until it closes.
+        try:
+            served = await asyncio.wait_for(_list_tools(session), settings.mcp.connect_timeout_seconds)
+            pooled.served = served
+        except TimeoutError:
+            pass
+        # A failed re-read keeps the list it had; the hash check decides.
+        except Exception:
+            pass
+    return key, pooled, (session, served)
+
+
+async def warm_mcp_sessions(bundle: McpAccessBundle | None, *, owner: str) -> int:
+    """Open ``owner``'s sessions ahead of a run, so the run finds them warm.
+
+    Returns how many are open. Nothing is opened with MCP off or pooling off.
+    """
+    if not settings.mcp.enabled or settings.mcp.session_idle_seconds <= 0:
+        return 0
+    servers = resolve_servers(bundle)
+    results = await asyncio.gather(*(_ready_pooled(owner, server) for server in servers))
+    opened = 0
+    for key, pooled, result in results:
+        ok = not isinstance(result, str)
+        opened += ok
+        _release(key, pooled, ok=ok)
+    logger.info("mcp_sessions_warmed", "MCP sessions opened ahead of a run",
+                server_count=len(servers), open_count=opened)
+    return opened
+
+
+async def close_mcp_pool() -> None:
+    """Close every pooled session (the service is stopping)."""
+    global _reaper
+    if _reaper is not None and _on_this_loop(_reaper):
+        _reaper.cancel()
+    _reaper = None
+    holders = [pooled.held for pooled in _pool.values() if _on_this_loop(pooled.held.task)]
+    _pool.clear()
+    await _close_all(holders)
+    closing = [task for task in _closing if _on_this_loop(task)]
+    if closing:
+        await asyncio.wait(closing, timeout=_CLOSE_TIMEOUT_SECONDS)
+
+
+# ---------------------------------------------------------------------------
 # The run's sessions
 # ---------------------------------------------------------------------------
+def _report(servers: Sequence[_Server], results: Sequence[tuple[mcp.ClientSession, list[types.Tool]] | str],
+            reused: int = 0) -> McpRunTools:
+    """The run's tools from each server's session (or why it has none)."""
+    outcomes: dict[str, str] = {}
+    opened: list[tuple[_Server, mcp.ClientSession, list[types.Tool]]] = []
+    for server, result in zip(servers, results):
+        if isinstance(result, str):
+            outcomes[server.id] = result
+            logger.warning("mcp_session_unavailable", "MCP server unavailable; running without its tools",
+                           server_id=server.id, server_kind=server.kind, outcome=result)
+            continue
+        session, served = result
+        outcomes[server.id] = "ok"
+        opened.append((server, session, served))
+    run_tools = build_run_tools(opened, outcomes)
+    logger.info("mcp_sessions_ready", "MCP sessions opened for the run",
+                server_count=len(servers), open_count=len(opened), reused_count=reused,
+                tool_count=len(run_tools.entries))
+    return run_tools
+
+
 @contextlib.asynccontextmanager
-async def open_mcp_sessions(bundle: McpAccessBundle | None) -> AsyncIterator[McpRunTools]:
-    """Open the run's MCP sessions and yield its tools; close them all on exit.
+async def open_mcp_sessions(bundle: McpAccessBundle | None, *, owner: str | None = None) -> AsyncIterator[McpRunTools]:
+    """Open the run's MCP sessions and yield its tools; close (or pool) them on exit.
 
     MCP off (no ``MCP_GATEWAY_URL``) yields no tools without touching the
     network — there is no direct route to fall back to. Otherwise every server
     of the bundle (none without one) opens in parallel within
     ``MCP_CONNECT_TIMEOUT_SECONDS``; a failed one is logged as
-    ``mcp_session_unavailable`` and costs only its tools. Anything the caller's
-    own work raises inside the block propagates unchanged.
+    ``mcp_session_unavailable`` and costs only its tools. With an ``owner``
+    the sessions come from (and go back to) the owner's warm pool; without
+    one they are opened for this run and closed after it. Anything the
+    caller's own work raises inside the block propagates unchanged.
     """
     if not settings.mcp.enabled:
         logger.info("mcp_disabled", "MCP egress proxy not configured; running without MCP tools")
         yield McpRunTools()
         return
     servers = resolve_servers(bundle)
-    loop = asyncio.get_running_loop()
-    holders: list[_Held] = []
-    for server in servers:
-        held = _Held(server=server, ready=loop.create_future())
-        held.task = asyncio.create_task(_hold(held), name=f"mcp-session:{server.id}")
-        holders.append(held)
+    if owner and settings.mcp.session_idle_seconds > 0:
+        borrowed = await asyncio.gather(*(_ready_pooled(owner, server) for server in servers))
+        try:
+            reused = sum(1 for _key, pooled, _result in borrowed if pooled.idle_since > 0)
+            yield _report(servers, [result for _key, _pooled, result in borrowed], reused)
+        finally:
+            for key, pooled, result in borrowed:
+                _release(key, pooled, ok=not isinstance(result, str))
+        return
+    holders = [_start(server) for server in servers]
     try:
         results = await asyncio.gather(*(_await_ready(held) for held in holders))
-        outcomes: dict[str, str] = {}
-        opened: list[tuple[_Server, mcp.ClientSession, list[types.Tool]]] = []
-        for held, result in zip(holders, results):
-            if isinstance(result, str):
-                outcomes[held.server.id] = result
-                logger.warning("mcp_session_unavailable", "MCP server unavailable; running without its tools",
-                               server_id=held.server.id, server_kind=held.server.kind, outcome=result)
-                continue
-            session, served = result
-            outcomes[held.server.id] = "ok"
-            opened.append((held.server, session, served))
-        run_tools = build_run_tools(opened, outcomes)
-        logger.info("mcp_sessions_ready", "MCP sessions opened for the run",
-                    server_count=len(servers), open_count=len(opened), tool_count=len(run_tools.entries))
-        yield run_tools
+        yield _report(servers, results)
     finally:
         await _close_all(holders)
 
@@ -537,6 +757,8 @@ __all__ = [
     "McpEgressUnavailable",
     "McpRunTools",
     "build_run_tools",
+    "close_mcp_pool",
     "open_mcp_sessions",
+    "warm_mcp_sessions",
     "resolve_servers",
 ]

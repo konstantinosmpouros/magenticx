@@ -288,7 +288,7 @@ async def task_mcp_tools(task: Mapping[str, Any]) -> AsyncIterator[McpRunTools]:
     bridge refused, or is unreachable) means no MCP tools.
     """
     bundle = await fetch_background_mcp_access(user_id=str(task["user_id"]), task_id=str(task["task_id"]))
-    async with open_mcp_sessions(bundle) as tools:
+    async with open_mcp_sessions(bundle, owner=str(task["user_id"])) as tools:
         yield tools
 
 

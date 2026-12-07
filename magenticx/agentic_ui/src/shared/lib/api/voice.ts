@@ -87,6 +87,18 @@ export async function transcribeVoiceTurn(
   return (data as { text: string }).text;
 }
 
+/**
+ * Voice mode started: the bridge opens the user's MCP sessions now, so the
+ * first spoken turn does not wait seconds for them. Answers at once.
+ */
+export async function warmVoiceSession(userId: string): Promise<void> {
+  await requestJson(`${VOICE_BASE_PATH}/agent/${userId}/warm`, {
+    method: "POST",
+    csrf: true,
+    fallbackMessage: "Failed to prepare voice mode",
+  });
+}
+
 /** Voice mode: one piece of the streaming answer, spoken in the user's voice (audio/mpeg). */
 export async function speakVoiceText(userId: string, text: string, voice?: RealtimeVoice): Promise<Blob> {
   return requestBlob(`${VOICE_BASE_PATH}/agent/${userId}/speak`, {
