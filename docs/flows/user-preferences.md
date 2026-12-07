@@ -1,6 +1,6 @@
 # User Preferences
 
-User preferences capture per-user settings that persist across sessions: whether suggestions are shown, how agents are personalized (personality preset + custom instructions), whether agent memory and cross-conversation recall are active, and which voice and language to use in realtime voice conversations. The source of truth is a single row in the `user_preferences` PostgreSQL table, one per user. The frontend caches preferences in IndexedDB for instant rehydration on page load, applies them optimistically in React state, and writes changes back to the database via a single `PUT` endpoint. The backend reads preferences directly from the database for any server-side decisions (voice session config, voice language, per-run personalization, the memory gates).
+User preferences capture per-user settings that persist across sessions: whether suggestions are shown, how agents are personalized (personality preset + custom instructions), whether agent memory and cross-conversation recall are active, and which voice voice mode and read-aloud speak in. The source of truth is a single row in the `user_preferences` PostgreSQL table, one per user. The frontend caches preferences in IndexedDB for instant rehydration on page load, applies them optimistically in React state, and writes changes back to the database via a single `PUT` endpoint. The backend reads preferences directly from the database for any server-side decisions (voice session config, voice language, per-run personalization, the memory gates).
 
 **Tool enablement is NOT a user preference.** There is no global "enabled tools" set here anymore. Tools are declared **per agent** (in the agent's `agent.yaml`), and a user switches MCP tools **per (user, agent)** on the agent's page; those choices live in `chat_db.user_agent_tool_prefs`, not in `user_preferences`. See [§ Tool control moved to the Agents tab](#tool-control-moved-to-the-agents-tab) below and [catalog.md](catalog.md).
 
@@ -257,7 +257,7 @@ The same pattern applies to language: if the value is missing or not in `{"engli
 3. REALTIME_DEFAULT_VOICE env var
 ```
 
-The voice.py utility `preferred_realtime_voice` implements this chain (voice mode has no language preference). They are called by the voice router on every session creation request.
+The voice.py utility `preferred_realtime_voice` implements this chain (voice mode has no language preference); voice mode's speak route and the read-aloud routes call it.
 
 ---
 
@@ -303,18 +303,11 @@ There is no real-time cross-tab sync. If preferences are changed in a second tab
 
 ## Phase 6 — Backend Application of Preferences
 
-Preferences are read server-side for voice sessions, for the memory-tool gate (`search_past_convs`), and for the agent-memory gate (`use_memory`). Suggestions gating is managed entirely by the frontend. Tool enablement is not a preference at all — it is resolved by the agents service from the agent's declared set minus the per-(user, agent) disabled set (see [§ Tool control moved to the Agents tab](#tool-control-moved-to-the-agents-tab)).
+Preferences are read server-side for voice mode's spoken answers and read-aloud, for the memory-tool gate (`search_past_convs`), and for the agent-memory gate (`use_memory`). Suggestions gating is managed entirely by the frontend. Tool enablement is not a preference at all — it is resolved by the agents service from the agent's declared set minus the per-(user, agent) disabled set (see [§ Tool control moved to the Agents tab](#tool-control-moved-to-the-agents-tab)).
 
-### Voice Session
+### Voice
 
-When the browser calls `POST /v1/voice/session`, the voice router:
-
-1. Reads `payload.voice` and `payload.language` from the request body (may be `null`)
-2. Calls `preferred_realtime_voice(db, user_id, payload.voice)` — resolves to a valid voice string using the fallback chain
-3. Calls `likely_languages(recent_texts(conversation), payload.browserLanguages)` — the one or two languages the user likely speaks
-4. Passes both to the voice instruction builder, which constructs the OpenAI Realtime session config
-
-This means the browser can override preferences per-session by sending explicit values in the request, but if it sends `null`, the stored preference is used automatically.
+`POST /v1/voice/agent/{user_id}/speak` (a piece of voice mode's answer) and the read-aloud routes call `preferred_realtime_voice(db, user_id, payload.voice)`: the requested voice if the request names one, else the stored `voice_mode_voice`, else the default. Voice mode has no language preference: each turn's transcription is hinted with `likely_languages(recent_texts(conversation), browserLanguages)` (see [voice-mode](voice-mode.md#languages)).
 
 ### Search-Past-Conversations Gate
 

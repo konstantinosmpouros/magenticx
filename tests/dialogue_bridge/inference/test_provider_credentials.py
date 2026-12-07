@@ -15,7 +15,7 @@ Pinned here, for every bridge path of §2.2 except embeddings (phase 4):
   lock** when a provider is off; its ``401 provider_key_invalid`` marks the
   provider ``broken`` and is the user's ``409``; titles and suggestions send every active key
   and are **skipped** (no call) without one; dictation, read-aloud and
-  realtime voice send **OpenAI only** and are refused without it;
+  voice mode send **OpenAI only** and are refused without it;
 * plan 46's internal credentials endpoint hands a live task its owner's
   active provider keys, and nothing for another user's task;
 * a workflow leg carries the keys of its pinned version's LLM nodes.
@@ -60,7 +60,6 @@ from engine.inference.runs.manager import inference_run_manager
 from engine.inference.runs.runtime import InferenceRunRuntime
 from engine.inference.speech import generate_read_aloud_audio, transcribe_dictation_audio
 from engine.inference.start import start_inference_flow
-from engine.inference.voice import create_realtime_session_with_agents
 from schema import InferenceStartPayload, MessageIn
 
 OPENAI_KEY = "sk-owner-openai-MARKED-1a2b3c4d"
@@ -503,7 +502,7 @@ async def test_retitle_refuses_an_unknown_leaf_and_someone_else_s_conversation(c
     assert response.status_code == 404
 
 
-async def test_speech_and_realtime_voice_use_openai_only(run_env, seeded_user):
+async def test_speech_and_voice_mode_use_openai_only(run_env, seeded_user):
     uid = seeded_user.id
     await run_env.activate(uid, "openai", OPENAI_KEY, models=["gpt-6"])
     await run_env.activate(uid, "anthropic", ANTHROPIC_KEY, models=["claude-opus-5"])
@@ -512,13 +511,9 @@ async def test_speech_and_realtime_voice_use_openai_only(run_env, seeded_user):
                       lambda r: (seen.append(r), httpx.Response(200, json={"text": "hello"}))[1])
     run_env.agents.on("POST", "/speech/read-aloud", lambda r: (seen.append(r), httpx.Response(
         200, content=b"ID3audio", headers={"content-type": "audio/mpeg"}))[1])
-    run_env.agents.on("POST", "/realtime/session",
-                      lambda r: (seen.append(r), httpx.Response(200, json={"sdp": "answer"}))[1])
     await transcribe_dictation_audio(b"wave", user_id=uid, filename="x.wav", content_type="audio/wav")
     await generate_read_aloud_audio("Hello", "shimmer", user_id=uid)
-    await create_realtime_session_with_agents(user_id=uid, sdp="offer", model="m", voice="v",
-                                              instructions="i", transcription_prompt="", metadata={})
-    assert [_creds(r) for r in seen] == [{"openai": OPENAI_KEY}] * 3
+    assert [_creds(r) for r in seen] == [{"openai": OPENAI_KEY}] * 2
 
 
 @pytest.mark.parametrize("state", [{"enabled": False}, {"validation": "failed_auth"}])
@@ -529,7 +524,6 @@ async def test_voice_is_refused_without_openai_active(run_env, seeded_user, stat
     for call in (
         transcribe_dictation_audio(b"wave", user_id=uid, filename="x.wav", content_type="audio/wav"),
         generate_read_aloud_audio("Hello", None, user_id=uid),
-        create_realtime_session_with_agents(user_id=uid, sdp="o", model="m", voice="v", instructions="i", transcription_prompt="", metadata={}),
     ):
         with pytest.raises(HTTPException) as refused:
             await call

@@ -2,9 +2,9 @@
 
 The platform has three audio features that share infrastructure: **dictation** (speech-to-text for composing messages), **read-aloud** (text-to-speech playback of AI responses), and **voice mode** (a spoken conversation with the agent). All three funnel through the dialogue bridge and then to the agents service, which makes the provider calls on the user's own OpenAI key.
 
-> **Voice mode runs the real agent** (see [Voice mode: the agent, spoken](#voice-mode-the-agent-spoken) right below). Every spoken turn is an ordinary message of the conversation, answered by the agent with its tools, memory, skills and approvals, and the answer is read out as it streams. The OpenAI Realtime session described further down (Full Sequence, Phases 3–6) is what voice mode **used to be** — a model answering on its own, with nothing saved; the UI no longer opens it, and its bridge and agents routes are left for the voice plan's Phase 3 to remove.
+> **Voice mode runs the real agent** (see [Voice mode: the agent, spoken](#voice-mode-the-agent-spoken) right below). Every spoken turn is an ordinary message of the conversation, answered by the agent with its tools, memory, skills and approvals, and the answer is read out as it streams. It replaced an OpenAI Realtime session that answered on its own, with nothing saved; that session and its routes are gone.
 
-> **Realtime voice is URL-less.** It is in-component session state (`useChatVoiceMode`) layered over whatever conversation is current — it never has its own route. Any navigation (selecting another conversation, New chat, or opening the `/automations` page) **force-closes** the session, so the WebRTC mic is always torn down rather than left running behind another view. See the routing model in [conversation-management.md](conversation-management.md).
+> **Voice mode is URL-less.** It is in-component session state (`useChatVoiceMode`) layered over whatever conversation is current — it never has its own route. Any navigation (selecting another conversation, New chat, or opening the `/automations` page) **force-closes** the session, so the microphone is always released rather than left running behind another view. See the routing model in [conversation-management.md](conversation-management.md).
 
 ---
 
@@ -56,10 +56,10 @@ sequenceDiagram
 
 ```mermaid
 flowchart LR
-    Browser["Browser<br/>WebRTC / MediaDevices"]
+    Browser["Browser<br/>MediaDevices / Web Audio"]
     Bridge["dialogue_bridge<br/>(:8002)"]
     Agents["agents service<br/>(:8001)"]
-    OpenAI["OpenAI<br/>Whisper / TTS / Realtime"]
+    OpenAI["OpenAI<br/>speech-to-text / TTS"]
 
     Browser -->|"FormData audio blob"| Bridge
     Bridge -->|"POST /dictate/transcribe"| Agents
@@ -72,56 +72,9 @@ flowchart LR
     Agents -->|"StreamingResponse"| Bridge
     Bridge -->|"audio Blob"| Browser
 
-    Browser -->|"SDP offer"| Bridge
-    Bridge -->|"POST /realtime/session"| Agents
-    Agents -->|"POST /v1/realtime/calls"| OpenAI
-    OpenAI -->|"SDP answer"| Agents
-    Agents -->|"SDP answer"| Bridge
-    Bridge -->|"SDP answer"| Browser
-    Browser <-->|"WebRTC audio + data channel"| OpenAI
-```
-
----
-
-## Full Sequence — Realtime Voice
-
-```mermaid
-sequenceDiagram
-    participant Browser
-    participant Bridge as dialogue_bridge
-    participant Agents as agents service
-    participant OAI as OpenAI Realtime
-
-    Browser->>Browser: getUserMedia({audio:true})
-    Browser->>Browser: new RTCPeerConnection()
-    Browser->>Browser: createDataChannel("oai-events")
-    Browser->>Browser: createOffer() → SDP offer
-
-    Browser->>Bridge: POST /v1/voice/realtime/{userId}/session
-    Bridge->>Bridge: normalize the voice, infer the likely languages
-    Bridge->>Bridge: build_voice_instructions(agent, conversation, languages)
-    Bridge->>Agents: POST /realtime/session {sdp, model, voice, instructions, metadata}
-    Agents->>OAI: POST /v1/realtime/calls (multipart: SDP + session JSON)
-    OAI-->>Agents: SDP answer
-    Agents-->>Bridge: {sdp, model, voice}
-    Bridge-->>Browser: RealtimeVoiceSessionOut {sdp, model, voice}
-
-    Browser->>Browser: setRemoteDescription(SDP answer)
-    Note over Browser,OAI: WebRTC negotiation complete — audio + data channel open
-
-    OAI-->>Browser: speech_started → status="listening"
-    OAI-->>Browser: speech_stopped → status="thinking"
-    OAI-->>Browser: response.audio.delta → status="speaking"
-    OAI-->>Browser: response.done → status="listening"
-
-    Browser->>Bridge: POST /v1/voice/realtime/{userId}/conversation-event {role:"user", transcript}
-    Bridge-->>Browser: {message: MessageOut, summary: ConversationSummary}
-
-    Browser->>Bridge: POST /v1/voice/realtime/{userId}/conversation-event {role:"assistant", transcript}
-    Bridge-->>Browser: {message: MessageOut, summary: ConversationSummary}
-
-    Browser->>Bridge: POST /v1/voice/realtime/{userId}/end {conversationId}
-    Bridge-->>Browser: RealtimeVoiceEndOut {summary}
+    Browser -->|"a spoken turn (WAV)"| Bridge
+    Bridge -->|"POST /dictate/transcribe + language hint"| Agents
+    Browser -->|"POST /voice/agent/…/speak"| Bridge
 ```
 
 ---
@@ -180,70 +133,7 @@ flowchart TD
 
 ---
 
-## Phase 3 — Realtime Voice Session Setup (WebRTC)
-
-The realtime mode establishes a full-duplex WebRTC connection between the browser and OpenAI's Realtime API. The bridge and agents service act as a one-time signalling relay — once the WebRTC connection is established, all audio and events flow directly between the browser and OpenAI.
-
-### SDP Exchange
-
-```mermaid
-flowchart TD
-    A["(former) Realtime session start()"] --> B["getUserMedia({audio:true})"]
-    B --> C["new RTCPeerConnection()"]
-    C --> D["addTrack() — local audio tracks"]
-    D --> E["createDataChannel('oai-events')"]
-    E --> F["pc.createOffer()"]
-    F --> G["pc.setLocalDescription(offer)"]
-    G --> H["POST /v1/voice/realtime/{userId}/session<br/>{agentId, sdp, voice?, browserLanguages?, conversationId?}"]
-    H --> I["Bridge: resolve the voice, infer the likely languages<br/>build_voice_instructions()"]
-    I --> J["Agents: POST /realtime/session<br/>{sdp, model, voice, instructions, metadata}"]
-    J --> K["OpenAI: POST /v1/realtime/calls<br/>multipart: SDP offer + session config JSON"]
-    K --> L["SDP answer"]
-    L --> M["pc.setRemoteDescription(answer)"]
-    M --> N["ICE negotiation — status='connecting'"]
-    N --> O["Data channel open — status='listening'"]
-```
-
-The session config POSTed to OpenAI contains:
-
-```json
-{
-  "type": "realtime",
-  "model": "<settings.runtime_models.realtime>",
-  "instructions": "<built by build_voice_instructions()>",
-  "audio": {
-    "input": {
-      "turn_detection": { "type": "semantic_vad", "eagerness": "auto" },
-      "transcription": { "model": "<settings.runtime_models.dictation>", "prompt": "The speaker speaks Greek or English." }
-    },
-    "output": { "voice": "<normalized voice>" }
-  }
-}
-```
-
-**Semantic VAD** — OpenAI handles turn detection server-side, and ends a turn when the speaker has finished a thought rather than at the first pause, so a hesitation mid-sentence or background noise does not cut the user off. The browser streams continuous audio and receives events when speech starts and stops, without implementing silence detection itself.
-
-### Voice Instructions
-
-`build_voice_instructions(agent, conversation, languages)` constructs the system prompt for the realtime session:
-
-- Agent name and description
-- **The languages the user likely speaks** (one or two, inferred — there is no picker): "the user speaks Greek or English. Open the conversation in Greek. Reply in the language of the user's last utterance, as long as it is one of these. If an utterance is short or unclear, keep the language you are already speaking. Never reply in a language the user has not spoken; switch only for a full, clear sentence in another one."
-- Recent conversation history — last 8 messages, each truncated to 800 characters, formatted as `"User: ..."` / `"Assistant: ..."`
-
-**Why the languages are named, not detected freely.** OpenAI Realtime hears and answers in one step, with no separate language-identification stage. Picking among ~100 languages from a short or noisy utterance, it misheard Greek as Spanish (five shared vowels, a syllable-timed rhythm) and answered in Spanish; the old "opening language" picker could not prevent that. Narrowed to "Greek or English?", the choice is easy. `transcription_prompt()` gives the speech-to-text the same hint (`"The speaker speaks Greek or English."`) without a `language` lock, so speech in another language is still transcribed.
-
-**How they are inferred** (`engine/inference/voice_languages.py`, `likely_languages()`), up to two, the most likely first:
-
-1. The conversation's recent messages, by **script**: Greek letters → Greek, Cyrillic → Russian, kana → Japanese, and so on. A Latin-script message adds nothing — English or Spanish cannot be told apart by script, and guessing is the bug.
-2. The browser's `navigator.languages` (sent as `browserLanguages`, at most 8 tags), by primary subtag (`el-GR` → `el`).
-3. `VOICE_MODE_DEFAULT_LANGUAGES` (default `en`), then English as the second language for code-switching.
-
-Only codes in `LANGUAGE_NAMES` are used: the names are interpolated into the instruction and the hint, so nothing the client sends reaches either as text.
-
-This gives the realtime agent context from the ongoing conversation without the browser needing to transmit the full history over the data channel.
-
-### Voice Preference Resolution
+## Voice Preference Resolution
 
 `preferred_realtime_voice(db, user_id, requested_voice)` — returns the requested voice (normalized), else the stored preference from `UserPreferencesTable.voice_mode_voice`, else the settings default.
 
@@ -251,34 +141,21 @@ This gives the realtime agent context from the ongoing conversation without the 
 
 ---
 
-## Phase 4 — Realtime Event Loop
-
-Once the WebRTC connection is open, all coordination happens over the `"oai-events"` data channel. The browser parses incoming JSON frames and drives `VoiceModeStatus` state transitions:
-
-| OpenAI data channel event | Status transition |
-| --- | --- |
-| `input_audio_buffer.speech_started` | → `"listening"` |
-| `input_audio_buffer.speech_stopped` | → `"thinking"` |
-| `response.created` | → `"thinking"` |
-| `response.audio.delta` or `response.output_audio.delta` | → `"speaking"` |
-| `response.done` or `response.audio.done` | → `"listening"` (or `"muted"` if muted) |
-| `error` | → `"error"`, sets `errorMessage` |
-
-**Status lifecycle:**
+## The voice body
 
 ```mermaid
 stateDiagram-v2
     [*] --> closed
     closed --> connecting : start()
-    connecting --> listening : data channel open
-    connecting --> error : WebRTC or API failure
-    listening --> thinking : speech_stopped
-    thinking --> speaking : audio.delta
-    speaking --> listening : response.done
+    connecting --> listening : microphone open
+    connecting --> error : no microphone / failure
+    listening --> thinking : a turn ends (transcribing, the run starting)
+    thinking --> speaking : the first piece of the answer plays
+    speaking --> listening : the answer is over
+    speaking --> listening : spoken over / interrupt()
     listening --> muted : toggleMute()
     muted --> listening : toggleMute()
-    speaking --> listening : interrupt()
-    listening --> closed : close()
+    listening --> closed : close() / 3 idle minutes / 30 minutes
     muted --> closed : close()
     error --> closed : close()
 ```
@@ -330,60 +207,24 @@ Under reduced motion, or without WebAudio, there is no live level, and the pet k
 
 ---
 
-## Phase 5 — Transcript Persistence
-
-OpenAI generates server-side transcripts of both the user's speech and the assistant's responses, and they arrive over the data channel. The UI never called the two routes below, so a Realtime session left nothing in the conversation. Voice mode no longer uses them: every spoken turn is now an ordinary message, saved by its run (see [Voice mode: the agent, spoken](#voice-mode-the-agent-spoken)).
-
-**`persistRealtimeVoiceConversationEvent(userId, payload)`** — `POST /v1/voice/realtime/{userId}/conversation-event`:
-
-| Field | Type | Notes |
-| --- | --- | --- |
-| `conversationId` | `str` | Target conversation |
-| `role` | `"user"` or `"assistant"` | Maps to `sender` on `MessageTable` |
-| `transcript` | `str` (1–20,000 chars) | Becomes `content` on the message row |
-| `itemId` | `str?` (≤ 128) | OpenAI item ID for correlation |
-| `responseId` | `str?` (≤ 128) | OpenAI response ID for correlation |
-| `rawEvent` | `dict?` (≤ 16 KB serialised) | Full OpenAI event stored in `raw_events` |
-
-The bridge creates a `MessageTable` row with `type="audio"` and returns `{ message: MessageOut, summary: ConversationSummary }`. The UI updates the conversation sidebar without a separate fetch.
-
-Realtime voice conversations are not subject to the inference run machinery — there is no `streaming_*` lifecycle on the AI message row, no `InferenceRunManager` task, no Redis event stream, and no AG-UI event stream. Voice messages are complete turns written after the fact from OpenAI transcripts.
-
----
-
-## Phase 6 — Session End
-
-`POST /v1/voice/realtime/{user_id}/end { conversationId }` — the bridge refreshes the conversation from the DB and returns a final `ConversationSummary`. No server-side session is closed; the bridge has no record of the ongoing WebRTC call.
-
-The Realtime hook's `close()` (removed with the switch to the agent) did all cleanup client-side:
-
-1. Close the `"oai-events"` data channel.
-2. Close the `RTCPeerConnection`.
-3. Stop all local `MediaStreamTrack` objects.
-4. Pause and remove the remote `HTMLAudioElement`.
-5. Set status → `"closed"`, clear `errorMessage`, reset `muted = false`.
-
-### Limits
-
-Voice audio goes straight from the browser to OpenAI over WebRTC, on the user's own key, so nothing on our side sees the stream to stop it. Each limit sits where it can act:
+## Limits
 
 | Where | Limit | Why |
 | --- | --- | --- |
-| Browser (`VOICE_IDLE_MS`) | A session nobody speaks in — no speech, no reply, no typed message — closes after **3 minutes**, with a toast | A forgotten tab kept a paid session and the microphone open |
-| Browser (`VOICE_SESSION_MAX_MS`) | A session ends after **30 minutes**, with a notice a minute before; start it again to go on | Bounds one session's cost; OpenAI's own cap is longer |
-| Browser (`VOICE_TEXT_MAX_CHARS`) | A message typed in voice mode is cut at **4,000** characters | It goes to OpenAI as is |
-| Bridge (`RealtimeVoiceSessionIn`) | `sdp` ≤ 20,000 chars, ids ≤ 128 / 64, `voice` ≤ 32, `browserLanguages` ≤ 8 tags of ≤ 35 | Refused before the paid session is created |
-| Bridge (`build_voice_instructions`) | Agent description ≤ 2,000 chars, the whole instruction ≤ 16,000 | Stays under the agents service's 20,000 cap, so a long agent never gets the session refused |
-| Bridge (rate limit) | 15 sessions a minute per user (`VOICE_SESSION_RATE_LIMIT_*`) | Each session is a paid call |
-| Agents (`REALTIME_MAX_OUTPUT_TOKENS`) | Every reply ≤ **1,024** output tokens (a minute or two of speech) | Bounds what one runaway reply costs |
-
-The open conversation goes with the session request (`conversationId`) for its context and language. When the composer's agent is not the conversation's, the session starts **without** that history rather than being refused.
+| Browser (`VOICE_IDLE_MS`) | A session nobody speaks in — no speech, no answer, no typed message — closes after **3 minutes**, with a toast (a long turn restarts the clock every few seconds) | A forgotten tab kept the microphone open |
+| Browser (`VOICE_SESSION_MAX_MS`) | A session ends after **30 minutes**, with a notice a minute before; start it again to go on | Bounds one session |
+| Browser (`VOICE_TEXT_MAX_CHARS`) | A message typed in voice mode is cut at **4,000** characters | Bounded like any input |
+| Browser (`SPOKEN_BUDGET`) | An answer is spoken up to **1,500** characters, then "the rest of the answer is in the chat" | Long answers belong on screen |
+| Browser (turn detector) | A turn of **60 s** is ended anyway; one under ~0.35 s is discarded | Bounds an upload; ignores clicks |
+| Bridge (`VOICE_SPEAK_MAX_CHARS`) | A spoken piece ≤ **600** characters (413 above) | Each is a paid TTS call |
+| Bridge (dictation cap) | A turn's audio ≤ `SPEECH_DICTATION_MAX_BYTES` (25 MB), `audio/*` only | Same cap as dictation |
+| Bridge (`VOICE_TURN_RATE_LIMIT_*`) | **120** voice calls a minute per user (transcribe + speak) | Each is a paid call |
 
 ---
 
 ## Voice Catalog
 
-### `REALTIME_VOICES` (WebRTC sessions)
+### `REALTIME_VOICES` (voice mode and read-aloud)
 
 | ID | Label | Description | Gender |
 | --- | --- | --- | --- |
@@ -411,33 +252,37 @@ Default: `"alloy"`. Invalid values are silently normalized to the default by bot
 
 ### Languages
 
-There is no language setting. `LANGUAGE_NAMES` in `engine/inference/voice_languages.py` lists the 18 languages voice mode knows by name (ISO 639-1 code → English name); a session is told the one or two of them the user likely speaks (see Voice Instructions). Adding one is a line in that table, plus a script pattern if it has its own script.
+There is no language setting. `LANGUAGE_NAMES` in `engine/inference/voice_languages.py` lists the 18 languages voice mode knows by name (ISO 639-1 code → English name); each turn's transcription is hinted with the one or two of them the user likely speaks. Adding one is a line in that table, plus a script pattern if it has its own script. The old `user_preferences.voice_mode_language` column was dropped by migration `0075_drop_voice_mode_language`.
 
-The old `user_preferences.voice_mode_language` column was dropped by migration `0075_drop_voice_mode_language`.
+**Why the languages are named, not detected freely.** Speech-to-text picking among ~100 languages from a short or noisy turn can write Greek down as Spanish (five shared vowels, a syllable-timed rhythm) — the OpenAI Realtime session voice mode used to be did, and answered in Spanish. Narrowed to "Greek or English?", the choice is easy: `transcription_prompt()` hints every turn's transcription with the likely languages (`"The speaker speaks Greek or English."`), without a `language` lock, so speech in another language is still transcribed. The agent then answers in the language of the message, as in a typed chat.
+
+**How they are inferred** (`engine/inference/voice_languages.py`, `likely_languages()`), up to two, the most likely first:
+
+1. The conversation's recent messages, by **script**: Greek letters → Greek, Cyrillic → Russian, kana → Japanese, and so on. A Latin-script message adds nothing — English or Spanish cannot be told apart by script, and guessing is the bug.
+2. The browser's `navigator.languages` (sent as `browserLanguages`, at most 8 tags), by primary subtag (`el-GR` → `el`).
+3. `VOICE_MODE_DEFAULT_LANGUAGES` (default `en`), then English as the second language for code-switching.
+
+Only codes in `LANGUAGE_NAMES` are used: the names are interpolated into the hint, so nothing the client sends reaches it as text.
 
 ---
 
 ## The user's OpenAI key (plan 47)
 
-Dictation, read-aloud and the realtime session run on the **user's own OpenAI key**, never a shared one: OpenAI is the only provider that serves them today (§3.6). The bridge opens the key only when the user's OpenAI provider is **active** and sends it to the agents service in `X-Provider-Credentials` (`{"openai": "<key>"}`, OpenAI alone even when other providers are active). Without it the call is refused before anything is sent — `409 provider_inactive` / `provider_key_invalid` naming `openai`, or `428 provider_key_missing` — and the UI disables the microphone, the read-aloud action and voice mode with "Needs OpenAI turned on". A `401 provider_key_invalid` from the agents service marks OpenAI `broken`. See [keys-and-providers](keys-and-providers.md).
+Dictation, read-aloud and voice mode's hearing and speaking run on the **user's own OpenAI key**, never a shared one: OpenAI is the only provider that serves them today (§3.6). The bridge opens the key only when the user's OpenAI provider is **active** and sends it to the agents service in `X-Provider-Credentials` (`{"openai": "<key>"}`, OpenAI alone even when other providers are active). Without it the call is refused before anything is sent — `409 provider_inactive` / `provider_key_invalid` naming `openai`, or `428 provider_key_missing` — and the UI disables the microphone, the read-aloud action and voice mode with "Needs OpenAI turned on". A `401 provider_key_invalid` from the agents service marks OpenAI `broken`. See [keys-and-providers](keys-and-providers.md).
 
 ## Sharp Edges and Behavioral Notes
 
-- **WebRTC connects directly to OpenAI, not to the bridge.** After the SDP exchange, all audio flows peer-to-peer between the browser and OpenAI. The bridge has no visibility into the audio content or data channel events. If OpenAI's Realtime API becomes unavailable, an already-established session is unaffected — the bridge is out of the loop after negotiation.
+- **The turn detector is loudness-based.** It adapts to the room's noise floor, but a loud room or a quiet speaker may need its thresholds tuned (`createTurnDetector` options). While an answer plays it asks for 2.5× more, so what echo cancellation leaves of the speakers does not barge in.
 
-- **Transcripts must be persisted manually by the client.** The bridge has no way to intercept what is said during a realtime session. If the browser tab crashes or is closed mid-conversation, un-persisted turns are lost permanently. The UI only calls `persistRealtimeVoiceConversationEvent()` after receiving a `response.done` event with a complete transcript.
+- **The notes between the agent's steps are spoken.** `answerText()` reads every top-level content block; "let me look that up" is what a person would say. Tool and sub-agent output is not read.
 
-- **The realtime session is stateless on the bridge.** There is no server-side session record for an ongoing realtime call. `POST /realtime/{userId}/end` exists only to get a refreshed `ConversationSummary`; it does not close or clean up anything on the server side.
+- **A run started by typing while voice mode is open is not spoken.** Voice mode speaks only the run that answers its own turn (or a message typed into voice mode).
 
-- **`build_voice_instructions()` uses at most the last 8 messages.** Context beyond 8 turns is not sent to the realtime model. A long text conversation will lose early history in voice mode even if it is present in the inference pipeline.
-
-- **Voice preference is resolved once at session start.** If the user changes their preferred voice in settings while a realtime session is active, the change takes effect only on the next `start()` call.
-
-- **`sendText()` in voice mode bypasses the normal inference pipeline.** Text sent over the data channel goes directly to OpenAI Realtime and is never automatically persisted as a user message. The only path from voice to the DB is through `persistRealtimeVoiceConversationEvent()`.
+- **Voice preference is resolved per spoken piece.** Changing the voice in Settings takes effect on the next piece.
 
 - **Read-aloud is only available for AI messages.** The bridge validates `message.sender == "ai"` before proxying to TTS. Attempting to read a user message returns a `400`.
 
-- **The `voice_mode_voice` preference stored in the DB is not enforced to be a valid voice.** `normalize_realtime_voice()` must be called on any stored value before use. A value written through a path that skips normalization could silently fall back to the default at session time.
+- **The `voice_mode_voice` preference stored in the DB is not enforced to be a valid voice.** `normalize_realtime_voice()` is called on any stored value before use, so an unknown one falls back to the default.
 
 ---
 
@@ -445,15 +290,12 @@ Dictation, read-aloud and the realtime session run on the **user's own OpenAI ke
 
 | Concept | File | What to look for |
 | --- | --- | --- |
-| Realtime session endpoint (bridge) | [magenticx/dialogue_bridge/router/inference/voice.py](../../magenticx/dialogue_bridge/router/inference/voice.py) | `createRealtimeVoiceSession()`, `persistRealtimeVoiceConversationEvent()`, `endRealtimeVoiceSession()` |
-| Voice instruction builder | [magenticx/dialogue_bridge/engine/inference/voice.py](../../magenticx/dialogue_bridge/engine/inference/voice.py) | `build_voice_instructions()`, `recent_history_for_voice_instructions()` |
 | Voice preference resolution | [magenticx/dialogue_bridge/engine/inference/voice.py](../../magenticx/dialogue_bridge/engine/inference/voice.py) | `preferred_realtime_voice()`, `normalize_realtime_voice()` |
 | Likely languages | [magenticx/dialogue_bridge/engine/inference/voice_languages.py](../../magenticx/dialogue_bridge/engine/inference/voice_languages.py) | `likely_languages()`, `LANGUAGE_NAMES`, `script_language()`, `tag_language()` |
 | Read-aloud endpoints (bridge) | [magenticx/dialogue_bridge/router/inference/speech.py](../../magenticx/dialogue_bridge/router/inference/speech.py) | `readMessageAloud()`, `previewReadAloudVoice()` |
 | Dictation endpoint (bridge) | [magenticx/dialogue_bridge/router/inference/speech.py](../../magenticx/dialogue_bridge/router/inference/speech.py) | `transcribe_dictation()` |
-| Realtime session endpoint (agents) | [magenticx/agents/main.py](../../magenticx/agents/main.py) | `create_realtime_session()` |
-| TTS endpoint (agents) | [magenticx/agents/main.py](../../magenticx/agents/main.py) | `generate_read_aloud_speech()` |
-| Whisper endpoint (agents) | [magenticx/agents/main.py](../../magenticx/agents/main.py) | `transcribe_audio()` |
+| TTS endpoint (agents) | [magenticx/agents/router/voice.py](../../magenticx/agents/router/voice.py) | `generate_read_aloud_speech()` |
+| Speech-to-text endpoint (agents) | [magenticx/agents/router/voice.py](../../magenticx/agents/router/voice.py) | `transcribe_audio()` (takes voice mode's `prompt` hint) |
 | Voice mode hook | [magenticx/agentic_ui/src/features/voice/hooks/useVoiceAgentSession.ts](../../magenticx/agentic_ui/src/features/voice/hooks/useVoiceAgentSession.ts) | `start()`, `close()`, `toggleMute()`, `interrupt()`, `sendText()`: listening, the turn as a message, the answer spoken |
 | Voice mode's pure pieces | [magenticx/agentic_ui/src/features/voice/lib/voiceTurns.ts](../../magenticx/agentic_ui/src/features/voice/lib/voiceTurns.ts) | `createTurnDetector()`, `encodeWav()`, `answerText()`, `nextSpokenPieces()` |
 | Voice mode routes (bridge) | [magenticx/dialogue_bridge/router/inference/voice_agent.py](../../magenticx/dialogue_bridge/router/inference/voice_agent.py), [engine/inference/voice_agent.py](../../magenticx/dialogue_bridge/engine/inference/voice_agent.py) | `transcribeVoiceTurn()`, `speakVoiceAnswer()`; `transcribe_turn()`, `speak()` |
@@ -464,5 +306,5 @@ Dictation, read-aloud and the realtime session run on the **user's own OpenAI ke
 | Voice mode status type | [magenticx/agentic_ui/src/shared/lib/types/](../../magenticx/agentic_ui/src/shared/lib/types/) | `VoiceModeStatus` |
 | Voice catalogs | [magenticx/agentic_ui/src/shared/lib/consts/voice.ts](../../magenticx/agentic_ui/src/shared/lib/consts/voice.ts) | `REALTIME_VOICES` |
 | Voice API calls | [magenticx/agentic_ui/src/shared/lib/api/](../../magenticx/agentic_ui/src/shared/lib/api/) | `transcribeVoiceTurn()`, `speakVoiceText()`, `transcribeDictation()`, `generateMessageReadAloudAudio()` |
-| Voice normalization (frontend) | [magenticx/agentic_ui/src/shared/lib/api/](../../magenticx/agentic_ui/src/shared/lib/api/) | `normalizeRealtimeVoice()`, `normalizeVoiceModeLanguage()` |
+| Voice normalization (frontend) | [magenticx/agentic_ui/src/shared/lib/api/](../../magenticx/agentic_ui/src/shared/lib/api/) | `normalizeRealtimeVoice()` |
 | Voice selector component | [magenticx/agentic_ui/src/shared/ui/ai-elements/voice-selector.tsx](../../magenticx/agentic_ui/src/shared/ui/ai-elements/voice-selector.tsx) | `VoiceSelector`, `VoiceSelectorItem`, `VoiceSelectorPreview` |

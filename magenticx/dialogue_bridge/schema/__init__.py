@@ -274,11 +274,6 @@ from schema.agents.user_agents import (
 from schema.inference.voice import (
     DictationResponse,
     ReadAloudPreviewRequest,
-    RealtimeVoiceConversationEventIn,
-    RealtimeVoiceEndIn,
-    RealtimeVoiceEndOut,
-    RealtimeVoiceSessionIn,
-    RealtimeVoiceSessionOut,
     VoiceSpeakIn,
 )
 
@@ -454,11 +449,6 @@ __all__ = [
     "MessageOut",
     "MessageUpdate",
     "ReadAloudPreviewRequest",
-    "RealtimeVoiceConversationEventIn",
-    "RealtimeVoiceEndIn",
-    "RealtimeVoiceEndOut",
-    "RealtimeVoiceSessionIn",
-    "RealtimeVoiceSessionOut",
     "VoiceSpeakIn",
     "ResumeActionDecisionIn",
     "ScheduleKind",

@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Annotated, Literal
 from urllib.parse import quote
 
-import httpx
 from pydantic import (
     AliasChoices,
     BaseModel,
@@ -449,7 +448,6 @@ class RuntimeModelsSettings(BaseSettings):
     dictation: str = Field("gpt-4o-transcribe", validation_alias="OPENAI_STT_MODEL")
     read_aloud: str = Field("gpt-4o-mini-tts", validation_alias="READ_ALOUD_MODEL")
     read_aloud_format: str = Field("mp3", validation_alias="READ_ALOUD_FORMAT")
-    realtime: str = Field("gpt-realtime", validation_alias="OPENAI_REALTIME_MODEL")
     realtime_voices: frozenset[str] = Field(
         default=frozenset(
             {"alloy", "ash", "ballad", "coral", "echo", "sage", "shimmer", "verse", "marin", "cedar"}
@@ -464,32 +462,6 @@ class RuntimeModelsSettings(BaseSettings):
             return v
         items = _parse_csv(v)
         return frozenset(item.lower() for item in items) if items else v
-
-
-class RealtimeSettings(BaseSettings):
-    model_config = _BASE_MODEL_CONFIG
-
-    api_url: str = Field(
-        "https://api.openai.com/v1/realtime/calls", validation_alias="OPENAI_REALTIME_API_URL"
-    )
-    connect_timeout_seconds: float = Field(15.0, validation_alias="REALTIME_CONNECT_TIMEOUT_SECONDS")
-    read_timeout_seconds: float = Field(60.0, validation_alias="REALTIME_READ_TIMEOUT_SECONDS")
-    write_timeout_seconds: float = Field(60.0, validation_alias="REALTIME_WRITE_TIMEOUT_SECONDS")
-    pool_timeout_seconds: float = Field(15.0, validation_alias="REALTIME_POOL_TIMEOUT_SECONDS")
-    error_body_max_chars: int = Field(1000, validation_alias="REALTIME_ERROR_BODY_MAX_CHARS")
-    # The longest one voice reply may be, in output tokens (audio included):
-    # ~1024 is a minute or two of speech, well past a conversational answer,
-    # and it bounds what a single runaway reply can cost. OpenAI allows 1–4096.
-    max_output_tokens: int = Field(1024, ge=1, le=4096, validation_alias="REALTIME_MAX_OUTPUT_TOKENS")
-
-    @property
-    def timeout(self) -> httpx.Timeout:
-        return httpx.Timeout(
-            connect=self.connect_timeout_seconds,
-            read=self.read_timeout_seconds,
-            write=self.write_timeout_seconds,
-            pool=self.pool_timeout_seconds,
-        )
 
 
 class GenerationSettings(BaseSettings):
@@ -960,7 +932,6 @@ class Settings(BaseSettings):
     registry: AgentRegistrySettings = Field(default_factory=AgentRegistrySettings)
     model_catalog: ModelCatalogSettings = Field(default_factory=ModelCatalogSettings)
     runtime_models: RuntimeModelsSettings = Field(default_factory=RuntimeModelsSettings)
-    realtime: RealtimeSettings = Field(default_factory=RealtimeSettings)
     generation: GenerationSettings = Field(default_factory=GenerationSettings)
     deep_agents: DeepAgentsSettings = Field(default_factory=DeepAgentsSettings)
     model_profiles: ModelProfileSettings = Field(default_factory=ModelProfileSettings)

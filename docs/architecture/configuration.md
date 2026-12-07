@@ -133,7 +133,6 @@ Who signs session JWTs and which public keys verify them. Production signs with 
 | `INFERENCE_RATE_LIMIT_WINDOW_SECONDS` | `60` | Inference rate-limit window. |
 | `SPEECH_RATE_LIMIT_MAX_ATTEMPTS` | `20` | Speech calls (dictation, read-aloud, previews) per window (per user). |
 | `SPEECH_RATE_LIMIT_WINDOW_SECONDS` | `60` | Speech rate-limit window. |
-| `VOICE_SESSION_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `15` / `60` | Realtime voice session creation (paid OpenAI Realtime) per user. |
 | `VOICE_TURN_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `120` / `60` | Voice mode's turns per user: transcribing a spoken turn and speaking pieces of the answer (`/v1/voice/agent/…`). |
 | `EXPORT_PDF_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `10` / `60` | Conversation PDF exports (CPU-heavy render) per user. |
 | `SHARE_CREATE_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `10` / `60` | Share-link creation (mints public tokens) per user. |
@@ -396,9 +395,8 @@ Plan 38, Step 1: the bridge's side of running a workflow (the agents service own
 
 | Env var | Default | What it does |
 | --- | --- | --- |
-| `OPENAI_REALTIME_MODEL` | `gpt-realtime` | Realtime model for voice mode. |
-| `REALTIME_DEFAULT_VOICE` | `alloy` | Default TTS voice (lowercased). |
-| `REALTIME_SUPPORTED_VOICES` | `alloy,ash,ballad,coral,echo,sage,shimmer,verse,marin,cedar` | CSV allow-list of selectable voices. |
+| `REALTIME_DEFAULT_VOICE` | `alloy` | Default voice for voice mode and read-aloud (lowercased). |
+| `REALTIME_SUPPORTED_VOICES` | `alloy,ash,ballad,coral,echo,sage,shimmer,verse,marin,cedar` | CSV allow-list of selectable voices (voice mode and read-aloud). |
 | `VOICE_SPEAK_MAX_CHARS` | `600` | The longest piece of an answer voice mode speaks in one `/v1/voice/agent/{uid}/speak` call (50–4000). |
 | `VOICE_MODE_DEFAULT_LANGUAGES` | `en` | Comma-separated ISO 639-1 codes voice mode falls back on when neither the conversation's script nor the browser names a language. There is no language picker: a session is told the one or two languages the user likely speaks (`engine/inference/voice_languages.py`). |
 
@@ -516,22 +514,14 @@ LangGraph + DeepAgents runtime. Configuration splits into runtime infra, the dur
 | `SUGGESTION_MAX_TOKENS` | `2048` | Suggestion output cap (same reason). |
 | `SIDE_CALL_TIMEOUT_SECONDS` | `30` | Bound on one title or suggestions call, retries included. Side calls run on the agent's main model at the lowest effort it lists (`none`, else `minimal`, else `low`; none of them → no effort sent); there is no separate utility model. |
 
-### Runtime models & realtime voice (`RuntimeModelsSettings`, `RealtimeSettings`)
+### Runtime models & voices (`RuntimeModelsSettings`)
 
 | Env var | Default | What it does |
 | --- | --- | --- |
 | `OPENAI_STT_MODEL` | `gpt-4o-transcribe` | Dictation (speech-to-text) model. |
 | `READ_ALOUD_MODEL` | `gpt-4o-mini-tts` | Read-aloud (TTS) model. |
 | `READ_ALOUD_FORMAT` | `mp3` | Read-aloud audio format. |
-| `OPENAI_REALTIME_MODEL` | `gpt-realtime` | Realtime voice model. |
-| `REALTIME_SUPPORTED_VOICES` | `alloy,ash,ballad,coral,echo,sage,shimmer,verse,marin,cedar` (CSV) | Realtime voice allow-list. |
-| `OPENAI_REALTIME_API_URL` | `https://api.openai.com/v1/realtime/calls` | Realtime API endpoint. |
-| `REALTIME_CONNECT_TIMEOUT_SECONDS` | `15.0` | Realtime connect timeout. |
-| `REALTIME_READ_TIMEOUT_SECONDS` | `60.0` | Realtime read timeout. |
-| `REALTIME_WRITE_TIMEOUT_SECONDS` | `60.0` | Realtime write timeout. |
-| `REALTIME_POOL_TIMEOUT_SECONDS` | `15.0` | Realtime pool timeout. |
-| `REALTIME_ERROR_BODY_MAX_CHARS` | `1000` | Max chars of an upstream error body surfaced. |
-| `REALTIME_MAX_OUTPUT_TOKENS` | `1024` | Ceiling on every voice reply (`max_output_tokens`, 1–4096): a minute or two of speech; bounds a runaway reply's cost. |
+| `REALTIME_SUPPORTED_VOICES` | `alloy,ash,ballad,coral,echo,sage,shimmer,verse,marin,cedar` (CSV) | Voice allow-list for read-aloud (voice mode speaks through it). |
 
 ### Agent models
 

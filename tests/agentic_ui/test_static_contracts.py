@@ -100,7 +100,8 @@ def test_frontend_api_sends_csrf_for_mutating_requests():
         "dislikeMessage",
         "generateMessageReadAloudAudio",
         "transcribeDictation",
-        "createRealtimeVoiceSession",
+        "transcribeVoiceTurn",
+        "speakVoiceText",
         "startInference",
         "cancelInferenceRun",
     ]

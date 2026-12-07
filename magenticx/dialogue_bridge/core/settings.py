@@ -1300,7 +1300,6 @@ class HttpTimeoutSettings(BaseSettings):
 class VoiceSettings(BaseSettings):
     model_config = _BASE_MODEL_CONFIG
 
-    realtime_model: str = Field("gpt-realtime", validation_alias="OPENAI_REALTIME_MODEL")
     default_realtime_voice: str = Field("alloy", validation_alias="REALTIME_DEFAULT_VOICE")
     # Must stay in sync with REALTIME_VOICES in the frontend
     # (agentic_ui/src/shared/lib/consts/voice.ts) — this list also gates the
@@ -1416,15 +1415,11 @@ class RateLimitSettings(BaseSettings):
     # audio APIs — strict per-user ceiling, distinct from the inference one.
     speech_max_attempts: int = Field(20, validation_alias="SPEECH_RATE_LIMIT_MAX_ATTEMPTS")
     speech_window_seconds: int = Field(60, validation_alias="SPEECH_RATE_LIMIT_WINDOW_SECONDS")
-    # Realtime voice session creation opens a paid OpenAI Realtime session —
-    # the most expensive single call in the API.
-    voice_session_max_attempts: int = Field(15, validation_alias="VOICE_SESSION_RATE_LIMIT_MAX_ATTEMPTS")
     # Voice mode's turns: every spoken turn is one transcription and a few
     # spoken pieces of the answer, so it gets its own, wider bucket than the
     # "speech" one (dictation, read-aloud) it would otherwise exhaust.
     voice_turn_max_attempts: int = Field(120, validation_alias="VOICE_TURN_RATE_LIMIT_MAX_ATTEMPTS")
     voice_turn_window_seconds: int = Field(60, validation_alias="VOICE_TURN_RATE_LIMIT_WINDOW_SECONDS")
-    voice_session_window_seconds: int = Field(60, validation_alias="VOICE_SESSION_RATE_LIMIT_WINDOW_SECONDS")
     # PDF export renders a whole conversation server-side (CPU/memory heavy).
     export_pdf_max_attempts: int = Field(10, validation_alias="EXPORT_PDF_RATE_LIMIT_MAX_ATTEMPTS")
     export_pdf_window_seconds: int = Field(60, validation_alias="EXPORT_PDF_RATE_LIMIT_WINDOW_SECONDS")

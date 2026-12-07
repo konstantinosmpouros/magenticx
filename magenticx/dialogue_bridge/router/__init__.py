@@ -22,7 +22,6 @@ from router.conversations.attachments import router as attachments_router
 from router.conversations.sharing import router as shared_conv_router
 from router.inference.speech import router as speech_router
 from router.conversations.search import router as search_router
-from router.inference.voice import router as voice_router
 from router.inference.voice_agent import router as voice_agent_router
 from router.agents.skills import router as skills_router
 from router.agents.memories import router as memories_router
@@ -71,7 +70,6 @@ __all__ = [
     "usage_router",
     "user_agents_router",
     "voice_agent_router",
-    "voice_router",
     "workflow_runs_router",
     "workflows_router",
 ]

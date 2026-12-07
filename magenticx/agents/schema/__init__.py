@@ -110,8 +110,6 @@ from schema.user_agents import (
 )
 from schema.voice import (
     ReadAloudRequest,
-    RealtimeSessionRequest,
-    RealtimeSessionResponse,
     TranscriptionResponse,
 )
 from schema.workflows import (
@@ -210,8 +208,6 @@ __all__ = [
     "OutputFileOut",
     "ReadAloudRequest",
     "ReadOutputFilesResponse",
-    "RealtimeSessionRequest",
-    "RealtimeSessionResponse",
     "ReapConversationRequest",
     "RemoteProvenance",
     "RemoteSourceStatus",

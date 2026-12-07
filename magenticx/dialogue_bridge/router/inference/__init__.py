@@ -1,1 +1,1 @@
-"""Routes for inference runs, background tasks, realtime voice and speech."""
+"""Routes for inference runs, background tasks, voice mode and speech."""

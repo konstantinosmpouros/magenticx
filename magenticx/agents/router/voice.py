@@ -1,8 +1,6 @@
 import asyncio
 import io
-import json
 
-import httpx
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from fastapi.responses import StreamingResponse
 from pydantic import SecretStr
@@ -16,11 +14,9 @@ from harness.models.errors import auth_failure_provider, key_invalid_error
 from harness.models.providers.openai import sdk_client
 from schema import (
     ReadAloudRequest,
-    RealtimeSessionRequest,
-    RealtimeSessionResponse,
     TranscriptionResponse,
 )
-from utils import generate_read_aloud_audio, normalize_realtime_voice
+from utils import generate_read_aloud_audio
 
 logger = get_logger(__name__)
 
@@ -151,91 +147,3 @@ async def generate_read_aloud_speech(
             "Content-Disposition": f'inline; filename="read-aloud.{audio_format}"',
         },
     )
-
-
-@router.post(
-    "/realtime/session",
-    response_model=RealtimeSessionResponse,
-    status_code=status.HTTP_200_OK,
-    dependencies=[Depends(require_internal_caller)],
-)
-async def create_realtime_session(
-    req: RealtimeSessionRequest,
-    credentials: ProviderCredentials = Depends(require_provider_credentials),
-) -> RealtimeSessionResponse:
-    """Create an OpenAI Realtime WebRTC session from an SDP offer, on the caller's OpenAI key."""
-    api_key = openai_key(credentials).get_secret_value()
-
-    model = (req.model or settings.runtime_models.realtime).strip()
-    voice = normalize_realtime_voice(req.voice)
-    session_config = {
-        "type": "realtime",
-        "model": model,
-        "instructions": req.instructions,
-        # A ceiling on every reply: speech is short, and a runaway answer is
-        # paid by the user's own key.
-        "max_output_tokens": settings.realtime.max_output_tokens,
-        "audio": {
-            "input": {
-                # Semantic turn detection ends a turn when the speaker has
-                # finished a thought, not at the first pause, so a hesitation
-                # mid-sentence (or background noise) no longer cuts the user off.
-                "turn_detection": {"type": "semantic_vad", "eagerness": "auto"},
-                # The likely languages as a hint, no `language` lock: speech in
-                # another one is still transcribed, but a short Greek phrase is
-                # no longer written down as Spanish.
-                "transcription": {
-                    "model": settings.runtime_models.dictation,
-                    **({"prompt": req.transcription_prompt} if req.transcription_prompt else {}),
-                },
-            },
-            "output": {"voice": voice},
-        },
-    }
-    multipart_fields = {
-        "sdp": (None, req.sdp),
-        "session": (None, json.dumps(session_config)),
-    }
-    try:
-        async with httpx.AsyncClient(timeout=settings.realtime.timeout) as client:
-            response = await client.post(
-                settings.realtime.api_url,
-                headers={"Authorization": f"Bearer {api_key}"},
-                files=multipart_fields,
-            )
-            response.raise_for_status()
-    except httpx.HTTPStatusError as exc:
-        if exc.response.status_code in (401, 403):
-            raise key_invalid_error("openai") from exc
-        max_chars = settings.realtime.error_body_max_chars
-        upstream_body = exc.response.text[:max_chars]
-        try:
-            upstream_body = json.dumps(exc.response.json(), separators=(",", ":"))[:max_chars]
-        except ValueError:
-            pass
-        provider_error_handler.raise_provider_error(
-            logger,
-            exc,
-            event="realtime_session_provider_http_error",
-            message="OpenAI Realtime session request failed",
-            public_detail="Realtime voice is temporarily unavailable. Please try again.",
-            provider="openai",
-            operation="realtime_session",
-            model=model,
-            upstream_status_code=exc.response.status_code,
-            upstream_response_body=upstream_body,
-        )
-    except httpx.RequestError as exc:
-        provider_error_handler.raise_provider_error(
-            logger,
-            exc,
-            event="realtime_session_provider_unreachable",
-            message="OpenAI Realtime session request could not be completed",
-            public_detail="Realtime voice is temporarily unavailable. Please try again.",
-            provider="openai",
-            operation="realtime_session",
-            model=model,
-        )
-
-    logger.info("realtime_session_created", "Realtime voice session created", provider="openai", model=model, voice=voice)
-    return RealtimeSessionResponse(sdp=response.text, model=model, voice=voice)

@@ -16,7 +16,7 @@ the model was built with, so the summary asked for at build time is carried over
 token-length pre-check is off (it would fetch a tokenizer file at runtime), the
 bridge caps each text instead.
 
-**Voice.** Dictation, read-aloud and the realtime session use the OpenAI SDK
+**Voice.** Dictation and read-aloud (voice mode hears and speaks through them) use the OpenAI SDK
 directly (:func:`sdk_client`), one client per request on the caller's key —
 no shared or cached client.
 

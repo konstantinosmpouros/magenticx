@@ -115,17 +115,10 @@ speech_rate_limit = rate_limit(
 )
 
 # Paid-API / outward-artifact / storage-growth ceilings. Policy: anything that
-# spends money per call (voice session, suggestions), produces an outward
+# spends money per call (voice turns, suggestions), produces an outward
 # artifact (share link), or grows storage unboundedly (message attachments,
 # skill uploads, PDF renders) gets its own per-user window on top of the
 # aggregate budget.
-
-voice_session_rate_limit = rate_limit(
-    (settings.rate_limit.voice_session_max_attempts, settings.rate_limit.voice_session_window_seconds),
-    scope="voice-session",
-    identifier=user_path_identity,
-    emit_headers=True,
-)
 
 # Voice mode's turns (transcribe a spoken turn, speak a piece of the answer):
 # each a paid OpenAI audio call, many per minute in a conversation.
