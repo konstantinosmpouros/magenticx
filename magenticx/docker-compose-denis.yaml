@@ -119,8 +119,9 @@ services:
       - INTERNAL_CLIENT_CERT_PATH=/app/tls/tls.crt
       - INTERNAL_CLIENT_KEY_PATH=/app/tls/tls.key
       - INTERNAL_SERVICE_SECRET_FILE=/run/secrets/internal_service_secret
-      - AGENT_RUNTIME_DATABASE_URL=postgresql://admin@chat_postgres:5432/agent_runtime
-      - AGENT_RUNTIME_DATABASE_PASSWORD_FILE=/run/secrets/postgres_password
+      # Its own role (the setup job): agent_runtime only, never admin.
+      - AGENT_RUNTIME_DATABASE_URL=postgresql://agents_app@chat_postgres:5432/agent_runtime
+      - AGENT_RUNTIME_DATABASE_PASSWORD_FILE=/run/secrets/agents_db_password
       - LANGGRAPH_STRICT_MSGPACK=true
       # Encryption keys in OCI KMS (plan 48), as principal DenisAgentsKeyUser:
       # Decrypt only, with DenisAgentRuntimeKey and DenisLogRedactionKey, only
@@ -162,7 +163,7 @@ services:
       - LANGFUSE_SECRET_KEY_FILE=/run/secrets/langfuse_secret_key
     secrets:
       - internal_service_secret
-      - postgres_password
+      - agents_db_password
       - redis_password
       - langfuse_public_key
       - langfuse_secret_key
@@ -359,8 +360,9 @@ services:
     security_opt:
       - no-new-privileges:true
     environment:
-      - DATABASE_URL=postgresql+asyncpg://admin@chat_postgres:5432/chat_db?ssl=verify-full
-      - DATABASE_PASSWORD_FILE=/run/secrets/postgres_password
+      # Its own role (the setup job): chat_db only, never admin.
+      - DATABASE_URL=postgresql+asyncpg://bridge_app@chat_postgres:5432/chat_db?ssl=verify-full
+      - DATABASE_PASSWORD_FILE=/run/secrets/bridge_db_password
       - AGENTS_SERVICE_URL=https://agents:8003
       # What the UI's nginx sends (trust the forwarded client IP), and the
       # credential between services, which the UI never holds.
@@ -428,7 +430,7 @@ services:
       - trusted_proxy_secret
       - internal_service_secret
       - redis_password
-      - postgres_password
+      - bridge_db_password
       - entra_client_secret
       - oci_signer_key
     depends_on:

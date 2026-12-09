@@ -254,9 +254,9 @@ It ships in **two releases**, because Swarm has no `depends_on`: with `start-fir
 
 | Step | What | State |
 | --- | --- | --- |
-| Before R1 | Portainer → **Secrets** → **Add secret**: `magenticx_bridge_db_password` and `magenticx_agents_db_password`, each a fresh `openssl rand -hex 24`, all different from `magenticx_postgres_password`. The stack deploy fails without them. | Owner, pending |
-| **R1** | Adds `setup` (`magenticx_setup:v1.0.0`) with the two new secrets; `agents` v1.24.6 stops creating `agent_runtime`. The bridge and agents **still connect as `admin`**. Check: the `setup` task is **Complete** and its log has `setup: roles applied`. | Pending |
-| **R2** | The bridge's `DATABASE_URL` user becomes `bridge_app` with `DATABASE_PASSWORD_FILE=/run/secrets/bridge_db_password`; the agents' `AGENT_RUNTIME_DATABASE_URL` user becomes `agents_app` with `AGENT_RUNTIME_DATABASE_PASSWORD_FILE=/run/secrets/agents_db_password`. Both lose the `postgres_password` secret, which then stays only with `chat_postgres` and `setup`. | Pending, not yet in the compose |
+| Before R1 | Portainer → **Secrets** → **Add secret**: `magenticx_bridge_db_password` and `magenticx_agents_db_password`, each a fresh `openssl rand -hex 24`, all different from `magenticx_postgres_password`. The stack deploy fails without them. | Done 2026-12-09 |
+| **R1** | Adds `setup` (`magenticx_setup:v1.0.0`) with the two new secrets; `agents` v1.24.6 stops creating `agent_runtime`. The bridge and agents **still connect as `admin`**. Check: the `setup` task is **Complete** and its log has `setup: roles applied`. | Live 2026-12-10 (`setup` Complete, roles verified) |
+| **R2** | The bridge's `DATABASE_URL` user becomes `bridge_app` with `DATABASE_PASSWORD_FILE=/run/secrets/bridge_db_password`; the agents' `AGENT_RUNTIME_DATABASE_URL` user becomes `agents_app` with `AGENT_RUNTIME_DATABASE_PASSWORD_FILE=/run/secrets/agents_db_password`. Both lose the `postgres_password` secret, which then stays only with `chat_postgres` and `setup`. | In the compose; live once CD is green |
 
 **First release:** the new package `magenticx_setup` is created by the push. If it comes out public, the `Verify every image is private` step fails the release — set it **Private** (package settings → Danger Zone → Change visibility) and re-run.
 

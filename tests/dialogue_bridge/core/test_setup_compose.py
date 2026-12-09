@@ -63,3 +63,16 @@ def test_denis_setup_job_reads_secrets_over_verified_tls() -> None:
     secrets = DENIS.read_text(encoding="utf-8").replace("\r\n", "\n")
     assert "name: magenticx_bridge_db_password" in secrets
     assert "name: magenticx_agents_db_password" in secrets
+
+
+def test_denis_bridge_and_agents_use_their_own_roles_never_admin() -> None:
+    bridge = _service(DENIS, "dialogue_bridge")
+    agents = _service(DENIS, "agents")
+    assert "postgresql+asyncpg://bridge_app@chat_postgres:5432/chat_db" in bridge
+    assert "DATABASE_PASSWORD_FILE=/run/secrets/bridge_db_password" in bridge
+    assert "postgresql://agents_app@chat_postgres:5432/agent_runtime" in agents
+    assert "AGENT_RUNTIME_DATABASE_PASSWORD_FILE=/run/secrets/agents_db_password" in agents
+    # The admin password stays with chat_postgres and the setup job only.
+    for block in (bridge, agents):
+        assert "admin@" not in block
+        assert "postgres_password" not in block
