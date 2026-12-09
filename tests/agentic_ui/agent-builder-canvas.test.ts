@@ -219,14 +219,17 @@ describe("the builder's rules, against the server's table", () => {
     });
   }
 
-  it("counts the file quota over every prompt at every depth", () => {
+  it("counts only the user's own files against the file quota, never the prompts", () => {
     const draft = threeLevels();
-    expect(draftUsage(draft).fileCount).toBe(5);
-    const crowded = {
+    expect(draftUsage(draft).fileCount).toBe(0);
+    const full = {
       ...draft,
-      files: Array.from({ length: MAX_FILES - 4 }, (_, i) => ({ path: `notes/${i}.md`, content: "x" })),
+      files: Array.from({ length: MAX_FILES }, (_, i) => ({ path: `notes/${i}.md`, content: "x" })),
     };
-    expect(checkDraft(crowded, { mode: "edit" }).some((i) => i.path === "files")).toBe(true);
+    expect(draftUsage(full).fileCount).toBe(MAX_FILES);
+    expect(checkDraft(full, { mode: "edit" }).some((i) => i.path === "files")).toBe(false);
+    const over = { ...full, files: [...full.files, { path: "notes/extra.md", content: "x" }] };
+    expect(checkDraft(over, { mode: "edit" }).some((i) => i.path === "files")).toBe(true);
   });
 
   it("marks an empty field as still to fill, not as wrong", () => {

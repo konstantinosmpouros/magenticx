@@ -350,7 +350,7 @@ export function FilesSection() {
       } else if (taken.has(path) || path.startsWith("subagents/")) {
         errors.push(`${path}: that path is taken.`);
       } else if (usage.fileCount + accepted.length >= MAX_FILES) {
-        errors.push(`An agent holds at most ${MAX_FILES} files, its prompts included.`);
+        errors.push(`An agent holds at most ${MAX_FILES} files of its own.`);
         break;
       } else {
         accepted.push({ path, content: file.content });
@@ -427,7 +427,8 @@ export function FilesSection() {
         }
       />
 
-      {/* Usage, counted as the server counts it: every prompt at every depth too. */}
+      {/* Usage, counted as the server counts it: the user's own files by count (the
+          prompts are not counted), everything by size. */}
       <div id={fieldId(ROOT_UID, "files")} tabIndex={-1} className="rounded-xl border border-border/60 bg-muted/20 px-3.5 py-3 focus-ring">
         <div className="flex items-baseline justify-between gap-3 text-xs">
           <span className="font-medium text-foreground tabular-nums">
@@ -454,7 +455,7 @@ export function FilesSection() {
           ))}
         </div>
         <p className="mt-2 text-[11px] text-muted-foreground">
-          Counts every prompt — the agent&apos;s and each sub-agent&apos;s — and your files.
+          Your own files count toward the 20; the prompts — the agent&apos;s and each sub-agent&apos;s — count only toward the size.
         </p>
         <FieldIssues issues={issues} />
       </div>

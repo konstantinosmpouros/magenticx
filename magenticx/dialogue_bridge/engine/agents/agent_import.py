@@ -32,8 +32,10 @@ from core.logging import get_logger
 
 logger = get_logger(__name__)
 
-#: Prompt and reference files an agent may carry, plus the manifest itself.
-MAX_FILES = 20
+#: Every file an agent may carry, its prompts (AGENT.md, one per sub-agent)
+#: included, plus the manifest itself. The agents service holds the finer rule:
+#: at most 20 of them may be the user's own files, the prompts not counted.
+MAX_FILES = 100
 MAX_ENTRIES = MAX_FILES + 1
 MAX_FILE_BYTES = 256 * 1024
 MAX_TOTAL_BYTES = 1280 * 1024  # 1.25 MiB, uncompressed
@@ -144,10 +146,10 @@ def _read_zip(data: bytes) -> list[_RawFile]:
             declared_total += info.file_size
             entries.append((path, info))
             # Checked as entries are counted, not after: an archive of a
-            # million empty entries is refused at the 22nd.
+            # million empty entries is refused at the 102nd.
             if len(entries) > MAX_ENTRIES:
                 raise _reject(
-                    f"The archive has too many files (at most {MAX_FILES} plus agent.yaml)."
+                    f"The archive has too many files (at most {MAX_FILES}, prompts included, plus agent.yaml)."
                 )
         if declared_total > MAX_TOTAL_BYTES:
             raise _too_large("The archive is too large once unpacked (at most 1.25 MiB).")
@@ -238,7 +240,7 @@ async def build_import_payload(
                 continue
             raw.append(_RawFile(path=path, data=await _read_upload(upload, MAX_FILE_BYTES, path)))
         if len(raw) > (MAX_FILES if has_yaml_field else MAX_ENTRIES):
-            raise _reject(f"Too many files (at most {MAX_FILES} plus agent.yaml).")
+            raise _reject(f"Too many files (at most {MAX_FILES}, prompts included, plus agent.yaml).")
 
     seen: set[str] = set()
     total = 0

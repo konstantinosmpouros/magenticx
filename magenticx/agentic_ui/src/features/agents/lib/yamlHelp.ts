@@ -239,7 +239,7 @@ export const TEAM_RULES = [
 export const FILE_RULES = [
   "Prompts can be written inline, or point at .md files uploaded with the YAML or inside a .zip.",
   "The layout: AGENT.md for the agent, subagents/<name>.md for each sub-agent (subagents/<parent>--<name>.md deeper down).",
-  `At most ${MAX_FILES} files, 256 KiB each, 1 MiB in all; ${FILE_EXTENSIONS.join(" ")} only; folders at most ${MAX_PATH_DEPTH} deep.`,
+  `At most ${MAX_FILES} files of your own (the prompts are not counted), 256 KiB each, 1 MiB in all with the prompts; ${FILE_EXTENSIONS.join(" ")} only; folders at most ${MAX_PATH_DEPTH} deep.`,
   "Don't include agent.yaml twice — one manifest per agent (in a .zip, at its top or in one folder).",
 ];
 

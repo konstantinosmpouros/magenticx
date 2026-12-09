@@ -22,7 +22,10 @@ export const MAX_NAME_CHARS = 80;
 export const MAX_DESCRIPTION_CHARS = 50;
 export const MAX_SUBAGENT_NAME_CHARS = 48;
 export const MAX_SUBAGENT_DESCRIPTION_CHARS = 1000;
+/** The user's own reference files; the generated prompts don't count against it. */
 export const MAX_FILES = 20;
+/** The hard ceiling on everything a save stores, the prompts included. */
+export const MAX_STORED_FILES = 100;
 export const MAX_FILE_BYTES = 256 * 1024;
 export const MAX_PROMPT_BYTES = 64 * 1024;
 export const MAX_TOTAL_BYTES = 1024 * 1024;
@@ -92,11 +95,15 @@ export const draftFiles = (draft: AgentDraft): Array<{ path: string; content: st
   return files;
 };
 
-/** The definition's size against the server's quotas, for the Files section's meter. */
+/** A prompt's own entry in `draftFiles`: the agent's, or a sub-agent's at any depth. */
+const isPrompt = (owner: string): boolean => owner === "prompt" || owner.endsWith(".prompt");
+
+/** The definition's size against the server's quotas, for the Files section's meter:
+ *  the user's own files by count (the prompts are not counted), everything by size. */
 export const draftUsage = (draft: AgentDraft) => {
   const files = draftFiles(draft);
   return {
-    fileCount: files.length,
+    fileCount: files.filter((file) => !isPrompt(file.owner)).length,
     totalBytes: files.reduce((sum, file) => sum + byteLength(file.content), 0),
   };
 };
@@ -236,22 +243,25 @@ function treeIssues(draft: AgentDraft): DraftIssue[] {
   return issues;
 }
 
-/** A prompt's own entry in `draftFiles`: the agent's, or a sub-agent's at any depth. */
-const isPrompt = (owner: string): boolean => owner === "prompt" || owner.endsWith(".prompt");
-
 /**
- * The file quotas, counted over everything a save writes — the main prompt,
- * every sub-agent's prompt at every depth, and the reference files — exactly as
- * the server counts them.
+ * The file quotas, exactly as the server counts them: at most MAX_FILES of the
+ * user's own files (the prompts are not counted), at most MAX_STORED_FILES in
+ * all, and the byte limits over everything a save writes.
  */
 function fileIssues(draft: AgentDraft): DraftIssue[] {
   const issues: DraftIssue[] = [];
   const files = draftFiles(draft);
-  if (files.length > MAX_FILES) {
+  const own = files.filter((file) => !isPrompt(file.owner)).length;
+  if (own > MAX_FILES) {
+    issues.push(
+      issue("files", `An agent may have at most ${MAX_FILES} files of its own; this one has ${own}.`),
+    );
+  }
+  if (files.length > MAX_STORED_FILES) {
     issues.push(
       issue(
         "files",
-        `An agent may have at most ${MAX_FILES} files, its prompts included; this one has ${files.length}.`,
+        `An agent may store at most ${MAX_STORED_FILES} files, its prompts included; this one has ${files.length}.`,
       ),
     );
   }

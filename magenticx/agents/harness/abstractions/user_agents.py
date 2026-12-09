@@ -94,7 +94,11 @@ logger = get_logger(__name__)
 # An agent folder is prompts + config only — no scripts, no binaries. Narrower
 # than the skill allowlist on purpose.
 _ALLOWED_EXTENSIONS = frozenset({".md", ".txt", ".yaml", ".yml"})
+# The user's own reference files; the generated prompts (AGENT.md and one per
+# sub-agent) are not counted against it, so a deep tree never eats the user's
+# allowance. _MAX_STORED_FILES is the hard ceiling on everything stored.
 _MAX_FILES = 20
+_MAX_STORED_FILES = 100
 _MAX_FILE_BYTES = 256 * 1024            # 256 KiB — a prompt, not a payload
 _MAX_PROMPT_BYTES = 64 * 1024           # one agent's instructions; reference text goes in files
 _MAX_TOTAL_BYTES = 1024 * 1024          # 1 MiB per agent
@@ -404,8 +408,12 @@ def _reference_issues(
 def _file_issues(files: List[AgentFile]) -> Tuple[Dict[str, bytes], List[AgentIssue]]:
     """Check the uploaded files; returns the accepted ones by relative path."""
     issues: List[AgentIssue] = []
-    if len(files) > _MAX_FILES:
-        issues.append(_issue("files", f"Too many files: {len(files)} > {_MAX_FILES}."))
+    # Only the hard ceiling here: which files are prompts is known once the
+    # spec's references resolve (validate_definition counts the rest).
+    if len(files) > _MAX_STORED_FILES:
+        issues.append(_issue(
+            "files", f"Too many files: {len(files)} > {_MAX_STORED_FILES}, prompts included."
+        ))
 
     seen: Dict[str, bytes] = {}
     total = 0
@@ -493,8 +501,11 @@ def validate_definition(
         (f"{path}.prompt", f"sub-agent {' > '.join(names)!r} prompt", sa.prompt)
         for path, names, sa in walk_indexed(spec)
     ]
+    prompt_files: set[str] = set()
     for path, label, raw_ref in refs:
         rel = _normalise_prompt_ref(raw_ref)
+        if rel is not None:
+            prompt_files.add(rel)
         if rel is None:
             issues.append(_issue(
                 path, f"The {label} must be a relative path inside the agent folder (got {raw_ref!r})."
@@ -506,6 +517,13 @@ def validate_definition(
                 f"The {label} is over {_MAX_PROMPT_BYTES // 1024} KiB; move reference material "
                 "into a file of its own."
             )))
+
+    # The user's own files, the prompts left out.
+    own = len(seen.keys() - prompt_files)
+    if own > _MAX_FILES:
+        issues.append(_issue(
+            "files", f"Too many files: {own} > {_MAX_FILES} (the prompts are not counted)."
+        ))
 
     blocking = any(issue.severity == "error" for issue in issues)
     return (None if blocking else spec), issues

@@ -85,7 +85,7 @@ flowchart TD
 | Cap | None: every version is kept until the agent is deleted. Histories from before the cap was removed may start above v1, because the old 20-version cap dropped their oldest rows |
 | Numbering | 1, 2, 3, … per agent, always `max + 1`, never renumbered, so v7 is always the same snapshot |
 | Storage | One row per version: `spec` jsonb, `files` jsonb as `{path: {content, encoding}}` ([database-schema](../architecture/database-schema.md#agent_definition_versions)) |
-| Size | Each version is bounded by the definition limits (≤ 20 files, 1 MiB per agent); the number of versions is not |
+| Size | Each version is bounded by the definition limits (≤ 20 of the user's own files plus the prompts, 1 MiB per agent); the number of versions is not |
 
 ---
 
