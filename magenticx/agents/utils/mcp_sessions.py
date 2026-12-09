@@ -40,7 +40,7 @@ its sessions from a pool, and leaves them open for the owner's next run for
 ``MCP_SESSION_IDLE_SECONDS`` (10 minutes) after the last use. A pooled session
 belongs to one owner and one exact server configuration (URL, transport and
 headers, keyed by a hash — a changed credential is another session), so one
-user's session is never another's. A reused session must answer a ping
+user's session is never another's. A reused session idle over a minute must answer a ping
 first, or it is replaced; its tool list is read again when it no longer
 matches the approved hash, so a re-approval takes effect at once.
 :func:`warm_mcp_sessions` opens them ahead of a run (voice mode starting).
@@ -491,6 +491,9 @@ class _Pooled:
     idle_since: float = 0.0
     #: The tool list read again after the approved hash moved (None: the opening one).
     served: list[types.Tool] | None = None
+    #: The approved hash the list was last checked against: read again only when
+    #: the approval moves, not on every run of a server that changed anyway.
+    checked_hash: str | None = None
 
 
 _pool: dict[str, _Pooled] = {}
@@ -499,6 +502,10 @@ _reaper: asyncio.Task[None] | None = None
 _closing: set[asyncio.Task[None]] = set()
 #: How often idle sessions are looked for.
 _REAP_EVERY_SECONDS = 30.0
+#: A session used this recently is trusted without a ping: a server does not
+#: expire a session a minute after it last answered, and the ping costs a round
+#: trip through the proxy on every turn of a conversation.
+_FRESH_SECONDS = 60.0
 
 
 def _pool_key(owner: str, server: _Server) -> str:
@@ -615,7 +622,8 @@ async def _ready_pooled(owner: str, server: _Server) -> tuple[str, _Pooled, tupl
     """The owner's session to ``server``, ready for a run: reused if it still answers, else new."""
     key, pooled, reused = _acquire(owner, server)
     result = await _await_ready(pooled.held)
-    if reused and not isinstance(result, str) and not await _still_answers(result[0]):
+    fresh = asyncio.get_running_loop().time() - pooled.idle_since < _FRESH_SECONDS
+    if reused and not fresh and not isinstance(result, str) and not await _still_answers(result[0]):
         pooled.users -= 1
         _evict(key)
         key, pooled, _ = _acquire(owner, server)
@@ -624,9 +632,13 @@ async def _ready_pooled(owner: str, server: _Server) -> tuple[str, _Pooled, tupl
         return key, pooled, result
     session, served = result
     served = pooled.served if pooled.served is not None else served
-    if server.tools_hash is not None and served_tools_hash(served) != server.tools_hash and reused:
+    stale = server.tools_hash is not None and served_tools_hash(served) != server.tools_hash
+    if stale and reused and pooled.checked_hash != server.tools_hash:
         # The approved list moved since this session opened (a re-approval):
         # read the tools again rather than drop the server until it closes.
+        # Once per approval: a server that changed its tools since the user
+        # approved them stays dropped without a re-read on every run.
+        pooled.checked_hash = server.tools_hash
         try:
             served = await asyncio.wait_for(_list_tools(session), settings.mcp.connect_timeout_seconds)
             pooled.served = served

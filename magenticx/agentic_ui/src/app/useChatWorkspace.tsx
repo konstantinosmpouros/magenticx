@@ -101,7 +101,7 @@ import {
   pendingTimelineInterrupts,
   type BackgroundTasksContextValue,
 } from "@/features/inference";
-import { getAgents, getConversationDetail, getSuggestions } from "@/shared/lib/api";
+import { getAgents, getConversationDetail, getSuggestions, warmMcpSessions } from "@/shared/lib/api";
 
 // The two conversation-body surfaces this hook renders via renderConversationBody.
 import ChatBody from "@/features/chat/components/ChatBody";
@@ -1065,6 +1065,14 @@ export function useChatWorkspace({
     currentConversationId: currentConversation?.id || null,
     isPrivateMode,
   });
+
+  // Opening a conversation or a new chat: the user's MCP sessions start
+  // opening now, so the next answer does not wait seconds for them (throttled
+  // in the API call; the agents service keeps them open between runs).
+  useEffect(() => {
+    if (!workspaceUserId || isPageRoute) return;
+    void warmMcpSessions(workspaceUserId);
+  }, [workspaceUserId, isPageRoute, conversationId]);
 
   // Everything the URL does to the workspace: loading `:conversationId` (with
   // the generation guard that makes the newest navigation win), hydrating a

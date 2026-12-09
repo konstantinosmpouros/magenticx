@@ -88,15 +88,21 @@ export async function transcribeVoiceTurn(
 }
 
 /**
- * Voice mode started: the bridge opens the user's MCP sessions now, so the
- * first spoken turn does not wait seconds for them. Answers at once.
+ * Voice mode's experimental realtime voice: the browser's WebRTC offer for a
+ * Realtime model that reads the answer aloud, answered with OpenAI's SDP (the
+ * bridge opens it on the user's own key; the key never reaches the browser).
  */
-export async function warmVoiceSession(userId: string): Promise<void> {
-  await requestJson(`${VOICE_BASE_PATH}/agent/${userId}/warm`, {
+export async function openVoiceSpeaker(userId: string, sdp: string, voice?: RealtimeVoice): Promise<string> {
+  const data = await requestJson(`${VOICE_BASE_PATH}/agent/${userId}/speaker`, {
     method: "POST",
     csrf: true,
-    fallbackMessage: "Failed to prepare voice mode",
+    body: voice ? { sdp, voice: normalizeRealtimeVoice(voice) } : { sdp },
+    fallbackMessage: "Failed to open the realtime voice",
   });
+  if (!data || typeof (data as { sdp?: unknown }).sdp !== "string") {
+    throw new Error("Invalid realtime voice response.");
+  }
+  return (data as { sdp: string }).sdp;
 }
 
 /** Voice mode: one piece of the streaming answer, spoken in the user's voice (audio/mpeg). */

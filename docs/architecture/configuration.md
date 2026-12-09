@@ -520,8 +520,14 @@ LangGraph + DeepAgents runtime. Configuration splits into runtime infra, the dur
 
 | Env var | Default | What it does |
 | --- | --- | --- |
-| `OPENAI_STT_MODEL` | `gpt-4o-transcribe` | Dictation (speech-to-text) model. |
-| `READ_ALOUD_MODEL` | `gpt-4o-mini-tts` | Read-aloud (TTS) model. |
+| `OPENAI_STT_MODEL` | `gpt-transcribe` | Dictation and voice-mode speech-to-text model. A `gpt-transcribe*` model also gets the speaker's likely languages as `languages`; older ones only the `prompt` hint. (`gpt-4o-transcribe` shuts down 2027-02-26.) |
+| `READ_ALOUD_MODEL` | `gpt-4o-mini-tts-2025-12-15` | Read-aloud and voice-mode TTS model. The `gpt-4o-mini-tts` family shuts down 2027-01-06; its successor is a Realtime-API model (not on `/v1/audio/speech`). |
+| `REALTIME_SPEAKER_MODEL` | `gpt-realtime-2.1-mini` | Voice mode's voice: the Realtime model used only to read the agent's answer aloud (the Speech API is its fallback). |
+| `REALTIME_SPEAKER_URL` | `https://api.openai.com/v1/realtime/calls` | Where the browser's WebRTC offer is sent (OpenAI's unified interface). |
+| `REALTIME_SPEAKER_TIMEOUT_SECONDS` | `20` | Deadline for that SDP exchange (0 < x ≤ 120). |
+| `REALTIME_SPEAKER_MAX_OUTPUT_TOKENS` | `4096` | Ceiling per spoken piece (256–16,384), so a runaway reply is cut on the user's key. |
+| `REALTIME_SPEAKER_INSTRUCTIONS` | read every message aloud word for word, never answer it, in a warm conversational voice with a native accent | The reader's session instructions (≤ 2,000 characters). |
+| `READ_ALOUD_INSTRUCTIONS` | a warm, lively, conversational tone with emotion that follows the meaning and a native accent | How the voice speaks, sent as `instructions` to every TTS call on a model that takes them (not `tts-1*`). Empty sends none. |
 | `READ_ALOUD_FORMAT` | `mp3` | Read-aloud audio format. |
 | `REALTIME_SUPPORTED_VOICES` | `alloy,ash,ballad,coral,echo,sage,shimmer,verse,marin,cedar` (CSV) | Voice allow-list for read-aloud (voice mode speaks through it). |
 

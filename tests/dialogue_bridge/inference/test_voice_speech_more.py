@@ -131,6 +131,14 @@ def test_the_browser_decides_without_a_scripted_message():
     assert likely_languages([], ["xx", "not a tag"]) == ["en"]
 
 
+def test_someone_who_writes_greek_elsewhere_is_heard_in_greek_here():
+    # A new (or Latin-only) conversation on an English browser: the user's other
+    # conversations decide, before the browser.
+    assert likely_languages(["Tubu namare"], ["en-US"], history_texts=["Γεια σου", "Hi"]) == ["el", "en"]
+    # The open conversation's own script still comes first.
+    assert likely_languages(["Привет"], ["en-US"], history_texts=["Γεια σου"]) == ["ru", "el"]
+
+
 def test_at_most_two_languages_the_newest_script_first():
     assert likely_languages(["Привет", "Γεια"], ["de"]) == ["el", "ru"]
 

@@ -131,6 +131,31 @@ async def test_dictation_route_forwards_voice_modes_language_hint(client, agents
     assert "prompt" not in calls[1]  # dictation: no hint, no lock
 
 
+async def test_gpt_transcribe_gets_the_languages_as_codes(client, agents_service, internal_headers, monkeypatch):
+    calls: list[dict] = []
+
+    class _Recording:
+        def create(self, **kwargs):
+            calls.append(kwargs)
+            return SimpleNamespace(text="γεια")
+
+    monkeypatch.setattr(
+        agents_service.router_voice, "sdk_client",
+        lambda api_key: SimpleNamespace(audio=SimpleNamespace(transcriptions=_Recording())),
+    )
+    settings = agents_service.settings_module.settings
+    form = {"prompt": "The speaker speaks Greek or English.", "languages": "el,en,<x>,toolong"}
+    monkeypatch.setattr(settings.runtime_models, "dictation", "gpt-transcribe")
+    await client.post("/dictate/transcribe", headers=internal_headers,
+                      files={"file": ("turn.wav", b"wave", "audio/wav")}, data=form)
+    # An older model has no such field: the prompt alone carries the hint.
+    monkeypatch.setattr(settings.runtime_models, "dictation", "gpt-4o-transcribe")
+    await client.post("/dictate/transcribe", headers=internal_headers,
+                      files={"file": ("turn.wav", b"wave", "audio/wav")}, data=form)
+    assert calls[0]["languages"] == ["el", "en"]  # only well-formed codes pass
+    assert "languages" not in calls[1] and calls[1]["prompt"].startswith("The speaker")
+
+
 async def test_dictation_route_rejects_empty_audio(client, internal_headers):
     response = await client.post(
         "/dictate/transcribe",

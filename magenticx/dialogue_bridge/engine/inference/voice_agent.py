@@ -15,41 +15,39 @@ calls, on the user's own OpenAI key (plan 47 §3.6):
   heard before the agent has finished. The text is made speakable first
   (``spoken_answer.speakable``: no address read out, no Markdown punctuation).
 
-Both are bounded (the audio by the dictation cap, the text by
-``VOICE_SPEAK_MAX_CHARS``) and rate limited on their own bucket.
+* :func:`open_speaker` — the experimental realtime voice: instead of one
+  :func:`speak` call per piece, the browser opens one WebRTC session with a
+  Realtime model that reads each piece aloud, its audio streamed as it is made.
+  Only the SDP offer and answer pass through here (to the agents service, on
+  the user's key); the audio goes between the browser and OpenAI.
 
-* :func:`warm_mcp_sessions` — when voice mode starts, the user's MCP sessions
-  are opened ahead of the first turn (agents ``POST /mcp/warm``), so that turn
-  does not wait seconds for the connections. Off the request: the browser does
-  not wait for it, and a failure only means the first turn opens them itself.
+All are bounded (the audio by the dictation cap, the text by
+``VOICE_SPEAK_MAX_CHARS``, the offer by the schema) and rate limited on their
+own bucket.
 """
 from __future__ import annotations
 
-import asyncio
-
 import httpx
 from fastapi import HTTPException, status
+from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.error_handling import upstream_error_handler
 from core.logging import get_context, get_logger
 from core.security.internal_trust import internal_service_headers
 from core.security.tls import get_httpx_verify
 from core.settings import settings
-from engine.agents.mcp_access import build_bundle
+from engine.account import providers
 from engine.inference import voice_languages
 from engine.inference.speech import generate_read_aloud_audio, transcribe_dictation_audio
 from engine.inference.spoken_answer import speakable
-from engine.inference.voice import load_owned_voice_conversation, recent_texts, transcription_prompt
-from schema import DictationResponse
-
-logger = get_logger(__name__)
-
-_MCP_WARM_ENDPOINT = f"{settings.upstream.agents_service_url.rstrip('/')}/mcp/warm"
-#: Opening a user's sessions: each server has its own connect deadline at the
-#: agents service; this bounds the whole call.
-_MCP_WARM_TIMEOUT_SECONDS = 30.0
-#: Warm-ups in flight, held so the event loop keeps them.
-_warming: set[asyncio.Task[None]] = set()
+from engine.inference.voice import (
+    load_owned_voice_conversation,
+    recent_history_texts,
+    recent_texts,
+    transcription_prompt,
+)
+from schema import DictationResponse, VoiceSpeakerOut
 
 #: How many browser language tags a turn may name.
 _MAX_BROWSER_LANGUAGES = 8
@@ -73,13 +71,18 @@ async def transcribe_turn(
 ) -> DictationResponse:
     """One spoken turn to text, hinted with the languages the user likely speaks."""
     conversation = await load_owned_voice_conversation(db, user_id, conversation_id) if conversation_id else None
-    languages = voice_languages.likely_languages(recent_texts(conversation), browser_languages)
+    languages = voice_languages.likely_languages(
+        recent_texts(conversation),
+        browser_languages,
+        history_texts=await recent_history_texts(db, user_id),
+    )
     return await transcribe_dictation_audio(
         audio,
         user_id=user_id,
         filename=filename,
         content_type=content_type,
         prompt=transcription_prompt(languages),
+        languages=languages,
     )
 
 
@@ -96,31 +99,49 @@ async def speak(text: str, voice: str, *, user_id: str) -> tuple[bytes, str]:
     return await generate_read_aloud_audio(spoken, voice, user_id=user_id)
 
 
-async def warm_mcp_sessions(db: AsyncSession, user_id: str) -> bool:
-    """Start opening the user's MCP sessions at the agents service; ``False`` when they have none.
+logger = get_logger(__name__)
 
-    The bundle (the user's servers and their credentials) is built here, as for
-    a run, and sent once, in the request body only.
+_SPEAKER_ENDPOINT = f"{settings.upstream.agents_service_url.rstrip('/')}/voice/speaker-session"
+
+
+async def open_speaker(sdp: str, voice: str, *, user_id: str) -> VoiceSpeakerOut:
+    """OpenAI's WebRTC answer for the browser's offer: the realtime reader, on the user's own key.
+
+    Not retried: each attempt would open another paid session.
     """
-    bundle = await build_bundle(db, user_id)
-    if bundle is None or not bundle.servers:
-        return False
-    body = {"user_id": user_id, "mcp_access": bundle.wire()}
-    task = asyncio.create_task(_post_warm(body, get_context().get("request_id")))
-    _warming.add(task)
-    task.add_done_callback(_warming.discard)
-    return True
-
-
-async def _post_warm(body: dict, request_id: str | None) -> None:
-    """Ask the agents service to open the sessions; a failure is logged, never raised."""
+    headers = internal_service_headers(get_context().get("request_id"))
+    headers.update(await providers.required_headers(user_id, ["openai"], kind="voice_speaker"))
     try:
-        async with httpx.AsyncClient(timeout=_MCP_WARM_TIMEOUT_SECONDS, verify=get_httpx_verify()) as client:
-            response = await client.post(_MCP_WARM_ENDPOINT, json=body, headers=internal_service_headers(request_id))
+        async with httpx.AsyncClient(timeout=settings.http.generation_timeout, verify=get_httpx_verify()) as client:
+            response = await client.post(_SPEAKER_ENDPOINT, json={"sdp": sdp, "voice": voice}, headers=headers)
             response.raise_for_status()
-    except httpx.HTTPError as exc:
-        logger.info("mcp_warm_failed", "MCP sessions could not be opened ahead of voice mode",
-                    error_type=type(exc).__name__)
+    except httpx.HTTPStatusError as exc:
+        await providers.raise_if_key_rejected(user_id, exc.response, source="voice_speaker")
+        upstream_error_handler.raise_http_error(
+            logger, exc,
+            event="voice_speaker_upstream_failed",
+            message="Realtime reader session request failed",
+            public_detail="The realtime voice is unavailable right now. Please try again.",
+            upstream_service="agents", operation="voice_speaker",
+        )
+    except httpx.RequestError as exc:
+        upstream_error_handler.raise_request_error(
+            logger, exc,
+            event="voice_speaker_upstream_unavailable",
+            message="Realtime reader session request could not be completed",
+            public_detail="The realtime voice is unavailable right now. Please try again.",
+            upstream_service="agents", operation="voice_speaker",
+        )
+    try:
+        return VoiceSpeakerOut.model_validate(response.json())
+    except (ValueError, ValidationError) as exc:
+        upstream_error_handler.raise_invalid_response(
+            logger, exc,
+            event="voice_speaker_invalid_payload",
+            message="Realtime reader session returned an invalid payload",
+            public_detail="The realtime voice is unavailable right now. Please try again.",
+            upstream_service="agents", operation="voice_speaker",
+        )
 
 
-__all__ = ["parse_browser_languages", "speak", "transcribe_turn", "warm_mcp_sessions"]
+__all__ = ["open_speaker", "parse_browser_languages", "speak", "transcribe_turn"]

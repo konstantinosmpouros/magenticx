@@ -106,6 +106,7 @@ async def test_a_session_idle_past_the_limit_is_closed(m, monkeypatch):
 
 
 async def test_a_reused_session_that_stops_answering_is_replaced(m, monkeypatch):
+    monkeypatch.setattr(m.sessions, "_FRESH_SECONDS", 0.0)
     await _run(m, _bundle(m), "user-a")
 
     async def silent(_session):
@@ -114,6 +115,22 @@ async def test_a_reused_session_that_stops_answering_is_replaced(m, monkeypatch)
     monkeypatch.setattr(m.sessions, "_still_answers", silent)
     await _run(m, _bundle(m), "user-a")
     assert m.opens == ["r-docs", "r-docs"]
+
+
+async def test_a_session_used_a_moment_ago_is_not_pinged(m, monkeypatch):
+    pings: list[int] = []
+
+    async def counting(_session):
+        pings.append(1)
+        return True
+
+    monkeypatch.setattr(m.sessions, "_still_answers", counting)
+    await _run(m, _bundle(m), "user-a")
+    await _run(m, _bundle(m), "user-a")
+    assert pings == []  # used a moment ago: trusted without a round trip
+    monkeypatch.setattr(m.sessions, "_FRESH_SECONDS", 0.0)
+    await _run(m, _bundle(m), "user-a")
+    assert pings == [1]
 
 
 async def test_warming_opens_the_sessions_ahead_of_the_run(m):
@@ -128,3 +145,23 @@ async def test_pooling_off_closes_every_session_after_its_run(m, monkeypatch):
     await _run(m, _bundle(m), "user-a")
     assert m.opens == ["r-docs", "r-docs"]
     assert await m.sessions.warm_mcp_sessions(_bundle(m), owner="user-a") == 0
+
+
+async def test_a_server_that_changed_is_read_again_once_per_approval(m, monkeypatch):
+    reads: list[int] = []
+    real_list = m.sessions._list_tools
+
+    async def counting_list(session):
+        reads.append(1)
+        return await real_list(session)
+
+    monkeypatch.setattr(m.sessions, "_list_tools", counting_list)
+    stale = m.schema.McpAccessBundle.model_validate({"servers": [{
+        "id": "r-docs", "kind": "remote", "url": "https://docs.example.com/mcp", "prefix": "docs",
+        "headers": {"Authorization": "Bearer sk-docs-0123456789"}, "tools_hash": "0" * 64,
+    }]})
+    for _ in range(3):
+        async with m.sessions.open_mcp_sessions(stale, owner="user-a") as run_tools:
+            assert run_tools.outcomes["r-docs"] == "changed"
+    # One read on opening, one re-read for this approval, none after.
+    assert len(reads) == 2

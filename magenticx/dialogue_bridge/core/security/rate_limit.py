@@ -306,6 +306,9 @@ suggestions_rate_limit = rate_limit(
 # ``/rename`` with no text: a title written by the user's main model — per
 # user, after auth + CSRF, like the suggestions it shares the model cost with.
 title_generate_rate_limit = _per_user("title_generate", "title-generate")
+# Opening a user's MCP sessions ahead of a run (voice mode starting, a
+# conversation opening): each opens their stored credentials, so it is bounded.
+mcp_warm_rate_limit = _per_user("mcp_warm", "mcp-warm")
 
 # Background tasks (plan 41) — per user, after auth (+ CSRF on mutations).
 # Reading the tree is cheap and frequent (every conversation open); stopping a

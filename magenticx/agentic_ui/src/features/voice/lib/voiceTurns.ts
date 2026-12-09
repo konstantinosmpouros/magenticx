@@ -246,6 +246,37 @@ export function nextSpokenPieces(
 }
 
 // ---------------------------------------------------------------------------
+// Speakable text (the realtime voice reads straight from the browser)
+// ---------------------------------------------------------------------------
+
+const IMAGE = /!\[([^\]]*)\]\([^)]*\)/g;
+const LINK = /\[([^\]]+)\]\((?:[^()]|\([^)]*\))*\)/g;
+const AUTOLINK = /<https?:\/\/[^>\s]+>/g;
+const URL_TEXT = /\b(?:https?:\/\/|www\.)[^\s<>()[\]]+/gi;
+const CITATION = /\[src:[^\]]*\]/g;
+const MARKS = /(\*\*|__|`+|^#{1,6}\s+|^\s*>\s?)/gm;
+
+/**
+ * `text` as it should be said: the bridge's `spoken_answer.speakable`, in the
+ * browser. The realtime voice reads straight from here (the standard
+ * fallback gets it from the bridge's speak route), so it must never be handed
+ * an address, a citation marker or Markdown punctuation either.
+ */
+export function speakableText(text: string): string {
+  return (text || "")
+    .replace(IMAGE, (_m, alt: string) => alt.trim())
+    .replace(LINK, (_m, label: string) => label)
+    .replace(AUTOLINK, "")
+    .replace(URL_TEXT, "")
+    .replace(CITATION, "")
+    .replace(MARKS, "")
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/[ \t]+([.,;:!?])/g, "$1")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+// ---------------------------------------------------------------------------
 // What voice mode says on its own
 // ---------------------------------------------------------------------------
 

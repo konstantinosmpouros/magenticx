@@ -32,13 +32,26 @@ def normalize_realtime_voice(voice: str | None) -> str:
     return selected if selected in settings.runtime_models.realtime_voices else _FALLBACK_VOICE
 
 
+def _speech_instructions(model: str) -> dict[str, str]:
+    """``{"instructions": …}`` for a model that takes them (the gpt-*-tts family), else nothing.
+
+    tts-1 / tts-1-hd refuse the field, so it is never sent to them.
+    """
+    instructions = settings.runtime_models.read_aloud_instructions.strip()
+    if not instructions or model.startswith("tts-1"):
+        return {}
+    return {"instructions": instructions}
+
+
 def _generate_speech_sync(text: str, voice: str, api_key: SecretStr) -> bytes:
     """One read-aloud call on the caller's key (a client per request, never shared)."""
+    model = settings.runtime_models.read_aloud
     response = sdk_client(api_key).audio.speech.create(
-        model=settings.runtime_models.read_aloud,
+        model=model,
         voice=voice,
         input=text,
         response_format=settings.runtime_models.read_aloud_format,
+        **_speech_instructions(model),
     )
     audio = getattr(response, "content", None)
     if isinstance(audio, bytes):

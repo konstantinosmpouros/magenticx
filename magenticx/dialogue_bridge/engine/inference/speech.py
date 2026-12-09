@@ -63,6 +63,16 @@ async def read_capped_dictation_audio(audio: UploadFile) -> bytes:
     return bytes(buffer)
 
 
+def _transcription_form(prompt: str | None, languages: list[str] | None) -> dict[str, str] | None:
+    """The form fields of a transcription request beside the audio, or None."""
+    form: dict[str, str] = {}
+    if prompt:
+        form["prompt"] = prompt
+    if languages:
+        form["languages"] = ",".join(languages)
+    return form or None
+
+
 async def transcribe_dictation_audio(
     audio_bytes: bytes,
     *,
@@ -70,11 +80,13 @@ async def transcribe_dictation_audio(
     filename: str | None = None,
     content_type: str | None = None,
     prompt: str | None = None,
+    languages: list[str] | None = None,
 ) -> DictationResponse:
     """Speech to text on the user's own OpenAI key (plan 47 §3.6).
 
     ``prompt`` is the voice mode's language hint ("The speaker speaks Greek or
-    English."), built from the known-language table — never client text.
+    English."), built from the known-language table — never client text;
+    ``languages`` the same languages as codes, for a model that takes them.
     """
     if not audio_bytes:
         raise HTTPException(
@@ -98,7 +110,7 @@ async def transcribe_dictation_audio(
                 lambda: client.post(
                     _DICTATION_ENDPOINT,
                     files=files,
-                    data={"prompt": prompt} if prompt else None,
+                    data=_transcription_form(prompt, languages),
                     headers=upstream_headers,
                 ),
                 upstream_service="agents",

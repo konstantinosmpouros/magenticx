@@ -164,7 +164,7 @@ export {
   transcribeDictation,
   transcribeVoiceTurn,
   speakVoiceText,
-  warmVoiceSession,
+  openVoiceSpeaker,
 } from "./voice";
 
 export {
@@ -173,6 +173,7 @@ export {
   getActiveInferenceRuns,
   cancelInferenceRun,
   resumeInferenceRun,
+  warmMcpSessions,
 } from "./inference";
 export type { ResumeInferenceRunBody } from "./inference";
 

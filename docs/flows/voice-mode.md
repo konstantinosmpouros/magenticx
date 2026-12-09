@@ -19,9 +19,9 @@ sequenceDiagram
 
     B->>B: microphone → turn detector (loudness): a turn starts, a pause ends it
     B->>Br: POST /v1/voice/agent/{uid}/transcribe (16 kHz WAV, conversationId, browserLanguages)
-    Br->>Br: likely languages (conversation script, browser) → hint
+    Br->>Br: likely languages (conversation script, the user's other recent conversations, browser) → hint + codes
     Br->>A: POST /dictate/transcribe (+ prompt "The speaker speaks Greek or English.")
-    A->>O: audio.transcriptions (gpt-4o-transcribe, prompt)
+    A->>O: audio.transcriptions (gpt-transcribe, prompt + languages)
     O-->>B: the turn's text (via agents, bridge)
     B->>Br: the chat's own send (handleSendMessage(text)) → an ordinary run
     Note over Br,A: the agent answers with tools, memory, approvals; saved like any turn,<br/>and the run goes on on the server if the tab closes
@@ -30,7 +30,7 @@ sequenceDiagram
         B->>Br: POST /v1/voice/agent/{uid}/speak (a sentence or a few)
         Br->>Br: speakable(): no address, citation marker or Markdown read out
         Br->>A: POST /speech/read-aloud
-        A->>O: TTS (gpt-4o-mini-tts)
+        A->>O: TTS (gpt-4o-mini-tts-2025-12-15, instructions)
         O-->>B: audio/mpeg, played in order
     end
 ```
@@ -43,13 +43,19 @@ sequenceDiagram
 
 **Speaking over the answer** stops the audio, drops the queued pieces and stops the run (`handleStopStreaming`); the new turn is heard as usual. A new turn while the agent is still working on the last one (nothing spoken yet) replaces it the same way: that run stops and the new turn is sent. **Mute** stops listening; the answer still plays.
 
+**The voice is a Realtime model that only reads** (`features/voice/lib/realtimeSpeaker.ts`). One WebRTC session per voice session with `gpt-realtime-2.1-mini` (`REALTIME_SPEAKER_MODEL`), used only as a reader: the browser's offer goes to `POST /v1/voice/agent/{uid}/speaker` → agents `POST /voice/speaker-session` → OpenAI's `/v1/realtime/calls` on the user's own key (the key never reaches the browser); the audio then flows OpenAI → browser, streamed as it is made, so the first words are heard well before a whole piece could be synthesised. The session never listens (the browser sends silence; no turn detection) and keeps no conversation: each piece is an out-of-band `response.create` with `conversation: "none"` and the piece as its only input, read word for word in a warm conversational voice by the session's instructions (`REALTIME_SPEAKER_INSTRUCTIONS`). The text is made speakable in the browser first (`speakableText`, the bridge's `speakable` ported). One response at a time; the next piece is sent when the last is done, while its audio still plays. Speaking over it sends `response.cancel` + `output_audio_buffer.clear`.
+
+**Fallback.** If the realtime voice cannot connect, or fails mid-session, voice mode says so once and the standard voice speaks instead: each piece through `POST /v1/voice/agent/{uid}/speak` (the Speech API, `READ_ALOUD_MODEL` with `READ_ALOUD_INSTRUCTIONS`, the same model as the messages' Read aloud), its whole audio fetched, then played.
+
+**Warm MCP sessions.** As voice mode starts, the UI calls `POST /v1/inference/runs/{user_id}/warm` (also called when a conversation opens, see `mcp-servers.md`): the user's MCP sessions open while the microphone does, so the first spoken turn does not wait for them.
+
 **Limits** (see also Limits below): the session closes after 3 minutes nobody speaks in (a long turn restarts the clock every few seconds) and ends at 30 minutes with a notice a minute before; a typed message is cut at 4,000 characters; the bridge caps a spoken piece at `VOICE_SPEAK_MAX_CHARS` (600) and both routes share the `voice-turn` rate limit (`VOICE_TURN_RATE_LIMIT_*`, 120 a minute per user).
 
 | Route | What |
 | --- | --- |
 | `POST /v1/voice/agent/{user_id}/transcribe` | multipart `audio` (any `audio/*`, the dictation size cap), optional `conversationId` (must be the user's) and `browserLanguages` (comma-separated, ≤ 8) → `{text}` |
-| `POST /v1/voice/agent/{user_id}/warm` | Voice mode started: the bridge builds the user's MCP access bundle and asks the agents service (`POST /mcp/warm`) to open those sessions now, off the request → `202 {warming}`. The first spoken turn then finds them open (they stay warm 10 minutes, see `mcp-servers.md`) |
-| `POST /v1/voice/agent/{user_id}/speak` | `{text (≤ 600 after the schema's 4,000), voice?}` → `audio/mpeg`; 400 when nothing speakable is left, 413 over the limit |
+| `POST /v1/voice/agent/{user_id}/speaker` | The realtime voice: `{sdp (≤ 20,000), voice?}` (the browser's WebRTC offer) → `{sdp, model, voice}` (OpenAI's answer); not retried (each try would open a paid session) |
+| `POST /v1/voice/agent/{user_id}/speak` | (the fallback voice) `{text (≤ 600 after the schema's 4,000), voice?}` → `audio/mpeg`; 400 when nothing speakable is left, 413 over the limit |
 
 ---
 
@@ -253,7 +259,7 @@ Default: `"alloy"`. Invalid values are silently normalized to the default by bot
 
 ### Languages
 
-There is no language setting. `LANGUAGE_NAMES` in `engine/inference/voice_languages.py` lists the 18 languages voice mode knows by name (ISO 639-1 code → English name); each turn's transcription is hinted with the one or two of them the user likely speaks. Adding one is a line in that table, plus a script pattern if it has its own script. The old `user_preferences.voice_mode_language` column was dropped by migration `0075_drop_voice_mode_language`.
+There is no language setting. `LANGUAGE_NAMES` in `engine/inference/voice_languages.py` lists the 18 languages voice mode knows by name (ISO 639-1 code → English name); each turn's transcription is hinted with the one or two of them the user likely speaks: the open conversation's script first, then the last-message previews of the user's 8 latest conversations (`recent_history_texts`, so someone who writes Greek elsewhere is heard in Greek in a new or Latin-only conversation, whatever the browser says), then the browser's languages, then `VOICE_MODE_DEFAULT_LANGUAGES` and English. They reach speech-to-text twice: as the `prompt` sentence and, for a `gpt-transcribe` model, as the `languages` codes. Adding one is a line in that table, plus a script pattern if it has its own script. The old `user_preferences.voice_mode_language` column was dropped by migration `0075_drop_voice_mode_language`.
 
 **Why the languages are named, not detected freely.** Speech-to-text picking among ~100 languages from a short or noisy turn can write Greek down as Spanish (five shared vowels, a syllable-timed rhythm) — the OpenAI Realtime session voice mode used to be did, and answered in Spanish. Narrowed to "Greek or English?", the choice is easy: `transcription_prompt()` hints every turn's transcription with the likely languages (`"The speaker speaks Greek or English."`), without a `language` lock, so speech in another language is still transcribed. The agent then answers in the language of the message, as in a typed chat.
 

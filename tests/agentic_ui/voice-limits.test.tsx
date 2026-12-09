@@ -9,8 +9,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * stops the voice and the run, and the session's limits close it.
  */
 
-const api = vi.hoisted(() => ({ transcribeVoiceTurn: vi.fn(), speakVoiceText: vi.fn(), warmVoiceSession: vi.fn() }));
+const api = vi.hoisted(() => ({
+  transcribeVoiceTurn: vi.fn(),
+  speakVoiceText: vi.fn(),
+  warmMcpSessions: vi.fn(),
+  openVoiceSpeaker: vi.fn(),
+}));
 vi.mock("@/shared/lib/api", () => api);
+// The realtime voice's WebRTC side is the browser's: faked here, its own logic
+// (pieces one at a time, measures) is pure and lives in realtimeSpeaker.ts.
+const realtime = vi.hoisted(() => ({ createRealtimeSpeaker: vi.fn() }));
+vi.mock("@/features/voice/lib/realtimeSpeaker", () => realtime);
 
 import { useVoiceAgentSession } from "@/features/voice/hooks/useVoiceAgentSession";
 import { VOICE_IDLE_MS, VOICE_SESSION_MAX_MS, VOICE_TEXT_MAX_CHARS } from "@/shared/lib/consts";
@@ -75,7 +84,10 @@ beforeEach(() => {
   track.stop.mockClear();
   api.transcribeVoiceTurn.mockReset().mockResolvedValue("Γεια σου, τι κάνεις;");
   api.speakVoiceText.mockReset().mockResolvedValue(new Blob(["mp3"], { type: "audio/mpeg" }));
-  api.warmVoiceSession.mockReset().mockResolvedValue(undefined);
+  api.warmMcpSessions.mockReset().mockResolvedValue(undefined);
+  // No WebRTC in tests: the realtime voice refuses, and the standard voice
+  // speaks (its fallback) unless a test hands back a working one.
+  realtime.createRealtimeSpeaker.mockReset().mockRejectedValue(new Error("no WebRTC here"));
   vi.stubGlobal("AudioContext", FakeAudioContext);
   Object.defineProperty(navigator, "mediaDevices", {
     configurable: true,
@@ -229,7 +241,45 @@ describe("voice mode running the agent", () => {
 
   it("opens the user's MCP sessions as soon as voice mode starts", async () => {
     await openSession();
-    expect(api.warmVoiceSession).toHaveBeenCalledWith("u1");
+    expect(api.warmMcpSessions).toHaveBeenCalledWith("u1");
+  });
+
+  it("the realtime voice reads the answer, not the speech route", async () => {
+    const said: string[] = [];
+    let hooks: { onSound: () => void; onIdle: () => void } | null = null;
+    realtime.createRealtimeSpeaker.mockImplementation(async (options) => {
+      hooks = options;
+      return { stream: { id: "realtime" }, say: (text: string) => said.push(text), stop: vi.fn(), busy: () => false, close: vi.fn() };
+    });
+    const { hook } = await openSession();
+    expect(hook.result.current.replyStream).toEqual({ id: "realtime" });
+    await act(async () => {
+      speakFor(800, 0.3);
+      speakFor(1200, 0.001);
+    });
+    await waitFor(() => expect(api.transcribeVoiceTurn).toHaveBeenCalled());
+    await act(async () => {
+      hook.rerender({ current: run({ text: "Καλά είμαι! Εσύ " }) });
+    });
+    expect(said).toEqual(["Καλά είμαι!"]);
+    expect(api.speakVoiceText).not.toHaveBeenCalled();
+    await act(async () => hooks?.onSound());
+    expect(hook.result.current.status).toBe("speaking");
+  });
+
+  it("falls back to the standard voice when the realtime one cannot connect", async () => {
+    const { hook, toast } = await openSession();
+    expect(hook.result.current.status).toBe("listening");
+    expect(toast).toHaveBeenCalled();
+    await act(async () => {
+      speakFor(800, 0.3);
+      speakFor(1200, 0.001);
+    });
+    await waitFor(() => expect(api.transcribeVoiceTurn).toHaveBeenCalled());
+    await act(async () => {
+      hook.rerender({ current: run({ text: "Καλά είμαι! Εσύ " }) });
+    });
+    await waitFor(() => expect(api.speakVoiceText).toHaveBeenCalledWith("u1", "Καλά είμαι!", undefined));
   });
 
   it("cuts a typed message at its limit", async () => {

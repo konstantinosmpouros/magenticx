@@ -16,10 +16,9 @@ import { VoiceGenderIcon } from "./icons";
 import { PREMIUM_MENU_CLASS } from "@/shared/ui/premium-modal-shell";
 
 /**
- * VoiceTab — how agents sound, kept minimal like the other tabs: the
- * realtime voice (each previewed with ▶ before choosing) and the voice-mode
- * language, both picked like the search model (an outlined field opening a
- * searchable list); both persist as user preferences.
+ * VoiceTab — how agents sound, kept minimal like the other tabs: the voice
+ * (each previewed with ▶ before choosing), picked like the search model (an
+ * outlined field opening a searchable list) and saved as a preference.
  */
 type VoiceTabProps = {
   user: UserProfile | null;

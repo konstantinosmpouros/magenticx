@@ -8,9 +8,17 @@ class DictationResponse(BaseModel):
     text: str
 
 
-class VoiceWarmOut(BaseModel):
-    """Whether the user's MCP sessions are being opened ahead of their first spoken turn."""
-    warming: bool
+class VoiceSpeakerIn(BaseModel):
+    """The browser's WebRTC offer for voice mode's realtime reader; `voice` falls back to the saved one."""
+    sdp: str = Field(..., min_length=1, max_length=20_000)
+    voice: Optional[str] = Field(default=None, max_length=32)
+
+
+class VoiceSpeakerOut(BaseModel):
+    """OpenAI's WebRTC answer, and the model and voice the reader runs on."""
+    sdp: str = Field(..., max_length=20_000)
+    model: str = Field(..., max_length=64)
+    voice: str = Field(..., max_length=32)
 
 
 class ReadAloudPreviewRequest(BaseModel):

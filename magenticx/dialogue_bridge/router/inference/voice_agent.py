@@ -3,8 +3,9 @@
 ``POST /v1/voice/agent/{user_id}/transcribe`` — one spoken turn (multipart
 ``audio``, the open ``conversationId`` and the browser's languages) to text.
 ``POST /v1/voice/agent/{user_id}/speak`` — one piece of the streaming answer to
-speech (audio/mpeg). ``POST /v1/voice/agent/{user_id}/warm`` — voice mode
-started: open the user's MCP sessions now, so the first turn finds them open. The turn itself is sent as an ordinary message through the
+speech (audio/mpeg). ``POST /v1/voice/agent/{user_id}/speaker`` — the
+experimental realtime voice: the browser's WebRTC offer for a Realtime model
+that reads every piece aloud, answered with OpenAI's SDP. The turn itself is sent as an ordinary message through the
 inference routes, so the agent runs it with its tools, memory and checkpoint.
 
 Thin: auth, CSRF, the voice-turn rate limit (after auth on purpose: the bucket
@@ -19,8 +20,8 @@ from core.logging import get_logger, set_context
 from core.security.rate_limit import voice_turn_rate_limit
 from engine.inference.speech import read_aloud_response, read_capped_dictation_audio
 from engine.inference.voice import preferred_realtime_voice
-from engine.inference.voice_agent import parse_browser_languages, speak, transcribe_turn, warm_mcp_sessions
-from schema import DictationResponse, VoiceSpeakIn, VoiceWarmOut
+from engine.inference.voice_agent import open_speaker, parse_browser_languages, speak, transcribe_turn
+from schema import DictationResponse, VoiceSpeakerIn, VoiceSpeakerOut, VoiceSpeakIn
 from utils.validators import validate_userId
 
 router = APIRouter()
@@ -65,24 +66,6 @@ async def transcribeVoiceTurn(
 
 
 @router.post(
-    "/agent/{user_id}/warm",
-    response_model=VoiceWarmOut,
-    status_code=status.HTTP_202_ACCEPTED,
-    summary="Open the user's MCP sessions as voice mode starts",
-)
-async def warmVoiceSession(
-    user_id: str,
-    _current_user: AuthUser = Depends(validate_userId),
-    _: None = Depends(require_csrf_protection),
-    _rate_limited: None = Depends(voice_turn_rate_limit),
-    db: AsyncSession = Depends(get_db),
-) -> VoiceWarmOut:
-    """Start opening the user's MCP sessions; answers at once."""
-    set_context(user_id=user_id)
-    return VoiceWarmOut(warming=await warm_mcp_sessions(db, user_id))
-
-
-@router.post(
     "/agent/{user_id}/speak",
     status_code=status.HTTP_200_OK,
     summary="Speak one piece of a streaming answer in voice mode",
@@ -102,3 +85,25 @@ async def speakVoiceAnswer(
     logger.info("voice_answer_spoken", "Voice answer piece spoken", text_length=len(payload.text), audio_bytes=len(audio))
     extension = "mp3" if content_type == "audio/mpeg" else content_type.split("/")[-1]
     return read_aloud_response(audio, content_type, f"voice.{extension}")
+
+
+@router.post(
+    "/agent/{user_id}/speaker",
+    response_model=VoiceSpeakerOut,
+    status_code=status.HTTP_200_OK,
+    summary="Open voice mode's realtime reader (WebRTC offer → answer)",
+)
+async def openVoiceSpeaker(
+    user_id: str,
+    payload: VoiceSpeakerIn,
+    _current_user: AuthUser = Depends(validate_userId),
+    _: None = Depends(require_csrf_protection),
+    _rate_limited: None = Depends(voice_turn_rate_limit),
+    db: AsyncSession = Depends(get_db),
+) -> VoiceSpeakerOut:
+    """OpenAI's SDP answer for the browser's offer, in the user's voice."""
+    set_context(user_id=user_id)
+    voice = await preferred_realtime_voice(db, user_id, payload.voice)
+    result = await open_speaker(payload.sdp, voice, user_id=user_id)
+    logger.info("voice_speaker_opened", "Realtime reader session opened", model=result.model)
+    return result

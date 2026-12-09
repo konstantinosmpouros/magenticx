@@ -8,7 +8,8 @@
   catalogue's origin (OpenAI's voice set), not the retired Realtime session.
 * The **conversation** voice mode speaks in: :func:`load_owned_voice_conversation`
   (the user's own, else 404) and :func:`recent_texts`, what its likely languages
-  are read from (``voice_languages``).
+  are read from (``voice_languages``); :func:`recent_history_texts`, the user's
+  other latest conversations, when this one shows no language of its own.
 * The **speech-to-text hint**: :func:`transcription_prompt`, the likely
   languages by name — never client text.
 """
@@ -37,6 +38,25 @@ def recent_texts(conversation: ConversationTable | None) -> list[str]:
     if conversation is None:
         return []
     return [(message.content or "") for message in (getattr(conversation, "messages", []) or [])]
+
+
+#: How many of the user's latest conversations their usual language is read from.
+_HISTORY_CONVERSATIONS = 8
+
+
+async def recent_history_texts(db: AsyncSession, user_id: str) -> list[str]:
+    """The last-message previews of the user's latest conversations, newest first.
+
+    One indexed read (``ix_conversations_user_usage_updated``), previews only —
+    never a message body.
+    """
+    result = await db.execute(
+        select(ConversationTable.last_message_preview)
+        .where(ConversationTable.user_id == user_id)
+        .order_by(ConversationTable.usage_updated_at.desc().nulls_last())
+        .limit(_HISTORY_CONVERSATIONS)
+    )
+    return [preview for preview in result.scalars() if preview]
 
 
 def transcription_prompt(languages: list[str]) -> str:

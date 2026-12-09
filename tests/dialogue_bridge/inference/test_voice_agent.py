@@ -5,12 +5,10 @@ these are the two audio calls around it, on the user's own key.
 """
 from __future__ import annotations
 
-import asyncio
-from types import SimpleNamespace
-
 from engine.inference import voice_agent
 from engine.inference.voice_agent import parse_browser_languages
-from schema import DictationResponse
+from router.inference import voice_agent as voice_agent_router
+from schema import DictationResponse, VoiceSpeakerOut
 
 WAV = ("turn.wav", b"RIFF....WAVEfmt ", "audio/wav")
 
@@ -34,6 +32,23 @@ async def test_a_turn_is_transcribed_with_the_conversations_languages(client, se
     assert response.status_code == 200, response.text
     assert response.json() == {"text": "Γεια σου"}
     assert seen["prompt"] == "The speaker speaks Greek or English."
+    assert seen["languages"] == ["el", "en"]
+
+
+async def test_a_new_conversation_follows_the_user_s_other_conversations(client, seeded_user, conversation_factory, monkeypatch):
+    seen: dict = {}
+
+    async def fake_transcribe(audio, **kwargs):
+        seen.update(kwargs)
+        return DictationResponse(text="Γεια")
+
+    monkeypatch.setattr(voice_agent, "transcribe_dictation_audio", fake_transcribe)
+    await conversation_factory(title="Older", messages=[{"sender": "user", "type": "text", "content": "Καλημέρα σου"}])
+    response = await client.post(
+        f"/v1/voice/agent/{seeded_user.id}/transcribe", files={"audio": WAV}, data={"browserLanguages": "en-US"},
+    )
+    assert response.status_code == 200
+    assert seen["languages"] == ["el", "en"]  # Greek elsewhere beats an English browser
 
 
 async def test_a_new_conversations_turn_follows_the_browser(client, seeded_user, monkeypatch):
@@ -94,30 +109,21 @@ def test_browser_languages_are_bounded():
     assert parse_browser_languages(None) == []
 
 
-async def test_starting_voice_mode_warms_the_user_s_mcp_sessions(client, seeded_user, monkeypatch):
-    posted: list[dict] = []
 
-    async def fake_bundle(_db, user_id):
-        assert user_id == seeded_user.id
-        return SimpleNamespace(servers=[object()], wire=lambda: {"servers": ["s"]})
+async def test_the_realtime_voice_trades_the_offer_for_openai_s_answer(client, seeded_user, monkeypatch):
+    seen: dict = {}
 
-    async def fake_post(body, _request_id):
-        posted.append(body)
+    async def fake_open(sdp, voice, *, user_id):
+        seen.update(sdp=sdp, voice=voice, user_id=user_id)
+        return VoiceSpeakerOut(sdp="v=0 answer", model="gpt-realtime-2.1-mini", voice=voice)
 
-    monkeypatch.setattr(voice_agent, "build_bundle", fake_bundle)
-    monkeypatch.setattr(voice_agent, "_post_warm", fake_post)
-    response = await client.post(f"/v1/voice/agent/{seeded_user.id}/warm")
-    assert response.status_code == 202
-    assert response.json() == {"warming": True}
-    await asyncio.gather(*list(voice_agent._warming))
-    assert posted == [{"user_id": seeded_user.id, "mcp_access": {"servers": ["s"]}}]
+    monkeypatch.setattr(voice_agent_router, "open_speaker", fake_open)
+    response = await client.post(f"/v1/voice/agent/{seeded_user.id}/speaker", json={"sdp": "v=0 offer", "voice": "marin"})
+    assert response.status_code == 200, response.text
+    assert response.json() == {"sdp": "v=0 answer", "model": "gpt-realtime-2.1-mini", "voice": "marin"}
+    assert seen == {"sdp": "v=0 offer", "voice": "marin", "user_id": seeded_user.id}
 
 
-async def test_no_mcp_servers_means_nothing_to_warm(client, seeded_user, monkeypatch):
-    async def no_bundle(_db, _user_id):
-        return None
-
-    monkeypatch.setattr(voice_agent, "build_bundle", no_bundle)
-    response = await client.post(f"/v1/voice/agent/{seeded_user.id}/warm")
-    assert response.status_code == 202
-    assert response.json() == {"warming": False}
+async def test_the_realtime_voice_refuses_an_oversized_offer(client, seeded_user):
+    response = await client.post(f"/v1/voice/agent/{seeded_user.id}/speaker", json={"sdp": "x" * 20_001})
+    assert response.status_code == 422

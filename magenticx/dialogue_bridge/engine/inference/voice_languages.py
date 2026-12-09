@@ -100,11 +100,19 @@ def _default_codes() -> list[str]:
     return [code for code in codes if code] or ["en"]
 
 
-def likely_languages(recent_texts: Iterable[str], browser_languages: Iterable[str]) -> list[str]:
+def likely_languages(
+    recent_texts: Iterable[str],
+    browser_languages: Iterable[str],
+    history_texts: Iterable[str] = (),
+) -> list[str]:
     """Up to :data:`MAX_LIKELY` language codes, the most likely first.
 
     The newest message's script wins over older ones and over the browser: a
-    Greek conversation opens in Greek even on an English browser.
+    Greek conversation opens in Greek even on an English browser. When the
+    conversation shows no script of its own (new, or Latin letters only),
+    ``history_texts`` — the user's other recent conversations, newest first —
+    come before the browser: someone who writes Greek everywhere speaks Greek
+    here too, whatever their browser says.
     """
     ordered: list[str] = []
 
@@ -113,6 +121,8 @@ def likely_languages(recent_texts: Iterable[str], browser_languages: Iterable[st
             ordered.append(code)
 
     for text in reversed(list(recent_texts)[-_RECENT_MESSAGES:]):
+        add(script_language(text))
+    for text in list(history_texts)[:_RECENT_MESSAGES]:
         add(script_language(text))
     for tag in browser_languages:
         add(tag_language(tag))

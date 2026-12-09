@@ -1,5 +1,6 @@
 import asyncio
 import io
+import re
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from fastapi.responses import StreamingResponse
@@ -14,9 +15,12 @@ from harness.models.errors import auth_failure_provider, key_invalid_error
 from harness.models.providers.openai import sdk_client
 from schema import (
     ReadAloudRequest,
+    SpeakerSessionRequest,
+    SpeakerSessionResponse,
     TranscriptionResponse,
 )
 from utils import generate_read_aloud_audio
+from utils.realtime_speaker import open_speaker_session
 
 logger = get_logger(__name__)
 
@@ -31,6 +35,24 @@ def openai_key(credentials: ProviderCredentials) -> SecretStr:
     return key
 
 
+#: A language code as the bridge sends it (``el``, ``en``).
+_LANGUAGE_CODE = re.compile(r"^[a-z]{2,3}$")
+#: At most this many languages are passed on.
+_MAX_LANGUAGES = 4
+
+
+def _languages_field(model: str, raw: str | None) -> dict[str, list[str]]:
+    """``{"languages": [...]}`` for a model that takes them (gpt-transcribe), else nothing.
+
+    Only well-formed codes pass. Older models (gpt-4o-*-transcribe, whisper-1)
+    have no such field; they get the hint through ``prompt`` alone.
+    """
+    if not raw or not model.startswith("gpt-transcribe"):
+        return {}
+    codes = [code.strip() for code in raw.split(",") if _LANGUAGE_CODE.match(code.strip())]
+    return {"languages": codes[:_MAX_LANGUAGES]} if codes else {}
+
+
 @router.post(
     "/dictate/transcribe",
     response_model=TranscriptionResponse,
@@ -43,6 +65,8 @@ async def transcribe_audio(
     # or English."), built by the bridge from its known-language table; a hint,
     # never a locale lock. Voice mode sends it, dictation does not.
     prompt: str | None = Form(default=None, max_length=200),
+    # The same languages as codes ("el,en"), for a model that takes them.
+    languages: str | None = Form(default=None, max_length=40),
     credentials: ProviderCredentials = Depends(require_provider_credentials),
 ) -> TranscriptionResponse:
     """
@@ -92,6 +116,7 @@ async def transcribe_audio(
             model=stt_model,
             file=audio_stream,
             **({"prompt": prompt} if prompt else {}),
+            **_languages_field(stt_model, languages),
         )
     except Exception as exc:
         if auth_failure_provider(exc) is not None:
@@ -147,3 +172,17 @@ async def generate_read_aloud_speech(
             "Content-Disposition": f'inline; filename="read-aloud.{audio_format}"',
         },
     )
+
+
+@router.post(
+    "/voice/speaker-session",
+    response_model=SpeakerSessionResponse,
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(require_internal_caller)],
+)
+async def create_speaker_session(
+    req: SpeakerSessionRequest,
+    credentials: ProviderCredentials = Depends(require_provider_credentials),
+) -> SpeakerSessionResponse:
+    """Voice mode's realtime reader: OpenAI's WebRTC answer for the browser's offer, on the caller's key."""
+    return await open_speaker_session(req.sdp, req.voice, openai_key(credentials))

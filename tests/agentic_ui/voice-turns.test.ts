@@ -6,6 +6,7 @@ import {
   encodeWav,
   nextSpokenPieces,
   rms,
+  speakableText,
   spokenLanguageOf,
 } from "@/features/voice/lib/voiceTurns";
 import type { InferenceRun } from "@/shared/lib/types";
@@ -123,5 +124,14 @@ describe("the answer, piece by piece", () => {
   it("answers in Greek after a Greek turn", () => {
     expect(spokenLanguageOf("Τι ώρα είναι;")).toBe("el");
     expect(spokenLanguageOf("What time is it?")).toBe("en");
+  });
+});
+
+describe("the realtime voice's text", () => {
+  it("never reads an address, a citation or Markdown marks", () => {
+    expect(
+      speakableText("See **the docs** at https://example.com and [the guide](https://x.io/a) [src:ab12cd]."),
+    ).toBe("See the docs at and the guide.");
+    expect(speakableText("# Title\n> quoted `code`")).toBe("Title\nquoted code");
   });
 });
