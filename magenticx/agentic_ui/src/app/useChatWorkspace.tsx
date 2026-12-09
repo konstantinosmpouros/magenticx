@@ -101,7 +101,7 @@ import {
   pendingTimelineInterrupts,
   type BackgroundTasksContextValue,
 } from "@/features/inference";
-import { getAgents, getConversationDetail, getSuggestions } from "@/shared/lib/api";
+import { getAgents, getConversationDetail, getSuggestions, warmMcpSessions } from "@/shared/lib/api";
 
 // The two conversation-body surfaces this hook renders via renderConversationBody.
 import ChatBody from "@/features/chat/components/ChatBody";
@@ -702,7 +702,6 @@ export function useChatWorkspace({
     handleSelectPersonality,
     handleSaveCustomInstructions,
     handleSelectVoiceModeVoice,
-    handleSelectVoiceModeLanguage,
   } = usePreferencesHandlers({
     userId,
     userPreferences,
@@ -863,12 +862,23 @@ export function useChatWorkspace({
   const speechOffReason = providerGate.speech.available ? null : providerGate.speech.reason;
 
   const reduceMotion = useReducedMotion();
+  // Voice mode sends each spoken turn through the chat's own send path and
+  // stops the run when spoken over; both handlers are built further down, so
+  // they reach voice mode through refs kept current by an effect there.
+  const voiceSendRef = useRef<(text: string) => Promise<void>>(async () => undefined);
+  const voiceStopRef = useRef<() => void>(() => undefined);
+  const sendVoiceTurn = useCallback((text: string) => voiceSendRef.current(text), []);
+  const stopVoiceRun = useCallback(() => voiceStopRef.current(), []);
   const { voiceSession, handleVoiceMode } = useChatVoiceMode({
     toast: toastWrapper,
     userId,
     selectedAgent,
     voiceModeVoice: resolvedPreferences.voiceModeVoice,
-    voiceModeLanguage: resolvedPreferences.voiceModeLanguage,
+    conversationId: currentConversation?.id ?? null,
+    run: activeConversationRun,
+    messages: activeMessages,
+    sendTurn: sendVoiceTurn,
+    stopRun: stopVoiceRun,
   });
   // Voice mode is in-component state (no URL) and runs on whatever conversation
   // is current. From a page (Automations, Agents) there is no conversation
@@ -1055,6 +1065,14 @@ export function useChatWorkspace({
     currentConversationId: currentConversation?.id || null,
     isPrivateMode,
   });
+
+  // Opening a conversation or a new chat: the user's MCP sessions start
+  // opening now, so the next answer does not wait seconds for them (throttled
+  // in the API call; the agents service keeps them open between runs).
+  useEffect(() => {
+    if (!workspaceUserId || isPageRoute) return;
+    void warmMcpSessions(workspaceUserId);
+  }, [workspaceUserId, isPageRoute, conversationId]);
 
   // Everything the URL does to the workspace: loading `:conversationId` (with
   // the generation guard that makes the newest navigation win), hydrating a
@@ -1258,6 +1276,10 @@ export function useChatWorkspace({
     stopActiveInferenceRun,
     sharedConversationToken,
     persistUIState: requestPersist,
+  });
+  useEffect(() => {
+    voiceSendRef.current = (text: string) => handleSendMessage(text);
+    voiceStopRef.current = handleStopStreaming;
   });
 
   /**
@@ -1846,7 +1868,6 @@ export function useChatWorkspace({
     handleSelectPersonality,
     handleSaveCustomInstructions,
     handleSelectVoiceModeVoice,
-    handleSelectVoiceModeLanguage,
     closeReportDialog,
     handleSubmitConversationReport,
     handleShareModeChange,

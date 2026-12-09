@@ -9,10 +9,11 @@ from schema import (
     InferenceStartResponse,
     InferenceRunOut,
     InferenceRunResumeIn,
+    McpWarmOut,
     QueuedStartResponse,
 )
 from core.auth.session import AuthUser, require_csrf_protection
-from core.security.rate_limit import inference_rate_limit, stream_connect_rate_limit
+from core.security.rate_limit import inference_rate_limit, mcp_warm_rate_limit, stream_connect_rate_limit
 from utils.sse import SSE_RESPONSE_HEADERS
 from utils.validators import validate_stream_cursor, validate_userId
 from engine.inference.runs.payloads import build_run_out_from_message
@@ -29,6 +30,7 @@ from engine.inference.hitl import ResumeOutcome
 from engine.inference.composer_queue import queue_if_busy
 from engine.inference.local_time import remember_client_clock
 from engine.inference.start import start_inference_flow
+from engine.agents.mcp_warm import warm_mcp_sessions
 
 
 logger = get_logger(__name__)
@@ -76,6 +78,26 @@ async def startInferenceFlow(
             detail="Inference run could not be launched.",
         ) from exc
     return started
+
+
+@router.post(
+    "/runs/{user_id}/warm",
+    response_model=McpWarmOut,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def warmMcpSessions(
+    user_id: str,
+    _current_user: AuthUser = Depends(validate_userId),
+    _: None = Depends(require_csrf_protection),
+    _rate_limited: None = Depends(mcp_warm_rate_limit),
+    db: AsyncSession = Depends(get_db),
+) -> McpWarmOut:
+    """Start opening the user's MCP sessions so their next run finds them open; answers at once.
+
+    The UI calls it when voice mode starts or a conversation opens.
+    """
+    set_context(user_id=user_id)
+    return McpWarmOut(warming=await warm_mcp_sessions(db, user_id))
 
 
 @router.get("/runs/{user_id}", response_model=list[InferenceRunOut])

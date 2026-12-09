@@ -41,7 +41,7 @@ The BFF. The browser talks **only** to the bridge (via nginx). It owns:
 1. **Auth & session** — Microsoft Entra (OIDC) sign-in — the only one — stateless KMS-signed JWT cookies, CSRF.
 2. **Persistence** — conversations, the append-only message tree, attachments/blobs (in Postgres), preferences, shares, scheduled tasks, message embeddings.
 3. **Inference run lifecycle** — detached server-owned asyncio tasks that call the agents service, fan events through per-run Redis Streams, and persist the terminal result. **This is the core.**
-4. **Capability proxying** — agent catalog cache, tool catalog, skills, memories, dictation/TTS/realtime voice, title/suggestion generation.
+4. **Capability proxying** — agent catalog cache, tool catalog, skills, memories, dictation/TTS/voice mode's audio calls, title/suggestion generation.
 5. **Browser-facing safety** — CSRF, CORS, rate limiting, proxy-aware client IP.
 
 It does **not** run agent logic, retrieval, or SQL — those are the agents/rag services.
@@ -199,7 +199,7 @@ Groups (env alias → default):
 - **Pricing** (`PricingSettings`) — `MODEL_PRICES_JSON` / `MODEL_PRICES_JSON_FILE`→empty: a JSON override merged over `utils/pricing.py`'s default prices (USD per 1M tokens). Parsed when that module is imported; **invalid → startup fail**. See [configuration](../architecture/configuration.md#model-pricing-pricingsettings).
 - **Speech / Attachments / Share / Generation / Embeddings** — dictation 25MiB; attachments 25MiB each + 10/msg + DOCX-preview-token TTL 60s; share default 30d / max 365d; embeddings `EMBEDDINGS_ENABLED`→True, `dimensions`→1536 (must match agents + migration 0010), sweeper batch 64 / 0.75s active / 8s idle.
 - **HTTP timeouts** — per-upstream `httpx.Timeout` (inference read/write 180s; generation 120s; voice 75s).
-- **Voice** — `realtime_model`→`gpt-realtime`, `default_realtime_voice`→alloy, 11-voice frozenset.
+- **Voice** — `default_realtime_voice`→alloy, the voice frozenset, `VOICE_MODE_DEFAULT_LANGUAGES`, `VOICE_SPEAK_MAX_CHARS`.
 - **Proxy** — `TRUSTED_PROXY_HEADER_NAME`→`X-Internal-Proxy-Secret`, `TRUSTED_PROXY_SECRET` → `proxy.secret` (file-backed; edge-proxy marker, trusts the forwarded client IP only), `INTERNAL_SERVICE_SECRET` → `proxy.internal_secret` (file-backed; the service credential).
 - **Redis** — `REDIS_URL`→`redis://redis:6379/0`, `REDIS_PASSWORD[_FILE]`, `REDIS_STREAM_MAXLEN`→20000, `REDIS_STREAM_TERMINAL_TTL_SECONDS`→3600, `REDIS_STREAM_READ_BLOCK_MS`→30000, skills-cache TTLs 86400/7200/7200.
 - **Rate limit** — auth 4/60, inference 10/60, **per-user 300/60** (app-wide), `INFERENCE_MAX_ACTIVE_RUNS_PER_USER`→5; workflows (per user, 60 s windows) `WORKFLOW_READ_RATE_LIMIT_*`→60, `WORKFLOW_MUTATE_RATE_LIMIT_*`→20, `WORKFLOW_BUILDER_RATE_LIMIT_*`→120 (catalog + tools + validate, keyed on the session), `WORKFLOW_RUN_RATE_LIMIT_*`→6 (start + resume); MCP servers (plan 46; the table in §9): `MCP_READ_`→60/60s, `MCP_ADD_`→20/3600s, `MCP_UPDATE_`→60/3600s, `MCP_REMOVE_`→20/3600s, `MCP_TEST_`→10/60s + `MCP_TEST_HOURLY_RATE_LIMIT_MAX_ATTEMPTS`→60/hour, `MCP_PREVIEW_`→30/60s, `MCP_APPLY_`→20/3600s, `MCP_OAUTH_START_`→10/60s, and per client IP `MCP_OAUTH_CALLBACK_`→20/60s, `MCP_CLIENT_METADATA_`→60/60s (each `…_RATE_LIMIT_MAX_ATTEMPTS` / `…_RATE_LIMIT_WINDOW_SECONDS`).
@@ -285,7 +285,8 @@ The `conversations ↔ messages` cross-FK cycle is resolved via `use_alter` in t
 | `0060_mcp_web_search_flag` | `web_search` Boolean `NOT NULL DEFAULT false` on `mcp_catalogue_entries` and `user_mcp_servers`; sets it on `tavily`, which matched no row then (Tavily is back as a catalogue entry in `0062`). Additive; downgrade drops both columns. |
 | `0061_attachment_source_url` | `attachments.source_url` and the `remote_image` origin: an answer's picture from another site, saved on the answer, with the partial unique index `uq_attachments_remote_image_url`. |
 | `0062_mcp_more_catalogue` | Optional keys and more catalogue entries: `key_header`, `key_optional`, `key_url` on `mcp_catalogue_entries`; `tavily` (required key, web search), `exa` (optional key in `x-api-key`, web search), `huggingface`, `context7` (optional Bearer key), `deepwiki`, `microsoft-learn`, `cloudflare-docs` (no key); `key_url` set on `github`. Additive; downgrade deletes the new entries and the users' servers added from them, then drops the three columns. |
-| `0063_mcp_catalogue_cards` | The catalogue's cards: `site` (the vendor's site, whose icon is the logo) and `category` (`search` / `dev` / `work`, with a check constraint) on `mcp_catalogue_entries`, set for every entry so far. Additive; downgrade drops both. **Current head.** |
+| `0063_mcp_catalogue_cards` | The catalogue's cards: `site` (the vendor's site, whose icon is the logo) and `category` (`search` / `dev` / `work`, with a check constraint) on `mcp_catalogue_entries`, set for every entry so far. Additive; downgrade drops both. |
+| `0075_drop_voice_mode_language` | Drops `user_preferences.voice_mode_language`: voice mode has no language picker any more (it infers the likely languages per session). Destructive, confirmed by the owner; downgrade re-creates the column with its old default. **Current head.** |
 
 Partial/`postgresql_where` and pgvector-opclass indexes are always hand-written (autogenerate blind spots). **No inference-run table exists** — the run is the `messages.streaming_*` columns, present since the baseline.
 
@@ -380,7 +381,7 @@ Switching a server on or off, Trusted, web search and accepting a tool change ne
 
 **Speech** `/v1/speech`: `POST /dictation/{uid}` (multipart), `POST /read-aloud/{uid}/{cid}/{mid}`, `POST /read-aloud-preview/{uid}`.
 
-**Voice** `/v1/voice`: `POST /realtime/{uid}/session`, `…/conversation-event`, `…/end` (all CSRF).
+**Voice** `/v1/voice`: `POST /agent/{uid}/transcribe` (a spoken turn → text, language-hinted) and `POST /agent/{uid}/speak` (a piece of the answer → audio/mpeg) — voice mode running the real agent (`router/inference/voice_agent.py` → `engine/inference/voice_agent.py`, `voice-turn` rate limit). The OpenAI Realtime routes (`/realtime/{uid}/session`, `…/conversation-event`, `…/end`) are gone.
 
 **Shared** `/v1/shared-conversations/{token}` (**public**). **Search** `/v1/search/{uid}` (`?q&limit`). **Skills** `/v1/skills` (+ `/catalogue` search and read-only `/catalogue/{source_id}/{skill_id}` preview, read-only `/platform[/{name}]` platform skills + user pool + per-(user,agent) enablement — proxies to agents, Redis-cached). **Memories** `/v1/memories/users/{uid}/agents/{aid}[/{name}]` (read + delete; agent owns writes). **Scheduled tasks** `/v1/scheduled-tasks/{uid}` (list/create/patch/delete). **Internal** (`require_internal_caller`): `POST /v1/internal/memory/search` (pgvector search backing the agent's `search_past_conversations` tool); `GET /v1/internal/conversations/{cid}/input-files[/{attachment_id}]?user_id=&message_id=` (the agent's `/conversation/input/`: only the uploads on `message_id`'s branch). **Canvas documents** `/v1/conversations/{uid}/{cid}/documents…` take `messageId` (a message of the branch on screen); `engine/conversations/file_branches.py` (`document_branch`) resolves it to the branch's checkpoint thread, which every call to the agents service's file routes carries as `branch_thread_id` (a run's own captures use `run_file_branch`).
 

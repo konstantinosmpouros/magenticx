@@ -1,6 +1,6 @@
 # User Preferences
 
-User preferences capture per-user settings that persist across sessions: whether suggestions are shown, how agents are personalized (personality preset + custom instructions), whether agent memory and cross-conversation recall are active, and which voice and language to use in realtime voice conversations. The source of truth is a single row in the `user_preferences` PostgreSQL table, one per user. The frontend caches preferences in IndexedDB for instant rehydration on page load, applies them optimistically in React state, and writes changes back to the database via a single `PUT` endpoint. The backend reads preferences directly from the database for any server-side decisions (voice session config, voice language, per-run personalization, the memory gates).
+User preferences capture per-user settings that persist across sessions: whether suggestions are shown, how agents are personalized (personality preset + custom instructions), whether agent memory and cross-conversation recall are active, and which voice voice mode and read-aloud speak in. The source of truth is a single row in the `user_preferences` PostgreSQL table, one per user. The frontend caches preferences in IndexedDB for instant rehydration on page load, applies them optimistically in React state, and writes changes back to the database via a single `PUT` endpoint. The backend reads preferences directly from the database for any server-side decisions (voice session config, voice language, per-run personalization, the memory gates).
 
 **Tool enablement is NOT a user preference.** There is no global "enabled tools" set here anymore. Tools are declared **per agent** (in the agent's `agent.yaml`), and a user switches MCP tools **per (user, agent)** on the agent's page; those choices live in `chat_db.user_agent_tool_prefs`, not in `user_preferences`. See [§ Tool control moved to the Agents tab](#tool-control-moved-to-the-agents-tab) below and [catalog.md](catalog.md).
 
@@ -77,7 +77,6 @@ The `user_preferences` table has a one-to-one relationship with `users`. A row i
 | `personality` | String | `"default"` | Personality preset id for agent responses (`default` = no injected directive). Fail-closed against the preset registry. Migration `0015`. |
 | `custom_instructions` | JSON | `{}` | `{enabled, nickname, occupation, traits, about}` — user-authored instructions injected into deep-agent prompts while `enabled`. Migration `0015`. |
 | `voice_mode_voice` | String | `"alloy"` | OpenAI Realtime voice identity |
-| `voice_mode_language` | String | `"english"` | Language for realtime voice instructions |
 | `onboarding` | JSONB | `{}` | The "Get started" checklist: `{"lessons": {id: "done" \| "skipped"}, "hidden": bool}`. Kept **out** of the `PUT` payload; written only by the onboarding routes. Migration `0072`. See [Get started checklist](#get-started-checklist-onboarding). |
 | `updated_at` | DateTime | `func.now()` | Auto-updated on every write |
 
@@ -106,7 +105,6 @@ class UserPreferences(BaseModel):
     personality: str                   # default: "default" (fail-closed to preset registry)
     customInstructions: CustomInstructions  # {enabled, nickname, occupation, traits, about}
     voiceModeVoice: str                # default: "alloy"
-    voiceModeLanguage: str             # default: "english"
 ```
 
 Voice and language values are normalized before return — invalid DB values are silently corrected to defaults (see Phase 4).
@@ -173,24 +171,9 @@ The frontend renders each voice with a label, gender, and description sourced fr
 
 ### Voice Mode Language
 
-The language the realtime voice session **opens** in. It is not a lock: the
-instruction built from it tells the model to detect the language the user is
-actually speaking and mirror it, switching mid-conversation if they switch, so
-this preference only decides the first turn.
-
-The set of valid values is controlled by the `VOICE_MODE_SUPPORTED_LANGUAGES`
-environment variable (comma-separated), which defaults to:
-
-`english` (default), `greek`, `spanish`, `french`, `german`, `italian`, `portuguese`, `dutch`, `polish`, `romanian`, `turkish`, `arabic`, `hindi`, `russian`, `ukrainian`, `chinese`, `japanese`, `korean`
-
-Must stay in sync with `VOICE_MODE_LANGUAGES` in `shared/lib/consts/voice.ts` — a
-value the picker cannot display is a value the user can never see or correct.
-
-Widening the list costs one entry on each side: the instruction is a single
-template with the language interpolated (`"Open this conversation in
-{Language}."`), not a hand-written prompt per language. It stays an allow-list
-rather than free text because the value is interpolated into the model's system
-instruction, so arbitrary client input here would be a prompt-injection surface.
+There is none. Voice mode infers the one or two languages the user likely
+speaks from the conversation's script and the browser's languages, per session,
+and keeps the model to them — see [voice-mode § Voice Instructions](voice-mode.md#voice-instructions).
 
 The language controls the text injected by the voice instruction builder, not any transcription model. The Realtime session pins no transcription locale, and Whisper-based dictation uses its own language detection independently.
 
@@ -274,7 +257,7 @@ The same pattern applies to language: if the value is missing or not in `{"engli
 3. REALTIME_DEFAULT_VOICE env var
 ```
 
-The voice.py utility functions (`preferred_realtime_voice`, `preferred_voice_mode_language`) implement this chain. They are called by the voice router on every session creation request.
+The voice.py utility `preferred_realtime_voice` implements this chain (voice mode has no language preference); voice mode's speak route and the read-aloud routes call it.
 
 ---
 
@@ -309,7 +292,6 @@ The handlers are:
 | `handleSelectPersonality(id)` | Sets `personality` (no-op when unchanged) |
 | `handleSaveCustomInstructions(doc)` | Replaces the whole `customInstructions` document; returns success so the dialog closes only when persisted |
 | `handleSelectVoiceModeVoice(voice)` | Sets `voiceModeVoice` |
-| `handleSelectVoiceModeLanguage(language)` | Sets `voiceModeLanguage` |
 
 All handlers build their payload through a shared `snapshotPrefs(overrides)` + `persistPrefs(next, errorTitle)` pair: the snapshot always carries **every** field (the `PUT` is a full replacement, so a handler that omitted a field would silently wipe it), and the persist helper owns the optimistic-update/rollback/toast flow once.
 
@@ -321,18 +303,11 @@ There is no real-time cross-tab sync. If preferences are changed in a second tab
 
 ## Phase 6 — Backend Application of Preferences
 
-Preferences are read server-side for voice sessions, for the memory-tool gate (`search_past_convs`), and for the agent-memory gate (`use_memory`). Suggestions gating is managed entirely by the frontend. Tool enablement is not a preference at all — it is resolved by the agents service from the agent's declared set minus the per-(user, agent) disabled set (see [§ Tool control moved to the Agents tab](#tool-control-moved-to-the-agents-tab)).
+Preferences are read server-side for voice mode's spoken answers and read-aloud, for the memory-tool gate (`search_past_convs`), and for the agent-memory gate (`use_memory`). Suggestions gating is managed entirely by the frontend. Tool enablement is not a preference at all — it is resolved by the agents service from the agent's declared set minus the per-(user, agent) disabled set (see [§ Tool control moved to the Agents tab](#tool-control-moved-to-the-agents-tab)).
 
-### Voice Session
+### Voice
 
-When the browser calls `POST /v1/voice/session`, the voice router:
-
-1. Reads `payload.voice` and `payload.language` from the request body (may be `null`)
-2. Calls `preferred_realtime_voice(db, user_id, payload.voice)` — resolves to a valid voice string using the fallback chain
-3. Calls `preferred_voice_mode_language(db, user_id, payload.language)` — resolves to `"english"` or `"greek"`
-4. Passes both to the voice instruction builder, which constructs the OpenAI Realtime session config
-
-This means the browser can override preferences per-session by sending explicit values in the request, but if it sends `null`, the stored preference is used automatically.
+`POST /v1/voice/agent/{user_id}/speak` (a piece of voice mode's answer) and the read-aloud routes call `preferred_realtime_voice(db, user_id, payload.voice)`: the requested voice if the request names one, else the stored `voice_mode_voice`, else the default. Voice mode has no language preference: each turn's transcription is hinted with `likely_languages(recent_texts(conversation), browserLanguages)` (see [voice-mode](voice-mode.md#languages)).
 
 ### Search-Past-Conversations Gate
 
@@ -384,7 +359,7 @@ On the agents side the main logic lives in [`harness/personalization/personaliza
 | Pydantic schemas | [magenticx/dialogue_bridge/schema/account/preferences.py](../../magenticx/dialogue_bridge/schema/account/preferences.py) | `UserPreferences`, `CustomInstructions` (the `ToolsPreferences`/`ToolPreference` schemas were deleted) |
 | Preferences router | [magenticx/dialogue_bridge/router/account/preferences.py](../../magenticx/dialogue_bridge/router/account/preferences.py) | GET and PUT handlers, upsert logic; the onboarding GET/PATCH |
 | Get started checklist | [magenticx/dialogue_bridge/engine/account/onboarding.py](../../magenticx/dialogue_bridge/engine/account/onboarding.py) | `load_onboarding()`, `apply_onboarding_patch()`, `read_stored()` (lenient read), `merge_patch()` (done never downgraded) |
-| Voice normalization | [magenticx/dialogue_bridge/engine/inference/voice.py](../../magenticx/dialogue_bridge/engine/inference/voice.py) | `preferred_realtime_voice()`, `preferred_voice_mode_language()`, `normalize_*` functions |
+| Voice normalization | [magenticx/dialogue_bridge/engine/inference/voice.py](../../magenticx/dialogue_bridge/engine/inference/voice.py) | `preferred_realtime_voice()`, `normalize_realtime_voice()` |
 | Voice router (preference lookup) | [magenticx/dialogue_bridge/router/inference/voice.py](../../magenticx/dialogue_bridge/router/inference/voice.py) | Session config construction, preference resolution |
 | Backend settings (voice) | [magenticx/dialogue_bridge/core/settings.py](../../magenticx/dialogue_bridge/core/settings.py) | `VoiceSettings`, `REALTIME_SUPPORTED_VOICES`, `REALTIME_DEFAULT_VOICE` |
 | TypeScript types | [magenticx/agentic_ui/src/shared/lib/types/](../../magenticx/agentic_ui/src/shared/lib/types/) | `UserPreferences`, `RealtimeVoice`, `VoiceModeLanguage` (the `ToolPreference` type was deleted) |
@@ -392,7 +367,7 @@ On the agents side the main logic lives in [`harness/personalization/personaliza
 | User-server tool rows | [magenticx/dialogue_bridge/engine/agents/tools.py](../../magenticx/dialogue_bridge/engine/agents/tools.py) | `user_server_tool_rows()`, `_tool_category()` |
 | Ask-first default, plan 39 filter | [magenticx/dialogue_bridge/engine/agents/mcp_access.py](../../magenticx/dialogue_bridge/engine/agents/mcp_access.py), [mcp_servers.py](../../magenticx/dialogue_bridge/engine/agents/mcp_servers.py) | `default_ask_first()`, `user_server_tool_keys()`; `filter_tool_rows()`, `filter_tool_config()`, `delete_server()` |
 | API calls | [magenticx/agentic_ui/src/shared/lib/api/](../../magenticx/agentic_ui/src/shared/lib/api/) | `getUserPreferences()`, `updateUserPreferences()` |
-| Frontend constants | [magenticx/agentic_ui/src/shared/lib/consts/](../../magenticx/agentic_ui/src/shared/lib/consts/) | `REALTIME_VOICES`, `VOICE_MODE_LANGUAGES`, `DEFAULT_REALTIME_VOICE` |
+| Frontend constants | [magenticx/agentic_ui/src/shared/lib/consts/](../../magenticx/agentic_ui/src/shared/lib/consts/) | `REALTIME_VOICES`, `DEFAULT_REALTIME_VOICE` |
 | Preference handlers | [magenticx/agentic_ui/src/features/settings/handlers/preferences.ts](../../magenticx/agentic_ui/src/features/settings/handlers/preferences.ts) | `usePreferencesHandlers()`, `snapshotPrefs`/`persistPrefs`, optimistic update pattern, rollback |
 | Personalization UI | [magenticx/agentic_ui/src/features/settings/components/profile_parts/PersonalizationTab.tsx](../../magenticx/agentic_ui/src/features/settings/components/profile_parts/PersonalizationTab.tsx) | Custom-instructions row + personality select; dialog in `CustomInstructionsDialog.tsx` (owned by `ProfilePanel`, rendered as a shell sibling) |
 | Personalization runtime (agents) | [magenticx/agents/harness/personalization/personalization.py](../../magenticx/agents/harness/personalization/personalization.py) | Preset registry + directives, `parse_personalization()` (fail-closed), `build_personalization_prompt()` |

@@ -949,7 +949,7 @@ async def required_headers(user_id: str, provider_ids: Iterable[str], *, kind: s
                            run_id: str | None = None, specs: Iterable[str | None] | None = None) -> dict[str, str]:
     """:func:`provider_headers` for a route that cannot run without these providers.
 
-    Dictation, read-aloud and realtime voice (OpenAI only, §3.6), manual
+    Dictation, read-aloud and voice mode (OpenAI only, §3.6), manual
     compaction: a provider that is not active is the route's ``409`` / ``428``.
     """
     try:

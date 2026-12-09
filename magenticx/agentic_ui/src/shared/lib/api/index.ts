@@ -162,7 +162,9 @@ export {
   generateMessageReadAloudAudio,
   generateReadAloudPreviewAudio,
   transcribeDictation,
-  createRealtimeVoiceSession,
+  transcribeVoiceTurn,
+  speakVoiceText,
+  openVoiceSpeaker,
 } from "./voice";
 
 export {
@@ -171,6 +173,7 @@ export {
   getActiveInferenceRuns,
   cancelInferenceRun,
   resumeInferenceRun,
+  warmMcpSessions,
 } from "./inference";
 export type { ResumeInferenceRunBody } from "./inference";
 

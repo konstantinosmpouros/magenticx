@@ -178,7 +178,6 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
     handleSelectPersonality,
     handleSaveCustomInstructions,
     handleSelectVoiceModeVoice,
-    handleSelectVoiceModeLanguage,
     isSavingPreferences,
     closeReportDialog,
     accountSwitching,
@@ -531,7 +530,6 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
                           onSelectPersonality={handleSelectPersonality}
                           onSaveCustomInstructions={handleSaveCustomInstructions}
                           onSelectVoiceModeVoice={handleSelectVoiceModeVoice}
-                          onSelectVoiceModeLanguage={handleSelectVoiceModeLanguage}
                           preferencesSaving={isSavingPreferences}
                           conversationId={currentConversation?.id ?? null}
                           conversationTitle={currentConversation?.title ?? null}

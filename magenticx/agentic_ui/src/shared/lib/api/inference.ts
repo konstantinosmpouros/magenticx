@@ -176,3 +176,28 @@ export async function resumeInferenceRun(
   });
   return transformInferenceRun(data);
 }
+
+/** Calls closer together than this are skipped: the sessions stay open 10 minutes. */
+const MCP_WARM_EVERY_MS = 4 * 60_000;
+const lastMcpWarm = new Map<string, number>();
+
+/**
+ * Open the user's MCP sessions ahead of their next run (voice mode starting, a
+ * conversation opening), so that run does not wait seconds for them. The
+ * bridge answers at once; at most one call per user every few minutes from
+ * this tab, and a failure is silent (the run then opens them itself).
+ */
+export async function warmMcpSessions(userId: string): Promise<void> {
+  const now = Date.now();
+  if (now - (lastMcpWarm.get(userId) ?? 0) < MCP_WARM_EVERY_MS) return;
+  lastMcpWarm.set(userId, now);
+  try {
+    await requestJson(`${INFERENCE_BASE_PATH}/runs/${userId}/warm`, {
+      method: "POST",
+      csrf: true,
+      fallbackMessage: "Failed to prepare the tools",
+    });
+  } catch {
+    // Best effort: the next run opens the sessions itself.
+  }
+}

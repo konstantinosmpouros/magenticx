@@ -115,14 +115,16 @@ speech_rate_limit = rate_limit(
 )
 
 # Paid-API / outward-artifact / storage-growth ceilings. Policy: anything that
-# spends money per call (voice session, suggestions), produces an outward
+# spends money per call (voice turns, suggestions), produces an outward
 # artifact (share link), or grows storage unboundedly (message attachments,
 # skill uploads, PDF renders) gets its own per-user window on top of the
 # aggregate budget.
 
-voice_session_rate_limit = rate_limit(
-    (settings.rate_limit.voice_session_max_attempts, settings.rate_limit.voice_session_window_seconds),
-    scope="voice-session",
+# Voice mode's turns (transcribe a spoken turn, speak a piece of the answer):
+# each a paid OpenAI audio call, many per minute in a conversation.
+voice_turn_rate_limit = rate_limit(
+    (settings.rate_limit.voice_turn_max_attempts, settings.rate_limit.voice_turn_window_seconds),
+    scope="voice-turn",
     identifier=user_path_identity,
     emit_headers=True,
 )
@@ -304,6 +306,9 @@ suggestions_rate_limit = rate_limit(
 # ``/rename`` with no text: a title written by the user's main model — per
 # user, after auth + CSRF, like the suggestions it shares the model cost with.
 title_generate_rate_limit = _per_user("title_generate", "title-generate")
+# Opening a user's MCP sessions ahead of a run (voice mode starting, a
+# conversation opening): each opens their stored credentials, so it is bounded.
+mcp_warm_rate_limit = _per_user("mcp_warm", "mcp-warm")
 
 # Background tasks (plan 41) — per user, after auth (+ CSRF on mutations).
 # Reading the tree is cheap and frequent (every conversation open); stopping a

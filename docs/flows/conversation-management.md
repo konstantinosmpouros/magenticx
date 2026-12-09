@@ -77,14 +77,12 @@ flowchart TD
     B --> C["Bridge: fetch agent by agentId"]
     C --> C2["require_run_models()<br/>a provider not active → 409 / 428, nothing written"]
     C2 --> D{title in payload?}
-    D -->|No| E["generate_conversation_title()<br/>agents POST /titles/generate"]
+    D -->|No| H["fallback for now: message preview or agent name"]
     D -->|Yes| F["use provided title"]
-    E --> G{Title generated?}
-    G -->|No| H["fallback: message preview or agent name"]
-    G -->|Yes| I["use generated title"]
-    F & H & I --> J["init_conv() — INSERT conversation + first message"]
+    F & H --> J["init_conv() — INSERT conversation + first message"]
     J --> K["create AI placeholder (streaming_status='queued')"]
     K --> L["Return InferenceStartResponse<br/>{detail, summary, run, message}"]
+    K --> E["title_in_background(): generate_conversation_title()<br/>agents POST /titles/generate → UPDATE title over the fallback"]
 ```
 
 **Request shape:**
@@ -108,6 +106,8 @@ flowchart TD
 **Models first** — before anything is written (and before the title call spends anything), `model_availability.require_run_models` checks that every model the agent tree uses is on an active provider of the user's; otherwise the start is refused with the plan 47 `409 provider_inactive` / `provider_key_invalid` or `428 provider_key_missing`.
 
 **Title generation** — `resolve_conversation_title()` (`engine/conversations/titles.py`) keeps a title given in the payload; otherwise `generate_conversation_title()` calls the agents service `POST /titles/generate` with the first message content, on the agent's **own effective main model** (the user's `main` override, else the default) and that provider's key alone (plan 47 §3.6). The agents service runs it at the lowest effort the model lists (`harness/models/side_calls.py`) and answers `204` when it has no key for the model's provider. A side call: any miss (no main model, the provider not active, the agents service unavailable, too few usable candidates) falls back to the first 40 characters of the message (whitespace collapsed) → agent name → `"New conversation"`; it never fails the start.
+
+**A conversation started by a run opens under the fallback title** (`_create_new_conversation_start`, `fallback_title()`), so the agent starts answering without waiting for the title call. Once the start commits, `title_in_background()` generates the title and writes it — only over the fallback, so a rename made meanwhile stays. The run's terminal frame waits up to `TITLE_SETTLE_SECONDS` (5 s) for it (`settle_pending_title()` in `build_run_event_payload`), so its conversation summary carries the generated title to the sidebar. `POST /v1/conversations/{uid}` (create without a run) still resolves the title before answering.
 
 **`agent_name` denormalization** — the agent's label is stored directly on the `ConversationTable` row (and on each AI message). This survives agent renames/deactivation: messages always show the name the user saw at the time.
 

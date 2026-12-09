@@ -1300,7 +1300,6 @@ class HttpTimeoutSettings(BaseSettings):
 class VoiceSettings(BaseSettings):
     model_config = _BASE_MODEL_CONFIG
 
-    realtime_model: str = Field("gpt-realtime", validation_alias="OPENAI_REALTIME_MODEL")
     default_realtime_voice: str = Field("alloy", validation_alias="REALTIME_DEFAULT_VOICE")
     # Must stay in sync with REALTIME_VOICES in the frontend
     # (agentic_ui/src/shared/lib/consts/voice.ts) — this list also gates the
@@ -1333,62 +1332,15 @@ class VoiceSettings(BaseSettings):
         items = _split_csv(v)
         return frozenset(items) if items else v
 
-    # The language voice mode OPENS in. It is not a lock: the instruction built
-    # from it tells the model to mirror whatever language the user actually
-    # speaks, so this only decides the first turn.
-    #
-    # Widening this list costs nothing but a line — the instruction is one
-    # template with the language interpolated, not a hand-written prompt per
-    # language, and the Realtime transcription config pins no language either
-    # (see agents/router/voice.py: `transcription` carries a model, no locale).
-    #
-    # It IS an allow-list rather than free text on purpose: the value is
-    # interpolated into the model's system instruction, so accepting arbitrary
-    # client input here would be a prompt-injection surface.
-    #
-    # Must stay in sync with VOICE_MODE_LANGUAGES in the frontend
-    # (agentic_ui/src/shared/lib/consts/voice.ts) — a value the picker cannot
-    # display is a value the user can never see or correct.
-    default_voice_mode_language: str = Field("english", validation_alias="VOICE_MODE_DEFAULT_LANGUAGE")
-    supported_voice_mode_languages: frozenset[str] = Field(
-        default=frozenset(
-            {
-                "english",
-                "greek",
-                "spanish",
-                "french",
-                "german",
-                "italian",
-                "portuguese",
-                "dutch",
-                "polish",
-                "romanian",
-                "turkish",
-                "arabic",
-                "hindi",
-                "russian",
-                "ukrainian",
-                "chinese",
-                "japanese",
-                "korean",
-            }
-        ),
-        validation_alias="VOICE_MODE_SUPPORTED_LANGUAGES",
-    )
-
-    @field_validator("default_voice_mode_language", mode="after")
-    @classmethod
-    def _normalize_language(cls, v: str) -> str:
-        normalized = v.strip().lower()
-        return normalized or "english"
-
-    @field_validator("supported_voice_mode_languages", mode="before")
-    @classmethod
-    def _parse_languages(cls, v: object) -> object:
-        if isinstance(v, frozenset):
-            return v
-        items = _split_csv(v)
-        return frozenset(items) if items else v
+    # The languages a voice session falls back on when neither the conversation
+    # nor the browser names one (comma-separated ISO 639-1 codes). Voice mode
+    # has no language picker: the session is told the one or two languages the
+    # user is likely to speak, inferred per session
+    # (engine/inference/voice_languages.py); a code it does not know is ignored.
+    default_voice_languages: str = Field("en", validation_alias="VOICE_MODE_DEFAULT_LANGUAGES")
+    # The longest piece of an answer voice mode speaks in one call: the browser
+    # sends the answer a sentence or a few at a time, as it streams.
+    speak_max_chars: int = Field(600, ge=50, le=4000, validation_alias="VOICE_SPEAK_MAX_CHARS")
 
 
 class ProxySettings(BaseSettings):
@@ -1463,10 +1415,11 @@ class RateLimitSettings(BaseSettings):
     # audio APIs — strict per-user ceiling, distinct from the inference one.
     speech_max_attempts: int = Field(20, validation_alias="SPEECH_RATE_LIMIT_MAX_ATTEMPTS")
     speech_window_seconds: int = Field(60, validation_alias="SPEECH_RATE_LIMIT_WINDOW_SECONDS")
-    # Realtime voice session creation opens a paid OpenAI Realtime session —
-    # the most expensive single call in the API.
-    voice_session_max_attempts: int = Field(15, validation_alias="VOICE_SESSION_RATE_LIMIT_MAX_ATTEMPTS")
-    voice_session_window_seconds: int = Field(60, validation_alias="VOICE_SESSION_RATE_LIMIT_WINDOW_SECONDS")
+    # Voice mode's turns: every spoken turn is one transcription and a few
+    # spoken pieces of the answer, so it gets its own, wider bucket than the
+    # "speech" one (dictation, read-aloud) it would otherwise exhaust.
+    voice_turn_max_attempts: int = Field(120, validation_alias="VOICE_TURN_RATE_LIMIT_MAX_ATTEMPTS")
+    voice_turn_window_seconds: int = Field(60, validation_alias="VOICE_TURN_RATE_LIMIT_WINDOW_SECONDS")
     # PDF export renders a whole conversation server-side (CPU/memory heavy).
     export_pdf_max_attempts: int = Field(10, validation_alias="EXPORT_PDF_RATE_LIMIT_MAX_ATTEMPTS")
     export_pdf_window_seconds: int = Field(60, validation_alias="EXPORT_PDF_RATE_LIMIT_WINDOW_SECONDS")
@@ -1548,6 +1501,8 @@ class RateLimitSettings(BaseSettings):
     # /rename with no text: one model call per request, so a small per-user ceiling.
     title_generate_max_attempts: int = Field(10, validation_alias="TITLE_GENERATE_RATE_LIMIT_MAX_ATTEMPTS")
     title_generate_window_seconds: int = Field(60, validation_alias="TITLE_GENERATE_RATE_LIMIT_WINDOW_SECONDS")
+    mcp_warm_max_attempts: int = Field(10, validation_alias="MCP_WARM_RATE_LIMIT_MAX_ATTEMPTS")
+    mcp_warm_window_seconds: int = Field(60, validation_alias="MCP_WARM_RATE_LIMIT_WINDOW_SECONDS")
     # Session refresh mints tokens via OCI KMS (a network call each); keyed per client IP
     # (pre-auth path, like login).
     refresh_max_attempts: int = Field(10, validation_alias="REFRESH_RATE_LIMIT_MAX_ATTEMPTS")

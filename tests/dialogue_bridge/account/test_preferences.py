@@ -20,12 +20,12 @@ async def test_get_user_preferences_defaults_when_no_row_exists(client, seeded_u
             "about": "",
         },
         "voiceModeVoice": "alloy",
-        "voiceModeLanguage": "english",
     }
 
 
-async def test_put_user_preferences_normalizes_unsupported_voice_and_language(client, seeded_user):
-    """Unknown voice/language values fail closed to the defaults, and the saved
+async def test_put_user_preferences_normalizes_an_unsupported_voice(client, seeded_user):
+    """An unknown voice fails closed to the default (voice mode has no language
+    preference: its languages are inferred per session), and the saved
     document round-trips. Tool enablement is deliberately absent: it is no longer
     a preference (see migration 0016) — it lives per (user, agent) on the agents
     service, so a preferences PUT can neither enable nor disable a tool.
@@ -36,7 +36,6 @@ async def test_put_user_preferences_normalizes_unsupported_voice_and_language(cl
         json={
             "suggestionsEnabled": False,
             "voiceModeVoice": "unsupported-realtime-voice",
-            "voiceModeLanguage": "unsupported-language",
         },
     )
 
@@ -56,7 +55,6 @@ async def test_put_user_preferences_normalizes_unsupported_voice_and_language(cl
             "about": "",
         },
         "voiceModeVoice": "alloy",
-        "voiceModeLanguage": "english",
     }
 
     follow_up = await client.get(f"/v1/preferences/{seeded_user.id}")

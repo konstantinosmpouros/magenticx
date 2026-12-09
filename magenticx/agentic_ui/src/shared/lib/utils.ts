@@ -15,16 +15,13 @@ import {
   CUSTOM_INSTRUCTIONS_LIMITS,
   DEFAULT_PERSONALITY,
   DEFAULT_REALTIME_VOICE,
-  DEFAULT_VOICE_MODE_LANGUAGE,
   NA,
   PERSONALITY_PRESETS,
   REALTIME_VOICES,
   TIME_PICKER_MINUTE_STEP,
-  VOICE_MODE_LANGUAGES,
   withCredentials,
   type PersonalityId,
   type RealtimeVoice,
-  type VoiceModeLanguage,
 } from "./consts";
 import { PendingDeletionSchema } from "./schemas";
 import { avatarPathFor } from "./api/paths";
@@ -81,12 +78,6 @@ export function normalizeRealtimeVoice(value: unknown): RealtimeVoice {
     : DEFAULT_REALTIME_VOICE;
 }
 
-export function normalizeVoiceModeLanguage(value: unknown): VoiceModeLanguage {
-  const language = typeof value === "string" ? value.trim().toLowerCase() : "";
-  return VOICE_MODE_LANGUAGES.some((option) => option.id === language)
-    ? (language as VoiceModeLanguage)
-    : DEFAULT_VOICE_MODE_LANGUAGE;
-}
 
 // Fail-closed preset validation, same stance as the voice normalizers: an id
 // the preset registry doesn't know (e.g. from a stale snapshot) → "default".

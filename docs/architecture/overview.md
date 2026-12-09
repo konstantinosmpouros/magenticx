@@ -76,7 +76,7 @@ The browser application is a React 18 SPA built with Vite and served in producti
 - Renders the chat interface, sidebar, voice controls, and settings panels
 - Manages client-side session state (localStorage `mx_auth_session` + IndexedDB `mx_ui_state`)
 - Opens a Server-Sent-Events stream per active inference run to observe streaming events, with automatic reconnect + cursor-based replay on transient failures
-- Initiates WebRTC signalling for realtime voice mode
+- Opens voice mode: the microphone, the turn detector, the spoken answer
 
 ### State architecture & routing
 
@@ -126,7 +126,7 @@ Key nginx settings:
 - Manages conversations, messages, and attachments in PostgreSQL
 - Persists the per-run AG-UI event log in Redis Streams (`inference:run:{id}:events`) and serves its observers (SSE at `GET /v1/inference/runs/{user}/{run}/events`) with cursor-based replay
 - Consumes the agents-service SSE stream from inside the detached `InferenceRunManager` task, accumulates the runtime state in memory, and appends each parsed event to Redis
-- Handles voice signalling (WebRTC SDP exchange with OpenAI Realtime API)
+- Handles voice mode's audio calls (a spoken turn transcribed, the answer spoken) on the user's OpenAI key
 - Serves TTS audio and dictation transcription
 - Runs the **Scheduled Tasks** loop: a single `asyncio` task started in the FastAPI lifespan that claims due jobs (`SELECT ... FOR UPDATE SKIP LOCKED`) and fires them headlessly through the same inference pipeline. The bridge stays single-replica (the in-process `InferenceRunManager` already assumes it); the SKIP-LOCKED claim guards against the deploy-overlap double-fire.
 - Owns **workflow runs** (plan 38): proxies workflow definitions to the agents service, runs each run's stream in a background `WorkflowRunManager` leg, persists every event to `workflow_runs` / `workflow_run_events` before publishing it to Redis (`workflow:run:{id}:events`), and serves history + live tail over SSE; a watchdog fails stalled legs and expired approvals — see [workflows](../flows/workflows.md)
@@ -143,7 +143,7 @@ All routes are mounted under the `/v1/` prefix by FastAPI's app router.
 | `auth_router` | `/v1/auth` | `POST /login`, `GET /session`, `POST /session/refresh`, `POST /logout` |
 | `inference_router` | `/v1/inference` | streaming run management, run status, cancellation |
 | `speech_router` | `/v1/speech` | TTS streaming, dictation transcription |
-| `voice_router` | `/v1/voice` | WebRTC SDP exchange for realtime voice |
+| `voice_agent_router` | `/v1/voice` | Voice mode: a spoken turn transcribed, the answer spoken |
 | `catalog_router` | `/v1/catalog` | `GET /agents`, `GET /models` (the offered models, flattened, plan 47's rule), `GET /builtin-tools`, suggestions |
 | `providers_router` | `/v1/providers` | Settings → Providers: list, save key, test, on/off, remove; `GET /{uid}/models` (the picker) |
 | `model_choice_router` | `/v1/agents` | `GET` / `PUT /{uid}/{agent}/model` — model slots and the per-user choice (+ the composer's effort fields) |
@@ -331,23 +331,25 @@ sequenceDiagram
     D-->>B: event: terminal (final state), end of response
 ```
 
-### Request: Voice realtime session
+### Request: a voice mode turn
 
 ```mermaid
 sequenceDiagram
     participant B as Browser
-    participant N as nginx :8050
     participant D as dialogue_bridge :8002
-    participant O as OpenAI Realtime API
+    participant A as agents :8001
+    participant O as OpenAI
 
-    B->>N: POST /api/v1/voice/session (SDP offer)
-    N->>D: POST /v1/voice/session
-    D->>O: POST /v1/realtime/sessions (session config)
-    O-->>D: ephemeral token + SDP answer
-    D-->>B: SDP answer
-    Note over B,O: WebRTC P2P audio established
-    B-->O: audio frames (WebRTC DataChannel / MediaStream)
-    Note over B,D: bridge exits signalling; not in audio path
+    B->>D: POST /v1/voice/agent/{uid}/transcribe (a spoken turn as WAV)
+    D->>A: POST /dictate/transcribe (+ likely-languages hint)
+    A->>O: speech-to-text
+    O-->>B: the turn's text
+    B->>D: the turn as an ordinary message → a normal run (tools, memory, approvals)
+    D-->>B: the answer streams (SSE)
+    B->>D: POST /v1/voice/agent/{uid}/speak (a few sentences at a time)
+    D->>A: POST /speech/read-aloud
+    A->>O: TTS
+    O-->>B: audio/mpeg
 ```
 
 ---
@@ -450,10 +452,7 @@ Only `agentic_ui` (port 8050) is bound to the host. All other services are inter
 | `LANGGRAPH_AES_KEY_WRAPPED` / `LANGGRAPH_AES_KEY_FILE` | agents | The AES key enabling at-rest `EncryptedSerializer` for checkpoints (and conversation files, sources, scratch rows): on Dennis only the KMS-wrapped value (plan 48, unwrapped at boot; the same key the retired `agent_runtime_aes_key` secret held); `LANGGRAPH_AES_KEY_FILE` / `LANGGRAPH_AES_KEY` are for local dev. Passed to the serializer directly, never put in the environment; empty/unset disables encryption (local dev) |
 | `AGENTS_SERVICE_URL` | dialogue_bridge | Agents runtime base URL |
 | `DISABLED_AGENT_SLUGS` | agents | Comma-separated slugs to skip at startup |
-| `REALTIME_SUPPORTED_VOICES` | agents | Comma-separated allowed realtime voices (defaults to the OpenAI set) |
-| `OPENAI_REALTIME_API_URL` | agents | OpenAI Realtime calls endpoint (default `https://api.openai.com/v1/realtime/calls`) |
-| `REALTIME_{CONNECT,READ,WRITE,POOL}_TIMEOUT_SECONDS` | agents | Realtime-session httpx timeouts (defaults 15 / 60 / 60 / 15) |
-| `REALTIME_ERROR_BODY_MAX_CHARS` | agents | Cap on logged upstream error-body length (default 1000) |
+| `REALTIME_SUPPORTED_VOICES` | agents | Comma-separated allowed voices for read-aloud and voice mode (defaults to the OpenAI set) |
 | `TITLE_CANDIDATE_COUNT` / `TITLE_MIN_CANDIDATES` / `TITLE_MAX_LEN` | agents | Title generation: requested count (also templated into the prompt), minimum usable, char cap (defaults 4 / 3 / 120) |
 | `TITLE_TEMPERATURE` / `TITLE_MAX_TOKENS` | agents | Title model sampling params (defaults 1.0 / 128) |
 | `SUGGESTION_COUNT` / `SUGGESTION_MAX_LEN` | agents | Suggestion count (also templated into the prompt) and char cap (defaults 10 / 160) |
@@ -478,7 +477,7 @@ Only `agentic_ui` (port 8050) is bound to the host. All other services are inter
 
 - **DuckDB tables are loaded at rag_service startup.** Excel files in the `data/` directory are loaded once into in-memory DuckDB tables. Adding or removing workbooks requires restarting the rag_service container.
 
-- **WebRTC audio never touches the bridge.** After the SDP exchange, all audio flows directly between the browser and OpenAI's Realtime API. The bridge is not in the media path and has no visibility into the audio stream.
+- **Voice mode is the agent, spoken.** The browser hears a turn and sends it (as WAV) to the bridge, which has it transcribed; the turn then runs as an ordinary message, and the streaming answer is spoken piece by piece through the bridge. There is no peer-to-peer audio with OpenAI any more.
 
 - **Entra is the only sign-in; OCI KMS is the JWT signer.** Every session JWT is signed inside an OCI KMS HSM (private key never leaves it, only a digest is sent). Per-request verification is signature-only against public keys loaded at boot, so a KMS outage does not affect already-issued tokens — only new logins/refreshes fail, closed. There is no fallback signer and no fallback login. Nothing in the stack needs unsealing after a reboot.
 

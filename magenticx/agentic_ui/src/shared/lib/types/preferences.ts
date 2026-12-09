@@ -1,12 +1,12 @@
 // ------------------------------------------------------
 // User Preferences Schemas
 // ------------------------------------------------------
-// PersonalityId / RealtimeVoice / VoiceModeLanguage are imported from the
+// PersonalityId / RealtimeVoice are imported from the
 // consts LEAF modules directly (never the `../consts` barrel) — the barrel
 // pulls in the transforms, which import back from `types/`, so going through it
 // would create a module cycle.
 import type { PersonalityId } from "../consts/personalization";
-import type { RealtimeVoice, VoiceModeLanguage } from "../consts/voice";
+import type { RealtimeVoice } from "../consts/voice";
 
 // User-authored custom instructions injected into deep-agent system prompts
 // while `enabled` is true. Field lengths are capped by CUSTOM_INSTRUCTIONS_LIMITS
@@ -29,6 +29,5 @@ export type UserPreferences = {
   personality?: PersonalityId;
   customInstructions?: CustomInstructions;
   voiceModeVoice?: RealtimeVoice;
-  voiceModeLanguage?: VoiceModeLanguage;
 };
 

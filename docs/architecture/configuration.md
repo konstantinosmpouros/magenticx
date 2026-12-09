@@ -133,7 +133,7 @@ Who signs session JWTs and which public keys verify them. Production signs with 
 | `INFERENCE_RATE_LIMIT_WINDOW_SECONDS` | `60` | Inference rate-limit window. |
 | `SPEECH_RATE_LIMIT_MAX_ATTEMPTS` | `20` | Speech calls (dictation, read-aloud, previews) per window (per user). |
 | `SPEECH_RATE_LIMIT_WINDOW_SECONDS` | `60` | Speech rate-limit window. |
-| `VOICE_SESSION_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `15` / `60` | Realtime voice session creation (paid OpenAI Realtime) per user. |
+| `VOICE_TURN_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `120` / `60` | Voice mode's turns per user: transcribing a spoken turn and speaking pieces of the answer (`/v1/voice/agent/…`). |
 | `EXPORT_PDF_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `10` / `60` | Conversation PDF exports (CPU-heavy render) per user. |
 | `SHARE_CREATE_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `10` / `60` | Share-link creation (mints public tokens) per user. |
 | `SKILL_UPLOAD_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `10` / `60` | Custom-skill uploads (agents-service disk writes) per user. |
@@ -395,11 +395,10 @@ Plan 38, Step 1: the bridge's side of running a workflow (the agents service own
 
 | Env var | Default | What it does |
 | --- | --- | --- |
-| `OPENAI_REALTIME_MODEL` | `gpt-realtime` | Realtime model for voice mode. |
-| `REALTIME_DEFAULT_VOICE` | `alloy` | Default TTS voice (lowercased). |
-| `REALTIME_SUPPORTED_VOICES` | `alloy,ash,ballad,coral,echo,sage,shimmer,verse,marin,cedar` | CSV allow-list of selectable voices. |
-| `VOICE_MODE_DEFAULT_LANGUAGE` | `english` | Language voice mode *opens* in when the user has no preference. Not a lock — the model switches to whatever the user actually speaks. |
-| `VOICE_MODE_SUPPORTED_LANGUAGES` | 18 languages (`english,greek,spanish,…`) | CSV allow-list for the opening language. An allow-list because the value is interpolated into the model's system instruction. Keep in sync with `VOICE_MODE_LANGUAGES` in the frontend. |
+| `REALTIME_DEFAULT_VOICE` | `alloy` | Default voice for voice mode and read-aloud (lowercased). |
+| `REALTIME_SUPPORTED_VOICES` | `alloy,ash,ballad,coral,echo,sage,shimmer,verse,marin,cedar` | CSV allow-list of selectable voices (voice mode and read-aloud). |
+| `VOICE_SPEAK_MAX_CHARS` | `600` | The longest piece of an answer voice mode speaks in one `/v1/voice/agent/{uid}/speak` call (50–4000). |
+| `VOICE_MODE_DEFAULT_LANGUAGES` | `en` | Comma-separated ISO 639-1 codes voice mode falls back on when neither the conversation's script nor the browser names a language. There is no language picker: a session is told the one or two languages the user likely speaks (`engine/inference/voice_languages.py`). |
 
 ### HTTP timeouts (`HttpTimeoutSettings`)
 
@@ -458,6 +457,8 @@ LangGraph + DeepAgents runtime. Configuration splits into runtime infra, the dur
 | `MCP_GATEWAY_URL` | `""` (MCP off) | The `mcp_gateway` egress proxy (Smokescreen), `http://mcp_gateway:4750`; every MCP session leaves through it as a `CONNECT` tunnel, with no direct fallback. **Empty = MCP off**: no MCP connection at all, runs use the agent's own tools only, `GET /tools` returns `[]`, and declared MCP tools list as unavailable. Both composes hardcode it (it is no longer an `.env` setting). See [mcp-servers](../flows/mcp-servers.md). |
 | `MCP_CONNECT_TIMEOUT_SECONDS` | `10` | Deadline (0 < x ≤ 120) per server session for connect, MCP handshake and tool listing, for both run sessions and catalog fetches. A server that misses it costs only its own tools (`mcp_session_unavailable`); a failed catalog fetch is not retried for 30 s. |
 | `MCP_READ_TIMEOUT_SECONDS` | `300` | How long one MCP response (a tool call, an SSE event) may take to arrive (0 < x ≤ 1800). |
+| `MCP_SESSION_IDLE_SECONDS` | `600` | How long an unused MCP session stays open for its owner's next run (0 ≤ x ≤ 3600; `0` closes every session at the end of its run). |
+| `MCP_SESSION_PING_SECONDS` | `2` | A reused MCP session must answer a ping within this, or it is replaced (0 < x ≤ 30). |
 | `BRIDGE_CREDENTIALS_PATH` | `/v1/internal/credentials` | The bridge route (on `DIALOGUE_BRIDGE_URL`) async tasks and the workflow Tool node call for their owner's MCP access bundle. |
 | `LANGFUSE_BASE_URL` | `""` (tracing off) | Langfuse's internal URL, `http://langfuse-web:3000` on the `langfuse` network — never the public host. Tracing is on only with this **and** both keys set. Both composes set it (local: `${LANGFUSE_BASE_URL:-http://langfuse-web:3000}`, so `LANGFUSE_BASE_URL=` in `.env` turns it off). See [observability.md § Agent traces](../development/observability.md#agent-traces--langfuse-a-sibling-project-opt-in). |
 | `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` | (secret, optional) | Keys of the Langfuse project `magenticx`, via `*_FILE`. An unreadable key file turns tracing off instead of stopping the service. |
@@ -515,21 +516,20 @@ LangGraph + DeepAgents runtime. Configuration splits into runtime infra, the dur
 | `SUGGESTION_MAX_TOKENS` | `2048` | Suggestion output cap (same reason). |
 | `SIDE_CALL_TIMEOUT_SECONDS` | `30` | Bound on one title or suggestions call, retries included. Side calls run on the agent's main model at the lowest effort it lists (`none`, else `minimal`, else `low`; none of them → no effort sent); there is no separate utility model. |
 
-### Runtime models & realtime voice (`RuntimeModelsSettings`, `RealtimeSettings`)
+### Runtime models & voices (`RuntimeModelsSettings`)
 
 | Env var | Default | What it does |
 | --- | --- | --- |
-| `OPENAI_STT_MODEL` | `gpt-4o-transcribe` | Dictation (speech-to-text) model. |
-| `READ_ALOUD_MODEL` | `gpt-4o-mini-tts` | Read-aloud (TTS) model. |
+| `OPENAI_STT_MODEL` | `gpt-transcribe` | Dictation and voice-mode speech-to-text model. A `gpt-transcribe*` model also gets the speaker's likely languages as `languages`; older ones only the `prompt` hint. (`gpt-4o-transcribe` shuts down 2027-02-26.) |
+| `READ_ALOUD_MODEL` | `gpt-4o-mini-tts-2025-12-15` | Read-aloud and voice-mode TTS model. The `gpt-4o-mini-tts` family shuts down 2027-01-06; its successor is a Realtime-API model (not on `/v1/audio/speech`). |
+| `REALTIME_SPEAKER_MODEL` | `gpt-realtime-2.1-mini` | Voice mode's voice: the Realtime model used only to read the agent's answer aloud (the Speech API is its fallback). |
+| `REALTIME_SPEAKER_URL` | `https://api.openai.com/v1/realtime/calls` | Where the browser's WebRTC offer is sent (OpenAI's unified interface). |
+| `REALTIME_SPEAKER_TIMEOUT_SECONDS` | `20` | Deadline for that SDP exchange (0 < x ≤ 120). |
+| `REALTIME_SPEAKER_MAX_OUTPUT_TOKENS` | `4096` | Ceiling per spoken piece (256–16,384), so a runaway reply is cut on the user's key. |
+| `REALTIME_SPEAKER_INSTRUCTIONS` | read every message aloud word for word, never answer it, in a warm conversational voice with a native accent | The reader's session instructions (≤ 2,000 characters). |
+| `READ_ALOUD_INSTRUCTIONS` | a warm, lively, conversational tone with emotion that follows the meaning and a native accent | How the voice speaks, sent as `instructions` to every TTS call on a model that takes them (not `tts-1*`). Empty sends none. |
 | `READ_ALOUD_FORMAT` | `mp3` | Read-aloud audio format. |
-| `OPENAI_REALTIME_MODEL` | `gpt-realtime` | Realtime voice model. |
-| `REALTIME_SUPPORTED_VOICES` | `alloy,ash,ballad,coral,echo,sage,shimmer,verse,marin,cedar` (CSV) | Realtime voice allow-list. |
-| `OPENAI_REALTIME_API_URL` | `https://api.openai.com/v1/realtime/calls` | Realtime API endpoint. |
-| `REALTIME_CONNECT_TIMEOUT_SECONDS` | `15.0` | Realtime connect timeout. |
-| `REALTIME_READ_TIMEOUT_SECONDS` | `60.0` | Realtime read timeout. |
-| `REALTIME_WRITE_TIMEOUT_SECONDS` | `60.0` | Realtime write timeout. |
-| `REALTIME_POOL_TIMEOUT_SECONDS` | `15.0` | Realtime pool timeout. |
-| `REALTIME_ERROR_BODY_MAX_CHARS` | `1000` | Max chars of an upstream error body surfaced. |
+| `REALTIME_SUPPORTED_VOICES` | `alloy,ash,ballad,coral,echo,sage,shimmer,verse,marin,cedar` (CSV) | Voice allow-list for read-aloud (voice mode speaks through it). |
 
 ### Agent models
 

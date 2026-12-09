@@ -239,7 +239,7 @@ One router file per resource under `router/`; the full per-endpoint table is in 
 | `agent_protocol.py` | `/ap/threads/...` | Agent Protocol for async sub-agents (in process) |
 | `tasks.py` | `/tasks/...` | The bridge's background-task API (get, list, cancel, resume, notified) |
 | `workflows.py` | `/workflows/...` | Workflow catalogue, validate, CRUD, versions, run stream |
-| `voice.py` | `/dictate/transcribe`, `/speech/read-aloud`, `/realtime/session` | STT, TTS, OpenAI Realtime WebRTC session |
+| `voice.py` | `/dictate/transcribe`, `/speech/read-aloud` | STT (with voice mode's language hint), TTS |
 | `generation.py`, `embeddings.py` | `/titles/generate`, `/suggestions/generate`, `/embed` | Titles and starter suggestions on the conversation's main model (`harness/models/side_calls.py`), embeddings for the bridge (`utils/embeddings.py::embed_texts`: `{texts, model}` on the caller's key → `{embeddings, model, dimensions}`) |
 | `account.py`, `export.py` | `/users/{user_id}`, `/users/{user_id}/purge/threads`, `/users/{user_id}/export` | Account deletion and data export |
 
@@ -449,7 +449,6 @@ Locally every key comes from `magenticx/.env`. On Dennis the three keys above ar
 | `DEFAULT_AGENT_MODEL` | `openai:gpt-6-luna` |
 | `OPENAI_STT_MODEL` | `gpt-4o-transcribe` |
 | `READ_ALOUD_MODEL` | `gpt-4o-mini-tts` |
-| `OPENAI_REALTIME_MODEL` | `gpt-realtime` |
 
 Titles and suggestions run on the conversation agent's own main model (sent by the bridge as `model`, at the lowest effort it lists, bounded by `SIDE_CALL_TIMEOUT_SECONDS`); the embedding model is each user's own (the bridge chooses it from their active providers), sent with each `/embed` call.
 

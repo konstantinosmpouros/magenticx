@@ -1,9 +1,8 @@
 import asyncio
 import io
-import json
+import re
 
-import httpx
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from fastapi.responses import StreamingResponse
 from pydantic import SecretStr
 
@@ -16,11 +15,12 @@ from harness.models.errors import auth_failure_provider, key_invalid_error
 from harness.models.providers.openai import sdk_client
 from schema import (
     ReadAloudRequest,
-    RealtimeSessionRequest,
-    RealtimeSessionResponse,
+    SpeakerSessionRequest,
+    SpeakerSessionResponse,
     TranscriptionResponse,
 )
-from utils import generate_read_aloud_audio, normalize_realtime_voice
+from utils import generate_read_aloud_audio
+from utils.realtime_speaker import open_speaker_session
 
 logger = get_logger(__name__)
 
@@ -35,6 +35,24 @@ def openai_key(credentials: ProviderCredentials) -> SecretStr:
     return key
 
 
+#: A language code as the bridge sends it (``el``, ``en``).
+_LANGUAGE_CODE = re.compile(r"^[a-z]{2,3}$")
+#: At most this many languages are passed on.
+_MAX_LANGUAGES = 4
+
+
+def _languages_field(model: str, raw: str | None) -> dict[str, list[str]]:
+    """``{"languages": [...]}`` for a model that takes them (gpt-transcribe), else nothing.
+
+    Only well-formed codes pass. Older models (gpt-4o-*-transcribe, whisper-1)
+    have no such field; they get the hint through ``prompt`` alone.
+    """
+    if not raw or not model.startswith("gpt-transcribe"):
+        return {}
+    codes = [code.strip() for code in raw.split(",") if _LANGUAGE_CODE.match(code.strip())]
+    return {"languages": codes[:_MAX_LANGUAGES]} if codes else {}
+
+
 @router.post(
     "/dictate/transcribe",
     response_model=TranscriptionResponse,
@@ -43,6 +61,12 @@ def openai_key(credentials: ProviderCredentials) -> SecretStr:
 )
 async def transcribe_audio(
     file: UploadFile = File(...),
+    # The languages the speaker likely uses, as a hint ("The speaker speaks Greek
+    # or English."), built by the bridge from its known-language table; a hint,
+    # never a locale lock. Voice mode sends it, dictation does not.
+    prompt: str | None = Form(default=None, max_length=200),
+    # The same languages as codes ("el,en"), for a model that takes them.
+    languages: str | None = Form(default=None, max_length=40),
     credentials: ProviderCredentials = Depends(require_provider_credentials),
 ) -> TranscriptionResponse:
     """
@@ -88,7 +112,11 @@ async def transcribe_audio(
         logger.info("dictation_provider_started", "Dictation provider request started", provider="openai", model=stt_model)
         # One client per request on the caller's key; the SDK call is blocking.
         transcription = await asyncio.to_thread(
-            sdk_client(api_key).audio.transcriptions.create, model=stt_model, file=audio_stream,
+            sdk_client(api_key).audio.transcriptions.create,
+            model=stt_model,
+            file=audio_stream,
+            **({"prompt": prompt} if prompt else {}),
+            **_languages_field(stt_model, languages),
         )
     except Exception as exc:
         if auth_failure_provider(exc) is not None:
@@ -147,76 +175,14 @@ async def generate_read_aloud_speech(
 
 
 @router.post(
-    "/realtime/session",
-    response_model=RealtimeSessionResponse,
+    "/voice/speaker-session",
+    response_model=SpeakerSessionResponse,
     status_code=status.HTTP_200_OK,
     dependencies=[Depends(require_internal_caller)],
 )
-async def create_realtime_session(
-    req: RealtimeSessionRequest,
+async def create_speaker_session(
+    req: SpeakerSessionRequest,
     credentials: ProviderCredentials = Depends(require_provider_credentials),
-) -> RealtimeSessionResponse:
-    """Create an OpenAI Realtime WebRTC session from an SDP offer, on the caller's OpenAI key."""
-    api_key = openai_key(credentials).get_secret_value()
-
-    model = (req.model or settings.runtime_models.realtime).strip()
-    voice = normalize_realtime_voice(req.voice)
-    session_config = {
-        "type": "realtime",
-        "model": model,
-        "instructions": req.instructions,
-        "audio": {
-            "input": {
-                "turn_detection": {"type": "server_vad"},
-                "transcription": {"model": settings.runtime_models.dictation},
-            },
-            "output": {"voice": voice},
-        },
-    }
-    multipart_fields = {
-        "sdp": (None, req.sdp),
-        "session": (None, json.dumps(session_config)),
-    }
-    try:
-        async with httpx.AsyncClient(timeout=settings.realtime.timeout) as client:
-            response = await client.post(
-                settings.realtime.api_url,
-                headers={"Authorization": f"Bearer {api_key}"},
-                files=multipart_fields,
-            )
-            response.raise_for_status()
-    except httpx.HTTPStatusError as exc:
-        if exc.response.status_code in (401, 403):
-            raise key_invalid_error("openai") from exc
-        max_chars = settings.realtime.error_body_max_chars
-        upstream_body = exc.response.text[:max_chars]
-        try:
-            upstream_body = json.dumps(exc.response.json(), separators=(",", ":"))[:max_chars]
-        except ValueError:
-            pass
-        provider_error_handler.raise_provider_error(
-            logger,
-            exc,
-            event="realtime_session_provider_http_error",
-            message="OpenAI Realtime session request failed",
-            public_detail="Realtime voice is temporarily unavailable. Please try again.",
-            provider="openai",
-            operation="realtime_session",
-            model=model,
-            upstream_status_code=exc.response.status_code,
-            upstream_response_body=upstream_body,
-        )
-    except httpx.RequestError as exc:
-        provider_error_handler.raise_provider_error(
-            logger,
-            exc,
-            event="realtime_session_provider_unreachable",
-            message="OpenAI Realtime session request could not be completed",
-            public_detail="Realtime voice is temporarily unavailable. Please try again.",
-            provider="openai",
-            operation="realtime_session",
-            model=model,
-        )
-
-    logger.info("realtime_session_created", "Realtime voice session created", provider="openai", model=model, voice=voice)
-    return RealtimeSessionResponse(sdp=response.text, model=model, voice=voice)
+) -> SpeakerSessionResponse:
+    """Voice mode's realtime reader: OpenAI's WebRTC answer for the browser's offer, on the caller's key."""
+    return await open_speaker_session(req.sdp, req.voice, openai_key(credentials))

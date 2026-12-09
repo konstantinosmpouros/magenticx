@@ -26,8 +26,8 @@ const { session } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("@/features/voice/hooks/useRealtimeVoiceSession", () => ({
-  useRealtimeVoiceSession: () => session,
+vi.mock("@/features/voice/hooks/useVoiceAgentSession", () => ({
+  useVoiceAgentSession: () => session,
 }));
 
 describe("useChatVoiceMode", () => {
@@ -44,6 +44,10 @@ describe("useChatVoiceMode", () => {
         toast,
         userId: "u1",
         selectedAgent: "agent-1",
+        run: null,
+        messages: [],
+        sendTurn: vi.fn(),
+        stopRun: vi.fn(),
         ...overrides,
       }),
     );

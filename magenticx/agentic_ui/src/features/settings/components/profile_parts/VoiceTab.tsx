@@ -4,12 +4,10 @@ import { Check, ChevronsUpDown } from "lucide-react";
 import { VoiceSelectorPreview } from "@/shared/ui/ai-elements/voice-selector";
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/shared/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
-import { cn, normalizeRealtimeVoice, normalizeVoiceModeLanguage } from "@/shared/lib/utils";
+import { cn, normalizeRealtimeVoice } from "@/shared/lib/utils";
 import {
   REALTIME_VOICES,
-  VOICE_MODE_LANGUAGES,
   type RealtimeVoice,
-  type VoiceModeLanguage,
 } from "@/shared/lib/consts";
 import { generateReadAloudPreviewAudio } from "@/shared/lib/api";
 import type { UserPreferences, UserProfile } from "@/shared/lib/types";
@@ -18,17 +16,15 @@ import { VoiceGenderIcon } from "./icons";
 import { PREMIUM_MENU_CLASS } from "@/shared/ui/premium-modal-shell";
 
 /**
- * VoiceTab — how agents sound, kept minimal like the other tabs: the
- * realtime voice (each previewed with ▶ before choosing) and the voice-mode
- * language, both picked like the search model (an outlined field opening a
- * searchable list); both persist as user preferences.
+ * VoiceTab — how agents sound, kept minimal like the other tabs: the voice
+ * (each previewed with ▶ before choosing), picked like the search model (an
+ * outlined field opening a searchable list) and saved as a preference.
  */
 type VoiceTabProps = {
   user: UserProfile | null;
   userPreferences: UserPreferences;
   preferencesSaving?: boolean;
   onSelectVoiceModeVoice?: (voice: RealtimeVoice) => void;
-  onSelectVoiceModeLanguage?: (language: VoiceModeLanguage) => void;
 };
 
 export default function VoiceTab({
@@ -36,10 +32,8 @@ export default function VoiceTab({
   userPreferences,
   preferencesSaving = false,
   onSelectVoiceModeVoice,
-  onSelectVoiceModeLanguage,
 }: VoiceTabProps) {
   const [voiceSelectorOpen, setVoiceSelectorOpen] = useState(false);
-  const [languageSelectorOpen, setLanguageSelectorOpen] = useState(false);
   const [previewLoadingVoice, setPreviewLoadingVoice] = useState<RealtimeVoice | null>(null);
   const [previewPlayingVoice, setPreviewPlayingVoice] = useState<RealtimeVoice | null>(null);
   const previewAudioRef = useRef<HTMLAudioElement | null>(null);
@@ -48,10 +42,6 @@ export default function VoiceTab({
   const voiceModeVoice = normalizeRealtimeVoice(userPreferences?.voiceModeVoice);
   const selectedVoiceModeVoice =
     REALTIME_VOICES.find((voice) => voice.id === voiceModeVoice) ?? REALTIME_VOICES[0];
-  const voiceModeLanguage = normalizeVoiceModeLanguage(userPreferences?.voiceModeLanguage);
-  const selectedLanguage =
-    VOICE_MODE_LANGUAGES.find((language) => language.id === voiceModeLanguage) ??
-    VOICE_MODE_LANGUAGES[0];
 
   const clearVoicePreview = useCallback(() => {
     previewAudioRef.current?.pause();
@@ -101,7 +91,10 @@ export default function VoiceTab({
 
   return (
     <div className="space-y-6">
-      <InfoCard title="Voice mode">
+      <InfoCard
+        title="Voice mode"
+        description="Speak in your own language: it answers in the language you speak and follows you if you switch."
+      >
         <SoftPanel className="divide-y divide-border/40 overflow-hidden">
           <SettingRow title="Voice" hint="Used in voice mode and read aloud">
             <SearchPicker
@@ -142,37 +135,6 @@ export default function VoiceTab({
                     <span title={voice.gender === "female" ? "Female voice" : "Male voice"} className="text-muted-foreground">
                       <VoiceGenderIcon gender={voice.gender} className="h-3.5 w-3.5" />
                     </span>
-                    <Check aria-hidden className={cn("size-4 shrink-0 text-primary", isSelected ? "opacity-100" : "opacity-0")} />
-                  </CommandItem>
-                );
-              })}
-            </SearchPicker>
-          </SettingRow>
-          <SettingRow title="Starting language" hint="Voice mode starts in it, then follows you">
-            <SearchPicker
-              label="Starting language"
-              open={languageSelectorOpen}
-              onOpenChange={setLanguageSelectorOpen}
-              disabled={preferencesSaving}
-              shown={selectedLanguage.label}
-              shownMeta={selectedLanguage.native !== selectedLanguage.label ? selectedLanguage.native : undefined}
-              placeholder="Search languages"
-              empty="No language found."
-            >
-              {VOICE_MODE_LANGUAGES.map((language) => {
-                const isSelected = language.id === voiceModeLanguage;
-                return (
-                  <CommandItem
-                    key={language.id}
-                    value={`${language.label} ${language.native}`}
-                    onSelect={() => {
-                      setLanguageSelectorOpen(false);
-                      onSelectVoiceModeLanguage?.(normalizeVoiceModeLanguage(language.id));
-                    }}
-                    className="gap-2.5 rounded-lg px-2.5 py-2"
-                  >
-                    <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{language.label}</span>
-                    <span className="shrink-0 text-xs text-muted-foreground">{language.native}</span>
                     <Check aria-hidden className={cn("size-4 shrink-0 text-primary", isSelected ? "opacity-100" : "opacity-0")} />
                   </CommandItem>
                 );

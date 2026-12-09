@@ -57,7 +57,6 @@ ROUTES = [
     ("/suggestions/generate", {"json": {"user_input": [{"role": "user", "content": "hi"}], "model": "openai:gpt-5"}}),
     ("/dictate/transcribe", {"files": {"file": ("a.wav", b"wave", "audio/wav")}}),
     ("/speech/read-aloud", {"json": {"text": "hi", "voice": "alloy"}}),
-    ("/realtime/session", {"json": {"sdp": "v=0"}}),
     ("/embed", {"json": {"texts": ["hi"], "model": "openai:text-embedding-3-small"}}),
     ("/providers/openai/validate", {}),
 ]

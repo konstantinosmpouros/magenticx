@@ -4,7 +4,6 @@ from contextlib import asynccontextmanager
 from types import SimpleNamespace
 from typing import ClassVar
 
-import httpx
 import pytest
 
 
@@ -12,7 +11,7 @@ def fake_mcp_sessions(tools):
     """Stands in for ``open_mcp_sessions``: yields these tools, opens nothing."""
 
     @asynccontextmanager
-    async def open_sessions(_bundle):
+    async def open_sessions(_bundle, *, owner=None):
         yield SimpleNamespace(tools=list(tools), entries=list(tools), available=True)
 
     return open_sessions
@@ -342,99 +341,6 @@ async def test_skill_routes_require_internal_caller(client, skill_store_memory, 
     for path in ("/skills/catalogue/search", "/skills/remote/sources", "/users/user-1/skills"):
         assert (await client.get(path)).status_code == 403, path
     assert (await client.post("/users/user-1/skills/remote/ecc/x")).status_code == 403
-
-
-# ---------------------------------------------------------------------------
-# POST /realtime/session
-# ---------------------------------------------------------------------------
-class _FakeResponse:
-    def __init__(self, text="v=0\r\nanswer-sdp", status_code=200):
-        self.text = text
-        self.status_code = status_code
-
-    def raise_for_status(self):
-        return None
-
-    def json(self):
-        return {"error": "bad"}
-
-
-class _FakeAsyncClient:
-    def __init__(self, response=None, raise_exc=None, *args, **kwargs):
-        self._response = response or _FakeResponse()
-        self._raise_exc = raise_exc
-
-    async def __aenter__(self):
-        return self
-
-    async def __aexit__(self, exc_type, exc, tb):
-        return False
-
-    async def post(self, url, headers=None, files=None):
-        if self._raise_exc is not None:
-            raise self._raise_exc
-        return self._response
-
-
-async def test_realtime_session_success(client, agents_service, internal_headers, monkeypatch):
-    monkeypatch.setattr(agents_service.router_voice.httpx, "AsyncClient", lambda *a, **k: _FakeAsyncClient())
-
-    response = await client.post(
-        "/realtime/session",
-        headers=internal_headers,
-        json={"sdp": "v=0\r\noffer", "voice": "verse"},
-    )
-    assert response.status_code == 200
-    body = response.json()
-    assert body["sdp"] == "v=0\r\nanswer-sdp"
-    assert body["voice"] == "verse"
-
-
-async def test_realtime_session_normalizes_unknown_voice(client, agents_service, internal_headers, monkeypatch):
-    monkeypatch.setattr(agents_service.router_voice.httpx, "AsyncClient", lambda *a, **k: _FakeAsyncClient())
-
-    response = await client.post(
-        "/realtime/session",
-        headers=internal_headers,
-        json={"sdp": "v=0\r\noffer", "voice": "not-a-voice"},
-    )
-    assert response.status_code == 200
-    assert response.json()["voice"] == "alloy"
-
-
-async def test_realtime_session_without_an_openai_key_is_428(client, internal_headers):
-    """Realtime voice is OpenAI-only (plan 47 §3.6): keys for other providers are not enough."""
-    headers = {**internal_headers, "X-Provider-Credentials": '{"anthropic": "sk-ant"}'}
-    response = await client.post("/realtime/session", headers=headers, json={"sdp": "v=0\r\noffer"})
-    assert response.status_code == 428
-    assert response.json()["detail"] == {"code": "provider_key_missing", "providers": ["openai"]}
-
-
-async def test_realtime_session_upstream_http_error_502(client, agents_service, internal_headers, monkeypatch):
-    request = httpx.Request("POST", "https://api.openai.com/v1/realtime/calls")
-    err_response = httpx.Response(400, request=request, json={"error": "bad offer"})
-    exc = httpx.HTTPStatusError("bad", request=request, response=err_response)
-    monkeypatch.setattr(agents_service.router_voice.httpx, "AsyncClient", lambda *a, **k: _FakeAsyncClient(raise_exc=exc))
-
-    response = await client.post(
-        "/realtime/session",
-        headers=internal_headers,
-        json={"sdp": "v=0\r\noffer"},
-    )
-    assert response.status_code == 502
-
-
-async def test_realtime_session_request_error_502(client, agents_service, internal_headers, monkeypatch):
-    request = httpx.Request("POST", "https://api.openai.com/v1/realtime/calls")
-    exc = httpx.ConnectError("unreachable", request=request)
-    monkeypatch.setattr(agents_service.router_voice.httpx, "AsyncClient", lambda *a, **k: _FakeAsyncClient(raise_exc=exc))
-
-    response = await client.post(
-        "/realtime/session",
-        headers=internal_headers,
-        json={"sdp": "v=0\r\noffer"},
-    )
-    assert response.status_code == 502
 
 
 # ---------------------------------------------------------------------------

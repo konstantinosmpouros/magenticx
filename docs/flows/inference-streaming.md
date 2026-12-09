@@ -4,7 +4,7 @@ Inference is backend-owned. The UI sends one start request, and the dialogue bri
 
 The UI subscribes to events over **Server-Sent Events** at `GET /v1/inference/runs/{user_id}/{run_id}/events` (see Phase 4). The connection is automatically re-established with a `since=<last-seen-seq>` cursor on transient failures (capped backoff, 250 ms → 30 s, retried for as long as the run lives). The wire protocol is **snapshot-then-deltas**: a fresh subscribe receives one snapshot frame (the full coalesced event log so far, synthesized from the in-process runtime for live runs, or the DB-built final state for terminal runs), then per-chunk `events` delta frames. Frames are persisted to a per-run **Redis Stream** (`inference:run:{run_id}:events`) by the detached task; the SSE handler reads from that stream, so a brief network blip — or a container restart of `dialogue_bridge` — does not drop chunks. The UI folds the raw AG-UI events into the rendered timeline client-side (`lib/timeline.ts`); the bridge never ships a pre-rendered shape. (SSE replaced the earlier browser WebSocket; the frames are the same.)
 
-Dictation, read aloud, and realtime voice mode do not use this flow.
+Dictation and read aloud do not use this flow; voice mode does — each spoken turn is an ordinary message and run.
 
 ---
 

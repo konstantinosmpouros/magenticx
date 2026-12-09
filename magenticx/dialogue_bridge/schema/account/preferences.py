@@ -81,11 +81,6 @@ class UserPreferences(BaseModel):
         validation_alias=AliasChoices("voice_mode_voice", "voiceModeVoice"),
         serialization_alias="voiceModeVoice",
     )
-    voiceModeLanguage: str = Field(
-        default="english",
-        validation_alias=AliasChoices("voice_mode_language", "voiceModeLanguage"),
-        serialization_alias="voiceModeLanguage",
-    )
 
     @field_validator("personality", mode="before")
     @classmethod

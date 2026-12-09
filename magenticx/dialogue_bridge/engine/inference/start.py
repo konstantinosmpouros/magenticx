@@ -42,7 +42,7 @@ from engine.conversations.sharing import (
     load_active_share,
     snapshot_sources,
 )
-from engine.conversations.titles import resolve_conversation_title
+from engine.conversations.titles import fallback_title, title_in_background
 from utils.validators import load_conversation_full, validate_convId_full
 
 
@@ -144,8 +144,12 @@ async def start_inference_flow(
         # A canvas edit (plan 44 4.3) needs the conversation holding its
         # document; these modes create theirs. Refused before any row exists.
         refuse_without_conversation(payload.message)
+    # A new conversation's generated title, written once the start commits.
+    schedule_title: Callable[[], None] | None = None
     if mode == "new":
-        conversation, parent_message_id, agent = await _create_new_conversation_start(db, user, payload)
+        conversation, parent_message_id, agent, schedule_title = await _create_new_conversation_start(
+            db, user, payload
+        )
     elif mode == "send":
         conversation, parent_message_id, agent = await _append_user_message_start(db, user_id, payload)
     elif mode == "edit":
@@ -202,6 +206,8 @@ async def start_inference_flow(
         before_commit=carry_into_retry if retried_answer_id else None,
         models_checked=mode == "new",
     )
+    if schedule_title is not None:
+        schedule_title()
     if shared_sources:
         # After the commit, so a start that failed leaves no sources behind;
         # before the run launches, so its first load already resolves the copied
@@ -276,7 +282,14 @@ async def _create_new_conversation_start(
     db: AsyncSession,
     user: UserTable,
     payload: InferenceStartPayload,
-) -> tuple[ConversationTable, str, AgentTable]:
+) -> tuple[ConversationTable, str, AgentTable, Callable[[], None] | None]:
+    """Create the conversation and its first message for a ``new`` start.
+
+    Its title is the one given, else the first message's words for now: the
+    generated title is written in the background once the start commits (the
+    returned callable schedules it; ``None`` when a title was given), so the
+    agent starts answering without waiting for the title call.
+    """
     if not payload.agentId:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="agentId is required for new inference starts.")
     first_message = _require_message(payload)
@@ -286,14 +299,8 @@ async def _create_new_conversation_start(
     # Blocked runs are refused before the title call spends anything (plan 47).
     run_models = await model_availability.require_run_models(db, user.id, agent)
 
-    title = await resolve_conversation_title(
-        first_message=first_message,
-        explicit_title=payload.title,
-        agent_name=agent.name,
-        agent_id=agent.id,
-        user_id=user.id,
-        model=run_models.effective.get("main"),
-    )
+    explicit_title = (payload.title or "").strip() or None
+    title = explicit_title or fallback_title(first_message, agent.name)
     conversation = await init_conv(
         db=db,
         user=user,
@@ -308,7 +315,15 @@ async def _create_new_conversation_start(
     first = conversation.messages[-1] if conversation.messages else None
     if first is None:
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Conversation first message was not created.")
-    return conversation, first.id, agent
+    if explicit_title:
+        return conversation, first.id, agent, None
+    conversation_id = conversation.id
+    main_model = run_models.effective.get("main")
+
+    def schedule_title() -> None:
+        title_in_background(conversation_id, first_message, fallback=title, user_id=user.id, model=main_model)
+
+    return conversation, first.id, agent, schedule_title
 
 
 async def _append_user_message_start(

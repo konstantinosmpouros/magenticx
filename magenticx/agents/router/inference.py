@@ -90,6 +90,12 @@ def _require_run_providers(agent: object, credentials: ProviderCredentials) -> N
         raise key_missing_error(missing)
 
 
+def _owner(context_data: object) -> str | None:
+    """The run owner's id from the run context: whose warm MCP sessions the run may use."""
+    user_id = context_data.get("user_id") if isinstance(context_data, dict) else None
+    return str(user_id) if user_id else None
+
+
 def _run_mcp_access(body_value: object, config: object) -> McpAccessBundle | None:
     """The run's MCP access bundle, taken out of the request before anything
     reads its config (``utils.mcp_access``); 422 without its content when invalid."""
@@ -207,7 +213,7 @@ async def stream_agent(
             # MCP is optional: one session per server of the run's bundle;
             # MCP off, or a server down, means a run without those tools,
             # never a failed run.
-            async with open_mcp_sessions(mcp_access) as mcp_tools:
+            async with open_mcp_sessions(mcp_access, owner=_owner(context_data)) as mcp_tools:
                 agent_logger.info("mcp_tools_loaded", "Loaded live MCP tools for agent stream", context=request_context, live_tool_count=len(mcp_tools.entries), mcp_available=mcp_tools.available)
                 agent.attach_tools(mcp_tools.tools)
                 agent_logger.info("agent_tools_attached", "Agent tools attached for stream", context=request_context, attached_tool_count=len(getattr(agent, "tools_names", [])))
@@ -397,7 +403,7 @@ async def resume_agent(
     async def event_stream():
         try:
             agent_logger.info("agent_resume_started", "Agent resume execution started", context=request_context)
-            async with open_mcp_sessions(mcp_access) as mcp_tools:
+            async with open_mcp_sessions(mcp_access, owner=_owner(context_data)) as mcp_tools:
                 agent.attach_tools(mcp_tools.tools)
                 async for chunk in agent.astream(payload={"messages": []}, command=resume_command):
                     yield chunk

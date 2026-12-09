@@ -9,6 +9,7 @@ stable ``from schema import ...`` import surface regardless of which module
 a DTO lives in.
 """
 from schema.agents.mcp_servers import (
+    McpWarmOut,
     CredentialsRequest,
     MAX_CONFIG_JSON_CHARS,
     MCP_HEADER_NAME_PATTERN,
@@ -274,11 +275,9 @@ from schema.agents.user_agents import (
 from schema.inference.voice import (
     DictationResponse,
     ReadAloudPreviewRequest,
-    RealtimeVoiceConversationEventIn,
-    RealtimeVoiceEndIn,
-    RealtimeVoiceEndOut,
-    RealtimeVoiceSessionIn,
-    RealtimeVoiceSessionOut,
+    VoiceSpeakIn,
+    VoiceSpeakerIn,
+    VoiceSpeakerOut,
 )
 
 from schema.automation.workflows import (
@@ -453,11 +452,10 @@ __all__ = [
     "MessageOut",
     "MessageUpdate",
     "ReadAloudPreviewRequest",
-    "RealtimeVoiceConversationEventIn",
-    "RealtimeVoiceEndIn",
-    "RealtimeVoiceEndOut",
-    "RealtimeVoiceSessionIn",
-    "RealtimeVoiceSessionOut",
+    "VoiceSpeakIn",
+    "VoiceSpeakerIn",
+    "VoiceSpeakerOut",
+    "McpWarmOut",
     "ResumeActionDecisionIn",
     "ScheduleKind",
     "ScheduledTaskCreate",

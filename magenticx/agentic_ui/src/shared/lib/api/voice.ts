@@ -1,10 +1,8 @@
 /**
- * Voice API — read-aloud TTS, dictation transcription, and realtime session
- * creation.
+ * Voice API — read-aloud TTS, dictation transcription, and voice mode's turns
+ * (a spoken turn transcribed, a piece of the answer spoken).
  */
-import type { RealtimeVoiceSessionRequest, RealtimeVoiceSessionResponse } from "../types";
 import { requestBlob, requestJson } from "../http";
-import { RealtimeVoiceSessionResponseSchema } from "../schemas";
 import { normalizeRealtimeVoice } from "../utils";
 import { type RealtimeVoice } from "../consts";
 import { SPEECH_BASE_PATH, VOICE_BASE_PATH } from "./paths";
@@ -62,15 +60,58 @@ export async function transcribeDictation(
   return (data as { text: string }).text;
 }
 
-export async function createRealtimeVoiceSession(
+/**
+ * Voice mode running the real agent: one spoken turn (a WAV the browser cut
+ * out of the microphone) to text. The open conversation and the browser's
+ * languages let the bridge hint the speech-to-text with the one or two
+ * languages the user likely speaks.
+ */
+export async function transcribeVoiceTurn(
   userId: string,
-  payload: RealtimeVoiceSessionRequest,
-): Promise<RealtimeVoiceSessionResponse> {
-  return requestJson(`${VOICE_BASE_PATH}/realtime/${userId}/session`, {
+  audio: Blob,
+  { conversationId, browserLanguages }: { conversationId?: string | null; browserLanguages: string[] },
+): Promise<string> {
+  const formData = new FormData();
+  formData.append("audio", audio, "turn.wav");
+  if (conversationId) formData.append("conversationId", conversationId);
+  if (browserLanguages.length) formData.append("browserLanguages", browserLanguages.join(","));
+  const data = await requestJson(`${VOICE_BASE_PATH}/agent/${userId}/transcribe`, {
     method: "POST",
     csrf: true,
-    body: payload,
-    schema: RealtimeVoiceSessionResponseSchema,
-    fallbackMessage: "Failed to create realtime voice session",
+    body: formData,
+    fallbackMessage: "Failed to hear the voice turn",
+  });
+  if (!data || typeof (data as { text?: unknown }).text !== "string") {
+    throw new Error("Invalid voice turn response.");
+  }
+  return (data as { text: string }).text;
+}
+
+/**
+ * Voice mode's experimental realtime voice: the browser's WebRTC offer for a
+ * Realtime model that reads the answer aloud, answered with OpenAI's SDP (the
+ * bridge opens it on the user's own key; the key never reaches the browser).
+ */
+export async function openVoiceSpeaker(userId: string, sdp: string, voice?: RealtimeVoice): Promise<string> {
+  const data = await requestJson(`${VOICE_BASE_PATH}/agent/${userId}/speaker`, {
+    method: "POST",
+    csrf: true,
+    body: voice ? { sdp, voice: normalizeRealtimeVoice(voice) } : { sdp },
+    fallbackMessage: "Failed to open the realtime voice",
+  });
+  if (!data || typeof (data as { sdp?: unknown }).sdp !== "string") {
+    throw new Error("Invalid realtime voice response.");
+  }
+  return (data as { sdp: string }).sdp;
+}
+
+/** Voice mode: one piece of the streaming answer, spoken in the user's voice (audio/mpeg). */
+export async function speakVoiceText(userId: string, text: string, voice?: RealtimeVoice): Promise<Blob> {
+  return requestBlob(`${VOICE_BASE_PATH}/agent/${userId}/speak`, {
+    method: "POST",
+    csrf: true,
+    accept: "audio/mpeg,audio/*",
+    body: voice ? { text, voice: normalizeRealtimeVoice(voice) } : { text },
+    fallbackMessage: "Failed to speak the answer",
   });
 }

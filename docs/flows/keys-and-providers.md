@@ -154,7 +154,7 @@ flowchart TD
 | Manual compaction | Refused before the compaction lock is taken |
 | Titles, suggestions | Skipped (no call), never a failure — and never moved to another provider |
 | `/rename` with no text (retitle) | Asked for explicitly: the route's `409` / `428` naming the main model's provider |
-| Dictation, read-aloud, realtime voice | `409` / `428` naming `openai` |
+| Dictation, read-aloud, voice mode (hearing and speaking) | `409` / `428` naming `openai` |
 
 A provider turned off **mid-leg** does not cut the leg; the next leg (a resume) checks again and fails the run with the reason.
 
@@ -169,7 +169,7 @@ At every call site the bridge opens the keys of exactly the providers the call n
 | Run `/stream` and every `/resume` leg (also trials, scheduled fires, wake-ups) | Every effective slot's provider, opened again for each leg |
 | Manual compaction | The agent tree's providers (+ `model_overrides` in the context) |
 | Titles, suggestions, `/rename` with no text | The provider of the conversation agent's **effective main model** alone (default + the user's `main` override; a custom server comes with its `X-Provider-Endpoints` entry); the spec travels as `model` in the body. agents builds that model and calls it at the lowest effort it lists (`none`, else `minimal`, else `low`; none of them → no effort), with a small output cap and `SIDE_CALL_TIMEOUT_SECONDS`. No key for it → `204`. There is no separate utility model |
-| Dictation, read-aloud, realtime voice | `openai` only |
+| Dictation, read-aloud, voice mode (hearing and speaking) | `openai` only |
 | Workflow run legs | The LLM nodes' providers of the pinned version |
 | Async tasks (plan 41) | Over `POST /v1/internal/credentials`: `{"providers": {…}}` for a live task owned by that user — the active providers of its root run's agent tree; for a workflow run, its LLM nodes' |
 | Embedding sweeper | The provider of the owner's chosen embedding model, on the **owner's** key, opened for that one `/embed` call |

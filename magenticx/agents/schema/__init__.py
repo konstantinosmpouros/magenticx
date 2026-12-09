@@ -80,7 +80,7 @@ from schema.inference import (
     UndoCompactionRequest,
     UndoCompactionResponse,
 )
-from schema.mcp_access import CredentialsResponse, McpAccessBundle, McpServerAccess
+from schema.mcp_access import CredentialsResponse, McpAccessBundle, McpServerAccess, McpWarmRequest, McpWarmResponse
 from schema.memories import MemoryDetail, MemoryEntry
 from schema.skills import (
     CatalogueSearchPage,
@@ -110,8 +110,8 @@ from schema.user_agents import (
 )
 from schema.voice import (
     ReadAloudRequest,
-    RealtimeSessionRequest,
-    RealtimeSessionResponse,
+    SpeakerSessionRequest,
+    SpeakerSessionResponse,
     TranscriptionResponse,
 )
 from schema.workflows import (
@@ -159,6 +159,8 @@ __all__ = [
     "CredentialsResponse",
     "McpAccessBundle",
     "McpServerAccess",
+    "McpWarmRequest",
+    "McpWarmResponse",
     "CustomAgentImport",
     "CustomAgentImportResult",
     "AgentManifest",
@@ -209,9 +211,9 @@ __all__ = [
     "MemoryEntry",
     "OutputFileOut",
     "ReadAloudRequest",
+    "SpeakerSessionRequest",
+    "SpeakerSessionResponse",
     "ReadOutputFilesResponse",
-    "RealtimeSessionRequest",
-    "RealtimeSessionResponse",
     "ReapConversationRequest",
     "RemoteProvenance",
     "RemoteSourceStatus",

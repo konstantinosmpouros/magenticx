@@ -8,7 +8,7 @@ def fake_mcp_sessions(tools):
     """Stands in for ``open_mcp_sessions``: yields these tools, opens nothing."""
 
     @asynccontextmanager
-    async def open_sessions(_bundle):
+    async def open_sessions(_bundle, *, owner=None):
         yield SimpleNamespace(tools=list(tools), entries=list(tools), available=True)
 
     return open_sessions
@@ -104,6 +104,56 @@ async def test_dictation_route_transcribes_audio(client, agents_service, interna
     assert response.json() == {"text": "meeting transcript"}
     # The caller's own OpenAI key, from X-Provider-Credentials.
     assert keys == ["test-openai-key"]
+
+
+async def test_dictation_route_forwards_voice_modes_language_hint(client, agents_service, internal_headers, monkeypatch):
+    calls: list[dict] = []
+
+    class _Recording:
+        def create(self, **kwargs):
+            calls.append(kwargs)
+            return SimpleNamespace(text="γεια")
+
+    monkeypatch.setattr(
+        agents_service.router_voice, "sdk_client",
+        lambda api_key: SimpleNamespace(audio=SimpleNamespace(transcriptions=_Recording())),
+    )
+    hinted = await client.post(
+        "/dictate/transcribe", headers=internal_headers,
+        files={"file": ("turn.wav", b"wave", "audio/wav")},
+        data={"prompt": "The speaker speaks Greek or English."},
+    )
+    plain = await client.post(
+        "/dictate/transcribe", headers=internal_headers, files={"file": ("memo.wav", b"wave", "audio/wav")},
+    )
+    assert hinted.status_code == plain.status_code == 200
+    assert calls[0]["prompt"] == "The speaker speaks Greek or English."
+    assert "prompt" not in calls[1]  # dictation: no hint, no lock
+
+
+async def test_gpt_transcribe_gets_the_languages_as_codes(client, agents_service, internal_headers, monkeypatch):
+    calls: list[dict] = []
+
+    class _Recording:
+        def create(self, **kwargs):
+            calls.append(kwargs)
+            return SimpleNamespace(text="γεια")
+
+    monkeypatch.setattr(
+        agents_service.router_voice, "sdk_client",
+        lambda api_key: SimpleNamespace(audio=SimpleNamespace(transcriptions=_Recording())),
+    )
+    settings = agents_service.settings_module.settings
+    form = {"prompt": "The speaker speaks Greek or English.", "languages": "el,en,<x>,toolong"}
+    monkeypatch.setattr(settings.runtime_models, "dictation", "gpt-transcribe")
+    await client.post("/dictate/transcribe", headers=internal_headers,
+                      files={"file": ("turn.wav", b"wave", "audio/wav")}, data=form)
+    # An older model has no such field: the prompt alone carries the hint.
+    monkeypatch.setattr(settings.runtime_models, "dictation", "gpt-4o-transcribe")
+    await client.post("/dictate/transcribe", headers=internal_headers,
+                      files={"file": ("turn.wav", b"wave", "audio/wav")}, data=form)
+    assert calls[0]["languages"] == ["el", "en"]  # only well-formed codes pass
+    assert "languages" not in calls[1] and calls[1]["prompt"].startswith("The speaker")
 
 
 async def test_dictation_route_rejects_empty_audio(client, internal_headers):

@@ -112,10 +112,27 @@ class CredentialsResponse(BaseModel):
     mcp_access: McpAccessBundle | None = None
 
 
+class McpWarmRequest(BaseModel):
+    """``POST /mcp/warm``: open a user's MCP sessions ahead of their next run."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    user_id: str = Field(min_length=1, max_length=64)
+    mcp_access: McpAccessBundle | None = Field(default=None, repr=False)
+
+
+class McpWarmResponse(BaseModel):
+    """How many of the user's sessions are open and warm."""
+
+    opened: int
+
+
 __all__ = [
     "MAX_SERVERS",
     "USER_SERVER_PREFIX",
     "CredentialsResponse",
     "McpAccessBundle",
     "McpServerAccess",
+    "McpWarmRequest",
+    "McpWarmResponse",
 ]

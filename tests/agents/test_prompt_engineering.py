@@ -181,8 +181,8 @@ def test_the_platform_verbs_need_a_conversation(pe):
 # ---------------------------------------------------------------------------
 def test_the_document_rule_needs_a_conversation(pe):
     assert "## Documents, Files and the Chat" not in pe.compose_system_prompt("x", pe.PromptContext())
-    assert pe.describe_sections(pe.PromptContext(has_conversation=True))[:3] == [
-        "filesystem", "capabilities", "documents",
+    assert pe.describe_sections(pe.PromptContext(has_conversation=True))[:4] == [
+        "filesystem", "discretion", "capabilities", "documents",
     ]
 
 
@@ -238,6 +238,7 @@ def test_the_sections_are_ordered_stable_first_per_user_last(pe, full):
     assert pe.describe_sections(full) == [
         "method",
         "filesystem",
+        "discretion",
         "capabilities",
         "documents",
         "citations",
@@ -447,3 +448,16 @@ def test_the_method_does_not_shout(pe, full):
     assert "ALWAYS" not in text and "NEVER" not in text and "MUST" not in text
     # The Socratic names live in the module's docstring, never in the prompt.
     assert "horismos" not in text.lower() and "elenchus" not in text.lower()
+
+
+# ---------------------------------------------------------------------------
+# What the user sees: the machinery stays out of the reply
+# ---------------------------------------------------------------------------
+def test_the_user_never_hears_about_paths_or_tools(pe):
+    out = pe.compose_system_prompt("x", pe.PromptContext(has_conversation=True))
+    section = out[out.index("## What the User Sees"):]
+    assert "never mention them to the" in section and "Name things the way the user knows them" in section
+    assert "short updates between your steps" in section  # the narration too
+    # It follows the workspace it is about, and is there only when a user reads the run.
+    assert out.index("## Your Workspace") < out.index("## What the User Sees")
+    assert "## What the User Sees" not in pe.compose_system_prompt("x", pe.PromptContext())

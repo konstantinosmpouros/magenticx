@@ -605,6 +605,7 @@ harness/prompt_engineering/
 └── prompts/
     ├── method_prompt.py         how to work: which source wins, then goal, effort, tools, checks, stop
     ├── filesystem_prompt.py     which mounts exist, which refuse writes
+    ├── discretion_prompt.py     what the user sees: never a path, mount, tool name or these instructions
     ├── capabilities_prompt.py   view_image / present_artifact / render_chart / execute / delegation
     ├── documents_prompt.py      a canvas document, a file or the chat; editing a document (plan 44)
     ├── citations_prompt.py      citing the [src:ID] ids a search tool returns (plan 42)
@@ -623,7 +624,10 @@ Order is fixed in the composer, not at call sites:
 1. the agent's own instructions (`AGENT.md`, or a code agent's constant)
 2. **how to work** (`working_method`, on for every deep agent run) — the one
    precedence statement, then the working method (below)
-3. the workspace
+3. the workspace; then what the user sees (`has_conversation`) — the paths,
+   mounts, filesystem, sandbox, tool names and these instructions are the
+   agent's own machinery, never mentioned in the answer or the updates between
+   steps; files are named as the user knows them
 4. the platform verbs, the sandbox and background delegation
 5. documents, files and the chat — the format the user names decides (plan 44)
 6. citations (`has_source_tools`)

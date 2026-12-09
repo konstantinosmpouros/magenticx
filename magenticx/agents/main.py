@@ -19,6 +19,7 @@ from harness.async_tasks.store import AsyncTaskStore
 from harness.checkpointer import init_durable_checkpointer
 from harness.models.catalog import CatalogStore, load_catalog, run_model_catalog_refresh_loop, set_catalog_store
 from harness.observability import init_langfuse, shutdown_langfuse
+from utils.mcp_sessions import close_mcp_pool
 from core.settings import settings
 from core.logging import (
     RequestLoggingMiddleware,
@@ -42,6 +43,7 @@ from router.embeddings import router as embeddings_router
 from router.export import router as export_router
 from router.generation import router as generation_router
 from router.inference import router as inference_router
+from router.mcp import router as mcp_router
 from router.memories import router as memories_router
 from router.providers import router as providers_router
 from router.skills import router as skills_router
@@ -147,6 +149,8 @@ async def _lifespan(app: FastAPI):
             except asyncio.CancelledError:
                 pass
         set_catalog_store(None)
+        # The warm MCP sessions kept for the next runs (after the runs stopped).
+        await close_mcp_pool()
         if pool is not None:
             await pool.close()
         # Last, after the runs above have stopped: flush their queued spans. The
@@ -183,6 +187,7 @@ app.include_router(embeddings_router)
 app.include_router(export_router)
 app.include_router(generation_router)
 app.include_router(inference_router)
+app.include_router(mcp_router)
 app.include_router(memories_router)
 app.include_router(providers_router)
 app.include_router(skills_router)

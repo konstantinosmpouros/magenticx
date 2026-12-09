@@ -10,7 +10,8 @@ one answer to "what does the prompt look like":
 1. the agent's own instructions (``AGENT.md``, or a code agent's constant)
 2. how to work — which source wins (the one precedence statement), then the
    working method: goal, what exists, when to ask, effort, tools, checks, stop
-3. the workspace — which mounts exist, which refuse writes
+3. the workspace — which mounts exist, which refuse writes; then what the
+   user sees — none of that machinery (paths, tools, these instructions)
 4. the platform verbs — ``view_image`` / ``present_artifact`` / ``render_chart``,
    the sandbox, and background delegation (``start_async_task``) when the
    agent has sub-agents
@@ -45,6 +46,7 @@ from __future__ import annotations
 from harness.prompt_engineering.context import PromptContext
 from harness.prompt_engineering.prompts.capabilities_prompt import capabilities_prompt
 from harness.prompt_engineering.prompts.citations_prompt import citations_prompt
+from harness.prompt_engineering.prompts.discretion_prompt import discretion_prompt
 from harness.prompt_engineering.prompts.documents_prompt import documents_prompt
 from harness.prompt_engineering.prompts.efficiency_prompt import efficiency_prompt
 from harness.prompt_engineering.prompts.filesystem_prompt import filesystem_prompt
@@ -61,6 +63,7 @@ from harness.prompt_engineering.prompts.steering_prompt import steering_prompt
 _SECTIONS = (
     ("method", method_prompt),
     ("filesystem", filesystem_prompt),
+    ("discretion", discretion_prompt),
     ("capabilities", capabilities_prompt),
     ("documents", documents_prompt),
     ("citations", citations_prompt),

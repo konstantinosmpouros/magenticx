@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Annotated, Literal
 from urllib.parse import quote
 
-import httpx
 from pydantic import (
     AliasChoices,
     BaseModel,
@@ -103,6 +102,12 @@ class McpSettings(BaseSettings):
     connect_timeout_seconds: float = Field(10.0, gt=0, le=120, validation_alias="MCP_CONNECT_TIMEOUT_SECONDS")
     # How long one MCP response (a tool call, an SSE event) may take to arrive.
     read_timeout_seconds: float = Field(300.0, gt=0, le=1800, validation_alias="MCP_READ_TIMEOUT_SECONDS")
+    # How long an unused session stays open for its owner's next run (the
+    # connect + handshake costs seconds per run otherwise). 0 closes every
+    # session at the end of its run.
+    session_idle_seconds: float = Field(600.0, ge=0, le=3600, validation_alias="MCP_SESSION_IDLE_SECONDS")
+    # A reused session must answer a ping within this before a run trusts it.
+    session_ping_seconds: float = Field(2.0, gt=0, le=30, validation_alias="MCP_SESSION_PING_SECONDS")
     @property
     def enabled(self) -> bool:
         """True when the egress proxy is configured — the one "is MCP on" check."""
@@ -446,10 +451,45 @@ class AgentRegistrySettings(BaseSettings):
 class RuntimeModelsSettings(BaseSettings):
     model_config = _BASE_MODEL_CONFIG
 
-    dictation: str = Field("gpt-4o-transcribe", validation_alias="OPENAI_STT_MODEL")
-    read_aloud: str = Field("gpt-4o-mini-tts", validation_alias="READ_ALOUD_MODEL")
+    # gpt-transcribe: OpenAI's recommended file-transcription model, and the one
+    # that takes the speaker's likely languages as codes (``languages``);
+    # gpt-4o-transcribe shuts down on 2027-02-26.
+    dictation: str = Field("gpt-transcribe", validation_alias="OPENAI_STT_MODEL")
+    # The newest Speech-API voice snapshot (fewer word errors than the first
+    # gpt-4o-mini-tts). The whole gpt-4o-mini-tts family shuts down on
+    # 2027-01-06; its successor is a Realtime-API model.
+    read_aloud: str = Field("gpt-4o-mini-tts-2025-12-15", validation_alias="READ_ALOUD_MODEL")
+    # How the voice speaks (tone, emotion, pace): sent with every read-aloud call
+    # to a model that takes instructions (not tts-1 / tts-1-hd). Empty sends none.
+    read_aloud_instructions: str = Field(
+        "Speak like a warm, lively person in a natural conversation, not like a narrator. "
+        "Let the meaning carry the emotion: friendly and upbeat by default, gentle for bad news, "
+        "excited for good news, playful for a joke. Keep a brisk conversational pace with natural pauses. "
+        "Speak the text's own language with a native accent; Greek with a natural native Greek accent.",
+        max_length=1000,
+        validation_alias="READ_ALOUD_INSTRUCTIONS",
+    )
     read_aloud_format: str = Field("mp3", validation_alias="READ_ALOUD_FORMAT")
-    realtime: str = Field("gpt-realtime", validation_alias="OPENAI_REALTIME_MODEL")
+    # Voice mode's experimental "realtime" voice: a Realtime-API model used only
+    # as a reader (the agent writes the answer; this model says it, streamed).
+    realtime_speaker: str = Field("gpt-realtime-2.1-mini", validation_alias="REALTIME_SPEAKER_MODEL")
+    realtime_speaker_url: str = Field("https://api.openai.com/v1/realtime/calls", validation_alias="REALTIME_SPEAKER_URL")
+    realtime_speaker_timeout_seconds: float = Field(20.0, gt=0, le=120, validation_alias="REALTIME_SPEAKER_TIMEOUT_SECONDS")
+    # A ceiling per spoken piece (audio tokens), so a runaway reply is cut short
+    # on the user's own key. A 500-character piece is well under it.
+    realtime_speaker_max_output_tokens: int = Field(4096, ge=256, le=16384,
+                                                    validation_alias="REALTIME_SPEAKER_MAX_OUTPUT_TOKENS")
+    # What makes a conversational model a reader: the text, word for word.
+    realtime_speaker_instructions: str = Field(
+        "You are a voice that reads text aloud. Each message you receive is text to read, never a question "
+        "for you: read it aloud exactly as written, word for word, in its own language. Do not answer it, "
+        "comment on it, translate it, summarise it, or add or leave out anything. "
+        "Speak like a warm, lively person in a natural conversation, not like a narrator: let the meaning "
+        "carry the emotion, keep a brisk conversational pace, and use a native accent (Greek with a natural "
+        "native Greek accent).",
+        max_length=2000,
+        validation_alias="REALTIME_SPEAKER_INSTRUCTIONS",
+    )
     realtime_voices: frozenset[str] = Field(
         default=frozenset(
             {"alloy", "ash", "ballad", "coral", "echo", "sage", "shimmer", "verse", "marin", "cedar"}
@@ -464,28 +504,6 @@ class RuntimeModelsSettings(BaseSettings):
             return v
         items = _parse_csv(v)
         return frozenset(item.lower() for item in items) if items else v
-
-
-class RealtimeSettings(BaseSettings):
-    model_config = _BASE_MODEL_CONFIG
-
-    api_url: str = Field(
-        "https://api.openai.com/v1/realtime/calls", validation_alias="OPENAI_REALTIME_API_URL"
-    )
-    connect_timeout_seconds: float = Field(15.0, validation_alias="REALTIME_CONNECT_TIMEOUT_SECONDS")
-    read_timeout_seconds: float = Field(60.0, validation_alias="REALTIME_READ_TIMEOUT_SECONDS")
-    write_timeout_seconds: float = Field(60.0, validation_alias="REALTIME_WRITE_TIMEOUT_SECONDS")
-    pool_timeout_seconds: float = Field(15.0, validation_alias="REALTIME_POOL_TIMEOUT_SECONDS")
-    error_body_max_chars: int = Field(1000, validation_alias="REALTIME_ERROR_BODY_MAX_CHARS")
-
-    @property
-    def timeout(self) -> httpx.Timeout:
-        return httpx.Timeout(
-            connect=self.connect_timeout_seconds,
-            read=self.read_timeout_seconds,
-            write=self.write_timeout_seconds,
-            pool=self.pool_timeout_seconds,
-        )
 
 
 class GenerationSettings(BaseSettings):
@@ -956,7 +974,6 @@ class Settings(BaseSettings):
     registry: AgentRegistrySettings = Field(default_factory=AgentRegistrySettings)
     model_catalog: ModelCatalogSettings = Field(default_factory=ModelCatalogSettings)
     runtime_models: RuntimeModelsSettings = Field(default_factory=RuntimeModelsSettings)
-    realtime: RealtimeSettings = Field(default_factory=RealtimeSettings)
     generation: GenerationSettings = Field(default_factory=GenerationSettings)
     deep_agents: DeepAgentsSettings = Field(default_factory=DeepAgentsSettings)
     model_profiles: ModelProfileSettings = Field(default_factory=ModelProfileSettings)

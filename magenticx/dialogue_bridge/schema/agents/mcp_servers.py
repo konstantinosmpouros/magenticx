@@ -324,3 +324,8 @@ class CredentialsRequest(BaseModel):
         if (self.task_id is None) == (self.workflow_run_id is None):
             raise ValueError("Name exactly one of task_id and workflow_run_id.")
         return self
+
+
+class McpWarmOut(BaseModel):
+    """Whether the user's MCP sessions are being opened ahead of their next run."""
+    warming: bool

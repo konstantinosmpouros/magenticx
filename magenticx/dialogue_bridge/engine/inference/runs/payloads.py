@@ -13,6 +13,7 @@ from core.database import (
 )
 from core.logging import get_logger
 from schema import ConversationSummary, InferenceRunOut, MessageOut
+from engine.conversations.titles import settle_pending_title
 
 logger = get_logger(__name__)
 
@@ -89,7 +90,12 @@ async def build_run_event_payload(db: AsyncSession, run_id: str, event_type: str
     # `_load_run` returns a bare MessageTable; reload with attachments eagerly so
     # the wire-side MessageOut serializer doesn't lazy-load mid-coroutine.
     message = await _load_message(db, run.id)
-    conversation = await db.get(ConversationTable, run.conversation_id)
+    if event_type == "terminal":
+        # A new conversation's title may still be on its way (written in the
+        # background): the end frame is what brings it to the sidebar.
+        await settle_pending_title(run.conversation_id)
+    # Read fresh: the title may have been written by another session meanwhile.
+    conversation = await db.get(ConversationTable, run.conversation_id, populate_existing=True)
     if conversation is not None:
         await db.refresh(conversation, attribute_names=["agent"])
     user_id = conversation.user_id if conversation else ""
