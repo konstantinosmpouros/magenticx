@@ -14,6 +14,7 @@ This document describes the full mAgenticX platform: every service, its port, it
 | rag_service | `rag_service` | **8001** | FastAPI — Chroma vector retrieval + DuckDB SQL |
 | vectordb | `vectordb` | **8000** | ChromaDB 0.6.3 — vector store |
 | chat_postgres | `chat_postgres` | **5432** | PostgreSQL 16 + **pgvector** (`pgvector/pgvector:pg16`) — relational store (`chat_db` + `agent_runtime` DBs); pgvector backs per-message conversation embeddings |
+| setup | `setup` | — | One-shot job (psql, Alpine + the psql client): as `admin`, creates the per-service roles `bridge_app` (owns `chat_db`) and `agents_app` (owns `agent_runtime`) and the `agent_runtime` DB, then exits |
 | redis | `redis` | **6379** | Redis 7.4 — per-run Redis Streams as the inference event log |
 | mcp_gateway | `mcp_gateway` | **4750** | Egress proxy for MCP traffic — Stripe Smokescreen (plan 46): the one door out for the agents' MCP sessions and the bridge's MCP test / OAuth calls; public internet only. Not an MCP server |
 | sandbox_runner | `sandbox_runner` | **8090** | Runs `execute` in gVisor boxes — optional sibling project [sandbox](https://github.com/konstantinosmpouros/sandbox), not in this repo's composes |
@@ -264,7 +265,7 @@ The image is **`pgvector/pgvector:pg16`** (official Postgres 16 + the `vector` e
 - **`chat_db`** — all of `dialogue_bridge`'s relational data: users, sessions, conversations, messages (including `streaming_*` columns that carry the inference-run lifecycle, plus the `checkpoint_thread_id` / `checkpoint_id` lineage columns that map a branch onto its durable checkpoint), attachments, blobs, sharing metadata, reports, and the **`message_embeddings`** pgvector table (one embedding per message, powering semantic "most relevant conversations" search — see [conversation-embeddings](../flows/conversation-embeddings.md)). The bridge connects via SQLAlchemy (async) with `asyncpg`. The full schema is documented in `docs/architecture/database-schema.md`.
 - **`agent_runtime`** — owned by the **agents** service, holding the LangGraph `AsyncPostgresSaver` checkpoint tables (managed entirely by `langgraph-checkpoint-postgres` via `.setup()`, advisory-locked, at agents-service startup). The agents service connects with `psycopg` over a `psycopg_pool.AsyncConnectionPool`. It also holds every conversation's files (`conversation_files` + encrypted `conversation_file_blobs`, plan 36). Threads and files persist — no TTL — and are reaped only when a conversation (or the account) is deleted.
 
-The `agent_runtime` DB is created automatically on a fresh volume (dev: `chat_postgres` mounts `./postgres-init/create-agent-runtime.sql`); an **existing** volume needs a one-time manual `createdb -U admin agent_runtime` (dev) / `CREATE DATABASE agent_runtime` (prod) before the agents service can start.
+Each database has its own login: the one-shot **`setup`** service ([magenticx/setup/](../../magenticx/setup/)) runs as the `admin` superuser on every deploy, creates `agent_runtime` if it is missing, makes `bridge_app` the owner of `chat_db` and `agents_app` the owner of `agent_runtime` (with everything in their `public` schemas), revokes `PUBLIC`'s access so neither role can connect to the other's database, installs `vector` in `chat_db`, and exits. Neither role is a superuser or may create databases or roles. Locally the bridge and agents connect as these roles and wait for `setup` to complete; on Dennis they switch from `admin` in per-service DB roles R2 ([deployment.md](deployment.md#per-service-db-roles--setup-r1--r2)). After that `admin` is held only by `chat_postgres` and `setup`.
 
 ### redis (Inference Event Log)
 
@@ -361,7 +362,7 @@ sequenceDiagram
 Locally one compose file runs the whole platform, `mcp_gateway` included; the sandbox runner is an optional sibling project that joins its network:
 
 ```text
-magenticx/docker-compose.yaml              ← ui, bridge, agents, rag, chroma, postgres, redis, mcp_gateway; owns mcp_net, mcp_egress_net, sandbox_net
+magenticx/docker-compose.yaml              ← ui, bridge, agents, rag, chroma, postgres, setup (one-shot), redis, mcp_gateway; owns mcp_net, mcp_egress_net, sandbox_net
 sandbox repo: docker-compose.yaml         ← sandbox_runner (optional), joins sandbox_net
 ```
 
@@ -446,7 +447,8 @@ Only `agentic_ui` (port 8050) is bound to the host. All other services are inter
 | `SANDBOX_EXECUTION_ENABLED` / `SANDBOX_RUNNER_URL` | agents | `execute` exists only when the flag is true **and** the URL is set. Dennis: `true` + `https://sandbox_runner:8090`; locally the flag defaults to `true` and the URL to empty |
 | `SANDBOX_RUNNER_TIMEOUT_SECONDS` | agents | Read timeout for one `execute` call (default 330, above the runner's 300 s wall clock) |
 | `AGENT_RUNTIME_DATABASE_URL` | agents | psycopg conninfo for the `agent_runtime` checkpoint DB (password-less in prod — TLS + password auto-injected by settings) |
-| `AGENT_RUNTIME_DATABASE_PASSWORD_FILE` | agents | File-mounted Postgres password (Swarm `postgres_password` secret) injected into `AGENT_RUNTIME_DATABASE_URL` at settings load; unset in local dev |
+| `AGENT_RUNTIME_DATABASE_PASSWORD_FILE` | agents | File-mounted Postgres password (Swarm `postgres_password` secret until per-service DB roles R2, then `agents_db_password` for `agents_app`) injected into `AGENT_RUNTIME_DATABASE_URL` at settings load; unset in local dev |
+| `BRIDGE_DB_PASSWORD` / `AGENTS_DB_PASSWORD` | setup (+ the local URLs of dialogue_bridge, agents) | Passwords of `bridge_app` / `agents_app`; `setup` sets them on every run. Dennis: `*_FILE` from the `bridge_db_password` / `agents_db_password` secrets; locally optional in `magenticx/.env` (dev defaults) |
 | `AGENT_RUNTIME_SETUP_ON_STARTUP` | agents | Run the checkpointer `.setup()` (table create/migrate) at startup; defaults `true` |
 | `LANGGRAPH_STRICT_MSGPACK` | agents | Strict msgpack (de)serialization for checkpoint payloads; defaults `true` |
 | `LANGGRAPH_AES_KEY_WRAPPED` / `LANGGRAPH_AES_KEY_FILE` | agents | The AES key enabling at-rest `EncryptedSerializer` for checkpoints (and conversation files, sources, scratch rows): on Dennis only the KMS-wrapped value (plan 48, unwrapped at boot; the same key the retired `agent_runtime_aes_key` secret held); `LANGGRAPH_AES_KEY_FILE` / `LANGGRAPH_AES_KEY` are for local dev. Passed to the serializer directly, never put in the environment; empty/unset disables encryption (local dev) |
@@ -485,7 +487,7 @@ Only `agentic_ui` (port 8050) is bound to the host. All other services are inter
 
 - **The agents service holds no in-process conversation state, but it is no longer stateless across turns.** No per-conversation Python state lives in the agents process between requests, but graph state is now persisted durably in the `agent_runtime` Postgres checkpoint DB keyed by a per-branch `thread_id`. As a result the bridge no longer re-sends the full message history every turn for a branch with a committed checkpoint — on a continue it sends only the new user message plus the branch's `checkpoint_thread_id` and the agent resumes from its durable checkpoint (full history is sent only as the cold-seed path when a branch has no committed checkpoint yet). See [inference-streaming.md](../flows/inference-streaming.md).
 
-- **The agents service now depends on Postgres at startup.** Its lifespan opens the `AsyncPostgresSaver` connection pool and runs `.setup()` before serving; the dev compose adds `depends_on: chat_postgres` to the agents service. If the `agent_runtime` DB does not exist (existing volume, missing one-time `createdb`), the agents service fails to start.
+- **The agents service now depends on Postgres at startup.** Its lifespan opens the `AsyncPostgresSaver` connection pool and runs `.setup()` before serving; the dev compose makes the agents service wait for `chat_postgres` and for `setup` to complete. The agents service never creates `agent_runtime` itself (its role may not): if `setup` has not run, the pool cannot connect and the agents service fails to start.
 
 ---
 

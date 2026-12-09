@@ -1,17 +1,15 @@
 """Startup bootstrap for the durable LangGraph checkpointer.
 
-Owns the two lifespan steps that stand the checkpointer up: idempotently
-creating the ``agent_runtime`` database on a fresh Postgres volume, and opening
-the long-lived psycopg pool + wiring the shared ``AsyncPostgresSaver`` into the
-process-wide accessor (``store.set_checkpointer``). Lives here — next to the
+Owns the lifespan step that stands the checkpointer up: opening the long-lived
+psycopg pool + wiring the shared ``AsyncPostgresSaver`` into the process-wide
+accessor (``store.set_checkpointer``). The ``agent_runtime`` database itself is
+made by the one-shot ``setup`` job, as ``agents_app``'s own: that role may not create
+databases or reach the ``postgres`` maintenance DB. Lives here — next to the
 store and fork helpers — so everything checkpointer-shaped is in one package;
 ``main._lifespan`` just calls :func:`init_durable_checkpointer`.
 """
-import asyncio
 import os
 
-import psycopg
-from psycopg import conninfo as conninfo_mod, sql
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
@@ -33,47 +31,6 @@ from harness.filesystem import BranchScratchStore
 logger = get_logger(__name__)
 
 _AES_KEY_LENGTHS = (16, 24, 32)
-
-
-async def _ensure_checkpointer_database(conninfo: str) -> None:
-    # Nothing else creates the checkpointer's database: POSTGRES_DB bootstraps
-    # only one DB on first init, and AsyncPostgresSaver.setup() creates tables,
-    # not the database. On a fresh Postgres volume agent_runtime is therefore
-    # absent and the pool can never connect — so create it idempotently via the
-    # postgres maintenance DB using the same, already-working credentials.
-    params = conninfo_mod.conninfo_to_dict(conninfo)
-    target_db = params.get("dbname")
-    if not target_db or target_db == "postgres":
-        return
-    admin_conninfo = conninfo_mod.make_conninfo(
-        **{**params, "dbname": "postgres", "connect_timeout": "5"}
-    )
-
-    last_error: Exception | None = None
-    for _ in range(10):
-        try:
-            async with await psycopg.AsyncConnection.connect(admin_conninfo, autocommit=True) as conn:
-                cursor = await conn.execute(
-                    "SELECT 1 FROM pg_database WHERE datname = %s", (target_db,)
-                )
-                if await cursor.fetchone():
-                    return
-                try:
-                    await conn.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(target_db)))
-                    logger.info(
-                        "checkpointer_database_created",
-                        "Created missing checkpointer database",
-                        database=target_db,
-                    )
-                except psycopg.errors.DuplicateDatabase:
-                    pass
-                return
-        except psycopg.OperationalError as exc:
-            last_error = exc
-            await asyncio.sleep(2)
-    raise RuntimeError(
-        f"Could not reach Postgres to ensure database {target_db!r} exists"
-    ) from last_error
 
 
 def build_checkpoint_serde(aes_key: str) -> EncryptedSerializer | None:
@@ -104,8 +61,6 @@ async def init_durable_checkpointer(app: FastAPI) -> None:
     ``app.state.checkpointer_pool`` so the lifespan can close it on shutdown.
     """
     cfg = settings.checkpointer
-
-    await _ensure_checkpointer_database(cfg.url.get_secret_value())
 
     # The langgraph lib reads this from the environment; mirror the setting so a
     # missing compose env can't silently disable the strict allow-list.

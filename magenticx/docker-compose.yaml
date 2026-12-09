@@ -73,9 +73,9 @@ services:
       - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET}
       - LOG_FORMAT=${LOG_FORMAT:-console}   # json for ../../monitoring's log panels
       # Durable LangGraph checkpointer — separate DB on the same Postgres
-      # instance. Dev is plaintext (no TLS, no encryption); prod wires TLS +
-      # an AES key (see docker-compose-denis.yaml).
-      - AGENT_RUNTIME_DATABASE_URL=postgresql://admin:admin@chat_postgres:5432/agent_runtime
+      # instance, as agents' own role (setup job). Dev is plaintext (no TLS, no
+      # encryption); prod wires TLS + an AES key (see docker-compose-denis.yaml).
+      - AGENT_RUNTIME_DATABASE_URL=postgresql://agents_app:${AGENTS_DB_PASSWORD:-magenticx-dev-agents-db}@chat_postgres:5432/agent_runtime
       - LANGGRAPH_STRICT_MSGPACK=true
       # `execute` (plan 11) exists only with a runner URL; always approved first.
       # The runner's wall clock is 300 s at most; this client waits a little longer.
@@ -108,7 +108,10 @@ services:
       # catalogue). See harness/filesystem/layout.py.
       - magenticx_data:/var/magenticx
     depends_on:
-      - chat_postgres
+      chat_postgres:
+        condition: service_started
+      setup:
+        condition: service_completed_successfully
     restart: unless-stopped
     ports:
       - "8003:8003"
@@ -162,6 +165,27 @@ services:
       - frontend
 
 
+  # The one-shot setup job: runs setup/steps/ once and exits. Today: the
+  # bridge's and agents' own Postgres roles (bridge_app → chat_db, agents_app →
+  # agent_runtime), made as `admin`. The two services wait for it; `admin`
+  # stays with chat_postgres and this job.
+  setup:
+    build:
+      context: ./setup
+    container_name: setup
+    environment:
+      - PGHOST=chat_postgres
+      - PGUSER=admin
+      - POSTGRES_PASSWORD=admin
+      - BRIDGE_DB_PASSWORD=${BRIDGE_DB_PASSWORD:-magenticx-dev-bridge-db}
+      - AGENTS_DB_PASSWORD=${AGENTS_DB_PASSWORD:-magenticx-dev-agents-db}
+    depends_on:
+      - chat_postgres
+    restart: "no"
+    networks:
+      - backend
+
+
   redis: # 6379
     image: redis:7.4-alpine
     container_name: redis
@@ -195,7 +219,8 @@ services:
     security_opt:
       - no-new-privileges:true
     environment:
-      - DATABASE_URL=postgresql+asyncpg://admin:admin@chat_postgres:5432/chat_db
+      # The bridge's own role (setup job): chat_db only.
+      - DATABASE_URL=postgresql+asyncpg://bridge_app:${BRIDGE_DB_PASSWORD:-magenticx-dev-bridge-db}@chat_postgres:5432/chat_db
       - AGENTS_SERVICE_URL=http://agents:8003
       - SESSION_TOKEN_SECRET=${SESSION_TOKEN_SECRET}
       # What the UI's nginx sends (trust the forwarded client IP), and the
@@ -237,9 +262,14 @@ services:
       # MCP test connection and OAuth (plan 46) go out through the egress proxy only.
       - MCP_GATEWAY_URL=http://mcp_gateway:4750
     depends_on:
-      - agents
-      - chat_postgres
-      - redis
+      agents:
+        condition: service_started
+      chat_postgres:
+        condition: service_started
+      setup:
+        condition: service_completed_successfully
+      redis:
+        condition: service_started
     restart: unless-stopped
     ports:
       - "8002:8002"

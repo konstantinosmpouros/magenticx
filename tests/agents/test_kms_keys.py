@@ -197,11 +197,7 @@ async def test_bootstrap_keeps_the_key_out_of_the_environment(env, monkeypatch):
     cfg.aes_key = SecretStr(AES_KEY)
     cfg.setup_on_startup = False
 
-    async def no_database(_conninfo):
-        return None
-
     installed = {}
-    monkeypatch.setattr(env.bootstrap, "_ensure_checkpointer_database", no_database)
     monkeypatch.setattr(env.bootstrap, "AsyncConnectionPool", _FakePool)
     monkeypatch.setattr(env.bootstrap, "AsyncPostgresSaver", _FakeSaver)
     monkeypatch.setattr(env.bootstrap, "set_memory_pool", lambda _pool: None)

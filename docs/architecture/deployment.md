@@ -88,7 +88,7 @@ The tag is baked in as `APP_VERSION`: the Python services stamp it on every log 
 | Labels | `org.opencontainers.image.source` (links the package to this repo), `.revision` (commit), `.version` (tag) |
 | Scanner | `ghcr.io/aquasecurity/trivy:0.75.0`, pinned by digest; `--severity CRITICAL --ignore-unfixed` |
 | Third-party actions | only `actions/checkout`, pinned to a commit SHA — everything else is the runner's own `docker`, `curl`, `python3` |
-| Images | five: `dialogue_bridge`, `agents`, `rag_service`, `agentic_ui` and (plan 46) `mcp_gateway` — the egress proxy, built from `magenticx/mcp_gateway/` like the others (`release_image.sh mcp_gateway`, ARM64, Trivy, in the private-image check). Its Dockerfile compiles Stripe Smokescreen v1.0.1 from a pinned commit (`SMOKESCREEN_COMMIT`, checked after the fetch, so a moved tag cannot change what is built) onto `distroless/static:nonroot` by digest; `APP_VERSION` is only a label there |
+| Images | six: `dialogue_bridge`, `agents`, `rag_service`, `agentic_ui`, (plan 46) `mcp_gateway` — the egress proxy, built from `magenticx/mcp_gateway/` like the others (`release_image.sh mcp_gateway`, ARM64, Trivy, in the private-image check). Its Dockerfile compiles Stripe Smokescreen v1.0.1 from a pinned commit (`SMOKESCREEN_COMMIT`, checked after the fetch, so a moved tag cannot change what is built) onto `distroless/static:nonroot` by digest; `APP_VERSION` is only a label there — and `setup`, the one-shot per-service Postgres roles job (Alpine + the psql client, psql only; `APP_VERSION` is a label; [§ Per-service DB roles](#per-service-db-roles--setup-r1--r2)) |
 
 ---
 
@@ -122,7 +122,7 @@ The stack moved from Docker Hub to this flow once, in 2026; Docker Hub is no lon
 
 **1. Run CD once.** **Actions** → **CI/CD** (left list) → **Run workflow** → Branch `main` → **Run workflow**. After the tests, the image steps of `ci` publish every tag GHCR doesn't have yet and the privacy check passes; `cd`'s webhook step then **fails on purpose** if `PORTAINER_WEBHOOK_URL` does not exist yet.
 
-**2. Check the packages** at `github.com/konstantinosmpouros?tab=packages`: five `magenticx_*` packages (`magenticx_mcp_gateway` included), **Private**, each linked to `mAgenticX`.
+**2. Check the packages** at `github.com/konstantinosmpouros?tab=packages`: six `magenticx_*` packages (`magenticx_mcp_gateway` and `magenticx_setup` included), **Private**, each linked to `mAgenticX`.
 
 **3. GitHub — a GHCR pull token for Dennis.** Avatar → **Settings** → **Developer settings** → **Personal access tokens** → **Tokens (classic)** → **Generate new token (classic)** (fine-grained tokens cannot read GHCR):
 
@@ -235,6 +235,37 @@ The release that ships plan 47 removes the platform's OpenAI key: every model, e
 
 ---
 
+## Per-service DB roles — `setup` (R1 → R2)
+
+Until this change the bridge and agents both logged in to Postgres as the `admin` superuser, so either one could read, drop or rewrite the other's database. The one-shot service `setup` ([`magenticx/setup/`](../../magenticx/setup/)) gives each its own login. On every run it connects as `admin` (on Dennis `sslmode=verify-full` against `/opt/magenticx/postgres/tls/ca.crt`), waits for Postgres, applies the state below idempotently, logs `setup: roles applied (bridge_app → chat_db, agents_app → agent_runtime)` and exits 0.
+
+| What `setup` does | Detail |
+| --- | --- |
+| Roles | Creates `bridge_app` and `agents_app` if missing: `LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS` |
+| Passwords | Re-syncs both from `BRIDGE_DB_PASSWORD(_FILE)` / `AGENTS_DB_PASSWORD(_FILE)` on every run; refuses (exit 1) if any two of the three Postgres passwords match |
+| Databases | Creates `agent_runtime` if missing (the agents service no longer does); `bridge_app` owns `chat_db`, `agents_app` owns `agent_runtime` |
+| Objects | Moves every non-extension object in each database's `public` schema (tables, sequences, types, functions) to that database's role |
+| Isolation | `REVOKE ALL ON DATABASE chat_db, agent_runtime, postgres, template1 FROM PUBLIC`: neither role can connect to the other's database |
+| pgvector | `CREATE EXTENSION IF NOT EXISTS vector` in `chat_db` (installing it needs a superuser; the bridge's migration `0010` then finds it) |
+
+On Dennis it is a Swarm service with `restart_policy: on-failure` (it retries until it succeeds, then shows **Complete** in Portainer) and re-runs whenever its spec changes: a new tag or a rotated secret name. Locally it is a compose service with `restart: "no"` that the bridge and agents wait for (`service_completed_successfully`).
+
+It ships in **two releases**, because Swarm has no `depends_on`: with `start-first` updates, a bridge already configured for `bridge_app` could start before `setup` had created the role.
+
+| Step | What | State |
+| --- | --- | --- |
+| Before R1 | Portainer → **Secrets** → **Add secret**: `magenticx_bridge_db_password` and `magenticx_agents_db_password`, each a fresh `openssl rand -hex 24`, all different from `magenticx_postgres_password`. The stack deploy fails without them. | Owner, pending |
+| **R1** | Adds `setup` (`magenticx_setup:v1.0.0`) with the two new secrets; `agents` v1.24.6 stops creating `agent_runtime`. The bridge and agents **still connect as `admin`**. Check: the `setup` task is **Complete** and its log has `setup: roles applied`. | Pending |
+| **R2** | The bridge's `DATABASE_URL` user becomes `bridge_app` with `DATABASE_PASSWORD_FILE=/run/secrets/bridge_db_password`; the agents' `AGENT_RUNTIME_DATABASE_URL` user becomes `agents_app` with `AGENT_RUNTIME_DATABASE_PASSWORD_FILE=/run/secrets/agents_db_password`. Both lose the `postgres_password` secret, which then stays only with `chat_postgres` and `setup`. | Pending, not yet in the compose |
+
+**First release:** the new package `magenticx_setup` is created by the push. If it comes out public, the `Verify every image is private` step fails the release — set it **Private** (package settings → Danger Zone → Change visibility) and re-run.
+
+**Rotation** (either service password): create a new versioned Swarm secret (e.g. `magenticx_bridge_db_password_<date>`), point the compose's top-level `name:` at it and release. The changed spec re-runs `setup`, which sets the new password, and the service restarts on the new secret. Delete the old secret afterwards.
+
+**Locally:** nothing to do. `BRIDGE_DB_PASSWORD` / `AGENTS_DB_PASSWORD` in `magenticx/.env` are optional (dev defaults `magenticx-dev-bridge-db` / `magenticx-dev-agents-db`); the local compose already connects as the two roles.
+
+---
+
 ## Sharp Edges and Behavioral Notes
 
 - **No tag bump, no release** — a code change without a tag bump is never built (the existing tag is skipped). A Run workflow then only redeploys what is already there. Bump the tag in the same change as the code.
@@ -269,4 +300,5 @@ The release that ships plan 47 removes the platform's OpenAI key: every model, e
 | Deployment credentials | [docs/architecture/secrets.md](secrets.md) | § Deployment credentials |
 | KMS wiring per service | [magenticx/docker-compose-denis.yaml](../../magenticx/docker-compose-denis.yaml) | `KMS_BACKEND`, `OCI_*`, `*_KMS_KEY_ID`, `*_WRAPPED`, `agents_oci_key` / `rag_oci_key`, `USER_SECRETS_KMS_KEY_ID` / `_VERSION` |
 | The MCP egress proxy image | [magenticx/mcp_gateway/Dockerfile](../../magenticx/mcp_gateway/Dockerfile) | `SMOKESCREEN_VERSION` / `SMOKESCREEN_COMMIT` (bump together), distroless base digest |
+| Per-service Postgres roles | [magenticx/setup/](../../magenticx/setup/) | `steps/10_db_roles.sh`, `sql/db_roles.sql`, `sql/own_objects.sql`; the `setup` service in both composes |
 | MCP networks on Dennis | [magenticx/docker-compose-denis.yaml](../../magenticx/docker-compose-denis.yaml) | `mcp_gateway` service, `mcp_net` (internal), `mcp_egress_net` |

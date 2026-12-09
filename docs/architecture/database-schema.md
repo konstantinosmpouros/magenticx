@@ -1323,6 +1323,15 @@ These rules are enforced by Pydantic schemas, not database constraints:
 
 A second database on the same Postgres instance, owned by the **agents** service. It has **no alembic chain**: every table here is created by a `setup()` call during the agents-service lifespan, the convention the LangGraph checkpointer established.
 
+**Who owns what.** Each database has its own Postgres role, set up by the one-shot `setup` job ([magenticx/setup/](../../magenticx/setup/)) on every deploy:
+
+| Database | Owner role | Connects as it | Created by |
+| --- | --- | --- | --- |
+| `chat_db` | `bridge_app` | `dialogue_bridge` (alembic runs as it too) | `chat_postgres` first init (`POSTGRES_DB`) |
+| `agent_runtime` | `agents_app` | `agents` (every `setup()` runs as it) | `setup` (`CREATE DATABASE` if missing) |
+
+Neither role is a superuser or may create databases or roles, and `PUBLIC` has no access to either database, so neither role can connect to the other's. `setup` also hands each role any object in its database's `public` schema that `admin` created earlier, and installs `vector` in `chat_db` (only a superuser may), so migration `0010`'s `CREATE EXTENSION IF NOT EXISTS` finds it. `admin` remains the cluster superuser, used only by `chat_postgres` and `setup`. On Dennis the bridge and agents still connect as `admin` until per-service DB roles R2 ([deployment.md](deployment.md#per-service-db-roles--setup-r1--r2)).
+
 > **Sharp edge.** `CREATE TABLE IF NOT EXISTS` is a no-op once the table exists, so a column added after a deployment has already booted would never appear. Every new column therefore needs a matching `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` line in the same DDL block. This bit during the skills migration: `origin` was added to `skill_pool` and the service came up reporting `column "origin" does not exist`.
 
 Two further consequences of living outside the ORM: there is **no FK to `users`**, so deleting a user does not cascade here, and there is **no migration history** for these tables (the *row* history of a user agent is a table of its own, `agent_definition_versions`).

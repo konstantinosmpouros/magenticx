@@ -211,7 +211,7 @@ magenticx/agents/
 8. Shutdown: `task_runner.shutdown()` → cancel the catalogue and remote-skill sync tasks → `pool.close()` → `shutdown_langfuse()` (off the loop, flushes queued spans) → restore loop handler → `shutdown_logging()`.
 
 **Durable checkpointer init** — `init_durable_checkpointer` (`harness/checkpointer/bootstrap.py`):
-- `_ensure_checkpointer_database(conninfo)` (same module) — idempotently `CREATE DATABASE agent_runtime` via the `postgres` maintenance DB (returns early for empty/`postgres` target; **10 retries, 2s apart** on `OperationalError`; race-safe against `DuplicateDatabase`). Needed because `POSTGRES_DB` bootstraps only one DB and `setup()` creates tables, not the database.
+- Does **not** create the database: `agent_runtime` must already exist, made by the one-shot `setup` job ([magenticx/setup/](../../magenticx/setup/)), which also makes the agents' role `agents_app` its owner. That role may not create databases or reach the `postgres` maintenance DB (`_ensure_checkpointer_database`, which used to create it, is removed).
 - Mirrors `LANGGRAPH_STRICT_MSGPACK` into `os.environ` (the lib reads it from env).
 - Opens `AsyncConnectionPool(conninfo=…, min/max/idle/timeout from settings, open=False, check=AsyncConnectionPool.check_connection)` with `conn_kwargs={autocommit:True, row_factory:dict_row, prepare_threshold:None, keepalives:1, keepalives_idle:300, keepalives_interval:30, keepalives_count:3}` (pgbouncer-safe), then `pool.open()` + `pool.wait()`. Stored at `app.state.checkpointer_pool`. The `check=` checkout health-check plus TCP keepalives exist because the Swarm overlay on Dennis drops TCP flows idle ~15 min — without them the `min_size` baseline connections go half-dead overnight and the first morning checkpoint op fails once with `SSL SYSCALL error: EOF detected`.
 - **AES at-rest encryption**: `build_checkpoint_serde(settings.checkpointer.aes_key)` — if the key is set → `EncryptedSerializer.from_pycryptodome_aes(key=<its UTF-8 bytes>)`; else `serde=None`. The key is passed directly and is **never** put in `os.environ` (plan 48). It resolves from `LANGGRAPH_AES_KEY_WRAPPED` (KMS ciphertext, unwrapped at boot) → `LANGGRAPH_AES_KEY_FILE` → `LANGGRAPH_AES_KEY`.
@@ -662,7 +662,7 @@ Structured, async, per-request-context logging.
 
 **To stand up a replica:**
 1. Copy the whole `magenticx/agents/` tree.
-2. Provision `INTERNAL_SERVICE_SECRET` (mandatory — won't boot without it; same value as the bridge, rag_service and the sandbox runner), `AGENT_RUNTIME_DATABASE_URL` (a reachable Postgres — the service creates the DB but not the server), and `MCP_GATEWAY_URL` if you keep MCP (MCP is off when `MCP_GATEWAY_URL` is unset; run the `mcp_gateway` proxy with it).
+2. Provision `INTERNAL_SERVICE_SECRET` (mandatory — won't boot without it; same value as the bridge, rag_service and the sandbox runner), `AGENT_RUNTIME_DATABASE_URL` (a reachable Postgres with an existing `agent_runtime` DB owned by the connecting role — the service creates tables, not the DB; `setup` does that in this stack), and `MCP_GATEWAY_URL` if you keep MCP (MCP is off when `MCP_GATEWAY_URL` is unset; run the `mcp_gateway` proxy with it).
 3. Model keys are not configuration: each request brings its own in `X-Provider-Credentials` (the bridge's plan 47 provider store); the service boots with no model key.
 4. For a fresh agent: subclass `LangGraphAgent`/`DeepAgent`, set identity attrs, re-export from the package `__init__.py`, restart.
 5. Keep `LANGGRAPH_STRICT_MSGPACK=true`.

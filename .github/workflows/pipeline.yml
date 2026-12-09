@@ -210,13 +210,18 @@ jobs:
         if: steps.release.outputs.images == 'true'
         run: bash .github/scripts/release_image.sh mcp_gateway
 
+      # The one-shot setup job (steps/: today the per-service Postgres roles).
+      - name: setup — build, scan, push image
+        if: steps.release.outputs.images == 'true'
+        run: bash .github/scripts/release_image.sh setup
+
       # An anonymous pull must be refused — fails the release if any image is public.
       - name: Verify every image is private
         if: steps.release.outputs.images == 'true' && env.RELEASE_MODE == 'publish'
         run: |
           anon=$(mktemp -d)
           failed=0
-          for svc in dialogue_bridge agents rag_service agentic_ui mcp_gateway; do
+          for svc in dialogue_bridge agents rag_service agentic_ui mcp_gateway setup; do
             image=$(grep -oE "ghcr\.io/[^/]+/magenticx_$svc:v[0-9]+\.[0-9]+\.[0-9]+" "$COMPOSE_FILE")
             if out=$(DOCKER_CONFIG="$anon" docker manifest inspect "$image" 2>&1); then
               echo "::error::$image can be pulled WITHOUT credentials — it is PUBLIC. Make it private: github.com/users/$GITHUB_REPOSITORY_OWNER/packages/container/magenticx_$svc/settings → Danger Zone → Change visibility."

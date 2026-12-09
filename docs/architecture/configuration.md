@@ -42,8 +42,8 @@ The BFF. The richest configuration surface — 21 settings groups.
 
 | Env var | Default | What it does |
 | --- | --- | --- |
-| `DATABASE_URL` | — | `postgresql+asyncpg://…` URL. Password may be omitted and spliced in from the secret. |
-| `DATABASE_PASSWORD_FILE` | (secret) | File-backed DB password, spliced into a password-less `DATABASE_URL`. An inline password in the URL always wins (local dev). |
+| `DATABASE_URL` | — | `postgresql+asyncpg://…` URL. Password may be omitted and spliced in from the secret. The user is the bridge's own role `bridge_app` (made by [`setup`](#setup-one-shot-job)): locally now, on Dennis from per-service DB roles R2 (until then `admin`). |
+| `DATABASE_PASSWORD_FILE` | (secret) | File-backed DB password, spliced into a password-less `DATABASE_URL`. An inline password in the URL always wins (local dev: `bridge_app:${BRIDGE_DB_PASSWORD}`). On Dennis `postgres_password` until R2, then `bridge_db_password`. |
 | `DATABASE_ECHO` | `false` | SQLAlchemy statement echo. |
 | `DATABASE_POOL_PRE_PING` | `true` | Validate pooled connections before use. |
 | `DATABASE_POOL_RECYCLE` | `1800` | Recycle connections older than N seconds. |
@@ -477,8 +477,8 @@ LangGraph + DeepAgents runtime. Configuration splits into runtime infra, the dur
 
 | Env var | Default | What it does |
 | --- | --- | --- |
-| `AGENT_RUNTIME_DATABASE_URL` | `postgresql://admin:admin@chat_postgres:5432/agent_runtime` | psycopg3 conninfo for the LangGraph `AsyncPostgresSaver`. **Raw `postgresql://` (not `+asyncpg`).** TLS is auto-appended (`sslmode=verify-full&sslrootcert=…`) when `INTERNAL_CA_CERT_PATH` is set and the URL has no `sslmode`. |
-| `AGENT_RUNTIME_DATABASE_PASSWORD_FILE` | (secret) | Password spliced into a password-less conninfo (prod). Inline `admin:admin` (dev) wins. |
+| `AGENT_RUNTIME_DATABASE_URL` | `postgresql://admin:admin@chat_postgres:5432/agent_runtime` | psycopg3 conninfo for the LangGraph `AsyncPostgresSaver`. **Raw `postgresql://` (not `+asyncpg`).** TLS is auto-appended (`sslmode=verify-full&sslrootcert=…`) when `INTERNAL_CA_CERT_PATH` is set and the URL has no `sslmode`. The compose sets the user to the agents' own role `agents_app` (made by [`setup`](#setup-one-shot-job)): locally now, on Dennis from per-service DB roles R2 (until then `admin`). The database must already exist: `setup` creates it, the service does not. |
+| `AGENT_RUNTIME_DATABASE_PASSWORD_FILE` | (secret) | Password spliced into a password-less conninfo (prod: `postgres_password` until R2, then `agents_db_password`). An inline password (dev: `agents_app:${AGENTS_DB_PASSWORD}`) wins. |
 | `AGENT_RUNTIME_POOL_MIN_SIZE` | `2` | Min checkpointer pool connections. |
 | `AGENT_RUNTIME_POOL_MAX_SIZE` | `20` | Max checkpointer pool connections. |
 | `AGENT_RUNTIME_POOL_MAX_IDLE` | `300` | Idle-connection reap (seconds). |
@@ -635,9 +635,23 @@ The `command:` references `CHROMA_WORKERS`, `CHROMA_HOST_ADDR`, `CHROMA_HOST_POR
 | --- | --- | --- |
 | `POSTGRES_USER` | `admin` | Superuser created on first init. |
 | `POSTGRES_PASSWORD_FILE` | `/run/secrets/postgres_password` | Password (first-init only — see [secrets.md](secrets.md)). |
-| `POSTGRES_DB` | `chat_db` | Initial database (the bridge's). The agents `agent_runtime` DB is created out-of-band on the same instance. |
+| `POSTGRES_DB` | `chat_db` | Initial database (the bridge's). The agents' `agent_runtime` DB on the same instance is created by `setup` (below). |
 
 TLS is added by `entrypoint-postgres-tls.sh` (honors `REQUIRE_TLS`).
+
+### setup (one-shot job)
+
+Runs once per deploy as `admin` and exits: creates the per-service roles `bridge_app` (owner of `chat_db`) and `agents_app` (owner of `agent_runtime`), re-syncs their passwords, creates `agent_runtime` if missing and installs `vector` in `chat_db` ([deployment § Per-service DB roles](deployment.md#per-service-db-roles--setup-r1--r2)). It reads the libpq env and three passwords, each from `<NAME>_FILE` or else `<NAME>`; it exits 1 if one is empty or any two match.
+
+| Env var | Value | What it does |
+| --- | --- | --- |
+| `PGHOST` / `PGUSER` | `chat_postgres` / `admin` | Where and as whom it connects (libpq). |
+| `PGSSLMODE` / `PGSSLROOTCERT` | Dennis: `verify-full` / `/tls/ca.crt` | TLS to Postgres, verified against the internal CA (bind-mounted from `/opt/magenticx/postgres/tls/ca.crt`). Unset locally. |
+| `POSTGRES_PASSWORD(_FILE)` | Dennis: `/run/secrets/postgres_password`; local `admin` | The `admin` password. |
+| `BRIDGE_DB_PASSWORD(_FILE)` | Dennis: `/run/secrets/bridge_db_password`; local `${BRIDGE_DB_PASSWORD:-magenticx-dev-bridge-db}` | Password set on `bridge_app`. |
+| `AGENTS_DB_PASSWORD(_FILE)` | Dennis: `/run/secrets/agents_db_password`; local `${AGENTS_DB_PASSWORD:-magenticx-dev-agents-db}` | Password set on `agents_app`. |
+
+`.env.example` lists `BRIDGE_DB_PASSWORD` and `AGENTS_DB_PASSWORD` empty: optional locally, the compose falls back to the dev defaults above and uses the same values in the bridge's `DATABASE_URL` and the agents' `AGENT_RUNTIME_DATABASE_URL`. Keep them URL-safe (hex), since they are inlined into those URLs.
 
 ### redis (`redis:7.4-alpine`)
 
