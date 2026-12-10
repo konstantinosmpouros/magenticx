@@ -211,7 +211,10 @@ services:
 
 
   chat_postgres: # 5432
-    image: pgvector/pgvector:pg16
+    # Pinned by digest (Postgres 16.16 on Debian 13, glibc 2.41): the bare pg16 tag
+    # floats, and a new base image silently changes the OS collation under the
+    # data (setup step 20_collation rebuilds indexes if it ever does). Bump on purpose.
+    image: pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
     container_name: chat_postgres
     entrypoint: ["/bin/sh", "/var/lib/postgresql/tls/entrypoint-postgres-tls.sh"]
     command: ["postgres"]
@@ -260,7 +263,7 @@ services:
   # agent_runtime, neither reaches the other's database — with the passwords
   # re-synced each run. Swarm has no depends_on: it waits for Postgres itself.
   setup:
-    image: ghcr.io/konstantinosmpouros/magenticx_setup:v1.0.0
+    image: ghcr.io/konstantinosmpouros/magenticx_setup:v1.0.1
     read_only: true
     cap_drop:
       - ALL

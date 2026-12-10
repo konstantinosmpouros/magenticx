@@ -201,6 +201,8 @@ The release that ships plan 46 adds the `mcp_gateway` service (a new image), the
 
 `USER_SECRETS_KMS_KEY_ID` and `USER_SECRETS_KMS_KEY_VERSION` (the key's current version OCID) are already in `docker-compose-denis.yaml`; they are identifiers, not secrets. A later key rotation is a compose change too — the runbook is in [secrets.md § Rotating `DenisUserSecretsKey`](secrets.md#rotating-denisusersecretskey).
 
+**Collation rebuild (`setup` v1.0.1, step `20_collation`).** The floating `pgvector/pgvector:pg16` image moved Dennis' glibc from 2.36 to 2.41 under the existing databases, so Postgres warned of a collation version mismatch on all four. The step reindexes each mismatched database concurrently and refreshes its version; it does nothing when the versions match, so the next glibc change is handled by the next `setup` run (any `setup` tag bump).
+
 **First release:** the new package `magenticx_mcp_gateway` is created by the push. If it comes out public, the `Verify every image is private` step fails the release — set it **Private** (package settings → Danger Zone → Change visibility) and re-run.
 
 **After it is live** (CD green, a user's server tests and runs through `mcp_gateway`) — retire the old sibling on Dennis:
@@ -256,7 +258,7 @@ It ships in **two releases**, because Swarm has no `depends_on`: with `start-fir
 | --- | --- | --- |
 | Before R1 | Portainer → **Secrets** → **Add secret**: `magenticx_bridge_db_password` and `magenticx_agents_db_password`, each a fresh `openssl rand -hex 24`, all different from `magenticx_postgres_password`. The stack deploy fails without them. | Done 2026-12-09 |
 | **R1** | Adds `setup` (`magenticx_setup:v1.0.0`) with the two new secrets; `agents` v1.24.6 stops creating `agent_runtime`. The bridge and agents **still connect as `admin`**. Check: the `setup` task is **Complete** and its log has `setup: roles applied`. | Live 2026-12-10 (`setup` Complete, roles verified) |
-| **R2** | The bridge's `DATABASE_URL` user becomes `bridge_app` with `DATABASE_PASSWORD_FILE=/run/secrets/bridge_db_password`; the agents' `AGENT_RUNTIME_DATABASE_URL` user becomes `agents_app` with `AGENT_RUNTIME_DATABASE_PASSWORD_FILE=/run/secrets/agents_db_password`. Both lose the `postgres_password` secret, which then stays only with `chat_postgres` and `setup`. | In the compose; live once CD is green |
+| **R2** | The bridge's `DATABASE_URL` user becomes `bridge_app` with `DATABASE_PASSWORD_FILE=/run/secrets/bridge_db_password`; the agents' `AGENT_RUNTIME_DATABASE_URL` user becomes `agents_app` with `AGENT_RUNTIME_DATABASE_PASSWORD_FILE=/run/secrets/agents_db_password`. Both lose the `postgres_password` secret, which then stays only with `chat_postgres` and `setup`. | Live 2026-12-10 (bridge_app + agents_app connected; admin only in Postgres and setup) |
 
 **First release:** the new package `magenticx_setup` is created by the push. If it comes out public, the `Verify every image is private` step fails the release — set it **Private** (package settings → Danger Zone → Change visibility) and re-run.
 

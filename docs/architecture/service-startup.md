@@ -158,6 +158,7 @@ The single most common "service won't boot" cause after secrets is TLS. The `mag
 | agents proxy gate | [magenticx/agents/core/settings.py](../../magenticx/agents/core/settings.py) | `_require_proxy_secret` |
 | agents checkpointer boot | [magenticx/agents/harness/checkpointer/bootstrap.py](../../magenticx/agents/harness/checkpointer/bootstrap.py) | `init_durable_checkpointer` (fail-fast), called from `main.py`'s lifespan |
 | per-service DB roles + `agent_runtime` creation | [magenticx/setup/](../../magenticx/setup/) | `steps/10_db_roles.sh` (secrets, `pg_isready` wait), `sql/db_roles.sql` |
+| collation rebuild after an OS glibc change | [magenticx/setup/steps/20_collation.sh](../../magenticx/setup/steps/20_collation.sh) | for each database whose `datcollversion` differs from the OS: `REINDEX DATABASE CONCURRENTLY`, then `REFRESH COLLATION VERSION`; a no-op otherwise |
 | rag start gate | [magenticx/rag_service/core/settings.py](../../magenticx/rag_service/core/settings.py) | `_require_proxy_secret` |
 | rag DuckDB load | [magenticx/rag_service/core/database/duck_db.py](../../magenticx/rag_service/core/database/duck_db.py) | `TABLES` loaded from `data/` at import |
 | TLS fail-closed | [magenticx/tls/entrypoint-tls.sh](../../magenticx/tls/entrypoint-tls.sh) | `REQUIRE_TLS`, `REQUIRE_MTLS`, `-r` readability check |
