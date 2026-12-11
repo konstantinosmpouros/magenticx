@@ -1,6 +1,6 @@
 """Custom model servers, the flows (plan 47 §3.12): add, rename or move, set a context window, remove.
 
-Settings → Providers → **Add a custom server**: a name, an ``https://``
+Settings → Providers → **Add a custom server**: a name, an ``http(s)://``
 base URL and an optional API key. The server becomes one more provider of
 that user, ``endpoint:custom-<16 hex>``, with the built-ins' lifecycle
 (saved → tested with ``GET {base}/models`` → turned on / off / broken /
@@ -9,9 +9,10 @@ pickers. Nobody else ever sees it: every query here is scoped to the owner.
 
 Security:
 
-* **The URL is checked before it is saved** (``utils.public_url``): https on
-  port 443, no credentials, query or fragment, no private / loopback /
-  link-local / CGNAT IP literal and no local-only name. The agents service
+* **The URL is checked before it is saved** (``utils.public_url``): http or https
+  on any port, no credentials, query or fragment, no private / loopback /
+  link-local / CGNAT IP literal and no local-only name (private and local
+  hosts are allowed by default; the egress proxy refuses them on Dennis). The agents service
   reaches it only through the stack's egress proxy, the real guard against a
   name that resolves inside.
 * **Key writes need the fresh sign-in** (plan 46's window): adding a server
@@ -37,7 +38,7 @@ from core.settings import settings
 from engine.account import embedding_model, model_servers, providers
 from engine.account.step_up import STEP_UP_REQUIRED, has_secrets_window
 from schema import CustomServerCreate, CustomServerModelWrite, CustomServerUpdate, ProviderOut
-from utils.public_url import PublicUrlRefused, normalize_public_https_url
+from utils.public_url import PublicUrlRefused, normalize_server_url
 
 logger = get_logger(__name__)
 
@@ -55,7 +56,7 @@ def _utcnow() -> datetime:
 def _url(raw: str) -> str:
     """The normalized base URL, or ``422 custom_server_url_invalid`` with the reason it was refused."""
     try:
-        return normalize_public_https_url(raw)
+        return normalize_server_url(raw, allow_private=settings.providers.custom_servers_allow_private)
     except PublicUrlRefused as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                             detail={"code": CODE_URL_INVALID, "message": str(exc)}) from exc

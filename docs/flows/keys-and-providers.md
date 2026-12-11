@@ -13,7 +13,7 @@ flowchart LR
     BR -->|"X-Provider-Credentials<br/>(one request)"| AG["agents<br/>validate, catalogue,<br/>model-slots, runs"]
     AG -->|"user's key"| P["OpenAI · Anthropic ·<br/>Google · xAI · admin endpoint"]
     AG -->|"custom server only:<br/>CONNECT (mcp_net)"| GW["mcp_gateway<br/>egress proxy"]
-    GW -->|"public https"| CS["the user's own<br/>OpenAI-compatible server"]
+    GW -->|"http or https"| CS["the user's own<br/>OpenAI-compatible server"]
 ```
 
 ---
@@ -205,7 +205,7 @@ A new model resets `messages.embedding_checked_at` for that user's messages whos
 
 ## Phase 7 — Custom model servers
 
-A user adds their own OpenAI-compatible server — vLLM, Ollama behind a public URL, LM Studio, OpenRouter, a company gateway — in **Settings → Providers → Custom servers**, from the list's last row, **Add a custom server** (plan 47 §3.12, decision 1): an `https://` base URL, with an optional API key and name behind **+ API key** / **+ Name** (an unnamed server takes its URL's host as its name; Edit renames it). It becomes one more provider of **that user alone**, `endpoint:custom-<16 hex>`, with the lifecycle of Phase 1 (saved → tested with `GET {base}/models` → on / off / broken / removed), and its models join that user's pickers, grouped under the server's name.
+A user adds their own OpenAI-compatible server — vLLM, Ollama, LM Studio, OpenRouter, a company gateway — in **Settings → Providers → Custom servers**, from the list's last row, **Add a custom server** (plan 47 §3.12, decision 1): an `http://` or `https://` base URL on any port (over http the key travels unencrypted; the form says so), with an optional API key and name behind **+ API key** / **+ Name** (an unnamed server takes its URL's host as its name; Edit renames it). It becomes one more provider of **that user alone**, `endpoint:custom-<16 hex>`, with the lifecycle of Phase 1 (saved → tested with `GET {base}/models` → on / off / broken / removed), and its models join that user's pickers, grouped under the server's name.
 
 ```mermaid
 sequenceDiagram
@@ -216,10 +216,10 @@ sequenceDiagram
     participant S as user's server
 
     UI->>BR: POST /v1/providers/{uid}/custom-servers {name, baseUrl, apiKey?}
-    BR->>BR: URL shape check (https, 443, no creds, no private IP / local name)
+    BR->>BR: URL shape check (http(s), any port, no creds, no link-local / metadata)
     BR->>BR: user_model_servers + user_providers (+ sealed key), one transaction
     BR->>AG: POST /providers/endpoint:custom-…/validate<br/>X-Provider-Credentials {id: key | ""}<br/>X-Provider-Endpoints {id: {base_url, egress: true, models: {}}}
-    AG->>GW: CONNECT host:443
+    AG->>GW: CONNECT host:port (https) or proxied GET (http)
     GW->>S: GET {base}/models (TLS end to end)
     S-->>AG: model ids (+ vLLM max_model_len)
     AG-->>BR: {valid, reason, models, facts: {model: {context_window, context_source}}}
@@ -248,7 +248,7 @@ sequenceDiagram
 | `DELETE /custom-servers/{serverId}` (or `DELETE /{endpoint:custom-…}`) | `204`; the server, its row and its key go | Yes |
 | `GET /` | each custom server as `kind: "custom"` with `baseUrl`, `baseUrlHost` and `serverModels: [{id, contextWindow, contextSource: server \| models.dev \| user \| null}]`; after the platform's providers, oldest first | — |
 
-**The URL check before saving** (`utils/public_url.py`): `https` on port 443 only; no userinfo, query or fragment; the host is a public IP literal (private, loopback, link-local, CGNAT, multicast, reserved and unspecified ranges refused, IPv4-mapped IPv6 too) or a dotted DNS name that is not `localhost` / `*.localhost`, not single-label (Docker service names), not under `.internal`, `.local`, `.lan`, `.home.arpa` and similar, and whose last label is not numeric (`127.1`, `0x7f.1`). Stored canonical (lowercase host, no default port, no trailing slash). **The egress proxy is the real guard**: a public name that resolves inside is refused by Smokescreen at connect time.
+**The URL check before saving** (`utils/public_url.py`, `normalize_server_url`): `http` or `https` on any port; no userinfo, query or fragment; the host is a public IP literal (private, loopback, link-local, CGNAT, multicast, reserved and unspecified ranges refused, IPv4-mapped IPv6 too) or a dotted DNS name that is not `localhost` / `*.localhost`, not single-label (Docker service names), not under `.internal`, `.local`, `.lan`, `.home.arpa` and similar, and whose last label is not numeric (`127.1`, `0x7f.1`). Stored canonical (lowercase host, the scheme's default port dropped, no trailing slash). The public-host rules above apply only when `custom_servers_allow_private` is off; it **defaults to on** (a settings default, not a compose flag), so private IPs, single-label and local names may be saved — link-local (the metadata service), multicast and unspecified addresses never. **The egress proxy is the real guard**: on Dennis its strict `smokescreen.yaml` refuses every private, loopback, link-local and CGNAT address at connect time, so a private server saved there is never reached (and Dennis cannot see a home LAN anyway). The local stack runs `mcp_gateway` with `smokescreen.local.yaml` (compose `command` + read-only mount), which allows the RFC 1918 ranges, so a laptop or LAN vLLM (`http://192.168.x.x:8000/v1`, `http://host.docker.internal:8000/v1`) works locally.
 
 **Model facts.** The agents service's validate answer carries, for a custom server only, each listed model's window and its source: the server's own `max_model_len` (vLLM) → `server`; else a **models.dev match** by model id, then by its last `/` segment, under OpenAI, Anthropic, Google and xAI in that order (`openai/gpt-4o` on OpenRouter → `openai:gpt-4o`) → `models.dev`, which also brings reasoning, effort levels, tool calling, inputs and kind. They are stored on the server's row (at most 200 models), never in the platform's `model_catalog`. A model with no known window is **not offered** until the user types one in the row (`user_context_window`, kept across tests; a source's value wins). A model is offered to the chat pickers when its kind is `chat`, its window is known and it is not known to lack tool calling; to the embedding options when a models.dev match says `embedding`. Titles and suggestions run on a custom server only when it serves the agent's main model.
 
@@ -264,7 +264,7 @@ sequenceDiagram
 
 `models` holds only the models the call runs (the run's effective slots, the compaction's, a workflow's LLM nodes, the embedding model), so the header stays well under the agents service's 16 KiB header limit; only offered models are ever sent. Async tasks get the same object as `endpoints` in the `POST /v1/internal/credentials` answer (every offered model: a body, not a header). Admin `LLM_ENDPOINTS` need no header (their definition is the env's, reached directly, `egress: false`).
 
-**In the agents service** the endpoints ride on the request's `ProviderCredentials` (one contextvar). The header is refused with `422 provider_endpoints_invalid` (content never echoed) unless every id is `endpoint:custom-<16 hex>` and also in `X-Provider-Credentials`, `egress` is exactly `true`, the base URL is https on 443 with no userinfo, query or fragment, and the bounds hold (16 servers, 200 models each, facts of `LlmEndpointModel`). `provider_adapter` finds a custom server only in the call's credentials; its `ChatOpenAI` / `OpenAIEmbeddings` get an async **and** a sync httpx client through `mcp_gateway` (`core/security/mcp_egress.py`: `proxy=MCP_GATEWAY_URL`, `trust_env=False`, no redirects, the https / 443 / no-userinfo hook on every request), and the validate list call uses the same client. Every endpoint model, admin or custom, is built with `stream_usage=True` (langchain-openai leaves it off for a custom base URL), so a streamed call reports its tokens. No proxy configured → no direct connection: validate answers `unreachable`, a model call fails with `endpoint_egress_unavailable` (`503` on `/embed`, a run error, a failed workflow step). `model_facts(spec)` for a custom spec merges the call's header facts with the models.dev match on every read, never cached and never stored, so context windows, compaction and efforts honour them.
+**In the agents service** the endpoints ride on the request's `ProviderCredentials` (one contextvar). The header is refused with `422 provider_endpoints_invalid` (content never echoed) unless every id is `endpoint:custom-<16 hex>` and also in `X-Provider-Credentials`, `egress` is exactly `true`, the base URL is http or https (any port) with no userinfo, query or fragment (`check_endpoint_url`), and the bounds hold (16 servers, 200 models each, facts of `LlmEndpointModel`). `provider_adapter` finds a custom server only in the call's credentials; its `ChatOpenAI` / `OpenAIEmbeddings` get an async **and** a sync httpx client through `mcp_gateway` (`core/security/mcp_egress.py`: `proxy=MCP_GATEWAY_URL`, `trust_env=False`, no redirects, `endpoint=True`: the http(s) / any-port / no-userinfo hook on every request — MCP clients keep https / 443), and the validate list call uses the same client. Every endpoint model, admin or custom, is built with `stream_usage=True` (langchain-openai leaves it off for a custom base URL), so a streamed call reports its tokens. No proxy configured → no direct connection: validate answers `unreachable`, a model call fails with `endpoint_egress_unavailable` (`503` on `/embed`, a run error, a failed workflow step). `model_facts(spec)` for a custom spec merges the call's header facts with the models.dev match on every read, never cached and never stored, so context windows, compaction and efforts honour them.
 
 ---
 

@@ -6,7 +6,7 @@ import { SECRET_INPUT_PROPS } from "@/shared/lib/consts";
 import { cn } from "@/shared/lib/utils";
 import type { CustomServerCreate } from "@/shared/lib/types";
 import type { CustomServerField, CustomServerOutcome } from "@/features/settings/hooks/useCustomServers";
-import { customServerUrlProblem, defaultServerName, SERVER_NAME_MAX, SERVER_URL_MAX } from "@/features/settings/lib/customServers";
+import { customServerUrlProblem, defaultServerName, isPlainHttp, SERVER_NAME_MAX, SERVER_URL_MAX } from "@/features/settings/lib/customServers";
 import { ADD_LINK, PILL_FIELD, PILL_INPUT } from "@/features/settings/lib/inlineFields";
 
 /**
@@ -216,9 +216,13 @@ function AddForm({
                 </p>
               ) : null}
             </div>
+          ) : isPlainHttp(baseUrl) && apiKey.trim() ? (
+            <p className="px-1 text-[11px] text-muted-foreground">
+              Plain http: the key travels unencrypted · use https if the server has it
+            </p>
           ) : (
             <p className="px-1 text-[11px] text-muted-foreground">
-              Any OpenAI-compatible server on a public https address · a key asks you to confirm with Microsoft
+              Any OpenAI-compatible server, http or https · a key asks you to confirm with Microsoft
             </p>
           )}
         </div>

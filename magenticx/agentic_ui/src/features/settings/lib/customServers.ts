@@ -12,7 +12,7 @@ export const SERVER_URL_MAX = 300;
 export function customServerUrlProblem(text: string): string | null {
   const value = text.trim();
   if (!value) return "Enter the server's address.";
-  if (!/^https:\/\//i.test(value)) return "Use an https:// address.";
+  if (!/^https?:\/\//i.test(value)) return "Use an http:// or https:// address.";
   try {
     const url = new URL(value);
     if (url.username || url.password) return "Leave the user name and password out of the address: put a key below.";
@@ -21,6 +21,11 @@ export function customServerUrlProblem(text: string): string | null {
     return "This is not a valid address.";
   }
   return value.length > SERVER_URL_MAX ? `Keep the address under ${SERVER_URL_MAX} characters.` : null;
+}
+
+/** Whether a typed address is plain http: its key (if any) would travel unencrypted. */
+export function isPlainHttp(text: string): boolean {
+  return /^http:\/\//i.test(text.trim());
 }
 
 /** An unnamed server's name: its address's host ("llm.example.com"), within the name's bound. */

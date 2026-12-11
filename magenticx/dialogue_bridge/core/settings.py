@@ -942,6 +942,11 @@ class ProviderSettings(BaseSettings):
     catalog_cache_seconds: int = Field(60, ge=0, le=3600, validation_alias="MODEL_CATALOG_CACHE_SECONDS")
     # Custom model servers a user may add in Settings (plan 47 §3.12).
     custom_servers_max: int = Field(10, ge=0, le=50, validation_alias="CUSTOM_MODEL_SERVERS_MAX")
+    # Private and local hosts (a laptop's own vLLM, the LAN) may be saved as
+    # custom servers. Whether one is reached is the egress proxy's call: the
+    # local stack's config allows private ranges, Dennis' strict one refuses
+    # them (and loopback / metadata everywhere), so this check only shapes the URL.
+    custom_servers_allow_private: bool = Field(True, validation_alias="CUSTOM_SERVERS_ALLOW_PRIVATE")
 
     @field_validator("endpoints", mode="before")
     @classmethod

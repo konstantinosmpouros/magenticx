@@ -39,7 +39,7 @@ const FIELD_OF_CODE: Record<string, CustomServerField> = {
 };
 
 const DEFAULT_MESSAGES: Record<CustomServerField, string> = {
-  baseUrl: "This address can't be used. Use a public https:// address.",
+  baseUrl: "This address can't be used. Use the server's public http:// or https:// address.",
   name: "You already have a server with this name.",
   apiKey: "The server rejected this key. Nothing was saved: check it and try again.",
 };

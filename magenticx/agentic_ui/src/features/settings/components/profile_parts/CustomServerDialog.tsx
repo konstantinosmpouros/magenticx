@@ -140,8 +140,8 @@ function CustomServerForm({
             fieldError("baseUrl", ids.url)
           ) : (
             <p id={ids.urlHint} className="text-xs text-muted-foreground">
-              The address its OpenAI-style <span className="font-mono">/models</span> answers under. https only, and
-              public addresses only: private and local ones are refused.
+              The address its OpenAI-style <span className="font-mono">/models</span> answers under. http or https;
+              over http a key travels unencrypted.
               {server.needsKey ? " A new address is tested again and switched off; it asks you to confirm it's you." : ""}
             </p>
           )}

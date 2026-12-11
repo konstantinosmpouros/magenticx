@@ -49,7 +49,7 @@ from typing import Any
 from fastapi import HTTPException, Request, status
 from pydantic import SecretStr, ValidationError
 
-from core.security.mcp_egress import McpEgressRefused, check_mcp_url
+from core.security.mcp_egress import McpEgressRefused, check_endpoint_url
 from core.settings import LlmEndpointModel
 from harness.models.spec import ENDPOINT_PREFIX, is_custom_provider_id, is_model_id, is_provider_id
 
@@ -133,13 +133,13 @@ class CustomEndpoint:
 
 
 def _check_base_url(value: Any) -> str:
-    """A custom server's base URL, if acceptable: https, a host, port 443, no userinfo/query/fragment."""
+    """A custom server's base URL, if acceptable: http(s), a host, any port, no userinfo/query/fragment."""
     if not isinstance(value, str) or not value or len(value) > MAX_BASE_URL_CHARS:
         raise InvalidProviderEndpoints("A custom server's base URL is malformed.")
     if "?" in value or "#" in value or any(ch.isspace() for ch in value):
         raise InvalidProviderEndpoints("A custom server's base URL may not carry a query or fragment.")
     try:
-        check_mcp_url(value)
+        check_endpoint_url(value)
     except McpEgressRefused:
         raise InvalidProviderEndpoints("A custom server's base URL is not allowed.") from None
     return value.rstrip("/")

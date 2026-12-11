@@ -159,7 +159,7 @@ async def test_a_task_with_bad_options_gets_no_keys(agents_service, monkeypatch)
 async def test_a_custom_server_s_refusal_through_the_egress_client(client, internal_headers, monkeypatch):
     endpoint_module = importlib.import_module("harness.models.providers.endpoint")
     custom = "endpoint:custom-0123456789abcdef"
-    monkeypatch.setattr(endpoint_module, "mcp_http_client", lambda **kwargs: _REAL_ASYNC_CLIENT(
+    monkeypatch.setattr(endpoint_module, "mcp_http_client", lambda endpoint=False, **kwargs: _REAL_ASYNC_CLIENT(
         transport=httpx.MockTransport(lambda request: httpx.Response(404, text="no such route: /v1/models")),
         **kwargs))
     headers = {k: v for k, v in internal_headers.items() if k != KEYS}

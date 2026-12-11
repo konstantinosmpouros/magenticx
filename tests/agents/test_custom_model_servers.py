@@ -57,9 +57,9 @@ def test_a_valid_header_is_held_on_the_credentials_and_never_printed():
 
 
 @pytest.mark.parametrize("keys, endpoints", [
-    ({CUSTOM: ""}, {CUSTOM: _endpoint("http://llm.example.com/v1")}),
+    ({CUSTOM: ""}, {CUSTOM: _endpoint("ftp://llm.example.com/v1")}),
     ({CUSTOM: ""}, {CUSTOM: _endpoint("https://user:pw@llm.example.com/v1")}),
-    ({CUSTOM: ""}, {CUSTOM: _endpoint("https://llm.example.com:8443/v1")}),
+    ({CUSTOM: ""}, {CUSTOM: _endpoint("file:///etc/passwd")}),
     ({CUSTOM: ""}, {CUSTOM: _endpoint("https://llm.example.com/v1?x=secret-query")}),
     ({CUSTOM: ""}, {CUSTOM: _endpoint("https://llm.example.com/v1#frag")}),
     ({CUSTOM: ""}, {CUSTOM: _endpoint(egress=False)}),
@@ -113,6 +113,25 @@ def test_a_custom_chat_model_uses_the_header_base_url_and_the_egress_proxy(agent
         [transport] = client._mounts.values()
         proxy = transport._pool._proxy_url
         assert f"{proxy.scheme.decode()}://{proxy.host.decode()}:{proxy.port}" == gateway
+
+
+@pytest.mark.parametrize("base_url", [
+    "http://192.168.1.20:8000/v1", "https://llm.example.com:8443/v1", "http://host.docker.internal:8000/v1",
+])
+def test_a_plain_http_or_own_port_custom_server_is_accepted(agents_service, base_url):
+    """Self-hosted servers (vLLM, Ollama) speak http on their own port; the proxy judges the address."""
+    credentials = importlib.import_module("harness.models.credentials")
+    endpoints = credentials.parse_endpoints({CUSTOM: _endpoint(base_url)}, frozenset({CUSTOM}))
+    assert endpoints[CUSTOM].base_url == base_url
+
+
+def test_a_custom_server_client_allows_http_but_an_mcp_client_does_not(agents_service):
+    egress = importlib.import_module("core.security.mcp_egress")
+    assert str(egress.check_endpoint_url("http://vllm.example.com:8000/v1").scheme) == "http"
+    with pytest.raises(egress.McpEgressRefused):
+        egress.check_mcp_url("http://vllm.example.com:8000/v1")
+    with pytest.raises(egress.McpEgressRefused):
+        egress.check_endpoint_url("http://user:pw@vllm.example.com/v1")
 
 
 def test_a_custom_server_is_unreachable_without_an_egress_proxy(agents_service, monkeypatch):
@@ -211,6 +230,7 @@ async def test_validate_goes_through_the_egress_client_and_reports_facts(
 
     def egress_client(**kwargs):
         made.append(kwargs)
+        assert kwargs.pop("endpoint") is True  # the custom-server URL rules, not MCP's
         return _REAL_ASYNC_CLIENT(transport=httpx.MockTransport(respond), **kwargs)
 
     async def never(*args, **kwargs):
@@ -264,7 +284,7 @@ async def test_a_task_gets_its_owner_s_custom_servers_from_the_bridge(agents_ser
 async def test_a_task_with_a_bad_endpoint_gets_no_keys(agents_service, monkeypatch):
     access = importlib.import_module("utils.mcp_access")
     monkeypatch.setattr(access, "get_httpx_verify", lambda: True)
-    answer = {"providers": {CUSTOM: ""}, "endpoints": {CUSTOM: _endpoint("http://10.0.0.1/v1")}}
+    answer = {"providers": {CUSTOM: ""}, "endpoints": {CUSTOM: _endpoint("ftp://10.0.0.1/v1")}}
     monkeypatch.setattr(httpx, "AsyncClient", lambda **kwargs: _REAL_ASYNC_CLIENT(
         transport=httpx.MockTransport(lambda request: httpx.Response(200, json=answer)), **kwargs))
     assert not await access.fetch_background_provider_credentials(user_id="u1", task_id="task-1")

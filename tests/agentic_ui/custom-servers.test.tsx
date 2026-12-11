@@ -223,9 +223,9 @@ describe("Custom servers in Settings → Providers", () => {
     const form = await screen.findByRole("form", { name: "Add a custom server" });
     fireEvent.click(within(form).getByRole("button", { name: "Name" }));
     fireEvent.change(within(form).getByLabelText(/Name/), { target: { value: "Home Ollama" } });
-    fireEvent.change(within(form).getByLabelText("Base URL"), { target: { value: "http://10.0.0.5:11434/v1" } });
+    fireEvent.change(within(form).getByLabelText("Base URL"), { target: { value: "ftp://10.0.0.5:11434/v1" } });
     fireEvent.click(within(form).getByRole("button", { name: "Save" }));
-    expect(await within(form).findByText("Use an https:// address.")).toBeInTheDocument();
+    expect(await within(form).findByText("Use an http:// or https:// address.")).toBeInTheDocument();
     expect(api.createCustomServer).not.toHaveBeenCalled();
 
     api.createCustomServer.mockRejectedValueOnce(

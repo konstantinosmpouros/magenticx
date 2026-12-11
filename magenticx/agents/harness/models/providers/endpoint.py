@@ -11,7 +11,7 @@ the request's credentials (``X-Provider-Endpoints``, resolved by the bridge
 from the owner's own rows). Every call to it — the model list, chat,
 embeddings, sync or async — goes through the stack's egress proxy
 (``core.security.mcp_egress``: ``MCP_GATEWAY_URL``, no environment proxies,
-no redirects, https on 443 only), which refuses private, loopback, link-local
+no redirects, http or https on any port), which refuses private, loopback, link-local
 and internal addresses. With no proxy configured a custom server cannot be
 reached at all (:class:`~harness.models.errors.EndpointEgressUnavailable`),
 never directly.
@@ -83,8 +83,8 @@ class EndpointProvider(ProviderAdapter):
             return {}
         try:
             return {
-                "http_async_client": mcp_http_client(timeout=httpx.Timeout(timeout)),
-                "http_client": mcp_sync_http_client(timeout=httpx.Timeout(timeout)),
+                "http_async_client": mcp_http_client(timeout=httpx.Timeout(timeout), endpoint=True),
+                "http_client": mcp_sync_http_client(timeout=httpx.Timeout(timeout), endpoint=True),
             }
         except McpEgressUnavailable as exc:
             raise EndpointEgressUnavailable(self.id) from exc
@@ -127,7 +127,9 @@ class EndpointProvider(ProviderAdapter):
         client: httpx.AsyncClient | None = None
         if self.egress:
             try:
-                client = mcp_http_client(timeout=httpx.Timeout(settings.model_catalog.validate_timeout_seconds))
+                client = mcp_http_client(
+                    timeout=httpx.Timeout(settings.model_catalog.validate_timeout_seconds), endpoint=True
+                )
             except McpEgressUnavailable:
                 raise ListUnreachable("no egress proxy for custom servers") from None
         payload = await get_json(f"{self.endpoint.base_url.rstrip('/')}/models", headers=headers, client=client)

@@ -1627,7 +1627,7 @@ class UserProviderTable(Base):
 class UserModelServerTable(Base):
     """A custom OpenAI-compatible model server one user added (plan 47 §3.12, decision 1).
 
-    Settings → Providers → Add a custom server: a name, an ``https://``
+    Settings → Providers → Add a custom server: a name, an ``http(s)://``
     base URL and an optional key. It is one more provider of that user only,
     ``endpoint:<id>`` with ``id = custom-<16 hex>``, never visible to anyone
     else; its lifecycle state is its ``user_providers`` row and its key a plan

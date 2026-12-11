@@ -1,0 +1,45 @@
+# mcp_gateway — the LOCAL stack's Smokescreen configuration. Never on Dennis:
+# docker-compose-denis.yaml runs the image's own smokescreen.yaml.
+#
+# Locally a user's custom model server is often on the laptop itself or the
+# LAN (vLLM, Ollama: http://host.docker.internal:8000, http://192.168.1.20:8000,
+# or a container on a shared network). The strict config refuses all of those,
+# so this one allows the private ranges (allow-first: allow_ranges wins over
+# Smokescreen's default private-range denial). Still refused: loopback (that
+# is this container), link-local with the cloud metadata service, CGNAT (a
+# tailnet), multicast and reserved ranges. On Dennis the strict config
+# refuses every private address a user saves.
+
+ip: "0.0.0.0"
+port: 4750
+
+allow_ranges:
+  - "10.0.0.0/8"        # RFC 1918: LAN / Docker networks
+  - "172.16.0.0/12"     # RFC 1918: Docker bridge networks
+  - "192.168.0.0/16"    # RFC 1918: LAN, Docker Desktop's host.docker.internal
+deny_ranges:
+  - "0.0.0.0/8"
+  - "100.64.0.0/10"
+  - "127.0.0.0/8"
+  - "169.254.0.0/16"
+  - "192.0.0.0/24"
+  - "198.18.0.0/15"
+  - "224.0.0.0/4"
+  - "240.0.0.0/4"
+  - "::1/128"
+  - "fe80::/10"
+  - "ff00::/8"
+deny_addresses:
+  - "169.254.169.254"
+  - "fd00:ec2::254"
+
+allow_self_connections: false
+
+connect_timeout: 10s
+dns_timeout: 5s
+read_header_timeout: 10s
+idle_timeout: 900s
+exit_timeout: 8s
+
+max_concurrent_connect_tunnels: 500
+max_concurrent_requests: 200

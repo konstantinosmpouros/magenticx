@@ -19,14 +19,18 @@ see or filter:
   follows a same-origin redirect itself (scheme, host and port unchanged);
   that hop passes the same request check.
 
-The same clients carry a user's own **custom model server** (plan 47 §3.12):
+The same proxy carries a user's own **custom model server** (plan 47 §3.12):
 its base URL arrives per request in ``X-Provider-Endpoints`` and is reached
-only through this proxy, never directly. :func:`mcp_sync_http_client` is the
+only through this proxy, never directly. Its clients (``endpoint=True``) use
+:func:`check_endpoint_url` instead: http or https on any port, since
+self-hosted servers (vLLM, Ollama) mostly speak plain http on their own port. :func:`mcp_sync_http_client` is the
 synchronous twin, for the SDK clients (OpenAI's) that also take a sync client.
 
 The bridge has its own copy of this module for its MCP test and OAuth calls.
 """
 from __future__ import annotations
+
+from collections.abc import Awaitable, Callable
 
 import httpx
 
@@ -66,17 +70,45 @@ def check_mcp_url(url: str | httpx.URL) -> httpx.URL:
     return parsed
 
 
-def _refuse_disallowed_sync(request: httpx.Request) -> None:
-    """The sync client's request hook: the URL rules, on every request the client sends."""
+def check_endpoint_url(url: str | httpx.URL) -> httpx.URL:
+    """``url`` parsed, if a custom model server may be called at it: http(s), any port, no userinfo.
+
+    Raises :class:`McpEgressRefused` otherwise. As for MCP, the address itself
+    is the proxy's to judge.
+    """
     try:
-        check_mcp_url(request.url)
+        parsed = httpx.URL(url)
+    except (httpx.InvalidURL, TypeError) as exc:
+        raise McpEgressRefused("Custom server URL is not a valid URL") from exc
+    if parsed.scheme not in ("http", "https"):
+        raise McpEgressRefused("Custom servers are reached over http or https only")
+    if not parsed.host:
+        raise McpEgressRefused("Custom server URL has no host")
+    if parsed.userinfo:
+        raise McpEgressRefused("Custom server URL must not carry credentials")
+    return parsed
+
+
+def _refuse(check: Callable[[httpx.URL], httpx.URL], request: httpx.Request) -> None:
+    """Run ``check`` on a request's URL; a refusal carries the request, never the URL."""
+    try:
+        check(request.url)
     except McpEgressRefused as exc:
         raise McpEgressRefused(str(exc), request=request) from None
 
 
-async def _refuse_disallowed(request: httpx.Request) -> None:
-    """The async client's request hook: the same URL rules as :func:`_refuse_disallowed_sync`."""
-    _refuse_disallowed_sync(request)
+def _sync_hook(check: Callable[[httpx.URL], httpx.URL]) -> Callable[[httpx.Request], None]:
+    """The sync client's request hook: the URL rules, on every request the client sends."""
+    def hook(request: httpx.Request) -> None:
+        _refuse(check, request)
+    return hook
+
+
+def _async_hook(check: Callable[[httpx.URL], httpx.URL]) -> Callable[[httpx.Request], Awaitable[None]]:
+    """The async client's request hook: the same URL rules as :func:`_sync_hook`."""
+    async def hook(request: httpx.Request) -> None:
+        _refuse(check, request)
+    return hook
 
 
 def _proxy_url() -> str:
@@ -96,12 +128,14 @@ def mcp_http_client(
     *,
     headers: dict[str, str] | None = None,
     timeout: httpx.Timeout | float | None = None,
+    endpoint: bool = False,
 ) -> httpx.AsyncClient:
     """An ``httpx.AsyncClient`` for one MCP server session, through ``mcp_gateway``.
 
     ``headers`` are that one server's (its credentials included): a client is
     never shared between servers. ``timeout`` defaults to the MCP settings'
-    connect and read timeouts. Raises :class:`McpEgressUnavailable` when no
+    connect and read timeouts. ``endpoint`` applies a custom model server's
+    URL rules instead of MCP's. Raises :class:`McpEgressUnavailable` when no
     proxy is configured.
     """
     proxy = _proxy_url()
@@ -113,7 +147,7 @@ def mcp_http_client(
         timeout=timeout,
         follow_redirects=False,
         trust_env=False,
-        event_hooks={"request": [_refuse_disallowed]},
+        event_hooks={"request": [_async_hook(check_endpoint_url if endpoint else check_mcp_url)]},
     )
 
 
@@ -121,6 +155,7 @@ def mcp_sync_http_client(
     *,
     headers: dict[str, str] | None = None,
     timeout: httpx.Timeout | float | None = None,
+    endpoint: bool = False,
 ) -> httpx.Client:
     """The synchronous twin of :func:`mcp_http_client`: same proxy, same URL rules, no redirects.
 
@@ -136,7 +171,7 @@ def mcp_sync_http_client(
         timeout=timeout,
         follow_redirects=False,
         trust_env=False,
-        event_hooks={"request": [_refuse_disallowed_sync]},
+        event_hooks={"request": [_sync_hook(check_endpoint_url if endpoint else check_mcp_url)]},
     )
 
 
@@ -144,6 +179,7 @@ __all__ = [
     "MCP_PORT",
     "McpEgressRefused",
     "McpEgressUnavailable",
+    "check_endpoint_url",
     "check_mcp_url",
     "mcp_http_client",
     "mcp_sync_http_client",

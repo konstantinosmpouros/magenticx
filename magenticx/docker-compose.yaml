@@ -139,6 +139,11 @@ services:
     security_opt:
       - no-new-privileges:true
     restart: unless-stopped
+    # Local only: private ranges allowed, so a custom model server on this
+    # laptop or the LAN works (smokescreen.local.yaml; Dennis keeps the strict one).
+    command: ["--config-file", "/etc/smokescreen.local.yaml"]
+    volumes:
+      - ./mcp_gateway/smokescreen.local.yaml:/etc/smokescreen.local.yaml:ro
     networks:
       - mcp_net
       - mcp_egress_net

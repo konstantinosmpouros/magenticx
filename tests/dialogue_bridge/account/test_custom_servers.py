@@ -40,7 +40,7 @@ from core.database import UserModelServerTable, UserProviderTable, UserSecretTab
 from core.settings import ProviderSettings, settings
 from engine.account.step_up import grant_secrets_window
 from engine.agents import model_availability
-from utils.public_url import PublicUrlRefused, normalize_public_https_url
+from utils.public_url import PublicUrlRefused, normalize_server_url
 
 SERVER_ID = "custom-0123456789abcdef"
 PROVIDER = f"endpoint:{SERVER_ID}"
@@ -63,21 +63,24 @@ def _url(user_id: str, *rest: str) -> str:
     ("https://llm.example.com:443", "https://llm.example.com"),
     ("https://openrouter.ai/api/v1", "https://openrouter.ai/api/v1"),
     ("https://8.8.8.8/v1", "https://8.8.8.8/v1"),
+    ("http://llm.example.com/v1", "http://llm.example.com/v1"),          # plain http (vLLM, Ollama)
+    ("HTTP://LLM.example.com:80/v1/", "http://llm.example.com/v1"),
+    ("http://8.8.8.8:8000/v1", "http://8.8.8.8:8000/v1"),                 # their own port
+    ("https://llm.example.com:8443/v1", "https://llm.example.com:8443/v1"),
 ])
-def test_a_public_https_url_is_kept_in_canonical_form(raw, expected):
-    assert normalize_public_https_url(raw) == expected
+def test_a_public_url_is_kept_in_canonical_form(raw, expected):
+    assert normalize_server_url(raw) == expected
 
 
 @pytest.mark.parametrize("raw", [
-    "http://llm.example.com/v1",                   # not https
     "https://user:pass@llm.example.com/v1",        # credentials in the URL
-    "https://llm.example.com:8443/v1",             # not port 443
+    "http://llm.example.com:0/v1",                 # no such port
     "https://llm.example.com/v1?key=1",            # query
     "https://llm.example.com/v1#x",                # fragment
     "https://localhost/v1",
     "https://api.localhost/v1",
     "https://127.0.0.1/v1",                        # loopback
-    "https://10.0.0.5/v1",                         # private
+    "http://10.0.0.5:8000/v1",                     # private
     "https://192.168.1.20/v1",
     "https://172.16.0.1/v1",
     "https://169.254.169.254/latest",              # link-local (cloud metadata)
@@ -86,7 +89,7 @@ def test_a_public_https_url_is_kept_in_canonical_form(raw, expected):
     "https://[fd00::1]/v1",                        # IPv6 unique local
     "https://[::ffff:10.0.0.1]/v1",                # IPv4-mapped private
     "https://0.0.0.0/v1",
-    "https://vllm/v1",                             # a single label: a Docker service name
+    "http://vllm:8000/v1",                         # a single label: a Docker service name
     "https://agents/v1",
     "https://model.internal/v1",
     "https://printer.local/v1",
@@ -97,7 +100,34 @@ def test_a_public_https_url_is_kept_in_canonical_form(raw, expected):
 ])
 def test_a_private_local_or_malformed_url_is_refused(raw):
     with pytest.raises(PublicUrlRefused):
-        normalize_public_https_url(raw)
+        normalize_server_url(raw, allow_private=False)
+
+
+@pytest.mark.parametrize("raw, expected", [
+    ("http://host.docker.internal:8000/v1", "http://host.docker.internal:8000/v1"),
+    ("http://192.168.1.20:8000/v1", "http://192.168.1.20:8000/v1"),
+    ("http://vllm:8000/v1", "http://vllm:8000/v1"),
+    ("http://localhost:11434/v1", "http://localhost:11434/v1"),
+])
+def test_the_local_stack_may_use_a_laptop_or_lan_server(raw, expected):
+    assert normalize_server_url(raw, allow_private=True) == expected
+
+
+@pytest.mark.parametrize("raw", [
+    "http://169.254.169.254/latest",               # cloud metadata, never
+    "http://[fe80::1]/v1",
+    "http://0.0.0.0:8000/v1",
+    "http://224.0.0.1/v1",
+    "http://user:pw@192.168.1.20/v1",
+])
+def test_even_the_local_stack_refuses_metadata_and_non_hosts(raw):
+    with pytest.raises(PublicUrlRefused):
+        normalize_server_url(raw, allow_private=True)
+
+
+def test_private_servers_may_be_saved_by_default():
+    # The egress proxy, not this check, keeps them unreachable on Dennis.
+    assert ProviderSettings().custom_servers_allow_private is True
 
 
 def test_an_admin_endpoint_may_not_use_the_custom_prefix(monkeypatch):
@@ -256,7 +286,7 @@ async def test_a_rejected_key_stores_no_server_no_row_and_no_secret(
 
 
 async def test_a_refused_url_stores_nothing_and_calls_nobody(client, session, seeded_user, session_factory, server_api):
-    for url in ("http://llm.example.com/v1", "https://10.0.0.5/v1", "https://vllm:8000/v1", "https://a.internal"):
+    for url in ("ftp://llm.example.com/v1", "http://169.254.169.254/v1", "http://0.0.0.0:8000/v1", "https://a.example.com/v1?k=1"):
         response = await _add(client, seeded_user.id, url=url)
         assert response.status_code == 422
         assert response.json()["detail"]["code"] == "custom_server_url_invalid"
@@ -378,7 +408,7 @@ async def test_moving_a_keyed_server_needs_the_sign_in_switches_it_off_and_retes
     assert (moved.json()["state"], moved.json()["baseUrlHost"]) == ("validated", "new.example.org")  # off, re-tested
     assert json.loads(server_api.calls[-1].headers["x-provider-endpoints"])[PROVIDER]["base_url"] == (
         "https://new.example.org/v1")
-    bad = await client.patch(_url(uid, "custom-servers", SERVER_ID), json={"baseUrl": "https://192.168.0.1"})
+    bad = await client.patch(_url(uid, "custom-servers", SERVER_ID), json={"baseUrl": "http://169.254.169.254"})
     assert bad.status_code == 422 and bad.json()["detail"]["code"] == "custom_server_url_invalid"
 
 
