@@ -106,6 +106,17 @@ export const THEMES: readonly ThemeDefinition[] = [
     mark: "/brand/logos/soft-node/midnight-mark.webp",
   },
   {
+    id: "carbon",
+    label: "Carbon",
+    description: "Soft. Quiet. Easy on the eyes.",
+    mode: "dark",
+    preview: { background: "#1a1a1a", surface: "#2e2e2e", accent: "#a576fa" },
+    // Obsidian's violet set on lighter greys: the same Midnight artwork.
+    orb: "/brand/logos/fluid-orb/midnight-mark.webp",
+    logo: "/brand/logos/magenticx/midnight-mark.webp",
+    mark: "/brand/logos/soft-node/midnight-mark.webp",
+  },
+  {
     id: "aurora",
     label: "Aurora",
     description: "Bold. Dynamic. Inspiring.",

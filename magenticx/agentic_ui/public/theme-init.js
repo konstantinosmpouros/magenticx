@@ -4,8 +4,8 @@
 // and ThemeModeSync keep <html> in step afterwards. Keep THEMES, DARK_THEMES
 // and ALIASES in sync with src/styles/theme/themes.ts (resolveStoredTheme).
 (function () {
-  var THEMES = ["daylight", "obsidian", "aurora", "sunset", "sage", "citrus"];
-  var DARK_THEMES = ["obsidian"];
+  var THEMES = ["daylight", "obsidian", "carbon", "aurora", "sunset", "sage", "citrus"];
+  var DARK_THEMES = ["obsidian", "carbon"];
   // What was stored before the palette themes existed, and Midnight (Obsidian replaced it).
   var ALIASES = { light: "daylight", dark: "obsidian", midnight: "obsidian" };
   var prefersDark = false;

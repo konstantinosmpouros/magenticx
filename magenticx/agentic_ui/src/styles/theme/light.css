@@ -17,6 +17,9 @@
 
 @layer base {
   :root {
+    /* The frame around the main panel (WorkspaceShell): a full colour, not a triplet. */
+    --app-frame: hsl(var(--muted) / 0.7);
+
     --background: 0 0% 100%;
     --foreground: var(--brand-ink);
 

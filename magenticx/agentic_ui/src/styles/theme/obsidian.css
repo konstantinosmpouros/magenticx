@@ -14,6 +14,9 @@
     --background: 0 0% 4%;
     --foreground: 0 0% 98%;
 
+    /* The frame around the main panel (WorkspaceShell): a full colour, not a triplet. */
+    --app-frame: rgb(0 0 0 / 0.6);
+
     --card: 0 0% 8%;
     --card-foreground: 0 0% 98%;
 

@@ -1,0 +1,54 @@
+/* Carbon: soft, quiet, easy on the eyes. The second dark theme: Obsidian's
+   violet, glows, orb and logo on lighter neutral greys (a #1a1a1a page, #2e2e2e
+   composer and cards) instead of black, in the spirit of Claude's dark mode.
+
+   A dark theme gets the `dark` class, so every token Obsidian defines (under
+   `.dark`, obsidian.css) applies here too; this file only lifts the greys.
+   Imported after obsidian.css; `:root[data-theme]` also outranks `.dark`.
+
+   Every token is an HSL triplet ("H S% L%"), used as `hsl(var(--token))`. */
+
+@layer base {
+  :root[data-theme="carbon"] {
+    --background: 0 0% 10%;
+    --foreground: 0 0% 96%;
+
+    --card: 0 0% 18%;
+    --card-foreground: 0 0% 96%;
+
+    --popover: 0 0% 15%;
+    --popover-foreground: 0 0% 96%;
+
+    --secondary: 0 0% 17%;
+    --secondary-foreground: 0 0% 96%;
+
+    --muted: 0 0% 17%;
+    --muted-foreground: 0 0% 66%;
+
+    --accent: 0 0% 19%;
+    --accent-foreground: 0 0% 96%;
+
+    --border: 0 0% 22%;
+    --input: 0 0% 22%;
+
+    --hover-surface: 0 0% 16%;
+    --hover-surface-strong: 0 0% 13%;
+
+    --chat-user: 0 0% 19%;
+    --chat-user-foreground: 0 0% 96%;
+    --chat-agent: 0 0% 12%;
+    --chat-agent-foreground: 0 0% 96%;
+
+    --gradient-card: linear-gradient(135deg, hsl(0 0% 15%) 0%, hsl(0 0% 18%) 100%);
+    --shadow-soft: 0 4px 20px -4px hsl(0 0% 0% / 0.35);
+    --shadow-card: 0 2px 8px -2px hsl(0 0% 0% / 0.3);
+
+    /* The frame around the main panel (WorkspaceShell): a step darker than
+       the page, never black. */
+    --app-frame: hsl(0 0% 7.5%);
+
+    --sidebar-accent: 0 0% 17%;
+    --sidebar-accent-foreground: 0 0% 96%;
+    --sidebar-border: 0 0% 18%;
+  }
+}

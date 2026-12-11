@@ -28,9 +28,9 @@ const read = (rel: string) => readFileSync(path.join(UI, rel), "utf8");
 const tokensIn = (css: string) => new Set([...css.matchAll(/^\s*(--[a-z0-9-]+)\s*:/gm)].map((m) => m[1]));
 
 describe("theme registry", () => {
-  it("has the six palette themes, Daylight first", () => {
-    expect(THEMES.map((t) => t.id)).toEqual(["daylight", "obsidian", "aurora", "sunset", "sage", "citrus"]);
-    expect(THEMES.filter((t) => t.mode === "dark").map((t) => t.id)).toEqual(["obsidian"]);
+  it("has the seven palette themes, Daylight first", () => {
+    expect(THEMES.map((t) => t.id)).toEqual(["daylight", "obsidian", "carbon", "aurora", "sunset", "sage", "citrus"]);
+    expect(THEMES.filter((t) => t.mode === "dark").map((t) => t.id)).toEqual(["obsidian", "carbon"]);
   });
 
   it("maps legacy names to Daylight and Obsidian, and Midnight to Obsidian", () => {
@@ -92,8 +92,8 @@ describe("theme registry", () => {
 
   it("gives every theme a logo and an orb", () => {
     // Each theme draws the mAgenticX cubes in its own colours.
-    // Obsidian keeps the artwork of Midnight, the theme it replaced.
-    const art = (id: string) => (id === "obsidian" ? "midnight" : id);
+    // Obsidian keeps the artwork of Midnight, the theme it replaced; Carbon shares it.
+    const art = (id: string) => (id === "obsidian" || id === "carbon" ? "midnight" : id);
     for (const theme of THEMES) {
       expect(logoFor(theme.id)).toBe(`/brand/logos/magenticx/${art(theme.id)}-mark.webp`);
     }
@@ -129,7 +129,7 @@ describe("theme registry", () => {
     expect(brandLogoLayersFor("dark")).toEqual(brandLogoLayersFor("obsidian"));
     for (const theme of THEMES) {
       const layers = brandLogoLayersFor(theme.id)!;
-      const art = theme.id === "obsidian" ? "midnight" : theme.id;
+      const art = theme.id === "obsidian" || theme.id === "carbon" ? "midnight" : theme.id;
       expect(layers).toEqual(BRAND_LOGO_LAYERS.map((part) => `/brand/logos/magenticx/layers/${art}-${part}.webp`));
       for (const file of layers) expect(() => readFileSync(path.join(UI, "public", file))).not.toThrow();
     }
@@ -140,7 +140,8 @@ describe("theme registry", () => {
     expect(markFor("dark")).toBe("/brand/logos/soft-node/midnight-mark.webp");
     expect(markFor("nope")).toBe("/brand/logos/soft-node/daylight-mark.webp");
     for (const theme of THEMES) {
-      expect(theme.mark).toBe(`/brand/logos/soft-node/${theme.id === "obsidian" ? "midnight" : theme.id}-mark.webp`);
+      const art = theme.id === "obsidian" || theme.id === "carbon" ? "midnight" : theme.id;
+      expect(theme.mark).toBe(`/brand/logos/soft-node/${art}-mark.webp`);
       expect(() => readFileSync(path.join(UI, "public", theme.mark!))).not.toThrow();
     }
   });
@@ -184,5 +185,16 @@ describe("theme stylesheets", () => {
     for (const token of [...roles.slice(0, 4), ...orbGlow, "--subagent-active", "--subagent-active-glow"]) {
       expect(obsidian, token).toContain(token);
     }
+  });
+
+  it("Carbon lifts Obsidian's greys and its frame, and comes after it", () => {
+    const index = read("src/index.css");
+    expect(index.indexOf("theme/carbon.css")).toBeGreaterThan(index.indexOf("theme/obsidian.css"));
+    const carbon = tokensIn(read("src/styles/theme/carbon.css"));
+    for (const token of ["--background", "--card", "--muted", "--border", "--app-frame"]) {
+      expect(carbon, token).toContain(token);
+    }
+    expect(light).toContain("--app-frame");
+    expect(obsidian).toContain("--app-frame");
   });
 });

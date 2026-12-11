@@ -348,7 +348,7 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
   return (
     // Main chat interface: the sidebar sits on a tinted frame, and the
     // conversation area floats beside it as a rounded card (full-bleed on mobile).
-    <div className="min-h-svh max-h-svh bg-muted/70 dark:bg-black/60">
+    <div className="min-h-svh max-h-svh bg-[var(--app-frame)]">
       <SidebarProvider
         className="min-h-svh"
         open={sidebarOpen}

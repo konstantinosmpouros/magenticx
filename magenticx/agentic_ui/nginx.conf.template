@@ -264,6 +264,15 @@ server {
     add_header Cache-Control "no-cache" always;
   }
 
+  # The pre-render theme script keeps a fixed name and holds the list of theme
+  # ids: a stale copy treats a new theme as unknown and resets the user to
+  # Daylight / Obsidian. Revalidated on every load, like the shell.
+  location = /theme-init.js {
+    include /etc/nginx/snippets/security-headers.conf;
+    add_header Cache-Control "no-cache" always;
+    try_files $uri =404;
+  }
+
   # Single Page App routing: client routes fall back to the app shell.
   location / {
     try_files $uri $uri/ /index.html;
