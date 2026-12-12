@@ -1,8 +1,9 @@
 import * as React from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { Bot, Check, ChevronRight, Copy, Hand, MessageSquareText, Wrench } from "lucide-react";
 
 import { Button } from "@/shared/ui/button";
+import { Reveal } from "@/shared/ui/reveal";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 import { cn } from "@/shared/lib/utils";
 import { isAskUserInterrupt } from "@/features/inference/hitl";
@@ -20,36 +21,6 @@ import type {
 } from "@/shared/lib/types";
 
 export type { SubagentInterrupt, SubagentItem, SubagentRunStatus, SubagentTool };
-
-function SmoothCollapse({
-  open,
-  className,
-  children,
-}: {
-  open: boolean;
-  className?: string;
-  children: React.ReactNode;
-}) {
-  const reduceMotion = useReducedMotion();
-  return (
-    <AnimatePresence initial={false}>
-      {open ? (
-        <motion.div
-          initial={reduceMotion ? false : { height: 0, opacity: 0 }}
-          animate={{ height: "auto", opacity: 1, transition: { duration: 0.3, ease: "easeOut" } }}
-          exit={
-            reduceMotion
-              ? { opacity: 0, transition: { duration: 0.1 } }
-              : { height: 0, opacity: 0, transition: { duration: 0.2, ease: "easeIn" } }
-          }
-          className={cn("overflow-hidden", className)}
-        >
-          {children}
-        </motion.div>
-      ) : null}
-    </AnimatePresence>
-  );
-}
 
 function SectionLabel({ icon, title }: { icon: React.ReactNode; title: string }) {
   return (
@@ -267,7 +238,7 @@ function ToolCallItem({
         </span>
       </DisclosureButton>
 
-      <SmoothCollapse open={toolExpanded}>
+      <Reveal open={toolExpanded}>
         <div className="space-y-2">
           {toolCall.args ? (
             <div>
@@ -281,13 +252,13 @@ function ToolCallItem({
                   Args
                 </span>
               </DisclosureButton>
-              <SmoothCollapse open={argsExpanded}>
+              <Reveal open={argsExpanded}>
                 <CopyableContentBox content={toolCall.args} tone="code" size="sm">
                   <pre className="whitespace-pre-wrap [overflow-wrap:anywhere] font-mono text-[11px] leading-6 text-zinc-100">
                     {toolCall.args}
                   </pre>
                 </CopyableContentBox>
-              </SmoothCollapse>
+              </Reveal>
             </div>
           ) : null}
 
@@ -303,17 +274,17 @@ function ToolCallItem({
                   Result
                 </span>
               </DisclosureButton>
-              <SmoothCollapse open={resultExpanded}>
+              <Reveal open={resultExpanded}>
                 <CopyableContentBox content={toolCall.result} tone="code" size="md">
                   <pre className="whitespace-pre-wrap [overflow-wrap:anywhere] font-mono text-[11px] leading-6 text-zinc-100">
                     {toolCall.result}
                   </pre>
                 </CopyableContentBox>
-              </SmoothCollapse>
+              </Reveal>
             </div>
           ) : null}
         </div>
-      </SmoothCollapse>
+      </Reveal>
     </div>
   );
 }
@@ -527,7 +498,7 @@ export function SubagentCard({
           {trailing ? <div className="flex flex-shrink-0 items-center pr-2">{trailing}</div> : null}
         </div>
 
-        <SmoothCollapse open={cardExpanded}>
+        <Reveal open={cardExpanded}>
           <div className="relative flex flex-col gap-6 border-t border-border/60 px-4 pb-5 pt-3 sm:px-5">
             {/* The task prompt sits outside the header button so the Show more
                 toggle isn't a button nested inside a button. */}
@@ -566,13 +537,13 @@ export function SubagentCard({
                     title="Response"
                   />
                 </DisclosureButton>
-                <SmoothCollapse open={textExpanded}>
+                <Reveal open={textExpanded}>
                   <CopyableContentBox content={transcript} size="xl">
                     <p className="whitespace-pre-wrap [overflow-wrap:anywhere] text-sm leading-7 text-zinc-100">
                       {transcript}
                     </p>
                   </CopyableContentBox>
-                </SmoothCollapse>
+                </Reveal>
               </section>
             ) : null}
 
@@ -586,7 +557,7 @@ export function SubagentCard({
                 >
                   <SectionLabel icon={<Wrench className="h-3.5 w-3.5" />} title="Tool Activity" />
                 </DisclosureButton>
-                <SmoothCollapse open={toolsExpanded}>
+                <Reveal open={toolsExpanded}>
                   <div className="space-y-4 pl-5">
                     {tools.map((toolCall, toolIndex) => (
                       <div key={toolCall.id} className="relative">
@@ -600,7 +571,7 @@ export function SubagentCard({
                       </div>
                     ))}
                   </div>
-                </SmoothCollapse>
+                </Reveal>
               </section>
             ) : null}
 
@@ -614,13 +585,13 @@ export function SubagentCard({
                 >
                   <SectionLabel icon={<Hand className="h-3.5 w-3.5" />} title="HITL Interrupts" />
                 </DisclosureButton>
-                <SmoothCollapse open={interruptsExpanded}>
+                <Reveal open={interruptsExpanded}>
                   <InterruptList interrupts={interrupts} />
-                </SmoothCollapse>
+                </Reveal>
               </section>
             ) : null}
           </div>
-        </SmoothCollapse>
+        </Reveal>
 
         {nested?.length ? (
           <div className="relative border-t border-border/60 px-3 pb-3 pt-1.5 sm:px-3.5">

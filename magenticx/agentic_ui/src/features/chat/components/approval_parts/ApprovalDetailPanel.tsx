@@ -16,6 +16,7 @@ import type { ThemedToken } from "shiki";
 import {
   hasApprovalPanel,
   isLongApprovalDetail,
+  looksLikeMarkdown,
   type ApprovalAction,
   type ApprovalDetail,
 } from "@/features/chat/lib/approvalActions";
@@ -195,7 +196,12 @@ function DetailBody({ detail }: { detail: ApprovalDetail }) {
               <div key={field.label} className="contents">
                 <dt className="text-muted-foreground">{field.label}</dt>
                 <dd className={cn("min-w-0 text-foreground [overflow-wrap:anywhere]", field.mono && "font-mono text-[12px]")}>
-                  {field.value}
+                  {/* A body the model wrote in Markdown reads rendered, not with its `**` markers. */}
+                  {!field.mono && looksLikeMarkdown(field.value) ? (
+                    <MarkdownRenderer content={field.value} className="text-[12.5px] leading-relaxed [&_p]:m-0" />
+                  ) : (
+                    field.value
+                  )}
                 </dd>
               </div>
             ))}

@@ -10,7 +10,8 @@ import {
   type ApprovalSummary,
 } from "@/features/chat/lib/approvalPresentation";
 import { useApprovalSummaries } from "@/features/chat/hooks/useApprovalSummaries";
-import { COMPACT_MARKDOWN, CodePane, TerminalCommand } from "./ToolCallViews";
+import { COMPACT_MARKDOWN } from "@/shared/lib/consts";
+import { CodePane, TerminalCommand } from "./tool_views/Panes";
 
 /**
  * The body of an approval: the fields `presentApproval` chose, each in its

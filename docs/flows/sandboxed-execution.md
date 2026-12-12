@@ -27,8 +27,8 @@ sequenceDiagram
     participant R as sandbox_runner
     participant X as Box (runsc)
 
-    M->>A: execute(command)
-    A-->>U: approval card (full command, what the box can reach)
+    M->>A: execute(command, description?)
+    A-->>U: approval card (description as title, full command, what the box can reach)
     U->>A: approve (via the bridge's resume)
     A->>A: collect /conversation/input + /conversation/output files
     A->>R: POST /v1/exec {ids, command, timeout, files[]}
@@ -46,6 +46,8 @@ sequenceDiagram
 ## Phase 1 — Availability and Approval
 
 `execute` exists only when `SANDBOX_EXECUTION_ENABLED` is true **and** `SANDBOX_RUNNER_URL` is set (`settings.filesystem.sandbox_execution_active`); then every deep agent's default backend is `RemoteSandboxBackend`, which implements deepagents' `SandboxBackendProtocol`, so the framework offers the tool. Its file operations are the plain default's — `BranchScratchBackend` over the branch scratch store (`branch_scratch_files`, plan 41 §3.7) — so turning execution on or off never changes where an agent's scratch files live, and the orchestrator and its async tasks share them either way. With it off, the workspace factory still refuses to build a sandbox-capable default (the fail-closed guard). `execute` asks in **every approval mode except Autopilot**: in "Always ask", "Ask before changes" and "Ask for selected tools" it asks whatever any gate says (`ApprovalPolicy.decide`, reason `execute`), at every depth and in Try-it trials; in Autopilot — the mode the person picks so that nothing asks — it runs like every other tool. A user definition with `hitl.execute: false` is still refused, and its "Ask first" switch stays locked on (it is the "Ask for selected tools" list, where `execute` always asks). For a run that carries no mode (a bridge from before modes), `resolve_interrupt_on` forces the gate after every other layer.
+
+Besides deepagents' `command` and `timeout`, `execute` takes an optional `description`: a few words on what the command is for, which the chat shows as the step's title (falling back to a phrase from the command when absent, as in calls made before it existed). `PlatformFilesystemMiddleware` adds it by wrapping deepagents' own tool, so everything else about the call is deepagents'; the wrapper drops it, so it never reaches the runner.
 
 | Key fact | Value / detail |
 | --- | --- |
@@ -118,5 +120,5 @@ The client is `harness/conversions/client.py` (`run_conversion`); it needs no ru
 | Approval | [magenticx/agents/harness/tools/approval_policy.py](../../magenticx/agents/harness/tools/approval_policy.py), [harness/tools/gates.py](../../magenticx/agents/harness/tools/gates.py) | `ApprovalPolicy.decide` (per mode), `resolve_interrupt_on` (no mode) |
 | Platform conversions (plan 44 4.5) | [magenticx/agents/harness/conversions/](../../magenticx/agents/harness/conversions/) | `commands.py` (the fixed jobs, `reference.docx`), `client.py` (`run_conversion`) |
 | Prompt guidance | [magenticx/agents/harness/prompt_engineering/prompts/capabilities_prompt.py](../../magenticx/agents/harness/prompt_engineering/prompts/capabilities_prompt.py) | `_SANDBOX` |
-| UI | [magenticx/agentic_ui/src/features/chat/components/message_parts/ToolCallViews.tsx](../../magenticx/agentic_ui/src/features/chat/components/message_parts/ToolCallViews.tsx), [lib/approvalActions.ts](../../magenticx/agentic_ui/src/features/chat/lib/approvalActions.ts) | terminal view, the execute approval (the whole command in a black terminal, never cut) |
+| UI | [magenticx/agentic_ui/src/features/chat/components/message_parts/tool_views/ExecutePanel.tsx](../../magenticx/agentic_ui/src/features/chat/components/message_parts/tool_views/ExecutePanel.tsx), [lib/toolOutcome.ts](../../magenticx/agentic_ui/src/features/chat/lib/toolOutcome.ts), [lib/approvalActions.ts](../../magenticx/agentic_ui/src/features/chat/lib/approvalActions.ts) | the command panel (title from the optional `description`, `$ command`, output, outcome footer), the execute approval (the whole command in a black terminal, never cut) |
 | Proof | [sandbox/spike/run_spike.sh](https://github.com/konstantinosmpouros/sandbox/blob/main/spike/run_spike.sh), [sandbox/.github/workflows/pipeline.yml](https://github.com/konstantinosmpouros/sandbox/blob/main/.github/workflows/pipeline.yml) | ARM64 / x86 containment + timing |

@@ -15,7 +15,7 @@ type WorkedRowProps = {
 /**
  * The row an answer opens with — "Worked for 1m 12s" — folding the run's steps
  * (thinking, tool calls, sub-agents, and the text between them) away above the
- * answer. Built on the shadcn Radix Collapsible, styled like the thinking
+ * answer. Built on the shared (height-animated) Collapsible, styled like the thinking
  * blocks' own header (CoTBlock) so the two read as one family: the same size,
  * weight and muted tone, a leading chevron that turns as it opens. Drawn only
  * once the answer is done (while it works its steps render flat); the caller
@@ -57,13 +57,9 @@ export function WorkedRow({ title, open, onOpenChange, children }: WorkedRowProp
           ) : null}
         </span>
       </CollapsibleTrigger>
-      <CollapsibleContent
-        className={cn(
-          "outline-none motion-reduce:animate-none",
-          "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-top-2",
-          "data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-top-2",
-        )}
-      >
+      {/* Opens and folds as a height animation (the shared Collapsible), so the
+          answer below slides instead of jumping. */}
+      <CollapsibleContent className="outline-none">
         {/* The rule on the left ties the steps to the row; it starts under the
             chevron's centre (8px) so the two line up. */}
         <div className="ml-2 mt-3 flex min-w-0 flex-col gap-3 border-l border-border pl-3 md:pl-4">

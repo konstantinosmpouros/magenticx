@@ -32,6 +32,7 @@ import type { McpToolOrigin, McpToolOriginOf } from "./mcpToolDirectory";
 import { mcpServerTitle } from "./mcpToolPresentation";
 import {
   asToolArgs,
+  basename,
   humaniseName,
   languageForPath,
   subagentName,
@@ -137,12 +138,18 @@ const LANGUAGE_NAMES: Record<string, string> = {
 const languageName = (language: string): string =>
   LANGUAGE_NAMES[language] ?? (language === "text" ? "Text file" : humaniseName(language));
 
-/** One argument as a short line of text: strings as written, the rest as JSON. */
+/**
+ * One argument as a short line of text: strings as written, a list of plain
+ * values as comma text ("ops, security"), anything nested as JSON.
+ */
 const fieldValue = (value: unknown): { value: string; mono: boolean } | null => {
   if (value === undefined || value === null) return null;
   if (typeof value === "string") return value.trim() ? { value, mono: false } : null;
   if (typeof value === "number" || typeof value === "boolean") return { value: String(value), mono: true };
   if (Array.isArray(value) && value.length === 0) return null;
+  if (Array.isArray(value) && value.every((item) => ["string", "number", "boolean"].includes(typeof item))) {
+    return { value: value.map(String).join(", "), mono: false };
+  }
   if (typeof value === "object" && !Array.isArray(value) && Object.keys(value).length === 0) return null;
   try {
     return { value: JSON.stringify(value), mono: true };
@@ -180,8 +187,9 @@ const BUILT_IN: Record<string, (a: ToolArgs) => Presented> = {
     return {
       icon: Pencil,
       tone: "neutral",
-      verb: path ? "Create" : "Write a file",
-      subject: path ? { text: path, style: "mono" } : undefined,
+      // Worded as its step is ("Write rotation.md"); the full path is the step's hover.
+      verb: path ? "Write" : "Write a file",
+      subject: path ? { text: basename(path), style: "plain" } : undefined,
       meta: [languageName(language), plural(lines, "line")],
       stats: { add: lines, del: 0 },
       detail: content ? { kind: "code", code: content, language } : undefined,
@@ -530,3 +538,9 @@ export const isLongApprovalDetail = (detail: ApprovalDetail): boolean => {
       return false;
   }
 };
+
+/** Markdown the model wrote inside an argument (`**bold**`, `code`, a heading, a link, a list). */
+const MARKDOWN_HINT = /\*\*[^*]+\*\*|`[^`]+`|^#{1,6}\s|\[[^\]]+\]\([^)]+\)|^\s*[-*]\s/m;
+
+/** Whether a field's value should be rendered as Markdown rather than shown with its markers. */
+export const looksLikeMarkdown = (value: string): boolean => MARKDOWN_HINT.test(value);

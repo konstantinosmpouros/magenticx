@@ -176,7 +176,9 @@ export function TimelineSequence({
     const isLastBlock = index === renderBlocks.length - 1;
     const isLiveActive = isStreaming && !timeline.terminal && isLastBlock;
     const expandKey = `${runId}:${block.id}`;
-    const open = expandedThinking[expandKey] ?? isLiveActive;
+    // Collapsed until the user opens it, live or not: a running block shows
+    // its newest step as a peek under its header (CoTBlock) instead.
+    const open = expandedThinking[expandKey] ?? false;
     openByKeyRef.current[expandKey] = open;
     const ctx: BlockRenderContext = {
       runId,

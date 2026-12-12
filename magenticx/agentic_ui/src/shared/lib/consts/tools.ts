@@ -33,12 +33,6 @@ export type ToolPresentation = {
   /** Shown instead of the raw tool name. Omit to keep the name as-is. */
   label?: string;
   /**
-   * Strip the card back to its payload: no Parameters pane and no "Result"
-   * heading. For a tool whose whole output is one artifact, the scaffolding
-   * says less than the artifact does.
-   */
-  bare?: boolean;
-  /**
    * Icon for the chain-of-thought step, replacing the generic wrench. Only
    * worth setting where the glyph says something the label does not — a row of
    * identical wrenches gives the eye nothing to scan by.
@@ -72,8 +66,8 @@ export const TOOL_PRESENTATION: Record<string, ToolPresentation> = {
   remember: { icon: Brain },
   forget: { icon: Brain },
   search_past_conversations: { icon: Brain },
-  // The one that needs all three: a human label, no arguments, just the image.
-  view_image: { label: "View image", bare: true, icon: Image },
+  // A human label and its own glyph: the step shows the image alone.
+  view_image: { label: "View image", icon: Image },
   // Background sub-agent tasks (plan 41). A launch and an update are normally
   // the task's own card; they show as a step only when the call failed.
   start_async_task: { icon: Bot },
@@ -95,8 +89,6 @@ export const TOOL_PRESENTATION: Record<string, ToolPresentation> = {
 };
 
 export const toolLabel = (name: string): string => TOOL_PRESENTATION[name]?.label ?? name;
-
-export const toolIsBare = (name: string): boolean => TOOL_PRESENTATION[name]?.bare ?? false;
 
 /** Icon for this tool's step, or undefined to keep the generic one. */
 export const toolIcon = (name: string): LucideIcon | undefined => TOOL_PRESENTATION[name]?.icon;

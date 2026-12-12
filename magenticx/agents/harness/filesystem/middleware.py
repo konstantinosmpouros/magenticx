@@ -18,14 +18,39 @@ in a stack, it replaces deepagents' own by name):
   at every depth and runs in the separate sandbox runner: the conversation's
   ``input/`` and ``output/`` travel with the call and only ``output/`` is
   written back (see :mod:`harness.filesystem.sandbox_backend`).
+
+On top of that, ``execute`` takes an optional ``description``: a few words on
+what the command is for, which the chat shows as the step's title. It is a
+label for the user only and never reaches the shell (see
+:meth:`PlatformFilesystemMiddleware._create_execute_tool`).
 """
 from typing import Any
 
 from deepagents import FilesystemPermission
-from deepagents.middleware.filesystem import FilesystemMiddleware
+from deepagents.middleware.filesystem import ExecuteSchema, FilesystemMiddleware, FilesystemState
+from langchain.tools import ToolRuntime
+from langchain_core.messages import ToolMessage
+from langchain_core.tools import BaseTool
+from pydantic import Field
 
 #: The filesystem tools every agent and sub-agent is offered — the 0.6.x set.
 FILESYSTEM_TOOLS: tuple[str, ...] = ("ls", "read_file", "write_file", "edit_file", "glob", "grep", "execute")
+
+
+class DescribedExecuteSchema(ExecuteSchema):
+    """deepagents' ``execute`` arguments plus an optional ``description`` for the chat.
+
+    Optional, so a call without it (every call made before it existed, which
+    old conversations replay) still validates.
+    """
+
+    description: str | None = Field(
+        default=None,
+        description=(
+            "A few words on what this command is for, shown to the user as the step's title "
+            "(e.g. 'Build the regional growth report'). Do not repeat the command."
+        ),
+    )
 
 
 class PlatformFilesystemMiddleware(FilesystemMiddleware):
@@ -43,6 +68,40 @@ class PlatformFilesystemMiddleware(FilesystemMiddleware):
     def _set_permissions(self, permissions: list[FilesystemPermission] | None) -> None:
         """Keep the rules without 0.7's execution-backend scoping check (see module doc)."""
         self._permissions = list(permissions or [])
+
+    def _create_execute_tool(self) -> BaseTool:
+        """deepagents' ``execute`` with :class:`DescribedExecuteSchema` as its arguments.
+
+        The stock tool is kept and called as is, so its name, description,
+        timeout checks, ``[Command ... exit code N]`` line and large-output
+        eviction stay deepagents' own; only the schema gains ``description``,
+        which the wrappers drop before delegating, so it never reaches the
+        backend. The HITL gate keys on the unchanged name ``execute``.
+        """
+        stock = super()._create_execute_tool()
+        run, arun = stock.func, stock.coroutine
+
+        def sync_execute(
+            command: str,
+            runtime: ToolRuntime[None, FilesystemState],
+            timeout: int | None = None,
+            description: str | None = None,
+        ) -> ToolMessage:
+            """Run deepagents' sync ``execute``; ``description`` is the chat's label only."""
+            return run(command=command, runtime=runtime, timeout=timeout)
+
+        async def async_execute(
+            command: str,
+            runtime: ToolRuntime[None, FilesystemState],
+            timeout: int | None = None,  # noqa: ASYNC109 - forwarded to the stock tool
+            description: str | None = None,
+        ) -> ToolMessage:
+            """Run deepagents' async ``execute``; ``description`` is the chat's label only."""
+            return await arun(command=command, runtime=runtime, timeout=timeout)
+
+        return stock.model_copy(
+            update={"func": sync_execute, "coroutine": async_execute, "args_schema": DescribedExecuteSchema}
+        )
 
 
 def filesystem_middleware(backend: Any, permissions: list[FilesystemPermission]) -> PlatformFilesystemMiddleware:

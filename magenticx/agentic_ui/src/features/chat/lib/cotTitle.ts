@@ -3,7 +3,9 @@ import type { ThinkingBlockItem } from "@/shared/lib/types";
 import type { McpToolOriginOf } from "./mcpToolDirectory";
 import { mcpToolTitle } from "./mcpToolPresentation";
 
+import { executeTitle, failureLead, stepFailed, streamingToolTitle } from "./toolOutcome";
 import {
+  asToolArgs,
   humaniseName,
   parseToolArgs,
   REVIEW_SUGGESTIONS_TOOL,
@@ -39,14 +41,26 @@ export const thoughtTitle = (text: string): string => {
 export const withoutThoughtTitle = (text: string): string =>
   text.replace(/^\s*\*\*.+?\*\*[ \t]*(?:\r?\n)*/, "");
 
+/** A step that failed or was turned down: it must not name the finished block. */
+const isFailedStep = (item: ThinkingBlockItem): boolean =>
+  item.kind === "tool" && (stepFailed(item) || item.approval?.status === "rejected");
+
 /**
- * What a finished chain of thought keeps as its title: its last step's. A
- * thought → its headline; a tool call → what was done ("Read report.pdf",
- * "Used Tavily · Search"); a hand-off → who it went to. Null when nothing
- * names it; the caller falls back to "Thought for Xs".
+ * What a finished chain of thought keeps as its title: its last step's that
+ * did its work. A thought → its headline; a tool call → what was done ("Read
+ * report.pdf", "Used Tavily · Search", a command's description); a hand-off →
+ * who it went to. Failed or rejected steps are skipped (a failed update must
+ * not read "Update a background task"); a block of nothing but failures says
+ * what could not be done ("Couldn't start the analyst sub-agent"). Null when
+ * nothing names it; the caller falls back to "Thought for Xs".
  */
-export const finalCoTTitle = (items: readonly ThinkingBlockItem[], originOf?: McpToolOriginOf | null): string | null =>
-  stepTitle(items, true, originOf);
+export const finalCoTTitle = (items: readonly ThinkingBlockItem[], originOf?: McpToolOriginOf | null): string | null => {
+  const title = stepTitle(items.filter((item) => !isFailedStep(item)), true, originOf);
+  if (title) return title;
+  const failed = [...items].reverse().find(isFailedStep);
+  if (!failed || failed.kind !== "tool") return null;
+  return clipTitle(failureLead(failed, asToolArgs(parseToolArgs(failed.argsText)), toolTitle(failed.name, parseToolArgs(failed.argsText))));
+};
 
 /**
  * What a live chain of thought says it is doing: its latest step, while the
@@ -73,6 +87,12 @@ function stepTitle(
     }
     if (item.kind === "tool") {
       const args = parseToolArgs(item.argsText);
+      // Arguments still arriving: words, never the partial JSON ("Writing summary.md…").
+      const streamingTitle =
+        item.state === "input-streaming" && typeof args === "string" ? streamingToolTitle(item.name, item.argsText) : null;
+      if (streamingTitle) return clipTitle(streamingTitle);
+      // A command is titled by what it is for, as its step is.
+      if (item.name === "execute") return clipTitle(executeTitle(asToolArgs(args)));
       // Worded by where it stands: "Reviewing your suggestions…", then its outcome.
       if (item.name === REVIEW_SUGGESTIONS_TOOL) return clipTitle(reviewSuggestionsTitle(args, item));
       const known = titleFromArgs(item.name, args);

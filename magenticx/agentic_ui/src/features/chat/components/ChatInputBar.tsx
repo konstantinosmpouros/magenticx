@@ -146,18 +146,31 @@ export type ChatInputBarProps = {
   onStarterSuggestionSelect?: (suggestion: string) => void;
 };
 
-// Random welcome quotes (use {agent} to inject the agent's name)
+// Random welcome quotes ({agent} becomes the agent's name). House style: at
+// most six words, plain words only: no punctuation or symbols at all.
 const WELCOME_QUOTES: string[] = [
-  "Ready when you are.",
-  "What do you want to accomplish today?",
-  "Ask {agent} anything.",
-  "Drop files or paste images to get started.",
-  "Tell me your goal! I'll help you get there.",
-  "New chat — new ideas.",
-  "I can draft, analyze, or plan — your call.",
-  "Need a summary, a plan, or code? Say the word.",
-  "Let's turn a rough idea into something real.",
-  "Small step or big build — we can tackle it together.",
+  "Ready when you are",
+  "Ask {agent} anything",
+  "What are we building today",
+  "What is on your mind",
+  "Where should we start",
+  "Let us get to work",
+  "Bring me your hardest question",
+  "Big idea or small task",
+  "Drop a file to begin",
+  "Plan it draft it ship it",
+  "Tell me what you need",
+  "Your next idea starts here",
+  "What can I help with",
+  "Think out loud with me",
+  "Start anywhere and we go",
+  "One question can change everything",
+  "Pick a problem we solve it",
+  "Write research plan or code",
+  "Good to see you again",
+  "Something new to explore today",
+  "Turn rough notes into answers",
+  "Curious about something today",
 ];
 
 export function ChatInputBar(props: ChatInputBarProps) {
@@ -898,9 +911,10 @@ export function ChatInputBar(props: ChatInputBarProps) {
                         </AnimatePresence>
                       </div>
 
-                      {/* Optional: keep agent description as a softer subline if present */}
+                      {/* The agent's description as a softer subline, from md up: on a phone it
+                          crowds the greeting, so only the greeting shows there. */}
                       {currentAgent?.description && (
-                        <p className="text-muted-foreground text-sm md:text-lg max-w-md mx-auto [@media(max-height:560px)]:hidden">
+                        <p className="mx-auto hidden max-w-md text-lg text-muted-foreground md:block [@media(max-height:560px)]:hidden">
                           {currentAgent.description}
                         </p>
                       )}

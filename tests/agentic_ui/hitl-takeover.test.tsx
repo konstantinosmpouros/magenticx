@@ -82,8 +82,9 @@ const kinds = (fields: ApprovalField[]) => fields.map((field) => field.kind);
 describe("HitlInputTakeover", () => {
   it("asks the action as one sentence, its target set apart", () => {
     renderTakeover(async () => {});
-    expect(screen.getByRole("heading", { name: "Create /out/a.txt" })).toBeInTheDocument();
-    expect(screen.getByText("/out/a.txt").tagName).toBe("CODE");
+    expect(screen.getByRole("heading", { name: "Write a.txt" })).toBeInTheDocument();
+    // Named like its step ("Write a.txt"): the file name, not the path in code.
+    expect(screen.getByText("a.txt").tagName).not.toBe("CODE");
     // No reason field until Deny is pressed, and no approval-mode chip (the
     // composer's alone).
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
@@ -98,7 +99,7 @@ describe("HitlInputTakeover", () => {
 
     await waitFor(() => expect(onResolve).toHaveBeenCalledTimes(1));
     expect(onResolve.mock.calls[0][0]).toEqual([{ decision: "approve" }]);
-    expect(await screen.findByRole("status")).toHaveTextContent("Allowed · Create /out/a.txt");
+    expect(await screen.findByRole("status")).toHaveTextContent("Allowed · Write a.txt");
     expect(screen.queryByRole("button", { name: "Allow" })).not.toBeInTheDocument();
   });
 
@@ -227,7 +228,7 @@ describe("the deny reason field", () => {
     await waitFor(() =>
       expect(onResolve).toHaveBeenCalledWith([{ decision: "reject", reason: undefined }]),
     );
-    expect(await screen.findByRole("status")).toHaveTextContent(/^Denied · Create \/out\/a\.txt$/);
+    expect(await screen.findByRole("status")).toHaveTextContent(/^Denied · Write a\.txt$/);
   });
 
   it("Escape and Back go back to the choice, focus on Deny, nothing sent", async () => {
@@ -286,7 +287,7 @@ describe("ApprovalCard inline in a sub-agent task", () => {
     );
     expect(screen.getByText("Researcher")).toBeInTheDocument();
     expect(screen.getByText("Find the sources")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Create /out/a.txt" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Write a.txt" })).toBeInTheDocument();
     expect(document.activeElement).toBe(document.body);
   });
 
@@ -317,7 +318,7 @@ describe("ApprovalCard inline in a sub-agent task", () => {
 
   it("stays neutral when mounted after its decision was sent", () => {
     render(<ApprovalCard interrupt={interrupt} sent onResolve={vi.fn()} />);
-    expect(screen.getByRole("status")).toHaveTextContent("Decision sent · Create /out/a.txt");
+    expect(screen.getByRole("status")).toHaveTextContent("Decision sent · Write a.txt");
     expect(screen.queryByRole("button", { name: "Allow" })).not.toBeInTheDocument();
   });
 });
@@ -449,10 +450,10 @@ describe("approval card presenter", () => {
   const view = (toolName: string, args: Record<string, unknown>, description?: string) =>
     presentApprovalAction({ toolName, args, description });
 
-  it("write_file: Create the path, its kind and size, the content as code", () => {
+  it("write_file: Write the file (named like its step), its kind and size, the content as code", () => {
     const action = view("write_file", { file_path: "/out/report.py", content: "print('hi')\nprint('bye')\n" });
-    expect(approvalSentence(action)).toBe("Create /out/report.py");
-    expect(action.subject).toEqual({ text: "/out/report.py", style: "mono" });
+    expect(approvalSentence(action)).toBe("Write report.py");
+    expect(action.subject).toEqual({ text: "report.py", style: "plain" });
     expect(action.meta).toEqual(["Python", "2 lines"]);
     expect(action.stats).toEqual({ add: 2, del: 0 });
     expect(action.detail).toEqual({ kind: "code", code: "print('hi')\nprint('bye')\n", language: "python" });
@@ -497,7 +498,8 @@ describe("approval card presenter", () => {
       kind: "fields",
       fields: [
         { label: "Title", value: "Rotate the token", mono: false },
-        { label: "Labels", value: '["security"]', mono: true },
+        // A list of plain values reads as comma text, never JSON.
+        { label: "Labels", value: "security", mono: false },
         { label: "Draft", value: "false", mono: true },
       ],
     });

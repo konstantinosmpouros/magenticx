@@ -6,7 +6,7 @@ import {
   parseCommandOutput,
   splitCommandStreams,
   parseGrep,
-  parseNumberedFile,
+  parseReadRange,
   parsePastChats,
   parsePathList,
   parseTaskCheck,
@@ -23,7 +23,8 @@ import { toolIcon } from "@/shared/lib/consts";
  * How a tool step titles and parses itself in the chain of thought.
  *
  * The inputs below are the real output formats: deepagents' `ls`/`glob` return a
- * Python list repr, `read_file` is `cat -n` style with `N.1` continuations,
+ * Python list repr (or "No files found"), `read_file` opens with an
+ * `@@ lines A-B of T @@` header (older versions: `cat -n` numbers),
  * `grep` has three modes, `execute` appends an exit-code line, and our memory
  * search emits `- [header] text` lines. Every parser must return `null` for what
  * it does not recognise, so the step falls back to the generic JSON view rather
@@ -92,6 +93,10 @@ describe("MCP tools: Server · Tool", () => {
     expect(toolTitle("render_chart", {})).toBe("render_chart");
     expect(toolTitle("tavily-search", {})).toBe("tavily-search");
   });
+
+  it("reads a model-facing server__tool name when the server list is not loaded", () => {
+    expect(toolTitle("tavily__tavily_search", {})).toBe("Tavily · Search");
+  });
 });
 
 describe("ls / glob", () => {
@@ -101,8 +106,17 @@ describe("ls / glob", () => {
     });
   });
 
-  it("reads an empty directory", () => {
+  it("reads an empty directory, as deepagents says it", () => {
     expect(parsePathList("[]")).toEqual({ paths: [] });
+    expect(parsePathList("No files found")).toEqual({ paths: [] });
+    expect(toolMeta("ls", { path: "/out" }, "No files found")).toBe("empty");
+    expect(toolMeta("glob", { pattern: "*.x" }, "No files found")).toBe("none");
+  });
+
+  it("keeps glob's note after the list", () => {
+    const parsed = parsePathList("['/a']\nNote: the search stopped early because it hit its time or size limit.");
+    expect(parsed?.paths).toEqual(["/a"]);
+    expect(parsed?.note).toContain("stopped early");
   });
 
   it("splits off the truncation notice", () => {
@@ -149,33 +163,40 @@ describe("grep", () => {
   });
 });
 
-describe("read_file text", () => {
-  it("strips cat -n numbers and records the range", () => {
-    const parsed = parseNumberedFile("    10\tfirst\n    11\tsecond");
-    expect(parsed).toEqual({ code: "first\nsecond", first: 10, last: 11 });
-    expect(toolMeta("read_file", { file_path: "/x.py" }, "    10\tfirst\n    11\tsecond")).toBe("lines 10–11");
+describe("read_file range", () => {
+  it("reads deepagents' @@ header", () => {
+    const result = "@@ lines 1-6 of 6 @@\nregion,q1\nNorth,120";
+    expect(parseReadRange(result)).toEqual({ first: 1, last: 6, total: 6 });
+    expect(toolMeta("read_file", { file_path: "/x.csv" }, result)).toBe("lines 1–6");
+    expect(toolMeta("read_file", { file_path: "/x.csv" }, "@@ lines 1-100 of 2400 | next offset 100 @@\nx")).toBe(
+      "lines 1–100 of 2400",
+    );
   });
 
-  it("rejoins a long line split into continuation chunks", () => {
-    expect(parseNumberedFile("     1\tabc\n   1.1\tdef\n     2\tg")?.code).toBe("abcdef\ng");
-  });
-
-  it("keeps a trailing notice apart from the code", () => {
-    const parsed = parseNumberedFile("     1\ta\n\n[Output truncated — read with offset]");
-    expect(parsed?.code).toBe("a");
-    expect(parsed?.note).toContain("truncated");
+  it("still reads the older cat -n numbers", () => {
+    expect(parseReadRange("    10\tfirst\n    11\tsecond")).toEqual({ first: 10, last: 11 });
+    expect(parseReadRange("    10  first\n    11  second")).toEqual({ first: 10, last: 11 });
   });
 
   it("rejects an image block or an error", () => {
-    expect(parseNumberedFile('[{"type": "image", "preview_base64": "AAAA"}]')).toBeNull();
-    expect(parseNumberedFile("Error: file not found")).toBeNull();
+    expect(parseReadRange('[{"type": "image", "preview_base64": "AAAA"}]')).toBeNull();
+    expect(parseReadRange("Error: file not found")).toBeNull();
   });
 });
 
 describe("execute", () => {
   it("splits the exit code off the output", () => {
     expect(parseCommandOutput("hello\n[Command succeeded with exit code 0]")).toEqual({ output: "hello", exitCode: 0 });
-    expect(toolMeta("execute", { command: "false" }, "\n[Command failed with exit code 1]")).toBe("exit 1");
+    // The command panel's footer says how it ended; the row keeps only its time.
+    expect(toolMeta("execute", { command: "false" }, "\n[Command failed with exit code 1]")).toBeUndefined();
+  });
+
+  it("reads the exit code when deepagents cut the output after it", () => {
+    expect(parseCommandOutput("x\n[Command failed with exit code 2]\n[Output was truncated due to size limits]")).toEqual({
+      output: "x",
+      exitCode: 2,
+      truncated: true,
+    });
   });
 
   it("keeps output without an exit line as-is", () => {
@@ -277,7 +298,8 @@ describe("background task tools (plan 41)", () => {
     });
     expect(parseTaskCheck(check({ status: "error", error: "boom" }))?.error).toBe("boom");
     expect(parseTaskCheck(check({ status: "waiting", note: "Asks the user" }))?.status).toBe("awaiting_approval");
-    expect(toolMeta("check_async_task", {}, check({ status: "running" }))).toBe("running");
+    // The status shows once, as the icon beside the task's name — not in the row's note too.
+    expect(toolMeta("check_async_task", {}, check({ status: "running" }))).toBeUndefined();
     expect(parseTaskCheck("not json")).toBeNull();
     expect(parseTaskCheck(check({ status: "weird" }))).toBeNull();
   });

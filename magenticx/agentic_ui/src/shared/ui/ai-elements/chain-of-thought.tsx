@@ -1,6 +1,8 @@
 "use client";
 
 import { useControllableState } from "@radix-ui/react-use-controllable-state";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { EASE_ENTER } from "@/shared/lib/motion/panels";
 import { Badge } from "@/shared/ui/badge";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/shared/ui/collapsible";
 import { cn } from "@/shared/lib/utils";
@@ -75,7 +77,7 @@ export const ChainOfThoughtHeader = memo(
             {children ?? "Chain of Thought"}
             <ChevronDownIcon
               className={cn(
-                "size-4 shrink-0 transition-transform",
+                "size-4 shrink-0 transition-transform duration-300 ease-out",
                 isOpen ? "rotate-180" : "rotate-0",
               )}
             />
@@ -165,6 +167,8 @@ export const ChainOfThoughtSearchResult = memo(
 
 export type ChainOfThoughtContentProps = ComponentProps<typeof CollapsibleContent>;
 
+/** The steps, growing out of the header and folding back into it (the
+    collapsible content animates its height, so nothing below jumps). */
 export const ChainOfThoughtContent = memo(
   ({ className, children, ...props }: ChainOfThoughtContentProps) => {
     const { isOpen } = useChainOfThought();
@@ -172,16 +176,58 @@ export const ChainOfThoughtContent = memo(
     return (
       <Collapsible open={isOpen}>
         <CollapsibleContent
-          className={cn(
-            "mt-2 space-y-3",
-            "data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-top-2 data-[state=open]:slide-in-from-top-2 text-popover-foreground outline-none data-[state=closed]:animate-out data-[state=open]:animate-in",
-            className,
-          )}
+          className={cn("mt-2 space-y-3 text-popover-foreground outline-none", className)}
           {...props}
         >
           {children}
         </CollapsibleContent>
       </Collapsible>
+    );
+  },
+);
+
+/**
+ * The collapsed block's live peek: the newest step, greyed, under the header,
+ * so a running block says what it is doing without being opened. When the
+ * next step arrives the old one lifts up and blurs out while the new one rises
+ * in from below (mode "popLayout": the box's height follows the new step).
+ * Hidden while the block is open, and when `stepKey` is null (the block is
+ * done). Never cut by a fixed height: a long thought is clamped to three lines.
+ */
+export const ChainOfThoughtPeek = memo(
+  ({ stepKey, children }: { stepKey: string | null; children?: ReactNode }) => {
+    const { isOpen } = useChainOfThought();
+    const reduce = useReducedMotion();
+    const show = !isOpen && stepKey !== null;
+    return (
+      <AnimatePresence initial={false}>
+        {show ? (
+          <motion.div
+            key="cot-peek"
+            layout
+            initial={reduce ? { opacity: 0 } : { height: 0, opacity: 0 }}
+            animate={reduce ? { opacity: 1 } : { height: "auto", opacity: 1 }}
+            exit={reduce ? { opacity: 0 } : { height: 0, opacity: 0 }}
+            transition={{ duration: 0.28, ease: EASE_ENTER }}
+            className="relative overflow-hidden"
+            aria-live="polite"
+          >
+            <AnimatePresence mode="popLayout" initial={false}>
+              <motion.div
+                key={stepKey}
+                layout="position"
+                initial={reduce ? { opacity: 0 } : { opacity: 0, y: 14, filter: "blur(3px)" }}
+                animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                exit={reduce ? { opacity: 0 } : { opacity: 0, y: -16, scale: 0.97, filter: "blur(3px)" }}
+                transition={{ duration: 0.34, ease: EASE_ENTER }}
+                className="pointer-events-none pb-1 pt-1 opacity-70 saturate-50 [&_.animate-in]:animate-none [&_p]:my-0 [&_p]:line-clamp-3"
+              >
+                {children}
+              </motion.div>
+            </AnimatePresence>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
     );
   },
 );

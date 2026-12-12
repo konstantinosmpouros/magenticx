@@ -3,19 +3,18 @@ import { ChevronDown, Wrench } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
 import type { WorkflowToolCall } from "@/shared/lib/types";
-import { toolTitle } from "@/features/chat/lib/toolPresentation";
-import {
-  ToolCallArgsView,
-  ToolCallResultView,
-} from "@/features/chat/components/message_parts/ToolCallViews";
+import { asToolArgs, isMcpTool, toolMeta, toolTitle } from "@/features/chat/lib/toolPresentation";
+import { ToolStepBody } from "@/features/chat/components/message_parts/ToolCallViews";
+import { ExecutePanel } from "@/features/chat/components/message_parts/tool_views/ExecutePanel";
+import { StepErrorLine } from "@/features/chat/components/message_parts/tool_views/StepErrorLine";
 import { toTimelineTool } from "@/features/workflows/lib/format";
 import { EXECUTION_STATUS_META } from "@/features/workflows/lib/status";
 import { StatusChip } from "./StatusChip";
 
 /**
  * An execution's tool calls, one folding row each — the chat's tool title
- * (`toolTitle`) on the row, and inside the chat's own argument and result
- * views (`ToolCallArgsView` / `ToolCallResultView`), fed through an adapter
+ * (`toolTitle`) on the row, and inside the chat's own step views (`ToolStepBody`,
+ * the command panel for `execute`, the error line), fed through an adapter
  * (`toTimelineTool`), so a `write_file` or `execute` here reads exactly as it
  * does in a conversation.
  */
@@ -54,8 +53,22 @@ function ToolCallRow({ call, defaultOpen }: { call: WorkflowToolCall; defaultOpe
       </button>
       {open ? (
         <div id={bodyId} className="space-y-2 border-t border-border/60 px-3 py-2.5">
-          <ToolCallArgsView tool={tool} args={call.args} />
-          <ToolCallResultView tool={tool} args={call.args} />
+          <StepErrorLine
+            tool={tool}
+            args={call.args}
+            title={toolTitle(call.name, call.args)}
+            isMcp={isMcpTool(call.name)}
+          />
+          {call.name === "execute" ? (
+            <ExecutePanel tool={tool} args={asToolArgs(call.args)} approved={false} />
+          ) : (
+            <ToolStepBody
+              tool={tool}
+              args={call.args}
+              isMcp={isMcpTool(call.name)}
+              hasMeta={Boolean(toolMeta(call.name, call.args, tool.result))}
+            />
+          )}
         </div>
       ) : null}
     </li>

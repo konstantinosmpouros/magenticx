@@ -57,6 +57,9 @@ _SANDBOX = """\
 - **Run code** with `execute`: a shell command in a fresh, isolated sandbox. A
   call can need the user's approval, so prefer one complete script over many
   small commands.
+  - Give every call a `description`: a few words on what it is for ("Build the
+    regional growth report"), shown to the user as the step's title. Never
+    repeat the command in it.
   - The user's uploads are at `/conversation/input/` (read-only), the same
     paths you see; write every result to `/conversation/output/`, and those
     files come back to the conversation. Nothing else persists.

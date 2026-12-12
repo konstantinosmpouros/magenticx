@@ -82,3 +82,11 @@ export const SECRET_INPUT_PROPS = {
   "data-lpignore": "true",
   "data-bwignore": "",
 } as const;
+
+/**
+ * Markdown inside a tool step or an approval detail is a preview, not a page:
+ * small text and headings. Shared by the chat's step views and the approval
+ * summaries so a brief or a memory reads the same in both.
+ */
+export const COMPACT_MARKDOWN =
+  "text-xs [&_h1]:text-sm [&_h2]:text-sm [&_h3]:text-xs [&_h4]:text-xs [&_:is(h1,h2,h3,h4)]:font-semibold [&_:is(h1,h2,h3,h4)]:mb-1 [&_:is(h1,h2,h3,h4)]:mt-2";

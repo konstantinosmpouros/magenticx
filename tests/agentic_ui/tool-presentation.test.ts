@@ -9,7 +9,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { TOOL_PRESENTATION, toolIcon, toolIsBare, toolLabel } from "@/shared/lib/consts";
+import { TOOL_PRESENTATION, toolIcon, toolLabel } from "@/shared/lib/consts";
 
 describe("tool labels", () => {
   it("gives view_image a human label", () => {
@@ -23,24 +23,10 @@ describe("tool labels", () => {
   });
 });
 
-describe("bare presentation", () => {
-  it("strips the scaffolding from view_image", () => {
-    expect(toolIsBare("view_image")).toBe(true);
-  });
-
-  it("leaves every other tool generic", () => {
-    // read_file can also return an image, but its args (path, offset, limit)
-    // are worth reading — only view_image is bare.
-    for (const name of ["read_file", "write_file", "render_chart", "forget"]) {
-      expect(toolIsBare(name)).toBe(false);
-    }
-  });
-
-  it("does not treat a missing entry as bare", () => {
-    expect(toolIsBare("nonexistent_tool")).toBe(false);
-    // Guards against a prototype key being read off the record.
-    expect(toolIsBare("constructor")).toBe(false);
+describe("unlisted names", () => {
+  it("guards against a prototype key being read off the record", () => {
     expect(toolLabel("toString")).toBe("toString");
+    expect(toolIcon("constructor")).toBeUndefined();
   });
 });
 
@@ -86,7 +72,6 @@ describe("the map itself", () => {
     for (const [name, presentation] of Object.entries(TOOL_PRESENTATION)) {
       const hasSomething =
         presentation.label !== undefined ||
-        presentation.bare !== undefined ||
         presentation.icon !== undefined;
       expect(hasSomething, `${name} entry does nothing`).toBe(true);
     }

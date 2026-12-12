@@ -299,68 +299,52 @@ See [database-schema](../architecture/database-schema.md#agent_runtime-tables) f
   `mimetypes.guess_type`, which reads the host mime database. The agents image
   does not know `.webp` there, so a format the tool advertises would have been
   refused depending on where it ran.
-- **How a tool step looks in the UI is decided per tool, and opt-in.** The
-  frontend titles each step from its arguments (`read_file` → *Read report.csv*,
-  `grep` → *Search "x" in skills* · *12 matches*; `features/chat/lib/toolPresentation.ts`)
-  and shows each pane only where it adds something, in its natural form
-  (`message_parts/ToolCallViews.tsx`): an image read is just the image, a text
-  read is highlighted code, `ls`/`glob`/`grep` are path lists, `write_file` is the
-  content, `edit_file` a diff, `execute` a terminal block, and a routine success
-  message (*Updated file …*) is hidden because the title already says it. The canvas
-  comment tools read as comments (`message_parts/CommentToolViews.tsx`): *Commented on
-  brief* / *Replied to a comment on brief* / *Read the comments on brief* (+ *· resolved*
-  / *· all*) with a speech-bubble icon. `list_comments`' result is a collapsed summary
-  (*3 open threads*) that opens to each thread's passage and first comment, parsed from
-  its listing (`parseCommentListing`); a write shows the passage as a
-  muted «…» line, the agent's words as a quoted card and an *Open in canvas* link; a
-  `Could not …` result is one destructive line (meta *not posted*). A reply's thread id
-  is never shown: its document and passage come from the `@agent` message that sent the
-  thread (`canvasEdit.commentId`) or the canvas's cached comment lists
-  (`hooks/useCommentThreadRef.ts`), else the title stays *Replied to a comment*.
-  `review_suggestions` is titled by where it stands (`reviewSuggestionsTitle`):
-  *Reviewing your suggestions…* while it runs, then *Applied your suggestions on brief*
-  (file-with-tick icon) / *Rejected your suggestions on brief* (file-with-cross icon,
-  `TOOL_PRESENTATION.iconFor`), or *Could not apply your suggestions on brief*; its body
-  is an *Open in canvas* link on success, the refusal as one destructive line, never
-  the arguments. MCP
-  tools are titled **Server · Tool** (*Github · Search issues*) when the name carries
-  the server (`server/tool`); there is no workspace tool catalog to look a bare name
-  up in. MCP steps show no
-  arguments pane — the title and meta carry the query or URL (a failed call still
-  shows its arguments through the generic view); no result view is keyed on a tool's
-  name: a step of a server marked *Searches the web* shows its pages as source cards,
-  any other result the generic view (JSON as rows, text as Markdown).
-  A step whose tool is on one of the user's MCP servers (matched like the approval
-  card, `lib/mcpToolDirectory.ts`, provided through `McpToolOriginContext`) shows the
-  MCP mark and is titled **Server · Tool** (*Tavily · Search*) instead of its
-  model-facing name (`tavily__tavily_search`), and so is the step group's heading
-  (*Used Charts · Render team charts*, `cotTitle.ts`). Its arguments, like any tool's with
-  no view of its own, are labelled values as the approval card shows them (unset
-  options left out, nothing for a call with none), never a JSON pane.
-  arXiv's views were removed with arXiv (plan 46). Any other tool's JSON with no view of
-  its own (`message_parts/JsonResultView.tsx`, parsing in `lib/jsonResult.ts`) renders a
-  list of records (`items`, `results`, a bare list) as one row each — the title as a
-  link (`html_url` before an API `url`), a two-line description, up to four facts
-  (state, language, ★ stars, assignee, the last change; a record those say little
-  about shows its other short values, never ids or API links) and every field one
-  click away; the rest of the object the list came in (a page's title, its status)
-  shows above the rows — and anything else as a readable key/value tree. A text result (most MCP
-  servers answer in Markdown) is a Markdown preview with no raw HTML and no remote
-  images (`UntrustedMarkdown`). Images the tool returned beside its text (the
-  result event's `images`, see [agui-protocol.md § Image results](agui-protocol.md))
-  show under the result as tiles that open the image preview. MCP output is **untrusted**: it is rendered without raw HTML and
-  without images (no tracking pixels), and links are http(s)-only with
-  `noopener noreferrer nofollow`. Because the bridge cuts stored results at 16,000
-  characters, JSON results are read **tolerantly** — a cut result is closed at its
-  last complete member (a half last record is dropped) and the step says it was cut,
-  never shown as escaped JSON. Two guarantees keep it safe: a
-  **failed call** renders the generic arguments + raw result (debugging must
-  never lose information), and any tool or output the parsers don't recognise
-  falls back to the generic name + Parameters + Result view — so a new backend
-  tool, or a changed output format, still renders with no frontend change. The
-  parsers read the real formats: deepagents' `ls`/`glob` return a Python list
-  repr and `read_file` is `cat -n` style; a change upstream should come with a
-  case in `tests/agentic_ui/tool-calls.test.ts`.
+- **How a tool step looks in the UI is decided per tool — and never as raw JSON.**
+  A step is a row (icon, a title built from its arguments — *Read report.csv*,
+  *Search "x" in skills* · *2 files*; `features/chat/lib/toolPresentation.ts` — its
+  time and approval state) that opens, height-animated, onto the tool's own view
+  (`message_parts/ToolCallViews.tsx` → `ToolStepBody`, the views in
+  `message_parts/tool_views/`): `ls` / `glob` as file chips relative to the listed
+  folder (folders first; deepagents' *No files found* reads *Empty folder*), `grep`
+  as file chips (counts in count mode; in content mode a chip opens that file's
+  lines with the match highlighted), `read_file` as its row alone (*lines 1–6* from
+  deepagents' `@@ lines A-B of T @@` header), `write_file` as the file by type
+  (Markdown rendered, CSV a table, code highlighted, clipped with *Show all*; while
+  its arguments stream, *Writing summary.md…* with the text so far, read leniently
+  from the partial JSON), `edit_file` a diff, `check_async_task` / `list_async_tasks`
+  as the task's name with its status icon (*Checked Researcher*). `execute` is a row
+  titled by the call's optional `description` (else a phrase from the command, *Run
+  the tests*) over one dark command panel (`tool_views/ExecutePanel.tsx`): `$ command`
+  (a long one cut to its first line with *+N lines*), the output behind a chevron,
+  and a footer with the sandbox's notes and the outcome (*✓ Success*, *exit 1*,
+  *Stopped: time limit*, *Waiting for approval*); a result too large for the
+  context shows where it was saved and its head/tail, never the model's
+  instructions. **A failure keeps that view** and adds one human line under the row
+  (`tool_views/StepErrorLine.tsx`, wording in `lib/toolOutcome.ts`): *Couldn't read
+  budget.xlsx — file not found*; an MCP server's auth failure reads *Linear needs
+  reconnecting* with a link to Plugins → MCP servers, a timeout *Acme CRM didn't answer
+  (30 s)*. A gated call looks exactly like the same tool's step plus a *Needs
+  approval* chip (the decision is the composer card's); a declined one is muted with
+  *You declined: …*. The block's title skips failed and declined steps. The canvas
+  comment tools keep their comment views (`message_parts/CommentToolViews.tsx`):
+  *Commented on brief* / *Replied to a comment on brief* / *Read the comments on brief*,
+  the passage as a muted «…» line, the agent's words as a quoted card, a `Could not …`
+  result as one destructive line (meta *not posted*); `review_suggestions` is titled by
+  where it stands (`reviewSuggestionsTitle`). An MCP tool is titled **Server · Tool**
+  (*Tavily · Search*) from the user's server list (`lib/mcpToolDirectory.ts`, through
+  `McpToolOriginContext`), else from a `server__tool` or `server/tool` name; its
+  arguments are one short note without what the row's note already says (*max results
+  5 · search depth advanced*), its pages source cards for a server marked *Searches
+  the web*, any other result rows / a tree (`message_parts/JsonResultView.tsx`,
+  parsing in `lib/jsonResult.ts`: one row per record, the title a safe link, up to four
+  facts) or a Markdown preview with no raw HTML and no remote images
+  (`UntrustedMarkdown`); images the tool returned beside its text (see
+  [agui-protocol.md § Image results](agui-protocol.md)) show as tiles. MCP output is
+  **untrusted**: links are http(s)-only with `noopener noreferrer nofollow`, and a
+  result the bridge cut at 16,000 characters is closed at its last complete member and
+  says it was cut. Unrecognised output falls back to readable text, never a JSON box.
+  The parsers read the real formats; a change upstream should come with a case in
+  `tests/agentic_ui/tool-calls.test.ts` / `tool-step-views.test.tsx`.
 - **`present_artifact` is always on; native builtins can't be disabled here.** Only MCP tools can be switched. The bridge refuses to store a `state` for a builtin, and `_filter_live_tools` only ever considers the run's MCP tools, so even a stray row naming a native is inert. `remember` / `search_past_conversations` are turned on/off via the Personalization prefs, not this section.
 - **Framework builtins are un-disable-able.** They enter through `create_deep_agent`, downstream of every user choice. Neither the Tools section nor an override row can touch `write_todos`, `read_file`, etc.
 - **The agents service lists declared MCP tools only.** `list_agent_tools` holds no MCP catalogue and opens no session: a declared MCP tool's row carries its key and name, an empty description and category `destructive` (its server's hints are read only when a run opens the session). Every other MCP row comes from the bridge, from the user's own servers — a per-user list the agents service never holds.
@@ -451,7 +435,7 @@ than dropping the row — a tool that silently disappears reads as a bug:
 | `present_artifact` | a conversation exists |
 | `ask_user` | a conversation exists (and, per run, an interactive one) |
 | `list_comments` · `reply_to_comment` · `add_comment` · `review_suggestions` (group **Canvas**) | a conversation exists — per run, only when it has a canvas document and the run is not a background task |
-| `execute` | `SANDBOX_EXECUTION_ENABLED` (**default false**) **and** `SANDBOX_RUNNER_URL` set — then the workspace default is `RemoteSandboxBackend` and deepagents adds the tool (plan 11) |
+| `execute` | `SANDBOX_EXECUTION_ENABLED` (**default false**) **and** `SANDBOX_RUNNER_URL` set — then the workspace default is `RemoteSandboxBackend` and deepagents adds the tool (plan 11). Its args are deepagents' `command` and `timeout` plus an optional `description` (a few words on the command's purpose, the chat's step title), added by `PlatformFilesystemMiddleware` wrapping the stock tool; it never reaches the shell |
 
 The first two are the user's preferences, which the agents service cannot see —
 the bridge passes them on the catalog request rather than the far side guessing.

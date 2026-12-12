@@ -983,3 +983,64 @@ def test_the_backend_refuses_another_runs_files(agents_service, conversation_fil
             user_id="u1", agent_slug="omni", conversation_id="other-conv",
             files=conversation_files, conversation_mount=mount, runner_url=RUNNER_URL,
         )
+
+
+# ---------------------------------------------------------------------------
+# execute's optional `description` (the chat's step title)
+# ---------------------------------------------------------------------------
+def _execute_tool(agents_service, runner: _Runner):
+    """The ``execute`` tool every stack is offered, over a sandbox backend wired to ``runner``."""
+    middleware = importlib.import_module("harness.filesystem.middleware")
+    tools = middleware.filesystem_middleware(_backend(agents_service, runner), []).tools
+    [tool] = [t for t in tools if t.name == "execute"]
+    return tool
+
+
+def test_execute_offers_an_optional_description_and_keeps_deepagents_contract(agents_service):
+    """Same name and description as deepagents' tool; only ``description`` is added, and optional."""
+    stock = importlib.import_module("deepagents.middleware.filesystem")
+    tool = _execute_tool(agents_service, _Runner())
+    schema = tool.tool_call_schema.model_json_schema()
+    assert tool.name == "execute"
+    assert tool.description == stock.EXECUTE_TOOL_DESCRIPTION
+    assert set(schema["properties"]) == {"command", "timeout", "description"}
+    assert schema["required"] == ["command"]
+
+
+@pytest.mark.parametrize("described", [False, True])
+async def test_a_described_call_runs_exactly_like_a_bare_one(agents_service, described):
+    """``description`` changes nothing about the run, and never reaches the runner."""
+    runner = _Runner(_ok(stdout="built\n"), _ok(stdout="built\n"))  # one answer per call
+    tool = _execute_tool(agents_service, runner)
+    runtime = SimpleNamespace(tool_call_id="call-1")
+    extra = {"description": "Build the regional growth report"} if described else {}
+    result = await tool.coroutine(command="python build.py", runtime=runtime, timeout=30, **extra)
+    sync_result = tool.func(command="python build.py", runtime=runtime, timeout=30, **extra)
+    for message in (result, sync_result):
+        assert message.name == "execute" and message.status == "success"
+        assert message.content == "built\n[Command succeeded with exit code 0]"
+    assert [b["command"] for b in runner.bodies()] == ["python build.py"] * 2
+    assert all("description" not in b and "Build the regional" not in json.dumps(b) for b in runner.bodies())
+
+
+async def test_a_described_execute_pauses_with_its_description_and_runs_the_command_only(
+    agents_service, probe, monkeypatch, skills_fs
+):
+    """The approval card gets the description in the call's args; the runner gets only the command."""
+    _enable(agents_service)
+    runner = _Runner(_ok(stdout="report ready\n"))
+    _wire_runner(agents_service, monkeypatch, runner)
+    call = {"id": "call-1", "name": "execute",
+            "args": {"command": "python report.py", "description": "Build the regional growth report"}}
+    agent, _model = probe({"You are the probe main": [("", [call]), ("Done.", [])]})
+    await agent.ensure_built()
+    graph, config = agent.compiled, agent.run_config
+    await graph.ainvoke({"messages": [{"role": "user", "content": "Go."}]}, config=config)
+    [request] = (await graph.aget_state(config)).interrupts[0].value["action_requests"]
+    assert request["name"] == "execute"
+    assert request["args"] == call["args"]
+    await graph.ainvoke(Command(resume={"decisions": [{"type": "approve"}]}), config=config)
+    [body] = runner.bodies()
+    assert body["command"] == "python report.py" and "description" not in body
+    [result] = [m for m in await _messages(agent) if isinstance(m, ToolMessage) and m.name == "execute"]
+    assert "report ready" in result.content and "exit code 0" in result.content

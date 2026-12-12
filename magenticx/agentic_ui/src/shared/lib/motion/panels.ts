@@ -36,6 +36,13 @@ export const EASE_ENTER = [0.22, 1, 0.36, 1] as const;
 /** Exit: accelerate away. */
 export const EASE_EXIT = [0.4, 0, 1, 1] as const;
 
+/**
+ * Seconds for content that expands in place (`shared/ui/reveal`, the
+ * collapsibles, a tool step's panes): opening settles, closing is quicker
+ * (about two thirds), as exits are.
+ */
+export const REVEAL_TIMING = { open: 0.3, close: 0.2 } as const;
+
 /** Seconds. Mirrored in motion.css as --mx-<kind>-in / --mx-<kind>-out (ms). */
 export const PANEL_TIMING = {
   /** The scrim behind a panel or sheet: a short fade, done before the card settles. */

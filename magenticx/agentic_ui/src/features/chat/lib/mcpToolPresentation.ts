@@ -52,6 +52,10 @@ export const mcpToolTitle = (name: string, serverId?: string): string => {
   if (!server && name.includes("/")) {
     server = name.slice(0, name.indexOf("/"));
     tool = name.slice(name.indexOf("/") + 1);
+  } else if (!server && name.indexOf("__") > 0) {
+    // A model-facing `<prefix>__tool` name with no server list to name it.
+    server = name.slice(0, name.indexOf("__"));
+    tool = name.slice(name.indexOf("__") + 2);
   }
   const base = server.replace(/[-_]?mcp([-_]server)?$/i, "");
   tool = tool

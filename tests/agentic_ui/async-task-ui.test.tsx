@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // The markdown renderer pulls in KaTeX's stylesheet, which Node cannot import.
@@ -306,7 +306,7 @@ describe("composer notices", () => {
     expect(onCancel).toHaveBeenCalledWith("q1");
   });
 
-  it("stacks several queued messages, in order, each with its own ×", () => {
+  it("stacks several queued messages, in order, each with its own ×", async () => {
     const onCancel = vi.fn();
     const line = (id: string, content: string) => ({
       id,
@@ -326,7 +326,8 @@ describe("composer notices", () => {
     expect(within(stack).getByText("Queued")).toBeInTheDocument();
     // The stack folds to its header and opens again.
     fireEvent.click(within(stack).getByRole("button", { name: "Hide the queued messages" }));
-    expect(within(stack).queryAllByRole("listitem")).toHaveLength(0);
+    // The list folds away with a height animation before it leaves the DOM.
+    await waitFor(() => expect(within(stack).queryAllByRole("listitem")).toHaveLength(0));
     fireEvent.click(within(stack).getByRole("button", { name: "Show the queued messages" }));
     expect(within(stack).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
       "1only 2025",

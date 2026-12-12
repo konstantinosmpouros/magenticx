@@ -48,11 +48,12 @@ const clip = (text: string, max = 60): string =>
 // ---------------------------------------------------------------------------
 
 /**
- * Whether a step is an MCP tool: a `server/tool` name, or a caller that
- * knows the tool's `serverId`.
+ * Whether a step is an MCP tool: a caller that knows the tool's `serverId`, a
+ * legacy `server/tool` name, or a model-facing `<prefix>__tool` name (plan 46:
+ * a user's server's tools reach the agent prefixed; no built-in has `__`).
  */
 export const isMcpTool = (name: string, serverId?: string): boolean =>
-  Boolean(serverId) || name.includes("/");
+  Boolean(serverId) || name.includes("/") || name.includes("__");
 
 // ---------------------------------------------------------------------------
 // Titles
@@ -200,8 +201,16 @@ export const undoDoubleEscaping = (text: string): string => {
  * paths, plus any trailing non-path entry (the truncation notice) as `note`.
  */
 export const parsePathList = (result: string | undefined): { paths: string[]; note?: string } | null => {
-  const text = result?.trim();
-  if (!text || !text.startsWith("[") || !text.endsWith("]")) return null;
+  const whole = result?.trim();
+  if (!whole) return null;
+  // deepagents answers an empty listing with this sentence, not `[]`.
+  if (whole === "No files found") return { paths: [] };
+  if (!whole.startsWith("[")) return null;
+  // glob appends its "the search stopped early" note after the list.
+  const end = whole.lastIndexOf("]");
+  if (end < 0) return null;
+  const text = whole.slice(0, end + 1);
+  const trailing = whole.slice(end + 1).trim();
   let items: string[] = [];
   try {
     const parsed: unknown = JSON.parse(text);
@@ -214,7 +223,7 @@ export const parsePathList = (result: string | undefined): { paths: string[]; no
     if (items.length === 0 && text !== "[]") return null;
   }
   const paths = items.filter((item) => item.startsWith("/"));
-  const note = items.find((item) => !item.startsWith("/"));
+  const note = items.find((item) => !item.startsWith("/")) ?? (trailing || undefined);
   return note ? { paths, note } : { paths };
 };
 
@@ -253,45 +262,42 @@ export const parseGrep = (result: string | undefined, outputMode: unknown): Grep
 };
 
 /**
- * `read_file` text is `cat -n` style (`     5\tline`, long lines continued as
- * `5.1`). Returns the code without numbers, its line range and any trailing
- * notice; `null` for anything else (an image block, an error, an empty file).
+ * The lines a `read_file` returned, for the step's note ("lines 1–6 of 6"):
+ * deepagents ≥ 0.7 opens the result with `@@ lines A-B[ of T] @@` over the
+ * file's verbatim text; older results numbered each line `cat -n` style
+ * (`     5\tline`, or two spaces). Null for anything else (an image, an error).
  */
-export const parseNumberedFile = (
+export const parseReadRange = (
   result: string | undefined,
-): { code: string; first: number; last: number; note?: string } | null => {
+): { first: number; last: number; total?: number } | null => {
   if (!result) return null;
-  const code: string[] = [];
-  const notes: string[] = [];
-  let first = 0;
-  let last = 0;
-  for (const line of result.split("\n")) {
-    const match = /^\s*(\d+)(?:\.\d+)?\t(.*)$/.exec(line);
-    if (!match) {
-      if (code.length) notes.push(line);
-      continue;
-    }
-    const [, num, text] = match;
-    if (line.trimStart().startsWith(`${num}.`)) {
-      // A continuation chunk of the previous long line.
-      code[code.length - 1] = `${code[code.length - 1] ?? ""}${text}`;
-      continue;
-    }
-    if (!first) first = Number(num);
-    last = Number(num);
-    code.push(text);
+  const head = /^\s*@@ lines (\d+)-(\d+)(?: of (\d+))?/m.exec(result);
+  if (head) {
+    const range = { first: Number(head[1]), last: Number(head[2]) };
+    return head[3] ? { ...range, total: Number(head[3]) } : range;
   }
-  if (!code.length) return null;
-  const note = notes.join("\n").trim();
-  return note ? { code: code.join("\n"), first, last, note } : { code: code.join("\n"), first, last };
+  const numbers = result
+    .split("\n")
+    .map((line) => /^\s*(\d+)(?:\t| {2})/.exec(line)?.[1])
+    .filter((num): num is string => Boolean(num));
+  return numbers.length ? { first: Number(numbers[0]), last: Number(numbers[numbers.length - 1]) } : null;
 };
 
-/** `execute` output with its trailing `[Command … with exit code N]` split off. */
-export const parseCommandOutput = (result: string | undefined): { output: string; exitCode?: number } | null => {
+/**
+ * `execute` output with its trailing `[Command … with exit code N]` split off.
+ * deepagents puts `[Output was truncated due to size limits]` after that line
+ * when it cut the output, so the note is split off first (`truncated`).
+ */
+export const parseCommandOutput = (
+  result: string | undefined,
+): { output: string; exitCode?: number; truncated?: boolean } | null => {
   if (result === undefined) return null;
-  const match = /\n?\[Command (?:succeeded|failed) with exit code (-?\d+)\]\s*$/.exec(result);
-  if (!match) return { output: result };
-  return { output: result.slice(0, match.index), exitCode: Number(match[1]) };
+  const cut = /\n?\[Output was truncated due to size limits\]\s*$/.exec(result);
+  const text = cut ? result.slice(0, cut.index) : result;
+  const flag = cut ? { truncated: true } : {};
+  const match = /\n?\[Command (?:succeeded|failed) with exit code (-?\d+)\]\s*$/.exec(text);
+  if (!match) return { output: text, ...flag };
+  return { output: text.slice(0, match.index), exitCode: Number(match[1]), ...flag };
 };
 
 /**
@@ -529,18 +535,6 @@ export const asyncTaskRunStatus = (status: string): SubagentRunStatus | null => 
   }
 };
 
-/** How a status reads in a step's meta (the same words as the cards' chips). */
-const STATUS_LABELS: Record<SubagentRunStatus, string> = {
-  pending: "starting",
-  running: "running",
-  awaiting_approval: "awaiting approval",
-  waiting_children: "sub-agents working",
-  stopping: "stopping",
-  done: "done",
-  failed: "failed",
-  cancelled: "cancelled",
-};
-
 export type TaskCheck = {
   status: SubagentRunStatus;
   answer?: string;
@@ -611,16 +605,20 @@ export const toolMeta = (
   if (isMcpTool(name, serverId)) return mcpMeta(a);
   switch (name) {
     case "read_file": {
-      const file = parseNumberedFile(result);
-      return file ? `lines ${file.first}–${file.last}` : undefined;
+      const range = parseReadRange(result);
+      if (!range) return undefined;
+      const of = range.total !== undefined && range.total !== range.last ? ` of ${range.total}` : "";
+      return `lines ${range.first}–${range.last}${of}`;
     }
     case "ls": {
       const list = parsePathList(result);
-      return list ? plural(list.paths.length, "item") : undefined;
+      if (!list) return undefined;
+      return list.paths.length ? plural(list.paths.length, "item") : "empty";
     }
     case "glob": {
       const list = parsePathList(result);
-      return list ? plural(list.paths.length, "file") : undefined;
+      if (!list) return undefined;
+      return list.paths.length ? plural(list.paths.length, "file") : "none";
     }
     case "grep": {
       const grep = parseGrep(result, a?.output_mode);
@@ -631,18 +629,16 @@ export const toolMeta = (
     }
     case "edit_file":
       return a?.replace_all === true ? "all occurrences" : undefined;
-    case "execute": {
-      const out = parseCommandOutput(result);
-      return out?.exitCode !== undefined ? `exit ${out.exitCode}` : undefined;
-    }
+    // The command panel's footer says how it ended; the row keeps only its time.
+    case "execute":
+      return undefined;
     case "search_past_conversations": {
       const hits = parsePastChats(result);
       return hits ? plural(hits.length, "match", "matches") : undefined;
     }
-    case "check_async_task": {
-      const check = parseTaskCheck(result);
-      return check ? STATUS_LABELS[check.status] : undefined;
-    }
+    // The task's status shows once, as the icon beside its name.
+    case "check_async_task":
+      return undefined;
     case "list_async_tasks": {
       const list = parseTaskList(result);
       return list ? plural(list.length, "task") : undefined;

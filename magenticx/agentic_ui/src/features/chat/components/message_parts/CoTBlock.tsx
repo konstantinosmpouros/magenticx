@@ -16,6 +16,7 @@ import {
   ChainOfThought,
   ChainOfThoughtContent,
   ChainOfThoughtHeader,
+  ChainOfThoughtPeek,
   ChainOfThoughtStep,
 } from "@/shared/ui/ai-elements/chain-of-thought";
 import { toolIconFor } from "@/shared/lib/consts";
@@ -26,6 +27,7 @@ import { mcpToolTitle } from "@/features/chat/lib/mcpToolPresentation";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/shared/ui/collapsible";
 import {
   asToolArgs,
+  isMcpTool,
   parseToolArgs,
   replyToCommentTitle,
   REVIEW_SUGGESTIONS_TOOL,
@@ -40,17 +42,17 @@ import {
   liveCoTTitle,
   withoutThoughtTitle,
 } from "@/features/chat/lib/cotTitle";
-import { ToolCallArgsView, ToolCallResultView } from "./ToolCallViews";
+import { ToolStepBody } from "./ToolCallViews";
+import { ExecutePanel } from "./tool_views/ExecutePanel";
+import { StepErrorLine } from "./tool_views/StepErrorLine";
+import { useTaskName } from "@/features/chat/hooks/useTaskName";
+import { executeTitle, stepFailed, streamingToolTitle } from "@/features/chat/lib/toolOutcome";
 import { ShimmeringText } from "@/shared/ui/shadcn-io/shimmering-text";
 import { MarkdownRenderer } from "@/shared/ui/markdownRenderer";
 import { isAskUserAnswered, toTitleCase, useHitl } from "@/features/inference";
 import { useApprovalSummaries } from "@/features/chat/hooks/useApprovalSummaries";
-import {
-  approvalHeadline,
-  hasApprovalDetail,
-  presentApproval,
-} from "@/features/chat/lib/approvalPresentation";
-import { HitlActionSummary, HitlSummaryList } from "./HitlActionSummary";
+import { approvalHeadline, hasApprovalDetail } from "@/features/chat/lib/approvalPresentation";
+import { HitlSummaryList } from "./HitlActionSummary";
 import { cn } from "@/shared/lib/utils";
 import type {
   AskUserAnswer,
@@ -143,9 +145,27 @@ const toolStepIcon = (
   return RunningToolIcon;
 };
 
-/** Tools whose settled step is its title alone (see TimelineToolItem). */
+/** Tools whose step is its row alone: a read is told by its title (a failed one adds its error line). */
 const TITLE_ONLY_TOOLS = new Set(["read_file"]);
 
+/** A failed step keeps its own design; only its glyph turns red. */
+const FailedToolIcon = ({ className }: { className?: string }) => (
+  <XCircle className={cn(className, "text-destructive")} />
+);
+
+const argText = (args: unknown, key: string): string => {
+  const value = asToolArgs(args)?.[key];
+  return typeof value === "string" ? value : "";
+};
+
+/**
+ * One tool call in the chain of thought: a row (icon, title, note, time,
+ * approval state), an error line under it whenever the call failed — open or
+ * not — and, opened, the tool's own view (`ToolStepBody`), height-animated. A
+ * gated call looks exactly like the same tool's step: the decision is the
+ * composer's approval card's; the row only carries "Needs approval". A sandbox
+ * run is its row and the command panel under it.
+ */
 const TimelineToolItem = memo(
   ({ tool, runId, isLast }: { tool: TimelineToolExecution; runId: string; isLast: boolean }) => {
     const [open, setOpen] = useState(false);
@@ -165,21 +185,33 @@ const TimelineToolItem = memo(
       () => (hasOrigin ? mcpStepIcon(mcpLogo, mcpSite) : null),
       [hasOrigin, mcpLogo, mcpSite],
     );
+    const isMcp = hasOrigin || isMcpTool(tool.name);
+    const streaming = tool.state === "input-streaming" && typeof args === "string";
+    // A background task named by the conversation's task tree ("Checked Researcher").
+    const taskName = useTaskName(
+      tool.name === "check_async_task" || tool.name === "cancel_async_task" ? argText(args, "task_id") : "",
+    );
+    const failed = stepFailed(tool);
+
     // "Read report.csv" rather than `read_file`; the full path on hover.
-    // Reviewing the user's suggestions is titled by its outcome once it settles.
-    const title = replyThread
+    let title = replyThread
       ? replyToCommentTitle(replyThread.path)
       : tool.name === REVIEW_SUGGESTIONS_TOOL
         ? reviewSuggestionsTitle(args, tool)
         : mcpOrigin
           ? mcpToolTitle(mcpOrigin.tool, mcpOrigin.serverName)
           : toolTitle(tool.name, args);
+    const liveTitle = streaming ? streamingToolTitle(tool.name, tool.argsText) : null;
+    if (liveTitle) title = liveTitle;
+    else if (tool.name === "execute" && !streaming) title = executeTitle(asToolArgs(args));
+    else if (tool.name === "check_async_task") title = taskName ? `Checked ${taskName}` : "Checked a background task";
+    else if (tool.name === "cancel_async_task") {
+      title = `${failed || tool.state !== "output-available" ? "Stop" : "Stopped"} ${taskName ?? "a background task"}`;
+    } else if (failed && tool.name === "remember") title = `Didn't save “${argText(args, "name")}”`;
+    else if (failed && tool.name === "forget") title = `Forget “${argText(args, "name")}”`;
     const titleHint = toolTitleHint(tool.name, args);
     // An MCP step's note is its query or page, read the same way on every server.
-    const meta =
-      tool.state === "output-error"
-        ? undefined
-        : toolMeta(tool.name, args, tool.result, mcpOrigin?.serverName);
+    const meta = failed || streaming ? undefined : toolMeta(tool.name, args, tool.result, mcpOrigin?.serverName);
 
     const approval = tool.approval;
     const decisionSent = approval && hitl ? hitl.isDecisionInFlight(runId, approval.id) : false;
@@ -190,97 +222,86 @@ const TimelineToolItem = memo(
           ? "decision-sent"
           : "pending"
         : approval.status;
-    // A gated call shows what was put to the user — the same summary the
-    // approval bar showed — so the record reads as the decision was made.
-    const approvalSummary = useMemo(
-      () => (approval ? presentApproval({ toolName: tool.name, args }) : null),
-      [approval, tool.name, args],
+    const icon = failed && !face ? FailedToolIcon : toolStepIcon(tool, face, args, mcpMark);
+    const errorLine = (
+      <StepErrorLine tool={tool} args={args} title={title} isMcp={isMcp} serverName={mcpOrigin?.serverName} />
+    );
+    // Turned down: the same view, muted, and one line saying so.
+    const declined =
+      face === "rejected" ? (
+        <p className="text-muted-foreground text-xs">
+          You declined{approval?.reason ? `: ${approval.reason.replace(/[.\s]+$/, "")}` : ""}. It never ran.
+        </p>
+      ) : null;
+
+    const row = (
+      <span className="flex max-w-full items-center gap-2">
+        <span className="truncate font-medium" title={titleHint}>
+          {title}
+        </span>
+        {meta ? <span className="shrink-0 text-muted-foreground text-xs">{meta}</span> : null}
+        {duration ? (
+          <span className="shrink-0 text-muted-foreground text-xs tabular-nums">{duration}</span>
+        ) : null}
+        {face === "pending" ? (
+          <span className="shrink-0 text-warning text-xs font-medium">Needs approval</span>
+        ) : face === "decision-sent" ? (
+          <span className="shrink-0 text-muted-foreground text-xs">Decision sent</span>
+        ) : face === "approved" ? (
+          <span className="flex shrink-0 items-center gap-1 text-success text-xs font-medium">
+            <Check className="size-3" />
+            Approved
+          </span>
+        ) : face === "rejected" ? (
+          <span className="shrink-0 text-destructive text-xs font-medium">Rejected</span>
+        ) : null}
+      </span>
     );
 
-    // A file read is told by its title ("Read report.pdf"); its content is the
-    // agent's to read, not the user's (a PDF comes back as base64), so a plain
-    // row with nothing to open. A failed or gated read still opens.
-    if (TITLE_ONLY_TOOLS.has(tool.name) && tool.state !== "output-error" && !approval) {
+    // A sandbox run: its row, then the command panel (in every approval state).
+    if (tool.name === "execute") {
       return (
-        <ChainOfThoughtStep
-          icon={toolStepIcon(tool, face, args, mcpMark)}
-          hideConnector={isLast}
-          className="text-sm"
-          label={
-            <span className="flex max-w-full items-center gap-2">
-              <span className="truncate font-medium" title={titleHint}>
-                {title}
-              </span>
-              {meta ? <span className="shrink-0 text-muted-foreground text-xs">{meta}</span> : null}
-              {duration ? (
-                <span className="shrink-0 text-muted-foreground text-xs tabular-nums">
-                  {duration}
-                </span>
-              ) : null}
-            </span>
-          }
-        />
+        <ChainOfThoughtStep icon={icon} hideConnector={isLast} className="text-sm" label={row}>
+          <div className={cn(face === "rejected" && "opacity-60")}>
+            <ExecutePanel tool={tool} args={asToolArgs(args)} approved={face === "approved"} />
+          </div>
+          {declined}
+          {errorLine}
+        </ChainOfThoughtStep>
       );
     }
 
+    if (TITLE_ONLY_TOOLS.has(tool.name) && !approval) {
+      return (
+        <ChainOfThoughtStep icon={icon} hideConnector={isLast} className="text-sm" label={row}>
+          {errorLine}
+        </ChainOfThoughtStep>
+      );
+    }
+
+    // Arguments still arriving show live, without waiting for a click.
+    const shown = open || streaming;
     return (
-      <Collapsible open={open} onOpenChange={setOpen}>
+      <Collapsible open={shown} onOpenChange={setOpen}>
         <ChainOfThoughtStep
-          icon={toolStepIcon(tool, face, args, mcpMark)}
+          icon={icon}
           hideConnector={isLast}
-          className={cn(
-            "text-sm",
-            tool.state === "output-error" && "text-destructive",
-            face === "pending" && "text-warning",
-            face === "rejected" && "text-destructive",
-          )}
+          className="text-sm"
           label={
             <CollapsibleTrigger
               className="flex max-w-full items-center gap-2 text-left transition-colors hover:text-foreground"
               aria-label={`Toggle ${title} details`}
             >
-              <span className="truncate font-medium" title={titleHint}>
-                {title}
-              </span>
-              {meta ? <span className="shrink-0 text-muted-foreground text-xs">{meta}</span> : null}
-              {duration ? (
-                <span className="shrink-0 text-muted-foreground text-xs tabular-nums">
-                  {duration}
-                </span>
-              ) : null}
-              {face === "pending" ? (
-                <span className="shrink-0 text-warning text-xs font-medium">Needs approval</span>
-              ) : face === "decision-sent" ? (
-                <span className="shrink-0 text-muted-foreground text-xs">Decision sent</span>
-              ) : face === "approved" ? (
-                <span className="flex shrink-0 items-center gap-1 text-success text-xs font-medium">
-                  <Check className="size-3" />
-                  Approved
-                </span>
-              ) : face === "rejected" ? (
-                <span className="shrink-0 text-destructive text-xs font-medium">Rejected</span>
-              ) : null}
+              {row}
             </CollapsibleTrigger>
           }
         >
-          <CollapsibleContent className="space-y-3 outline-none data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-top-2 data-[state=open]:slide-in-from-top-2 data-[state=closed]:animate-out data-[state=open]:animate-in">
-            {approvalSummary ? (
-              <HitlActionSummary summary={approvalSummary} className="text-foreground" />
-            ) : (
-              <ToolCallArgsView tool={tool} args={args} />
-            )}
-            {face === "pending" ? (
-              <div className="rounded-md border border-warning/25 bg-warning/[0.06] px-3 py-2 text-warning text-xs">
-                Waiting for your approval — respond in the bar below.
-              </div>
-            ) : null}
-            {face === "rejected" ? (
-              <div className="rounded-md border border-destructive/25 bg-destructive/[0.06] px-3 py-2 text-destructive text-xs">
-                Rejected by you{approval?.reason ? ` — ${approval.reason}` : ""}. The tool never
-                ran.
-              </div>
-            ) : null}
-            <ToolCallResultView tool={tool} args={args} />
+          {errorLine}
+          <CollapsibleContent className="space-y-3 pb-0.5 text-foreground outline-none">
+            {declined}
+            <div className={cn(face === "rejected" && "opacity-60")}>
+              <ToolStepBody tool={tool} args={args} isMcp={isMcp} hasMeta={Boolean(meta)} />
+            </div>
           </CollapsibleContent>
         </ChainOfThoughtStep>
       </Collapsible>
@@ -353,7 +374,7 @@ const TimelineHitlItem = memo(
           }
         >
           {hasDetail ? (
-            <CollapsibleContent className="space-y-3 text-foreground outline-none data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-top-2 data-[state=open]:slide-in-from-top-2 data-[state=closed]:animate-out data-[state=open]:animate-in">
+            <CollapsibleContent className="space-y-3 text-foreground outline-none">
               <HitlSummaryList summaries={own} />
             </CollapsibleContent>
           ) : null}
@@ -479,7 +500,7 @@ const TimelineAskUserItem = memo(
           }
         >
           {count ? (
-            <CollapsibleContent className="pt-1 text-foreground outline-none data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-top-2 data-[state=open]:slide-in-from-top-2 data-[state=closed]:animate-out data-[state=open]:animate-in">
+            <CollapsibleContent className="pt-1 text-foreground outline-none">
               <AskUserList questions={questions} answers={approval.answers} skipped={skipped} />
             </CollapsibleContent>
           ) : null}
@@ -625,6 +646,70 @@ export const CoTBlock = memo(
       doneStatus && !(askedOnly && doneStatus === "completed") ? DONE_SENTINELS[doneStatus] : null;
     if (!block.items.length && !sentinel && !isLiveActive) return null;
 
+    // One step, drawn the same in the open block and in the collapsed peek.
+    const renderItem = (item: (typeof block.items)[number], index: number, inPeek = false) => {
+      const isLastItem = index === block.items.length - 1;
+      const isLastRendered = inPeek || (isLastItem && !sentinel);
+      if (item.kind === "thought") {
+        return (
+          <ChainOfThoughtStep
+            key={item.id}
+            status={isLiveActive && isLastItem ? "active" : "complete"}
+            hideConnector={isLastRendered}
+            className="text-sm"
+          >
+            <MarkdownRenderer
+              content={
+                // The header names the block; a step shows only its thought,
+                // without its own title (one still only a title keeps it).
+                withoutThoughtTitle(item.text) || item.text ||
+                "Working..."
+              }
+              className="text-muted-foreground text-sm leading-relaxed"
+            />
+          </ChainOfThoughtStep>
+        );
+      }
+      if (item.kind === "tool") {
+        return (
+          <TimelineToolItem key={item.id} tool={item} runId={runId} isLast={isLastRendered} />
+        );
+      }
+      if (item.kind === "delegation") {
+        return (
+          <TimelineDelegationItem
+            key={item.id}
+            item={item}
+            isLast={isLastRendered}
+            onOpen={onOpenDelegation}
+          />
+        );
+      }
+      if (item.questions) {
+        return (
+          <TimelineAskUserItem
+            key={item.id}
+            approval={item}
+            questions={item.questions}
+            runId={runId}
+            isLast={isLastRendered}
+            soleItem={askedOnly}
+          />
+        );
+      }
+      return (
+        <TimelineHitlItem
+          key={item.id}
+          approval={item}
+          runId={runId}
+          isLast={isLastRendered}
+        />
+      );
+    };
+    // A running block, collapsed, shows its newest step under its header.
+    const lastIndex = block.items.length - 1;
+    const peekItem = isLiveActive && lastIndex >= 0 ? block.items[lastIndex] : null;
+
     return (
       <ChainOfThought
         className="w-full max-w-full space-y-2"
@@ -678,66 +763,11 @@ export const CoTBlock = memo(
             "Reasoning"
           )}
         </ChainOfThoughtHeader>
+        <ChainOfThoughtPeek stepKey={peekItem ? peekItem.id : null}>
+          {peekItem ? renderItem(peekItem, lastIndex, true) : null}
+        </ChainOfThoughtPeek>
         <ChainOfThoughtContent className="space-y-5">
-          {block.items.map((item, index) => {
-            const isLastItem = index === block.items.length - 1;
-            const isLastRendered = isLastItem && !sentinel;
-            if (item.kind === "thought") {
-              return (
-                <ChainOfThoughtStep
-                  key={item.id}
-                  status={isLiveActive && isLastItem ? "active" : "complete"}
-                  hideConnector={isLastRendered}
-                  className="text-sm"
-                >
-                  <MarkdownRenderer
-                    content={
-                      // The header names the block; a step shows only its thought,
-                      // without its own title (one still only a title keeps it).
-                      withoutThoughtTitle(item.text) || item.text ||
-                      "Working..."
-                    }
-                    className="text-muted-foreground text-sm leading-relaxed"
-                  />
-                </ChainOfThoughtStep>
-              );
-            }
-            if (item.kind === "tool") {
-              return (
-                <TimelineToolItem key={item.id} tool={item} runId={runId} isLast={isLastRendered} />
-              );
-            }
-            if (item.kind === "delegation") {
-              return (
-                <TimelineDelegationItem
-                  key={item.id}
-                  item={item}
-                  isLast={isLastRendered}
-                  onOpen={onOpenDelegation}
-                />
-              );
-            }
-            if (item.questions) {
-              return (
-                <TimelineAskUserItem
-                  key={item.id}
-                  approval={item}
-                  questions={item.questions}
-                  runId={runId}
-                  isLast={isLastRendered}
-                  soleItem={askedOnly}
-                />
-              );
-            }
-            return (
-              <TimelineHitlItem
-                key={item.id}
-                approval={item}
-                runId={runId}
-                isLast={isLastRendered}
-              />
-            );
-          })}
+          {block.items.map((item, index) => renderItem(item, index))}
           {sentinel ? (
             <ChainOfThoughtStep
               icon={sentinel.icon}

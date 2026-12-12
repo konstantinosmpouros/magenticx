@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 
 import { HitlInputTakeover } from "@/features/chat/components/HitlInputTakeover";
-import { ToolCallArgsView, ToolCallResultView } from "@/features/chat/components/message_parts/ToolCallViews";
+import { ToolStepBody } from "@/features/chat/components/message_parts/ToolCallViews";
 import { findRecordList, parseJsonResult, recordRow } from "@/features/chat/lib/jsonResult";
 import { findMcpToolOrigin, toolPrefix } from "@/features/chat/lib/mcpToolDirectory";
 import { presentApprovalAction } from "@/features/chat/lib/approvalActions";
@@ -99,7 +99,7 @@ const tool = (name: string, result: string, truncated = false) =>
 
 describe("a JSON result with no view of its own", () => {
   it("shows a list as rows with safe links, never the JSON", () => {
-    render(<ToolCallResultView tool={tool("search_repositories", searchResult.slice(0, searchResult.indexOf("repo-2") + 3), true)} args={{}} />);
+    render(<ToolStepBody tool={tool("search_repositories", searchResult.slice(0, searchResult.indexOf("repo-2") + 3), true)} args={{}} isMcp={false} hasMeta={false} />);
     expect(screen.getByText("7,459 results · showing 2")).toBeInTheDocument();
     const link = screen.getByRole("link", { name: "octo/repo-0" });
     expect(link).toHaveAttribute("href", "https://github.com/octo/repo-0");
@@ -109,7 +109,7 @@ describe("a JSON result with no view of its own", () => {
   });
 
   it("never links a non-http URL", () => {
-    render(<ToolCallResultView tool={tool("x", JSON.stringify([{ name: "bad", url: "javascript:alert(1)" }]))} args={{}} />);
+    render(<ToolStepBody tool={tool("x", JSON.stringify([{ name: "bad", url: "javascript:alert(1)" }]))} args={{}} isMcp={false} hasMeta={false} />);
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
     expect(screen.getByText("bad")).toBeInTheDocument();
   });
@@ -125,7 +125,7 @@ describe("a text result with no view of its own", () => {
       "",
       "[doc](https://notion.so/x) <script>alert(1)</script> ![p](https://evil.example/p.png)",
     ].join("\n");
-    const { container } = render(<ToolCallResultView tool={tool("notion-fetch", md)} args={{}} />);
+    const { container } = render(<ToolStepBody tool={tool("notion-fetch", md)} args={{}} isMcp={false} hasMeta={false} />);
     expect(screen.getByRole("heading", { name: "Roadmap" })).toBeInTheDocument();
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
     expect(screen.getByRole("link", { name: "doc" })).toHaveAttribute("rel", "noopener noreferrer nofollow");
@@ -163,7 +163,7 @@ describe("the images a tool returned beside its text", () => {
     const [step] = toolsIn(
       reduceTimelineEvents(createTimeline(), imageEvents([thumb, { ...thumb, omitted: true, preview_base64: undefined }]) as never),
     );
-    render(<ToolCallResultView tool={step} args={{}} />);
+    render(<ToolStepBody tool={step} args={{}} isMcp={false} hasMeta={false} />);
     expect(screen.getByText("Rendered.")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: /too large to preview/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Open image 1" }));
@@ -172,7 +172,7 @@ describe("the images a tool returned beside its text", () => {
 
   it("never build a data URL from a type that is not an image", () => {
     const [step] = toolsIn(reduceTimelineEvents(createTimeline(), imageEvents([{ ...thumb, mime_type: "text/html" }]) as never));
-    const { container } = render(<ToolCallResultView tool={step} args={{}} />);
+    const { container } = render(<ToolStepBody tool={step} args={{}} isMcp={false} hasMeta={false} />);
     expect(container.querySelector("img")).toBeNull();
   });
 });
@@ -180,7 +180,7 @@ describe("the images a tool returned beside its text", () => {
 describe("the arguments of a tool with no view of its own", () => {
   it("are labelled values, unset options left out, never JSON", () => {
     const args = { query: "mcp gateway", max_results: 10, include_images: false, time_range: null, include_domains: ["github.com"] };
-    render(<ToolCallArgsView tool={tool("tavily__tavily_search", "")} args={args} />);
+    render(<ToolStepBody tool={tool("search_tool", "")} args={args} isMcp={false} hasMeta={false} />);
     expect(screen.getByText("Query")).toBeInTheDocument();
     expect(screen.getByText("mcp gateway")).toBeInTheDocument();
     expect(screen.getByText("Include images")).toBeInTheDocument();
@@ -190,8 +190,18 @@ describe("the arguments of a tool with no view of its own", () => {
     expect(screen.queryByText(/"query"/)).not.toBeInTheDocument();
   });
 
+  it("an MCP call's are a label/value list, without what its title already says", () => {
+    const args = { query: "mcp gateway", max_results: 10, search_depth: "advanced" };
+    const { container } = render(<ToolStepBody tool={tool("tavily__tavily_search", "")} args={args} isMcp hasMeta />);
+    const terms = [...container.querySelectorAll("dt")].map((el) => el.textContent);
+    const values = [...container.querySelectorAll("dd")].map((el) => el.textContent);
+    expect(terms).toEqual(["max results", "search depth"]);
+    expect(values).toEqual(["10", "advanced"]);
+    expect(screen.queryByText("mcp gateway")).not.toBeInTheDocument();
+  });
+
   it("show nothing for a call with no arguments", () => {
-    const { container } = render(<ToolCallArgsView tool={tool("get_me", "")} args={{}} />);
+    const { container } = render(<ToolStepBody tool={tool("get_me", "")} args={{}} isMcp hasMeta={false} />);
     expect(container).toBeEmptyDOMElement();
   });
 });
