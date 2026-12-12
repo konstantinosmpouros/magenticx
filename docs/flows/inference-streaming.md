@@ -624,6 +624,23 @@ Edit and retry share the same dot semantics (set at submit, cleared on first sig
 
 A thinking block that is still running stays **collapsed**: its header follows the run's events (`liveCoTTitle` — the newest thought's headline, the tool in use, *Writing summary.md…* while a write's arguments stream) and under it a greyed **peek** shows the newest step (`ChainOfThoughtPeek` in `shared/ui/ai-elements/chain-of-thought.tsx`; a long thought clamped to three lines, never cut by a fixed height). When the next step arrives the old one lifts out and the new one rises in; opening the block replaces the peek with every step, and the peek is gone once the block is done. Nothing opens by itself (`TimelineSequence`: a block is open only when the user opened it). The block's content, the "Worked for" row, each tool step and the sub-agent card all open and fold as a height animation (`shared/ui/reveal.tsx`, used by the shared `Collapsible`), interruptible and reduced-motion aware, so nothing below jumps. How each tool step looks: [tool-harness.md](../development/tool-harness.md).
 
+### Scrolling while a run streams
+
+`ChatBody` owns the chat's scroll position (`features/chat/components/ChatBody.tsx`, the geometry in `lib/streamScroll.ts`): a new turn glides the question to the top, then a spring follows the answer while the reader is pinned. The rules that keep it still:
+
+| Situation | What happens |
+| --- | --- |
+| The reader scrolls | Only their own input detaches the follow: a wheel or touch drag upward, a scroll key (outside a field), the scrollbar (a pointer held on the scroller). A scroll event with no such input in the last 250 ms is the layout moving the view — content shrinking under it and the browser clamping it, another feature holding a spot, an over-scroll bounce — and never detaches (it used to, which stopped the follow for the rest of the run). Back within reach of the bottom re-attaches |
+| Content shrinks under the view while streaming | A `ResizeObserver` (after layout, before paint) grows the spacer below the content and puts the view back, so the clamp is never painted |
+| The column re-wraps while streaming (the canvas opening or closing) | The question held at the top (or, without one, the newest line) keeps its place on screen in that frame; the follow continues from there |
+| At rest, the reader at the newest content | Stays there through any resize — the conversation's rows finishing their layout as it opens, the composer growing (an approval card), an image loading at the end |
+| At rest, the reader further up | The browser's scroll anchoring (`overflow-anchor: auto`, only then) keeps what they are reading in place when something above changes size; while streaming, or pinned at the bottom, anchoring is off (`none`): two writers would read as a jump |
+| A run ends | Before paint, the spacer keeps the room the view needs where it was, while the answer's steps fold into their "Worked for" row |
+| The edges | The viewport has `overscroll-behavior-y: none`: pushing past the top or the bottom neither bounces nor scrolls the page around the chat |
+| Opening the canvas from a message | `keepInView` holds the clicked element in place while the column re-wraps — unless the chat is following a stream (`data-follow` on the viewport), where the follow owns the view |
+
+The collapsed chain of thought's peek keeps its tallest height while it shows (a short step replacing a tall one does not pull the answer up), and a running command's panel stays interactive inside it (scroll its output, open or close it).
+
 ### Re-entering a mid-stream conversation
 
 `MessageTable.content` / `raw_events` / `plan` / `subagents` are written to the DB only inside `_finish_run`. A `getConversationDetail` fetched while a run is mid-stream therefore returns the empty placeholder row. The placeholder is mounted as-is: the streaming assistant message renders from the **live run timeline** (`runsByConversation[conversationId].timeline`), which `useInferenceRuns` folds incrementally from SSE frames — and which the fresh-subscribe snapshot frame fully reconstructs the moment the observer attaches, including for a HITL-paused run where no further delta is coming. There is no message-overlay step anymore; the live state never flows through `ConversationDetail`.

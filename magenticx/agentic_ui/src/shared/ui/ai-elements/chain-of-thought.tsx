@@ -8,7 +8,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/shared/ui
 import { cn } from "@/shared/lib/utils";
 import { ChevronDownIcon, DotIcon } from "lucide-react";
 import type { ComponentProps, ComponentType, ReactNode } from "react";
-import { createContext, memo, useContext, useMemo } from "react";
+import { createContext, memo, useCallback, useContext, useMemo, useRef } from "react";
 
 type ChainOfThoughtContextValue = {
   isOpen: boolean;
@@ -194,11 +194,44 @@ export const ChainOfThoughtContent = memo(
  * Hidden while the block is open, and when `stepKey` is null (the block is
  * done). Never cut by a fixed height: a long thought is clamped to three lines.
  */
+/**
+ * Holds the peek at the tallest its steps have been while it shows. A step
+ * replacing a taller one (a three-line thought by a one-line tool) would
+ * otherwise shorten the block at once and move the whole answer under it up,
+ * then down again with the next tall step — the chat jumping while it streams.
+ * Grows with its steps, never shrinks until the peek goes.
+ */
+function useHeightRatchet() {
+  const observer = useRef<ResizeObserver | null>(null);
+  return useCallback((el: HTMLDivElement | null) => {
+    observer.current?.disconnect();
+    observer.current = null;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    let tallest = 0;
+    const hold = () => {
+      // The step in flow; a leaving one is absolutely positioned (popLayout).
+      let natural = 0;
+      for (const child of Array.from(el.children)) {
+        if (getComputedStyle(child).position !== "absolute") natural = Math.max(natural, (child as HTMLElement).offsetHeight);
+      }
+      if (natural > tallest) {
+        tallest = natural;
+        el.style.minHeight = `${tallest}px`;
+      }
+    };
+    observer.current = new ResizeObserver(hold);
+    observer.current.observe(el);
+    for (const child of Array.from(el.children)) observer.current.observe(child);
+    hold();
+  }, []);
+}
+
 export const ChainOfThoughtPeek = memo(
   ({ stepKey, children }: { stepKey: string | null; children?: ReactNode }) => {
     const { isOpen } = useChainOfThought();
     const reduce = useReducedMotion();
     const show = !isOpen && stepKey !== null;
+    const ratchet = useHeightRatchet();
     return (
       <AnimatePresence initial={false}>
         {show ? (
@@ -212,6 +245,7 @@ export const ChainOfThoughtPeek = memo(
             className="relative overflow-hidden"
             aria-live="polite"
           >
+            <div ref={ratchet} className="relative">
             <AnimatePresence mode="popLayout" initial={false}>
               <motion.div
                 key={stepKey}
@@ -228,6 +262,7 @@ export const ChainOfThoughtPeek = memo(
                 {children}
               </motion.div>
             </AnimatePresence>
+            </div>
           </motion.div>
         ) : null}
       </AnimatePresence>

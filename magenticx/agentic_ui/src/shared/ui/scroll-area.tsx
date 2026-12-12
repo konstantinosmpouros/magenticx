@@ -6,12 +6,14 @@ import { cn } from "@/shared/lib/utils";
 type ScrollAreaProps = React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.Root> & {
   onScroll?: React.UIEventHandler<HTMLDivElement>;
   viewportRef?: React.Ref<HTMLDivElement>;
+  /** Extra classes for the scrolling element itself (e.g. its overscroll behaviour). */
+  viewportClassName?: string;
 };
 
 const ScrollArea = React.forwardRef<
   React.ElementRef<typeof ScrollAreaPrimitive.Root>,
   ScrollAreaProps
->(({ className, children, onScroll, viewportRef, ...props }, ref) => (
+>(({ className, children, onScroll, viewportRef, viewportClassName, ...props }, ref) => (
   <ScrollAreaPrimitive.Root
     ref={ref}
     className={cn("relative overflow-hidden", className)}
@@ -23,7 +25,7 @@ const ScrollArea = React.forwardRef<
         so children can shrink; horizontal consumers (Suggestions) still overflow
         via their own `w-max` inner wrapper. */}
     <ScrollAreaPrimitive.Viewport
-      className="h-full w-full rounded-[inherit] [&>div]:!block"
+      className={cn("h-full w-full rounded-[inherit] [&>div]:!block", viewportClassName)}
       onScroll={onScroll}
       ref={viewportRef as any}
     >

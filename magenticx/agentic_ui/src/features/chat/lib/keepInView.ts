@@ -6,7 +6,10 @@
  * frames, while the dock slides in and the column settles — scrolls the
  * chat's scroller by however far the element moved, so it stays put.
  *
- * The user scrolling (wheel, touch, keys) ends it at once: their scroll wins.
+ * The user scrolling (wheel, touch, keys) ends it at once: their scroll wins. So
+ * does the chat following a streaming run (`data-follow` on the scroller): the
+ * reader pinned to the newest line wants that line in view, and two writers
+ * moving the view at once read as the chat jumping up and down.
  */
 
 /** How long the column takes to settle (the dock's 300 ms slide-in, with margin). */
@@ -43,7 +46,7 @@ export function keepInView(anchor: HTMLElement | null | undefined, change: () =>
 
   const start = performance.now();
   const step = () => {
-    if (stopped || !anchor.isConnected) return stop();
+    if (stopped || !anchor.isConnected || scroller.dataset.follow === "true") return stop();
     const moved = anchor.getBoundingClientRect().top - top;
     if (Math.abs(moved) >= 1) scroller.scrollTop += moved;
     if (performance.now() - start < SETTLE_MS) requestAnimationFrame(step);

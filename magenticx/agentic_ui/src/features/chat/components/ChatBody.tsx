@@ -43,6 +43,18 @@ const UNPIN_SCROLL_DELTA = 3;
 // A scroll event landing within this many px of our last programmatic write is treated
 // as our own echo, not a user scroll.
 const PROGRAMMATIC_ECHO_PX = 2;
+// A scroll event counts as the reader's only this long (ms) after their own input — a
+// wheel, a touch, a scroll key, or while a pointer is down (the scrollbar). Any other
+// scroll event is the layout moving the view (content shrinking under it and the
+// browser clamping, another feature scrolling it, an over-scroll bounce): reading one
+// of those as "the user scrolled up" detached the follow for the rest of the run.
+const INTENT_WINDOW_MS = 250;
+// The newest content's end within this many px of the fold: the reader is "at the
+// bottom", and a resize (the composer growing, an image loading at the end, the
+// conversation's rows finishing their layout as it opens) keeps them there.
+const AT_BOTTOM_PX = 4;
+// The keys that scroll the chat when focus is not in a field.
+const SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "]);
 // Ride-along is a critically damped spring (no overshoot) toward a target that keeps
 // moving as the answer streams. Its velocity carries over between frames and
 // retargets, so each streamed line eases the view along instead of kicking it: an
@@ -255,6 +267,13 @@ export default function ChatBody({
   const turnKeyRef = React.useRef<string | null>(null);
   const prevResetKeyRef = React.useRef<string | null | undefined>(undefined);
   const touchYRef = React.useRef(0);
+  // When the reader last gave scroll input, and whether a pointer is down on the
+  // scroller (its scrollbar): what tells their scroll from the layout's (INTENT_WINDOW_MS).
+  const intentAtRef = React.useRef(-Infinity);
+  const pointerDownRef = React.useRef(false);
+  // At the last scroll or write, the reader was at the newest content (AT_BOTTOM_PX):
+  // their distance from the scroll bottom, which a resize at rest keeps; else null.
+  const bottomGapRef = React.useRef<number | null>(0);
   const [isPinnedToBottom, setIsPinnedToBottom] = React.useState(true);
   const [showJumpToBottom, setShowJumpToBottom] = React.useState(false);
   const prefersReducedMotion = useReducedMotion();
@@ -390,6 +409,24 @@ export default function ChatBody({
     return Math.max(0, v.scrollHeight - v.scrollTop - v.clientHeight);
   }, []);
 
+  // Remembers whether the reader is at the newest content, and how far from the
+  // scroll bottom (the spacer and the column's padding sit below the content).
+  const noteBottom = React.useCallback(() => {
+    const v = viewportRef.current;
+    const m = measure();
+    if (!v || !m) return;
+    bottomGapRef.current =
+      m.contentBottom <= m.scrollTop + m.H + AT_BOTTOM_PX
+        ? Math.max(0, v.scrollHeight - v.scrollTop - v.clientHeight)
+        : null;
+    applyAnchoringRef.current();
+  }, [measure]);
+  // Set below (it reads isStreaming); noteBottom calls the latest.
+  const applyAnchoringRef = React.useRef<() => void>(() => undefined);
+  // writeScrollTop is defined below and must not change identity with the anchor.
+  const noteBottomRef = React.useRef(noteBottom);
+  noteBottomRef.current = noteBottom;
+
   // Whether the jump button is worth showing: the newest real content (the end
   // of the list, NOT the spacer under it) is more than JUMP_BUTTON_DISTANCE
   // below the fold. Measured from the scroll bottom instead, the spacer alone
@@ -421,6 +458,7 @@ export default function ChatBody({
     viewport.scrollTop = top;
     lastWrittenTopRef.current = top;
     lastKnownTopRef.current = top;
+    noteBottomRef.current();
   }, []);
 
   const snapScrollTo = React.useCallback(
@@ -607,13 +645,29 @@ export default function ChatBody({
     };
   }, []);
 
-  // We own the scroll position, so the browser's scroll anchoring must not also
-  // adjust it when rows above the fold change size: its correction landed as an
-  // unexplained jump and read as the user scrolling.
+  // The browser's scroll anchoring runs only where nothing of ours holds the view.
+  // While a run streams, or while the reader sits at the newest content (the
+  // bottom pin), we own the position: its correction would land as a second,
+  // unexplained move. Otherwise — a reader up in the conversation at rest — it
+  // keeps what they are looking at in place when something above changes size:
+  // the column re-wrapping as the canvas opens or closes, an image or a code
+  // block finishing its layout.
+  const applyAnchoring = React.useCallback(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    viewport.style.overflowAnchor = !isStreaming && bottomGapRef.current === null ? "auto" : "none";
+  }, [isStreaming]);
+  applyAnchoringRef.current = applyAnchoring;
+  React.useEffect(() => applyAnchoring(), [applyAnchoring]);
+
+  // While pinned to a streaming run the follow owns the view; other features that
+  // would hold a spot in place (the canvas's keepInView) read this and stand down.
   React.useEffect(() => {
     const viewport = viewportRef.current;
-    if (viewport) viewport.style.overflowAnchor = "none";
-  }, []);
+    if (!viewport) return;
+    if (isStreaming && isPinnedToBottom) viewport.dataset.follow = "true";
+    else delete viewport.dataset.follow;
+  }, [isStreaming, isPinnedToBottom]);
 
   // Conversation switch / initial load: reset to a clean pinned-at-bottom state
   // with no leftover spacer from a previous stream. Not when a new chat's first
@@ -701,33 +755,96 @@ export default function ChatBody({
     if (viewport.scrollTop < keep - 1) writeScrollTop(keep);
   }, [messages, liveTimeline, isStreaming, measure, setSpacerHeight, writeScrollTop]);
 
-  // Size changes that are not renders of this list — the composer shrinking back
-  // to one line after a send, a window resize, an image or a diagram finishing its
-  // layout — also move the target while streaming, so the follow re-measures.
+  // Size changes that are not renders of this list — the composer growing or
+  // shrinking (an approval card), a window resize, the canvas narrowing the column,
+  // a row's own height animation, an image or a diagram finishing its layout. The
+  // observer runs after layout and before paint, so what it corrects is never seen:
+  //  - streaming: content that shrank under the view (an animation, not a render the
+  //    layout effect above saw) made the browser clamp the view up a step; the
+  //    spacer takes up the slack and the view is put back. Pinned, the follow then
+  //    re-measures;
+  //  - at rest: a reader at the bottom stays at the bottom (the conversation that
+  //    just opened settles there as its rows finish their layout, the composer
+  //    growing does not hide the newest line).
+  const streamingRef = React.useRef(Boolean(isStreaming));
+  streamingRef.current = Boolean(isStreaming);
+  const pinnedRef = React.useRef(isPinnedToBottom);
+  pinnedRef.current = isPinnedToBottom;
   React.useEffect(() => {
     const viewport = viewportRef.current;
     const column = columnRef.current;
-    if (!isStreaming || !isPinnedToBottom || !viewport || !column) return;
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => scheduleFollow("follow"));
+    if (!viewport || !column || typeof ResizeObserver === "undefined") return;
+    // The column's width and the spots that steer the follow, as of the last
+    // resize: a re-wrap (the canvas opening or closing beside the chat) moves
+    // them all at once, and the view moves with them.
+    let lastWidth = column.clientWidth;
+    let lastSpots = measure();
+    const observer = new ResizeObserver(() => {
+      if (streamingRef.current) {
+        const m = measure();
+        const spacerEl = bottomSpacerRef.current;
+        const width = column.clientWidth;
+        if (m && lastSpots && width !== lastWidth) {
+          // Re-wrapped while streaming: the question held at the top (or, without
+          // one, the newest line) keeps its place on screen, in this frame —
+          // instead of jumping with the re-wrap and the follow gliding it back.
+          const shift =
+            m.anchorTop !== null && lastSpots.anchorTop !== null
+              ? m.anchorTop - lastSpots.anchorTop
+              : m.contentBottom - lastSpots.contentBottom;
+          if (Math.abs(shift) >= 1) {
+            const kept = Math.max(0, lastKnownTopRef.current + shift);
+            if (kept + m.H > m.contentBottom + (parseFloat(spacerEl?.style.height ?? "0") || 0)) {
+              setSpacerHeight(kept + m.H - m.contentBottom);
+            }
+            targetScrollRef.current = Math.max(0, targetScrollRef.current + shift);
+            previousScrollTopRef.current = kept;
+            writeScrollTop(kept);
+          }
+        }
+        lastWidth = width;
+        lastSpots = measure();
+        if (m && spacerEl) {
+          const keep = lastKnownTopRef.current;
+          const needed = keep + m.H - m.contentBottom;
+          if (needed > (parseFloat(spacerEl.style.height) || 0)) setSpacerHeight(needed);
+          if (viewport.scrollTop < keep - 1) writeScrollTop(keep);
+        }
+        if (pinnedRef.current) scheduleFollow("follow");
+        return;
+      }
+      lastWidth = column.clientWidth;
+      lastSpots = measure();
+      const gap = bottomGapRef.current;
+      if (gap !== null) {
+        const top = Math.max(0, viewport.scrollHeight - viewport.clientHeight - gap);
+        if (Math.abs(viewport.scrollTop - top) > 1) writeScrollTop(top);
+      }
+    });
     observer.observe(viewport);
     observer.observe(column);
     return () => observer.disconnect();
-  }, [isStreaming, isPinnedToBottom, scheduleFollow]);
+  }, [measure, scheduleFollow, setSpacerHeight, writeScrollTop]);
 
   // Run finished: nothing moves. The spacer keeps exactly the room the view
-  // needs where it is (and where a running move is heading); dropping it to 0
+  // needs where it was (and where a running move is heading); dropping it to 0
   // shortened the page under the view and the browser clamped it down a step.
+  // Before paint, from the spot the view had before this commit: the answer's
+  // live steps folding into its "Worked for" row can shorten the page in the
+  // same commit, and the clamped spot must never be the one painted.
   const wasStreamingRef = React.useRef(false);
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     const wasStreaming = wasStreamingRef.current;
     wasStreamingRef.current = Boolean(isStreaming);
     if (isStreaming || !wasStreaming) return;
     const m = measure();
     if (!m) return;
-    const heading = animFrameRef.current !== null ? targetScrollRef.current : m.scrollTop;
-    setSpacerHeight(Math.max(0, Math.max(m.scrollTop, heading) + m.H - m.contentBottom));
-  }, [isStreaming, measure, setSpacerHeight]);
+    const keep = lastKnownTopRef.current;
+    const heading = animFrameRef.current !== null ? targetScrollRef.current : keep;
+    setSpacerHeight(Math.max(0, Math.max(keep, heading) + m.H - m.contentBottom));
+    if (Math.abs(m.scrollTop - keep) > 1) writeScrollTop(keep);
+    else noteBottom();
+  }, [isStreaming, measure, noteBottom, setSpacerHeight, writeScrollTop]);
 
   const handleJumpToBottom = React.useCallback(() => {
     setIsPinnedToBottom(true);
@@ -778,6 +895,7 @@ export default function ChatBody({
   // the user can freely scroll up after clicking the button too.
   const handleWheel = React.useCallback(
     (event: React.WheelEvent<HTMLDivElement>) => {
+      intentAtRef.current = performance.now();
       const up = event.deltaY < -UNPIN_WHEEL_DELTA;
       const down = event.deltaY > UNPIN_WHEEL_DELTA;
       if (up || (down && glidingRef.current)) stopScrollAnim();
@@ -787,6 +905,7 @@ export default function ChatBody({
   );
 
   const handleTouchStart = React.useCallback((event: React.TouchEvent<HTMLDivElement>) => {
+    intentAtRef.current = performance.now();
     touchYRef.current = event.touches[0]?.clientY ?? 0;
   }, []);
 
@@ -794,6 +913,7 @@ export default function ChatBody({
   // wheel: cancel an in-flight glide on any drag, detach on upward drag — always.
   const handleTouchMove = React.useCallback(
     (event: React.TouchEvent<HTMLDivElement>) => {
+      intentAtRef.current = performance.now();
       const y = event.touches[0]?.clientY ?? 0;
       const delta = y - touchYRef.current;
       touchYRef.current = y;
@@ -805,10 +925,43 @@ export default function ChatBody({
     [stopScrollAnim],
   );
 
+  // Scroll keys anywhere outside a field move the chat (the viewport takes them once
+  // focused, the page otherwise), and a pointer held on the scroller is the
+  // scrollbar being dragged: both are the reader's own scroll.
+  React.useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!SCROLL_KEYS.has(event.key)) return;
+      // Keys typed in a field are the field's (the target may be the window itself).
+      const target = event.target;
+      if (target instanceof Element && target.closest("input, textarea, select, [contenteditable='true']")) return;
+      intentAtRef.current = performance.now();
+    };
+    const onUp = () => {
+      if (pointerDownRef.current) intentAtRef.current = performance.now();
+      pointerDownRef.current = false;
+    };
+    window.addEventListener("keydown", onKey, { capture: true });
+    window.addEventListener("pointerup", onUp, { capture: true });
+    window.addEventListener("pointercancel", onUp, { capture: true });
+    return () => {
+      window.removeEventListener("keydown", onKey, { capture: true });
+      window.removeEventListener("pointerup", onUp, { capture: true });
+      window.removeEventListener("pointercancel", onUp, { capture: true });
+    };
+  }, []);
+  const handlePointerDown = React.useCallback(() => {
+    pointerDownRef.current = true;
+    intentAtRef.current = performance.now();
+  }, []);
+
   const handleScroll = React.useCallback(
     (event: React.UIEvent<HTMLDivElement>) => {
       const viewport = event.currentTarget;
       const cur = viewport.scrollTop;
+      const max = viewport.scrollHeight - viewport.clientHeight;
+      // An over-scroll bounce (iOS rubber band) reports offsets past either end
+      // while it springs back: never a position the reader chose.
+      if (cur < 0 || cur > max + 1) return;
       onScrolledPastTop?.(cur > 4);
       lastKnownTopRef.current = cur;
 
@@ -817,10 +970,21 @@ export default function ChatBody({
       const isEcho = Math.abs(cur - lastWrittenTopRef.current) < PROGRAMMATIC_ECHO_PX;
       const movedUp = previousScrollTopRef.current - cur;
       previousScrollTopRef.current = cur;
+      // Our own write's echo can land after content grew under it: it must not
+      // read as "the reader left the bottom". Every other scroll moves the anchor.
       if (isEcho) return;
+      noteBottom();
 
       const distance = distanceFromBottom();
       setShowJumpToBottom(newestContentHidden());
+
+      // Not the reader's scroll: the layout moved the view (see INTENT_WINDOW_MS).
+      // It never detaches; a pinned stream's follow puts the view back on course.
+      const byReader = pointerDownRef.current || performance.now() - intentAtRef.current < INTENT_WINDOW_MS;
+      if (!byReader) {
+        if (isStreaming && isPinnedToBottom) scheduleFollow("follow");
+        return;
+      }
 
       if (movedUp > UNPIN_SCROLL_DELTA) {
         // A genuine upward move — even a small one — detaches, regardless of streaming.
@@ -839,7 +1003,16 @@ export default function ChatBody({
         setIsPinnedToBottom(true);
       }
     },
-    [distanceFromBottom, newestContentHidden, isPinnedToBottom, onScrolledPastTop, stopScrollAnim],
+    [
+      distanceFromBottom,
+      newestContentHidden,
+      isPinnedToBottom,
+      isStreaming,
+      noteBottom,
+      onScrolledPastTop,
+      scheduleFollow,
+      stopScrollAnim,
+    ],
   );
 
   React.useEffect(() => {
@@ -854,6 +1027,10 @@ export default function ChatBody({
     <div className="relative min-h-0 flex-1 overflow-hidden">
       <ScrollArea
         className="h-full"
+        // The chat's edges stay still: no over-scroll bounce, and a push past either
+        // end never scrolls the page or panel around it.
+        viewportClassName="overscroll-y-none"
+        onPointerDown={handlePointerDown}
         onScroll={handleScroll}
         onWheel={handleWheel}
         onTouchStart={handleTouchStart}
