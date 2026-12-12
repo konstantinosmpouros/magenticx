@@ -79,9 +79,9 @@ function parseMaybeJson(text: string): unknown {
 }
 
 /**
- * A tool call's arguments from all of its TOOL_CALL_ARGS deltas so far. The
- * emitter sends `{"name", "args"}` as the delta, so that wrapper is unwrapped;
- * anything else (a model-streamed argument string) is kept as parsed.
+ * A tool call's arguments from all of its TOOL_CALL_ARGS deltas so far: the
+ * emitter sends the arguments' own JSON; runs stored before that sent the
+ * wrapper `{"name", "args"}`, which is unwrapped.
  */
 function toolArgs(events: WorkflowRunEvent[], toolCallId: string): unknown {
   const text = events

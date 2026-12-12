@@ -1,11 +1,14 @@
 """LangGraph stream chunks -> AG-UI events.
 
-A deep agent streams ``["messages", "updates"]``:
+A deep agent streams ``["messages", "updates", "custom"]``:
 
-* ``messages`` - token chunks: the reply text and the reasoning summary.
+* ``messages`` - token chunks: the reply text, the reasoning summary, and the
+  tool calls' arguments as the model writes them (``tool_call_chunks``).
 * ``updates``  - settled node outputs: tool calls and results, the plan,
   interrupts, token usage, pulled task notifications, and the user's messages
   read mid-run (steering).
+* ``custom``   - what a tool wrote to the stream writer: a running ``execute``
+  call's output (TOOL_OUTPUT_DELTA, live only).
 
 Nothing runs nested in the graph: every sub-agent is a background task (plan
 41) streaming on its own thread through a normalizer of its own, so one
@@ -15,6 +18,7 @@ normalizer always speaks for one actor — the run's own agent.
 import json
 import mimetypes
 import re
+import time
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
@@ -31,6 +35,7 @@ from harness.conversation_files.paths import (
     normalise,
     presented_copy,
 )
+from harness.middlewares.execute_stream import TOOL_OUTPUT_KEY
 from harness.middlewares.tool_images import IMAGE_NOTE_KEY
 from harness.middlewares.sources import SOURCES_KEY
 from harness.middlewares.steering import INTERJECTION_DATA_KEY, INTERJECTION_SOURCE
@@ -41,7 +46,7 @@ from harness.tools.charts import normalize_chart_payload
 
 logger = get_logger(__name__)
 
-_MODES = {"messages", "updates"}
+_MODES = {"messages", "updates", "custom"}
 
 START_ASYNC_TASK_TOOL_NAME = "start_async_task"
 UPDATE_ASYNC_TASK_TOOL_NAME = "update_async_task"
@@ -58,6 +63,22 @@ _NOTIFICATION_DATA_KEY = "lc_data"
 _NOTIFICATION_LEGACY_KEY = "deepagents_notification"
 # Notification status -> settled status the UI shows (``waiting`` is not settled).
 _SETTLED_INLINE_STATUS = {"success": "success", "error": "error", "timeout": "error", "cancelled": "cancelled"}
+
+# A streamed call's argument fragments are sent on as one TOOL_CALL_ARGS once
+# this much time passed since the last one or this much text is held,
+# whichever comes first: one event per token would flood the run's Redis event
+# log for a big write_file, while this still reads as live typing.
+_ARGS_FLUSH_SECONDS = 0.08
+_ARGS_FLUSH_CHARS = 2048
+
+# The graph node of the agent's own model call (langchain ``create_agent``).
+# Only its chunks open tool cards: a model called inside a tool streams on
+# ``messages`` too, and its tool calls are never the agent's.
+_MODEL_NODE = "model"
+
+# The result a streamed card gets when its call never settled as a tool call
+# (the model's arguments could not be read): its card must not stay open.
+_UNREADABLE_CALL = "The model's arguments for this call could not be read."
 
 
 # --------------------------------------------------------------------------
@@ -87,6 +108,14 @@ def release_run_memory(thread_id: str) -> None:
 # --------------------------------------------------------------------------
 # Reading LangChain messages
 # --------------------------------------------------------------------------
+def _parsed(text: str) -> Any:
+    """Streamed arguments JSON as an object, or None when it does not parse."""
+    try:
+        return json.loads(text)
+    except ValueError:
+        return None
+
+
 def message_kind(msg: Any) -> str:
     """``tool``, ``ai`` or ``other``, by duck typing (chunks and dicts too)."""
     mtype = getattr(msg, "type", None)
@@ -189,6 +218,7 @@ class _Reply:
 
     started: bool = False  # TEXT_MESSAGE_START sent
     streamed: bool = False  # chunks came over "messages": the final message must not repeat them
+    ended: bool = False  # TEXT_MESSAGE_END sent early: a tool call began streaming after the text
 
 
 @dataclass
@@ -199,6 +229,24 @@ class _Call:
     name: str
     args: dict[str, Any] | None
     meta: dict[str, Any]
+
+
+@dataclass
+class _StreamedCall:
+    """A tool call whose arguments stream over "messages", by its chunk index.
+
+    The card opens (TOOL_CALL_START) once the call's id and name are known;
+    fragments are held in ``pending`` and sent on coalesced. ``text`` is every
+    fragment so far, checked against the settled arguments at the end.
+    """
+
+    id: str | None = None
+    name: str | None = None
+    started: bool = False  # TOOL_CALL_START sent
+    skipped: bool = False  # never a streamed card: a special tool, or a call already shown
+    text: str = ""
+    pending: str = ""
+    flushed_at: float = 0.0
 
 
 @dataclass
@@ -219,7 +267,10 @@ class _Thought:
 class AGUIStreamNormalizer:
     """Turns one stream of a deep agent run into AG-UI SSE frames.
 
-    Every tool call gets the full start/args/result/end lifecycle except:
+    Every tool call gets a tool card: TOOL_CALL_START, its arguments as
+    TOOL_CALL_ARGS deltas (streamed while the model writes them, else whole at
+    the settle), TOOL_CALL_END once they are complete, then TOOL_CALL_RESULT.
+    The exceptions:
 
     ====================  ===================================================
     ``write_todos``       PLAN_SNAPSHOT (deduplicated)
@@ -246,6 +297,8 @@ class AGUIStreamNormalizer:
         # Tool calls.
         self._open_tools: set[str] = set()  # start/args sent, result awaited
         self._started_tools: set[str] = set()
+        self._ended_tools: set[str] = set()  # TOOL_CALL_END sent: the arguments are complete
+        self._streamed: dict[Any, _StreamedCall] = {}  # the current model call's streaming calls, by index
         self._finished_tools: set[str] = set()
         self._silent_tools: set[str] = set()  # their ToolMessage is never a tool card
 
@@ -276,6 +329,8 @@ class AGUIStreamNormalizer:
             events = self._on_message(payload, metadata)
         elif mode == "updates":
             events = self._on_updates(payload, metadata)
+        elif mode == "custom":
+            events = self._on_custom(payload)
         else:
             events = []
         return [encode(event) for event in events]
@@ -338,10 +393,32 @@ class AGUIStreamNormalizer:
             delta = message_text(msg)
             if delta:
                 self._flush_thought(out)  # the reply starts: the reasoning is complete
+                if self._reply.ended:  # text again after a streamed tool call: a new text message
+                    self._reply = _Reply(streamed=True)
                 self._open_reply(out)
                 self._add(out, self.emitter.response_chunk(message_id=self.thread_id, delta=delta))
                 self._reply.streamed = True
+            node = metadata.get("langgraph_node") if isinstance(metadata, dict) else None
+            if node is None or node == _MODEL_NODE:
+                self._on_tool_call_chunks(out, msg)
         return out
+
+    # ---------------------------------------------------------- custom mode
+    def _on_custom(self, payload: Any) -> list[Event]:
+        """What a tool wrote to the stream writer: a running ``execute`` call's
+        output (``harness.middlewares.execute_stream``), already coalesced and
+        capped by the backend, as TOOL_OUTPUT_DELTA on its open card. Anything
+        else written there is not ours and is dropped, as before this mode
+        was streamed."""
+        piece = payload.get(TOOL_OUTPUT_KEY) if isinstance(payload, Mapping) else None
+        if not isinstance(piece, Mapping):
+            return []
+        call_id, stream, text = piece.get("tool_call_id"), piece.get("stream"), piece.get("text")
+        if not (isinstance(call_id, str) and isinstance(text, str) and text) or stream not in ("stdout", "stderr"):
+            return []
+        if call_id not in self._open_tools or call_id in self._finished_tools:
+            return []  # no card to show it on (a hidden call, or one already settled)
+        return [self.emitter.tool_output_delta(tool_call_id=call_id, stream=stream, text=text)]
 
     # --------------------------------------------------------- updates mode
     def _on_updates(self, payload: Any, metadata: dict[str, Any] | None) -> list[Event]:
@@ -385,13 +462,14 @@ class AGUIStreamNormalizer:
         if not reemitted:
             self._settle_thoughts(out, msg)
             text = message_text(msg)
-            if text:
+            if text and not self._reply.ended:
                 self._open_reply(out)
                 if not self._reply.streamed:  # updates-only stream: the text comes from here
                     self._add(out, self.emitter.response_content(message_id=self.thread_id, delta=text))
                 self._add(out, self.emitter.response_end(message_id=self.thread_id))
             self._reply = _Reply()  # the model call is over: its text message too
             self._usage(out, msg)
+            self._settle_streamed_calls(out, msg)
         for tc in tool_calls(msg):
             self._on_tool_call(out, tc, meta)
 
@@ -458,6 +536,102 @@ class AGUIStreamNormalizer:
                     self._send_thought(out, text.strip())
         self._thought.streamed = False
 
+    # --------------------------------------------------- streamed tool calls
+    def _on_tool_call_chunks(self, out: list[Event], msg: Any) -> None:
+        """A chunk's ``tool_call_chunks``: open each call's card as soon as its id and
+        name are known, then send its argument fragments on, coalesced.
+
+        Fragments are keyed by the chunk ``index`` (one per parallel call; a
+        provider that gives none is one call). A provider that sends the whole
+        call in one chunk opens the card here and its arguments go out at the
+        settle. Special tools keep their own event and get no card.
+        """
+        for chunk in getattr(msg, "tool_call_chunks", None) or []:
+            if not isinstance(chunk, dict):
+                continue
+            key = chunk.get("index")
+            if key is None:  # no index: a new id is a new call, a bare fragment the last one's
+                key = f"id:{chunk['id']}" if chunk.get("id") else next(reversed(self._streamed), None)
+            call = self._streamed.setdefault(key, _StreamedCall())
+            if call.skipped:
+                continue
+            if chunk.get("id") and call.id is None:
+                call.id = str(chunk["id"])
+            if chunk.get("name") and call.name is None:
+                call.name = str(chunk["name"])
+            fragment = chunk.get("args")
+            if isinstance(fragment, Mapping):  # a provider that hands over parsed args
+                fragment = json.dumps(fragment, ensure_ascii=False)
+            if isinstance(fragment, str) and fragment:
+                call.text += fragment
+                call.pending += fragment
+            if not call.started:
+                if call.id is None or call.name is None:
+                    continue  # the fragments wait in ``pending`` until the card can open
+                if call.name in self._special_tools or call.id in self._started_tools:
+                    call.skipped = True
+                    continue
+                self._open_streamed_card(out, call)
+            now = time.monotonic()
+            if call.pending and (len(call.pending) >= _ARGS_FLUSH_CHARS or now - call.flushed_at >= _ARGS_FLUSH_SECONDS):
+                self._flush_streamed_args(out, call, now)
+
+    def _open_streamed_card(self, out: list[Event], call: _StreamedCall) -> None:
+        """TOOL_CALL_START for a streaming call; the reasoning part and any reply text before it end first."""
+        self._flush_thought(out)
+        if self._reply.started and not self._reply.ended:
+            self._add(out, self.emitter.response_end(message_id=self.thread_id))
+            self._reply.ended = True
+        self._add(out, self.emitter.tool_call_start(tool_call_id=call.id, name=call.name))
+        self._started_tools.add(call.id)
+        self._open_tools.add(call.id)
+        call.started = True
+        call.flushed_at = time.monotonic()
+
+    def _flush_streamed_args(self, out: list[Event], call: _StreamedCall, now: float) -> None:
+        """Send the held fragments of a streaming call as one TOOL_CALL_ARGS."""
+        if call.pending:
+            self._add(out, self.emitter.tool_call_args_delta(tool_call_id=call.id, delta=call.pending))
+            call.pending = ""
+        call.flushed_at = now
+
+    def _settle_streamed_calls(self, out: list[Event], msg: Any) -> None:
+        """The model call settled: the rest of each streamed call's arguments, then its END.
+
+        The settled call is not sent again (``_on_tool_call`` skips a started
+        id). When the streamed text is not the settled arguments (nothing
+        streamed for a call without arguments, or a provider that repaired
+        them), the settled ones win: nothing streamed gets them as one delta,
+        anything else is restarted (a repeated START resets the card's
+        arguments in the UI) with them whole. A streamed card whose call never
+        settled is closed as failed.
+        """
+        settled = {str(tc["id"]): tc for tc in tool_calls(msg)}
+        for call in self._streamed.values():
+            if not call.started:
+                continue
+            final = settled.get(call.id)
+            if final is None:
+                self._add(out, self.emitter.tool_call_end(tool_call_id=call.id))
+                self._add(out, self.emitter.tool_call_result(
+                    tool_call_id=call.id, thread_id=self.thread_id, output=_UNREADABLE_CALL, error=True,
+                ))
+                self._ended_tools.add(call.id)
+                self._open_tools.discard(call.id)
+                self._finished_tools.add(call.id)
+                logger.warning("streamed_tool_call_unsettled", "A streamed tool call did not settle", tool_call_id=call.id)
+                continue
+            self._flush_streamed_args(out, call, time.monotonic())
+            args = final["args"] if isinstance(final["args"], dict) else {}
+            if not call.text.strip():
+                self._add(out, self.emitter.tool_call_args(tool_call_id=call.id, args=args))
+            elif _parsed(call.text) != args:
+                self._add(out, self.emitter.tool_call_start(tool_call_id=call.id, name=call.name))
+                self._add(out, self.emitter.tool_call_args(tool_call_id=call.id, args=args))
+            self._add(out, self.emitter.tool_call_end(tool_call_id=call.id))
+            self._ended_tools.add(call.id)
+        self._streamed = {}
+
     # ------------------------------------------------------------ tool calls
     def _on_tool_call(self, out: list[Event], tc: dict[str, Any], meta: dict[str, Any]) -> None:
         """A tool call: a tool card, or the special tool's own event (its result is then no card)."""
@@ -515,12 +689,16 @@ class AGUIStreamNormalizer:
         self._async_calls.setdefault(call.id, self._async_call(call.name, call.args or {}))
 
     def _tool_card_open(self, out: list[Event], call_id: str, name: str, args: Any) -> None:
+        """A card for a call whose arguments came whole: START, ARGS and END (they are complete)."""
         self._add(out, self.emitter.tool_call_start(tool_call_id=call_id, name=name))
-        self._add(out, self.emitter.tool_call_args(tool_call_id=call_id, name=name, args=args))
+        self._add(out, self.emitter.tool_call_args(tool_call_id=call_id, args=args))
+        self._add(out, self.emitter.tool_call_end(tool_call_id=call_id))
         self._started_tools.add(call_id)
+        self._ended_tools.add(call_id)
 
     def _tool_card_close(self, out: list[Event], call_id: str, msg: Any, *, error: bool) -> None:
-        """The result and end of a tool card, then its TOOL_USAGE and SOURCES.
+        """The result of a tool card (its END too, if the arguments never ended), then
+        its TOOL_USAGE and SOURCES.
 
         A result that carries valid sources (plan 42) is not sent as text: the
         card shows its pages from the SOURCES event, and the page contents — the
@@ -545,7 +723,9 @@ class AGUIStreamNormalizer:
             tool_call_id=call_id, thread_id=self.thread_id,
             output="" if sources is not None else output, error=error, artifact=artifact,
         ))
-        self._add(out, self.emitter.tool_call_end(tool_call_id=call_id))
+        if call_id not in self._ended_tools:
+            self._add(out, self.emitter.tool_call_end(tool_call_id=call_id))
+            self._ended_tools.add(call_id)
         self._tool_usage(out, msg, call_id)
         if sources is not None:
             self._add(out, sources)

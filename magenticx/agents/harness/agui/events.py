@@ -1,6 +1,6 @@
 from typing import Any, Dict, List, Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from harness.sources.extractors import MAX_SOURCES_PER_RESULT
 from harness.sources.model import Source
@@ -24,6 +24,8 @@ TASK_SETTLED_INLINE_EVENT_TYPE = "TASK_SETTLED_INLINE"
 TASK_INPUT_EVENT_TYPE = "TASK_INPUT"
 #: A message the user sent while the run worked, read at its next model call.
 USER_INTERJECTION_EVENT_TYPE = "USER_INTERJECTION"
+#: A piece of a running ``execute`` call's output — live only, never stored.
+TOOL_OUTPUT_DELTA_EVENT_TYPE = "TOOL_OUTPUT_DELTA"
 
 
 # ------------------------------------------------------------------
@@ -100,6 +102,24 @@ class UserInterjectionEvent(BaseModel):
     text: str
     #: When the user sent it (ISO 8601), so the timeline can tell how late it was read.
     queued_at: Optional[str] = None
+
+
+# ------------------------------------------------------------------
+# Live tool output
+# ------------------------------------------------------------------
+class ToolOutputDeltaEvent(BaseModel):
+    """A piece of a running tool call's output (today ``execute``'s), for the
+    user to watch it work. The model never reads it — it gets the call's one
+    final result — and the bridge relays it live but never stores it, since
+    the ``TOOL_CALL_RESULT`` that follows replaces it. ``toolCallId`` matches the
+    card's ``TOOL_CALL_START`` (camelCase like the AG-UI events).
+    """
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    tool_call_id: str = Field(alias="toolCallId")
+    stream: Literal["stdout", "stderr"]
+    text: str
 
 
 # ------------------------------------------------------------------

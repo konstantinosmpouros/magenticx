@@ -116,19 +116,16 @@ export const subagentName = (type: string): string =>
     .trim() || type;
 
 /**
- * A step's arguments from its streamed `argsText`. TOOL_CALL_ARGS deltas
- * concatenate into a JSON document `{"name", "args"}` — just the args once the
- * JSON is complete, the raw text while it still streams.
+ * A step's arguments from its streamed `argsText`: the TOOL_CALL_ARGS deltas
+ * concatenate into the arguments' JSON (the timeline unwraps the old
+ * `{"name", "args"}` delta) — the args once the JSON is complete, the raw text
+ * while it still streams (read that leniently with `partialToolArgs`).
  */
 export const parseToolArgs = (argsText: string): unknown => {
   const trimmed = argsText.trim();
   if (!trimmed) return null;
   try {
-    const parsed = JSON.parse(trimmed);
-    if (parsed && typeof parsed === "object" && "args" in (parsed as Record<string, unknown>)) {
-      return (parsed as Record<string, unknown>).args;
-    }
-    return parsed;
+    return JSON.parse(trimmed);
   } catch {
     return trimmed;
   }

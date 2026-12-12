@@ -3,12 +3,12 @@
  * changing right now, and where, read from the live run's timeline.
  *
  * The signal is the run's own tool calls as the AG-UI stream delivers them:
- * the agents service sends a tool call's arguments whole, in one
- * `TOOL_CALL_ARGS` delta (`{"name", "args"}`), when the call is made, and its
- * `TOOL_CALL_RESULT` when it is done. So an `edit_file` / `write_file` step
- * of the timeline with no result yet, whose `file_path` is the open
- * document, is the agent writing that document now (its sub-agents' steps
- * count too). `edit_file`'s `old_string` says where: its first line with
+ * the agents service streams a tool call's arguments as `TOOL_CALL_ARGS`
+ * deltas while the model writes them, and sends its `TOOL_CALL_RESULT` when it
+ * is done. So an `edit_file` / `write_file` step of the timeline with no
+ * result yet, whose `file_path` is the open document, is the agent writing
+ * that document now — from the moment its path is written (its sub-agents'
+ * steps count too). `edit_file`'s `old_string` says where: its first line with
  * text, without its markdown syntax, is looked up in the document's plain
  * text by the view.
  */
@@ -19,6 +19,7 @@ import type {
   TimelineBlock,
   TimelineToolExecution,
 } from "@/shared/lib/types";
+import { partialToolArgs } from "@/shared/lib/partialToolArgs";
 
 const WRITE_TOOLS = new Set(["edit_file", "write_file"]);
 
@@ -35,16 +36,13 @@ const samePath = (a: string, b: string): boolean => {
   return norm(a) === norm(b);
 };
 
-/** The args object of a step (`{"name", "args"}` or the bare args); null while not JSON. */
+/** The args object of a step; while they stream, the string values written so far. */
 function stepArgs(argsText: string): Record<string, unknown> | null {
   try {
     const parsed: unknown = JSON.parse(argsText);
-    if (!parsed || typeof parsed !== "object") return null;
-    const record = parsed as Record<string, unknown>;
-    const args = "args" in record ? record.args : record;
-    return args && typeof args === "object" ? (args as Record<string, unknown>) : null;
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : null;
   } catch {
-    return null;
+    return partialToolArgs(argsText).values;
   }
 }
 

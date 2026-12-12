@@ -44,6 +44,7 @@ from harness.agui.events import (
     TASK_LAUNCHED_EVENT_TYPE,
     TASK_SETTLED_INLINE_EVENT_TYPE,
     TOKEN_USAGE_EVENT_TYPE,
+    TOOL_OUTPUT_DELTA_EVENT_TYPE,
     TOOL_USAGE_EVENT_TYPE,
     USER_INTERJECTION_EVENT_TYPE,
     CheckpointCommittedEvent,
@@ -57,6 +58,7 @@ from harness.agui.events import (
     TaskLaunchedEvent,
     TaskSettledInlineEvent,
     TokenUsageEvent,
+    ToolOutputDeltaEvent,
     ToolUsageEvent,
     UserInterjectionEvent,
 )
@@ -188,8 +190,17 @@ class AGUIEmitter:
             ToolCallStartEvent(type=EventType.TOOL_CALL_START, tool_call_id=tool_call_id, tool_call_name=name), namespace,
         )
 
-    def tool_call_args(self, tool_call_id: str, name: str, args: dict | str | None = None, namespace: str | None = None) -> Event:
-        delta = json.dumps({"name": name, "args": args or {}}, ensure_ascii=False)
+    def tool_call_args(self, tool_call_id: str, args: dict | str | None = None, namespace: str | None = None) -> Event:
+        """A call's whole arguments in one delta: the args object as JSON (a string as it is).
+
+        The deltas of one call concatenate into its arguments' JSON document,
+        so a call whose arguments were not streamed sends them all here.
+        """
+        delta = args if isinstance(args, str) else json.dumps(args or {}, ensure_ascii=False)
+        return self.tool_call_args_delta(tool_call_id, delta, namespace)
+
+    def tool_call_args_delta(self, tool_call_id: str, delta: str, namespace: str | None = None) -> Event:
+        """One streamed fragment of a call's arguments JSON, as the model wrote it."""
         return self.event(ToolCallArgsEvent(type=EventType.TOOL_CALL_ARGS, tool_call_id=tool_call_id, delta=delta), namespace)
 
     def tool_call_result(
@@ -270,6 +281,11 @@ class AGUIEmitter:
             status="error" if status == "error" else "ok", output_chars=output_chars,
         )
         return self.custom(TOOL_USAGE_EVENT_TYPE, payload, namespace)
+
+    def tool_output_delta(self, *, tool_call_id: str, stream: str, text: str, namespace: str | None = None) -> Event:
+        """A piece of a running call's output (live only; the result replaces it)."""
+        payload = ToolOutputDeltaEvent(tool_call_id=tool_call_id, stream=stream, text=text)
+        return self.custom(TOOL_OUTPUT_DELTA_EVENT_TYPE, payload, namespace, by_alias=True)
 
     def sources(self, *, tool_call_id: str, sources: Sequence[Any], namespace: str | None = None) -> Event:
         """The citable pages one tool call returned (plan 42). ``sources`` are

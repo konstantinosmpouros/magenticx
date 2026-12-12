@@ -861,8 +861,10 @@ export function ChatInputBar(props: ChatInputBarProps) {
                 {/* The greeting floats above the composer instead of taking
                     space, so it can fade in and out without moving the box.
                     Its height is measured (data-composer-above) to center it
-                    with the composer; on short windows the orb, then the
-                    description, step aside so nothing overlaps. */}
+                    with the composer. Phones show only the pet and a one-line
+                    greeting (the description is md+), so the pet stays down to
+                    520px of height (an iPhone SE with its bars still fits); only
+                    shorter windows (a phone held sideways) drop it. */}
                 <AnimatePresence custom={greetingSent && !rm} onExitComplete={() => setGreetingSent(false)}>
                   {isMessagesEmpty && (
                     <motion.div
@@ -883,7 +885,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                         headlineRef={greetingHeadlineRef}
                         composerRef={composerSurfaceRef}
                         persona={privatePersona}
-                        className="mx-auto -mb-1 size-24 md:size-36 [@media(max-height:680px)]:hidden"
+                        className="mx-auto -mb-1 size-20 md:size-36 [@media(max-height:520px)]:hidden"
                       />
 
                       {/* Random welcome quote: room for two lines, so a longer

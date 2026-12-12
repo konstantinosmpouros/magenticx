@@ -1,3 +1,9 @@
+from harness.middlewares.execute_stream import (
+    TOOL_OUTPUT_KEY,
+    ExecuteStreamMiddleware,
+    ExecuteStreamTarget,
+    current_execute_stream,
+)
 from harness.middlewares.first_token import FirstTokenCallback
 from harness.middlewares.rate_limit import RetryOnRateLimitMiddleware
 from harness.middlewares.sources import SOURCES_KEY, SourcesMiddleware
@@ -34,6 +40,10 @@ __all__ = [
     "SESSION_ID_KEY",
     "SOURCES_KEY",
     "ConfigurableSummarizationMiddleware",
+    "ExecuteStreamMiddleware",
+    "ExecuteStreamTarget",
+    "TOOL_OUTPUT_KEY",
+    "current_execute_stream",
     "FirstTokenCallback",
     "RetryOnRateLimitMiddleware",
     "SourcesMiddleware",

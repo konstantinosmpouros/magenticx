@@ -91,7 +91,7 @@ def test_each_model_call_is_one_text_message():
     _assert_well_ordered(events)
     assert _types(events) == [
         "TEXT_MESSAGE_START", "TEXT_MESSAGE_CHUNK", "TEXT_MESSAGE_END",
-        "TOOL_CALL_START", "TOOL_CALL_ARGS", "TOOL_CALL_RESULT", "TOOL_CALL_END",
+        "TOOL_CALL_START", "TOOL_CALL_ARGS", "TOOL_CALL_END", "TOOL_CALL_RESULT",
         "TEXT_MESSAGE_START", "TEXT_MESSAGE_CHUNK", "TEXT_MESSAGE_END",
     ]
 
@@ -159,9 +159,7 @@ def test_a_tool_card_ends_with_its_usage_and_a_malformed_stamp_is_dropped():
         _upd("tools", ToolMessage(content="x", tool_call_id="b", name="search",
                                   response_metadata={TOOL_METRICS_KEY: {"duration_ms": None}})),
     )
-    assert _types(events)[4:] == [
-        "TOOL_CALL_RESULT", "TOOL_CALL_END", "TOOL_USAGE", "TOOL_CALL_RESULT", "TOOL_CALL_END",
-    ]
+    assert _types(events)[6:] == ["TOOL_CALL_RESULT", "TOOL_USAGE", "TOOL_CALL_RESULT"]
     [usage] = [e["value"] for e in events if e.get("name") == "TOOL_USAGE"]
     assert usage == {**stamp, "tool_call_id": "a"}
 

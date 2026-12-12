@@ -361,7 +361,8 @@ def test_the_normalizer_emits_sources_after_the_result(mw, normalizer):
     frames = _frames(normalizer.handle_chunk(_stamped_result(mw, "c1")))
 
     names = _names(frames)
-    assert names.index("SOURCES") > names.index("TOOL_CALL_END") > names.index("TOOL_CALL_RESULT")
+    assert "TOOL_CALL_END" not in names  # sent with the call: its arguments were complete
+    assert names.index("SOURCES") > names.index("TOOL_CALL_RESULT")
     assert names.index("SOURCES") > names.index("TOOL_USAGE")
     [event] = [f["value"] for f in frames if f.get("name") == "SOURCES"]
     assert event["tool_call_id"] == "c1" and len(event["sources"]) == 3

@@ -116,20 +116,24 @@ def test_thought_with_writer(agents_service):
 # ----------------------------------------------------------------------
 def test_tool_call_args_with_dict(agents_service):
     payload = _decode(
-        _emitter(agents_service).tool_call_args(tool_call_id="tc1", name="search", args={"q": "cats"})
+        _emitter(agents_service).tool_call_args(tool_call_id="tc1", args={"q": "cats"})
     )
     assert payload["type"] == "TOOL_CALL_ARGS"
     assert payload["toolCallId"] == "tc1"
-    inner = json.loads(payload["delta"])
-    assert inner == {"name": "search", "args": {"q": "cats"}}
+    # The delta is the arguments' own JSON (no name wrapper): every delta of a
+    # call concatenates into that document.
+    assert json.loads(payload["delta"]) == {"q": "cats"}
 
 
 def test_tool_call_args_with_none_uses_empty_dict(agents_service):
-    payload = _decode(
-        _emitter(agents_service).tool_call_args(tool_call_id="tc1", name="search", args=None)
-    )
-    inner = json.loads(payload["delta"])
-    assert inner == {"name": "search", "args": {}}
+    payload = _decode(_emitter(agents_service).tool_call_args(tool_call_id="tc1", args=None))
+    assert json.loads(payload["delta"]) == {}
+
+
+def test_tool_call_args_delta_is_sent_as_written(agents_service):
+    payload = _decode(_emitter(agents_service).tool_call_args_delta(tool_call_id="tc1", delta='{"q": "ca'))
+    assert payload["type"] == "TOOL_CALL_ARGS"
+    assert payload["delta"] == '{"q": "ca'
 
 
 def test_tool_call_result_str_output(agents_service):

@@ -31,12 +31,15 @@ sequenceDiagram
     A-->>U: approval card (description as title, full command, what the box can reach)
     U->>A: approve (via the bridge's resume)
     A->>A: collect /conversation/input + /conversation/output files
-    A->>R: POST /v1/exec {ids, command, timeout, files[]}
+    A->>R: POST /v1/exec/stream {ids, command, timeout, files[]}
     R->>R: fresh call dir in/ out/ (0700), write the files
     R->>X: run: input ro at /conversation/input, output rw at /conversation/output
-    X-->>R: exit, stdout, stderr
+    X-->>R: stdout / stderr as written
+    R-->>A: NDJSON {"stream", "data"} lines (live)
+    A-->>U: TOOL_OUTPUT_DELTA (coalesced, live only)
+    X-->>R: exit
     R->>R: new/changed regular files under out/, then wipe the call dir
-    R-->>A: {exit_code, stdout, stderr, killed_reason, files[]}
+    R-->>A: last line {"result": {exit_code, stdout, stderr, killed_reason, files[]}}
     A->>A: write returned files to /conversation/output (conversation_files)
     A-->>M: output + "Wrote /conversation/output/…"
 ```
@@ -54,6 +57,20 @@ Besides deepagents' `command` and `timeout`, `execute` takes an optional `descri
 | Local stack | The flag defaults to `true`, the URL to empty, so `execute` is off until the runner runs: start the sandbox project (it joins this stack's `sandbox_net`) and set `SANDBOX_RUNNER_URL=http://sandbox_runner:8090` in `magenticx/.env`. Plaintext, like every local hop |
 | Dennis | **On**: `docker-compose-denis.yaml` sets `SANDBOX_EXECUTION_ENABLED=true` and `SANDBOX_RUNNER_URL=https://sandbox_runner:8090`. The runner is its own plain-Compose project on the internal `sandbox` overlay, reached with mTLS (the same internal CA) and the proxy secret. Kill switch: set the flag `false` and release — `execute` disappears on the next agents start |
 | Runner down | The call returns an error result; it never falls back to an unsandboxed backend |
+
+### Live output
+
+The user watches a command work. `ExecuteStreamMiddleware` (`harness/middlewares/execute_stream.py`, in every deep agent's and background task's stack) binds the running `execute` call's id and LangGraph stream writer in a context variable; `RemoteSandboxBackend.aexecute` then calls `POST /v1/exec/stream` instead of `/v1/exec`:
+
+| Step | What happens |
+| --- | --- |
+| Runner | The same call (same auth, slot, files, caps, time limit, kill reasons, file write-back, audit). Each piece the box writes is sent as an NDJSON line `{"stream": "stdout" \| "stderr", "data"}` — only the part the stream's cap keeps, decoded incrementally (a split UTF-8 character waits for its next byte) and stripped like the result. The last line is `{"result": <the /v1/exec body>}`, or `{"error": {"status": 503 \| 500}}` when the box could not run after the call was admitted. A refusal (timeout above the ceiling, bad files, too large, busy) is the same HTTP status as `/v1/exec`, before any line. A client that goes away cancels the call and the box is removed |
+| agents | A reader task queues the lines; the pieces are cleaned, joined per stream for up to **100 ms or 4 KB** (`LIVE_FLUSH_SECONDS` / `LIVE_FLUSH_CHARS`, sent when the window runs out even while the command is silent), capped at `MAX_RESULT_CHARS` in total, and written to the stream writer as `{"mx_tool_output": {tool_call_id, stream, text}}`. The deep agent streams the `custom` mode, so the normalizer emits CUSTOM `TOOL_OUTPUT_DELTA {toolCallId, stream, text}` on the open card. The model reads only the final result, formatted as before |
+| Older runner | `/v1/exec/stream` answers 404/405: the backend makes the plain `/v1/exec` call, silently — no live output, same result |
+| bridge | Relays `TOOL_OUTPUT_DELTA` live; `append_coalesced` never stores it (`LIVE_ONLY_EVENTS`), in a run's `messages.raw_events` or a task's `conversation_tasks.raw_events` — the result replaces it |
+| UI | The timeline appends the pieces to the step's `liveOutput` (one run per stream, capped); the execute panel shows them in its output area while the command runs (stderr red, newest 500 lines, following the end unless the reader scrolled up), and the `TOOL_CALL_RESULT` replaces them |
+
+The sync path (`execute`, no service loop) and a call outside a graph never stream. A page reloaded mid-command shows the output from the reload on (nothing earlier is stored), then the result.
 
 ---
 
@@ -109,7 +126,8 @@ The client is `harness/conversions/client.py` (`run_conversion`); it needs no ru
 | Concept | File | What to look for |
 | --- | --- | --- |
 | Runner project (layout, tests, Dennis runbook) | [sandbox](https://github.com/konstantinosmpouros/sandbox) | the sibling project that owns everything under `runner/`, `box/`, `spike/` |
-| Runner API | [sandbox/runner/router/exec.py](https://github.com/konstantinosmpouros/sandbox/blob/main/runner/router/exec.py) | `POST /v1/exec`, `GET /health` |
+| Runner API | [sandbox/runner/router/exec.py](https://github.com/konstantinosmpouros/sandbox/blob/main/runner/router/exec.py), [utils/exec_stream.py](https://github.com/konstantinosmpouros/sandbox/blob/main/runner/utils/exec_stream.py) | `POST /v1/exec`, `POST /v1/exec/stream` (NDJSON), `GET /health` |
+| Live output | [magenticx/agents/harness/middlewares/execute_stream.py](../../magenticx/agents/harness/middlewares/execute_stream.py), [harness/filesystem/sandbox_backend.py](../../magenticx/agents/harness/filesystem/sandbox_backend.py) (`_exec_streaming`, `_LiveOutput`) | binds the call; streams, coalesces, falls back on an older runner |
 | Box flags | [sandbox/runner/utils/docker_args.py](https://github.com/konstantinosmpouros/sandbox/blob/main/runner/utils/docker_args.py) | every `--` control, the mounts |
 | Call lifecycle | [sandbox/runner/utils/exec_service.py](https://github.com/konstantinosmpouros/sandbox/blob/main/runner/utils/exec_service.py), [utils/workspace.py](https://github.com/konstantinosmpouros/sandbox/blob/main/runner/utils/workspace.py) | call dir, files in/out, kill reasons, cleanup |
 | Runner limits | [sandbox/runner/core/settings.py](https://github.com/konstantinosmpouros/sandbox/blob/main/runner/core/settings.py) | `SANDBOX_*` |
@@ -120,5 +138,5 @@ The client is `harness/conversions/client.py` (`run_conversion`); it needs no ru
 | Approval | [magenticx/agents/harness/tools/approval_policy.py](../../magenticx/agents/harness/tools/approval_policy.py), [harness/tools/gates.py](../../magenticx/agents/harness/tools/gates.py) | `ApprovalPolicy.decide` (per mode), `resolve_interrupt_on` (no mode) |
 | Platform conversions (plan 44 4.5) | [magenticx/agents/harness/conversions/](../../magenticx/agents/harness/conversions/) | `commands.py` (the fixed jobs, `reference.docx`), `client.py` (`run_conversion`) |
 | Prompt guidance | [magenticx/agents/harness/prompt_engineering/prompts/capabilities_prompt.py](../../magenticx/agents/harness/prompt_engineering/prompts/capabilities_prompt.py) | `_SANDBOX` |
-| UI | [magenticx/agentic_ui/src/features/chat/components/message_parts/tool_views/ExecutePanel.tsx](../../magenticx/agentic_ui/src/features/chat/components/message_parts/tool_views/ExecutePanel.tsx), [lib/toolOutcome.ts](../../magenticx/agentic_ui/src/features/chat/lib/toolOutcome.ts), [lib/approvalActions.ts](../../magenticx/agentic_ui/src/features/chat/lib/approvalActions.ts) | the command panel (title from the optional `description`, `$ command`, output, outcome footer), the execute approval (the whole command in a black terminal, never cut) |
+| UI | [magenticx/agentic_ui/src/features/chat/components/message_parts/tool_views/ExecutePanel.tsx](../../magenticx/agentic_ui/src/features/chat/components/message_parts/tool_views/ExecutePanel.tsx), [lib/toolOutcome.ts](../../magenticx/agentic_ui/src/features/chat/lib/toolOutcome.ts), [lib/approvalActions.ts](../../magenticx/agentic_ui/src/features/chat/lib/approvalActions.ts) | the command panel — one terminal box that is the whole step: header (`>_`, the optional `description` or a phrase, the programs it runs, a status only when not a plain success, the duration, the output chevron), `$ command` wrapping (clamped past six lines behind "Show all · N lines"), then the output (stderr red) and the written-file notes; it opens by itself while running and types the command in as it streams, the execute approval (the whole command in a black terminal, never cut) |
 | Proof | [sandbox/spike/run_spike.sh](https://github.com/konstantinosmpouros/sandbox/blob/main/spike/run_spike.sh), [sandbox/.github/workflows/pipeline.yml](https://github.com/konstantinosmpouros/sandbox/blob/main/.github/workflows/pipeline.yml) | ARM64 / x86 containment + timing |

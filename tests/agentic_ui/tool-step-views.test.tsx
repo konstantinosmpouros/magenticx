@@ -11,13 +11,14 @@ import { CoTBlock } from "@/features/chat/components/message_parts/CoTBlock";
 import { finalCoTTitle, liveCoTTitle } from "@/features/chat/lib/cotTitle";
 import {
   commandPhrase,
+  commandPrograms,
   executeOutcome,
   executeTitle,
   humanReason,
   mcpFailure,
-  partialToolArgs,
   stepFailed,
 } from "@/features/chat/lib/toolOutcome";
+import { partialToolArgs } from "@/shared/lib/partialToolArgs";
 import type { ThinkingBlock, TimelineToolExecution } from "@/shared/lib/types";
 
 /**
@@ -32,7 +33,7 @@ const step = (name: string, args: unknown, over: Partial<TimelineToolExecution> 
   kind: "tool",
   id: `tool-${name}`,
   name,
-  argsText: typeof args === "string" ? args : JSON.stringify({ name, args }),
+  argsText: typeof args === "string" ? args : JSON.stringify(args),
   state: "output-available",
   ...over,
 });
@@ -54,7 +55,7 @@ const expectNoJson = (container: HTMLElement) => {
 describe("tool outcomes in plain words", () => {
   it("reads arguments that are still streaming, without the JSON", () => {
     const { values, closed } = partialToolArgs(
-      String.raw`{"name": "write_file", "args": {"file_path": "/conversation/output/summary.md", "content": "# Returns\n\n- Dam`,
+      String.raw`{"file_path": "/conversation/output/summary.md", "content": "# Returns\n\n- Dam`,
     );
     expect(values.file_path).toBe("/conversation/output/summary.md");
     expect(closed.has("file_path")).toBe(true);
@@ -95,13 +96,13 @@ describe("tool outcomes in plain words", () => {
     const ok = executeOutcome(
       step("execute", {}, { result: "rows: 5\n[Wrote /conversation/output/summary.json (412 B).]\n[Command succeeded with exit code 0]" }),
     );
-    expect(ok.footer).toEqual({ tone: "ok", text: "Success" });
+    expect(ok.status).toEqual({ tone: "ok", text: "Success" });
     expect(ok.notes).toEqual(["Wrote summary.json (412 B)"]);
     expect(ok.stdout).toBe("rows: 5");
     const killed = executeOutcome(
       step("execute", {}, { result: "epoch 1\n[The sandbox stopped this command: it ran past its time limit.]\n[Command failed with exit code 137]" }),
     );
-    expect(killed.footer).toEqual({ tone: "warn", text: "Stopped: time limit" });
+    expect(killed.status).toEqual({ tone: "warn", text: "Stopped: time limit" });
     const evicted = executeOutcome(
       step("execute", {}, {
         result:
@@ -109,7 +110,7 @@ describe("tool outcomes in plain words", () => {
       }),
     );
     expect(evicted.evicted).toEqual({ path: "/large_tool_results/c1" });
-    expect(evicted.footer.text).toBe("Success");
+    expect(evicted.status.text).toBe("Success");
     expect(evicted.stdout).not.toContain("read_file");
     expect(evicted.stdout).toContain("8412 lines not shown");
   });
@@ -130,7 +131,7 @@ describe("the block's title", () => {
     expect(finalCoTTitle([step("execute", { command: "python a.py", description: "build the report" })])).toBe("Build the report");
     const streaming = step("write_file", "", {
       state: "input-streaming",
-      argsText: String.raw`{"name": "write_file", "args": {"file_path": "/out/summary.md", "content": "# S`,
+      argsText: String.raw`{"file_path": "/out/summary.md", "content": "# S`,
     });
     expect(liveCoTTitle([streaming])).toBe("Writing summary.md…");
   });
@@ -197,7 +198,7 @@ describe("the step views", () => {
       [
         step("write_file", "", {
           state: "input-streaming",
-          argsText: String.raw`{"name": "write_file", "args": {"file_path": "/out/summary.md", "content": "# Returns\n\nMost"`,
+          argsText: String.raw`{"file_path": "/out/summary.md", "content": "# Returns\n\nMost"`,
         }),
       ],
       { live: true },
@@ -207,18 +208,36 @@ describe("the step views", () => {
     expectNoJson(container);
   });
 
-  it("execute: its description as the title, the command panel with the outcome in its footer", () => {
+  it("execute: one panel — description, programs, status in its header; command and output below", () => {
     renderBlock([
       step("execute", { command: "cd output && python -m pytest -q", description: "run the test suite" }, {
-        result: "..F\n[stderr]\nFAILED test_retry\n[Command failed with exit code 1]",
+        result: "..F\n[stderr]\nFAILED test_retry\n[Wrote /conversation/output/report.xml (2 KB).]\n[Command failed with exit code 1]",
       }),
     ]);
-    // The step's row and the block's header both say what it was for.
+    // The panel's header and the block's header both say what it was for.
     expect(screen.getAllByText("Run the test suite")).toHaveLength(2);
+    expect(screen.getByText("python")).toBeInTheDocument();
     expect(screen.getByText("exit 1")).toBeInTheDocument();
-    expect(screen.getByText("auto-ran")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Show the output" }));
-    expect(screen.getByText("FAILED test_retry")).toBeInTheDocument();
+    expect(screen.getByText("cd output && python -m pytest -q")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Run the test suite.*Show the output/ }));
+    expect(screen.getByText("FAILED test_retry")).toHaveClass("text-destructive");
+    expect(screen.getByText("Wrote report.xml (2 KB)")).toBeInTheDocument();
+  });
+
+  it("execute: a plain success shows no status; a gated one says Needs approval", () => {
+    renderBlock([
+      step("execute", { command: "git status", description: "check the repo" }, {
+        result: "clean\n[Command succeeded with exit code 0]",
+      }),
+      step("execute", { command: "git push" }, {
+        id: "x2",
+        state: "input-available",
+        approval: { kind: "hitl", id: "i1", threadId: "t", status: "pending", content: {} },
+      } as Partial<TimelineToolExecution>),
+    ]);
+    expect(screen.queryByText("Success")).not.toBeInTheDocument();
+    expect(screen.getByText("Needs approval")).toBeInTheDocument();
+    expect(screen.getAllByText("git")).toHaveLength(2);
   });
 
   it("an MCP auth failure: its row and a reconnect line, never the raw message", () => {
@@ -264,5 +283,15 @@ describe("a running thinking block", () => {
     const thought = { kind: "thought" as const, id: "t1", text: "Done thinking." };
     render(<CoTBlock block={block(thought)} runId="run-1" isLiveActive={false} open={false} onOpenChange={() => {}} />);
     expect(document.querySelector('[aria-live="polite"]')).toBeNull();
+  });
+});
+
+describe("the programs a command runs", () => {
+  it("names each once, past cd, env assignments and heredoc bodies", () => {
+    expect(commandPrograms("cd repo && git fetch && git log -1 | head -5")).toEqual(["git", "head"]);
+    expect(commandPrograms("PYTHONPATH=. python3 - <<'EOF'\nimport pandas\nprint(1)\nEOF\npip list")).toEqual(["python3", "pip"]);
+    expect(commandPrograms("python - <<EOF\nimport os")).toEqual(["python"]);
+    expect(commandPrograms("grep -nE 'TODO|FIXME' a.py | sort")).toEqual(["grep", "sort"]);
+    expect(commandPrograms('for i in $(seq 1 60); do echo "$(date +%S) #$i"; sleep 1; done')).toEqual(["echo", "sleep"]);
   });
 });

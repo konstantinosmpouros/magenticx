@@ -10,6 +10,7 @@ silently.
 """
 from __future__ import annotations
 
+import asyncio
 import base64
 import importlib
 import json
@@ -147,9 +148,15 @@ class _Runner:
 
     def __init__(self, *answers):
         self.requests: list[httpx.Request] = []
+        # An older runner: /v1/exec/stream is a 404, so a call that wanted
+        # live output falls back to /v1/exec (recorded apart from `requests`).
+        self.stream_requests: list[httpx.Request] = []
         self._answers = list(answers) or [_ok()]
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/v1/exec/stream":
+            self.stream_requests.append(request)
+            return httpx.Response(404, json={"detail": "Not Found"})
         self.requests.append(request)
         answer = self._answers.pop(0) if len(self._answers) > 1 else self._answers[0]
         if isinstance(answer, Exception):
@@ -1044,3 +1051,142 @@ async def test_a_described_execute_pauses_with_its_description_and_runs_the_comm
     assert body["command"] == "python report.py" and "description" not in body
     [result] = [m for m in await _messages(agent) if isinstance(m, ToolMessage) and m.name == "execute"]
     assert "report ready" in result.content and "exit code 0" in result.content
+
+
+# ===========================================================================
+# Live output: POST /v1/exec/stream (NDJSON), relayed through the stream writer
+# ===========================================================================
+def _ndjson(*items: dict) -> bytes:
+    return b"".join(json.dumps(item).encode() + b"\n" for item in items)
+
+
+def _result(**overrides) -> dict:
+    body = {"exit_code": 0, "stdout": "", "stderr": "", "truncated": False, "duration_ms": 42, "killed_reason": None}
+    body.update(overrides)
+    return {"result": body}
+
+
+class _StreamingRunner:
+    """A runner with /v1/exec/stream: answers the scripted NDJSON lines, each
+    after its delay (an async stream, so a test can see pieces arrive apart)."""
+
+    def __init__(self, lines: list[tuple[float, dict]], status: int = 200):
+        self.lines = lines
+        self.status = status
+        self.paths: list[str] = []
+
+    async def __call__(self, request: httpx.Request) -> httpx.Response:
+        self.paths.append(request.url.path)
+        if self.status != 200:
+            return httpx.Response(self.status, json={"detail": "no"})
+        lines = self.lines
+
+        class _Body(httpx.AsyncByteStream):
+            async def __aiter__(self):
+                for delay, item in lines:
+                    if delay:
+                        await asyncio.sleep(delay)
+                    yield _ndjson(item)
+
+        return httpx.Response(200, stream=_Body(), headers={"content-type": "application/x-ndjson"})
+
+
+async def _run_live(agents_service, transport, command: str = "python report.py"):
+    """Run aexecute inside a bound `execute` tool call; return (result, writes)."""
+    stream_mod = importlib.import_module("harness.middlewares.execute_stream")
+    backend = _sandbox(agents_service).RemoteSandboxBackend(
+        user_id="user-1", agent_slug="agent-1", conversation_id="conv-1",
+        runner_url=RUNNER_URL, transport=transport, async_transport=transport,
+    )
+    writes: list[dict] = []
+    request = SimpleNamespace(
+        tool_call={"name": "execute", "id": "call-1", "args": {}},
+        runtime=SimpleNamespace(stream_writer=writes.append),
+    )
+
+    async def handler(_request):
+        return await backend.aexecute(command)
+
+    result = await stream_mod.ExecuteStreamMiddleware().awrap_tool_call(request, handler)
+    return result, [w[stream_mod.TOOL_OUTPUT_KEY] for w in writes]
+
+
+async def test_live_output_reaches_the_writer_and_the_model_gets_the_same_result(agents_service):
+    runner = _StreamingRunner([
+        (0, {"stream": "stdout", "data": "line 1\n"}),
+        (0.25, {"stream": "stdout", "data": "line 2\n"}),
+        (0, {"stream": "stderr", "data": "warn\x1b\n"}),
+        (0, _result(stdout="line 1\nline 2\n", stderr="warn\n")),
+    ])
+    result, writes = await _run_live(agents_service, httpx.MockTransport(runner))
+
+    assert runner.paths == ["/v1/exec/stream"]
+    # The first line went out on its own (the window ran out while the runner was quiet).
+    assert writes[0] == {"tool_call_id": "call-1", "stream": "stdout", "text": "line 1\n"}
+    assert "".join(w["text"] for w in writes if w["stream"] == "stdout") == "line 1\nline 2\n"
+    assert [w["text"] for w in writes if w["stream"] == "stderr"] == ["warn\n"]  # control chars stripped
+    assert result.exit_code == 0 and "line 2" in result.output and "[stderr]\nwarn" in result.output
+
+
+async def test_a_burst_of_output_is_coalesced(agents_service):
+    runner = _StreamingRunner([(0, {"stream": "stdout", "data": f"{i}\n"}) for i in range(50)] + [(0, _result())])
+    _result_, writes = await _run_live(agents_service, httpx.MockTransport(runner))
+    assert len(writes) == 1 and writes[0]["text"] == "".join(f"{i}\n" for i in range(50))
+
+
+async def test_live_output_is_capped_at_the_result_cap(agents_service):
+    cap = _sandbox(agents_service).MAX_RESULT_CHARS
+    chunk = "x" * 4000
+    runner = _StreamingRunner([(0, {"stream": "stdout", "data": chunk})] * 40 + [(0, _result())])
+    _result_, writes = await _run_live(agents_service, httpx.MockTransport(runner))
+    assert sum(len(w["text"]) for w in writes) == cap
+
+
+async def test_an_older_runner_falls_back_to_the_plain_call(agents_service):
+    runner = _Runner(_ok(stdout="old\n"))
+    result, writes = await _run_live(agents_service, runner.transport)
+    assert [r.url.path for r in runner.stream_requests] == ["/v1/exec/stream"]
+    assert [r.url.path for r in runner.requests] == ["/v1/exec"]
+    assert writes == [] and "old" in result.output
+
+
+async def test_a_stream_error_line_is_an_error_result(agents_service):
+    runner = _StreamingRunner([(0, {"error": {"status": 503, "detail": "The sandbox is unavailable."}})])
+    result, _writes = await _run_live(agents_service, httpx.MockTransport(runner))
+    assert result.exit_code is None and "unavailable right now" in result.output
+
+
+async def test_a_stream_refusal_is_worded_like_the_plain_call(agents_service):
+    runner = _StreamingRunner([], status=422)
+    result, _writes = await _run_live(agents_service, httpx.MockTransport(runner))
+    assert runner.paths == ["/v1/exec/stream"]  # no second try
+    assert "rejected the request as invalid" in result.output
+
+
+async def test_a_stream_without_its_result_line_is_unreadable(agents_service):
+    runner = _StreamingRunner([(0, {"stream": "stdout", "data": "half"})])
+    result, writes = await _run_live(agents_service, httpx.MockTransport(runner))
+    assert writes and "unreadable" in result.output
+
+
+async def test_without_a_bound_call_there_is_no_stream(agents_service):
+    runner = _Runner(_ok())
+    await _backend(agents_service, runner).aexecute("echo hi")
+    assert runner.stream_requests == [] and [r.url.path for r in runner.requests] == ["/v1/exec"]
+
+
+async def test_live_output_keeps_every_piece_in_order_across_flush_boundaries(agents_service):
+    """Pieces arriving right around the flush window (a heartbeat) are sent
+    once each, in order, stdout and stderr interleaved as written."""
+    pieces = []
+    for i in range(40):
+        stream = "stderr" if i % 7 == 3 else "stdout"
+        pieces.append((0.1 if i % 3 == 0 else 0.0, {"stream": stream, "data": f"{i:02d} #{i}\n"}))
+    runner = _StreamingRunner(pieces + [(0, _result())])
+    _result_, writes = await _run_live(agents_service, httpx.MockTransport(runner))
+    sent = "".join(w["text"] for w in writes)
+    assert sent == "".join(item["data"] for _delay, item in pieces)
+    order = [int(line.split(" ")[0]) for line in sent.splitlines()]
+    assert order == sorted(order) == list(range(40))
+    stderr_lines = [line for w in writes if w["stream"] == "stderr" for line in w["text"].splitlines()]
+    assert stderr_lines == [f"{i:02d} #{i}" for i in range(40) if i % 7 == 3]

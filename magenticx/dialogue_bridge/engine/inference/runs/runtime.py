@@ -77,6 +77,22 @@ def _add_to_groups(groups: dict[Any, dict[str, int]], key: Any, contribution: di
 
 _TEXT_DELTA_TYPES = {"TEXT_MESSAGE_CHUNK", "TEXT_MESSAGE_CONTENT"}
 
+#: CUSTOM events relayed live but never stored: a running ``execute`` call's
+#: output pieces, which its ``TOOL_CALL_RESULT`` replaces (keeping them would
+#: store the output twice and bloat every replay).
+LIVE_ONLY_EVENTS = {"TOOL_OUTPUT_DELTA"}
+
+
+def is_live_only(event: dict[str, Any]) -> bool:
+    """Whether ``event`` (or the event a ``SUBAGENT_EVENT`` wraps) is live-only."""
+    if event.get("type") != "CUSTOM":
+        return False
+    if event.get("name") in LIVE_ONLY_EVENTS:
+        return True
+    value = event.get("value")
+    inner = value.get("event") if event.get("name") == "SUBAGENT_EVENT" and isinstance(value, dict) else None
+    return isinstance(inner, dict) and inner.get("type") == "CUSTOM" and inner.get("name") in LIVE_ONLY_EVENTS
+
 
 def _coalesce_key(event: dict[str, Any]) -> tuple[Any, ...] | None:
     """Merge identity for delta-bearing events. Consecutive stored events with
@@ -133,8 +149,11 @@ def append_coalesced(log: list[dict[str, Any]], event: dict[str, Any]) -> None:
     hydrates exactly like a run's timeline. Text and tool-argument deltas of
     the same message / call collapse into one event (``timestampEnd`` keeps the
     last one's time); ``SUBAGENT_EVENT`` envelopes merge one level down, on the
-    same ``task_id``. A copy is stored, never the caller's dict.
+    same ``task_id``. A copy is stored, never the caller's dict. A live-only
+    event (``LIVE_ONLY_EVENTS``: a running command's output) is not stored.
     """
+    if is_live_only(event):
+        return
     stored = deepcopy(event)
     if log:
         last = log[-1]
@@ -419,8 +438,9 @@ class InferenceRunRuntime:
         CHECKPOINT_COMMITTED).
 
         Every event lands in ``raw_events`` (the durable per-run log the UI
-        replays into its timeline); consecutive delta events are coalesced on
-        append. Aggregates (``content``/``thoughts``) are kept only for
+        replays into its timeline) except a live-only one (a running command's
+        output, still returned for the live stream); consecutive delta events
+        are coalesced on append. Aggregates (``content``/``thoughts``) are kept only for
         previews, search, voice read-aloud and export.
         """
         event_type = event.get("type")

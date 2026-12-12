@@ -11,6 +11,7 @@ import {
   RENDER_CHART_EVENT_TYPE,
   RenderChartPayloadSchema,
   SOURCES_EVENT_NAMES,
+  TOOL_OUTPUT_DELTA_EVENT_TYPE,
   SourcesPayloadSchema,
   SUBAGENT_COMPLETED_EVENT_TYPE,
   SUBAGENT_EVENT_TYPE,
@@ -555,6 +556,32 @@ function startTool(items: ThinkingBlock["items"], event: RawEvent): void {
   });
 }
 
+/**
+ * A call's first TOOL_CALL_ARGS delta as the args JSON. The deltas of a call
+ * concatenate into its arguments' own JSON (streamed fragments, or the whole
+ * args at once); runs stored before arguments streamed sent one delta
+ * `{"name": <tool>, "args": {…}}` instead, which is unwrapped here so
+ * `argsText` always holds the bare arguments. Only that exact shape (two keys,
+ * the call's own name) counts: a tool whose arguments merely contain `name`
+ * keeps them as they are.
+ */
+function legacyArgsDelta(delta: string, toolName: string): string {
+  if (!delta.trimStart().startsWith("{")) return delta;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(delta);
+  } catch {
+    return delta; // a streamed fragment: not JSON on its own
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return delta;
+  const record = parsed as Record<string, unknown>;
+  const keys = Object.keys(record);
+  if (keys.length !== 2 || record.name !== toolName || !("args" in record)) return delta;
+  const args = record.args;
+  if (typeof args === "string") return args;
+  return JSON.stringify(args && typeof args === "object" ? args : {});
+}
+
 function updateToolAt(
   block: ThinkingBlock,
   itemIndex: number,
@@ -626,9 +653,10 @@ function applyToolEvent(
   if (!path) return;
   const block = getBlock(path.block);
   if (type === "TOOL_CALL_ARGS") {
+    const delta = String(event.delta ?? "");
     updateToolAt(block, path.item, (tool) => ({
       ...tool,
-      argsText: tool.argsText + String(event.delta ?? ""),
+      argsText: tool.argsText ? tool.argsText + delta : legacyArgsDelta(delta, tool.name),
     }));
   } else if (type === "TOOL_CALL_END") {
     updateToolAt(block, path.item, (tool) =>
@@ -640,6 +668,8 @@ function applyToolEvent(
     const images = parseToolResultImages(event.images);
     updateToolAt(block, path.item, (tool) => ({
       ...tool,
+      // The result replaces what the command printed while it ran.
+      liveOutput: undefined,
       state: event.error ? "output-error" : "output-available",
       result: tool.result ? `${tool.result}\n\n${chunk}` : chunk,
       resultTruncated: Boolean(event.truncated) || tool.resultTruncated,
@@ -892,6 +922,47 @@ function foldSources(session: Session, value: unknown): void {
  * Give a tool step the pages its result named (a `SOURCES` event, plan 42).
  * The step shows them as cards; the result's text never reaches the browser.
  */
+/** The most live output a step keeps (oldest dropped first): what the agents
+ *  service sends is already capped near this, so it only bounds a long run. */
+const LIVE_OUTPUT_MAX_CHARS = 200_000;
+
+/**
+ * A running command's output piece (TOOL_OUTPUT_DELTA) onto its step's
+ * `liveOutput`: the same stream as the last piece extends it, the other one
+ * starts a new run. A step that already has its result ignores it.
+ */
+function appendToolOutput(
+  value: unknown,
+  paths: Record<string, { block: number; item: number }>,
+  getBlock: (index: number) => ThinkingBlock,
+): void {
+  const piece = (value ?? {}) as Record<string, unknown>;
+  const callId = typeof piece.toolCallId === "string" ? piece.toolCallId : "";
+  const stream = piece.stream === "stderr" ? "stderr" : piece.stream === "stdout" ? "stdout" : null;
+  const text = typeof piece.text === "string" ? piece.text : "";
+  const path = callId ? paths[callId] : undefined;
+  if (!path || !stream || !text) return;
+  updateToolAt(getBlock(path.block), path.item, (tool) => {
+    if (tool.state === "output-available" || tool.state === "output-error") return tool;
+    const runs = [...(tool.liveOutput ?? [])];
+    const last = runs[runs.length - 1];
+    if (last && last.stream === stream) runs[runs.length - 1] = { stream, text: last.text + text };
+    else runs.push({ stream, text });
+    let total = runs.reduce((sum, run) => sum + run.text.length, 0);
+    while (total > LIVE_OUTPUT_MAX_CHARS && runs.length) {
+      const over = total - LIVE_OUTPUT_MAX_CHARS;
+      if (runs[0].text.length <= over) {
+        total -= runs[0].text.length;
+        runs.shift();
+      } else {
+        runs[0] = { ...runs[0], text: runs[0].text.slice(over) };
+        total -= over;
+      }
+    }
+    return { ...tool, liveOutput: runs };
+  });
+}
+
 function attachToolSources(
   value: unknown,
   paths: Record<string, { block: number; item: number }>,
@@ -1247,6 +1318,13 @@ function applySubagentInnerEvent(session: Session, key: string, inner: RawEvent)
     return;
   }
 
+  if (type === "CUSTOM" && inner.name === TOOL_OUTPUT_DELTA_EVENT_TYPE) {
+    appendToolOutput(inner.value, subFold.toolPaths, (index) =>
+      subBlockForWrite<ThinkingBlock>(session, parentIndex, index),
+    );
+    return;
+  }
+
   if (type === "CUSTOM" && SOURCES_NAMES.has(String(inner.name))) {
     foldSources(session, inner.value);
     attachToolSources(inner.value, subFold.toolPaths, (index) =>
@@ -1422,6 +1500,13 @@ function applyEvent(session: Session, event: RawEvent): void {
     }
     if (name === USER_INTERJECTION_EVENT_TYPE) {
       pushUserInterjectionBlock(session, event);
+      return;
+    }
+
+    if (name === TOOL_OUTPUT_DELTA_EVENT_TYPE) {
+      appendToolOutput(event.value, foldMapForWrite(session, "toolPaths"), (index) =>
+        blockForWrite<ThinkingBlock>(session, index),
+      );
       return;
     }
 

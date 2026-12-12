@@ -222,7 +222,8 @@ const timeline = (items: TimelineToolExecution[], extra: Partial<RunTimeline> = 
     ...extra,
   }) as unknown as RunTimeline;
 
-const args = (name: string, value: Record<string, unknown>) => JSON.stringify({ name, args: value });
+// The step's argsText is the arguments' own JSON (the timeline unwraps the old wrapper).
+const args = (_name: string, value: Record<string, unknown>) => JSON.stringify(value);
 
 describe("the agent writing the open document", () => {
   it("is an edit_file / write_file call on its path with no result yet", () => {

@@ -223,11 +223,11 @@ def test_tool_message_result_emits_after_started(agents_service):
         tool_calls=[{"id": "tc-1", "name": "search", "args": {"q": "x"}}],
     )
     start_out = norm.handle_chunk(("updates", {"agent": {"messages": [ai]}}))
-    assert _names(start_out) == ["TOOL_CALL_START", "TOOL_CALL_ARGS"]
+    assert _names(start_out) == ["TOOL_CALL_START", "TOOL_CALL_ARGS", "TOOL_CALL_END"]
 
     tm = ToolMessage(content="the answer", tool_call_id="tc-1")
     out = norm.handle_chunk(("messages", tm))
-    assert _types(out) == ["TOOL_CALL_RESULT", "TOOL_CALL_END"]
+    assert _types(out) == ["TOOL_CALL_RESULT"]
     res = _decode(out[0])
     assert res["content"] == "the answer"
 
@@ -285,9 +285,9 @@ def test_updates_normal_tool_emits_start_args(agents_service):
     norm = _norm(agents_service)
     ai = AIMessage(content="", tool_calls=[{"id": "tc-9", "name": "calc", "args": {"a": 1}}])
     out = norm.handle_chunk(("updates", {"agent": {"messages": [ai]}}))
-    assert _names(out) == ["TOOL_CALL_START", "TOOL_CALL_ARGS"]
+    assert _names(out) == ["TOOL_CALL_START", "TOOL_CALL_ARGS", "TOOL_CALL_END"]
     args = _decode(out[1])
-    assert json.loads(args["delta"]) == {"name": "calc", "args": {"a": 1}}
+    assert json.loads(args["delta"]) == {"a": 1}
     assert "tc-9" in norm._open_tools
     assert "tc-9" in norm._started_tools
 
@@ -405,7 +405,7 @@ def test_updates_tool_message_result_path(agents_service):
     norm.handle_chunk(("updates", {"agent": {"messages": [ai]}}))
     tm = ToolMessage(content="done", tool_call_id="tc-5")
     out = norm.handle_chunk(("updates", {"tools": {"messages": [tm]}}))
-    assert _types(out) == ["TOOL_CALL_RESULT", "TOOL_CALL_END"]
+    assert _types(out) == ["TOOL_CALL_RESULT"]
 
 
 def test_updates_non_ai_non_tool_message_skipped(agents_service):
@@ -654,4 +654,185 @@ def test_a_resume_does_not_repeat_the_text_and_usage_of_the_approved_message(age
     )
     norm = _norm(agents_service, thread_id="t-resume")
     frames = norm.handle_chunk(("updates", {"HumanInTheLoopMiddleware.after_model": {"messages": [reply]}}))
-    assert _names(frames) == ["TOOL_CALL_START", "TOOL_CALL_ARGS"]
+    assert _names(frames) == ["TOOL_CALL_START", "TOOL_CALL_ARGS", "TOOL_CALL_END"]
+
+
+# ----------------------------------------------------------------------------
+# streamed tool-call arguments (messages mode: tool_call_chunks)
+# ----------------------------------------------------------------------------
+class _Clock:
+    """A settable ``time.monotonic`` for the coalescing window."""
+
+    def __init__(self):
+        self.now = 100.0
+
+    def monotonic(self):
+        return self.now
+
+
+@pytest.fixture
+def clock(agents_service, monkeypatch):
+    fake = _Clock()
+    monkeypatch.setattr(agents_service.normalizer, "time", fake)
+    return fake
+
+
+def _chunk(*parts, node="model"):
+    """A "messages" chunk carrying ``tool_call_chunks`` (index, id, name, args)."""
+    chunks = [
+        {"type": "tool_call_chunk", "index": index, "id": call_id, "name": name, "args": args}
+        for index, call_id, name, args in parts
+    ]
+    return ("messages", (AIMessageChunk(content="", tool_call_chunks=chunks), {"langgraph_node": node}))
+
+
+def _settle(*calls):
+    return ("updates", {"model": {"messages": [AIMessage(content="", tool_calls=list(calls))]}})
+
+
+def _args_text(frames, call_id):
+    return "".join(p["delta"] for p in _payloads(frames) if p["type"] == "TOOL_CALL_ARGS" and p["toolCallId"] == call_id)
+
+
+def test_streamed_args_open_the_card_early_and_end_at_the_settle(agents_service, clock):
+    norm = _norm(agents_service)
+    frames = norm.handle_chunk(_chunk((0, "w1", "write_file", "")))
+    assert _types(frames) == ["TOOL_CALL_START"]
+    assert _decode(frames[0])["toolCallName"] == "write_file"
+
+    clock.now += 0.1
+    first = norm.handle_chunk(_chunk((0, None, None, '{"file_path": "/a.md", ')))
+    second = norm.handle_chunk(_chunk((0, None, None, '"content": "Hel')))  # inside the window: held
+    clock.now += 0.1
+    third = norm.handle_chunk(_chunk((0, None, None, 'lo"}')))
+    assert _types(first) == ["TOOL_CALL_ARGS"]
+    assert second == []
+    assert _types(third) == ["TOOL_CALL_ARGS"]
+    assert _decode(third[0])["delta"] == '"content": "Hello"}'
+
+    settled = norm.handle_chunk(_settle({"id": "w1", "name": "write_file", "args": {"file_path": "/a.md", "content": "Hello"}}))
+    # The settled call is not sent again: only its END.
+    assert _types(settled) == ["TOOL_CALL_END"]
+    assert json.loads(_args_text(first + third, "w1")) == {"file_path": "/a.md", "content": "Hello"}
+
+    result = norm.handle_chunk(("messages", ToolMessage(content="Updated file /a.md", tool_call_id="w1")))
+    assert _types(result) == ["TOOL_CALL_RESULT"]
+
+
+def test_streamed_args_flush_on_size(agents_service, clock):
+    norm = _norm(agents_service)
+    norm.handle_chunk(_chunk((0, "w1", "write_file", "")))
+    big = "x" * 2100
+    frames = norm.handle_chunk(_chunk((0, None, None, '{"content": "' + big)))
+    assert _types(frames) == ["TOOL_CALL_ARGS"]
+
+
+def test_parallel_streamed_calls_keep_their_own_args(agents_service, clock):
+    norm = _norm(agents_service)
+    frames = []
+    frames += norm.handle_chunk(_chunk((0, "a", "search", ""), (1, "b", "fetch", "")))
+    clock.now += 0.1
+    frames += norm.handle_chunk(_chunk((0, None, None, '{"q": "ca')))
+    frames += norm.handle_chunk(_chunk((1, None, None, '{"url": "https://x"}')))
+    clock.now += 0.1
+    frames += norm.handle_chunk(_chunk((0, None, None, 'ts"}')))
+    frames += norm.handle_chunk(_settle(
+        {"id": "a", "name": "search", "args": {"q": "cats"}}, {"id": "b", "name": "fetch", "args": {"url": "https://x"}},
+    ))
+    starts = [p["toolCallId"] for p in _payloads(frames) if p["type"] == "TOOL_CALL_START"]
+    ends = [p["toolCallId"] for p in _payloads(frames) if p["type"] == "TOOL_CALL_END"]
+    assert starts == ["a", "b"]
+    assert sorted(ends) == ["a", "b"]
+    assert json.loads(_args_text(frames, "a")) == {"q": "cats"}
+    assert json.loads(_args_text(frames, "b")) == {"url": "https://x"}
+
+
+def test_a_one_chunk_provider_still_gets_one_card(agents_service, clock):
+    norm = _norm(agents_service)
+    frames = norm.handle_chunk(_chunk((0, "c1", "search", '{"q": "x"}')))
+    frames += norm.handle_chunk(_settle({"id": "c1", "name": "search", "args": {"q": "x"}}))
+    assert _types(frames) == ["TOOL_CALL_START", "TOOL_CALL_ARGS", "TOOL_CALL_END"]
+    assert json.loads(_args_text(frames, "c1")) == {"q": "x"}
+
+
+def test_a_call_without_streamed_args_gets_its_settled_args(agents_service, clock):
+    norm = _norm(agents_service)
+    frames = norm.handle_chunk(_chunk((0, "c1", "list_async_tasks", "")))
+    frames += norm.handle_chunk(_settle({"id": "c1", "name": "list_async_tasks", "args": {}}))
+    assert _types(frames) == ["TOOL_CALL_START", "TOOL_CALL_ARGS", "TOOL_CALL_END"]
+    assert json.loads(_args_text(frames, "c1")) == {}
+
+
+def test_streamed_args_that_differ_from_the_settled_ones_are_restarted(agents_service, clock):
+    norm = _norm(agents_service)
+    frames = norm.handle_chunk(_chunk((0, "c1", "search", '{"q": "x"')))  # never closed
+    frames += norm.handle_chunk(_settle({"id": "c1", "name": "search", "args": {"q": "x"}}))
+    assert _types(frames) == ["TOOL_CALL_START", "TOOL_CALL_ARGS", "TOOL_CALL_START", "TOOL_CALL_ARGS", "TOOL_CALL_END"]
+    assert json.loads(_decode(frames[3])["delta"]) == {"q": "x"}
+
+
+def test_a_streamed_call_that_never_settles_is_closed_as_failed(agents_service, clock):
+    norm = _norm(agents_service)
+    norm.handle_chunk(_chunk((0, "c1", "search", '{"q": ')))
+    frames = norm.handle_chunk(_settle())
+    assert _types(frames) == ["TOOL_CALL_END", "TOOL_CALL_RESULT"]
+    [result] = [p for p in _payloads(frames) if p["type"] == "TOOL_CALL_RESULT"]
+    assert result["error"] is True
+    # Its late result (if any) is not a second card.
+    assert norm.handle_chunk(("messages", ToolMessage(content="x", tool_call_id="c1"))) == []
+
+
+def test_special_tools_are_not_streamed_as_cards(agents_service, clock):
+    norm = _norm(agents_service)
+    frames = norm.handle_chunk(_chunk((0, "p1", "write_todos", '{"todos": []}')))
+    assert frames == []
+    frames = norm.handle_chunk(_settle({"id": "p1", "name": "write_todos", "args": {"todos": [{"content": "a", "status": "pending"}]}}))
+    assert "TOOL_CALL_START" not in _types(frames)
+
+
+def test_a_model_inside_a_tool_opens_no_card(agents_service, clock):
+    norm = _norm(agents_service)
+    assert norm.handle_chunk(_chunk((0, "x1", "search", '{"q": "x"}'), node="tools")) == []
+
+
+def test_a_streamed_call_ends_the_reply_text_before_it(agents_service, clock):
+    norm = _norm(agents_service)
+    frames = norm.handle_chunk(("messages", (AIMessageChunk(content="Writing it now."), {"langgraph_node": "model"})))
+    frames += norm.handle_chunk(_chunk((0, "w1", "write_file", "")))
+    frames += norm.handle_chunk(("updates", {"model": {"messages": [AIMessage(
+        content="Writing it now.", tool_calls=[{"id": "w1", "name": "write_file", "args": {}}],
+    )]}}))
+    assert _types(frames) == [
+        "TEXT_MESSAGE_START", "TEXT_MESSAGE_CHUNK", "TEXT_MESSAGE_END",
+        "TOOL_CALL_START", "TOOL_CALL_ARGS", "TOOL_CALL_END",
+    ]
+
+
+# ----------------------------------------------------------------------------
+# custom mode: a running execute call's output (TOOL_OUTPUT_DELTA)
+# ----------------------------------------------------------------------------
+def _output(call_id, text, stream="stdout"):
+    return ("custom", {"mx_tool_output": {"tool_call_id": call_id, "stream": stream, "text": text}})
+
+
+def test_live_tool_output_lands_on_its_open_card(agents_service):
+    norm = _norm(agents_service)
+    norm.handle_chunk(_settle({"id": "x1", "name": "execute", "args": {"command": "ls"}}))
+    frames = norm.handle_chunk(_output("x1", "a.csv\n"))
+    assert _names(frames) == ["TOOL_OUTPUT_DELTA"]
+    assert _decode(frames[0])["value"] == {"toolCallId": "x1", "stream": "stdout", "text": "a.csv\n"}
+    assert _decode(norm.handle_chunk(_output("x1", "boom", "stderr"))[0])["value"]["stream"] == "stderr"
+
+
+def test_live_tool_output_without_an_open_card_is_dropped(agents_service):
+    norm = _norm(agents_service)
+    assert norm.handle_chunk(_output("nope", "x")) == []
+    norm.handle_chunk(_settle({"id": "x1", "name": "execute", "args": {}}))
+    norm.handle_chunk(("messages", ToolMessage(content="done", tool_call_id="x1")))
+    assert norm.handle_chunk(_output("x1", "late")) == []  # settled: the result replaced it
+
+
+def test_other_custom_writes_are_ignored(agents_service):
+    norm = _norm(agents_service)
+    assert norm.handle_chunk(("custom", {"something": "else"})) == []
+    assert norm.handle_chunk(("custom", b"data: {}\n\n")) == []

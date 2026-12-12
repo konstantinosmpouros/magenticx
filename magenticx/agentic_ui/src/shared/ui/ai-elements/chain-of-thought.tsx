@@ -220,7 +220,10 @@ export const ChainOfThoughtPeek = memo(
                 animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
                 exit={reduce ? { opacity: 0 } : { opacity: 0, y: -16, scale: 0.97, filter: "blur(3px)" }}
                 transition={{ duration: 0.34, ease: EASE_ENTER }}
-                className="pointer-events-none pb-1 pt-1 opacity-70 saturate-50 [&_.animate-in]:animate-none [&_p]:my-0 [&_p]:line-clamp-3"
+                // A preview, so not clickable — except a part marked
+                // `data-peek-interactive` (a running command's panel, whose
+                // output the reader scrolls and opens or closes while it runs).
+                className="pointer-events-none pb-1 pt-1 opacity-70 saturate-50 [&_.animate-in]:animate-none [&_p]:my-0 [&_p]:line-clamp-3 [&_[data-peek-interactive]]:pointer-events-auto"
               >
                 {children}
               </motion.div>

@@ -18,13 +18,28 @@ import {
   parsePathList,
   type ToolArgs,
 } from "@/features/chat/lib/toolPresentation";
-import { partialToolArgs, relativePath, splitRelative } from "@/features/chat/lib/toolOutcome";
+import { relativePath, splitRelative } from "@/features/chat/lib/toolOutcome";
+import { partialToolArgs } from "@/shared/lib/partialToolArgs";
 import { EvictedView, Expandable, FileChip, FileContent, FilePane, Quiet } from "./FileParts";
 
 const text = (args: ToolArgs, key: string): string => (typeof args[key] === "string" ? (args[key] as string) : "");
 
 const lineCount = (content: string): number => (content ? content.replace(/\n$/, "").split("\n").length : 0);
 const lines = (count: number): string => `${count} ${count === 1 ? "line" : "lines"}`;
+
+/** Lines of a file still being written that the live pane shows: its newest ones. */
+const LIVE_TAIL_LINES = 14;
+
+/** The last `count` lines of `content` — what a growing file pane shows, so the
+ * text being written stays in view and a long file is never rendered whole. */
+const tailLines = (content: string, count: number): string => {
+  let at = content.length;
+  for (let seen = 0; seen < count; seen += 1) {
+    at = at > 0 ? content.lastIndexOf("\n", at - 1) : -1;
+    if (at < 0) return content;
+  }
+  return content.slice(at + 1);
+};
 
 const KIND_NAMES: Record<string, string> = {
   markdown: "Markdown",
@@ -191,7 +206,7 @@ export function WriteView({ args }: { args: ToolArgs }) {
   );
 }
 
-/** `write_file` while its arguments stream: the file it is writing and the text so far, never JSON. */
+/** `write_file` while its arguments stream: the file it is writing and its newest lines so far, never JSON. */
 export function StreamingWrite({ argsText }: { argsText: string }) {
   const { values, closed } = partialToolArgs(argsText);
   const path = closed.has("file_path") ? values.file_path : "";
@@ -204,7 +219,7 @@ export function StreamingWrite({ argsText }: { argsText: string }) {
     >
       {content ? (
         <pre className="max-h-56 overflow-hidden whitespace-pre-wrap break-words px-3 py-2 font-mono text-xs leading-5 text-foreground/90">
-          {content}
+          {tailLines(content, LIVE_TAIL_LINES)}
           <span aria-hidden className="ml-px inline-block h-3.5 w-[2px] translate-y-0.5 animate-pulse bg-primary" />
         </pre>
       ) : (
@@ -218,11 +233,15 @@ export function StreamingWrite({ argsText }: { argsText: string }) {
   );
 }
 
-/** `edit_file`: the lines it removes and adds — the same view whether it worked or not. */
-export function DiffView({ args }: { args: ToolArgs }) {
+/**
+ * `edit_file`: the lines it removes and adds — the same view whether it worked
+ * or not, and building line by line while its arguments stream (`live`).
+ */
+export function DiffView({ args, live = false }: { args: ToolArgs; live?: boolean }) {
   const path = text(args, "file_path");
   const removed = text(args, "old_string").split("\n");
-  const added = text(args, "new_string").split("\n");
+  // While streaming, an edit whose new text has not begun shows its removals alone.
+  const added = live && !("new_string" in args) ? [] : text(args, "new_string").split("\n");
   const row = (sign: "-" | "+", line: string, index: number) => (
     <div
       key={`${sign}${index}`}
@@ -240,6 +259,7 @@ export function DiffView({ args }: { args: ToolArgs }) {
   return (
     <FilePane
       path={path}
+      live={live ? `Editing ${basename(path)}…` : undefined}
       kind={`−${removed.length} +${added.length}${args.replace_all === true ? " · every occurrence" : ""}`}
     >
       <div className="py-1 font-mono text-[11.5px] leading-5" aria-label={`Changes to ${basename(path)}`}>

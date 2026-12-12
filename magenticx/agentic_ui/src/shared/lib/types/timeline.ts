@@ -108,7 +108,14 @@ export type TimelineToolExecution = {
   /** The pages this call's result named (plan 42): shown as cards in place of
    *  the result, whose text is never sent to the browser. */
   sources?: CitationSource[];
+  /** What a running command printed so far (TOOL_OUTPUT_DELTA, live only):
+   *  consecutive pieces of one stream merged, oldest dropped past a cap. The
+   *  call's result replaces it. */
+  liveOutput?: TimelineLiveOutput[];
 };
+
+/** One run of a running command's output from one stream. */
+export type TimelineLiveOutput = { stream: "stdout" | "stderr"; text: string };
 
 /**
  * A sub-agent handing part of its task to a sub-agent of its own: where, in

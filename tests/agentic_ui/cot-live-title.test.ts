@@ -19,7 +19,7 @@ const tool = (name: string, args: unknown = {}): ThinkingBlockItem =>
     kind: "tool",
     id: `tool-${name}`,
     name,
-    argsText: JSON.stringify({ name, args }),
+    argsText: JSON.stringify(args),
     state: "input-available",
   }) as unknown as ThinkingBlockItem;
 

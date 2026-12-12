@@ -108,6 +108,47 @@ def test_a_streamed_thought_is_one_step_live_and_stored():
     assert stored == ["Look it up.", "Answer short."]
 
 
+def test_streamed_tool_args_are_relayed_live_and_stored_as_one_delta_per_call():
+    """The agents service streams a call's arguments as many TOOL_CALL_ARGS
+    fragments: each is relayed live as it is, while the stored log keeps one
+    event per call (parallel calls interleaved stay apart, joined per id)."""
+    runtime = InferenceRunRuntime()
+    events = [
+        {"type": "TOOL_CALL_START", "toolCallId": "a", "toolCallName": "write_file", "timestamp": 1},
+        {"type": "TOOL_CALL_ARGS", "toolCallId": "a", "delta": '{"file_path": "/a.md", ', "timestamp": 2},
+        {"type": "TOOL_CALL_ARGS", "toolCallId": "a", "delta": '"content": "Hel', "timestamp": 3},
+        {"type": "TOOL_CALL_ARGS", "toolCallId": "a", "delta": 'lo"}', "timestamp": 4},
+        {"type": "TOOL_CALL_START", "toolCallId": "b", "toolCallName": "search", "timestamp": 5},
+        {"type": "TOOL_CALL_ARGS", "toolCallId": "b", "delta": '{"q": ', "timestamp": 6},
+        {"type": "TOOL_CALL_ARGS", "toolCallId": "b", "delta": '"x"}', "timestamp": 7},
+        {"type": "TOOL_CALL_END", "toolCallId": "a", "timestamp": 8},
+        {"type": "TOOL_CALL_END", "toolCallId": "b", "timestamp": 9},
+    ]
+    relayed = [runtime.apply_event(dict(event)) for event in events]
+
+    assert [e["delta"] for e in relayed if e["type"] == "TOOL_CALL_ARGS"] == [
+        '{"file_path": "/a.md", ', '"content": "Hel', 'lo"}', '{"q": ', '"x"}',
+    ]
+    stored = [e for e in runtime.raw_events if e["type"] == "TOOL_CALL_ARGS"]
+    assert [(e["toolCallId"], e["delta"]) for e in stored] == [
+        ("a", '{"file_path": "/a.md", "content": "Hello"}'), ("b", '{"q": "x"}'),
+    ]
+    assert stored[0]["timestampEnd"] == 4
+    assert [e["type"] for e in runtime.raw_events] == [
+        "TOOL_CALL_START", "TOOL_CALL_ARGS", "TOOL_CALL_START", "TOOL_CALL_ARGS", "TOOL_CALL_END", "TOOL_CALL_END",
+    ]
+
+
+def test_a_sub_agents_streamed_tool_args_are_stored_as_one_delta():
+    runtime = InferenceRunRuntime()
+    for delta in ('{"q": ', '"x"}'):
+        runtime.apply_event({"type": "CUSTOM", "name": "SUBAGENT_EVENT", "value": {
+            "task_id": "t1", "event": {"type": "TOOL_CALL_ARGS", "toolCallId": "c", "delta": delta},
+        }})
+    [stored] = runtime.raw_events
+    assert stored["value"]["event"]["delta"] == '{"q": "x"}'
+
+
 def test_apply_tool_call_start_records_tool_thought():
     runtime = InferenceRunRuntime()
     runtime.apply_event({"type": "TOOL_CALL_START", "toolCallName": "search"})
@@ -871,3 +912,16 @@ def test_an_image_preview_survives_however_long_it_is():
 def test_non_string_content_is_untouched():
     event = {"type": "TOOL_CALL_RESULT", "content": {"not": "a string"}}
     assert _truncate(event) is event
+
+
+def test_live_tool_output_is_relayed_but_never_stored():
+    """TOOL_OUTPUT_DELTA (a running command's output) goes out live; the stored
+    log keeps only the result that replaces it — top level or wrapped."""
+    runtime = InferenceRunRuntime()
+    delta = {"type": "CUSTOM", "name": "TOOL_OUTPUT_DELTA", "value": {"toolCallId": "x", "stream": "stdout", "text": "a\n"}}
+    relayed = runtime.apply_event(dict(delta))
+    wrapped = runtime.apply_event({"type": "CUSTOM", "name": "SUBAGENT_EVENT", "value": {"task_id": "t1", "event": dict(delta)}})
+    runtime.apply_event({"type": "TOOL_CALL_RESULT", "toolCallId": "x", "content": "a\n"})
+
+    assert relayed is not None and relayed["value"]["text"] == "a\n" and wrapped is not None
+    assert [e["type"] for e in runtime.raw_events] == ["TOOL_CALL_RESULT"]

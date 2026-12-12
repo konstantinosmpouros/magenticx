@@ -222,11 +222,11 @@ def test_a_failed_launch_shows_as_an_errored_tool_call(normalizer, result):
 
     out = norm.handle_chunk(("messages", result))
 
-    assert _kinds(out) == ["TOOL_CALL_START", "TOOL_CALL_ARGS", "TOOL_CALL_RESULT", "TOOL_CALL_END"]
+    assert _kinds(out) == ["TOOL_CALL_START", "TOOL_CALL_ARGS", "TOOL_CALL_END", "TOOL_CALL_RESULT"]
     payloads = [_decode(f) for f in out]
     assert payloads[0]["toolCallName"] == "start_async_task"
-    assert json.loads(payloads[1]["delta"])["args"]["subagent_type"] == "researcher"
-    assert payloads[2]["error"] is True
+    assert json.loads(payloads[1]["delta"])["subagent_type"] == "researcher"
+    assert payloads[3]["error"] is True
 
 
 def test_the_other_task_tools_keep_an_ordinary_tool_card(normalizer):
@@ -240,8 +240,8 @@ def test_the_other_task_tools_keep_an_ordinary_tool_card(normalizer):
         ("messages", ToolMessage(content='{"status": "running"}', tool_call_id="chk-1", name="check_async_task"))
     )
 
-    assert _kinds(started) == ["TOOL_CALL_START", "TOOL_CALL_ARGS"]
-    assert _kinds(ended) == ["TOOL_CALL_RESULT", "TOOL_CALL_END"]
+    assert _kinds(started) == ["TOOL_CALL_START", "TOOL_CALL_ARGS", "TOOL_CALL_END"]
+    assert _kinds(ended) == ["TOOL_CALL_RESULT"]
 
 
 def test_an_update_shows_the_tasks_live_card_in_this_answer(normalizer):
@@ -304,8 +304,8 @@ def test_a_call_to_the_removed_task_tool_is_an_ordinary_tool_card(normalizer):
     ended = norm.handle_chunk(("messages", ToolMessage(
         content="Error: task is not a valid tool", tool_call_id="task-1", name="task", status="error")))
 
-    assert _kinds(started) == ["TOOL_CALL_START", "TOOL_CALL_ARGS"]
-    assert _kinds(ended) == ["TOOL_CALL_RESULT", "TOOL_CALL_END"]
+    assert _kinds(started) == ["TOOL_CALL_START", "TOOL_CALL_ARGS", "TOOL_CALL_END"]
+    assert _kinds(ended) == ["TOOL_CALL_RESULT"]
     assert _decode(ended[0])["error"] is True
 
 

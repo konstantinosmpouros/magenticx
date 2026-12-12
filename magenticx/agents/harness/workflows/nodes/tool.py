@@ -116,7 +116,7 @@ class ToolNode(WorkflowNode):
         cfg: ToolConfig = ctx.config
         name = cfg.tool.name
         call_id = f"{ctx.run.run_id}:{ctx.execution_id}"
-        send(ctx.writer, [ctx.emitter.tool_call_start(call_id, name), ctx.emitter.tool_call_args(call_id, name, cfg.args)])
+        send(ctx.writer, [ctx.emitter.tool_call_start(call_id, name), ctx.emitter.tool_call_args(call_id, cfg.args)])
         try:
             async with asyncio.timeout(cfg.timeout_seconds):
                 if cfg.tool.source == "native":

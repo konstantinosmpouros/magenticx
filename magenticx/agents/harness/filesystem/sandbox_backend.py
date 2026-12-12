@@ -22,6 +22,14 @@ What it does, and what it deliberately does not:
   runner over mTLS with the trusted-proxy header — the same two controls as
   every internal hop. The agents container still has no Docker socket and no
   capabilities.
+* **Its output shows while it runs.** Inside a graph's ``execute`` call
+  (``harness.middlewares.execute_stream`` binds the call's id and stream
+  writer) the call is ``POST /v1/exec/stream`` instead: the runner's NDJSON
+  output lines are cleaned, coalesced (:data:`LIVE_FLUSH_SECONDS` /
+  :data:`LIVE_FLUSH_CHARS`), capped at :data:`MAX_RESULT_CHARS` and written to
+  the stream writer for the UI, and its last line is the same result as
+  ``/v1/exec`` — the model reads only that. A runner without the endpoint
+  (404/405) gets the old ``/v1/exec`` call, silently.
 * **The files travel with the call.** A conversation's files are rows
   (plan 36), not a directory, so there is nothing to mount. Before the call the
   conversation's ``/conversation/input/`` (the uploads) and
@@ -53,7 +61,9 @@ import asyncio
 import base64
 import binascii
 import hashlib
+import json
 import re
+import time
 from typing import Any, Literal
 
 import httpx
@@ -69,10 +79,18 @@ from harness.conversation_files import paths as conv_paths
 from harness.filesystem.layout import safe_segment
 from harness.filesystem.scratch_backend import BranchScratchBackend
 from harness.filesystem.scratch_store import BranchScratchStore
+from harness.middlewares.execute_stream import ExecuteStreamTarget, current_execute_stream
 
 logger = get_logger(__name__)
 
 EXEC_PATH = "/v1/exec"
+#: The same call with its output live (NDJSON); older runners answer 404.
+EXEC_STREAM_PATH = "/v1/exec/stream"
+#: Live output is sent on once this long passed since its first held piece, or
+#: once this much is held, whichever first: a chatty command must not flood
+#: the run's event log, a quiet one must still show each line promptly.
+LIVE_FLUSH_SECONDS = 0.1
+LIVE_FLUSH_CHARS = 4096
 #: The runner's own bound on a command (contract: 1..16000 chars). Checked here
 #: too, so an oversized command is refused without a round trip.
 MAX_COMMAND_CHARS = 16000
@@ -199,6 +217,54 @@ def format_result(result: _ExecResult, notes: list[str] | None = None) -> Execut
     return ExecuteResponse(output=output, exit_code=result.exit_code, truncated=truncated)
 
 
+class _LiveOutput:
+    """Coalesces a running command's output pieces for the stream writer.
+
+    Pieces of one stream join until :data:`LIVE_FLUSH_CHARS` are held or
+    :data:`LIVE_FLUSH_SECONDS` passed since the first of them (the caller waits
+    :meth:`wait_seconds` for the next line, then flushes); a switch of stream
+    sends what is held first, so stdout and stderr keep their order. The total
+    is capped at :data:`MAX_RESULT_CHARS`, the most the final result shows.
+    """
+
+    def __init__(self, target: ExecuteStreamTarget) -> None:
+        self._target = target
+        self._stream: str | None = None
+        self._held: list[str] = []
+        self._held_chars = 0
+        self._since = 0.0
+        self._sent_chars = 0
+
+    def add(self, stream: str, text: str) -> None:
+        """Hold one piece (cleaned and capped); send what is due."""
+        room = MAX_RESULT_CHARS - self._sent_chars - self._held_chars
+        text = _clean(text)[: max(room, 0)]
+        if not text:
+            return
+        if self._stream is not None and self._stream != stream:
+            self.flush()
+        if not self._held:
+            self._since = time.monotonic()
+        self._stream = stream
+        self._held.append(text)
+        self._held_chars += len(text)
+        if self._held_chars >= LIVE_FLUSH_CHARS:
+            self.flush()
+
+    def wait_seconds(self) -> float | None:
+        """How long the next line may take before the held text is sent; None when nothing is held."""
+        if not self._held:
+            return None
+        return max(0.0, LIVE_FLUSH_SECONDS - (time.monotonic() - self._since))
+
+    def flush(self) -> None:
+        """Send what is held as one piece."""
+        if self._held and self._stream is not None:
+            self._target.send(self._stream, "".join(self._held))
+            self._sent_chars += self._held_chars
+        self._held, self._held_chars = [], 0
+
+
 class RemoteSandboxBackend(BranchScratchBackend, SandboxBackendProtocol):
     """Branch-scratch file operations + ``execute`` in the sandbox runner.
 
@@ -269,6 +335,7 @@ class RemoteSandboxBackend(BranchScratchBackend, SandboxBackendProtocol):
             # refuse rather than mint an execute path that points nowhere.
             raise RuntimeError("RemoteSandboxBackend needs SANDBOX_RUNNER_URL.")
         self._exec_url = f"{base.rstrip('/')}{EXEC_PATH}"
+        self._stream_url = f"{base.rstrip('/')}{EXEC_STREAM_PATH}"
         self._transport = transport
         self._async_transport = async_transport
 
@@ -312,6 +379,7 @@ class RemoteSandboxBackend(BranchScratchBackend, SandboxBackendProtocol):
         notes: list[str] = []
         if self._files is not None:
             payload["files"], notes = await self._collect_files()
+        target = current_execute_stream()
         try:
             async with httpx.AsyncClient(
                 timeout=http_timeout,
@@ -319,15 +387,97 @@ class RemoteSandboxBackend(BranchScratchBackend, SandboxBackendProtocol):
                 cert=get_httpx_client_cert(),
                 transport=self._async_transport,
             ) as client:
-                response = await client.post(self._exec_url, json=payload, headers=self._headers())
+                parsed = None
+                if target is not None:
+                    parsed = await self._exec_streaming(client, payload, target)
+                if parsed is None:  # no live output wanted, or a runner without the endpoint
+                    response = await client.post(self._exec_url, json=payload, headers=self._headers())
+                    parsed = self._parse(response, payload)
         except httpx.HTTPError as exc:
             return self._transport_error(exc, payload)
-        parsed = self._parse(response, payload)
         if isinstance(parsed, ExecuteResponse):
             return parsed  # a failed call writes nothing back
         if self._files is not None:
             notes.extend(await self._store_outputs(parsed))
         return format_result(parsed, notes)
+
+    # -- live output ---------------------------------------------------------------
+    async def _exec_streaming(
+        self, client: httpx.AsyncClient, payload: dict[str, Any], target: ExecuteStreamTarget
+    ) -> _ExecResult | ExecuteResponse | None:
+        """``POST /v1/exec/stream``: the output to ``target`` as it comes, then the
+        result. None when the runner has no such endpoint (the caller then makes
+        the plain call); an error result for a refusal, as :meth:`_parse` words it."""
+        async with client.stream("POST", self._stream_url, json=payload, headers=self._headers()) as response:
+            if response.status_code in (404, 405):
+                return None
+            if response.status_code != 200:
+                await response.aread()
+                return self._parse(response, payload)
+            return await self._read_stream(response, payload, target)
+
+    async def _read_stream(
+        self, response: httpx.Response, payload: dict[str, Any], target: ExecuteStreamTarget
+    ) -> _ExecResult | ExecuteResponse:
+        """Relay the output lines (coalesced) and return the final line's result.
+
+        Lines are read by a task into a queue so the held output can be sent
+        when :data:`LIVE_FLUSH_SECONDS` run out even while the command is
+        silent. The queue is bounded by the runner's own output caps.
+        """
+        live = _LiveOutput(target)
+        lines: asyncio.Queue[str | None] = asyncio.Queue()
+
+        async def read() -> None:
+            try:
+                async for line in response.aiter_lines():
+                    lines.put_nowait(line)
+            finally:
+                lines.put_nowait(None)
+
+        reader = asyncio.ensure_future(read())
+        # One pending get at a time, kept across flush windows: cancelling a
+        # get on a timeout (``wait_for``) can drop the line it had just taken
+        # when both happen in the same loop turn, a hole at a flush boundary.
+        getter: asyncio.Future | None = None
+        final: dict[str, Any] | None = None
+        try:
+            while True:
+                if getter is None:
+                    getter = asyncio.ensure_future(lines.get())
+                done, _ = await asyncio.wait({getter}, timeout=live.wait_seconds())
+                if not done:
+                    live.flush()  # the window ran out while the command was quiet
+                    continue
+                line, getter = getter.result(), None
+                if line is None:
+                    break
+                try:
+                    item = json.loads(line) if line.strip() else None
+                except ValueError:
+                    item = None
+                if not isinstance(item, dict):
+                    continue
+                if isinstance(item.get("stream"), str) and isinstance(item.get("data"), str):
+                    if item["stream"] in ("stdout", "stderr"):
+                        live.add(item["stream"], item["data"])
+                elif "result" in item or "error" in item:
+                    final = item
+            live.flush()
+            await reader  # a broken connection surfaces here, as an httpx error
+        finally:
+            if getter is not None and not getter.done():
+                getter.cancel()
+            if not reader.done():
+                reader.cancel()
+        if final is not None and isinstance(final.get("error"), dict):
+            status = final["error"].get("status")
+            return self._status_error(status if isinstance(status, int) else 500, payload)
+        try:
+            return _ExecResult.model_validate((final or {})["result"])
+        except (KeyError, TypeError, ValidationError):
+            self._log("sandbox_exec_unreadable", "The sandbox runner answered with an unreadable body", payload)
+            return _error("the sandbox answered with something unreadable; treat the command as failed.")
 
     # -- the files, both ways ----------------------------------------------------
     async def _collect_files(self) -> tuple[list[dict[str, str]], list[str]]:
@@ -524,25 +674,7 @@ class RemoteSandboxBackend(BranchScratchBackend, SandboxBackendProtocol):
         """The runner's result, or the error result for the model."""
         status = response.status_code
         if status != 200:
-            self._log(
-                "sandbox_exec_refused",
-                "The sandbox runner refused or failed an exec call",
-                payload,
-                status_code=status,
-            )
-            if status == 503:
-                return _error(
-                    "the sandbox is unavailable right now (its isolation runtime is not "
-                    "healthy), so the command did not run."
-                )
-            if status in (400, 413, 422):
-                return _error(
-                    "the sandbox rejected the request as invalid — for example a timeout above "
-                    "its limit or too many files. Retry without a timeout or with a shorter one."
-                )
-            if 400 <= status < 500:
-                return _error(f"the sandbox refused the request (HTTP {status}); the command did not run.")
-            return _error(f"the sandbox failed (HTTP {status}); the command did not run.")
+            return self._status_error(status, payload)
         try:
             return _ExecResult.model_validate(response.json())
         except (ValueError, ValidationError):
@@ -553,9 +685,32 @@ class RemoteSandboxBackend(BranchScratchBackend, SandboxBackendProtocol):
             )
             return _error("the sandbox answered with something unreadable; treat the command as failed.")
 
+    def _status_error(self, status: int, payload: dict[str, Any]) -> ExecuteResponse:
+        """A refused or failed call (an HTTP status, or a stream's error line), for the model."""
+        self._log(
+            "sandbox_exec_refused",
+            "The sandbox runner refused or failed an exec call",
+            payload,
+            status_code=status,
+        )
+        if status == 503:
+            return _error(
+                "the sandbox is unavailable right now (its isolation runtime is not "
+                "healthy), so the command did not run."
+            )
+        if status in (400, 413, 422):
+            return _error(
+                "the sandbox rejected the request as invalid — for example a timeout above "
+                "its limit or too many files. Retry without a timeout or with a shorter one."
+            )
+        if 400 <= status < 500:
+            return _error(f"the sandbox refused the request (HTTP {status}); the command did not run.")
+        return _error(f"the sandbox failed (HTTP {status}); the command did not run.")
+
 
 __all__ = [
     "EXEC_PATH",
+    "EXEC_STREAM_PATH",
     "MAX_COMMAND_CHARS",
     "MAX_TRANSFER_BYTES",
     "MAX_TRANSFER_FILES",

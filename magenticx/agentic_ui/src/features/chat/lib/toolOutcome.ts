@@ -9,6 +9,7 @@
  * the message's own first sentence, never to a raw dump.
  */
 import { parseEvictedToolResult } from "@/shared/lib/evictedToolResult";
+import { partialToolArgs } from "@/shared/lib/partialToolArgs";
 import type { TimelineToolExecution } from "@/shared/lib/types";
 
 import {
@@ -30,32 +31,6 @@ const str = (args: ToolArgs | null | undefined, key: string): string =>
 // ---------------------------------------------------------------------------
 // Arguments still streaming
 // ---------------------------------------------------------------------------
-
-/**
- * Arguments that are still streaming (`{"name": …, "args": {"file_path": "…",
- * "content": "…`), read leniently key by key: a value without its closing
- * quote is the text so far. `closed` names the values that are complete. The
- * step shows these as words ("Writing summary.md…"), never as JSON.
- */
-export function partialToolArgs(argsText: string): { values: Record<string, string>; closed: Set<string> } {
-  const values: Record<string, string> = {};
-  const closed = new Set<string>();
-  const body = argsText.indexOf('"args"') >= 0 ? argsText.slice(argsText.indexOf('"args"') + 6) : argsText;
-  const pair = /"([A-Za-z_]+)"\s*:\s*"((?:\\.|[^"\\])*)(\\?)("?)/g;
-  for (let match = pair.exec(body); match; match = pair.exec(body)) {
-    const [, key, raw, , quote] = match;
-    let text: string;
-    try {
-      text = JSON.parse(`"${raw}"`) as string;
-    } catch {
-      // An escape cut in half at the end of the stream.
-      text = raw.replace(/\\n/g, "\n").replace(/\\t/g, "\t").replace(/\\"/g, '"').replace(/\\\\/g, "\\");
-    }
-    values[key] = text;
-    if (quote) closed.add(key);
-  }
-  return { values, closed };
-}
 
 /**
  * The live title of a `write_file` whose arguments still stream ("Writing
@@ -270,20 +245,52 @@ export function commandPhrase(command: string): string {
   return first ? `run ${first}` : "run a command";
 }
 
+/** Shell words that open a clause whose own words are not a program to name. */
+const SHELL_CLAUSES = new Set(["for", "while", "until", "if", "elif", "case", "select", "function"]);
+
+/** Shell words that only set up a program, never the program itself. */
+const COMMAND_PREFIXES = new Set(["sudo", "env", "time", "exec", "nohup", "then", "do", "else", "fi", "done"]);
+
+/**
+ * The programs a command runs (`git`, `python, pip`), each once and in order,
+ * muted after the panel's description: the first word of every part between
+ * `&&`, `||`, `;`, `|` and new lines, past env assignments and `cd`.
+ */
+export function commandPrograms(command: string): string[] {
+  const found: string[] = [];
+  // A heredoc's body is the program's input, not commands (cut, too, while it still streams).
+  const shell = command
+    .replace(/<<-?\s*['"]?(\w+)['"]?[^\n]*\n[\s\S]*?\n\s*\1[ \t]*(?=\n|$)/g, "")
+    .replace(/<<-?\s*['"]?\w+['"]?[^\n]*\n[\s\S]*$/, "")
+    // A quoted argument is never a command, whatever `|` or `;` it holds (`grep 'A|B'`).
+    .replace(/'[^'\n]*'|"(?:\\.|[^"\\\n])*"/g, "''");
+  for (const part of shell.split(/&&|\|\||;|\||\n/)) {
+    const words = part.trim().split(/\s+/).filter(Boolean);
+    // A change of folder runs nothing; a loop or test header (`for i in …`) is shell, not a program.
+    if (words[0] === "cd" || SHELL_CLAUSES.has(words[0] ?? "")) continue;
+    const program = words.find((word) => !/^[A-Za-z_][A-Za-z0-9_]*=/.test(word) && !COMMAND_PREFIXES.has(word));
+    if (!program) continue;
+    const name = basename(program.replace(/^["'(]+|["')]+$/g, ""));
+    if (name && /^[\w.+-]+$/.test(name) && !found.includes(name)) found.push(name);
+  }
+  return found;
+}
+
 /** The step title of a command: the agent's `description`, else the phrase, capitalised. */
 export function executeTitle(args: ToolArgs | null): string {
   const what = str(args, "description").trim() || commandPhrase(str(args, "command"));
   return what.charAt(0).toUpperCase() + what.slice(1);
 }
 
-export type ExecuteFooterTone = "ok" | "fail" | "warn" | "busy" | "muted";
+export type ExecuteStatusTone = "ok" | "fail" | "warn" | "busy" | "muted";
 
 export type ExecuteOutcome = {
   stdout: string;
   stderr: string;
   /** Notes the sandbox appended (files written back, the output cut), without brackets. */
   notes: string[];
-  footer: { tone: ExecuteFooterTone; text: string };
+  /** How it ended, for the panel header (shown unless it is a plain success). */
+  status: { tone: ExecuteStatusTone; text: string };
   /** A result too large for the context: where it was saved; the streams are its preview. */
   evicted: { path: string } | null;
 };
@@ -292,24 +299,25 @@ const KILLED = /^The sandbox stopped this command: (.+?)\.?$/;
 
 /**
  * A sandbox run's outcome for its panel: the streams, the sandbox's notes and
- * the footer's status (Success / exit N / Stopped: … / Running… / Waiting for
- * approval / Rejected — not run / Didn't run). A result saved to a file because
+ * the header's status (Success / exit N / Stopped: … / Running… / Needs
+ * approval / Declined / Didn't run). A result saved to a file because
  * it was too large is read from its head/tail preview — the model's
  * instructions about reading it in parts are dropped.
  */
 export function executeOutcome(tool: TimelineToolExecution): ExecuteOutcome {
-  const quiet = (tone: ExecuteFooterTone, text: string): ExecuteOutcome => ({
+  const quiet = (tone: ExecuteStatusTone, text: string, stderr = ""): ExecuteOutcome => ({
     stdout: "",
-    stderr: "",
+    stderr,
     notes: [],
-    footer: { tone, text },
+    status: { tone, text },
     evicted: null,
   });
-  if (tool.approval?.status === "rejected") return quiet("fail", "Rejected — not run");
+  if (tool.approval?.status === "rejected") return quiet("muted", "Declined");
   if (tool.state === "input-streaming" || tool.state === "input-available") {
-    return quiet("busy", tool.approval?.status === "pending" ? "Waiting for approval" : "Running…");
+    return quiet(tool.approval?.status === "pending" ? "warn" : "busy", tool.approval?.status === "pending" ? "Needs approval" : "Running…");
   }
-  if (tool.state === "output-error") return quiet("fail", "Didn't run");
+  // The runner never ran it: its error is the output.
+  if (tool.state === "output-error") return quiet("fail", "Didn't run", (tool.result ?? "").trim());
   const result = tool.result ?? "";
   const evicted = parseEvictedToolResult(result);
   const source = evicted ? evicted.preview : result;
@@ -337,12 +345,12 @@ export function executeOutcome(tool: TimelineToolExecution): ExecuteOutcome {
   const streams = splitCommandStreams(body);
   // Assigned inside the filter callback, which control-flow narrowing cannot see.
   const stopped = killed as string | null;
-  const footer: ExecuteOutcome["footer"] = stopped
+  const status: ExecuteOutcome["status"] = stopped
     ? { tone: "warn", text: `Stopped: ${stopped.replace(/^it ran past its /, "")}` }
     : exit === undefined
       ? { tone: "muted", text: "No exit code" }
       : exit === 0
         ? { tone: "ok", text: "Success" }
         : { tone: "fail", text: `exit ${exit}` };
-  return { stdout: streams.stdout, stderr: streams.stderr, notes, footer, evicted: evicted ? { path: evicted.path } : null };
+  return { stdout: streams.stdout, stderr: streams.stderr, notes, status, evicted: evicted ? { path: evicted.path } : null };
 }

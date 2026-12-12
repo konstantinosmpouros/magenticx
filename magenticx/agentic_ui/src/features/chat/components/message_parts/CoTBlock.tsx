@@ -43,10 +43,11 @@ import {
   withoutThoughtTitle,
 } from "@/features/chat/lib/cotTitle";
 import { ToolStepBody } from "./ToolCallViews";
-import { ExecutePanel } from "./tool_views/ExecutePanel";
+import { ExecutePanel, type ExecuteApprovalFace } from "./tool_views/ExecutePanel";
 import { StepErrorLine } from "./tool_views/StepErrorLine";
 import { useTaskName } from "@/features/chat/hooks/useTaskName";
-import { executeTitle, stepFailed, streamingToolTitle } from "@/features/chat/lib/toolOutcome";
+import { stepFailed, streamingToolTitle } from "@/features/chat/lib/toolOutcome";
+import { partialToolArgs } from "@/shared/lib/partialToolArgs";
 import { ShimmeringText } from "@/shared/ui/shadcn-io/shimmering-text";
 import { MarkdownRenderer } from "@/shared/ui/markdownRenderer";
 import { isAskUserAnswered, toTitleCase, useHitl } from "@/features/inference";
@@ -104,7 +105,7 @@ const PendingApprovalIcon = ({ className }: { className?: string }) => (
 // The approval lifecycle lives on the tool step itself: one row tells the
 // whole story — proposed (needs approval), approved + executed (result in the
 // same step), or rejected (never ran).
-type ToolApprovalFace = "pending" | "decision-sent" | "approved" | "rejected" | null;
+type ToolApprovalFace = ExecuteApprovalFace;
 
 /**
  * A settled MCP step's glyph: its server's own icon (the catalogue logo, else
@@ -187,6 +188,9 @@ const TimelineToolItem = memo(
     );
     const isMcp = hasOrigin || isMcpTool(tool.name);
     const streaming = tool.state === "input-streaming" && typeof args === "string";
+    // The string values written so far, while the arguments stream: the views
+    // fill in live (a command typing in, a diff building, argument rows).
+    const liveArgs = useMemo(() => (streaming ? partialToolArgs(tool.argsText).values : null), [streaming, tool.argsText]);
     // A background task named by the conversation's task tree ("Checked Researcher").
     const taskName = useTaskName(
       tool.name === "check_async_task" || tool.name === "cancel_async_task" ? argText(args, "task_id") : "",
@@ -203,7 +207,6 @@ const TimelineToolItem = memo(
           : toolTitle(tool.name, args);
     const liveTitle = streaming ? streamingToolTitle(tool.name, tool.argsText) : null;
     if (liveTitle) title = liveTitle;
-    else if (tool.name === "execute" && !streaming) title = executeTitle(asToolArgs(args));
     else if (tool.name === "check_async_task") title = taskName ? `Checked ${taskName}` : "Checked a background task";
     else if (tool.name === "cancel_async_task") {
       title = `${failed || tool.state !== "output-available" ? "Stop" : "Stopped"} ${taskName ?? "a background task"}`;
@@ -258,15 +261,13 @@ const TimelineToolItem = memo(
       </span>
     );
 
-    // A sandbox run: its row, then the command panel (in every approval state).
+    // A sandbox run: the terminal panel IS the step (its own header, status and
+    // output, in every approval state); the column keeps a plain node so the
+    // connector runs on like every other step's.
     if (tool.name === "execute") {
       return (
-        <ChainOfThoughtStep icon={icon} hideConnector={isLast} className="text-sm" label={row}>
-          <div className={cn(face === "rejected" && "opacity-60")}>
-            <ExecutePanel tool={tool} args={asToolArgs(args)} approved={face === "approved"} />
-          </div>
-          {declined}
-          {errorLine}
+        <ChainOfThoughtStep hideConnector={isLast} className="text-sm">
+          <ExecutePanel tool={tool} args={asToolArgs(liveArgs ?? args)} face={face} duration={duration ?? null} />
         </ChainOfThoughtStep>
       );
     }
@@ -300,7 +301,7 @@ const TimelineToolItem = memo(
           <CollapsibleContent className="space-y-3 pb-0.5 text-foreground outline-none">
             {declined}
             <div className={cn(face === "rejected" && "opacity-60")}>
-              <ToolStepBody tool={tool} args={args} isMcp={isMcp} hasMeta={Boolean(meta)} />
+              <ToolStepBody tool={tool} args={args} liveArgs={liveArgs} isMcp={isMcp} hasMeta={Boolean(meta)} />
             </div>
           </CollapsibleContent>
         </ChainOfThoughtStep>

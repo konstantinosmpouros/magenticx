@@ -48,7 +48,7 @@ const step = (name: string, args: unknown, over: Partial<TimelineToolExecution> 
   kind: "tool",
   id: `tool-${name}`,
   name,
-  argsText: typeof args === "string" ? args : JSON.stringify({ name, args }),
+  argsText: typeof args === "string" ? args : JSON.stringify(args),
   state: "output-available",
   ...over,
 });
@@ -97,7 +97,7 @@ describe("comment tool presentation", () => {
     expect(toolTitle("reply_to_comment", { thread_id: THREAD, body: "b" })).toBe("Replied to a comment");
     expect(replyToCommentTitle(PATH)).toBe("Replied to a comment on brief");
     // Arguments still streaming: the static label, not the raw name.
-    expect(toolTitle("add_comment", '{"name": "add_comment", "args": {"pa')).toBe("Added a comment");
+    expect(toolTitle("add_comment", '{"pa')).toBe("Added a comment");
   });
 
   it("has its own icons", () => {
@@ -233,7 +233,7 @@ describe("add_comment step", () => {
 
   it("while its arguments stream, shows no raw text", () => {
     const { container } = renderStep(
-      step("add_comment", '{"name": "add_comment", "args": {"path": "/conv', { state: "input-streaming" }),
+      step("add_comment", '{"path": "/conv', { state: "input-streaming" }),
     );
     expand("Added a comment");
     expect(container.textContent).not.toContain("/conv");
@@ -363,7 +363,7 @@ describe("review_suggestions step", () => {
       "Could not reject your suggestions on brief",
     );
     // Arguments still streaming: no decision yet.
-    expect(reviewSuggestionsTitle('{"name": "review_suggestions", "args": {"pa', { state: "input-streaming" })).toBe(
+    expect(reviewSuggestionsTitle('{"pa', { state: "input-streaming" })).toBe(
       "Reviewing your suggestions…",
     );
     expect(toolTitle("review_suggestions", reject)).toBe("Rejected your suggestions on brief");

@@ -52,7 +52,7 @@ describe("titles", () => {
   });
 
   it("falls back to the static label while arguments are still streaming", () => {
-    expect(toolTitle("read_file", '{"name": "read_file", "args": {"file_')).toBe("read_file");
+    expect(toolTitle("read_file", '{"file_')).toBe("read_file");
     expect(toolTitle("view_image", null)).toBe("View image");
   });
 

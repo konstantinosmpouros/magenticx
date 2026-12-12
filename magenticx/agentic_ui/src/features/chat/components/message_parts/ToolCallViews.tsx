@@ -123,6 +123,8 @@ const Preparing = () => (
 export type ToolStepBodyProps = {
   tool: TimelineToolExecution;
   args: unknown;
+  /** While the arguments stream: the string values written so far (`partialToolArgs`). */
+  liveArgs?: Record<string, string> | null;
   /** The step is an MCP server's tool (its title names the server). */
   isMcp: boolean;
   /** The row already shows a note built from the arguments (a query, a page). */
@@ -130,7 +132,7 @@ export type ToolStepBodyProps = {
 };
 
 /** What a tool step shows when it is opened. Null when there is nothing to add to its row. */
-export function ToolStepBody({ tool, args: rawArgs, isMcp, hasMeta }: ToolStepBodyProps) {
+export function ToolStepBody({ tool, args: rawArgs, liveArgs, isMcp, hasMeta }: ToolStepBodyProps) {
   const args = asToolArgs(rawArgs);
   const failed = tool.state === "output-error";
 
@@ -145,8 +147,19 @@ export function ToolStepBody({ tool, args: rawArgs, isMcp, hasMeta }: ToolStepBo
   }
   if (tool.name === LIST_COMMENTS_TOOL) return <CommentListingView tool={tool} />;
   if (tool.name === REVIEW_SUGGESTIONS_TOOL) return <SuggestionReviewResultView tool={tool} args={rawArgs} />;
-  if (tool.state === "input-streaming") {
-    return tool.name === "write_file" ? <StreamingWrite argsText={tool.argsText} /> : <Preparing />;
+  // Arguments still arriving: the tool's view fills in as they are written.
+  if (tool.state === "input-streaming" && typeof rawArgs === "string") {
+    if (tool.name === "write_file") return <StreamingWrite argsText={tool.argsText} />;
+    const live = liveArgs ?? {};
+    if (tool.name === "edit_file" && live.file_path) return <DiffView args={live} live />;
+    if (isMcp && Object.keys(live).length) {
+      return (
+        <div className="space-y-2">
+          <McpArgNote args={live} skipMeta={false} />
+        </div>
+      );
+    }
+    return <Preparing />;
   }
   const a = args ?? {};
 

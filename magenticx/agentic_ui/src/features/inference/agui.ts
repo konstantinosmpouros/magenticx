@@ -36,6 +36,9 @@ export const USER_INTERJECTION_EVENT_TYPE = "USER_INTERJECTION" as const;
 // Inline citations (plan 42): the sources one search-tool call returned.
 export const SOURCES_EVENT_TYPE = "SOURCES" as const;
 export const SOURCES_EVENT_NAMES = [SOURCES_EVENT_TYPE, "sources"] as const;
+// A running `execute` call's output, live only (the bridge never stores it):
+// `{toolCallId, stream: "stdout" | "stderr", text}`, replaced by the call's result.
+export const TOOL_OUTPUT_DELTA_EVENT_TYPE = "TOOL_OUTPUT_DELTA" as const;
 
 export const PLAN_SNAPSHOT_EVENT_NAMES = [PLAN_SNAPSHOT_EVENT_TYPE, "plan_snapshot"] as const;
 

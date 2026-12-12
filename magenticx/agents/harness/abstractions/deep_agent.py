@@ -49,6 +49,7 @@ from harness.tools.canvas_comments import CommentWriteBudget
 from harness.tools.registry import NativeToolContext, build_auto_attach_tools
 from harness.middlewares import (
     ConfigurableSummarizationMiddleware,
+    ExecuteStreamMiddleware,
     FirstTokenCallback,
     RetryOnRateLimitMiddleware,
     SourcesMiddleware,
@@ -164,10 +165,12 @@ class DeepAgent(BaseAgent, ABC):
         lives only as long as this agent object (one per request).
     """
 
-    # Default streaming mode: token chunks and settled node outputs. Every
-    # sub-agent is a background task streaming on its own thread (plan 41), so
-    # nothing runs nested in this graph and no subgraph is streamed.
-    stream_mode: List[STREAMING_MODES] = ["messages", "updates"]
+    # Default streaming mode: token chunks, settled node outputs, and what a
+    # tool writes to the stream writer (``custom``: an ``execute`` call's live
+    # output, ``harness.middlewares.execute_stream``). Every sub-agent is a
+    # background task streaming on its own thread (plan 41), so nothing runs
+    # nested in this graph and no subgraph is streamed.
+    stream_mode: List[STREAMING_MODES] = ["messages", "updates", "custom"]
 
     _log_domain: str = "deep_agent"
 
@@ -602,10 +605,12 @@ class DeepAgent(BaseAgent, ABC):
     def _ensure_platform_middleware(cls, stack: Sequence[Any] | None) -> list[Any]:
         """Every guarantee a deep agent's or sub-agent's stack gets, in order:
         tool errors degrade to results, tool calls are measured, rate limits
-        are waited out, model calls are measured."""
+        are waited out, an ``execute`` call's output streams live, model calls
+        are measured."""
         stack = cls._ensure_tool_error_middleware(stack)
         stack = cls._ensure_tool_metrics_middleware(stack)
         stack = cls._ensure_rate_limit_middleware(stack)
+        stack = cls._ensure_execute_stream_middleware(stack)
         return cls._ensure_usage_metrics_middleware(stack)
 
 
@@ -621,6 +626,19 @@ class DeepAgent(BaseAgent, ABC):
         items = list(stack or [])
         if not any(isinstance(m, RetryOnRateLimitMiddleware) for m in items):
             items.insert(0, RetryOnRateLimitMiddleware())
+        return items
+
+
+    @staticmethod
+    def _ensure_execute_stream_middleware(stack: Sequence[Any]) -> list[Any]:
+        """Return ``stack`` with ``ExecuteStreamMiddleware`` guaranteed (appended,
+        never duplicated), so an ``execute`` call — main agent and every
+        background task — shows its output while it runs. Its place does not
+        matter: it only binds the call's stream target around the handler.
+        """
+        items = list(stack)
+        if not any(isinstance(m, ExecuteStreamMiddleware) for m in items):
+            items.append(ExecuteStreamMiddleware())
         return items
 
 

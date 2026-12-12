@@ -60,7 +60,7 @@ function ToolCallRow({ call, defaultOpen }: { call: WorkflowToolCall; defaultOpe
             isMcp={isMcpTool(call.name)}
           />
           {call.name === "execute" ? (
-            <ExecutePanel tool={tool} args={asToolArgs(call.args)} approved={false} />
+            <ExecutePanel tool={tool} args={asToolArgs(call.args)} face={null} duration={null} />
           ) : (
             <ToolStepBody
               tool={tool}
