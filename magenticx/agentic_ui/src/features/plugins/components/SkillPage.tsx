@@ -6,20 +6,15 @@ import { Button } from "@/shared/ui/button";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { InfoCard } from "@/shared/ui/surfaces";
 import type { Agent, AgentSkillAssignments } from "@/shared/lib/types";
+import { triggerBrowserDownload } from "@/shared/lib/download";
 import type { SkillPageState } from "@/features/plugins/hooks/useSkillPage";
 import { SkillAside } from "./skills_parts/SkillAside";
 import { SkillHero } from "./skills_parts/SkillHero";
 import { SkillInside } from "./skills_parts/SkillInside";
 
 /** Save SKILL.md as a file, named after the skill. */
-const downloadSkill = (name: string, content: string) => {
-  const url = URL.createObjectURL(new Blob([content], { type: "text/markdown;charset=utf-8" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `${name}-SKILL.md`;
-  link.click();
-  URL.revokeObjectURL(url);
-};
+const downloadSkill = (name: string, content: string) =>
+  triggerBrowserDownload(new Blob([content], { type: "text/markdown;charset=utf-8" }), `${name}-SKILL.md`);
 
 /**
  * One skill's page (`/plugins/skill/:skillId`, plan 51), opened from a Browse

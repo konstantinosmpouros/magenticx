@@ -18,3 +18,10 @@ export const TOOLBAR_PILL =
 /** The page's pill button shape: compact, rounded, bold, with a press scale. */
 export const PILL_BUTTON =
   "h-9 gap-1.5 rounded-full px-4 text-[13px] font-semibold transition-[background-color,transform] active:scale-[0.97] motion-reduce:transition-none";
+
+/**
+ * A quiet 28px icon button (the skill file viewer's Copy and Download), its
+ * label kept for screen readers only, with a 44px touch area.
+ */
+export const FILE_HEADER_BUTTON =
+  "relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs [&>span]:sr-only font-medium text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring disabled:pointer-events-none disabled:opacity-50 after:absolute after:-inset-2 after:content-['']";

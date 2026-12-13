@@ -11,12 +11,17 @@ import {
 
 import { buildSkillFileTree, cn } from "@/shared/lib/utils";
 import type { SkillFile, SkillTreeNode } from "@/shared/lib/types";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
+import { SKILL_ENTRY_FILE, skillFileView } from "@/features/plugins/lib/skillFiles";
+import { SkillFileContent } from "./SkillFileContent";
 
-// Read-only counterpart to SkillBuilder — renders a skill's on-disk file tree
-// in a skill row's expand view: the tree on the left (always, even for a
-// SKILL.md-only skill), the selected file on the right. Text files show
-// inline; binary assets show a metadata placeholder (their bytes aren't
-// shipped on the detail read).
+/**
+ * A skill's folder as one two-pane viewer (the skill page's "What's inside"
+ * and a built-in skill's fold): the file tree on the left, the selected
+ * file's one content panel on the right (SkillFileContent), SKILL.md chosen
+ * first. On a phone the tree gives way to a file picker above the panel.
+ * The tree always shows, even for a skill that is only SKILL.md.
+ */
 
 type SkillFilesViewerProps = {
   files: SkillFile[];
@@ -24,26 +29,13 @@ type SkillFilesViewerProps = {
   prefersReducedMotion: boolean | null;
 };
 
-const ENTRY_FILE = "SKILL.md";
-
-const baseName = (path: string): string => path.split("/").pop() ?? path;
-const extOf = (path: string): string => {
-  const base = baseName(path);
-  const dot = base.lastIndexOf(".");
-  return dot >= 0 ? base.slice(dot).toLowerCase() : "";
-};
-const formatBytes = (n?: number): string => {
-  if (!n || n <= 0) return "0 B";
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
-};
-const iconForFile = (path: string) => {
-  const ext = extOf(path);
-  if (ext === ".md" || ext === ".txt") return FileText;
-  if ([".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".pdf", ".ico"].includes(ext))
-    return ImageIcon;
-  if (ext) return FileCode;
+/** The tree's glyph for a file, by the way the viewer shows it. */
+const iconForFile = (file: SkillFile | undefined) => {
+  if (!file) return FileIcon;
+  const kind = skillFileView(file).kind;
+  if (kind === "markdown" || kind === "text" || kind === "csv") return FileText;
+  if (kind === "image") return ImageIcon;
+  if (kind === "code") return FileCode;
   return FileIcon;
 };
 
@@ -60,7 +52,7 @@ export default function SkillFilesViewer({
         ? givenFiles
         : [
             {
-              path: ENTRY_FILE,
+              path: SKILL_ENTRY_FILE,
               content: fallbackContent || "",
               encoding: "utf-8",
               size: new Blob([fallbackContent || ""]).size,
@@ -72,7 +64,7 @@ export default function SkillFilesViewer({
   const tree = useMemo(() => buildSkillFileTree(sortedPaths), [sortedPaths]);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [activePath, setActivePath] = useState<string>(
-    files.some((f) => f.path === ENTRY_FILE) ? ENTRY_FILE : (files[0]?.path ?? ENTRY_FILE),
+    files.some((f) => f.path === SKILL_ENTRY_FILE) ? SKILL_ENTRY_FILE : (files[0]?.path ?? SKILL_ENTRY_FILE),
   );
 
   const flatRows = useMemo(() => {
@@ -87,26 +79,37 @@ export default function SkillFilesViewer({
     return rows;
   }, [tree, collapsed]);
 
-  const editorMotion = prefersReducedMotion
-    ? {
+  const byPath = useMemo(() => new Map(files.map((f) => [f.path, f])), [files]);
+  const activeFile = byPath.get(activePath) ?? files[0];
+  const motionProps = prefersReducedMotion
+    ? { initial: false as const }
+    : {
         initial: { opacity: 0 },
         animate: { opacity: 1 },
         exit: { opacity: 0 },
-        transition: { duration: 0.1 },
-      }
-    : {
-        initial: { opacity: 0, x: 8 },
-        animate: { opacity: 1, x: 0 },
-        exit: { opacity: 0, x: -8 },
-        transition: { duration: 0.18, ease: "easeOut" as const },
+        transition: { duration: 0.14, ease: "easeOut" as const },
       };
-
-  const activeFile = files.find((f) => f.path === activePath) ?? files[0];
-  const isText = activeFile?.encoding === "utf-8";
 
   return (
     <div className="grid gap-3 md:grid-cols-[minmax(0,13rem),1fr]">
-      <div className="scrollbar-muted max-h-72 overflow-y-auto rounded-[1.1rem] bg-muted/40 p-2">
+      <div className="md:hidden">
+        <Select value={activeFile?.path} onValueChange={setActivePath}>
+          <SelectTrigger aria-label="File" className="h-10 rounded-xl font-mono text-xs">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {files.map((file) => (
+              <SelectItem key={file.path} value={file.path} className="font-mono text-xs">
+                {file.path}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <nav
+        aria-label="Files"
+        className="scrollbar-muted hidden h-[26rem] overflow-y-auto rounded-[1.1rem] bg-muted/40 p-2 md:block"
+      >
         {flatRows.map(({ node, depth }) => {
           const indent = { paddingLeft: `${depth * 14 + 8}px` };
           if (node.isDir) {
@@ -126,13 +129,14 @@ export default function SkillFilesViewer({
               </button>
             );
           }
-          const FileGlyph = iconForFile(node.path);
+          const FileGlyph = iconForFile(byPath.get(node.path));
           const isActive = activePath === node.path;
           return (
             <button
               key={node.path}
               type="button"
               onClick={() => setActivePath(node.path)}
+              aria-current={isActive ? "true" : undefined}
               style={indent}
               className={cn(
                 "flex w-full items-center gap-1.5 rounded-md py-1 pr-2 text-left text-xs transition-colors focus-ring [@media(pointer:coarse)]:min-h-11",
@@ -146,25 +150,15 @@ export default function SkillFilesViewer({
             </button>
           );
         })}
-      </div>
+      </nav>
 
       <div className="min-w-0">
         <AnimatePresence mode="wait" initial={false}>
-          <motion.div key={activeFile?.path ?? ENTRY_FILE} {...editorMotion}>
-            <p className="mb-1.5 truncate font-mono text-[11px] text-muted-foreground">
-              {activeFile?.path}
-            </p>
-            {isText ? (
-              <pre className="scrollbar-muted max-h-72 overflow-auto whitespace-pre-wrap rounded-md bg-muted/40 p-3 text-xs leading-relaxed text-foreground/90">
-                {activeFile?.content || "Empty file."}
-              </pre>
-            ) : (
-              <div className="flex items-center gap-2 rounded-md border border-dashed border-border/60 p-3 text-xs text-muted-foreground">
-                <ImageIcon className="h-4 w-4 shrink-0" aria-hidden />
-                Binary asset · {formatBytes(activeFile?.size)}
-              </div>
-            )}
-          </motion.div>
+          {activeFile ? (
+            <motion.div key={activeFile.path} {...motionProps}>
+              <SkillFileContent file={activeFile} />
+            </motion.div>
+          ) : null}
         </AnimatePresence>
       </div>
     </div>

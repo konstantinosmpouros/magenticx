@@ -2,6 +2,7 @@ import * as React from "react";
 import Papa from "papaparse";
 
 import { MarkdownRenderer } from "@/shared/ui/markdownRenderer";
+import { cn } from "@/shared/lib/utils";
 import { getCachedTokens, tokenizeCode, type TokenizedCode } from "@/shared/lib/highlighter";
 
 /*
@@ -12,6 +13,10 @@ import { getCachedTokens, tokenizeCode, type TokenizedCode } from "@/shared/lib/
 type TextPreviewProps = {
   content: string;
   language?: string;
+  /** A gutter of line numbers (the skill page's file viewer). */
+  lineNumbers?: boolean;
+  /** Replaces the default padding and type size. */
+  className?: string;
 };
 
 /**
@@ -58,28 +63,70 @@ function usePreviewTokens(content: string, language: string | undefined): Tokeni
   return loaded && loaded.content === content && loaded.lang === lang ? loaded.tokens : null;
 }
 
-export function CodeTextPreview({ content, language }: TextPreviewProps) {
+export function CodeTextPreview({ content, language, lineNumbers = false, className }: TextPreviewProps) {
   const tokenized = usePreviewTokens(content, language);
+  const plainLines = React.useMemo(
+    () => (lineNumbers && !tokenized ? content.split("\n") : null),
+    [content, lineNumbers, tokenized],
+  );
+
+  const renderToken = (token: TokenizedCode["tokens"][number][number], tokenIndex: number) => (
+    <span
+      key={tokenIndex}
+      // Light theme colour inline; the dark theme reads shiki's
+      // `--shiki-dark` value (as the approval panel does).
+      className="dark:!text-[var(--shiki-dark)]"
+      style={{ color: token.color, ...(token.htmlStyle as React.CSSProperties | undefined) }}
+    >
+      {token.content}
+    </span>
+  );
+
+  if (lineNumbers) {
+    const rows = tokenized ? tokenized.tokens.length : (plainLines?.length ?? 0);
+    return (
+      <pre
+        className={cn(
+          "h-full overflow-auto py-3 font-mono text-[12.5px] leading-[1.65] text-foreground",
+          className,
+        )}
+      >
+        <code className="grid min-w-max grid-cols-[auto_1fr]">
+          {Array.from({ length: rows }, (_, lineIndex) => (
+            // Lines never reorder; the index is their identity.
+            <span key={lineIndex} className="contents">
+              <span
+                aria-hidden
+                className="select-none pl-3.5 pr-3 text-right text-[11px] tabular-nums text-muted-foreground/50"
+              >
+                {lineIndex + 1}
+              </span>
+              <span className="whitespace-pre pr-4">
+                {tokenized
+                  ? tokenized.tokens[lineIndex].map(renderToken)
+                  : plainLines?.[lineIndex] || " "}
+              </span>
+            </span>
+          ))}
+        </code>
+      </pre>
+    );
+  }
 
   return (
-    <pre className="h-full overflow-auto px-5 py-5 font-mono text-[13px] leading-6 text-foreground sm:px-8 sm:py-6">
+    <pre
+      className={cn(
+        "h-full overflow-auto px-5 py-5 font-mono text-[13px] leading-6 text-foreground sm:px-8 sm:py-6",
+        className,
+      )}
+    >
       {tokenized ? (
         <code>
           {tokenized.tokens.map((line, lineIndex) => (
             // Lines and tokens never reorder; the index is their identity.
             <React.Fragment key={lineIndex}>
               {lineIndex > 0 ? "\n" : null}
-              {line.map((token, tokenIndex) => (
-                <span
-                  key={tokenIndex}
-                  // Light theme colour inline; the dark theme reads shiki's
-                  // `--shiki-dark` value (as the approval panel does).
-                  className="dark:!text-[var(--shiki-dark)]"
-                  style={{ color: token.color, ...(token.htmlStyle as React.CSSProperties | undefined) }}
-                >
-                  {token.content}
-                </span>
-              ))}
+              {line.map(renderToken)}
             </React.Fragment>
           ))}
         </code>

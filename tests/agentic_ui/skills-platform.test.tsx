@@ -229,7 +229,9 @@ describe("BuiltInSkills", () => {
         />
       </ul>,
     );
-    expect(screen.getByText(/# PDF/)).toBeTruthy();
+    // SKILL.md opens rendered, its frontmatter left out.
+    expect(screen.getByRole("heading", { name: "PDF" })).toBeTruthy();
+    expect(screen.queryByText(/name: pdf/)).toBeNull();
     expect(screen.queryByRole("textbox")).toBeNull();
   });
 
@@ -262,12 +264,23 @@ describe("BuiltInSkills", () => {
       "aria-expanded",
       "true",
     );
-    // SKILL.md is selected first; the pane swaps (with its exit motion) on a click.
-    expect(screen.getByText("# xlsx")).toBeTruthy();
+    // SKILL.md is selected first and rendered; Source shows the markdown itself.
+    const skillPanel = screen.getByRole("region", { name: "SKILL.md" });
+    expect(within(skillPanel).getByRole("heading", { name: "xlsx" })).toBeTruthy();
+    fireEvent.click(within(skillPanel).getByRole("radio", { name: "Source" }));
+    expect(within(skillPanel).getByText("# xlsx")).toBeTruthy();
+    expect(within(skillPanel).getByRole("button", { name: "Copy" })).toBeTruthy();
+    // The one panel swaps (with its exit motion) on a click: code with line numbers.
     fireEvent.click(screen.getByRole("button", { name: "recalc.py" }));
-    expect(await screen.findByText("def recalc(): ...")).toBeTruthy();
+    const codePanel = await screen.findByRole("region", { name: "scripts/recalc.py" });
+    expect(codePanel.textContent).toContain("def recalc(): ...");
+    expect(within(codePanel).getByText("1")).toBeTruthy();
+    // A binary with no bytes shipped: no preview, nothing to download.
     fireEvent.click(screen.getByRole("button", { name: "logo.png" }));
-    expect(await screen.findByText(/Binary asset · 2\.0 KB/)).toBeTruthy();
+    const binaryPanel = await screen.findByRole("region", { name: "scripts/logo.png" });
+    expect(within(binaryPanel).getByText("Preview not available")).toBeTruthy();
+    expect(within(binaryPanel).getByText("2.0 KB")).toBeTruthy();
+    expect(within(binaryPanel).getByRole("button", { name: "Download" })).toBeDisabled();
   });
 
   it("says when the files are loading and offers a retry when they fail", () => {

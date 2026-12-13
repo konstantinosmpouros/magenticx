@@ -15,6 +15,7 @@ import { describe, expect, it } from "vitest";
 import { CatalogueSkillDetailSchema } from "@/shared/lib/schemas";
 import type { CatalogueSkill, UserSkill } from "@/shared/lib/types";
 import { catalogueSkillModel, folderSize, poolSkillModel, skillBody } from "@/features/plugins/lib/skillPage";
+import { skillFileBlob, skillFileView } from "@/features/plugins/lib/skillFiles";
 
 const COMMIT = "c".repeat(40);
 
@@ -89,5 +90,31 @@ describe("the page model", () => {
         { path: "b", content: "", encoding: "base64", size: 1536 },
       ]),
     ).toBe("2.5 KB · 2 files");
+  });
+});
+
+describe("a skill file's view", () => {
+  const file = (path: string, content = "x", encoding: "utf-8" | "base64" = "utf-8") => ({ path, content, encoding, size: 1 });
+
+  it("picks the renderer by type", () => {
+    expect(skillFileView(file("SKILL.md")).kind).toBe("markdown");
+    expect(skillFileView(file("scripts/run.py"))).toEqual({ kind: "code", language: "python" });
+    expect(skillFileView(file("config.toml"))).toEqual({ kind: "code", language: "toml" });
+    expect(skillFileView(file("data.json"))).toEqual({ kind: "code", language: "json" });
+    expect(skillFileView(file("rows.csv")).kind).toBe("csv");
+    expect(skillFileView(file("notes.txt")).kind).toBe("text");
+    expect(skillFileView(file("LICENSE")).kind).toBe("text");
+    expect(skillFileView(file("logo.png", "iVBOR", "base64"))).toEqual({
+      kind: "image",
+      src: "data:image/png;base64,iVBOR",
+    });
+    expect(skillFileView(file("logo.png", "", "base64")).kind).toBe("binary");
+    expect(skillFileView(file("form.pdf", "JVBER", "base64")).kind).toBe("binary");
+  });
+
+  it("downloads the bytes it has, and nothing without them", () => {
+    expect(skillFileBlob(file("a.bin", "AAE=", "base64"))?.size).toBe(2);
+    expect(skillFileBlob(file("a.bin", "", "base64"))).toBeNull();
+    expect(skillFileBlob(file("a.md", "hey"))?.size).toBe(3);
   });
 });

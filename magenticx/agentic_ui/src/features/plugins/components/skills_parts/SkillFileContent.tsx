@@ -1,0 +1,117 @@
+import { useState } from "react";
+import { Download, FileQuestion } from "lucide-react";
+
+import { CopyButton } from "@/shared/ui/copy-button";
+import { MarkdownRenderer } from "@/shared/ui/markdownRenderer";
+import { Segmented } from "@/shared/ui/segmented";
+import { triggerBrowserDownload } from "@/shared/lib/download";
+import { cn } from "@/shared/lib/utils";
+import type { SkillFile } from "@/shared/lib/types";
+import {
+  CodeTextPreview,
+  CsvPreview,
+} from "@/features/attachments/components/attachment_preview_parts/TextPreviews";
+import { formatBytes } from "@/features/attachments/components/attachment_preview_parts/registry";
+import { fileName, skillFileBlob, skillFileView } from "@/features/plugins/lib/skillFiles";
+import { skillBody } from "@/features/plugins/lib/skillPage";
+import { FILE_HEADER_BUTTON, TOOLBAR_PILL, TOUCH_HIT_SM } from "@/features/plugins/lib/styles";
+
+type MarkdownMode = "rendered" | "source";
+
+/**
+ * The skill file viewer's one content panel: a header with the file's name,
+ * size, Copy and Download, and the file below it, drawn by its type with the
+ * renderers the chat's attachment preview uses — markdown rendered (or its
+ * source), code highlighted with line numbers, CSV as a table, plain text in
+ * monospace, an image inline, and anything else "Preview not available".
+ * Long files scroll inside the panel.
+ */
+export function SkillFileContent({ file }: { file: SkillFile }) {
+  const [mode, setMode] = useState<MarkdownMode>("rendered");
+  const view = skillFileView(file);
+  const blob = skillFileBlob(file);
+  const name = fileName(file.path);
+  const textual = file.encoding === "utf-8" && view.kind !== "image";
+  const size = formatBytes(file.size ?? blob?.size);
+
+  return (
+    <section
+      aria-label={file.path}
+      className="flex h-[26rem] min-w-0 flex-col overflow-hidden rounded-[1.1rem] border border-border/70 bg-card"
+    >
+      <header className="flex min-w-0 items-center gap-2 border-b border-border/60 py-1.5 pl-4 pr-2">
+        <span className="min-w-0 truncate font-mono text-[12.5px] font-semibold text-foreground" title={file.path}>
+          {name}
+        </span>
+        {size ? <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{size}</span> : null}
+        <span className="flex-1" aria-hidden />
+        {view.kind === "markdown" ? (
+          <div className="w-[9.5rem] shrink-0">
+            <Segmented<MarkdownMode>
+              value={mode}
+              onChange={setMode}
+              ariaLabel="Show markdown as"
+              size="sm"
+              options={[
+                { id: "rendered", label: "Rendered" },
+                { id: "source", label: "Source" },
+              ]}
+            />
+          </div>
+        ) : null}
+        {textual ? <CopyButton text={file.content} label="Copy" className={FILE_HEADER_BUTTON} /> : null}
+        <button
+          type="button"
+          disabled={!blob}
+          onClick={() => blob && triggerBrowserDownload(blob, name)}
+          className={FILE_HEADER_BUTTON}
+        >
+          <Download className="h-3.5 w-3.5" aria-hidden />
+          <span>Download</span>
+        </button>
+      </header>
+
+      <div className="scrollbar-muted min-h-0 flex-1 overflow-auto">
+        {view.kind === "markdown" && mode === "rendered" ? (
+          <article className="px-5 py-4 text-[14px] leading-relaxed text-foreground">
+            <MarkdownRenderer content={skillBody(file.content)} />
+          </article>
+        ) : view.kind === "markdown" ? (
+          <CodeTextPreview content={file.content} language="markdown" lineNumbers />
+        ) : view.kind === "code" ? (
+          <CodeTextPreview content={file.content} language={view.language} lineNumbers />
+        ) : view.kind === "csv" ? (
+          <CsvPreview content={file.content} />
+        ) : view.kind === "text" ? (
+          file.content ? (
+            <CodeTextPreview content={file.content} lineNumbers />
+          ) : (
+            <p className="px-5 py-4 text-xs text-muted-foreground">Empty file.</p>
+          )
+        ) : view.kind === "image" ? (
+          <div className="flex min-h-full items-center justify-center bg-muted/30 p-4">
+            <img src={view.src} alt={name} className="max-h-[22rem] max-w-full object-contain" />
+          </div>
+        ) : (
+          <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center">
+            <FileQuestion className="h-6 w-6 text-muted-foreground" aria-hidden />
+            <p className="text-sm font-medium text-foreground">Preview not available</p>
+            <p className="text-xs text-muted-foreground">
+              {blob ? "Download the file to open it." : "This file's bytes are not part of the skill's preview."}
+            </p>
+            {blob ? (
+              <button
+                type="button"
+                onClick={() => triggerBrowserDownload(blob, name)}
+                className={cn(TOOLBAR_PILL, TOUCH_HIT_SM, "mt-1")}
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden />
+                Download
+              </button>
+            ) : null}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
