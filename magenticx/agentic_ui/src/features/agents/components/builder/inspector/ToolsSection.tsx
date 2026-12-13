@@ -10,7 +10,8 @@ import { ROOT_UID, fieldId } from "@/features/agents/lib/agentIssues";
 import { toolsTabGroups } from "@/features/agents/lib/toolGroups";
 import { useToolGroupFilter } from "@/features/agents/hooks/useToolGroupFilter";
 import { useBuilder } from "../builderContext";
-import { EmptyNote, FieldIssues, ICON_BUTTON } from "./fields";
+import { EmptyNote, FieldIssues } from "./fields";
+import { ICON_BUTTON } from "@/shared/lib/consts/panel";
 import {
   BuiltinsFoldCard,
   Eyebrow,

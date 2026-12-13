@@ -13,7 +13,7 @@ import {
   VoiceSelectorName,
   VoiceSelectorTrigger,
 } from "@/shared/ui/ai-elements/voice-selector";
-import { SMALL_BUTTON } from "./fields";
+import { SMALL_BUTTON } from "@/shared/lib/consts/panel";
 
 /**
  * The one searchable "add" picker the builder uses — MCP tools (grouped by

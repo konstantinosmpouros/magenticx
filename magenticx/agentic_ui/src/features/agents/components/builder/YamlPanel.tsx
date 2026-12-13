@@ -7,7 +7,7 @@ import { CopyButton } from "@/shared/ui/copy-button";
 import { SidePanel } from "./SidePanel";
 import { YamlCode } from "./YamlCode";
 import { YamlHelp, YamlHelpButton } from "./YamlHelp";
-import { SMALL_BUTTON } from "./inspector/fields";
+import { SMALL_BUTTON } from "@/shared/lib/consts/panel";
 
 const RENDER_DELAY_MS = 400;
 

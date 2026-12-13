@@ -279,7 +279,8 @@ src/
                              #   pet-stage + pet-props: the box a pet plays its scenes in, see
                              #   § The pet's scenes; file-thumbnail + file-page-snippet: a stored
                              #   file's lazy preview — an image's bridge thumbnail, a text file's
-                             #   first lines — for the Artifacts page and the chat's artifact tiles)
+                             #   first lines — for the Artifacts page and the chat's artifact tiles;
+                             #   panel/: the one side-panel pattern, see § Shared vs dedicated)
     lib/                     # api, http, schemas, types, consts, utils + persistence
                              #   (authStorage, uiStateStorage, cookieConsentStorage), shortcuts,
                              #   schedule + workflowSchedule (schedule wording / preview shared
@@ -355,6 +356,30 @@ src/
 - **Settings-style surfaces** (`shared/ui/surfaces.tsx`: `InfoCard`, `SoftPanel`,
   `ToggleSwitch`, `DangerButton`; `shared/ui/coming-soon.tsx`) moved out of
   `features/settings` once the Agents and Plugins pages used them too.
+- **One panel pattern** ("Option A", the Profile / Settings dialog's look; plan 50 §3.3):
+  every panel is built from `shared/ui/panel/` — `PanelHeader`, `PanelBody`,
+  `PanelSection`, `Group`, `Row`, `PanelFooter`, `PanelColumns`, and the containers
+  `DockedPanel`, `CenterPanel`, `BottomSheet`, plus `Wizard` + `Stepper`. Class names
+  (`INPUT`, `SMALL_BUTTON`, `ICON_BUTTON`, `BTN_*`, `PANEL_SCRIM`) are in
+  `shared/lib/consts/panel.ts` (the agent inspector's field chrome moved there).
+  1. **Container.** Docked right, 420px, full height, `border-l border-border/60`,
+     `bg-card` (`DockedPanel`, not modal); an editor is a `CenterPanel` (680px, as tall
+     as its content up to 80vh, 9vh from the top, light scrim, Radix Dialog for focus and
+     Escape). On a phone both become sheets: `DockedPanel` full screen, `CenterPanel` the
+     `BottomSheet` (up to 90%, drag handle, drag down to close). Transform-only motion,
+     a fade under reduced motion. Both render in place: the caller's box is `relative`.
+  2. **Header.** 15px semibold title, one `text-xs` muted line, ghost close; a sub-view
+     adds a back arrow. No icon tile, eyebrow or gradient.
+  3. **Sections.** The `InfoCard` title (16px), an optional one-line description and one
+     small action (`SMALL_BUTTON`); 24px apart. Tabs only past about five sections; a
+     long editor is a `Wizard` instead: a stepper under the title (✓ once passed, a red
+     dot on a step with issues, every step clickable; dots + the current label on a
+     phone), Back · "Step n of m" · Next → Done, every step kept mounted.
+  4. **Rows.** A `SoftPanel` `Group` split by `divide-border/40`; a `Row` has a 13.5px
+     title and an xs description left, the control right; a text field or picker goes
+     full width under its title (`stack`). A list item opens inline in the same group.
+  5. **Controls.** Only the app's own: `ChoiceSelect`, `ToggleSwitch`, `Segmented`,
+     `Checkbox` (inside an opened row), `INPUT`, `SMALL_BUTTON`. Theme tokens only.
 - **Code views** (`shared/ui/code-view.tsx`: `CodeView`, a read-only tokenized
   block with line numbers; `shared/ui/copy-button.tsx`) moved out of the agent
   builder once the Plugins page's `mcp.json` view used them too (plan 46).

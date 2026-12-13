@@ -22,15 +22,8 @@ import { useBuilder } from "../builderContext";
 import { CatalogPicker } from "./CatalogPicker";
 import { IconPicker } from "./IconPicker";
 import { InstructionsEditor, ModelSelect } from "./controls";
-import {
-  EmptyNote,
-  Field,
-  FieldIssues,
-  ICON_BUTTON,
-  INPUT,
-  SMALL_BUTTON,
-  SectionHeading,
-} from "./fields";
+import { EmptyNote, Field, FieldIssues, SectionHeading } from "./fields";
+import { ICON_BUTTON, INPUT, SMALL_BUTTON } from "@/shared/lib/consts/panel";
 import { invalidProps } from "./fieldProps";
 
 /**

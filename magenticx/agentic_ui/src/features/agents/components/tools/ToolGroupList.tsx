@@ -8,7 +8,7 @@ import { McpServerTile } from "@/shared/ui/McpServerTile";
 import { McpStatusDot } from "@/shared/ui/McpStatusDot";
 import { ToggleSwitch } from "@/shared/ui/surfaces";
 import { BUILT_IN_GROUP, type ToolGroupRow, type VisibleGroup } from "@/features/agents/lib/toolGroups";
-import { ICON_BUTTON } from "@/features/agents/components/builder/inspector/fields";
+import { ICON_BUTTON } from "@/shared/lib/consts/panel";
 
 /**
  * The pieces both of the builder's tool lists are drawn from — Tools ("may the

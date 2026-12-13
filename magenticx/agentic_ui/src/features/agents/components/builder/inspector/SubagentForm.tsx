@@ -10,7 +10,8 @@ import { fieldId } from "@/features/agents/lib/agentIssues";
 import { locate } from "@/features/agents/hooks/useAgentDraft";
 import { useBuilder } from "../builderContext";
 import { InstructionsEditor, ModelSelect } from "./controls";
-import { EmptyNote, Field, FieldIssues, INPUT, SMALL_BUTTON, SectionHeading } from "./fields";
+import { EmptyNote, Field, FieldIssues, SectionHeading } from "./fields";
+import { INPUT, SMALL_BUTTON } from "@/shared/lib/consts/panel";
 import { invalidProps } from "./fieldProps";
 
 /**

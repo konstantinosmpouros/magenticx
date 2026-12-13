@@ -46,3 +46,14 @@ export function lastInputKind(): InputKind {
 export function returnFocusOnlyForKeyboard(event: Event): void {
   if (lastInput === "pointer") event.preventDefault();
 }
+
+/**
+ * `onOpenAutoFocus` for Radix content: focus the dialog itself instead of its
+ * first focusable (which would put a ring on a close button nobody aimed at);
+ * Tab then walks into it as usual.
+ */
+export function focusSelf(event: Event): void {
+  event.preventDefault();
+  if (event.currentTarget instanceof HTMLElement)
+    event.currentTarget.focus({ preventScroll: true });
+}

@@ -28,7 +28,7 @@ import { locate } from "@/features/agents/hooks/useAgentDraft";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/features/agents/lib/styles";
 import { SidePanel } from "./SidePanel";
 import { YamlHelp, YamlHelpButton } from "./YamlHelp";
-import { INPUT } from "./inspector/fields";
+import { INPUT } from "@/shared/lib/consts/panel";
 
 const loadBuilderCanvas = () => import("./canvas/BuilderCanvas");
 const BuilderCanvas = React.lazy(loadBuilderCanvas);

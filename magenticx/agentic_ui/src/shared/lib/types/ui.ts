@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 // ------------------------------------------------------
 // Other Schemas from UI
 // ------------------------------------------------------
@@ -95,3 +97,9 @@ export type PickerSurface = {
   /** The focus ring. */
   ring: string;
 };
+
+/**
+ * One step of a wizard (`shared/ui/panel/Wizard`): its own section of rows.
+ * `issue` puts a red dot on the step in the stepper.
+ */
+export type WizardStep = { id: string; label: string; content: ReactNode; issue?: boolean };

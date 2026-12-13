@@ -14,7 +14,7 @@ import {
   helpAnchor,
 } from "@/features/agents/lib/yamlHelp";
 import { YamlCode } from "./YamlCode";
-import { SMALL_BUTTON } from "./inspector/fields";
+import { SMALL_BUTTON } from "@/shared/lib/consts/panel";
 
 /**
  * "How to write an agent.yaml": a complete example to start from, every field

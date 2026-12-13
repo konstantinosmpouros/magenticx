@@ -152,6 +152,41 @@
   }
 }
 
+/* A wizard's step coming in (shared/ui/panel/Wizard): a short slide from the
+   side it comes from (Next from the right, Back from the left). Steps stay
+   mounted and only toggle `hidden`, so the animation runs on each showing. */
+@keyframes mx-step-in {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes mx-step-back {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.mx-step-in:not([hidden]) {
+  animation: mx-step-in 180ms var(--mx-ease-enter);
+}
+.mx-step-in.mx-step-back:not([hidden]) {
+  animation-name: mx-step-back;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mx-step-in:not([hidden]) {
+    animation: none;
+  }
+}
+
 /* Get started card (GetStartedCard): when the sidebar opens, the card fades in
    as the rail finishes widening (~200 ms), so it is never seen squeezed into
    the still-narrow rail. */
