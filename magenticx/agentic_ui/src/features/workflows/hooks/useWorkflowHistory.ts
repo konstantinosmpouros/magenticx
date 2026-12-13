@@ -31,7 +31,7 @@ export type WorkflowHistoryHandlers = {
   restoringVersion: number | null;
   restoreFailure: WorkflowRestoreFailure | null;
   clearRestoreFailure: () => void;
-  /** Resolves to the workflow as restored (its newest version), or null when refused. */
+  /** Resolves to the workflow with the version in its draft, or null when refused. */
   restore: (versionNo: number) => Promise<Workflow | null>;
 };
 
@@ -49,9 +49,9 @@ const issuesOf = (error: unknown): string[] => {
  * each version's spec loaded on demand and kept by number, and restoring one.
  *
  * Nothing loads until `enabled` (the panel is open on a saved workflow), so
- * opening the builder costs no history request. A restore is a save on the
- * server — the old spec becomes a NEW version — so after one the list is
- * read again from the top and the caller gets the workflow to load.
+ * opening the builder costs no history request. A restore copies the old
+ * spec into the draft (plan 50 R5: not live until Publish); the list is read
+ * again from the top and the caller gets the workflow, its draft to load.
  */
 export function useWorkflowHistory({
   workflowId,

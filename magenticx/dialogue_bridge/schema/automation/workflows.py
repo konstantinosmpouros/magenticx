@@ -12,7 +12,7 @@ import json
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, StrictBool, field_validator
 
 from core.settings import settings
 from schema.base import UTCDateTime
@@ -50,21 +50,74 @@ class WorkflowWrite(BaseModel):
         return value
 
 
+class WorkflowCreate(WorkflowWrite):
+    """``POST /v1/workflows/{uid}``: a new workflow's first **draft** (plan 50 §3.4).
+
+    Nothing is live until it is published. ``origin`` says where it came from:
+    the Blank start (``user``) or a template.
+    """
+    origin: Literal["user", "template"] = "user"
+
+
+class WorkflowDraftWrite(WorkflowWrite):
+    """``PUT /v1/workflows/{uid}/{id}/draft``: autosave, compare-and-set on ``draftRev``.
+
+    The draft may be invalid (only its size is bounded); a stale ``draftRev``
+    is a 409.
+    """
+    draftRev: int = Field(ge=0, le=2_147_483_647, validation_alias=AliasChoices("draftRev", "draft_rev"))
+
+
+class WorkflowPublish(BaseModel):
+    """``POST /v1/workflows/{uid}/{id}/publish``: publish the draft at this revision."""
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
+
+    draftRev: int = Field(ge=0, le=2_147_483_647, validation_alias=AliasChoices("draftRev", "draft_rev"))
+
+
+WorkflowNotifyMode = Literal["never", "needs_me", "every_run"]
+
+
+class WorkflowNotify(BaseModel):
+    """The "Notify me" preference, in and out: never, when a run needs the owner,
+    or every run; plus email. Stored only — delivery is plan 04's."""
+    model_config = ConfigDict(extra="forbid")
+
+    mode: WorkflowNotifyMode = "never"
+    email: StrictBool = False
+
+
 class WorkflowValidationIssue(BaseModel):
-    """One problem with a spec; ``nodeId`` is null for a workflow-level issue."""
+    """One problem with a spec; ``nodeId`` is null for a workflow-level issue.
+
+    ``severity`` is ``error`` (blocks Publish) or ``warning`` (shown, never
+    blocks — e.g. a side-effecting step with no Approval before it).
+    """
     model_config = ConfigDict(populate_by_name=True)
 
     nodeId: str | None = Field(None, validation_alias=AliasChoices("nodeId", "node_id"))
     path: str = ""
     message: str
+    severity: Literal["error", "warning"] = "error"
 
 
 class WorkflowValidation(BaseModel):
-    """The result of ``POST /v1/workflows/validate``."""
+    """The result of ``POST /v1/workflows/validate``: ``ok`` is false only when
+    an error remains (strict mode may add warnings to a valid spec)."""
     model_config = ConfigDict(populate_by_name=True)
 
     ok: bool
     errors: list[WorkflowValidationIssue] = Field(default_factory=list)
+
+
+class WorkflowDraftSaved(BaseModel):
+    """The answer to an autosave: the draft's new revision and its strict
+    issues (what Publish would refuse, plus warnings)."""
+    model_config = ConfigDict(populate_by_name=True)
+
+    draftRev: int = Field(validation_alias=AliasChoices("draftRev", "draft_rev"))
+    updatedAt: UTCDateTime = Field(validation_alias=AliasChoices("updatedAt", "updated_at"))
+    issues: list[WorkflowValidationIssue] = Field(default_factory=list)
 
 
 WorkflowScheduleStatus = Literal["active", "paused", "finished"]
@@ -149,11 +202,20 @@ class WorkflowLastRunOut(BaseModel):
 
 
 class WorkflowOut(BaseModel):
-    """A workflow definition as the agents service stores it.
+    """A workflow definition as the agents service stores it (plan 50: draft vs live).
 
-    ``spec`` is optional so a list endpoint that returns summaries only still
-    validates. ``schedule`` is the bridge's own: the workflow's schedule when
-    its start node is an enabled ``trigger.schedule``, else ``null`` (set by
+    ``spec`` is the **live** version's spec — what schedules and runs use —
+    and ``null`` until the first Publish (and on list rows). ``draft`` is the
+    editable draft (a JSON object that may be invalid; only on the
+    single-workflow answers), ``draftRev`` its compare-and-set revision.
+    ``liveVersionNo`` is the published version runs use (``null``: never
+    published — "not live yet"); ``latestVersionNo`` the newest kept one.
+    ``unpublishedChanges`` says whether the draft differs from the live spec
+    (single-workflow answers only). ``origin`` (user | template | agent),
+    ``status`` (draft | active | archived) and ``notify`` are the row's own.
+
+    ``schedule`` is the bridge's own: the workflow's schedule when its **live**
+    start node is an enabled ``trigger.schedule``, else ``null`` (set by
     :mod:`engine.automation.workflow_schedules`, never by the upstream body).
     ``lastRun`` is the bridge's own too: the newest run of any trigger (manual,
     scheduled), ``null`` when the workflow has never run — set on the list and
@@ -165,9 +227,21 @@ class WorkflowOut(BaseModel):
     name: str
     description: str | None = None
     spec: dict[str, Any] | None = None
+    draft: dict[str, Any] | None = None
+    draftRev: int = Field(0, validation_alias=AliasChoices("draftRev", "draft_rev"))
     latestVersionNo: int | None = Field(
         None, validation_alias=AliasChoices("latestVersionNo", "latest_version_no")
     )
+    liveVersionNo: int | None = Field(None, validation_alias=AliasChoices("liveVersionNo", "live_version_no"))
+    unpublishedChanges: bool | None = Field(
+        None, validation_alias=AliasChoices("unpublishedChanges", "unpublished_changes")
+    )
+    origin: Literal["user", "template", "agent"] = "user"
+    status: Literal["draft", "active", "archived"] = "active"
+    sourceConversationId: str | None = Field(
+        None, validation_alias=AliasChoices("sourceConversationId", "source_conversation_id")
+    )
+    notify: WorkflowNotify = Field(default_factory=WorkflowNotify)
     createdAt: UTCDateTime | None = Field(None, validation_alias=AliasChoices("createdAt", "created_at"))
     updatedAt: UTCDateTime | None = Field(None, validation_alias=AliasChoices("updatedAt", "updated_at"))
     schedule: WorkflowScheduleOut | None = None

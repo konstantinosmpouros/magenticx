@@ -7,14 +7,25 @@ these are DDL-on-boot: ``agent_runtime`` has no alembic chain, so every column
 the code reads is asserted in ``_DDL``.
 
 * ``workflow_definitions`` — one row per workflow: owner, name, the editable
-  ``draft`` and the newest version number.
-* ``workflow_versions`` — immutable snapshots; a run pins one. A save that
-  changes nothing adds no version. History is never rewritten: restoring an
-  old version appends a new one with the old spec (``restored_from`` names
-  the version it came from).
+  ``draft`` (plan 50 §3.4: autosaved, never versioned, never run, may be
+  invalid; ``draft_rev`` is its compare-and-set counter), the newest version
+  number and the **live** one (``live_version_no``: what schedules and Run ▸
+  run; ``NULL`` until the first Publish). ``origin`` (user | template | agent)
+  and ``status`` (draft | active) say where the row came from and whether its
+  owner has kept it; ``notify`` is the "Notify me" preference.
+* ``workflow_versions`` — immutable snapshots, appended only by Publish; a run
+  pins one. Publishing a draft equal to the live spec adds no version.
+  ``restored_from`` marks the rows earlier engines wrote on a restore (a
+  restore now copies a version into the draft).
 * ``workflow_persisted_state`` — the variables an ``end`` step keeps
   (``keep``), carried from one completed run to the next (``field`` is the
   variable name).
+
+Rows written before plan 50 had no live pointer: what ran was the newest
+version. Setup backfills ``live_version_no = latest_version_no`` for them, so
+they keep running exactly what they ran. The statement is idempotent: a row
+with versions always has a live one (Publish sets both), so only a pre-plan-50
+row ever matches it.
 
 Every read and write is scoped by ``owner_user_id``: a workflow that is not the
 caller's is indistinguishable from one that does not exist (the router's 404).
@@ -23,6 +34,7 @@ from __future__ import annotations
 
 import json
 import uuid
+from dataclasses import dataclass
 from typing import Any
 
 from psycopg.types.json import Jsonb
@@ -72,19 +84,88 @@ CREATE INDEX IF NOT EXISTS workflow_persisted_state_owner_idx
 ALTER TABLE workflow_definitions ADD COLUMN IF NOT EXISTS description text NOT NULL DEFAULT '';
 ALTER TABLE workflow_definitions ADD COLUMN IF NOT EXISTS latest_version_no integer NOT NULL DEFAULT 0;
 ALTER TABLE workflow_versions ADD COLUMN IF NOT EXISTS restored_from integer;
+ALTER TABLE workflow_definitions ADD COLUMN IF NOT EXISTS live_version_no integer;
+ALTER TABLE workflow_definitions ADD COLUMN IF NOT EXISTS draft_rev integer NOT NULL DEFAULT 0;
+ALTER TABLE workflow_definitions ADD COLUMN IF NOT EXISTS origin text NOT NULL DEFAULT 'user';
+ALTER TABLE workflow_definitions ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'active';
+ALTER TABLE workflow_definitions ADD COLUMN IF NOT EXISTS source_conversation_id text;
+ALTER TABLE workflow_definitions ADD COLUMN IF NOT EXISTS notify jsonb NOT NULL
+    DEFAULT '{"mode": "never", "email": false}'::jsonb;
+
+-- CHECKs: Postgres has no ADD CONSTRAINT IF NOT EXISTS, so each is guarded.
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'workflow_definitions'::regclass
+                   AND conname = 'workflow_definitions_origin_check') THEN
+        ALTER TABLE workflow_definitions ADD CONSTRAINT workflow_definitions_origin_check
+            CHECK (origin IN ('user', 'template', 'agent'));
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'workflow_definitions'::regclass
+                   AND conname = 'workflow_definitions_status_check') THEN
+        ALTER TABLE workflow_definitions ADD CONSTRAINT workflow_definitions_status_check
+            CHECK (status IN ('draft', 'active'));
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'workflow_definitions'::regclass
+                   AND conname = 'workflow_definitions_notify_check') THEN
+        ALTER TABLE workflow_definitions ADD CONSTRAINT workflow_definitions_notify_check
+            CHECK (jsonb_typeof(notify) = 'object'
+                   AND COALESCE(notify->>'mode', '') IN ('never', 'needs_me', 'every_run')
+                   AND COALESCE(jsonb_typeof(notify->'email'), '') = 'boolean');
+    END IF;
+END $$;
+
+-- Plan 50 backfill: a pre-draft row runs its newest version, as before.
+UPDATE workflow_definitions SET live_version_no = latest_version_no
+    WHERE live_version_no IS NULL AND latest_version_no > 0;
 """
 
 _COMMENTS = [
     "COMMENT ON TABLE workflow_definitions IS "
-    "'One row per workflow: owner, name and the editable draft WorkflowSpec. "
-    "Not an agent and not a conversation.'",
+    "'One row per workflow: owner, name, the editable draft WorkflowSpec (never run) "
+    "and the live version schedules and Run use. Not an agent and not a conversation.'",
+    "COMMENT ON COLUMN workflow_definitions.live_version_no IS "
+    "'The published version runs use; NULL until the first Publish.'",
+    "COMMENT ON COLUMN workflow_definitions.draft_rev IS "
+    "'Compare-and-set counter of the draft: every draft write bumps it.'",
     "COMMENT ON TABLE workflow_versions IS "
     "'Immutable WorkflowSpec snapshots; a run pins one (workflow_id, version_no).'",
     "COMMENT ON TABLE workflow_persisted_state IS "
     "'Workflow variables an end step keeps, carried from one completed run to the next (field = variable name).'",
 ]
 
-_SUMMARY_COLUMNS = "id, owner_user_id, name, description, latest_version_no, created_at, updated_at"
+_SUMMARY_COLUMNS = (
+    "id, owner_user_id, name, description, latest_version_no, live_version_no, draft_rev, "
+    "origin, status, source_conversation_id, notify, created_at, updated_at"
+)
+#: The same columns qualified by the definitions alias ``d``, for joins.
+_SUMMARY_COLUMNS_D = ", ".join(f"d.{column.strip()}" for column in _SUMMARY_COLUMNS.split(","))
+
+#: "Notify me" when the row says nothing (the column default).
+DEFAULT_NOTIFY: dict[str, Any] = {"mode": "never", "email": False}
+#: Name of a workflow whose draft has none yet.
+UNTITLED = "Untitled workflow"
+_MAX_NAME = 120
+_MAX_DESCRIPTION = 2000
+
+
+class StaleDraft(Exception):
+    """The draft moved on since the caller read it (``draft_rev`` compare-and-set lost).
+
+    ``current_rev`` is the draft's revision now, so the caller can tell the
+    owner and reload.
+    """
+
+    def __init__(self, current_rev: int) -> None:
+        super().__init__(f"The draft is at revision {current_rev}.")
+        self.current_rev = current_rev
+
+
+@dataclass(frozen=True)
+class Published:
+    """What a publish did: the live version number, and whether it is new."""
+
+    version_no: int
+    created: bool
 
 
 def _json(value: Any) -> Any:
@@ -93,15 +174,38 @@ def _json(value: Any) -> Any:
 
 
 def _summary(row: dict[str, Any]) -> dict[str, Any]:
+    notify = _json(row["notify"])
     return {
         "id": str(row["id"]),
         "owner_user_id": row["owner_user_id"],
         "name": row["name"],
         "description": row["description"],
         "latest_version_no": row["latest_version_no"],
+        "live_version_no": row["live_version_no"],
+        "draft_rev": row["draft_rev"],
+        "origin": row["origin"],
+        "status": row["status"],
+        "source_conversation_id": row["source_conversation_id"],
+        "notify": notify if isinstance(notify, dict) else dict(DEFAULT_NOTIFY),
         "created_at": row["created_at"],
         "updated_at": row["updated_at"],
     }
+
+
+def draft_title(draft: Any) -> tuple[str | None, str | None]:
+    """The ``(name, description)`` a draft gives the row, ``None`` where it gives none.
+
+    A draft may be invalid, so neither is trusted: a name must be non-blank
+    text and both are cut to the spec's own caps. The row keeps its previous
+    value for whatever comes back ``None``.
+    """
+    if not isinstance(draft, dict):
+        return None, None
+    name = draft.get("name")
+    name = name.strip()[:_MAX_NAME] if isinstance(name, str) and name.strip() else None
+    description = draft.get("description")
+    description = description[:_MAX_DESCRIPTION] if isinstance(description, str) else None
+    return name, description
 
 
 class WorkflowStore:
@@ -111,7 +215,7 @@ class WorkflowStore:
         self._pool = pool
 
     async def setup(self) -> None:
-        """Create the tables if absent (run once from the lifespan)."""
+        """Create the tables if absent and backfill the live pointer (run once from the lifespan)."""
         async with self._pool.connection() as conn:
             await conn.execute(_DDL)
             for statement in _COMMENTS:
@@ -130,12 +234,12 @@ class WorkflowStore:
         return [_summary(row) for row in rows]
 
     async def get(self, owner_user_id: str, workflow_id: str) -> dict[str, Any] | None:
-        """The definition with its draft and newest version's spec, or ``None``."""
+        """The definition with its draft and its **live** version's spec (``None``
+        before the first Publish), or ``None`` when it is not the owner's."""
         async with self._pool.connection() as conn:
             cur = await conn.execute(
-                "SELECT d.id, d.owner_user_id, d.name, d.description, d.latest_version_no, "
-                "d.created_at, d.updated_at, d.draft, v.spec FROM workflow_definitions d "
-                "LEFT JOIN workflow_versions v ON v.workflow_id = d.id AND v.version_no = d.latest_version_no "
+                f"SELECT {_SUMMARY_COLUMNS_D}, d.draft, v.spec FROM workflow_definitions d "  # nosec B608
+                "LEFT JOIN workflow_versions v ON v.workflow_id = d.id AND v.version_no = d.live_version_no "
                 "WHERE d.id = %s AND d.owner_user_id = %s",
                 (workflow_id, owner_user_id),
             )
@@ -144,63 +248,137 @@ class WorkflowStore:
             return None
         return {**_summary(row), "draft": _json(row["draft"]), "spec": _json(row["spec"])}
 
-    async def create(self, owner_user_id: str, spec: dict[str, Any]) -> str:
-        """Store a new workflow: its draft and version 1, in one transaction."""
+    async def create(
+        self,
+        owner_user_id: str,
+        draft: dict[str, Any],
+        *,
+        origin: str = "user",
+        status: str = "active",
+        source_conversation_id: str | None = None,
+    ) -> str:
+        """Store a new workflow as a draft: no version, nothing live (plan 50 §3.4)."""
         workflow_id = str(uuid.uuid4())
-        async with self._pool.connection() as conn, conn.transaction():
+        name, description = draft_title(draft)
+        async with self._pool.connection() as conn:
             await conn.execute(
-                "INSERT INTO workflow_definitions (id, owner_user_id, name, description, draft, latest_version_no) "
-                "VALUES (%s, %s, %s, %s, %s, 1)",
-                (workflow_id, owner_user_id, spec["name"], spec.get("description", ""), Jsonb(spec)),
-            )
-            await conn.execute(
-                "INSERT INTO workflow_versions (workflow_id, version_no, spec, created_by) VALUES (%s, 1, %s, %s)",
-                (workflow_id, Jsonb(spec), owner_user_id),
+                "INSERT INTO workflow_definitions (id, owner_user_id, name, description, draft, "
+                "latest_version_no, origin, status, source_conversation_id) "
+                "VALUES (%s, %s, %s, %s, %s, 0, %s, %s, %s)",
+                (workflow_id, owner_user_id, name or UNTITLED, description or "", Jsonb(draft),
+                 origin, status, source_conversation_id),
             )
         return workflow_id
 
-    async def update(
-        self,
-        owner_user_id: str,
-        workflow_id: str,
-        spec: dict[str, Any],
-        *,
-        restored_from: int | None = None,
-    ) -> int | None:
-        """Save the draft; add a version only when the spec changed.
+    async def save_draft(
+        self, owner_user_id: str, workflow_id: str, draft: dict[str, Any], *, expected_rev: int
+    ) -> dict[str, Any] | None:
+        """Replace the draft if it is still at ``expected_rev``; bump the revision.
 
-        Returns the newest version number, or ``None`` when the workflow is not
-        the owner's. The row is locked for the read-compare-insert, so two
-        concurrent saves cannot both claim the next version number.
-        ``restored_from`` marks the new version as a restore of that one (a
-        restore is a save of an old spec; history is never rewritten).
+        One conditional ``UPDATE`` is the compare-and-set: two tabs saving the
+        same revision cannot both win. Returns ``{draft_rev, updated_at}``,
+        ``None`` when the workflow is not the owner's, and raises
+        :class:`StaleDraft` when the revision moved on. No version is written
+        and nothing live changes.
+        """
+        name, description = draft_title(draft)
+        async with self._pool.connection() as conn:
+            cur = await conn.execute(
+                "UPDATE workflow_definitions SET draft = %s, draft_rev = draft_rev + 1, "
+                "name = COALESCE(%s, name), description = COALESCE(%s, description), updated_at = now() "
+                "WHERE id = %s AND owner_user_id = %s AND draft_rev = %s "
+                "RETURNING draft_rev, updated_at",
+                (Jsonb(draft), name, description, workflow_id, owner_user_id, expected_rev),
+            )
+            row = await cur.fetchone()
+            if row is not None:
+                return dict(row)
+            cur = await conn.execute(
+                "SELECT draft_rev FROM workflow_definitions WHERE id = %s AND owner_user_id = %s",
+                (workflow_id, owner_user_id),
+            )
+            current = await cur.fetchone()
+        if current is None:
+            return None
+        raise StaleDraft(current["draft_rev"])
+
+    async def publish(
+        self, owner_user_id: str, workflow_id: str, spec: dict[str, Any], *, expected_rev: int
+    ) -> Published | None:
+        """Make ``spec`` (the validated draft) the live version.
+
+        In one transaction, with the row locked: the draft must still be at
+        ``expected_rev`` (else :class:`StaleDraft` — what was validated is no
+        longer the draft); a spec equal to the live one adds nothing; otherwise
+        a version is appended and becomes both the newest and the live one.
+        Publishing also keeps the row (``status = 'active'``). The draft itself
+        and its revision are left alone, so an autosave in flight never loses
+        its compare-and-set to a publish. ``None`` when not the owner's.
         """
         async with self._pool.connection() as conn, conn.transaction():
             cur = await conn.execute(
-                "SELECT d.latest_version_no, v.spec FROM workflow_definitions d "
-                "LEFT JOIN workflow_versions v ON v.workflow_id = d.id AND v.version_no = d.latest_version_no "
+                "SELECT d.draft_rev, d.latest_version_no, d.live_version_no, v.spec FROM workflow_definitions d "
+                "LEFT JOIN workflow_versions v ON v.workflow_id = d.id AND v.version_no = d.live_version_no "
                 "WHERE d.id = %s AND d.owner_user_id = %s FOR UPDATE OF d",
                 (workflow_id, owner_user_id),
             )
             row = await cur.fetchone()
             if row is None:
                 return None
-            latest = row["latest_version_no"]
-            # Compared in today's shape: a spec stored before notes / layout (or
-            # with legacy state) is not "changed" by a resave that only fills defaults.
-            if row["spec"] is None or canonical_json(normalize_spec(_json(row["spec"]))) != canonical_json(spec):
-                latest += 1
+            if row["draft_rev"] != expected_rev:
+                raise StaleDraft(row["draft_rev"])
+            live = row["live_version_no"]
+            # Compared in today's shape: a live spec stored before notes / layout
+            # is not "changed" by a draft that only fills their defaults.
+            if live is not None and row["spec"] is not None and (
+                canonical_json(normalize_spec(_json(row["spec"]))) == canonical_json(spec)
+            ):
                 await conn.execute(
-                    "INSERT INTO workflow_versions (workflow_id, version_no, spec, created_by, restored_from) "
-                    "VALUES (%s, %s, %s, %s, %s)",
-                    (workflow_id, latest, Jsonb(spec), owner_user_id, restored_from),
+                    "UPDATE workflow_definitions SET status = 'active' WHERE id = %s", (workflow_id,)
                 )
+                return Published(version_no=live, created=False)
+            version_no = row["latest_version_no"] + 1
             await conn.execute(
-                "UPDATE workflow_definitions SET draft = %s, name = %s, description = %s, "
-                "latest_version_no = %s, updated_at = now() WHERE id = %s",
-                (Jsonb(spec), spec["name"], spec.get("description", ""), latest, workflow_id),
+                "INSERT INTO workflow_versions (workflow_id, version_no, spec, created_by) VALUES (%s, %s, %s, %s)",
+                (workflow_id, version_no, Jsonb(spec), owner_user_id),
             )
-        return latest
+            await conn.execute(
+                "UPDATE workflow_definitions SET latest_version_no = %s, live_version_no = %s, "
+                "status = 'active', name = %s, description = %s, updated_at = now() WHERE id = %s",
+                (version_no, version_no, spec["name"], spec.get("description", ""), workflow_id),
+            )
+        return Published(version_no=version_no, created=True)
+
+    async def restore_to_draft(self, owner_user_id: str, workflow_id: str, version_no: int) -> int | None:
+        """Copy a kept version into the draft (plan 50: not live until Publish).
+
+        Bumps ``draft_rev`` without a compare: a restore is an explicit choice
+        that replaces the draft, and an editor still holding the old revision
+        gets a 409 on its next autosave and reloads. Returns the new revision,
+        ``None`` when the workflow or the version is not the owner's.
+        """
+        async with self._pool.connection() as conn:
+            cur = await conn.execute(
+                "UPDATE workflow_definitions d SET draft = v.spec, draft_rev = d.draft_rev + 1, "
+                "name = COALESCE(NULLIF(btrim(v.spec->>'name'), ''), d.name), "
+                "description = COALESCE(v.spec->>'description', d.description), updated_at = now() "
+                "FROM workflow_versions v "
+                "WHERE d.id = %s AND d.owner_user_id = %s AND v.workflow_id = d.id AND v.version_no = %s "
+                "RETURNING d.draft_rev",
+                (workflow_id, owner_user_id, version_no),
+            )
+            row = await cur.fetchone()
+        return None if row is None else row["draft_rev"]
+
+    async def set_notify(self, owner_user_id: str, workflow_id: str, notify: dict[str, Any]) -> bool:
+        """Store the "Notify me" preference (validated by the caller). ``False`` when not the owner's."""
+        async with self._pool.connection() as conn:
+            cur = await conn.execute(
+                "UPDATE workflow_definitions SET notify = %s, updated_at = now() "
+                "WHERE id = %s AND owner_user_id = %s",
+                (Jsonb(notify), workflow_id, owner_user_id),
+            )
+        return cur.rowcount > 0
 
     async def delete(self, owner_user_id: str, workflow_id: str) -> bool:
         """Delete a workflow; versions and persisted state go with it (cascade)."""
@@ -214,13 +392,17 @@ class WorkflowStore:
     async def get_version(
         self, owner_user_id: str, workflow_id: str, version_no: int | None
     ) -> tuple[int, dict[str, Any]] | None:
-        """``(version_no, spec)`` of a pinned version (``None`` = the newest)."""
+        """``(version_no, spec)`` of a pinned version; ``None`` asks for the **live** one.
+
+        ``None`` back when the workflow is not the owner's, the version does not
+        exist, or (asking for live) nothing was ever published.
+        """
         async with self._pool.connection() as conn:
             cur = await conn.execute(
                 "SELECT v.version_no, v.spec FROM workflow_versions v "
                 "JOIN workflow_definitions d ON d.id = v.workflow_id "
                 "WHERE d.id = %s AND d.owner_user_id = %s "
-                "AND v.version_no = COALESCE(%s, d.latest_version_no)",
+                "AND v.version_no = COALESCE(%s, d.live_version_no)",
                 (workflow_id, owner_user_id, version_no),
             )
             row = await cur.fetchone()
@@ -325,7 +507,7 @@ class WorkflowStore:
 
     # -- export (plan 27): keyset pages, never a whole user at once ----------
     async def page_workflows(self, owner_user_id: str, after_id: str, limit: int) -> list[dict[str, Any]]:
-        """One page of the owner's workflows (with drafts), keyed after ``after_id``."""
+        """One page of the owner's workflows — draft, live pointer, origin and notify included — keyed after ``after_id``."""
         async with self._pool.connection() as conn:
             cur = await conn.execute(
                 f"SELECT {_SUMMARY_COLUMNS}, draft FROM workflow_definitions "  # nosec B608
@@ -351,4 +533,13 @@ class WorkflowStore:
         return [{**row, "spec": _json(row["spec"])} for row in rows]
 
 
-__all__ = ["MAX_LIST_LIMIT", "MAX_VERSION_PAGE", "WorkflowStore"]
+__all__ = [
+    "DEFAULT_NOTIFY",
+    "MAX_LIST_LIMIT",
+    "MAX_VERSION_PAGE",
+    "UNTITLED",
+    "Published",
+    "StaleDraft",
+    "WorkflowStore",
+    "draft_title",
+]

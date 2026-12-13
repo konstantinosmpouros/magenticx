@@ -127,6 +127,8 @@ def export(agents_service, monkeypatch):
     workflows = FakeWorkflows(
         "u1",
         [{"id": f"wf-{i}", "name": f"Flow {i}", "description": "", "latest_version_no": 1,
+          "live_version_no": 1 if i else None, "draft_rev": i, "origin": "user", "status": "active",
+          "source_conversation_id": None, "notify": {"mode": "needs_me", "email": False},
           "draft": {"name": f"Flow {i}"}, "created_at": NOW, "updated_at": NOW} for i in range(3)],
         [{"workflow_id": "wf-0", "version_no": n, "spec": {"name": "Flow 0"}, "created_at": NOW} for n in (1, 2, 3)],
     )
@@ -251,4 +253,8 @@ async def test_workflow_definitions_and_versions_are_exported(export):
     versions = [json.loads(line) for line in files["workflows/definitions/versions.ndjson"].decode().splitlines()]
     assert [w["id"] for w in workflows] == ["wf-0", "wf-1", "wf-2"]
     assert workflows[0]["draft"] == {"name": "Flow 0"}
+    # Draft vs live (plan 50): which version is live, the draft revision, origin and notify.
+    assert (workflows[0]["live_version_no"], workflows[1]["live_version_no"]) == (None, 1)
+    assert workflows[2]["draft_rev"] == 2 and workflows[0]["origin"] == "user" and workflows[0]["status"] == "active"
+    assert workflows[0]["notify"] == {"mode": "needs_me", "email": False}
     assert [(v["workflow_id"], v["version"]) for v in versions] == [("wf-0", 1), ("wf-0", 2), ("wf-0", 3)]

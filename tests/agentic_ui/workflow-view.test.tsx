@@ -35,6 +35,7 @@ import type {
   WorkflowSpec,
 } from "@/shared/lib/types";
 import { SidebarProvider } from "@/shared/ui/sidebar";
+import { r5Fields } from "./workflowFixture";
 
 /**
  * The workflow view (plan 38, step 2) — its visual pieces over a fixture run:
@@ -1092,6 +1093,7 @@ const workflow: Workflow = {
   description: "Polls an API until ready, then asks.",
   spec,
   latestVersionNo: 4,
+  ...r5Fields(4),
   createdAt: null,
   updatedAt: null,
 };

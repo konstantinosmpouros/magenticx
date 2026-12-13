@@ -200,7 +200,7 @@ def test_a_state_reference_must_name_a_variable_some_set_writes(wf):
     raw["nodes"][4]["config"]["message"] = "Publish? {{state.missing}}"
     _, issues = wf.validator.validate_spec(raw)
     assert [i.as_dict() for i in issues] == [
-        {"nodeId": "approve", "path": "nodes[4].config", "message": "'missing' is not a variable: no Set step writes it."}
+        {"nodeId": "approve", "path": "nodes[4].config", "message": "'missing' is not a variable: no Set step writes it.", "severity": "error"}
     ]
 
 
@@ -243,8 +243,8 @@ def test_keep_names_variables_once(wf):
     raw["nodes"][5]["config"]["keep"] = ["last_status", "nope", "last_status"]
     _, issues = wf.validator.validate_spec(raw)
     assert [i.as_dict() for i in issues] == [
-        {"nodeId": "finish", "path": "nodes[5].config.keep", "message": "'nope' is not a variable: no Set step writes it."},
-        {"nodeId": "finish", "path": "nodes[5].config.keep", "message": "'last_status' is kept more than once."},
+        {"nodeId": "finish", "path": "nodes[5].config.keep", "message": "'nope' is not a variable: no Set step writes it.", "severity": "error"},
+        {"nodeId": "finish", "path": "nodes[5].config.keep", "message": "'last_status' is kept more than once.", "severity": "error"},
     ]
     raw["nodes"][5]["config"]["keep"] = ["not a name"]
     _, issues = wf.validator.validate_spec(raw)
@@ -320,7 +320,7 @@ def test_native_tool_refs_are_checked_and_mcp_ones_wait_for_the_run(wf):
 
 def test_issue_serializes_with_node_id_key(wf):
     issue = wf.validator.ValidationIssue("poll", "nodes[1].config.url", "bad")
-    assert issue.as_dict() == {"nodeId": "poll", "path": "nodes[1].config.url", "message": "bad"}
+    assert issue.as_dict() == {"nodeId": "poll", "path": "nodes[1].config.url", "message": "bad", "severity": "error"}
 
 
 # -- templating --------------------------------------------------------------

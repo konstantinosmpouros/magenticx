@@ -250,9 +250,9 @@ describe("client validation", () => {
     const spec = example();
     const placed = placeServerIssues(
       [
-        { nodeId: "poll", path: "nodes[1].config.url", message: "Bad URL." },
-        { nodeId: null, path: "edges[2].branch", message: "Branch issue." },
-        { nodeId: null, path: "inputs[0].default", message: "Wrong type." },
+        { nodeId: "poll", path: "nodes[1].config.url", message: "Bad URL.", severity: "error" },
+        { nodeId: null, path: "edges[2].branch", message: "Branch issue.", severity: "error" },
+        { nodeId: null, path: "inputs[0].default", message: "Wrong type.", severity: "error" },
       ],
       spec,
     );

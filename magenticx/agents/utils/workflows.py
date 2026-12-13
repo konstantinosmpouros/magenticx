@@ -1,8 +1,10 @@
 """Endpoint helpers of the workflow routes (``router/workflows.py``).
 
 The router stays thin: it maps these results to HTTP. Here: the store over the
-shared ``agent_runtime`` pool, validation, CRUD with ownership, and opening a
-run — resolving the pinned version, compiling it (cached) over the durable
+shared ``agent_runtime`` pool, validation, CRUD with ownership, the draft /
+publish split (plan 50 §3.4: the draft autosaves and never runs; Publish
+strict-validates it into the live version), and opening a run — resolving the
+pinned (else the live) version, compiling it (cached) over the durable
 checkpointer and running the up-front checks.
 
 Ownership is a filter, not a check after the fact: every query is scoped by
@@ -25,8 +27,9 @@ from harness.workflows.runner import (
     RunTrigger,
     prepare_run,
 )
-from harness.workflows.spec import normalize_spec
-from harness.workflows.store import WorkflowStore
+from harness.workflows.spec import MAX_SPEC_BYTES, canonical_json, normalize_spec, spec_size_bytes
+from harness.workflows.store import StaleDraft, WorkflowStore
+from harness.workflows.strict import validate_strict
 from harness.workflows.validator import ValidationIssue, validate_spec
 from schema.workflows import MAX_INPUT_BYTES, WorkflowRunRequest
 
@@ -42,9 +45,13 @@ def workflow_store() -> WorkflowStore:
     return WorkflowStore(get_memory_pool())
 
 
-def validate_workflow(raw: Any) -> tuple[dict[str, Any] | None, list[ValidationIssue]]:
-    """Validate a raw spec (``validate_spec``). Returns the normalized spec JSON."""
-    spec, issues = validate_spec(raw)
+def validate_workflow(raw: Any, *, strict: bool = False) -> tuple[dict[str, Any] | None, list[ValidationIssue]]:
+    """Validate a raw spec — ``validate_spec``, or Publish's strict rules too.
+
+    Returns the normalized spec JSON (``None`` when an error blocks) and every
+    issue; strict warnings come back alongside a valid spec.
+    """
+    spec, issues = validate_strict(raw) if strict else validate_spec(raw)
     return (spec.model_dump(mode="json") if spec is not None else None), issues
 
 
@@ -53,36 +60,107 @@ async def list_workflows(owner_user_id: str, *, limit: int, offset: int) -> list
 
 
 async def get_workflow(owner_user_id: str, workflow_id: str) -> dict[str, Any]:
-    """One workflow with its draft and newest version's spec, both normalized
-    (a spec saved by an older engine comes back in today's shape)."""
+    """One workflow with its draft and its live version's spec, both normalized
+    (a spec saved by an older engine comes back in today's shape).
+
+    ``unpublished_changes`` says whether the draft differs from the live spec
+    (always true before the first Publish), compared in that same shape.
+    """
     row = await workflow_store().get(owner_user_id, workflow_id)
     if row is None:
         raise WorkflowNotFound(workflow_id)
-    return {**row, "draft": normalize_spec(row["draft"]), "spec": normalize_spec(row["spec"])}
+    draft, live = normalize_spec(row["draft"]), normalize_spec(row["spec"])
+    changed = live is None or canonical_json(draft) != canonical_json(live)
+    return {**row, "draft": draft, "spec": live, "unpublished_changes": changed}
 
 
-async def create_workflow(owner_user_id: str, raw: Any) -> tuple[dict[str, Any] | None, list[ValidationIssue]]:
-    """Validate and store a new workflow (draft + version 1)."""
-    spec, issues = validate_workflow(raw)
-    if spec is None:
-        return None, issues
-    workflow_id = await workflow_store().create(owner_user_id, spec)
-    logger.info("workflow_created", "Workflow created", workflow_id=workflow_id, node_count=len(spec["nodes"]))
-    return await get_workflow(owner_user_id, workflow_id), []
+def _bounded_draft(raw: Any) -> list[ValidationIssue]:
+    """The only checks a draft must pass to be stored: a JSON object within the size cap.
+
+    A draft may be invalid in every other way (plan 50 §3.4); its issues are
+    reported, never enforced.
+    """
+    if not isinstance(raw, dict):
+        return [ValidationIssue(None, "$", "The workflow must be a JSON object.")]
+    if spec_size_bytes(raw) > MAX_SPEC_BYTES:
+        return [ValidationIssue(None, "$", f"The workflow is larger than {MAX_SPEC_BYTES // 1024} KiB.")]
+    return []
 
 
-async def update_workflow(
-    owner_user_id: str, workflow_id: str, raw: Any
+async def create_workflow(
+    owner_user_id: str, raw: Any, *, origin: str
 ) -> tuple[dict[str, Any] | None, list[ValidationIssue]]:
-    """Validate and save the draft; a new version only when the spec changed."""
-    spec, issues = validate_workflow(raw)
-    if spec is None:
-        return None, issues
-    latest = await workflow_store().update(owner_user_id, workflow_id, spec)
-    if latest is None:
-        raise WorkflowNotFound(workflow_id)
-    logger.info("workflow_updated", "Workflow saved", workflow_id=workflow_id, latest_version_no=latest)
+    """Store a new workflow as a draft with nothing live (Publish makes version 1).
+
+    The draft may be unfinished; only its shape bounds are enforced.
+    """
+    refused = _bounded_draft(raw)
+    if refused:
+        return None, refused
+    workflow_id = await workflow_store().create(owner_user_id, raw, origin=origin)
+    logger.info("workflow_created", "Workflow created as a draft", workflow_id=workflow_id, origin=origin)
     return await get_workflow(owner_user_id, workflow_id), []
+
+
+async def save_workflow_draft(
+    owner_user_id: str, workflow_id: str, raw: Any, *, draft_rev: int
+) -> tuple[dict[str, Any] | None, list[ValidationIssue]]:
+    """Autosave: store the draft if it is still at ``draft_rev``; report its strict issues.
+
+    Returns ``({draft_rev, updated_at, issues}, [])``, or ``(None, issues)``
+    when the draft breaks its shape bounds. Raises ``WorkflowNotFound`` /
+    ``StaleDraft``. The issues are what Publish would refuse (plus warnings),
+    so the builder's issues pill matches the Publish button.
+    """
+    refused = _bounded_draft(raw)
+    if refused:
+        return None, refused
+    saved = await workflow_store().save_draft(owner_user_id, workflow_id, raw, expected_rev=draft_rev)
+    if saved is None:
+        raise WorkflowNotFound(workflow_id)
+    _, issues = validate_strict(raw)
+    logger.info("workflow_draft_saved", "Workflow draft saved", workflow_id=workflow_id,
+                draft_rev=saved["draft_rev"], issue_count=len(issues))
+    return {**saved, "issues": issues}, []
+
+
+async def publish_workflow(
+    owner_user_id: str, workflow_id: str, *, draft_rev: int
+) -> tuple[dict[str, Any] | None, list[ValidationIssue]]:
+    """Strict-validate the draft at ``draft_rev`` and make it the live version.
+
+    ``(workflow, [])`` on success (``live_version_no`` is the published
+    version; an unchanged draft adds none), ``(None, issues)`` when strict
+    validation refuses it. Raises ``WorkflowNotFound`` / ``StaleDraft`` — the
+    draft read here is published only if it is still at ``draft_rev``.
+    """
+    row = await workflow_store().get(owner_user_id, workflow_id)
+    if row is None:
+        raise WorkflowNotFound(workflow_id)
+    if row["draft_rev"] != draft_rev:
+        raise StaleDraft(row["draft_rev"])
+    spec, issues = validate_strict(row["draft"])
+    if spec is None:
+        logger.info("workflow_publish_refused", "A workflow draft failed strict validation",
+                    workflow_id=workflow_id, issue_count=len(issues))
+        return None, issues
+    published = await workflow_store().publish(
+        owner_user_id, workflow_id, spec.model_dump(mode="json"), expected_rev=draft_rev
+    )
+    if published is None:
+        raise WorkflowNotFound(workflow_id)
+    logger.info("workflow_published", "Workflow published", workflow_id=workflow_id,
+                live_version_no=published.version_no, new_version=published.created)
+    return await get_workflow(owner_user_id, workflow_id), []
+
+
+async def set_workflow_notify(owner_user_id: str, workflow_id: str, notify: dict[str, Any]) -> dict[str, Any]:
+    """Store the workflow's "Notify me" preference (delivery is plan 04's)."""
+    if not await workflow_store().set_notify(owner_user_id, workflow_id, notify):
+        raise WorkflowNotFound(workflow_id)
+    logger.info("workflow_notify_set", "Workflow notify preference saved", workflow_id=workflow_id,
+                mode=notify.get("mode"))
+    return notify
 
 
 async def list_workflow_versions(
@@ -106,40 +184,18 @@ async def get_workflow_version(owner_user_id: str, workflow_id: str, version_no:
     return {**row, "spec": normalize_spec(row["spec"])}
 
 
-async def restore_workflow_version(
-    owner_user_id: str, workflow_id: str, version_no: int
-) -> tuple[dict[str, Any] | None, list[ValidationIssue]]:
-    """Save an old version's spec as the newest version — never rewrite history.
+async def restore_workflow_version(owner_user_id: str, workflow_id: str, version_no: int) -> dict[str, Any]:
+    """Copy an old version into the draft — not live until Publish (plan 50 §3.4).
 
-    The old spec is validated again with today's rules and live catalogue: a
-    step kind or MCP tool may have gone since it was saved, and a restore must
-    never store what a save would refuse (the issues come back instead). A
-    spec equal to the newest one adds no version (the store's save rule).
+    No validation here: the draft may be invalid, and Publish holds it to
+    today's rules (a step kind or MCP tool may have gone since it was saved).
     """
-    row = await workflow_store().get_version_detail(owner_user_id, workflow_id, version_no)
-    if row is None:
+    draft_rev = await workflow_store().restore_to_draft(owner_user_id, workflow_id, version_no)
+    if draft_rev is None:
         raise WorkflowNotFound(workflow_id)
-    spec, issues = validate_workflow(row["spec"])
-    if spec is None:
-        logger.info(
-            "workflow_restore_refused",
-            "An old workflow version no longer validates",
-            workflow_id=workflow_id,
-            version_no=version_no,
-            issue_count=len(issues),
-        )
-        return None, issues
-    latest = await workflow_store().update(owner_user_id, workflow_id, spec, restored_from=version_no)
-    if latest is None:
-        raise WorkflowNotFound(workflow_id)
-    logger.info(
-        "workflow_version_restored",
-        "Workflow version restored as a new version",
-        workflow_id=workflow_id,
-        restored_from=version_no,
-        latest_version_no=latest,
-    )
-    return await get_workflow(owner_user_id, workflow_id), []
+    logger.info("workflow_version_restored", "Workflow version copied into the draft",
+                workflow_id=workflow_id, restored_from=version_no, draft_rev=draft_rev)
+    return await get_workflow(owner_user_id, workflow_id)
 
 
 async def delete_workflow(owner_user_id: str, workflow_id: str) -> None:
@@ -156,6 +212,9 @@ async def open_workflow_run(req: WorkflowRunRequest) -> PreparedRun:
     store = workflow_store()
     pinned = await store.get_version(req.owner_user_id, req.workflow_id, req.version_no)
     if pinned is None:
+        if req.version_no is None and await store.get(req.owner_user_id, req.workflow_id) is not None:
+            # The owner's workflow, never published: a draft never runs.
+            raise RunRefused(409, "This workflow has not been published yet.")
         raise WorkflowNotFound(req.workflow_id)
     version_no, raw_spec = pinned
     # A stored version passed validation when it was saved; re-validating here
@@ -204,8 +263,10 @@ __all__ = [
     "list_workflow_versions",
     "list_workflows",
     "open_workflow_run",
+    "publish_workflow",
     "restore_workflow_version",
-    "update_workflow",
+    "save_workflow_draft",
+    "set_workflow_notify",
     "validate_workflow",
     "workflow_store",
 ]

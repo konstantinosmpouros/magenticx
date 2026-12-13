@@ -21,6 +21,8 @@ import type {
   WorkflowLayoutDirection,
   WorkflowNodeDef,
   WorkflowNodeKindInfo,
+  WorkflowNotify,
+  WorkflowOrigin,
   WorkflowPlacement,
   WorkflowSchedule,
   WorkflowSpec,
@@ -29,7 +31,8 @@ import { useCanvasMenu } from "@/features/workflows/hooks/useCanvasMenu";
 import { useBuilderShortcuts } from "@/features/workflows/hooks/useBuilderShortcuts";
 import { useStepDrag } from "@/features/workflows/hooks/useStepDrag";
 import { useWorkflowDraft } from "@/features/workflows/hooks/useWorkflowDraft";
-import { useWorkflowDraftAutosave } from "@/features/workflows/hooks/useWorkflowDraftAutosave";
+import { useDraftAutosave } from "@/features/workflows/hooks/useDraftAutosave";
+import { usePublish } from "@/features/workflows/hooks/usePublish";
 import { useWorkflowHistory } from "@/features/workflows/hooks/useWorkflowHistory";
 import { useWorkflowUserId } from "@/features/workflows/hooks/useWorkflowUserId";
 import { useWorkflowMutations } from "@/features/workflows/hooks/useWorkflowMutations";
@@ -44,7 +47,8 @@ import {
   NOTE_PLACEHOLDER,
   PICKER_WIDTH,
 } from "@/features/workflows/lib/builder/consts";
-import { createNode, newNoteId, normalizeSpec, snap } from "@/features/workflows/lib/builder/draft";
+import { createNode, newNoteId, normalizeSpec, sameSpec, snap } from "@/features/workflows/lib/builder/draft";
+import { publishState } from "@/features/workflows/lib/builder/draftState";
 import {
   layoutSpec,
   layoutSpecTB,
@@ -123,14 +127,22 @@ type PickerState = { placement: WorkflowPlacement | null; originId: string | nul
  * notes read only above it, and nothing moved there is saved (plan 50 D3).
  *
  * It owns the draft (`useWorkflowDraft`: every gesture one undo step) and
- * what watches it: the builder's own checks, the server's ~800 ms later, the
- * leave guard, the local autosave. Save is plan 38's (explicit; a new
- * version) until R5's draft / publish replaces it.
+ * what watches it: the builder's own checks, the server's strict ones ~800 ms
+ * later, and the draft autosave on the server (plan 50 R5, `useDraftAutosave`:
+ * 1.5 s after the last edit, compare-and-set; another tab's save → a reload
+ * prompt). A new workflow is created by its first autosave. **Publish**
+ * (`usePublish`) makes the draft the live version that Run and the schedule
+ * use; editing never changes what runs until then.
  */
 export function WorkflowBuilderWorkspace({
   workflowId,
   initialSpec,
-  savedVersion,
+  draftRev,
+  liveVersionNo,
+  latestVersionNo,
+  liveSpec,
+  origin,
+  notify,
   initialSchedule = null,
   catalog,
   catalogLoading,
@@ -144,11 +156,21 @@ export function WorkflowBuilderWorkspace({
   onDeleted,
   initialPanel = null,
 }: {
-  /** The saved workflow; null until the first save. */
+  /** The saved workflow; null until the first autosave creates it. */
   workflowId: string | null;
+  /** The draft the builder opens on. */
   initialSpec: WorkflowSpec;
-  /** The version the initial spec is (null for a new workflow). */
-  savedVersion: number | null;
+  /** The draft's compare-and-set revision. */
+  draftRev: number;
+  /** The published version (null: never published, "not live yet"), and the newest kept one. */
+  liveVersionNo: number | null;
+  latestVersionNo: number | null;
+  /** The live spec, to tell whether the draft has unpublished changes. */
+  liveSpec: WorkflowSpec | null;
+  /** Where it came from: a template's unreviewed draft gets a banner. */
+  origin: WorkflowOrigin;
+  /** "Notify me"; null before the workflow exists. */
+  notify: WorkflowNotify | null;
   /** The saved workflow's live schedule (its start node's), for the trigger card's next run. */
   initialSchedule?: WorkflowSchedule | null;
   catalog: WorkflowNodeKindInfo[];
@@ -168,17 +190,23 @@ export function WorkflowBuilderWorkspace({
   const { toast } = useToast();
   const mobile = useIsMobile();
   const reduceMotion = useReducedMotion();
-  const { spec, dispatch, undo, redo, canUndo, canRedo, dirty, markSaved, reset, restore } = useWorkflowDraft(
+  const { spec, dispatch, undo, redo, canUndo, canRedo, dirty, markSaved, reset } = useWorkflowDraft(
     initialSpec,
     workflowId ? initialSpec : null,
   );
-  const { save: saveWorkflow, remove } = useWorkflowMutations();
-  const [savedId, setSavedId] = React.useState<string | null>(workflowId);
-  const [version, setVersion] = React.useState<number | null>(savedVersion);
-  // The schedule as the bridge last synced it: every save answers with it.
+  const { remove, saveNotify } = useWorkflowMutations();
+  // What is live: its version (null: never published), the newest kept one, and its spec.
+  const [live, setLive] = React.useState({ versionNo: liveVersionNo, latest: latestVersionNo, spec: liveSpec });
+  const [notifyState, setNotifyState] = React.useState<WorkflowNotify | null>(notify);
+  // A template's draft not yet reviewed: "nothing runs until you publish".
+  const [draftNotice, setDraftNotice] = React.useState<string | null>(
+    origin === "template" && liveVersionNo === null ? "from a template" : null,
+  );
+  const [conflictOpen, setConflictOpen] = React.useState(false);
+  // The schedule as the bridge last synced it: every publish answers with it.
   const [savedSchedule, setSavedSchedule] = React.useState<WorkflowSchedule | null>(initialSchedule);
   const [selection, setSelection] = React.useState<WorkflowBuilderSelection>(NO_SELECTION);
-  const [saving, setSaving] = React.useState<"checking" | "saving" | null>(null);
+  // "Still empty" issues wait for a first Publish attempt.
   const [attempted, setAttempted] = React.useState(false);
   const [confirmDelete, setConfirmDelete] = React.useState(false);
   const [reveal, setReveal] = React.useState<{ nodeId: string; at: number; centre?: boolean } | null>(null);
@@ -229,12 +257,40 @@ export function WorkflowBuilderWorkspace({
 
   const nameMissing = attempted && !spec.name.trim();
 
-  // ---- autosave: unsaved edits survive leaving, offered back on return ----
+  // ---- the draft autosave (on the server) and Publish ------------------------
   const userId = useWorkflowUserId();
-  const autosave = useWorkflowDraftAutosave({ userId, workflowId: savedId, spec, dirty, initial: initialSpec });
+  const autosave = useDraftAutosave({
+    userId,
+    workflowId,
+    draftRev,
+    origin: origin === "template" ? "template" : "user",
+    spec,
+    dirty,
+    markSaved,
+    onCreated: (workflow) => {
+      setNotifyState(workflow.notify);
+      onSaved(workflow);
+      onCreated(workflow.id);
+    },
+  });
+  const savedId = autosave.workflowId;
+  const publisher = usePublish({
+    userId,
+    workflowId: autosave.currentId,
+    draftRev: autosave.draftRev,
+    flush: autosave.flush,
+  });
+  // Another tab saved a newer draft: autosave has stopped; offer the reload.
+  React.useEffect(() => {
+    if (autosave.conflict) setConflictOpen(true);
+  }, [autosave.conflict]);
 
-  // ---- leaving --------------------------------------------------------------
-  const guard = useLeaveGuard(dirty && saving === null);
+  // ---- leaving: held back only while edits are not on the server yet ---------
+  const guard = useLeaveGuard(dirty || autosave.saving);
+  /** Leave for `next` once the draft is saved; if it can't be, the leave dialog asks. */
+  const leaveTo = (next: () => void) => {
+    void autosave.flush().then((saved) => (saved ? next() : guard.confirmLeave(next)));
+  };
 
   // ---- history: kept versions, preview, restore ---------------------------
   const history = useWorkflowHistory({ workflowId: savedId, enabled: historyOpen && Boolean(savedId) });
@@ -718,89 +774,116 @@ export function WorkflowBuilderWorkspace({
     },
   });
 
-  // ---- save ---------------------------------------------------------------------
-  const save = async () => {
-    if (saving) return;
+  // ---- publish --------------------------------------------------------------------
+  const unpublished = live.spec ? !sameSpec(spec, live.spec) : true;
+  const blockingCount = visibleIssues.filter((issue) => issue.severity === "error").length;
+  const publishInfo = publishState({
+    exists: savedId !== null || dirty || origin === "template",
+    liveVersionNo: live.versionNo,
+    latestVersionNo: live.latest,
+    unpublished,
+    errors: blockingCount,
+    publishing: publisher.publishing,
+  });
+  const publish = async () => {
+    if (publisher.publishing) return;
     setAttempted(true);
-    const blocking = allIssues.find((issue) => issue.source === "client" && issue.severity === "error");
+    // Issues waiting for an attempt ("still empty") show now: go to the first.
+    const blocking = allIssues.find((issue) => issue.severity === "error");
     if (blocking) {
       goToIssue(blocking);
       return;
     }
-    setSaving("checking");
-    const checked = await server.validateNow();
-    const first = checked?.find((issue) => issue.severity === "error");
-    if (first) {
-      setSaving(null);
-      goToIssue(first);
-      return;
-    }
-    setSaving("saving");
-    const sent = normalizeSpec(spec);
-    const result = await saveWorkflow(savedId, sent);
-    setSaving(null);
+    const before = live.versionNo;
+    const result = await publisher.publish();
     if (!result.ok) {
-      if (result.invalid) {
-        const placed = server.adopt(result.invalid, sent);
-        const firstPlaced = placed[0];
-        if (firstPlaced) goToIssue(firstPlaced);
-        toast({ title: "Not saved", description: result.message });
+      if (result.kind === "invalid") {
+        const placed = server.adopt(result.issues, normalizeSpec(spec));
+        const first = placed.find((issue) => issue.severity === "error") ?? placed[0];
+        if (first) goToIssue(first);
+        toast({ title: "Not published", description: result.message });
+      } else if (result.kind === "conflict") {
+        setConflictOpen(true);
       } else {
-        toastError(toast, "The workflow wasn't saved", result.error, { description: result.message });
+        toastError(toast, "The workflow wasn't published", result.error, { description: result.message });
       }
       return;
     }
     const workflow = result.workflow;
-    // Saved: the autosaved copy (under this key: `new` before a first save) is done with.
-    autosave.clear();
-    markSaved(spec);
-    const before = version;
-    setVersion(workflow.latestVersionNo);
+    setLive({ versionNo: workflow.liveVersionNo, latest: workflow.latestVersionNo, spec: workflow.spec });
     setSavedSchedule(workflow.schedule ?? null);
+    setDraftNotice(null);
     onSaved(workflow);
     if (historyOpen) void history.reload();
-    if (!savedId) {
-      setSavedId(workflow.id);
-      toast({ title: "Workflow created", description: "Version 1 is saved. Run it from the top bar." });
-      onCreated(workflow.id);
-    } else if (workflow.latestVersionNo !== null && workflow.latestVersionNo !== before) {
-      toast({ title: `Saved as version ${workflow.latestVersionNo}`, description: "New runs use this version." });
+    if (workflow.liveVersionNo !== null && workflow.liveVersionNo !== before) {
+      toast({
+        title: `Published version ${workflow.liveVersionNo}`,
+        description: "Run ▸ and the schedule use it now. Keep editing: the draft stays separate.",
+      });
     } else {
-      toast({ title: "No changes to save", description: `Still version ${workflow.latestVersionNo ?? before ?? 1}.` });
+      toast({ title: "Nothing new to publish", description: `Version ${workflow.liveVersionNo ?? before ?? 1} is live.` });
     }
   };
-  const saveRef = React.useRef(save);
-  saveRef.current = save;
+  const publishRef = React.useRef(publish);
+  publishRef.current = publish;
+
+  /** Ctrl S, a click on the save status: save the draft now (after a conflict: the reload prompt). */
+  const saveNow = () => {
+    if (autosave.conflict) setConflictOpen(true);
+    // An untouched new workflow has nothing to save (it is created by its first change).
+    else if (savedId || dirty) void autosave.flush();
+  };
+
+  /** After a conflict: the newest draft from the server replaces this one. */
+  const reloadDraft = async () => {
+    const workflow = await autosave.reload();
+    if (!workflow) {
+      toast({ title: "Couldn't reload", description: "The workflow couldn't be read. Try again in a moment." });
+      return;
+    }
+    reset(workflow.draft ?? workflow.spec ?? spec);
+    setLive({ versionNo: workflow.liveVersionNo, latest: workflow.latestVersionNo, spec: workflow.spec });
+    setSavedSchedule(workflow.schedule ?? null);
+    setNotifyState(workflow.notify);
+    setEditor(null);
+    changeSelection(NO_SELECTION);
+    setFitSignal((n) => n + 1);
+    setConflictOpen(false);
+  };
 
   const restoreVersion = async (versionNo: number) => {
-    const before = version;
     const workflow = await history.restore(versionNo);
     if (!workflow) return;
-    // The restored spec is the newest version now: the builder loads it as saved.
-    const restoredSpec = workflow.spec ?? history.details[versionNo]?.spec ?? null;
+    // The version is copied into the draft (a new revision); live is unchanged until Publish.
+    const restoredSpec = workflow.draft ?? history.details[versionNo]?.spec ?? null;
     if (restoredSpec) reset(restoredSpec);
-    autosave.clear();
+    autosave.adopt(workflow);
+    setLive({ versionNo: workflow.liveVersionNo, latest: workflow.latestVersionNo, spec: workflow.spec });
     setAttempted(false);
     setPreview(null);
     changeSelection(NO_SELECTION);
-    setVersion(workflow.latestVersionNo);
-    setSavedSchedule(workflow.schedule ?? null);
     setFitSignal((n) => n + 1);
     onSaved(workflow);
-    if (workflow.latestVersionNo !== null && workflow.latestVersionNo !== before) {
-      toast({
-        title: `Version ${versionNo} restored`,
-        description: `Saved as version ${workflow.latestVersionNo}; new runs use it. Every earlier version is still in the history.`,
-      });
-    } else {
-      toast({ title: "Nothing to restore", description: `Version ${versionNo} is the same as the current version.` });
-    }
+    toast({
+      title: `Version ${versionNo} is in the draft`,
+      description: "It isn't live until you publish. Every version is still in the history.",
+    });
+  };
+
+  const changeNotify = (next: WorkflowNotify) => {
+    if (!savedId) return;
+    const before = notifyState;
+    setNotifyState(next);
+    saveNotify(savedId, next).then(setNotifyState, (error) => {
+      setNotifyState(before);
+      toastError(toast, "The notification setting wasn't saved", error);
+    });
   };
 
   // ---- keyboard ----------------------------------------------------------------------
   useBuilderShortcuts(
     {
-      save: () => void saveRef.current(),
+      save: saveNow,
       undo,
       redo,
       commandBar: () => setCommandOpen(true),
@@ -823,13 +906,14 @@ export function WorkflowBuilderWorkspace({
 
   const deleteWorkflow = async () => {
     if (!savedId) return;
+    // Nothing more is saved into a workflow on its way out.
+    autosave.stop();
     try {
       await remove(savedId);
     } catch (error) {
       toastError(toast, "The workflow wasn't deleted", error);
       throw error;
     }
-    autosave.clear();
     markSaved(spec);
     onSaved(null);
     toast({ title: "Workflow deleted" });
@@ -914,6 +998,8 @@ export function WorkflowBuilderWorkspace({
         issues={visibleIssues.filter((issue) => !issue.nodeId)}
         compact={mobile}
         start={editor.start}
+        notify={savedId ? notifyState : null}
+        onNotify={changeNotify}
         onClose={closeEditor}
       />
     ) : null;
@@ -922,34 +1008,26 @@ export function WorkflowBuilderWorkspace({
     <WorkflowHistory
       history={history}
       workflowName={spec.name.trim() || "this workflow"}
-      currentVersionNo={version}
+      currentVersionNo={live.versionNo}
       previewing={preview}
       onPreview={showPreview}
       onRequestRestore={setConfirmRestore}
     />
   ) : null;
 
-  const busyLabel = saving === "checking" ? "Checking…" : saving === "saving" ? (savedId ? "Saving…" : "Creating…") : null;
   const carried = stepDrag.carry ? kindInfoOf(catalog, stepDrag.carry.kind) : null;
 
   return (
     <div className="wf-builder flex h-full min-h-0 flex-col">
       <BuilderHeader
         backLabel={backLabel}
-        onBack={() => guard.confirmLeave(onExit)}
+        onBack={() => leaveTo(onExit)}
         name={spec.name}
         onName={(value) => dispatch({ type: "set-name", value }, { coalesce: "name" })}
         nameMissing={nameMissing}
         compact={mobile}
         saveStatus={
-          <SaveStatus
-            dirty={dirty}
-            saving={saving !== null}
-            saved={Boolean(savedId)}
-            version={version}
-            compact={mobile}
-            onSave={() => void save()}
-          />
+          <SaveStatus status={autosave.status} liveVersionNo={live.versionNo} compact={mobile} onClick={saveNow} />
         }
         issues={
           <IssuesPill
@@ -962,11 +1040,13 @@ export function WorkflowBuilderWorkspace({
           />
         }
         saved={Boolean(savedId)}
-        saving={saving !== null}
-        saveLabel={busyLabel ?? (savedId ? "Save" : "Create")}
-        saveTip={savedId ? "Save as a new version (Ctrl+S)" : "Create the workflow; this is its first version (Ctrl+S)"}
-        onSave={() => void save()}
-        onRun={() => savedId && guard.confirmLeave(() => onOpenView(savedId))}
+        live={live.versionNo !== null}
+        publishLabel={publishInfo.label}
+        publishEnabled={publishInfo.enabled}
+        publishTip={publishInfo.tip}
+        publishing={publisher.publishing}
+        onPublish={() => void publishRef.current()}
+        onRun={() => savedId && live.versionNo !== null && leaveTo(() => onOpenView(savedId))}
         onSettings={openSettings}
         settingsOpen={editor?.target === "settings"}
         onHistory={openHistory}
@@ -974,20 +1054,9 @@ export function WorkflowBuilderWorkspace({
       />
 
       <BuilderBanners
-        autosaveOffer={autosave.offer}
-        onRestoreAutosave={() => {
-          const stored = autosave.offer;
-          if (!stored) return;
-          changeSelection(NO_SELECTION);
-          setEditor(null);
-          restore(stored.spec);
-          autosave.dismiss({ discard: false });
-          setFitSignal((n) => n + 1);
-        }}
-        onDiscardAutosave={() => autosave.dismiss({ discard: true })}
+        draftNotice={draftNotice}
+        onDismissDraftNotice={() => setDraftNotice(null)}
         preview={preview}
-        version={version}
-        dirty={dirty}
         mobile={mobile}
         restoring={history.restoringVersion}
         onRestorePreview={() => preview !== null && setConfirmRestore(preview)}
@@ -1223,7 +1292,7 @@ export function WorkflowBuilderWorkspace({
           >
             <PanelHeader
               title="Version history"
-              subtitle="Every save is a version. New runs use the newest."
+              subtitle="Every publish is a version. Runs use the live one."
               onClose={() => setHistoryOpen(false)}
               closeLabel="Close the history"
             />
@@ -1263,8 +1332,9 @@ export function WorkflowBuilderWorkspace({
           fit: () => canvasApi.current?.fit(),
           undo,
           redo,
-          save: () => void saveRef.current(),
-          run: savedId ? () => guard.confirmLeave(() => onOpenView(savedId)) : null,
+          save: saveNow,
+          publish: publishInfo.enabled ? () => void publishRef.current() : null,
+          run: savedId && live.versionNo !== null ? () => leaveTo(() => onOpenView(savedId)) : null,
           history: savedId ? openHistory : null,
           settings: openSettings,
           goTo: goToNode,
@@ -1292,20 +1362,21 @@ export function WorkflowBuilderWorkspace({
         onOpenChange={(open) => {
           if (!open) setConfirmRestore(null);
         }}
-        title={`Restore version ${confirmRestore ?? ""}?`}
+        title={`Restore version ${confirmRestore ?? ""} into the draft?`}
         description={
           <>
-            Version {confirmRestore} is saved again as a new version{version !== null ? ` (version ${version + 1})` : ""}{" "}
-            and opens here; new runs use it. Nothing is deleted — version {version ?? ""} stays in the history.
-            {dirty ? (
+            Version {confirmRestore} replaces the draft you are editing. Nothing changes for runs or the schedule
+            until you publish{live.versionNo !== null ? ` (version ${live.versionNo} stays live)` : ""}, and every
+            version stays in the history.
+            {unpublished ? (
               <span className="mt-2 block font-medium text-destructive">
-                Your unsaved changes in the builder will be discarded.
+                The draft's unpublished changes will be replaced.
               </span>
             ) : null}
           </>
         }
-        confirmLabel={dirty ? "Discard changes and restore" : "Restore"}
-        destructive={dirty}
+        confirmLabel={unpublished ? "Replace the draft" : "Restore"}
+        destructive={unpublished}
         onConfirm={async () => {
           if (confirmRestore === null) return;
           await restoreVersion(confirmRestore);
@@ -1331,12 +1402,23 @@ export function WorkflowBuilderWorkspace({
       />
 
       <ConfirmDialog
+        open={conflictOpen}
+        onOpenChange={setConflictOpen}
+        title="This workflow changed elsewhere"
+        description="It was saved in another tab or window after you opened it, so your edits here stopped saving. Reload to continue from the newest draft; edits made here since the last save are dropped."
+        confirmLabel="Reload"
+        cancelLabel="Not now"
+        destructive={false}
+        onConfirm={reloadDraft}
+      />
+
+      <ConfirmDialog
         open={guard.pending}
         onOpenChange={(open) => {
           if (!open) guard.stay();
         }}
-        title="Leave without saving?"
-        description="Your changes stay on this device as a draft: open this workflow in the builder again to restore them."
+        title="Leave before your changes are saved?"
+        description="Your latest edits haven't reached the server yet. If you leave now, the builder still tries to save them on the way out."
         confirmLabel="Leave"
         cancelLabel="Keep editing"
         destructive={false}

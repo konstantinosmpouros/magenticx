@@ -1,8 +1,8 @@
 """The agents service's part of a user's data export (plan 27).
 
 The bridge builds the export archive, but a user's custom agents, skills and
-workflow definitions (each workflow with its draft, and every saved version)
-live here, in ``agent_runtime``. This module streams them to the bridge as a
+workflow definitions (each workflow with its draft, live pointer and notify
+preference, and every published version) live here, in ``agent_runtime``. This module streams them to the bridge as a
 framed NDJSON sequence the bridge copies straight into the zip — so the agents
 service decides the layout under ``agents/``, ``skills/`` and
 ``workflows/definitions/``, and neither side ever holds more than one small
@@ -209,7 +209,8 @@ async def stream_user_export(user_id: str) -> AsyncIterator[bytes]:
         after = (page[-1]["agent_slug"], page[-1]["skill_name"])
     yield _frame({"op": "close"})
 
-    # workflows/definitions/workflows.ndjson — each workflow with its draft.
+    # workflows/definitions/workflows.ndjson — each workflow with its draft,
+    # which version is live, where it came from and its "Notify me" choice.
     yield _frame({"op": "open", "path": "workflows/definitions/workflows.ndjson", "encoding": "utf-8"})
     after_id = ""
     while True:
@@ -218,8 +219,10 @@ async def stream_user_export(user_id: str) -> AsyncIterator[bytes]:
             counts["workflows"] += 1
             yield _record({
                 "id": row["id"], "name": row["name"], "description": row["description"],
-                "latest_version_no": row["latest_version_no"], "draft": row["draft"],
-                "created_at": row["created_at"], "updated_at": row["updated_at"],
+                "latest_version_no": row["latest_version_no"], "live_version_no": row["live_version_no"],
+                "draft_rev": row["draft_rev"], "draft": row["draft"], "origin": row["origin"],
+                "status": row["status"], "source_conversation_id": row["source_conversation_id"],
+                "notify": row["notify"], "created_at": row["created_at"], "updated_at": row["updated_at"],
             })
         if len(page) < PAGE_ROWS:
             break

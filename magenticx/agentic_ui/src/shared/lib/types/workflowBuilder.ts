@@ -18,11 +18,25 @@ import type {
 
 // ---------- Validate (wire) ----------
 
-/** One problem with a spec; `nodeId` is null for a workflow-level issue. `path` is index-based (`nodes[2].config.url`). */
-export type WorkflowValidationIssue = { nodeId: string | null; path: string; message: string };
+/**
+ * One problem with a spec; `nodeId` is null for a workflow-level issue. `path`
+ * is index-based (`nodes[2].config.url`). A `warning` never blocks Publish.
+ */
+export type WorkflowValidationIssue = {
+  nodeId: string | null;
+  path: string;
+  message: string;
+  severity: "error" | "warning";
+};
 
-/** `POST /v1/workflows/validate` (and the `errors` of a 422 on create/update). */
+/** `POST /v1/workflows/validate` (and the `errors` of a 422 on publish): `ok` is false only with an error. */
 export type WorkflowValidation = { ok: boolean; errors: WorkflowValidationIssue[] };
+
+/** The header's save status (plan 50 R5, `lib/builder/draftState.ts`). */
+export type WorkflowSaveStatus = "none" | "unsaved" | "saving" | "saved" | "error" | "conflict";
+
+/** `PUT …/draft`: the draft's new revision and its strict issues (what Publish would refuse, plus warnings). */
+export type WorkflowDraftSaved = { draftRev: number; updatedAt: string | null; issues: WorkflowValidationIssue[] };
 
 // ---------- Issues (view model) ----------
 

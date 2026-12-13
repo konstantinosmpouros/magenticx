@@ -395,7 +395,16 @@ describe("llm run text", () => {
 describe("implicit variables", () => {
   it("shows Settings with inputs, and variables only as what a Set step writes (none declared here)", () => {
     render(
-      <WorkflowSettingsWizard spec={spec([])} dispatch={vi.fn()} issues={[]} compact={false} start="vars" onClose={vi.fn()} />,
+      <WorkflowSettingsWizard
+        spec={spec([])}
+        dispatch={vi.fn()}
+        issues={[]}
+        compact={false}
+        start="vars"
+        notify={null}
+        onNotify={vi.fn()}
+        onClose={vi.fn()}
+      />,
     );
     expect(screen.getByRole("button", { name: /^Step 3: Inputs/ })).toBeInTheDocument();
     expect(screen.getByText("None yet. A Set step creates one.")).toBeVisible();

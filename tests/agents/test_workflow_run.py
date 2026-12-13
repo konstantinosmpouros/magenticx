@@ -427,11 +427,15 @@ class FakeWorkflowStore(FakeStore):
         self.rows: dict[str, dict] = {}
         self.versions: dict[tuple[str, int], dict] = {}
 
-    async def get_version(self, owner_user_id, workflow_id, version_no):
+    async def get(self, owner_user_id, workflow_id):
         row = self.rows.get(workflow_id)
-        if row is None or row["owner_user_id"] != owner_user_id:
+        return row if row is not None and row["owner_user_id"] == owner_user_id else None
+
+    async def get_version(self, owner_user_id, workflow_id, version_no):
+        row = await self.get(owner_user_id, workflow_id)
+        if row is None:
             return None
-        number = version_no or row["latest_version_no"]
+        number = version_no or row["live_version_no"]
         spec = self.versions.get((workflow_id, number))
         return None if spec is None else (number, spec)
 
@@ -456,7 +460,7 @@ async def test_catalog_and_validate_routes(client, internal_headers, wf):
     response = await client.post("/workflows/validate", json={"spec": good}, headers=internal_headers)
     body = response.json()
     assert body["ok"] is False and body["errors"][0]["nodeId"] == "poll"
-    assert set(body["errors"][0]) == {"nodeId", "path", "message"}
+    assert set(body["errors"][0]) == {"nodeId", "path", "message", "severity"}
 
 
 @pytest.mark.asyncio
@@ -482,7 +486,7 @@ async def test_stream_route_runs_the_owner_s_workflow_and_404s_anyone_else(clien
     _mock_job(wf, monkeypatch, ["failed"])
     store = FakeWorkflowStore()
     workflow_id = "22222222-2222-2222-2222-222222222222"
-    store.rows[workflow_id] = {"owner_user_id": "u1", "latest_version_no": 1}
+    store.rows[workflow_id] = {"owner_user_id": "u1", "latest_version_no": 1, "live_version_no": 1}
     store.versions[(workflow_id, 1)] = json.loads(EXAMPLE.read_text(encoding="utf-8"))
     monkeypatch.setattr(wf.utils, "workflow_store", lambda: store)
     wf.checkpointer_store.set_checkpointer(InMemorySaver())

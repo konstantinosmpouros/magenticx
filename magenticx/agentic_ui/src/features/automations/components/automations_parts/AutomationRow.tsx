@@ -204,30 +204,40 @@ export function RowQuickAction({
   tooltip,
   icon: Icon,
   busy,
+  disabled = false,
   onClick,
 }: {
   label: string;
   tooltip: string;
   icon: LucideIcon;
   busy?: boolean;
+  /** Off (e.g. a workflow not live yet): the tooltip says why. */
+  disabled?: boolean;
   onClick: () => void;
 }) {
+  const button = (
+    <button
+      type="button"
+      aria-label={disabled ? `${label}: ${tooltip}` : label}
+      onClick={onClick}
+      disabled={busy || disabled}
+      tabIndex={disabled ? -1 : undefined}
+      className={cn(ROW_ICON_BUTTON, "relative z-10 disabled:pointer-events-none disabled:opacity-40", !disabled && "max-sm:hidden")}
+    >
+      {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Icon className="h-4 w-4" aria-hidden />}
+    </button>
+  );
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <button
-          type="button"
-          aria-label={label}
-          onClick={onClick}
-          disabled={busy}
-          className={cn(ROW_ICON_BUTTON, "relative z-10 max-sm:hidden")}
-        >
-          {busy ? (
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-          ) : (
-            <Icon className="h-4 w-4" aria-hidden />
-          )}
-        </button>
+        {/* A disabled button takes no pointer: the span carries the tooltip. */}
+        {disabled ? (
+          <span tabIndex={0} className="relative z-10 flex-shrink-0 rounded-lg focus-ring max-sm:hidden">
+            {button}
+          </span>
+        ) : (
+          button
+        )}
       </TooltipTrigger>
       <TooltipContent side="top">{tooltip}</TooltipContent>
     </Tooltip>

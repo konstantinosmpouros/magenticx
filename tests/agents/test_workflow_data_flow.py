@@ -372,8 +372,8 @@ def test_context_steps_must_name_other_existing_steps(wf):
         {"id": "ask", "kind": "llm", "config": {"prompt": "x", "context": {"mode": "steps", "steps": ["a", "ghost", "ask"]}}},
     )
     assert _issues(wf, raw) == [
-        {"nodeId": "ask", "path": "nodes[2].config.context.steps", "message": "'ghost' is not a step in this workflow."},
-        {"nodeId": "ask", "path": "nodes[2].config.context.steps", "message": "A step can't use its own output as context."},
+        {"nodeId": "ask", "path": "nodes[2].config.context.steps", "message": "'ghost' is not a step in this workflow.", "severity": "error"},
+        {"nodeId": "ask", "path": "nodes[2].config.context.steps", "message": "A step can't use its own output as context.", "severity": "error"},
     ]
 
 
@@ -408,7 +408,7 @@ def test_context_steps_are_declared_reads_and_never_templated(wf):
 def test_code_reserves_steps_while_a_context_is_on(wf, sandbox_on):
     raw = _chain({"id": "run", "kind": "code", "config": {"code": "x", "inputs": {"steps": 1}}})
     assert _issues(wf, raw) == [
-        {"nodeId": "run", "path": "nodes[1].config.inputs.steps", "message": "'steps' is reserved for the data from earlier steps."}
+        {"nodeId": "run", "path": "nodes[1].config.inputs.steps", "message": "'steps' is reserved for the data from earlier steps.", "severity": "error"}
     ]
     raw["nodes"][1]["config"]["context"] = {"mode": "none"}
     spec, issues = wf.validator.validate_spec(raw)

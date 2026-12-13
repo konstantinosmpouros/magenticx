@@ -1995,12 +1995,30 @@ const toWorkflowLastRun = (raw: unknown) => {
   };
 };
 
+const WORKFLOW_ORIGINS = ["user", "template", "agent"] as const;
+const WORKFLOW_NOTIFY_MODES = ["never", "needs_me", "every_run"] as const;
+const isSpecObject = (value: unknown) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+/** "Notify me" (`WorkflowNotify`): unknown values read as never / no email. */
+const toWorkflowNotify = (raw: unknown) => {
+  const notify = wfRecord(raw);
+  return { mode: wfOneOf(WORKFLOW_NOTIFY_MODES, notify.mode, "never"), email: notify.email === true };
+};
+export const WorkflowNotifySchema = z.unknown().transform(toWorkflowNotify);
+
 const toWorkflow = (raw: Record<string, unknown>) => ({
   id: wfString(raw.id),
   name: wfString(raw.name, "Untitled workflow"),
   description: wfNullableString(raw.description),
-  spec: raw.spec && typeof raw.spec === "object" ? toWorkflowSpec(raw.spec) : null,
+  // Plan 50 R5: `spec` is the live one (null before the first Publish), `draft` the autosaved one.
+  spec: isSpecObject(raw.spec) ? toWorkflowSpec(raw.spec) : null,
+  draft: isSpecObject(raw.draft) ? toWorkflowSpec(raw.draft) : null,
+  draftRev: wfNullableInt(raw.draftRev) ?? 0,
   latestVersionNo: wfNullableInt(raw.latestVersionNo),
+  // An older bridge sends no `liveVersionNo`: then the newest version is live (today's behaviour).
+  liveVersionNo: "liveVersionNo" in raw ? wfNullableInt(raw.liveVersionNo) : wfNullableInt(raw.latestVersionNo),
+  unpublishedChanges: typeof raw.unpublishedChanges === "boolean" ? raw.unpublishedChanges : null,
+  origin: wfOneOf(WORKFLOW_ORIGINS, raw.origin, "user"),
+  notify: toWorkflowNotify(raw.notify),
   createdAt: wfNullableString(raw.createdAt),
   updatedAt: wfNullableString(raw.updatedAt),
   // Only when the bridge sends one, so a summary without it reads as before.
@@ -2142,19 +2160,29 @@ export const WorkflowRunStartedSchema = z.record(z.string(), z.unknown()).transf
  * A spec's issues, from `POST /v1/workflows/validate` or the `detail.errors`
  * of a 422 on create/update. Rows without a message are dropped.
  */
+const WORKFLOW_ISSUE_SEVERITIES = ["error", "warning"] as const;
 export const toWorkflowValidationIssues = (value: unknown) =>
   wfRecords(value)
     .map((issue) => ({
       nodeId: wfNullableString(issue.nodeId ?? issue.node_id),
       path: wfString(issue.path),
       message: wfString(issue.message),
+      // A warning never blocks Publish; anything else is an error.
+      severity: wfOneOf(WORKFLOW_ISSUE_SEVERITIES, issue.severity, "error"),
     }))
     .filter((issue) => issue.message);
 
 export const WorkflowValidationSchema = z.record(z.string(), z.unknown()).transform((raw) => {
   const errors = toWorkflowValidationIssues(raw.errors);
-  return { ok: raw.ok === true && errors.length === 0, errors };
+  return { ok: raw.ok === true && !errors.some((issue) => issue.severity === "error"), errors };
 });
+
+/** `PUT …/draft`: the new revision and the saved draft's strict issues. */
+export const WorkflowDraftSavedSchema = z.record(z.string(), z.unknown()).transform((raw) => ({
+  draftRev: wfNullableInt(raw.draftRev) ?? 0,
+  updatedAt: wfNullableString(raw.updatedAt),
+  issues: toWorkflowValidationIssues(raw.issues),
+}));
 
 /** One `data:` frame of the run event stream; null for anything unrecognised. */
 export const toWorkflowRunStreamFrame = (raw: unknown) => {

@@ -12,9 +12,13 @@ workflow, a cap) are forwarded with their ``detail``; anything else becomes a
 502/503 with a generic message. Every JSON body coming back is validated
 against the bridge's own schemas before it is returned.
 
-Version history (list, one version, restore) is proxied the same way; a
-restore is a save upstream (a new version with the old spec), so the router
-re-syncs the schedule from its answer like after any save.
+Draft vs live (plan 50 §3.4) is the agents service's too: create stores a
+draft, ``PUT …/draft`` autosaves it (compare-and-set on ``draftRev``; a 409
+``stale_draft`` is forwarded as is), ``POST …/publish`` strict-validates it
+into the live version (a 422 ``publish_invalid`` is forwarded with its
+issues). Only a publish changes what runs, so only a publish re-syncs the
+schedule (the router does that). Version history (list, one version, restore)
+is proxied the same way; a restore copies a version into the draft.
 
 Run history is not here: see :mod:`engine.automation.workflow_runs`.
 """
@@ -29,7 +33,14 @@ from core.logging import get_context, get_logger
 from core.security.internal_trust import internal_service_headers
 from core.security.tls import get_httpx_verify
 from core.settings import settings
-from schema import WorkflowOut, WorkflowValidation, WorkflowVersionDetailOut, WorkflowVersionPage
+from schema import (
+    WorkflowDraftSaved,
+    WorkflowNotify,
+    WorkflowOut,
+    WorkflowValidation,
+    WorkflowVersionDetailOut,
+    WorkflowVersionPage,
+)
 
 logger = get_logger(__name__)
 
@@ -41,6 +52,18 @@ _WORKFLOW_LIST = TypeAdapter(list[WorkflowOut])
 _VALIDATION = TypeAdapter(WorkflowValidation)
 _VERSION_PAGE = TypeAdapter(WorkflowVersionPage)
 _VERSION = TypeAdapter(WorkflowVersionDetailOut)
+_DRAFT_SAVED = TypeAdapter(WorkflowDraftSaved)
+_NOTIFY = TypeAdapter(WorkflowNotify)
+
+
+def stale_draft_detail(current_rev: int) -> dict[str, Any]:
+    """The 409 body of a lost draft compare-and-set — the agents service's own
+    shape, so the UI reads one contract whichever side noticed first."""
+    return {
+        "code": "stale_draft",
+        "message": "This workflow was changed somewhere else. Reload to see the latest draft.",
+        "draftRev": current_rev,
+    }
 
 
 def workflows_base_url() -> str:
@@ -147,11 +170,12 @@ async def get_workflow_tools() -> dict[str, Any]:
     return body
 
 
-async def validate_workflow_spec(spec: dict[str, Any]) -> WorkflowValidation:
-    """Dry-run a spec so the builder can show every problem before saving."""
+async def validate_workflow_spec(spec: dict[str, Any], *, strict: bool = False) -> WorkflowValidation:
+    """Dry-run a spec so the builder can show every problem before saving;
+    ``strict`` adds Publish's rules (and its warnings)."""
     detail = "The workflow could not be validated."
     body = await _call(
-        "POST", f"{workflows_base_url()}/validate",
+        "POST", f"{workflows_base_url()}/validate" + ("?strict=true" if strict else ""),
         operation="workflow_validate", public_detail=detail, json_body={"spec": spec},
     )
     return _validated(_VALIDATION, body, "workflow_validate", detail)
@@ -167,11 +191,12 @@ async def list_workflows(user_id: str) -> list[WorkflowOut]:
     return _validated(_WORKFLOW_LIST, body, "workflow_list", detail)
 
 
-async def create_workflow(user_id: str, spec: dict[str, Any]) -> WorkflowOut:
-    """Create a workflow from a spec (validated and stored upstream)."""
+async def create_workflow(user_id: str, spec: dict[str, Any], origin: str) -> WorkflowOut:
+    """Create a workflow as a draft — nothing live until it is published."""
     detail = "The workflow could not be created."
     body = await _call(
-        "POST", _owner_url(user_id), operation="workflow_create", public_detail=detail, json_body={"spec": spec}
+        "POST", _owner_url(user_id), operation="workflow_create", public_detail=detail,
+        json_body={"spec": spec, "origin": origin},
     )
     return _validated(_WORKFLOW, body, "workflow_create", detail)
 
@@ -183,14 +208,42 @@ async def get_workflow(user_id: str, workflow_id: str) -> WorkflowOut:
     return _validated(_WORKFLOW, body, "workflow_get", detail)
 
 
-async def update_workflow(user_id: str, workflow_id: str, spec: dict[str, Any]) -> WorkflowOut:
-    """Replace a workflow's spec."""
-    detail = "The workflow could not be saved."
+async def save_workflow_draft(
+    user_id: str, workflow_id: str, spec: dict[str, Any], draft_rev: int
+) -> WorkflowDraftSaved:
+    """Autosave the draft at ``draft_rev``: the new revision and the draft's issues.
+
+    A stale revision is the agents service's 409 (``stale_draft`` with the
+    current ``draftRev``), forwarded as is.
+    """
+    detail = "The draft could not be saved."
     body = await _call(
-        "PUT", _owner_url(user_id, workflow_id),
-        operation="workflow_update", public_detail=detail, json_body={"spec": spec},
+        "PUT", f"{_owner_url(user_id, workflow_id)}/draft",
+        operation="workflow_draft_save", public_detail=detail,
+        json_body={"spec": spec, "draft_rev": draft_rev},
     )
-    return _validated(_WORKFLOW, body, "workflow_update", detail)
+    return _validated(_DRAFT_SAVED, body, "workflow_draft_save", detail)
+
+
+async def publish_workflow(user_id: str, workflow_id: str, draft_rev: int) -> WorkflowOut:
+    """Publish the draft at ``draft_rev``: the answer is the workflow with its new
+    live version (422 ``publish_invalid`` with every issue; 409 ``stale_draft``)."""
+    detail = "The workflow could not be published."
+    body = await _call(
+        "POST", f"{_owner_url(user_id, workflow_id)}/publish",
+        operation="workflow_publish", public_detail=detail, json_body={"draft_rev": draft_rev},
+    )
+    return _validated(_WORKFLOW, body, "workflow_publish", detail)
+
+
+async def set_workflow_notify(user_id: str, workflow_id: str, notify: WorkflowNotify) -> WorkflowNotify:
+    """Store the workflow's "Notify me" preference."""
+    detail = "The notification setting could not be saved."
+    body = await _call(
+        "PUT", f"{_owner_url(user_id, workflow_id)}/notify",
+        operation="workflow_notify", public_detail=detail, json_body=notify.model_dump(),
+    )
+    return _validated(_NOTIFY, body, "workflow_notify", detail)
 
 
 async def delete_workflow(user_id: str, workflow_id: str) -> None:
@@ -231,8 +284,8 @@ async def get_workflow_version(user_id: str, workflow_id: str, version_no: int) 
 
 
 async def restore_workflow_version(user_id: str, workflow_id: str, version_no: int) -> WorkflowOut:
-    """Save an old version's spec as the newest version (422 with the issues
-    when it no longer validates); the answer is the workflow as after a save."""
+    """Copy an old version into the draft (not live until Publish); the answer
+    is the workflow with that draft and its new ``draftRev``."""
     detail = "That version could not be restored."
     body = await _call(
         "POST", f"{_version_url(user_id, workflow_id, version_no)}/restore",

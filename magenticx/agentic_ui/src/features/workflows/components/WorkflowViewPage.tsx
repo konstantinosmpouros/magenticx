@@ -25,6 +25,7 @@ import { latestExecution } from "@/features/workflows/lib/graph";
 import { isLiveRunStatus } from "@/features/workflows/lib/runStatus";
 import { RUN_STATUS_META } from "@/features/workflows/lib/status";
 import { buildTimelineRows } from "@/features/workflows/lib/timeline";
+import { NOT_LIVE_MESSAGE } from "@/features/workflows/lib/consts";
 import { RunFeed } from "./workflow_view_parts/RunFeed";
 import { RunInputDialog } from "./workflow_view_parts/RunInputDialog";
 import { RunPanel } from "./workflow_view_parts/RunPanel";
@@ -267,6 +268,7 @@ export function WorkflowViewPage({
           cancelling={cancelling}
           onRun={() => setRunDialogOpen(true)}
           runDisabled={!spec}
+          runHint={workflow.liveVersionNo === null ? NOT_LIVE_MESSAGE : undefined}
           onEdit={onEdit}
           onHistory={onHistory}
           onDelete={onDeleted ? () => setConfirmDelete(true) : undefined}
@@ -303,7 +305,9 @@ export function WorkflowViewPage({
               </SectionBoundary>
             ) : (
               <p className="absolute inset-0 grid place-items-center px-6 text-center text-sm text-muted-foreground">
-                This workflow has no definition yet.
+                {workflow.liveVersionNo === null
+                  ? "Not live yet: publish it in the builder, then run it here."
+                  : "This workflow has no definition yet."}
               </p>
             )}
             {isMobile && run ? (
@@ -323,7 +327,7 @@ export function WorkflowViewPage({
                 Result
               </button>
             ) : null}
-            {isMobile && noRuns ? (
+            {isMobile && noRuns && spec ? (
               <div className="absolute inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-10 rounded-2xl border border-border/60 bg-background/95 shadow-lg backdrop-blur">
                 <NoRunsState onRun={() => setRunDialogOpen(true)} />
               </div>

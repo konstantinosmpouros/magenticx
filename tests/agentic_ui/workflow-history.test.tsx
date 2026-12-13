@@ -8,9 +8,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * (nothing is loaded before); rows list the versions newest first with how
  * each came to be and its counts; opening one shows what it changed against
  * the version below (diffed client-side); Preview lays it read-only over the
- * canvas with a banner; Restore asks first — warning when the builder has
- * unsaved edits — and then loads the new latest version; a 422 lists its
- * issues in the panel. `?panel=history` (the view's link) opens it at once,
+ * canvas with a banner; Restore asks first — warning when the draft has
+ * unpublished changes — and then copies the version into the draft (plan 50
+ * R5: not live until Publish); a refusal lists its issues in the panel. `?panel=history` (the view's link) opens it at once,
  * and the view header's History button and badge lead there.
  */
 
@@ -21,6 +21,11 @@ const api = vi.hoisted(() => ({
   listWorkflowVersions: vi.fn(),
   getWorkflowVersion: vi.fn(),
   restoreWorkflowVersion: vi.fn(),
+  saveWorkflowDraft: vi.fn(async (_user: string, _id: string, _spec: unknown, rev: number) => ({
+    draftRev: rev + 1,
+    updatedAt: null,
+    issues: [],
+  })),
 }));
 
 vi.mock("@/shared/lib/api", async (importOriginal) => ({
@@ -86,6 +91,7 @@ import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
 import { SidebarProvider } from "@/shared/ui/sidebar";
 import { TooltipProvider } from "@/shared/ui/tooltip";
 import type { Workflow, WorkflowSpec, WorkflowVersionSummary } from "@/shared/lib/types";
+import { r5Fields } from "./workflowFixture";
 
 const spec = (name: string, extra = false): WorkflowSpec => ({
   version: 1,
@@ -111,6 +117,7 @@ const workflow = (s: WorkflowSpec, version: number): Workflow => ({
   description: null,
   spec: s,
   latestVersionNo: version,
+  ...r5Fields(version, { draft: s, draftRev: 1, unpublishedChanges: false }),
   createdAt: null,
   updatedAt: null,
 });
@@ -248,27 +255,39 @@ describe("workflow builder History panel", () => {
     await waitFor(() => expect(screen.queryByTestId("workflow-preview-canvas")).toBeNull());
   });
 
-  it("restores after a confirmation that warns about unsaved edits, then loads the new version", async () => {
-    api.restoreWorkflowVersion.mockResolvedValue(workflow(V1, 4));
+  it("restores into the draft after a confirmation that warns about unpublished changes; live stays", async () => {
+    api.restoreWorkflowVersion.mockResolvedValue({
+      ...workflow(V3, 3),
+      draft: V1,
+      draftRev: 5,
+      unpublishedChanges: true,
+    });
     renderAt(workflowHistoryPath("wf-9"));
     await within(await screen.findByRole("complementary", { name: "Version history" })).findByRole("list", { name: "Versions" });
-    // An unsaved edit.
+    // An edit: the draft now differs from live.
     fireEvent.change(screen.getByLabelText("Workflow name"), { target: { value: "Edited" } });
 
     fireEvent.click(versionRow(1));
     fireEvent.click(await within(drawer()).findByRole("button", { name: "Restore this version" }));
     const dialog = await screen.findByRole("alertdialog").catch(() => screen.findByRole("dialog"));
-    expect(dialog).toHaveTextContent("Restore version 1?");
-    expect(dialog).toHaveTextContent("saved again as a new version (version 4)");
-    expect(dialog).toHaveTextContent("Your unsaved changes in the builder will be discarded.");
+    expect(dialog).toHaveTextContent("Restore version 1 into the draft?");
+    expect(dialog).toHaveTextContent("Version 1 replaces the draft you are editing.");
+    expect(dialog).toHaveTextContent("(version 3 stays live)");
+    expect(dialog).toHaveTextContent("The draft's unpublished changes will be replaced.");
     expect(api.restoreWorkflowVersion).not.toHaveBeenCalled();
 
-    fireEvent.click(within(dialog).getByRole("button", { name: "Discard changes and restore" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Replace the draft" }));
     await waitFor(() => expect(api.restoreWorkflowVersion).toHaveBeenCalledWith("u1", "wf-9", 1));
     await waitFor(() => expect(screen.getByLabelText("Workflow name")).toHaveValue("Nightly"));
+    // Not live: Publish offers it as the next version.
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Publish v4/ })).toBeInTheDocument());
     // The list is read again from the top.
     await waitFor(() => expect(api.listWorkflowVersions).toHaveBeenCalledTimes(2));
-  });
+    // The next save goes from the restored draft's revision.
+    fireEvent.change(screen.getByLabelText("Workflow name"), { target: { value: "Nightly again" } });
+    await waitFor(() => expect(api.saveWorkflowDraft).toHaveBeenCalled(), { timeout: 4000 });
+    expect(api.saveWorkflowDraft.mock.calls.at(-1)?.[3]).toBe(5);
+  }, 15_000);
 
   it("lists a refused restore's issues in the panel", async () => {
     api.restoreWorkflowVersion.mockRejectedValue(

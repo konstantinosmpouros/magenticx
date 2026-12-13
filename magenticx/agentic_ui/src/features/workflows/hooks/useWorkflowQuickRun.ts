@@ -6,6 +6,7 @@ import type { WorkflowQuickRunResult } from "@/shared/lib/types";
 import { useWorkflowUserId } from "@/features/workflows/hooks/useWorkflowUserId";
 import { needsRunInputs } from "@/features/workflows/lib/inputs";
 import { LIVE_RUN_MESSAGE } from "@/features/workflows/lib/runStatus";
+import { NOT_LIVE_MESSAGE } from "@/features/workflows/lib/consts";
 
 /**
  * "Run now" from outside the workflow view (the Automations page's workflow
@@ -16,7 +17,7 @@ import { LIVE_RUN_MESSAGE } from "@/features/workflows/lib/runStatus";
  * view, whose Run dialog asks for them.
  *
  * Every failure rejects with a plain `Error` whose message can be shown as is
- * (a 409 — a run already in progress — included).
+ * (a 409 — a run already in progress, or not published yet — included).
  */
 export function useWorkflowQuickRun(): (workflowId: string) => Promise<WorkflowQuickRunResult> {
   const userId = useWorkflowUserId();
@@ -24,6 +25,8 @@ export function useWorkflowQuickRun(): (workflowId: string) => Promise<WorkflowQ
     async (workflowId: string): Promise<WorkflowQuickRunResult> => {
       if (!userId) throw new Error("Sign in to run workflows.");
       const workflow = await getWorkflow(userId, workflowId);
+      // Never published: nothing to run (plan 50 R5; R7 makes it a test run, D2).
+      if (workflow.liveVersionNo === null) throw new Error(NOT_LIVE_MESSAGE);
       if (!workflow.spec || needsRunInputs(workflow.spec.inputs)) return { started: false };
       try {
         const runId = await startWorkflowRun(userId, workflowId, {});

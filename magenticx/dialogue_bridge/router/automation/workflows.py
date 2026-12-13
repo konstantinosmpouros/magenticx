@@ -4,9 +4,10 @@ Two routers, mounted in ``main.py``:
 
 * ``router`` at ``/v1/workflows`` — the node catalog, validation, a user's
   workflows (proxied to the agents service, each with the bridge's
-  ``schedule`` and ``lastRun``), pausing / resuming a workflow's schedule and, per workflow,
+  ``schedule`` and ``lastRun``), the draft / publish split (plan 50 §3.4),
+  "Notify me", pausing / resuming a workflow's schedule and, per workflow,
   starting a run, listing its runs and its version history (list, one
-  version, restore);
+  version, restore into the draft);
 * ``runs_router`` at ``/v1/workflow-runs`` — one run: its detail, its live
   event stream (SSE), resume and cancel.
 
@@ -16,6 +17,12 @@ as ``owner_user_id``, and every run lookup is scoped to it, so someone else's
 workflow or run is a 404 — indistinguishable from one that does not exist.
 Mutations require a CSRF token. Each route has a per-user rate limit, declared
 after auth (+ CSRF) so a bucket only ever counts requests its user made.
+
+Draft vs live: create stores a draft; ``PUT …/draft`` autosaves it (builder
+bucket — it fires every edit pause) and never touches the schedule;
+``POST …/publish`` makes the draft the live version and only then re-syncs
+the schedule from the **live** spec. Runs use the live version only (409
+``not_live`` before the first Publish), so a draft never runs.
 
 The literal ``catalog`` and ``validate`` segments are declared before the
 ``{user_id}`` routes so they are never read as a user id. Path ids are
@@ -37,7 +44,12 @@ from core.security.rate_limit import (
     workflow_run_rate_limit,
 )
 from schema import (
+    WorkflowCreate,
+    WorkflowDraftSaved,
+    WorkflowDraftWrite,
+    WorkflowNotify,
     WorkflowOut,
+    WorkflowPublish,
     WorkflowRunDetail,
     WorkflowRunOut,
     WorkflowRunPage,
@@ -80,8 +92,11 @@ from engine.automation.workflows import (
     get_workflow_version,
     list_workflow_versions,
     list_workflows,
+    publish_workflow,
     restore_workflow_version,
-    update_workflow,
+    save_workflow_draft,
+    set_workflow_notify,
+    stale_draft_detail,
     validate_workflow_spec,
 )
 
@@ -126,12 +141,14 @@ async def workflow_tools(
 )
 async def validate_workflow(
     payload: WorkflowWrite,
+    strict: bool = Query(False),
     _: AuthUser = Depends(require_current_user),
     __: None = Depends(require_csrf_protection),
     ___: None = Depends(workflow_builder_rate_limit),
 ) -> WorkflowValidation:
-    """Dry run so the builder can show every problem before saving."""
-    return await validate_workflow_spec(payload.spec)
+    """Dry run so the builder can show every problem before saving; ``?strict=1``
+    adds Publish's rules (and their warnings)."""
+    return await validate_workflow_spec(payload.spec, strict=strict)
 
 
 @router.get("/{user_id}", response_model=list[WorkflowOut], status_code=status.HTTP_200_OK)
@@ -151,19 +168,17 @@ async def list_my_workflows(
 @router.post("/{user_id}", response_model=WorkflowOut, status_code=status.HTTP_201_CREATED)
 async def create_my_workflow(
     user_id: str,
-    payload: WorkflowWrite,
+    payload: WorkflowCreate,
     current_user: AuthUser = Depends(validate_userId),
     _: None = Depends(require_csrf_protection),
     __: None = Depends(workflow_mutate_rate_limit),
-    db: AsyncSession = Depends(get_db),
 ) -> WorkflowOut:
-    """Create upstream first; then materialise its schedule, if its start node has one."""
+    """Create a workflow as a draft. Nothing is live, so nothing is scheduled
+    and it has no runs: the answer carries ``schedule`` / ``lastRun`` null."""
     set_context(user_id=user_id)
-    # Plan 47: an LLM node may only name a model of the user's active providers.
-    await model_availability.check_workflow_models(db, current_user.id, payload.spec)
-    workflow = await create_workflow(current_user.id, payload.spec)
-    logger.info("workflow_created", "Workflow created", workflow_id=workflow.id)
-    return await sync_workflow_schedule(db, current_user.id, workflow)
+    workflow = await create_workflow(current_user.id, payload.spec, payload.origin)
+    logger.info("workflow_created", "Workflow created", workflow_id=workflow.id, origin=payload.origin)
+    return workflow
 
 
 @router.get("/{user_id}/{workflow_id}", response_model=WorkflowOut, status_code=status.HTTP_200_OK)
@@ -174,29 +189,77 @@ async def get_my_workflow(
     _: None = Depends(workflow_read_rate_limit),
     db: AsyncSession = Depends(get_db),
 ) -> WorkflowOut:
+    """The workflow with its draft, its live spec and the bridge's ``schedule`` / ``lastRun``."""
     set_context(user_id=user_id)
     workflow = await get_workflow(current_user.id, workflow_id)
     workflows = await attach_schedules(db, current_user.id, [workflow])
     return (await attach_last_runs(db, current_user.id, workflows))[0]
 
 
-@router.put("/{user_id}/{workflow_id}", response_model=WorkflowOut, status_code=status.HTTP_200_OK)
-async def update_my_workflow(
+@router.put("/{user_id}/{workflow_id}/draft", response_model=WorkflowDraftSaved, status_code=status.HTTP_200_OK)
+async def save_my_workflow_draft(
     user_id: str,
-    payload: WorkflowWrite,
+    payload: WorkflowDraftWrite,
+    workflow_id: str = WorkflowId,
+    current_user: AuthUser = Depends(validate_userId),
+    _: None = Depends(require_csrf_protection),
+    __: None = Depends(workflow_builder_rate_limit),
+) -> WorkflowDraftSaved:
+    """Autosave the draft (compare-and-set on ``draftRev``; 409 ``stale_draft``).
+
+    The draft never runs, so neither its models nor the schedule are touched
+    here: both are settled at Publish.
+    """
+    set_context(user_id=user_id)
+    saved = await save_workflow_draft(current_user.id, workflow_id, payload.spec, payload.draftRev)
+    logger.info("workflow_draft_saved", "Workflow draft saved", workflow_id=workflow_id,
+                draft_rev=saved.draftRev, issue_count=len(saved.issues))
+    return saved
+
+
+@router.post("/{user_id}/{workflow_id}/publish", response_model=WorkflowOut, status_code=status.HTTP_200_OK)
+async def publish_my_workflow(
+    user_id: str,
+    payload: WorkflowPublish,
     workflow_id: str = WorkflowId,
     current_user: AuthUser = Depends(validate_userId),
     _: None = Depends(require_csrf_protection),
     __: None = Depends(workflow_mutate_rate_limit),
     db: AsyncSession = Depends(get_db),
 ) -> WorkflowOut:
-    """Save upstream first; then re-sync the schedule from the saved start node
-    (a cadence change re-arms it, a manual or disabled trigger drops it)."""
+    """Publish the draft at ``draftRev`` as the live version, then re-sync the
+    schedule from the live spec — the only place a schedule changes.
+
+    The draft is read first so its models can be checked against the user's
+    active providers (plan 47); the agents service then publishes it only if
+    it is still at ``draftRev`` — exactly the draft that was checked. 409
+    ``stale_draft`` / 422 ``publish_invalid`` (with every issue) otherwise.
+    """
     set_context(user_id=user_id)
-    await model_availability.check_workflow_models(db, current_user.id, payload.spec)
-    workflow = await update_workflow(current_user.id, workflow_id, payload.spec)
-    logger.info("workflow_updated", "Workflow updated", workflow_id=workflow_id)
-    return await sync_workflow_schedule(db, current_user.id, workflow)
+    current = await get_workflow(current_user.id, workflow_id)
+    if current.draftRev != payload.draftRev:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=stale_draft_detail(current.draftRev))
+    await model_availability.check_workflow_models(db, current_user.id, current.draft)
+    workflow = await publish_workflow(current_user.id, workflow_id, payload.draftRev)
+    logger.info("workflow_published", "Workflow published", workflow_id=workflow_id,
+                live_version_no=workflow.liveVersionNo)
+    workflow = await sync_workflow_schedule(db, current_user.id, workflow)
+    return (await attach_last_runs(db, current_user.id, [workflow]))[0]
+
+
+@router.put("/{user_id}/{workflow_id}/notify", response_model=WorkflowNotify, status_code=status.HTTP_200_OK)
+async def set_my_workflow_notify(
+    user_id: str,
+    payload: WorkflowNotify,
+    workflow_id: str = WorkflowId,
+    current_user: AuthUser = Depends(validate_userId),
+    _: None = Depends(require_csrf_protection),
+    __: None = Depends(workflow_mutate_rate_limit),
+) -> WorkflowNotify:
+    """Store "Notify me" (never / needs_me / every_run, + email). Not part of the
+    spec, so not versioned and not behind Publish; delivery is plan 04's."""
+    set_context(user_id=user_id)
+    return await set_workflow_notify(current_user.id, workflow_id, payload)
 
 
 @router.delete("/{user_id}/{workflow_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -273,17 +336,17 @@ async def restore_my_workflow_version(
     __: None = Depends(workflow_mutate_rate_limit),
     db: AsyncSession = Depends(get_db),
 ) -> WorkflowOut:
-    """Save an old version's spec as a new version — history is never
-    rewritten — then re-sync the schedule from it, as after any save (the old
-    version may have a different start node). 422 with the issues when the old
-    version no longer passes today's checks."""
+    """Copy an old version into the draft (new ``draftRev``) — not live until
+    Publish, so the schedule is left alone. The answer is the workflow as the
+    GET returns it."""
     set_context(user_id=user_id)
     workflow = await restore_workflow_version(current_user.id, workflow_id, version_no)
     logger.info(
-        "workflow_version_restored", "Workflow version restored",
-        workflow_id=workflow_id, restored_from=version_no, latest_version_no=workflow.latestVersionNo,
+        "workflow_version_restored", "Workflow version copied into the draft",
+        workflow_id=workflow_id, restored_from=version_no, draft_rev=workflow.draftRev,
     )
-    return await sync_workflow_schedule(db, current_user.id, workflow)
+    workflows = await attach_schedules(db, current_user.id, [workflow])
+    return (await attach_last_runs(db, current_user.id, workflows))[0]
 
 
 # ---------------------------------------------------------------------------
@@ -344,8 +407,9 @@ async def start_my_workflow_run(
     __: None = Depends(workflow_run_rate_limit),
     db: AsyncSession = Depends(get_db),
 ) -> WorkflowRunStarted:
-    """Start a run in the background; follow it on its event stream.
+    """Start a run of the **live** version in the background; follow it on its event stream.
 
+    409 ``{code: "not_live"}`` before the first Publish (a draft never runs);
     409 while the workflow already has a live (queued, running or waiting) run;
     429 past the per-user cap on runs in progress.
     """

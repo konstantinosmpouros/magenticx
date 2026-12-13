@@ -9,15 +9,16 @@ import { typeTemplate } from "./templateField";
  * editor round-trips each kind to the node's config (engine field names) and
  * back; the "Starts" switch turns the start node into the other trigger kind
  * in place (id and connections kept) and the card's subtitle follows; issues
- * show on the field, the card and in the Issues menu; Create sends the
- * schedule node; and the workflow row (Automations) / view header pause and resume.
+ * show on the field, the card and in the Issues menu; the draft saves the
+ * schedule node and Publish makes it live (the schedule synced only then); and the workflow row (Automations) / view header pause and resume.
  */
 
 const api = vi.hoisted(() => ({
   getWorkflowCatalog: vi.fn(),
   validateWorkflow: vi.fn(async () => ({ ok: true, errors: [] })),
   createWorkflow: vi.fn(),
-  updateWorkflow: vi.fn(),
+  saveWorkflowDraft: vi.fn(),
+  publishWorkflow: vi.fn(),
   deleteWorkflow: vi.fn(async () => undefined),
   getWorkflow: vi.fn(),
 }));
@@ -108,6 +109,7 @@ import type {
   WorkflowSchedule,
   WorkflowSpec,
 } from "@/shared/lib/types";
+import { r5Fields } from "./workflowFixture";
 
 const catalog = [
   ...(catalogJson as unknown as WorkflowNodeKindInfo[]),
@@ -281,6 +283,7 @@ const saved = (
   description: null,
   spec,
   latestVersionNo: version,
+  ...r5Fields(version),
   createdAt: null,
   updatedAt: null,
   schedule,
@@ -319,11 +322,19 @@ const node = (id: string) =>
   document.querySelector<HTMLElement>(`.react-flow__node[data-id="${id}"]`);
 
 describe("the builder's schedule trigger", () => {
-  it("starts from the Schedule step, shows issues, creates with it, and flags a second trigger", async () => {
-    let created: WorkflowSpec | null = null;
+  it("starts from the Schedule step, shows issues, publishes with it, and flags a second trigger", async () => {
+    // What the server holds: the draft as last saved (created by the first autosave).
+    let sentDraft: WorkflowSpec | null = null;
     api.createWorkflow.mockImplementation(async (_user: string, spec: WorkflowSpec) => {
-      created = spec;
-      return saved(spec, 1, {
+      sentDraft = spec;
+      return { ...saved(spec, 0), spec: null, latestVersionNo: 0, liveVersionNo: null, draft: spec, draftRev: 1 };
+    });
+    api.saveWorkflowDraft.mockImplementation(async (_u: string, _id: string, spec: WorkflowSpec, rev: number) => {
+      sentDraft = spec;
+      return { draftRev: rev + 1, updatedAt: null, issues: [] };
+    });
+    api.publishWorkflow.mockImplementation(async () =>
+      saved(sentDraft!, 1, {
         status: "active",
         kind: "interval",
         spec: { interval_seconds: 600 },
@@ -331,8 +342,8 @@ describe("the builder's schedule trigger", () => {
         nextRunAt: "2030-01-01T08:00:00Z",
         lastRunAt: null,
         lastRunStatus: null,
-      });
-    });
+      }),
+    );
     renderBuilder();
     await screen.findByTestId("react-flow");
     // A new workflow is empty: the user picks how it starts from the step picker.
@@ -378,9 +389,10 @@ describe("the builder's schedule trigger", () => {
     );
     await shutEditor();
 
-    fireEvent.click(screen.getByRole("button", { name: "Create" }));
-    await waitFor(() => expect(api.createWorkflow).toHaveBeenCalledTimes(1));
-    const sent = created as unknown as WorkflowSpec;
+    // A draft is never scheduled: the card shows no next run until Publish.
+    fireEvent.click(screen.getByRole("button", { name: /^Publish/ }));
+    await waitFor(() => expect(api.publishWorkflow).toHaveBeenCalledTimes(1));
+    const sent = sentDraft as unknown as WorkflowSpec;
     expect(sent.nodes[0]).toMatchObject({
       id: "trigger",
       kind: "trigger.schedule",
@@ -392,7 +404,7 @@ describe("the builder's schedule trigger", () => {
       },
     });
     expect(sent.edges).toEqual([{ id: "e1", source: "trigger", target: "fetch", branch: null }]);
-    // The save's answer carries the synced schedule: the card shows its next run.
+    // Publish's answer carries the synced schedule: the card shows its next run.
     await waitFor(() =>
       expect(
         within(node("trigger")!).getByTestId("workflow-node-subtitle-trigger"),
@@ -443,6 +455,7 @@ const workflow = (patch: Partial<Workflow> = {}): Workflow => ({
   description: null,
   spec: null,
   latestVersionNo: 2,
+  ...r5Fields(2),
   createdAt: null,
   updatedAt: null,
   schedule: schedule(),

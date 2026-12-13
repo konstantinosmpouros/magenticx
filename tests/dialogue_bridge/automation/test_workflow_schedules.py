@@ -3,11 +3,14 @@
 Real schema on SQLite, the agents service as ``FakeAgentsService``, Redis by
 the suite's fakeredis. What is pinned:
 
-* sync: a create/update whose saved spec starts with an enabled
-  ``trigger.schedule`` upserts the ``workflow_schedules`` row (same cadence →
-  the clock is kept; a new cadence → re-armed; paused stays paused), a manual
-  or disabled trigger deletes it, deleting the workflow deletes it;
-* ``WorkflowOut.schedule`` on list/get/create/update (``null`` without one),
+* sync (plan 50: on **Publish** only): a publish whose live spec starts with
+  an enabled ``trigger.schedule`` upserts the ``workflow_schedules`` row (same
+  cadence → the clock is kept; a new cadence → re-armed; paused stays
+  paused), a manual or disabled trigger deletes it, deleting the workflow
+  deletes it; creating a workflow, saving its draft or restoring a version
+  into the draft never touches the row, and a never-published workflow has
+  none ("not live yet");
+* ``WorkflowOut.schedule`` on list/get/publish (``null`` without one),
   with ``lastRunStatus`` read from the newest fire's run;
 * pause / resume (404 without a schedule, ownership-scoped);
 * the scheduler: a due row fires a run with ``trigger_kind = schedule`` and
@@ -73,11 +76,21 @@ def _manual_spec() -> dict[str, Any]:
     return _spec({"id": "start", "kind": "trigger.manual", "config": {}})
 
 
-def _body(spec: dict[str, Any], workflow_id: str = WF_ID) -> dict[str, Any]:
+def _body(spec: dict[str, Any] | None, workflow_id: str = WF_ID, *, draft: dict[str, Any] | None = None,
+          live: int | None = 2) -> dict[str, Any]:
+    """The agents service's answer: ``spec`` is the **live** version's (``None``
+    before the first Publish), ``draft`` the editable one."""
     return {
         "id": workflow_id, "name": "Daily digest", "description": "", "spec": spec,
-        "latest_version_no": 2, "created_at": "2026-11-01T10:00:00", "updated_at": "2026-11-02T10:00:00",
+        "draft": draft if draft is not None else spec, "draft_rev": 0,
+        "latest_version_no": live or 0, "live_version_no": live,
+        "created_at": "2026-11-01T10:00:00", "updated_at": "2026-11-02T10:00:00",
     }
+
+
+def _publish(client, user):
+    """Publish the (fake) draft: what makes a spec live and syncs its schedule."""
+    return client.post(f"/v1/workflows/{user.id}/{WF_ID}/publish", json={"draftRev": 0})
 
 
 def _sse(*events: dict[str, Any]) -> bytes:
@@ -103,10 +116,10 @@ def _env(monkeypatch, session_factory):
 
 @pytest.fixture
 def upstream(agents_service, seeded_user):
-    """Create/update/get/delete of one workflow, plus a run stream that finishes.
+    """Get/publish/delete of one workflow, plus a run stream that finishes.
 
-    ``upstream.spec`` is what the agents service "saved" — every answer
-    carries it, as the real one returns the stored spec.
+    ``upstream.spec`` is what the agents service holds as live — every answer
+    carries it, as the real one returns the live spec after a publish.
     """
     agents_service.spec = _spec()
     agents_service.bodies = []
@@ -123,8 +136,7 @@ def upstream(agents_service, seeded_user):
         return httpx.Response(200, content=_sse(*_finishing_leg(body["run_id"])),
                               headers={"content-type": "text/event-stream"})
 
-    agents_service.on("POST", base, saved(201))
-    agents_service.on("PUT", f"{base}/{WF_ID}", saved(200))
+    agents_service.on("POST", f"{base}/{WF_ID}/publish", saved(200))
     agents_service.on("GET", f"{base}/{WF_ID}", saved(200))
     agents_service.on("GET", base, lambda r: httpx.Response(200, json=[
         _body(agents_service.spec), _body(_manual_spec(), "wf-manual"),
@@ -156,10 +168,10 @@ async def _settle(run_id: str) -> None:
 # ---------------------------------------------------------------------------
 # Sync
 # ---------------------------------------------------------------------------
-async def test_create_materialises_the_schedule(client, upstream, seeded_user, session_factory):
+async def test_publish_materialises_the_schedule(client, upstream, seeded_user, session_factory):
     before = _now()
-    resp = await client.post(f"/v1/workflows/{seeded_user.id}", json={"spec": _spec()})
-    assert resp.status_code == 201, resp.text
+    resp = await _publish(client, seeded_user)
+    assert resp.status_code == 200, resp.text
     schedule = resp.json()["schedule"]
     assert schedule["status"] == "active" and schedule["kind"] == "interval"
     assert schedule["spec"] == {"interval_seconds": 3600} and schedule["timezone"] is None
@@ -171,21 +183,67 @@ async def test_create_materialises_the_schedule(client, upstream, seeded_user, s
     assert before + timedelta(seconds=3590) < row.next_run_at < _now() + timedelta(seconds=3610)
 
 
-async def test_manual_start_node_has_no_schedule(client, upstream, seeded_user, session_factory):
-    upstream.spec = _manual_spec()
-    resp = await client.post(f"/v1/workflows/{seeded_user.id}", json={"spec": upstream.spec})
-    assert resp.status_code == 201 and resp.json()["schedule"] is None
+async def test_create_draft_save_and_restore_never_schedule(client, upstream, seeded_user, session_factory):
+    """Before the first Publish nothing is live, so nothing is scheduled — even
+    a draft that starts with an enabled schedule trigger."""
+    base = f"/workflows/{seeded_user.id}"
+    upstream.on("POST", base, httpx.Response(201, json=_body(None, draft=_spec(), live=None)))
+    upstream.on("GET", f"{base}/{WF_ID}", httpx.Response(200, json=_body(None, draft=_spec(), live=None)))
+    upstream.on("PUT", f"{base}/{WF_ID}/draft", httpx.Response(200, json={
+        "draft_rev": 1, "updated_at": "2026-11-02T10:00:00", "issues": [],
+    }))
+    upstream.on("POST", f"{base}/{WF_ID}/versions/1/restore",
+                httpx.Response(200, json=_body(None, draft=_spec(), live=None)))
+
+    resp = await client.post(f"/v1/workflows/{seeded_user.id}", json={"spec": _spec()})
+    assert resp.status_code == 201
+    created = resp.json()
+    assert created["schedule"] is None and created["liveVersionNo"] is None and created["spec"] is None
+    resp = await client.put(f"/v1/workflows/{seeded_user.id}/{WF_ID}/draft", json={"spec": _spec(), "draftRev": 0})
+    assert resp.status_code == 200 and resp.json()["draftRev"] == 1
+    resp = await client.post(f"/v1/workflows/{seeded_user.id}/{WF_ID}/versions/1/restore")
+    assert resp.status_code == 200 and resp.json()["schedule"] is None
+    got = (await client.get(f"/v1/workflows/{seeded_user.id}/{WF_ID}")).json()
+    assert got["schedule"] is None and got["liveVersionNo"] is None and got["draft"] == _spec()
     assert await _row(session_factory) is None
 
 
-async def test_update_keeps_the_clock_unless_the_cadence_changes(client, upstream, seeded_user, session_factory):
-    await client.post(f"/v1/workflows/{seeded_user.id}", json={"spec": upstream.spec})
+async def test_a_draft_edit_never_touches_a_live_schedule(client, upstream, seeded_user, session_factory):
+    await _publish(client, seeded_user)
+    pinned = _now() + timedelta(minutes=7)
+    await _set_row(session_factory, next_run_at=pinned)
+    cron = _spec(_trigger(schedule_kind="cron", schedule_spec={"cron_expr": "0 8 * * *"}))
+    upstream.on("PUT", f"/workflows/{seeded_user.id}/{WF_ID}/draft", httpx.Response(200, json={
+        "draft_rev": 1, "updated_at": "2026-11-02T10:00:00", "issues": [],
+    }))
+    resp = await client.put(f"/v1/workflows/{seeded_user.id}/{WF_ID}/draft", json={"spec": cron, "draftRev": 0})
+    assert resp.status_code == 200
+    row = await _row(session_factory)
+    assert row.schedule_kind == "interval" and row.next_run_at == pinned
+
+    # Restoring an old version into the draft leaves it alone too.
+    upstream.on("POST", f"/workflows/{seeded_user.id}/{WF_ID}/versions/1/restore",
+                httpx.Response(200, json=_body(upstream.spec, draft=_manual_spec())))
+    resp = await client.post(f"/v1/workflows/{seeded_user.id}/{WF_ID}/versions/1/restore")
+    assert resp.status_code == 200 and resp.json()["schedule"]["kind"] == "interval"
+    assert (await _row(session_factory)).next_run_at == pinned
+
+
+async def test_manual_start_node_has_no_schedule(client, upstream, seeded_user, session_factory):
+    upstream.spec = _manual_spec()
+    resp = await _publish(client, seeded_user)
+    assert resp.status_code == 200 and resp.json()["schedule"] is None
+    assert await _row(session_factory) is None
+
+
+async def test_republish_keeps_the_clock_unless_the_cadence_changes(client, upstream, seeded_user, session_factory):
+    await _publish(client, seeded_user)
     pinned = _now() + timedelta(minutes=7)
     await _set_row(session_factory, next_run_at=pinned, status="paused")
 
     # Same cadence (another trigger key only): the clock and the paused state are kept.
     upstream.spec = _spec(_trigger(assign={"topic": "sport"}))
-    resp = await client.put(f"/v1/workflows/{seeded_user.id}/{WF_ID}", json={"spec": upstream.spec})
+    resp = await _publish(client, seeded_user)
     assert resp.status_code == 200 and resp.json()["schedule"]["status"] == "paused"
     row = await _row(session_factory)
     assert row.next_run_at == pinned and row.inputs == {}
@@ -193,7 +251,7 @@ async def test_update_keeps_the_clock_unless_the_cadence_changes(client, upstrea
     # A new cadence re-arms the clock; paused still stays paused.
     upstream.spec = _spec(_trigger(schedule_kind="cron", schedule_spec={"cron_expr": "0 8 * * *"},
                                    timezone="Europe/Athens"))
-    resp = await client.put(f"/v1/workflows/{seeded_user.id}/{WF_ID}", json={"spec": upstream.spec})
+    resp = await _publish(client, seeded_user)
     schedule = resp.json()["schedule"]
     assert schedule["kind"] == "cron" and schedule["timezone"] == "Europe/Athens"
     assert schedule["status"] == "paused"
@@ -205,19 +263,19 @@ async def test_cron_without_a_zone_is_utc_and_the_interval_floor_holds(
     client, upstream, seeded_user, session_factory, monkeypatch
 ):
     upstream.spec = _spec(_trigger(schedule_kind="cron", schedule_spec={"cron_expr": "*/30 * * * *"}))
-    await client.post(f"/v1/workflows/{seeded_user.id}", json={"spec": upstream.spec})
+    await _publish(client, seeded_user)
     assert (await _row(session_factory)).timezone == "UTC"
 
     # A bridge floor stricter than the engine's clamps the interval.
     monkeypatch.setattr(settings.scheduler, "min_interval_seconds", 7200)
     upstream.spec = _spec()
-    await client.put(f"/v1/workflows/{seeded_user.id}/{WF_ID}", json={"spec": upstream.spec})
+    await _publish(client, seeded_user)
     assert (await _row(session_factory)).schedule_spec == {"interval_seconds": 7200}
 
 
 async def test_a_past_one_off_is_finished_not_armed(client, upstream, seeded_user, session_factory):
     upstream.spec = _spec(_trigger(schedule_kind="one_off", schedule_spec={"run_at": "2020-01-01T08:00:00Z"}))
-    resp = await client.post(f"/v1/workflows/{seeded_user.id}", json={"spec": upstream.spec})
+    resp = await _publish(client, seeded_user)
     assert resp.json()["schedule"]["status"] == "finished"
     assert (await _row(session_factory)).next_run_at is None
 
@@ -226,19 +284,19 @@ async def test_a_past_one_off_is_finished_not_armed(client, upstream, seeded_use
 async def test_manual_or_disabled_trigger_deletes_the_row(
     client, upstream, seeded_user, session_factory, replacement
 ):
-    await client.post(f"/v1/workflows/{seeded_user.id}", json={"spec": upstream.spec})
+    await _publish(client, seeded_user)
     upstream.spec = copy.deepcopy(replacement)
-    resp = await client.put(f"/v1/workflows/{seeded_user.id}/{WF_ID}", json={"spec": upstream.spec})
+    resp = await _publish(client, seeded_user)
     assert resp.status_code == 200 and resp.json()["schedule"] is None
     assert await _row(session_factory) is None
 
 
 async def test_an_unreadable_trigger_schedules_nothing(client, upstream, seeded_user, session_factory):
     upstream.spec = _spec(_trigger(schedule_kind="cron", schedule_spec={"cron_expr": "not a cron"}))
-    resp = await client.post(f"/v1/workflows/{seeded_user.id}", json={"spec": upstream.spec})
-    assert resp.status_code == 201 and resp.json()["schedule"] is None
+    resp = await _publish(client, seeded_user)
+    assert resp.status_code == 200 and resp.json()["schedule"] is None
     upstream.spec = _spec(_trigger(schedule_kind="weekly"))
-    resp = await client.put(f"/v1/workflows/{seeded_user.id}/{WF_ID}", json={"spec": upstream.spec})
+    resp = await _publish(client, seeded_user)
     assert resp.status_code == 200 and resp.json()["schedule"] is None
     assert await _row(session_factory) is None
 
@@ -248,19 +306,19 @@ async def test_a_failed_sync_does_not_fail_the_save(client, upstream, seeded_use
         raise workflow_schedules.SQLAlchemyError("db down")
 
     monkeypatch.setattr(workflow_schedules, "_apply", broken)
-    resp = await client.post(f"/v1/workflows/{seeded_user.id}", json={"spec": upstream.spec})
-    assert resp.status_code == 201 and resp.json()["schedule"] is None
+    resp = await _publish(client, seeded_user)
+    assert resp.status_code == 200 and resp.json()["schedule"] is None
 
 
 async def test_delete_workflow_deletes_the_schedule(client, upstream, seeded_user, session_factory):
-    await client.post(f"/v1/workflows/{seeded_user.id}", json={"spec": upstream.spec})
+    await _publish(client, seeded_user)
     resp = await client.delete(f"/v1/workflows/{seeded_user.id}/{WF_ID}")
     assert resp.status_code == 204
     assert await _row(session_factory) is None
 
 
 async def test_list_and_get_carry_the_schedule(client, upstream, seeded_user, session_factory):
-    await client.post(f"/v1/workflows/{seeded_user.id}", json={"spec": upstream.spec})
+    await _publish(client, seeded_user)
     listed = {w["id"]: w for w in (await client.get(f"/v1/workflows/{seeded_user.id}")).json()}
     assert listed[WF_ID]["schedule"]["kind"] == "interval"
     assert listed["wf-manual"]["schedule"] is None
@@ -275,7 +333,7 @@ async def test_pause_and_resume(client, upstream, seeded_user, session_factory):
     base = f"/v1/workflows/{seeded_user.id}/{WF_ID}/schedule"
     assert (await client.post(f"{base}/pause")).status_code == 404
 
-    await client.post(f"/v1/workflows/{seeded_user.id}", json={"spec": upstream.spec})
+    await _publish(client, seeded_user)
     resp = await client.post(f"{base}/pause")
     assert resp.status_code == 200 and resp.json()["status"] == "paused"
     assert (await client.post(f"{base}/pause")).json()["status"] == "paused"
@@ -289,7 +347,7 @@ async def test_pause_and_resume(client, upstream, seeded_user, session_factory):
 
 async def test_resuming_a_spent_one_off_finishes_it(client, upstream, seeded_user, session_factory):
     upstream.spec = _spec(_trigger(schedule_kind="one_off", schedule_spec={"run_at": "2099-01-01T08:00:00"}))
-    await client.post(f"/v1/workflows/{seeded_user.id}", json={"spec": upstream.spec})
+    await _publish(client, seeded_user)
     await _set_row(session_factory, status="paused", schedule_spec={"run_at": "2020-01-01T08:00:00"},
                    next_run_at=_now() - timedelta(days=1))
     resp = await client.post(f"/v1/workflows/{seeded_user.id}/{WF_ID}/schedule/resume")
@@ -314,7 +372,7 @@ async def test_someone_elses_schedule_is_not_found(session_factory, seeded_user)
 # The scheduler
 # ---------------------------------------------------------------------------
 async def _schedule_due(client, upstream, seeded_user, session_factory, **row: Any) -> None:
-    await client.post(f"/v1/workflows/{seeded_user.id}", json={"spec": upstream.spec})
+    await _publish(client, seeded_user)
     await _set_row(session_factory, next_run_at=_now() - timedelta(seconds=5), **row)
 
 
@@ -356,8 +414,8 @@ async def test_a_legacy_trigger_inputs_is_ignored(client, upstream, seeded_user,
     """An older spec still carrying ``config.inputs`` schedules fine; the row
     stores ``{}`` (clearing what an older row held) and the fire sends ``{}``."""
     upstream.spec = _spec(_trigger(inputs={"topic": "legacy"}))
-    resp = await client.post(f"/v1/workflows/{seeded_user.id}", json={"spec": upstream.spec})
-    assert resp.status_code == 201 and resp.json()["schedule"]["status"] == "active"
+    resp = await _publish(client, seeded_user)
+    assert resp.status_code == 200 and resp.json()["schedule"]["status"] == "active"
     assert (await _row(session_factory)).inputs == {}
 
     await _set_row(session_factory, inputs={"topic": "stale"}, next_run_at=_now() - timedelta(seconds=5))
@@ -366,14 +424,14 @@ async def test_a_legacy_trigger_inputs_is_ignored(client, upstream, seeded_user,
     assert len(runs) == 1 and runs[0].inputs == {}
     assert upstream.bodies[0]["inputs"] == {}
 
-    await client.put(f"/v1/workflows/{seeded_user.id}/{WF_ID}", json={"spec": upstream.spec})
+    await _publish(client, seeded_user)
     assert (await _row(session_factory)).inputs == {}
 
 
 async def test_a_one_off_finishes_after_firing(client, upstream, seeded_user, session_factory):
     future = (_now() + timedelta(hours=1)).replace(microsecond=0).isoformat()
     upstream.spec = _spec(_trigger(schedule_kind="one_off", schedule_spec={"run_at": future}))
-    await client.post(f"/v1/workflows/{seeded_user.id}", json={"spec": upstream.spec})
+    await _publish(client, seeded_user)
     assert (await _row(session_factory)).status == "active"
 
     # Its moment arrives (spec and row agree on it, as after a normal save).
@@ -538,7 +596,7 @@ async def test_dropping_a_workflow_schedule_drops_its_fires(client, upstream, se
 # Account purge and export
 # ---------------------------------------------------------------------------
 async def test_account_purge_and_export_include_schedules(client, upstream, seeded_user, session_factory, monkeypatch):
-    await client.post(f"/v1/workflows/{seeded_user.id}", json={"spec": upstream.spec})
+    await _publish(client, seeded_user)
 
     monkeypatch.setattr(data_export, "SessionLocal", session_factory)
     rows = [r async for r in data_export._workflow_schedule_rows(seeded_user.id)]

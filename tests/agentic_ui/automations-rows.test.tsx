@@ -31,6 +31,7 @@ import type {
 } from "@/shared/lib/types";
 import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
 import { SidebarProvider } from "@/shared/ui/sidebar";
+import { r5Fields } from "./workflowFixture";
 
 /**
  * The Automations rows of plan 50 R1.
@@ -83,6 +84,7 @@ const workflow = (over: Partial<Workflow> = {}): Workflow => ({
   description: "Ships the build",
   spec: null,
   latestVersionNo: 3,
+  ...r5Fields(3),
   createdAt: null,
   updatedAt: null,
   lastRun: null,

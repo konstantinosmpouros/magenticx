@@ -152,13 +152,22 @@ async def test_saving_an_agent_with_an_unoffered_model_is_422_before_upstream(
     assert catalog.called("POST", f"/users/{seeded_user.id}/custom-agents") == []
 
 
-async def test_saving_a_workflow_with_an_unoffered_llm_model_is_422(client, providers_on, catalog, seeded_user):
+async def test_publishing_a_workflow_with_an_unoffered_llm_model_is_422(
+    client, providers_on, catalog, agents_service, seeded_user,
+):
+    """Plan 50: the draft may name any model (it never runs); Publish checks it,
+    before the agents service is asked to make it live."""
     spec = {"version": 1, "name": "W", "nodes": [
         {"id": "t", "kind": "trigger.manual", "config": {}},
         {"id": "l", "kind": "llm", "config": {"model": "openai:gpt-6", "prompt": "hi"}},
     ], "edges": []}
-    response = await client.post(f"/v1/workflows/{seeded_user.id}", json={"spec": spec})
+    agents_service.on("GET", f"/workflows/{seeded_user.id}/wf-1", httpx.Response(200, json={
+        "id": "wf-1", "name": "W", "description": "", "spec": None, "draft": spec, "draft_rev": 4,
+        "latest_version_no": 0, "live_version_no": None,
+    }))
+    response = await client.post(f"/v1/workflows/{seeded_user.id}/wf-1/publish", json={"draftRev": 4})
     assert response.status_code == 422 and response.json()["detail"]["code"] == "model_provider_inactive"
+    assert not agents_service.called("POST", f"/workflows/{seeded_user.id}/wf-1/publish")
 
 
 def test_the_models_a_definition_and_a_workflow_name():
@@ -266,7 +275,8 @@ async def test_the_try_it_route_answers_409(client, providers_on, agents_service
 async def test_a_workflow_run_is_blocked_before_its_row(providers_on, session_factory, seeded_user):
     await providers_on(seeded_user.id, "openai", models=["gpt-6"], enabled=False)
     workflow = WorkflowOut.model_validate({
-        "id": "wf-1", "name": "W", "description": "", "latestVersionNo": 1, "createdAt": "2026-12-01T00:00:00Z",
+        "id": "wf-1", "name": "W", "description": "", "latestVersionNo": 1, "liveVersionNo": 1,
+        "createdAt": "2026-12-01T00:00:00Z",
         "updatedAt": "2026-12-01T00:00:00Z",
         "spec": {"version": 1, "name": "W", "nodes": [{"id": "l", "kind": "llm", "config": {"model": "openai:gpt-6"}}]},
     })

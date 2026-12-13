@@ -375,6 +375,8 @@ async def _check_active_cap(db: AsyncSession, user_id: str) -> None:
 
 
 _LIVE_RUN_DETAIL = "This workflow already has a run in progress."
+#: 409 body of a run asked of a workflow that was never published.
+NOT_LIVE_DETAIL = {"code": "not_live", "message": "This workflow isn't published yet. Publish it to run it."}
 
 
 async def start_workflow_run(
@@ -390,8 +392,9 @@ async def start_workflow_run(
 
     The upstream read comes first — before this session touches the database —
     so no connection is held while waiting on the agents service. It proves the
-    workflow is the user's (404 otherwise) and pins the version the run will
-    execute, so the stored ``version_no`` is exactly what ran. A caller that
+    workflow is the user's (404 otherwise) and pins the **live** version the
+    run will execute (plan 50: never the draft; 409 ``not_live`` before the
+    first Publish), so the stored ``version_no`` is exactly what ran. A caller that
     has just read the workflow itself (the scheduler) passes it as
     ``workflow`` instead of reading it twice.
 
@@ -401,6 +404,9 @@ async def start_workflow_run(
     """
     if workflow is None:
         workflow = await get_workflow(user_id, workflow_id)
+    if workflow.liveVersionNo is None:
+        # Plan 50: a draft never runs; the UI offers a test run instead (R7).
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=NOT_LIVE_DETAIL)
 
     # Plan 47: every LLM node's provider must be active — refused before the
     # run row exists (409 provider_inactive / provider_key_invalid, 428).
@@ -430,7 +436,7 @@ async def start_workflow_run(
         user_id=user_id,
         workflow_id=workflow_id,
         workflow_name=workflow.name,
-        version_no=workflow.latestVersionNo,
+        version_no=workflow.liveVersionNo,
         trigger_kind=trigger_kind,
         status="queued",
         inputs=inputs,
@@ -1099,6 +1105,7 @@ async def cleanup_orphaned_workflow_runs() -> None:
 
 __all__ = [
     "LIVE_STATUSES",
+    "NOT_LIVE_DETAIL",
     "TERMINAL_STATUSES",
     "attach_last_runs",
     "cancel_workflow_run",

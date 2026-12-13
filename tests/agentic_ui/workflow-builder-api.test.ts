@@ -1,15 +1,25 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createWorkflow, deleteWorkflow, getWorkflowTools, updateWorkflow, validateWorkflow } from "@/shared/lib/api";
+import {
+  createWorkflow,
+  deleteWorkflow,
+  getWorkflow,
+  getWorkflowTools,
+  publishWorkflow,
+  saveWorkflowDraft,
+  setWorkflowNotify,
+  validateWorkflow,
+} from "@/shared/lib/api";
 import { ApiError } from "@/shared/lib/http";
 import { toWorkflowValidationIssues } from "@/shared/lib/schemas";
 import type { WorkflowSpec } from "@/shared/lib/types";
 
 /**
- * The builder's writes (plan 38, step 3): create / update / delete / validate
- * on `/api/v1/workflows…`, each with CSRF; validate's issues mapped; a 422's
- * `detail.errors` readable for the canvas.
+ * The builder's writes (plan 38 step 3, plan 50 R5): create (a draft) / save
+ * the draft (compare-and-set) / publish / notify / delete / validate on
+ * `/api/v1/workflows…`, each with CSRF; issues mapped with their severity; a
+ * 422's `detail.errors` readable for the canvas.
  */
 
 const spec: WorkflowSpec = {
@@ -39,39 +49,96 @@ const call = (index = 0) => ({
 const csrfOf = (init: RequestInit) => new Headers(init.headers).get("X-CSRF-Token");
 
 describe("workflow builder API", () => {
-  it("creates with POST {spec} and CSRF", async () => {
-    fetchMock.mockResolvedValueOnce(json({ id: "wf-1", name: "W", spec, latestVersionNo: 1 }, 201));
-    const workflow = await createWorkflow("u1", spec);
+  it("creates a draft with POST {spec, origin} and CSRF: nothing live yet", async () => {
+    fetchMock.mockResolvedValueOnce(
+      json(
+        { id: "wf-1", name: "W", spec: null, draft: spec, draftRev: 1, latestVersionNo: 0, liveVersionNo: null, origin: "template" },
+        201,
+      ),
+    );
+    const workflow = await createWorkflow("u1", spec, "template");
     const { url, init } = call();
     expect(url).toBe("/api/v1/workflows/u1");
     expect(init.method).toBe("POST");
-    expect(JSON.parse(String(init.body))).toEqual({ spec });
+    expect(JSON.parse(String(init.body))).toEqual({ spec, origin: "template" });
     expect(csrfOf(init)).toBe("tok");
-    expect(workflow).toMatchObject({ id: "wf-1", latestVersionNo: 1 });
+    expect(workflow).toMatchObject({ id: "wf-1", spec: null, draftRev: 1, liveVersionNo: null, origin: "template" });
+    expect(workflow.draft?.nodes).toHaveLength(1);
+    expect(workflow.notify).toEqual({ mode: "never", email: false });
   });
 
-  it("updates with PUT and deletes with DELETE, both with CSRF", async () => {
-    fetchMock.mockResolvedValueOnce(json({ id: "wf-1", name: "W", latestVersionNo: 2 }));
-    expect((await updateWorkflow("u1", "wf-1", spec)).latestVersionNo).toBe(2);
-    expect(call(0).url).toBe("/api/v1/workflows/u1/wf-1");
+  it("reads an older bridge's workflow as live at its newest version", async () => {
+    fetchMock.mockResolvedValueOnce(json({ id: "wf-1", name: "W", spec, latestVersionNo: 3 }));
+    expect(await getWorkflow("u1", "wf-1")).toMatchObject({ liveVersionNo: 3, draft: null, draftRev: 0 });
+  });
+
+  it("saves the draft with PUT …/draft {spec, draftRev}; publishes with POST {draftRev}; deletes; all with CSRF", async () => {
+    fetchMock.mockResolvedValueOnce(
+      json({
+        draftRev: 8,
+        updatedAt: "2026-12-14T10:00:00Z",
+        issues: [{ nodeId: "a", path: "nodes[0].config.url", message: "No approval first.", severity: "warning" }],
+      }),
+    );
+    const saved = await saveWorkflowDraft("u1", "wf-1", spec, 7);
+    expect(call(0).url).toBe("/api/v1/workflows/u1/wf-1/draft");
     expect(call(0).init.method).toBe("PUT");
+    expect(JSON.parse(String(call(0).init.body))).toEqual({ spec, draftRev: 7 });
     expect(csrfOf(call(0).init)).toBe("tok");
+    expect(saved).toEqual({
+      draftRev: 8,
+      updatedAt: "2026-12-14T10:00:00Z",
+      issues: [{ nodeId: "a", path: "nodes[0].config.url", message: "No approval first.", severity: "warning" }],
+    });
+
+    fetchMock.mockResolvedValueOnce(json({ id: "wf-1", name: "W", spec, draftRev: 8, latestVersionNo: 2, liveVersionNo: 2 }));
+    expect((await publishWorkflow("u1", "wf-1", 8)).liveVersionNo).toBe(2);
+    expect(call(1).url).toBe("/api/v1/workflows/u1/wf-1/publish");
+    expect(call(1).init.method).toBe("POST");
+    expect(JSON.parse(String(call(1).init.body))).toEqual({ draftRev: 8 });
+    expect(csrfOf(call(1).init)).toBe("tok");
+
+    fetchMock.mockResolvedValueOnce(json({ mode: "every_run", email: true }));
+    expect(await setWorkflowNotify("u1", "wf-1", { mode: "every_run", email: true })).toEqual({ mode: "every_run", email: true });
+    expect(call(2).url).toBe("/api/v1/workflows/u1/wf-1/notify");
+    expect(call(2).init.method).toBe("PUT");
 
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
     await deleteWorkflow("u1", "wf-1");
-    expect(call(1).url).toBe("/api/v1/workflows/u1/wf-1");
-    expect(call(1).init.method).toBe("DELETE");
-    expect(csrfOf(call(1).init)).toBe("tok");
+    expect(call(3).url).toBe("/api/v1/workflows/u1/wf-1");
+    expect(call(3).init.method).toBe("DELETE");
+    expect(csrfOf(call(3).init)).toBe("tok");
   });
 
-  it("validates, mapping issues (ok only with none)", async () => {
+  it("keeps a stale draft's 409 readable as such", async () => {
+    fetchMock.mockResolvedValueOnce(
+      json({ detail: { code: "stale_draft", message: "The draft changed.", draftRev: 9 } }, 409),
+    );
+    const error = await saveWorkflowDraft("u1", "wf-1", spec, 7).catch((err: unknown) => err);
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).status).toBe(409);
+    expect((error as ApiError).detailObject).toMatchObject({ code: "stale_draft", draftRev: 9 });
+  });
+
+  it("validates strictly on request, mapping issues with severity (ok unless an error)", async () => {
     fetchMock.mockResolvedValueOnce(
       json({ ok: false, errors: [{ nodeId: "a", path: "nodes[0].id", message: "Bad." }, { path: "x" }] }),
     );
     const result = await validateWorkflow(spec);
     expect(call().url).toBe("/api/v1/workflows/validate");
     expect(csrfOf(call().init)).toBe("tok");
-    expect(result).toEqual({ ok: false, errors: [{ nodeId: "a", path: "nodes[0].id", message: "Bad." }] });
+    expect(result).toEqual({
+      ok: false,
+      errors: [{ nodeId: "a", path: "nodes[0].id", message: "Bad.", severity: "error" }],
+    });
+
+    fetchMock.mockResolvedValueOnce(
+      json({ ok: true, errors: [{ nodeId: "b", path: "nodes[1]", message: "Add an approval.", severity: "warning" }] }),
+    );
+    const strict = await validateWorkflow(spec, { strict: true });
+    expect(call(1).url).toBe("/api/v1/workflows/validate?strict=true");
+    expect(strict.ok).toBe(true);
+    expect(strict.errors[0].severity).toBe("warning");
   });
 
   it("surfaces a 422's node-addressed errors", async () => {
@@ -85,7 +152,7 @@ describe("workflow builder API", () => {
     expect(error).toBeInstanceOf(ApiError);
     expect((error as ApiError).status).toBe(422);
     expect(toWorkflowValidationIssues((error as ApiError).detailObject?.errors)).toEqual([
-      { nodeId: "a", path: "nodes", message: "No." },
+      { nodeId: "a", path: "nodes", message: "No.", severity: "error" },
     ]);
   });
 

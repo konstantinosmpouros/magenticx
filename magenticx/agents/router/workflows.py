@@ -8,12 +8,17 @@ Route order matters: the fixed paths (``/workflows/catalog``,
 ``/workflows/validate``, ``/workflows/runs/stream``) are declared before the
 ``/workflows/{owner_user_id}`` family so they are never read as an owner id.
 
-History (``…/{workflow_id}/versions``): the kept versions newest first, one
-version's spec, and restore — which saves the old spec as a **new** version
-(history is never rewritten) after validating it again.
+Draft vs live (plan 50 §3.4): create stores a draft with nothing live;
+``PUT …/draft`` autosaves it (compare-and-set on ``draft_rev``, no version);
+``POST …/publish`` strict-validates it and makes it the live version — what
+runs use. History (``…/{workflow_id}/versions``): the kept versions newest
+first, one version's spec, and restore — which copies a version into the
+draft (not live until Publish).
 
-An invalid spec on create/update/restore is a 422 whose ``detail`` is
-``{message, errors: [{nodeId, path, message}]}``; another user's workflow is a
+A refused write is a 422 whose ``detail`` is
+``{message, errors: [{nodeId, path, message, severity}]}`` (publish adds
+``code: "publish_invalid"``); a lost draft compare-and-set is a 409 with
+``{code: "stale_draft", message, draftRev}``; another user's workflow is a
 404, indistinguishable from a missing one.
 """
 from __future__ import annotations
@@ -28,13 +33,19 @@ from harness.checkpointer import has_checkpointer_initialized
 from harness.models.credentials import bind_request_credentials
 from harness.workflows.catalog import node_catalog, tool_catalog
 from harness.workflows.runner import RunRefused
+from harness.workflows.store import StaleDraft
 from harness.workflows.validator import ValidationIssue
 from schema.workflows import (
     OWNER_ID_PATTERN,
     WORKFLOW_ID_PATTERN,
     WorkflowCatalog,
+    WorkflowCreate,
     WorkflowDetail,
-    WorkflowIssue,
+    WorkflowDraftSaved,
+    WorkflowDraftWrite,
+    WorkflowIssueOut,
+    WorkflowNotify,
+    WorkflowPublish,
     WorkflowRunRequest,
     WorkflowSummary,
     WorkflowTools,
@@ -52,8 +63,10 @@ from utils.workflows import (
     list_workflow_versions,
     list_workflows,
     open_workflow_run,
+    publish_workflow,
     restore_workflow_version,
-    update_workflow,
+    save_workflow_draft,
+    set_workflow_notify,
     validate_workflow,
 )
 
@@ -66,20 +79,31 @@ WorkflowId = Path(pattern=WORKFLOW_ID_PATTERN)
 VersionNo = Path(ge=1, le=1_000_000)
 
 
-def _issues(issues: list[ValidationIssue]) -> list[WorkflowIssue]:
-    return [WorkflowIssue(node_id=i.node_id, path=i.path, message=i.message) for i in issues]
+def _issues(issues: list[ValidationIssue]) -> list[WorkflowIssueOut]:
+    return [
+        WorkflowIssueOut(node_id=i.node_id, path=i.path, message=i.message, severity=i.severity) for i in issues
+    ]
 
 
-def _invalid(issues: list[ValidationIssue], message: str = "The workflow is invalid.") -> JSONResponse:
+def _invalid(
+    issues: list[ValidationIssue], message: str = "The workflow is invalid.", code: str | None = None
+) -> JSONResponse:
     """422 with every issue, so the builder can mark each node."""
+    detail: dict = {"message": message, "errors": [issue.as_dict() for issue in issues]}
+    if code is not None:
+        detail["code"] = code
+    return JSONResponse(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, content={"detail": detail})
+
+
+def _stale(exc: StaleDraft) -> JSONResponse:
+    """409 when the draft moved on: the editor reloads (its revision is ``draftRev``)."""
     return JSONResponse(
-        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-        content={
-            "detail": {
-                "message": message,
-                "errors": [issue.as_dict() for issue in issues],
-            }
-        },
+        status_code=status.HTTP_409_CONFLICT,
+        content={"detail": {
+            "code": "stale_draft",
+            "message": "This workflow was changed somewhere else. Reload to see the latest draft.",
+            "draftRev": exc.current_rev,
+        }},
     )
 
 
@@ -100,10 +124,13 @@ async def workflow_tools() -> WorkflowTools:
 
 
 @router.post("/workflows/validate", response_model=WorkflowValidation)
-async def validate_workflow_spec(payload: WorkflowWrite) -> WorkflowValidation:
-    """Dry run: every problem with a spec, nothing written."""
-    _, issues = validate_workflow(payload.spec)
-    return WorkflowValidation(ok=not issues, errors=_issues(issues))
+async def validate_workflow_spec(
+    payload: WorkflowWrite, strict: bool = Query(default=False)
+) -> WorkflowValidation:
+    """Dry run: every problem with a spec, nothing written. ``strict`` adds
+    Publish's rules; ``ok`` is false only when an error (not a warning) remains."""
+    spec, issues = validate_workflow(payload.spec, strict=strict)
+    return WorkflowValidation(ok=spec is not None, errors=_issues(issues))
 
 
 @router.post("/workflows/runs/stream", dependencies=[Depends(bind_request_credentials)])
@@ -139,9 +166,9 @@ async def list_owner_workflows(
 
 
 @router.post("/workflows/{owner_user_id}", response_model=WorkflowDetail, status_code=status.HTTP_201_CREATED)
-async def create_owner_workflow(payload: WorkflowWrite, owner_user_id: str = OwnerId):
-    """Validate and store a new workflow: draft + version 1."""
-    detail, issues = await create_workflow(owner_user_id, payload.spec)
+async def create_owner_workflow(payload: WorkflowCreate, owner_user_id: str = OwnerId):
+    """Store a new workflow as a draft — no version, nothing live until Publish."""
+    detail, issues = await create_workflow(owner_user_id, payload.spec, origin=payload.origin)
     if detail is None:
         return _invalid(issues)
     return WorkflowDetail(**detail)
@@ -149,23 +176,56 @@ async def create_owner_workflow(payload: WorkflowWrite, owner_user_id: str = Own
 
 @router.get("/workflows/{owner_user_id}/{workflow_id}", response_model=WorkflowDetail)
 async def get_owner_workflow(owner_user_id: str = OwnerId, workflow_id: str = WorkflowId) -> WorkflowDetail:
-    """One workflow: draft, newest version number and that version's spec."""
+    """One workflow: its draft, its live version's spec and the draft/live pointers."""
     try:
         return WorkflowDetail(**await get_workflow(owner_user_id, workflow_id))
     except WorkflowNotFound as exc:
         raise _not_found() from exc
 
 
-@router.put("/workflows/{owner_user_id}/{workflow_id}", response_model=WorkflowDetail)
-async def update_owner_workflow(payload: WorkflowWrite, owner_user_id: str = OwnerId, workflow_id: str = WorkflowId):
-    """Validate and save; adds a version only when the spec changed."""
+@router.put("/workflows/{owner_user_id}/{workflow_id}/draft", response_model=WorkflowDraftSaved)
+async def save_owner_workflow_draft(
+    payload: WorkflowDraftWrite, owner_user_id: str = OwnerId, workflow_id: str = WorkflowId
+):
+    """Autosave the draft (409 when ``draft_rev`` is stale). The draft may be
+    invalid: its issues come back, nothing is versioned and nothing live changes."""
     try:
-        detail, issues = await update_workflow(owner_user_id, workflow_id, payload.spec)
+        saved, refused = await save_workflow_draft(owner_user_id, workflow_id, payload.spec, draft_rev=payload.draft_rev)
     except WorkflowNotFound as exc:
         raise _not_found() from exc
+    except StaleDraft as exc:
+        return _stale(exc)
+    if saved is None:
+        return _invalid(refused, "The draft can't be stored.")
+    return WorkflowDraftSaved(draft_rev=saved["draft_rev"], updated_at=saved["updated_at"], issues=_issues(saved["issues"]))
+
+
+@router.post("/workflows/{owner_user_id}/{workflow_id}/publish", response_model=WorkflowDetail)
+async def publish_owner_workflow(
+    payload: WorkflowPublish, owner_user_id: str = OwnerId, workflow_id: str = WorkflowId
+):
+    """Strict-validate the draft and make it the live version (422 with every
+    issue; 409 when ``draft_rev`` is stale)."""
+    try:
+        detail, issues = await publish_workflow(owner_user_id, workflow_id, draft_rev=payload.draft_rev)
+    except WorkflowNotFound as exc:
+        raise _not_found() from exc
+    except StaleDraft as exc:
+        return _stale(exc)
     if detail is None:
-        return _invalid(issues)
+        return _invalid(issues, "Fix these issues before publishing.", code="publish_invalid")
     return WorkflowDetail(**detail)
+
+
+@router.put("/workflows/{owner_user_id}/{workflow_id}/notify", response_model=WorkflowNotify)
+async def set_owner_workflow_notify(
+    payload: WorkflowNotify, owner_user_id: str = OwnerId, workflow_id: str = WorkflowId
+) -> WorkflowNotify:
+    """Store the "Notify me" preference (not versioned: it is about the owner, not the graph)."""
+    try:
+        return WorkflowNotify(**await set_workflow_notify(owner_user_id, workflow_id, payload.model_dump()))
+    except WorkflowNotFound as exc:
+        raise _not_found() from exc
 
 
 @router.delete("/workflows/{owner_user_id}/{workflow_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -217,16 +277,13 @@ async def restore_owner_workflow_version(
     owner_user_id: str = OwnerId,
     workflow_id: str = WorkflowId,
     version_no: int = VersionNo,
-):
-    """Save version ``version_no``'s spec as the newest version.
+) -> WorkflowDetail:
+    """Copy version ``version_no`` into the draft (not live until Publish).
 
-    The answer is the workflow as after a save (``latest_version_no`` is the
-    new version); 422 with every issue when the old spec no longer validates.
+    The answer is the workflow with the restored draft and its new
+    ``draft_rev``; nothing is validated here — Publish does that.
     """
     try:
-        detail, issues = await restore_workflow_version(owner_user_id, workflow_id, version_no)
+        return WorkflowDetail(**await restore_workflow_version(owner_user_id, workflow_id, version_no))
     except WorkflowNotFound as exc:
         raise _not_found() from exc
-    if detail is None:
-        return _invalid(issues, "This version no longer passes today's checks, so it can't be restored.")
-    return WorkflowDetail(**detail)

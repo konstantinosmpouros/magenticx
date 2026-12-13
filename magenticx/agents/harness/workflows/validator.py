@@ -30,7 +30,7 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import ValidationError
 
@@ -51,14 +51,19 @@ from harness.workflows.spec import (
 
 @dataclass(frozen=True)
 class ValidationIssue:
-    """One problem, pinned to a node (or the workflow) and a path in the spec."""
+    """One problem, pinned to a node (or the workflow) and a path in the spec.
+
+    ``severity`` is ``error`` for everything this module reports; the strict
+    rules (``strict.py``) add ``warning`` rows, which never block a publish.
+    """
 
     node_id: str | None
     path: str
     message: str
+    severity: Literal["error", "warning"] = "error"
 
     def as_dict(self) -> dict[str, Any]:
-        return {"nodeId": self.node_id, "path": self.path, "message": self.message}
+        return {"nodeId": self.node_id, "path": self.path, "message": self.message, "severity": self.severity}
 
 
 def _loc_path(prefix: str, loc: Iterable[Any]) -> str:

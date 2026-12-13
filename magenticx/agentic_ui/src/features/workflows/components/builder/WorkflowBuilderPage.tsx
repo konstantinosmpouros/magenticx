@@ -13,12 +13,13 @@ import { WorkflowBuilderWorkspace } from "./WorkflowBuilderWorkspace";
 /**
  * `/workflows/new` and `/workflows/:workflowId/edit` (plan 38, step 3).
  *
- * Gathers what the builder starts from — the workflow's saved spec (edit), a
- * starter template's (`seedSpec`, from the start page) or a new, empty one (no
- * name, no steps), and the step catalogue — and wires
- * where it goes after. A create moves the URL to the new workflow's edit
- * route without remounting the builder: the workflow it just made is kept
- * here, so the edit route does not load it again.
+ * Gathers what the builder starts from — the workflow's draft (edit; plan
+ * 50 R5: the draft, not the live spec), a starter template's (`seedSpec`,
+ * from the start page) or a new, empty one (no name, no steps), and the step
+ * catalogue — and wires where it goes after. A new workflow is created by
+ * its first autosave (origin `template` for a template's); that moves the URL
+ * to its edit route without remounting the builder: the workflow it just
+ * made is kept here, so the edit route does not load it again.
  *
  * Focus mode: while the builder is open the app sidebar is collapsed, so the
  * canvas gets the width (still toggleable; restored on leave).
@@ -56,7 +57,9 @@ export function WorkflowBuilderPage({
   }
 
   const editing = workflowId && !continuing ? workflow : null;
-  const initialSpec: WorkflowSpec = editing?.spec ?? (editing ? { ...fresh, name: editing.name } : fresh);
+  const initialSpec: WorkflowSpec =
+    editing?.draft ?? editing?.spec ?? (editing ? { ...fresh, name: editing.name } : fresh);
+  const known = editing ?? created;
   // One builder from the new page through its first save: same key, no remount.
   const key = editing ? `edit:${editing.id}` : "draft";
 
@@ -66,8 +69,13 @@ export function WorkflowBuilderPage({
         key={key}
         workflowId={editing?.id ?? created?.id ?? null}
         initialSpec={initialSpec}
-        savedVersion={editing?.latestVersionNo ?? created?.latestVersionNo ?? null}
-        initialSchedule={editing?.schedule ?? created?.schedule ?? null}
+        draftRev={known?.draftRev ?? 0}
+        liveVersionNo={known?.liveVersionNo ?? null}
+        latestVersionNo={known?.latestVersionNo ?? null}
+        liveSpec={known?.spec ?? null}
+        origin={known?.origin ?? (seedSpec ? "template" : "user")}
+        notify={known?.notify ?? null}
+        initialSchedule={known?.schedule ?? null}
         catalog={catalog.catalog}
         catalogLoading={catalog.isLoading}
         catalogError={catalog.error}

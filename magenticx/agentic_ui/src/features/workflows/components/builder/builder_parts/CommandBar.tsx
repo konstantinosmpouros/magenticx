@@ -1,5 +1,5 @@
 import type * as React from "react";
-import { History, LayoutGrid, Play, Plus, Redo2, Save, Scan, Settings2, StickyNote, Undo2 } from "lucide-react";
+import { History, LayoutGrid, Play, Plus, Redo2, Rocket, Save, Scan, Settings2, StickyNote, Undo2 } from "lucide-react";
 
 import {
   Command,
@@ -25,7 +25,10 @@ export type CommandBarActions = {
   fit: () => void;
   undo: () => void;
   redo: () => void;
+  /** Save the draft now (it also saves itself). */
   save: () => void;
+  /** Publish the draft; null while it can't be (issues, nothing new). */
+  publish: (() => void) | null;
   /** Open the workflow to run it (a saved one only). */
   run: (() => void) | null;
   history: (() => void) | null;
@@ -109,7 +112,8 @@ export function CommandBar({
             <CommandSeparator />
             <CommandGroup heading="Run">
               {actions.run ? <Row icon={<Play aria-hidden />} label="Open to run" onPick={run(actions.run)} /> : null}
-              <Row icon={<Save aria-hidden />} label="Save" kbd="Ctrl S" onPick={run(actions.save)} />
+              <Row icon={<Save aria-hidden />} label="Save the draft" kbd="Ctrl S" onPick={run(actions.save)} />
+              {actions.publish ? <Row icon={<Rocket aria-hidden />} label="Publish" onPick={run(actions.publish)} /> : null}
               {actions.history ? <Row icon={<History aria-hidden />} label="Version history" onPick={run(actions.history)} /> : null}
               <Row icon={<Settings2 aria-hidden />} label="Settings" onPick={run(actions.settings)} />
             </CommandGroup>

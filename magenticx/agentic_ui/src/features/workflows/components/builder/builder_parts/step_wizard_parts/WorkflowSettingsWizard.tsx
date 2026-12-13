@@ -9,6 +9,8 @@ import type {
   WizardStep,
   WorkflowBuilderIssue,
   WorkflowDraftAction,
+  WorkflowNotify,
+  WorkflowNotifyMode,
   WorkflowSpec,
 } from "@/shared/lib/types";
 import { END_KIND, SET_KIND } from "@/features/workflows/lib/builder/graph";
@@ -21,12 +23,14 @@ import { ChoiceSelect } from "../Controls";
 import { FieldIssues } from "../FieldShell";
 import { InputsEditor } from "../FieldListEditors";
 
-/** "Notify me": shown now, stored once draft mode lands (plan 50 R5, D6). */
-const NOTIFY_OPTIONS = [
+/** "Notify me" (plan 50 R5, D6): stored on the workflow; delivery is plan 04's. */
+const NOTIFY_OPTIONS: Array<{ value: WorkflowNotifyMode; label: string }> = [
   { value: "never", label: "Never" },
-  { value: "needs-me", label: "When something needs me" },
-  { value: "every", label: "Every run" },
+  { value: "needs_me", label: "When something needs me" },
+  { value: "every_run", label: "Every run" },
 ];
+const isNotifyMode = (value: string): value is WorkflowNotifyMode =>
+  NOTIFY_OPTIONS.some((option) => option.value === value);
 
 const keepOf = (config: Record<string, unknown>): string[] =>
   Array.isArray(config.keep) ? config.keep.filter((name): name is string => typeof name === "string") : [];
@@ -46,8 +50,9 @@ const settersOf = (spec: WorkflowSpec, name: string) =>
  * twin: General (name, description, the issues of the workflow as a whole) →
  * Notifications → Inputs (asked for when a run starts) → Variables (which
  * ones the next run keeps: every End step's `keep`). Edits go straight to the
- * draft. "Notify me" has nowhere to be stored before draft mode (R5): it is
- * shown, disabled, and says so.
+ * draft. "Notify me" is the workflow's own setting, saved at once on its own
+ * (`notify`, plan 50 D6: stored only); before the workflow exists (a new one
+ * is created by its first autosave) it is off and says so.
  */
 export function WorkflowSettingsWizard({
   spec,
@@ -55,9 +60,14 @@ export function WorkflowSettingsWizard({
   issues,
   compact,
   start,
+  notify,
+  onNotify,
   onClose,
 }: {
   spec: WorkflowSpec;
+  /** The workflow's "Notify me"; null before it exists on the server. */
+  notify: WorkflowNotify | null;
+  onNotify: (next: WorkflowNotify) => void;
   dispatch: (action: WorkflowDraftAction, options?: { coalesce?: string }) => void;
   /** Workflow-level issues (`nodeId` null). */
   issues: readonly WorkflowBuilderIssue[];
@@ -144,16 +154,33 @@ export function WorkflowSettingsWizard({
       <PanelSection label="Notifications">
         <Group>
           <Row title="Notify me" description="For runs that start on their own" stack>
-            <ChoiceSelect value="needs-me" options={NOTIFY_OPTIONS} onChange={() => undefined} ariaLabel="Notify me" disabled />
+            <ChoiceSelect
+              value={notify?.mode ?? "never"}
+              options={NOTIFY_OPTIONS}
+              onChange={(value) => {
+                if (notify && isNotifyMode(value)) onNotify({ ...notify, mode: value });
+              }}
+              ariaLabel="Notify me"
+              disabled={!notify}
+            />
           </Row>
           <Row
             title="Also by email"
             description="To your sign-in address"
-            control={<ToggleSwitch checked={false} disabled label="Also by email" />}
+            control={
+              <ToggleSwitch
+                checked={notify?.email ?? false}
+                disabled={!notify || notify.mode === "never"}
+                onToggle={() => notify && onNotify({ ...notify, email: !notify.email })}
+                label="Also by email"
+              />
+            }
           />
         </Group>
         <p className="mt-3 text-xs leading-5 text-muted-foreground">
-          Saved once draft mode lands. Until then a run that needs you shows in the sidebar and on its run page.
+          {notify
+            ? "Saved with the workflow. Until notifications are sent, a run that needs you shows in the sidebar and on its run page."
+            : "Available once the workflow is saved: make a first change and it saves itself."}
         </p>
       </PanelSection>
     ),

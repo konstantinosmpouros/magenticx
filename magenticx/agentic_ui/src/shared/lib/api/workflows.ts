@@ -11,6 +11,9 @@
 import type {
   Workflow,
   WorkflowApprovalDecision,
+  WorkflowDraftSaved,
+  WorkflowNotify,
+  WorkflowOrigin,
   WorkflowSpec,
   WorkflowValidation,
   WorkflowNodeKindInfo,
@@ -28,7 +31,9 @@ import { requestJson, requestRaw, requestVoid } from "../http";
 import { readSseStream } from "./sse";
 import {
   WorkflowCatalogSchema,
+  WorkflowDraftSavedSchema,
   WorkflowListSchema,
+  WorkflowNotifySchema,
   WorkflowRunDetailSchema,
   WorkflowRunPageSchema,
   WorkflowRunSchema,
@@ -83,34 +88,71 @@ export async function getWorkflowTools(): Promise<WorkflowToolCatalog> {
 }
 
 /**
- * Create a workflow from a spec (201). An invalid spec is a 422 whose
- * `ApiError.detailObject.errors` lists every issue (`toWorkflowValidationIssues`).
+ * Create a workflow (201) with `spec` as its first **draft** (plan 50 R5):
+ * nothing is live, `liveVersionNo` is null and it has no schedule until it
+ * is published. The draft may be incomplete; `origin` says where it came from.
  */
-export async function createWorkflow(userId: string, spec: WorkflowSpec): Promise<Workflow> {
+export async function createWorkflow(
+  userId: string,
+  spec: WorkflowSpec,
+  origin: Exclude<WorkflowOrigin, "agent"> = "user",
+): Promise<Workflow> {
   return requestJson(`${WORKFLOWS_BASE_PATH}/${enc(userId)}`, {
     method: "POST",
     csrf: true,
-    body: { spec },
+    body: { spec, origin },
     schema: WorkflowSchema,
     fallbackMessage: "The workflow could not be created.",
   });
 }
 
 /**
- * Save a workflow's spec. A new version is added only when the spec changed;
- * the returned `latestVersionNo` says which version is current. 422 as create.
+ * Autosave the draft, compare-and-set on `draftRev`. Resolves to the new
+ * revision and the saved draft's strict issues. Another tab's newer save is a
+ * 409 whose `detailObject` is `{code: "stale_draft", draftRev}`.
  */
-export async function updateWorkflow(
+export async function saveWorkflowDraft(
   userId: string,
   workflowId: string,
   spec: WorkflowSpec,
-): Promise<Workflow> {
-  return requestJson(workflowUrl(userId, workflowId), {
+  draftRev: number,
+): Promise<WorkflowDraftSaved> {
+  return requestJson(`${workflowUrl(userId, workflowId)}/draft`, {
     method: "PUT",
     csrf: true,
-    body: { spec },
+    body: { spec, draftRev },
+    schema: WorkflowDraftSavedSchema,
+    fallbackMessage: "The draft could not be saved.",
+  });
+}
+
+/**
+ * Publish the draft at `draftRev`: strict-checked, kept as a version when it
+ * differs from live, and made live (the schedule re-synced). 409
+ * `stale_draft`; 422 `publish_invalid` with `detailObject.errors`.
+ */
+export async function publishWorkflow(userId: string, workflowId: string, draftRev: number): Promise<Workflow> {
+  return requestJson(`${workflowUrl(userId, workflowId)}/publish`, {
+    method: "POST",
+    csrf: true,
+    body: { draftRev },
     schema: WorkflowSchema,
-    fallbackMessage: "The workflow could not be saved.",
+    fallbackMessage: "The workflow could not be published.",
+  });
+}
+
+/** "Notify me": stored only (plan 50 D6). */
+export async function setWorkflowNotify(
+  userId: string,
+  workflowId: string,
+  notify: WorkflowNotify,
+): Promise<WorkflowNotify> {
+  return requestJson(`${workflowUrl(userId, workflowId)}/notify`, {
+    method: "PUT",
+    csrf: true,
+    body: { mode: notify.mode, email: notify.email },
+    schema: WorkflowNotifySchema,
+    fallbackMessage: "The notification setting could not be saved.",
   });
 }
 
@@ -179,10 +221,8 @@ export async function getWorkflowVersion(
 }
 
 /**
- * Restore a kept version: its spec is saved as a NEW version (history is
- * never rewritten). Resolves to the workflow as after a save — its
- * `latestVersionNo` is the new version. A version that no longer passes
- * today's checks is a 422 whose `detailObject.errors` lists the issues.
+ * Restore a kept version: its spec is copied **into the draft** (a new
+ * `draftRev`); live and the schedule are unchanged until Publish.
  */
 export async function restoreWorkflowVersion(
   userId: string,
@@ -197,9 +237,15 @@ export async function restoreWorkflowVersion(
   });
 }
 
-/** Dry-run the validator over a spec: every issue at once, nothing saved. */
-export async function validateWorkflow(spec: WorkflowSpec): Promise<WorkflowValidation> {
-  return requestJson(`${WORKFLOWS_BASE_PATH}/validate`, {
+/**
+ * Dry-run the validator over a spec: every issue at once, nothing saved.
+ * `strict` adds Publish's checks (and its warnings).
+ */
+export async function validateWorkflow(
+  spec: WorkflowSpec,
+  { strict = false }: { strict?: boolean } = {},
+): Promise<WorkflowValidation> {
+  return requestJson(`${WORKFLOWS_BASE_PATH}/validate${strict ? "?strict=true" : ""}`, {
     method: "POST",
     csrf: true,
     body: { spec },
@@ -249,7 +295,10 @@ export async function getWorkflowRunDetail(
   return { run: latest.run, inputs: first.inputs, events, hasMoreEvents: latest.hasMoreEvents };
 }
 
-/** Start a run; resolves to its id. 409 while the workflow already has a live run. */
+/**
+ * Start a run of the LIVE version; resolves to its id. 409 while the workflow
+ * already has a live run, or (`not_live`) before its first Publish.
+ */
 export async function startWorkflowRun(
   userId: string,
   workflowId: string,

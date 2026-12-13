@@ -19,6 +19,7 @@ import ChatSidebar from "@/features/chat/components/ChatSidebar";
 import type { Agent, ConversationSummary, Workflow } from "@/shared/lib/types";
 import { SidebarProvider } from "@/shared/ui/sidebar";
 import { TooltipProvider } from "@/shared/ui/tooltip";
+import { r5Fields } from "./workflowFixture";
 
 /**
  * The sidebar's Workflows section (plan 38, step 2).
@@ -35,6 +36,7 @@ const workflow = (id: string, name: string): Workflow => ({
   description: null,
   spec: null,
   latestVersionNo: 1,
+  ...r5Fields(1),
   createdAt: null,
   updatedAt: null,
 });

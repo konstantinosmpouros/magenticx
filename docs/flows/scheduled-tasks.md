@@ -211,7 +211,7 @@ Tasks are fetched fresh (not cached in the IndexedDB UI snapshot), so no snapsho
 | `SCHEDULER_FIRE_RETENTION_DAYS` | `30` (≥ 1) | Ledger retention for `done` rows |
 | `SCHEDULER_FIRE_FAILURE_RETENTION_DAYS` | `90` (≥ 1) | Ledger retention for `failed` / `abandoned` rows |
 
-The same loop also fires **workflow schedules** (a workflow whose start node is `trigger.schedule`, plan 38 §3.9): `Scheduler._tick` calls `engine/automation/workflow_schedules.run_due_workflow_schedules()` after the tasks, with the same poll interval, claim batch, enabled switch, interval floor, firing ledger, sweeper and drain. They live in their own table (`workflow_schedules`), never in `scheduled_tasks`, so they never appear in this list or its API; they are edited in the workflow builder. See [workflows](workflows.md#schedules--triggerschedule).
+The same loop also fires **workflow schedules** (a workflow whose start node is `trigger.schedule`, plan 38 §3.9): `Scheduler._tick` calls `engine/automation/workflow_schedules.run_due_workflow_schedules()` after the tasks, with the same poll interval, claim batch, enabled switch, interval floor, firing ledger, sweeper and drain. They live in their own table (`workflow_schedules`), never in `scheduled_tasks`, so they never appear in this list or its API; they are edited in the workflow builder. A workflow's schedule follows its **live** version only (plan 50 R5): it is re-synced on **Publish**, never on a draft save or a restore, and a workflow never published has none; a fire re-reads the live spec. See [workflows](workflows.md#schedules--triggerschedule).
 
 ---
 

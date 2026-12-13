@@ -157,7 +157,7 @@ def test_set_and_wait_entries(wf):
 def test_llm_model_must_be_allowed(wf):
     raw = _spec({"kind": "llm", "config": {"model": "openai:gpt-1", "prompt": "hi"}})
     assert _issues(wf, raw) == [
-        {"nodeId": "step", "path": "nodes[1].config.model", "message": "Model 'openai:gpt-1' is not a model agents can use here."}
+        {"nodeId": "step", "path": "nodes[1].config.model", "message": "Model 'openai:gpt-1' is not a model agents can use here.", "severity": "error"}
     ]
     # Left out, it takes the builder's default — an allowed one.
     spec, issues = wf.validator.validate_spec(_spec({"kind": "llm", "config": {"prompt": "hi"}}))
@@ -202,7 +202,7 @@ def test_wait_is_capped_at_ten_minutes(wf):
 def test_code_is_refused_while_the_sandbox_is_off(wf):
     raw = _spec({"kind": "code", "config": {"code": "print(1)"}})
     assert _issues(wf, raw) == [
-        {"nodeId": "step", "path": "nodes[1].kind", "message": "The sandbox runner is not configured, so code steps can't run."}
+        {"nodeId": "step", "path": "nodes[1].kind", "message": "The sandbox runner is not configured, so code steps can't run.", "severity": "error"}
     ]
     # The flag alone is not enough: a runner URL is needed too.
     wf.settings.filesystem.sandbox_execution_enabled = True

@@ -12,6 +12,7 @@ import { WorkflowListSchema, WorkflowSchema } from "@/shared/lib/schemas";
 import type { Workflow, WorkflowLastRun, WorkflowSchedule } from "@/shared/lib/types";
 import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
 import { TooltipProvider } from "@/shared/ui/tooltip";
+import { r5Fields } from "./workflowFixture";
 
 /**
  * A workflow row's status and "Last run …" come from its newest run of any
@@ -53,6 +54,7 @@ const workflow = (patch: Partial<Workflow> = {}): Workflow => ({
   description: null,
   spec: null,
   latestVersionNo: 4,
+  ...r5Fields(4),
   createdAt: "2026-11-01T10:00:00Z",
   updatedAt: "2026-11-03T10:00:00Z",
   schedule: null,
@@ -136,6 +138,7 @@ describe("the lastRun contract", () => {
     name: "Digest",
     description: null,
     latestVersionNo: 2,
+    ...r5Fields(2),
     createdAt: "2026-11-01T10:00:00Z",
     updatedAt: "2026-11-02T10:00:00Z",
     schedule: null,

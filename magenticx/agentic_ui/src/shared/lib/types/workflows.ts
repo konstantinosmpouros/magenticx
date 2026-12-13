@@ -90,13 +90,34 @@ export type WorkflowNodeKindInfo = {
 
 // ---------- Definitions ----------
 
+/** Where a workflow came from: the Blank start, a template, or the builder agent. */
+export type WorkflowOrigin = "user" | "template" | "agent";
+
+/** "Notify me" (plan 50 D6: stored only; delivery is plan 04's). */
+export type WorkflowNotifyMode = "never" | "needs_me" | "every_run";
+export type WorkflowNotify = { mode: WorkflowNotifyMode; email: boolean };
+
 export type Workflow = {
   id: string;
   name: string;
   description: string | null;
-  /** Present on the single-workflow GET, absent in the list. */
+  /**
+   * The LIVE (published) spec — what schedules and Run use. Null before the
+   * first Publish, and on list rows.
+   */
   spec: WorkflowSpec | null;
+  /** The autosaved draft (may be invalid); single-workflow answers only, null on list rows. */
+  draft: WorkflowSpec | null;
+  /** The draft's compare-and-set revision (`PUT …/draft`, `POST …/publish`). */
+  draftRev: number;
+  /** The newest kept version (0 before the first Publish). */
   latestVersionNo: number | null;
+  /** The published version runs use; null: never published ("not live yet"). */
+  liveVersionNo: number | null;
+  /** The draft differs from live; single-workflow answers only (null on list rows). */
+  unpublishedChanges: boolean | null;
+  origin: WorkflowOrigin;
+  notify: WorkflowNotify;
   createdAt: string | null;
   updatedAt: string | null;
   /**

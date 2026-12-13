@@ -5,21 +5,24 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { typeTemplate } from "./templateField";
 
 /**
- * The workflow builder as a page (plan 38, step 3): a new workflow starts
- * empty (no name, no steps; the user adds the trigger from the step picker,
- * and the checks ask for both); a picker click adds a step after the selected
- * one (and connects them); the inspector edits its schema-generated form; Create runs
- * the server's validate, creates, and moves to the edit route without
- * remounting or reloading; a later Save reports the new version; a 422 is
- * placed in the issues pill; Delete asks first (inside the page). React Flow
- * is a light stand-in that renders the shared node card.
+ * The workflow builder as a page (plan 38 step 3, plan 50 R5): a new workflow
+ * starts empty (no name, no steps; the user adds the trigger from the step
+ * picker, and the checks ask for both); a picker click adds a step after the
+ * selected one (and connects them); the step editor edits its schema-generated
+ * form. The draft saves itself on the server 1.5 s after the last edit: a new
+ * workflow is created by its first save (and the URL moves to its edit route
+ * without remounting or reloading), later saves send the draft's revision, a
+ * 409 asks to reload. Publish makes it live; a publish 422 is placed in the
+ * issues pill; Delete asks first (inside the page). React Flow is a light
+ * stand-in that renders the shared node card.
  */
 
 const api = vi.hoisted(() => ({
   getWorkflowCatalog: vi.fn(),
   validateWorkflow: vi.fn(async () => ({ ok: true, errors: [] })),
   createWorkflow: vi.fn(),
-  updateWorkflow: vi.fn(),
+  saveWorkflowDraft: vi.fn(),
+  publishWorkflow: vi.fn(),
   deleteWorkflow: vi.fn(async () => undefined),
   getWorkflow: vi.fn(),
 }));
@@ -137,16 +140,35 @@ import { kindBlurb, kindMeta } from "@/features/workflows/lib/kinds";
 import { SidebarProvider, useSidebar } from "@/shared/ui/sidebar";
 import { TooltipProvider } from "@/shared/ui/tooltip";
 import type { Workflow, WorkflowSpec } from "@/shared/lib/types";
+import { r5Fields } from "./workflowFixture";
 
-const saved = (spec: WorkflowSpec, version: number): Workflow => ({
+/** A published workflow: live at `version`, its draft the live spec. */
+const saved = (spec: WorkflowSpec, version: number, draftRev = 1): Workflow => ({
   id: "wf-9",
   name: spec.name,
   description: null,
   spec,
   latestVersionNo: version,
+  ...r5Fields(version, { draft: spec, draftRev, unpublishedChanges: false }),
   createdAt: null,
   updatedAt: null,
 });
+
+/** A workflow just created: a draft, nothing live. */
+const draftOnly = (spec: WorkflowSpec, origin: "user" | "template" = "user"): Workflow => ({
+  id: "wf-9",
+  name: spec.name,
+  description: null,
+  spec: null,
+  latestVersionNo: 0,
+  ...r5Fields(null, { draft: spec, draftRev: 1, unpublishedChanges: true, origin }),
+  createdAt: null,
+  updatedAt: null,
+  schedule: null,
+});
+
+/** What the server holds, as the mocked autosave and publish leave it. */
+const server = { draft: null as WorkflowSpec | null, rev: 1 };
 
 const spies = { onSaved: vi.fn(), onDeleted: vi.fn(), onExit: vi.fn(), onOpenView: vi.fn() };
 
@@ -219,6 +241,18 @@ beforeEach(() => {
   useWorkspaceStore.setState({ userId: "u1", pendingDeletion: null });
   api.getWorkflowCatalog.mockResolvedValue(catalog);
   api.validateWorkflow.mockResolvedValue({ ok: true, errors: [] });
+  server.draft = null;
+  server.rev = 1;
+  api.createWorkflow.mockImplementation(async (_user: string, spec: WorkflowSpec, origin: "user" | "template") => {
+    server.draft = spec;
+    return draftOnly(spec, origin);
+  });
+  api.saveWorkflowDraft.mockImplementation(async (_user: string, _id: string, spec: WorkflowSpec, rev: number) => {
+    server.draft = spec;
+    server.rev = rev + 1;
+    return { draftRev: server.rev, updatedAt: null, issues: [] };
+  });
+  api.publishWorkflow.mockImplementation(async () => saved(server.draft!, 1, server.rev));
   document.cookie = "mx_csrf=tok";
   window.localStorage.clear();
 });
@@ -263,6 +297,11 @@ async function moreAction(name: RegExp) {
   fireEvent.click(await screen.findByRole("menuitem", { name }));
 }
 
+/** The header's Publish (its name carries the reason while it is off). */
+const publishButton = () => screen.getByRole("button", { name: /^Publish/ });
+/** Long enough for the draft's 1.5 s autosave to go out. */
+const AUTOSAVE_WAIT = { timeout: 4000 };
+
 const nameIt = (name: string) =>
   fireEvent.change(screen.getByLabelText("Workflow name"), { target: { value: name } });
 
@@ -279,55 +318,54 @@ async function buildFetchAfterTrigger() {
 }
 
 describe("workflow builder page", () => {
-  it("creates a workflow, then saves new versions on the same builder", async () => {
-    let created: WorkflowSpec | null = null;
-    api.createWorkflow.mockImplementation(async (_user: string, spec: WorkflowSpec) => {
-      created = spec;
-      return saved(spec, 1);
-    });
+  it("creates the draft on the first change, autosaves it with its revision, and publishes it on the same builder", async () => {
     renderAt("/workflows/new");
     await buildFetchAfterTrigger();
     await shutEditor();
-    // `input.x` is not declared: the issues pill says so at once.
-    fireEvent.keyDown(screen.getByRole("button", { name: /issue/ }), { key: "Enter" });
+    // Nothing is live and nothing has been sent yet: the draft is unsaved work.
+    expect(screen.getByTestId("workflow-save-status")).toHaveAttribute("data-state", "unsaved");
+    // `input.x` is not declared: the issues pill says so at once, and Publish is off.
+    fireEvent.keyDown(await screen.findByRole("button", { name: /issues?: show them/ }), { key: "Enter" });
     expect(await screen.findAllByText(/undeclared input 'x'/)).not.toHaveLength(0);
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
-    await openStep("fetch");
-    typeTemplate(await screen.findByLabelText(/^URL/), "https://example.com/a");
-    await shutEditor();
+    expect(publishButton()).toBeDisabled();
+    expect(publishButton()).toHaveAccessibleName(/Fix \d+ issues? to publish/);
 
-    fireEvent.click(screen.getByRole("button", { name: "Create" }));
-    await waitFor(() => expect(api.createWorkflow).toHaveBeenCalledTimes(1));
-    expect(api.validateWorkflow).toHaveBeenCalled();
-    const sent = created as unknown as WorkflowSpec;
+    // The first autosave creates it, as a draft; the URL moves without a remount.
+    await waitFor(() => expect(api.createWorkflow).toHaveBeenCalledTimes(1), AUTOSAVE_WAIT);
+    expect(api.createWorkflow.mock.calls[0][2]).toBe("user");
+    const sent = api.createWorkflow.mock.calls[0][1] as WorkflowSpec;
     expect(sent.nodes.map((n) => [n.id, n.kind])).toEqual([
       ["trigger", "trigger.manual"],
       ["fetch", "fetch"],
     ]);
-    expect(sent.nodes[1].config).toEqual({ url: "https://example.com/a" });
     expect(sent.edges).toEqual([{ id: "e1", source: "trigger", target: "fetch", branch: null }]);
-    await waitFor(() =>
-      expect(screen.getByTestId("where").textContent).toBe("/workflows/wf-9/edit"),
-    );
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/workflows/wf-9/edit"));
     expect(spies.onSaved).toHaveBeenCalled();
-    // Same builder: nothing reloaded, the step still there, Save (not Create) now.
     expect(api.getWorkflow).not.toHaveBeenCalled();
-    expect(node("fetch")).not.toBeNull();
-    expect(await screen.findByRole("button", { name: "Save" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId("workflow-save-status")).toHaveAttribute("data-state", "saved"));
+    // Never published: Run is off and says why.
+    expect(screen.getByRole("button", { name: /^Run: Not live yet/ })).toBeDisabled();
 
-    api.updateWorkflow.mockImplementation(async (_user: string, _id: string, spec: WorkflowSpec) =>
-      saved(spec, 2),
-    );
+    // The next edit saves the draft with the revision the create answered with.
     await openStep("fetch");
-    fireEvent.change(screen.getByLabelText("Step name"), { target: { value: "Poll" } });
-    fireEvent.blur(screen.getByLabelText("Step name"));
+    typeTemplate(await screen.findByLabelText(/^URL/), "https://example.com/a");
     await shutEditor();
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(api.updateWorkflow).toHaveBeenCalledTimes(1));
-    expect(api.updateWorkflow.mock.calls[0][1]).toBe("wf-9");
-    expect((api.updateWorkflow.mock.calls[0][2] as WorkflowSpec).nodes[1].label).toBe("Poll");
-    expect(screen.queryByText("v2")).toBeNull();
-  });
+    await waitFor(() => expect(api.saveWorkflowDraft).toHaveBeenCalledTimes(1), AUTOSAVE_WAIT);
+    expect(api.saveWorkflowDraft.mock.calls[0].slice(0, 2)).toEqual(["u1", "wf-9"]);
+    expect((api.saveWorkflowDraft.mock.calls[0][2] as WorkflowSpec).nodes[1].config).toEqual({ url: "https://example.com/a" });
+    expect(api.saveWorkflowDraft.mock.calls[0][3]).toBe(1);
+
+    // Publish: the draft at its revision becomes version 1, live.
+    await waitFor(() => expect(publishButton()).toBeEnabled());
+    expect(publishButton()).toHaveAccessibleName("Publish");
+    fireEvent.click(publishButton());
+    await waitFor(() => expect(api.publishWorkflow).toHaveBeenCalledWith("u1", "wf-9", 2));
+    // Live now: Run is on, and there is nothing new to publish.
+    expect(await screen.findByRole("button", { name: "Run" })).toBeEnabled();
+    await waitFor(() => expect(publishButton()).toHaveAccessibleName(/^Publish v2: Nothing new to publish · live is version 1/));
+    expect(publishButton()).toBeDisabled();
+  }, 15_000);
 
   it("moves the pick to a step added after another, once (no bounce back to the old pick)", async () => {
     const reported = flowProbe.reported;
@@ -346,14 +384,15 @@ describe("workflow builder page", () => {
     expect(within(await screen.findByTestId("workflow-step-wizard")).getByText("HTTP request")).toBeInTheDocument();
   });
 
-  it("places a 422's issues in the issues pill and stays put", async () => {
-    api.createWorkflow.mockRejectedValue(
-      new ApiError("The workflow is invalid.", {
+  it("places a publish 422's issues in the issues pill and stays put", async () => {
+    api.publishWorkflow.mockRejectedValue(
+      new ApiError("Fix these issues before publishing.", {
         status: 422,
         detailObject: {
-          message: "The workflow is invalid.",
+          code: "publish_invalid",
+          message: "Fix these issues before publishing.",
           errors: [
-            { nodeId: "fetch", path: "nodes[1].config.url", message: "The URL is refused." },
+            { nodeId: "fetch", path: "nodes[1].config.url", message: "The URL is refused.", severity: "error" },
           ],
         },
       }),
@@ -366,27 +405,26 @@ describe("workflow builder page", () => {
     await addFromPicker("HTTP request");
     typeTemplate(await screen.findByLabelText(/^URL/), "https://example.com");
     await shutEditor();
-    fireEvent.click(screen.getByRole("button", { name: "Create" }));
-    await waitFor(() => expect(api.createWorkflow).toHaveBeenCalled());
+    fireEvent.click(publishButton());
+    await waitFor(() => expect(api.publishWorkflow).toHaveBeenCalled());
     expect(await screen.findAllByText("The URL is refused.")).not.toHaveLength(0);
-    expect(screen.getByTestId("where").textContent).toBe("/workflows/new");
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/workflows/wf-9/edit"));
     await shutEditor();
-    expect(screen.getByRole("button", { name: "Create" })).toBeInTheDocument();
-  });
+    expect(screen.getByRole("button", { name: /^Run: Not live yet/ })).toBeDisabled();
+  }, 15_000);
 
-  it("refuses to save with client errors and goes to the first one", async () => {
+  it("refuses to publish with client errors and goes to the first one", async () => {
     renderAt("/workflows/new");
     await canvas();
     // Added with nothing picked: unconnected, and its URL is empty.
     await addFromPicker("HTTP request");
     await waitFor(() => expect(node("fetch")).not.toBeNull());
     await shutEditor();
-    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    fireEvent.click(publishButton());
     await waitFor(() =>
       expect(within(node("fetch")!).getByTestId("workflow-node-issues-fetch")).toBeInTheDocument(),
     );
-    expect(api.createWorkflow).not.toHaveBeenCalled();
-    expect(api.validateWorkflow.mock.calls.length).toBeLessThanOrEqual(1);
+    expect(api.publishWorkflow).not.toHaveBeenCalled();
   });
 
   it("opens a saved workflow for editing and deletes it after a confirm in the page", async () => {
@@ -407,7 +445,7 @@ describe("workflow builder page", () => {
     expect(screen.queryByText("v3")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Run" }));
-    expect(spies.onOpenView).toHaveBeenCalledWith("wf-9");
+    await waitFor(() => expect(spies.onOpenView).toHaveBeenCalledWith("wf-9"));
 
     fireEvent.keyDown(screen.getByRole("button", { name: "More actions" }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: /Delete workflow/ }));
@@ -513,59 +551,75 @@ describe("workflow builder page", () => {
     await waitFor(() => expect(node("trigger")).toBeNull());
   });
 
-  it("autosaves unsaved edits and offers them back; Restore puts them on the canvas", async () => {
-    const key = "workflow-draft:u1:new";
-    const first = renderAt("/workflows/new");
+  it("saves an opened workflow's draft with its revision; another tab's save asks to reload, and Reload takes the newer draft", async () => {
+    const spec: WorkflowSpec = {
+      version: 1,
+      name: "Nightly",
+      description: "",
+      inputs: [],
+      nodes: [{ id: "start", kind: "trigger.manual", label: null, config: {}, position: { x: 0, y: 0 } }],
+      edges: [],
+    };
+    api.getWorkflow.mockResolvedValueOnce(saved(spec, 3, 4));
+    renderAt("/workflows/wf-9/edit");
     await canvas();
-    await addTrigger();
-    nameIt("Half done");
-    await waitFor(() => expect(window.localStorage.getItem(key)).not.toBeNull(), { timeout: 2000 });
-    first.unmount();
+    // Opened untouched: saved, live at version 3.
+    expect(screen.getByTestId("workflow-save-status")).toHaveAttribute("data-state", "saved");
+    nameIt("Nightly digest");
+    expect(screen.getByTestId("workflow-save-status")).toHaveAttribute("data-state", "unsaved");
+    await waitFor(() => expect(api.saveWorkflowDraft).toHaveBeenCalledTimes(1), AUTOSAVE_WAIT);
+    expect(api.saveWorkflowDraft.mock.calls[0][3]).toBe(4);
+    expect((api.saveWorkflowDraft.mock.calls[0][2] as WorkflowSpec).name).toBe("Nightly digest");
+    await waitFor(() => expect(screen.getByTestId("workflow-save-status")).toHaveAttribute("data-state", "saved"));
+    // The draft differs from live: Publish offers the next version.
+    expect(publishButton()).toHaveAccessibleName("Publish v4");
 
-    renderAt("/workflows/new");
-    await canvas();
-    const banner = await screen.findByTestId("workflow-restore-banner");
-    expect(banner).toHaveTextContent(/Restore unsaved changes from/);
-    // Nothing on the canvas until the user says so.
-    expect(node("trigger")).toBeNull();
-    fireEvent.click(within(banner).getByRole("button", { name: "Restore" }));
-    await waitFor(() => expect(node("trigger")).not.toBeNull());
-    expect(screen.getByLabelText("Workflow name")).toHaveValue("Half done");
-    await waitFor(() => expect(screen.queryByTestId("workflow-restore-banner")).toBeNull());
-    // Restored is unsaved work: still a draft, and Undo goes back to the empty start.
-    expect(screen.getByText("Unsaved changes")).toBeInTheDocument();
-  });
-
-  it("Discard forgets the stored draft; a save clears it; an untouched workflow stores nothing", async () => {
-    const key = "workflow-draft:u1:new";
-    window.localStorage.setItem(
-      key,
-      JSON.stringify({
-        savedAt: Date.now(),
-        spec: { version: 1, name: "Old", description: "", inputs: [], state: [], nodes: [], edges: [] },
+    // Another tab saved meanwhile: the next save is refused, the autosave stops and asks.
+    api.saveWorkflowDraft.mockRejectedValueOnce(
+      new ApiError("The draft changed.", {
+        status: 409,
+        detailObject: { code: "stale_draft", message: "The draft changed.", draftRev: 9 },
       }),
     );
+    nameIt("Nightly digest 2");
+    const dialog = await screen.findByRole("dialog", undefined, AUTOSAVE_WAIT);
+    expect(dialog).toHaveTextContent("This workflow changed elsewhere");
+    expect(screen.getByTestId("workflow-save-status")).toHaveAttribute("data-state", "conflict");
+    api.getWorkflow.mockResolvedValueOnce(
+      saved({ ...spec, name: "From the other tab" }, 3, 9),
+    );
+    fireEvent.click(within(dialog).getByRole("button", { name: "Reload" }));
+    await waitFor(() => expect(screen.getByLabelText("Workflow name")).toHaveValue("From the other tab"));
+    // Saving again, from the newer revision.
+    nameIt("Mine again");
+    await waitFor(() => expect(api.saveWorkflowDraft).toHaveBeenCalledTimes(3), AUTOSAVE_WAIT);
+    expect(api.saveWorkflowDraft.mock.calls[2][3]).toBe(9);
+  }, 15_000);
+
+  it("creates nothing for an untouched new workflow; edits still unsent go out on leaving", async () => {
     const first = renderAt("/workflows/new");
     await canvas();
-    fireEvent.click(within(await screen.findByTestId("workflow-restore-banner")).getByRole("button", { name: "Discard" }));
-    expect(window.localStorage.getItem(key)).toBeNull();
-    // Opened and left untouched: nothing written.
-    await new Promise((resolve) => setTimeout(resolve, 900));
-    expect(window.localStorage.getItem(key)).toBeNull();
+    await new Promise((resolve) => setTimeout(resolve, 1800));
+    expect(api.createWorkflow).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("workflow-save-status")).toBeNull();
     first.unmount();
 
-    api.createWorkflow.mockImplementation(async (_user: string, spec: WorkflowSpec) => saved(spec, 1));
-    renderAt("/workflows/new");
-    await buildFetchAfterTrigger();
-    typeTemplate(await screen.findByLabelText(/^URL/), "https://example.com/a");
-    await shutEditor();
-    await waitFor(() => expect(window.localStorage.getItem(key)).not.toBeNull(), { timeout: 2000 });
-    fireEvent.click(screen.getByRole("button", { name: "Create" }));
-    await waitFor(() => expect(api.createWorkflow).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(window.localStorage.getItem(key)).toBeNull());
-    await new Promise((resolve) => setTimeout(resolve, 900));
-    expect(window.localStorage.getItem("workflow-draft:u1:wf-9")).toBeNull();
-  });
+    const spec: WorkflowSpec = {
+      version: 1,
+      name: "Nightly",
+      description: "",
+      inputs: [],
+      nodes: [{ id: "start", kind: "trigger.manual", label: null, config: {}, position: { x: 0, y: 0 } }],
+      edges: [],
+    };
+    api.getWorkflow.mockResolvedValueOnce(saved(spec, 3, 4));
+    const second = renderAt("/workflows/wf-9/edit");
+    await canvas();
+    nameIt("Renamed then left");
+    second.unmount();
+    await waitFor(() => expect(api.saveWorkflowDraft).toHaveBeenCalledTimes(1));
+    expect((api.saveWorkflowDraft.mock.calls[0][2] as WorkflowSpec).name).toBe("Renamed then left");
+  }, 15_000);
 
   it("leaves nothing of a shut editor in the canvas frame, which clips", async () => {
     renderAt("/workflows/new");
@@ -776,13 +830,8 @@ describe("a new workflow seeded from a starter template (plan 50 R1)", () => {
       </MemoryRouter>,
     );
 
-  it("opens the builder on the template's steps and creates it as seeded", async () => {
+  it("opens the builder on the template's steps with the draft banner; Publish creates it as a template's draft first", async () => {
     const template = findWorkflowTemplate("watch")!;
-    let created: WorkflowSpec | null = null;
-    api.createWorkflow.mockImplementation(async (_user: string, spec: WorkflowSpec) => {
-      created = spec;
-      return saved(spec, 1);
-    });
     // This template starts on a schedule: the catalogue with the schedule trigger.
     api.getWorkflowCatalog.mockResolvedValue([...catalog, scheduleKind]);
     renderSeeded(workflowTemplateSpec(template, "Europe/Athens"));
@@ -791,20 +840,25 @@ describe("a new workflow seeded from a starter template (plan 50 R1)", () => {
       await waitFor(() => expect(node(step.id)).not.toBeNull());
     }
     expect(screen.getByLabelText("Workflow name")).toHaveValue("Watch a page for changes");
-    fireEvent.click(screen.getByRole("button", { name: "Create" }));
-    await waitFor(() => expect(api.createWorkflow).toHaveBeenCalledTimes(1));
-    const sent = created as unknown as WorkflowSpec;
-    expect(sent.nodes.map((n) => [n.id, n.kind])).toEqual(
-      template.spec.nodes.map((n) => [n.id, n.kind]),
+    expect(screen.getByTestId("workflow-draft-banner")).toHaveTextContent(
+      "Draft from a template · review it; nothing runs until you publish.",
     );
+    fireEvent.click(publishButton());
+    await waitFor(() => expect(api.createWorkflow).toHaveBeenCalledTimes(1));
+    expect(api.createWorkflow.mock.calls[0][2]).toBe("template");
+    const sent = api.createWorkflow.mock.calls[0][1] as WorkflowSpec;
+    expect(sent.nodes.map((n) => [n.id, n.kind])).toEqual(template.spec.nodes.map((n) => [n.id, n.kind]));
     expect(sent.edges).toEqual(template.spec.edges);
+    await waitFor(() => expect(api.publishWorkflow).toHaveBeenCalledWith("u1", "wf-9", 1));
+    await waitFor(() => expect(screen.queryByTestId("workflow-draft-banner")).toBeNull());
   });
 
   it("leaves what only the user can say to the checks (a tool to pick)", async () => {
     renderSeeded(workflowTemplateSpec(findWorkflowTemplate("post")!, null));
     await canvas();
-    fireEvent.click(await screen.findByRole("button", { name: "Create" }));
+    await waitFor(() => expect(publishButton()).toBeEnabled());
+    fireEvent.click(publishButton());
     await waitFor(() => expect(screen.getAllByText(/Pick a tool\./).length).toBeGreaterThan(0));
-    expect(api.createWorkflow).not.toHaveBeenCalled();
+    expect(api.publishWorkflow).not.toHaveBeenCalled();
   });
 });

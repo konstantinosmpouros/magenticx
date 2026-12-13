@@ -20,6 +20,7 @@ import {
   DropdownMenuTrigger,
 } from "@/shared/ui/dropdown-menu";
 import { SidebarTrigger } from "@/shared/ui/sidebar";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 import type { WorkflowSchedule } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
 import {
@@ -39,6 +40,8 @@ type WorkflowHeaderProps = {
   cancelling?: boolean;
   onRun: () => void;
   runDisabled?: boolean;
+  /** Why Run is off, as its tooltip (e.g. "Not live yet — publish first"). */
+  runHint?: string;
   /** Open the builder (the ⋯ menu's "Edit"). */
   onEdit?: () => void;
   /** Open the version history (the ⋯ menu's "Version history"). */
@@ -72,6 +75,7 @@ export function WorkflowHeader({
   cancelling = false,
   onRun,
   runDisabled = false,
+  runHint,
   onEdit,
   onHistory,
   onDelete,
@@ -181,10 +185,27 @@ export function WorkflowHeader({
               Cancel
             </button>
           ) : null}
-          <button type="button" onClick={onRun} disabled={runDisabled} className={PRIMARY_BUTTON}>
-            <Play className="h-4 w-4" aria-hidden />
-            Run
-          </button>
+          {runDisabled && runHint ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                {/* A disabled button takes no pointer: the span carries the tooltip. */}
+                <span tabIndex={0} className="rounded-xl focus-ring" aria-label={`Run: ${runHint}`}>
+                  <button type="button" disabled className={cn(PRIMARY_BUTTON, "pointer-events-none")} tabIndex={-1} aria-hidden>
+                    <Play className="h-4 w-4" aria-hidden />
+                    Run
+                  </button>
+                </span>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" className="text-xs">
+                {runHint}
+              </TooltipContent>
+            </Tooltip>
+          ) : (
+            <button type="button" onClick={onRun} disabled={runDisabled} className={PRIMARY_BUTTON}>
+              <Play className="h-4 w-4" aria-hidden />
+              Run
+            </button>
+          )}
           {onEdit || onHistory || onDelete ? (
             // Not modal, like the builder's ⋯ menu: a modal menu's body lock
             // could be left behind when the item navigates away.

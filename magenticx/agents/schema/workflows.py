@@ -10,7 +10,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 #: Owner ids come from the bridge (the user's id); refused if they could ever
 #: be anything but one opaque segment.
@@ -26,9 +26,41 @@ class _Strict(BaseModel):
 
 
 class WorkflowWrite(_Strict):
-    """Body of create / update / validate: the spec as JSON."""
+    """Body of validate: the spec as JSON."""
 
     spec: dict[str, Any]
+
+
+class WorkflowCreate(WorkflowWrite):
+    """``POST /workflows/{owner}``: a new workflow's first draft.
+
+    ``origin`` says where it came from — the Blank start or a template. The
+    builder agent's drafts (``agent``) are created in process, never here.
+    """
+
+    origin: Literal["user", "template"] = "user"
+
+
+class WorkflowDraftWrite(WorkflowWrite):
+    """``PUT /workflows/{owner}/{id}/draft``: autosave, compare-and-set on ``draft_rev``."""
+
+    draft_rev: int = Field(ge=0)
+
+
+class WorkflowPublish(_Strict):
+    """``POST /workflows/{owner}/{id}/publish``: publish the draft at this revision."""
+
+    draft_rev: int = Field(ge=0)
+
+
+class WorkflowNotify(_Strict):
+    """The "Notify me" preference: never, when a run needs the owner, or every run; + email.
+
+    Stored only (delivery is plan 04's).
+    """
+
+    mode: Literal["never", "needs_me", "every_run"] = "never"
+    email: StrictBool = False
 
 
 class WorkflowIssue(BaseModel):
@@ -41,30 +73,60 @@ class WorkflowIssue(BaseModel):
     message: str
 
 
+class WorkflowIssueOut(WorkflowIssue):
+    """An issue with its severity: ``warning`` never blocks a publish."""
+
+    severity: Literal["error", "warning"] = "error"
+
+
 class WorkflowValidation(BaseModel):
     """``POST /workflows/validate``."""
 
     ok: bool
-    errors: list[WorkflowIssue]
+    errors: list[WorkflowIssueOut]
 
 
 class WorkflowSummary(BaseModel):
-    """One row of the owner's list."""
+    """One row of the owner's list.
+
+    ``live_version_no`` is what schedules and runs use (``None`` before the
+    first Publish); ``latest_version_no`` the newest kept version;
+    ``draft_rev`` the draft's compare-and-set revision.
+    """
 
     id: str
     owner_user_id: str
     name: str
     description: str
     latest_version_no: int
+    live_version_no: int | None
+    draft_rev: int
+    origin: Literal["user", "template", "agent"]
+    status: Literal["draft", "active", "archived"]
+    source_conversation_id: str | None = None
+    notify: WorkflowNotify
     created_at: datetime
     updated_at: datetime
 
 
 class WorkflowDetail(WorkflowSummary):
-    """One workflow: its draft and its newest version's spec."""
+    """One workflow: its draft and its **live** version's spec (``None`` before the first Publish).
+
+    ``draft`` is a JSON object that may be invalid (a draft may be unfinished);
+    ``unpublished_changes`` is whether it differs from the live spec.
+    """
 
     draft: dict[str, Any]
     spec: dict[str, Any] | None
+    unpublished_changes: bool
+
+
+class WorkflowDraftSaved(BaseModel):
+    """The answer to an autosave: the new revision and the draft's strict issues."""
+
+    draft_rev: int
+    updated_at: datetime
+    issues: list[WorkflowIssueOut]
 
 
 class WorkflowVersionSummary(BaseModel):
@@ -141,7 +203,8 @@ class WorkflowResume(_Strict):
 class WorkflowRunRequest(_Strict):
     """``POST /workflows/runs/stream`` — start a run, or resume a paused one.
 
-    ``version_no`` ``None`` runs the newest version. A resume names the same
+    ``version_no`` ``None`` runs the **live** version (409 when the workflow
+    was never published: a draft never runs). A resume names the same
     ``thread_id`` as the paused run; its ``inputs`` are ignored.
     ``trigger_kind`` / ``fired_at`` say how and when the run was started (a
     bridge scheduler fire is ``schedule``); the trigger node reports them.
@@ -163,8 +226,14 @@ __all__ = [
     "OWNER_ID_PATTERN",
     "WORKFLOW_ID_PATTERN",
     "WorkflowCatalog",
+    "WorkflowCreate",
     "WorkflowDetail",
+    "WorkflowDraftSaved",
+    "WorkflowDraftWrite",
     "WorkflowIssue",
+    "WorkflowIssueOut",
+    "WorkflowNotify",
+    "WorkflowPublish",
     "WorkflowResume",
     "WorkflowRunRequest",
     "WorkflowSummary",

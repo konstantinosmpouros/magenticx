@@ -45,6 +45,7 @@ import type {
   WorkflowAutomationItem,
 } from "@/shared/lib/types";
 import { SidebarProvider } from "@/shared/ui/sidebar";
+import { r5Fields } from "./workflowFixture";
 
 /**
  * The Automations page (plan 38, Phase 1; it replaced Schedules) — the home of
@@ -110,6 +111,7 @@ const workflow = (over: Partial<Workflow> = {}): Workflow => ({
   description: "Ships the build",
   spec: null,
   latestVersionNo: 3,
+  ...r5Fields(3),
   createdAt: null,
   updatedAt: null,
   ...over,

@@ -344,7 +344,8 @@ export function placeServerIssues(
       nodeId,
       field,
       message: error.message,
-      severity: "error" as const,
+      // A warning (e.g. a side-effecting step with no Approval before it) never blocks Publish.
+      severity: error.severity === "warning" ? ("warning" as const) : ("error" as const),
       source: "server" as const,
     };
   });

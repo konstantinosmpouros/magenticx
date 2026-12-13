@@ -6,8 +6,8 @@ Real schema on SQLite, the agents service as ``FakeAgentsService``. Pinned:
   user, under ``/workflows/{owner}/{id}/versions…``, and come back camelCased
   and validated (a body that does not match is a 502, never passed through);
 * paging is forwarded (``limit`` / ``before``) and ``nextBefore`` returned;
-* restore is a save: the answer is the workflow (its new ``latestVersionNo``)
-  and the schedule is re-synced from the restored spec;
+* restore copies a version into the draft (plan 50): the answer is the
+  workflow (its new ``draftRev``), and the schedule is left alone;
 * a 404 or a 422 (with its issues) from upstream is forwarded as is;
 * restore needs a CSRF token; path ids and version numbers are restricted.
 """
@@ -86,21 +86,25 @@ async def test_an_unexpected_upstream_body_is_a_502(client, agents_service, seed
     assert resp.status_code == 502
 
 
-async def test_restore_returns_the_workflow_and_resyncs_its_schedule(
+async def test_restore_copies_into_the_draft_and_leaves_the_schedule(
     client, agents_service, seeded_user, session_factory
 ):
+    """Plan 50: a restore only replaces the draft — the live version, and so the
+    schedule, change only on Publish."""
     path = f"/workflows/{seeded_user.id}/{WF_ID}/versions/2/restore"
     agents_service.on("POST", path, httpx.Response(200, json={
-        "id": WF_ID, "name": "Flow", "description": "", "spec": _spec("trigger.schedule"),
-        "latest_version_no": 6, "created_at": "2026-11-01T10:00:00", "updated_at": "2026-11-02T10:00:00",
+        "id": WF_ID, "name": "Flow", "description": "", "spec": _spec(), "draft": _spec("trigger.schedule"),
+        "draft_rev": 7, "latest_version_no": 6, "live_version_no": 6, "unpublished_changes": True,
+        "created_at": "2026-11-01T10:00:00", "updated_at": "2026-11-02T10:00:00",
     }))
     resp = await client.post(f"/v1/workflows/{seeded_user.id}/{WF_ID}/versions/2/restore")
     assert resp.status_code == 200
     body = resp.json()
-    assert body["latestVersionNo"] == 6
-    assert body["schedule"] is not None and body["schedule"]["kind"] == "interval"
+    assert body["draftRev"] == 7 and body["draft"] == _spec("trigger.schedule") and body["unpublishedChanges"] is True
+    assert body["liveVersionNo"] == 6 and body["spec"] == _spec()
+    assert body["schedule"] is None and body["lastRun"] is None
     async with session_factory() as db:
-        assert await db.get(WorkflowScheduleTable, WF_ID) is not None
+        assert await db.get(WorkflowScheduleTable, WF_ID) is None
     assert len(agents_service.called("POST", path)) == 1
 
 

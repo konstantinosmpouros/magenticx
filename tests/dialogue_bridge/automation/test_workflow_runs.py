@@ -84,7 +84,8 @@ def _resume_leg(run_id: str) -> list[dict[str, Any]]:
 def _workflow_body(**over: Any) -> dict[str, Any]:
     body = {
         "id": WF_ID, "name": "My flow", "description": "d", "spec": {"nodes": []},
-        "latest_version_no": 3, "created_at": "2026-11-01T10:00:00", "updated_at": "2026-11-02T10:00:00",
+        "latest_version_no": 3, "live_version_no": 3, "draft_rev": 0, "draft": {"nodes": []},
+        "created_at": "2026-11-01T10:00:00", "updated_at": "2026-11-02T10:00:00",
     }
     body.update(over)
     return body
@@ -248,6 +249,26 @@ async def test_upstream_refusal_fails_the_run(client, upstream, seeded_user):
     run = (await _detail(client, seeded_user.id, run_id))["run"]
     assert run["status"] == "failed"
     assert "HTTP 404" in run["error"]
+
+
+async def test_a_never_published_workflow_does_not_run(client, upstream, seeded_user, session_factory):
+    """Plan 50: runs use the live version only; a draft never runs (409 not_live)."""
+    upstream.on("GET", f"/workflows/{seeded_user.id}/{WF_ID}",
+                httpx.Response(200, json=_workflow_body(spec=None, live_version_no=None, latest_version_no=0)))
+    resp = await client.post(f"/v1/workflows/{seeded_user.id}/{WF_ID}/runs", json={"inputs": {}})
+    assert resp.status_code == 409
+    assert resp.json()["detail"]["code"] == "not_live"
+    assert not upstream.called("POST", STREAM_PATH)
+    async with session_factory() as db:
+        assert (await db.execute(select(func.count()).select_from(WorkflowRunTable))).scalar_one() == 0
+
+
+async def test_a_run_pins_the_live_version_not_the_newest(client, upstream, seeded_user):
+    upstream.on("GET", f"/workflows/{seeded_user.id}/{WF_ID}",
+                httpx.Response(200, json=_workflow_body(live_version_no=2, latest_version_no=5)))
+    run_id = await _start(client, seeded_user.id)
+    await _settle(run_id)
+    assert json.loads(upstream.called("POST", STREAM_PATH)[0].content)["version_no"] == 2
 
 
 async def test_second_live_run_is_a_conflict_until_cancelled(client, upstream, seeded_user):
@@ -537,11 +558,18 @@ async def test_definition_proxy_validates_and_maps(client, app, agents_service, 
     agents_service.on("GET", "/workflows/catalog", httpx.Response(200, json={"nodes": [{"kind": "agent"}]}))
 
     resp = await client.post("/v1/workflows/validate", json={"spec": {"nodes": [{}]}})
-    assert resp.json() == {"ok": False, "errors": [{"nodeId": "n1", "path": "nodes[0].prompt", "message": "required"}]}
-    resp = await client.post(f"/v1/workflows/{seeded_user.id}", json={"spec": {"nodes": []}})
+    assert resp.json() == {"ok": False, "errors": [
+        {"nodeId": "n1", "path": "nodes[0].prompt", "message": "required", "severity": "error"},
+    ]}
+    resp = await client.post(f"/v1/workflows/{seeded_user.id}", json={"spec": {"nodes": []}, "origin": "template"})
     assert resp.status_code == 201
     assert resp.json()["latestVersionNo"] == 3 and resp.json()["updatedAt"].endswith("Z")
-    assert json.loads(agents_service.called("POST", f"/workflows/{seeded_user.id}")[0].content) == {"spec": {"nodes": []}}
+    assert json.loads(agents_service.called("POST", f"/workflows/{seeded_user.id}")[0].content) == {
+        "spec": {"nodes": []}, "origin": "template",
+    }
+    # The builder agent's origin is not the public create's to claim.
+    resp = await client.post(f"/v1/workflows/{seeded_user.id}", json={"spec": {}, "origin": "agent"})
+    assert resp.status_code == 422
     assert (await client.get("/v1/workflows/catalog")).json() == {"nodes": [{"kind": "agent"}]}
 
     tools = {"mcpAvailable": False, "tools": [{"source": "native", "name": "x", "inputSchema": {}}]}

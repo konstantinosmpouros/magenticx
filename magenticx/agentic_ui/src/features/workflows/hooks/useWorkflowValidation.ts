@@ -9,12 +9,13 @@ import { placeServerIssues } from "@/features/workflows/lib/builder/validate";
 export const VALIDATE_DEBOUNCE_MS = 800;
 
 /**
- * The server's verdict on the draft (`POST /v1/workflows/validate`), asked
- * ~800 ms after the last edit and on demand (`validateNow`, before a save).
+ * The server's strict verdict on the draft (`POST /v1/workflows/validate?strict=true`:
+ * what Publish would refuse, plus warnings), asked
+ * ~800 ms after the last edit and on demand (`validateNow`).
  * Each answer is placed against the spec it was asked about, and only the
  * newest answer lands. A failed request leaves the previous issues and is not
  * an issue itself: the save says what is wrong if it is refused. `adopt`
- * places issues the save itself came back with (a 422).
+ * places issues Publish itself came back with (a 422).
  */
 export function useWorkflowValidation(spec: WorkflowSpec, enabled = true) {
   const [issues, setIssues] = useState<WorkflowBuilderIssue[]>([]);
@@ -26,7 +27,7 @@ export function useWorkflowValidation(spec: WorkflowSpec, enabled = true) {
     setChecking(true);
     try {
       const sent = normalizeSpec(target);
-      const result = await validateWorkflow(sent);
+      const result = await validateWorkflow(sent, { strict: true });
       const placed = placeServerIssues(result.errors, sent);
       if (mine === generation.current) setIssues(placed);
       return placed;

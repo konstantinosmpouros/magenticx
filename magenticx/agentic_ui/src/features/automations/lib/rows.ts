@@ -80,18 +80,21 @@ const WORKFLOW_RUN_STATUS: Record<string, AutomationRowStatus> = {
 };
 
 const NOT_RUN: AutomationRowStatus = { label: "Not run", tone: "neutral" };
+/** Never published (plan 50 R5): nothing runs it yet, by hand or on a schedule. */
+const NOT_LIVE: AutomationRowStatus = { label: "Not live yet", tone: "neutral" };
 
 /**
  * A workflow's chip: its newest run's status (`lastRun`, any trigger — "Run
  * now", a schedule fire, the API). With no run at all it is the schedule's
  * last fire when that recorded one without a run (a fire that could not
- * start), else "Not run". An older bridge sends no `lastRun`: then only a
+ * start), else "Not run" — or "Not live yet" for one never published. An older bridge sends no `lastRun`: then only a
  * scheduled workflow has a chip (its last fire), and one run by hand says
  * nothing rather than guess.
  */
 export function workflowRunStatus(workflow: Workflow): AutomationRowStatus | null {
   const schedule = workflow.schedule ?? null;
   if (workflow.lastRun) return WORKFLOW_RUN_STATUS[workflow.lastRun.status] ?? null;
+  if (workflow.liveVersionNo === null) return NOT_LIVE;
   if (workflow.lastRun === undefined && !schedule) return null;
   if (!schedule?.lastRunAt) return NOT_RUN;
   return (schedule.lastRunStatus && WORKFLOW_RUN_STATUS[schedule.lastRunStatus]) || null;
@@ -106,7 +109,7 @@ function lastRunAt(workflow: Workflow): string | null {
  * A workflow's meta line: its schedule (with "paused" / "finished" when it is
  * not running) and the next run while active, then the last run of any kind
  * when there is one — or, never run and not scheduled, its last edit — and
- * its version.
+ * its live version (none before the first Publish).
  */
 export function workflowRowMeta(workflow: Workflow, now: Date): AutomationMetaPart[] {
   const schedule = workflow.schedule ?? null;
@@ -121,6 +124,6 @@ export function workflowRowMeta(workflow: Workflow, now: Date): AutomationMetaPa
   if (lastRun) parts.push({ text: `Last run ${formatRelative(parseMaybeUtc(lastRun), now)}` });
   else if (!schedule && workflow.updatedAt)
     parts.push({ text: `Updated ${formatRelative(parseMaybeUtc(workflow.updatedAt), now)}` });
-  if (workflow.latestVersionNo !== null) parts.push({ text: `v${workflow.latestVersionNo}` });
+  if (workflow.liveVersionNo !== null) parts.push({ text: `v${workflow.liveVersionNo}` });
   return parts;
 }
