@@ -1,5 +1,5 @@
 import type { WorkflowNodeKindInfo } from "@/shared/lib/types";
-import { PALETTE_GROUPS, PALETTE_MOTION } from "./consts";
+import { PALETTE_GROUPS } from "./consts";
 import { humanize } from "./schemaForm";
 
 export type PaletteGroup = { id: string; label: string; items: WorkflowNodeKindInfo[] };
@@ -29,22 +29,30 @@ export function paletteGroups(catalog: readonly WorkflowNodeKindInfo[], query = 
     .filter((group) => group.items.length > 0);
 }
 
+/** What usually follows a step of each kind (the picker's "Suggested"; default: the AI, branch and tool steps). */
+const FOLLOWERS: Record<string, readonly string[]> = {
+  "trigger.manual": ["fetch", "llm", "tool"],
+  "trigger.schedule": ["fetch", "llm", "tool"],
+  fetch: ["llm", "condition", "set"],
+  llm: ["condition", "router", "tool"],
+  tool: ["llm", "condition", "end"],
+  condition: ["llm", "tool", "end"],
+  router: ["llm", "tool", "end"],
+  approval: ["tool", "llm", "end"],
+};
+const DEFAULT_FOLLOWERS = ["llm", "condition", "tool"] as const;
+
 /**
- * The palette's folding parts (a group's steps, the search, the hint): height
- * to and from nothing with a fade and a small drop, mirroring the sidebar's
- * section lists (`features/chat/lib/sidebarMotion`). Instant under reduced
- * motion.
+ * Up to three kinds that usually come after `originKind` (the step the new
+ * one follows), only those the catalogue has and can run now, never a trigger.
  */
-export function paletteFoldMotion(reduceMotion: boolean) {
-  const transition = reduceMotion
-    ? { duration: 0 }
-    : { duration: PALETTE_MOTION.durationMs / 1000, ease: PALETTE_MOTION.ease };
-  return {
-    initial: reduceMotion ? { height: 0, opacity: 0 } : { height: 0, opacity: 0, y: -6 },
-    animate: { height: "auto", opacity: 1, y: 0 },
-    exit: reduceMotion
-      ? { height: 0, opacity: 0, transition: { duration: 0 } }
-      : { height: 0, opacity: 0, y: -6, transition: { duration: 0.18, ease: PALETTE_MOTION.ease } },
-    transition,
-  };
+export function suggestedKinds(
+  catalog: readonly WorkflowNodeKindInfo[],
+  originKind: string | null,
+): WorkflowNodeKindInfo[] {
+  const wanted = (originKind && FOLLOWERS[originKind]) || DEFAULT_FOLLOWERS;
+  return wanted
+    .map((kind) => catalog.find((entry) => entry.kind === kind))
+    .filter((entry): entry is WorkflowNodeKindInfo => Boolean(entry && entry.available !== false && !entry.isTrigger))
+    .slice(0, 3);
 }

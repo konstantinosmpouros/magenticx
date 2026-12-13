@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
-import { AlertTriangle, CalendarClock, Pause, Trash2 } from "lucide-react";
+import { AlertTriangle, CalendarClock, Pause, Plus, Trash2 } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
 import { LiveBorder } from "@/shared/ui/live-border";
@@ -9,6 +9,8 @@ import { humanizeKind, kindMeta } from "@/features/workflows/lib/kinds";
 import {
   HEADER_HANDLE_TOP,
   NODE_CARD,
+  NODE_CARD_TB,
+  branchHandleLeft,
   branchHandleTop,
   sourceHandleId,
 } from "@/features/workflows/lib/nodeCard";
@@ -23,6 +25,47 @@ const plural = (count: number, word: string) => `${count} ${word}${count === 1 ?
 
 /** Stop a click on the card's own control from also picking (or panning) the node. */
 const own = (event: React.SyntheticEvent) => event.stopPropagation();
+
+/**
+ * "+" past a handle that leads nowhere yet (edit mode): a short stub line and
+ * a round button; the step picker opens there. Its 44px touch target is an
+ * invisible hit area, the button keeps its desktop size.
+ */
+function AddAfterButton({
+  direction,
+  label,
+  style,
+  onClick,
+}: {
+  direction: "LR" | "TB";
+  label: string;
+  style: React.CSSProperties;
+  onClick: (event: React.MouseEvent<HTMLButtonElement>) => void;
+}) {
+  return (
+    <span
+      className={cn(
+        "workflow-node-add pointer-events-none absolute z-10 flex items-center",
+        direction === "LR" ? "-right-[46px] -translate-y-1/2 flex-row" : "-bottom-[42px] -translate-x-1/2 flex-col",
+      )}
+      style={style}
+    >
+      <span aria-hidden className={cn("bg-border", direction === "LR" ? "h-px w-5" : "h-4 w-px")} />
+      <button
+        type="button"
+        className="workflow-node-add-btn nodrag nopan pointer-events-auto relative flex h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-[0_4px_12px_-6px_hsl(var(--foreground)/0.35)] transition-[color,border-color,background-color,transform] duration-150 hover:scale-110 hover:border-primary/60 hover:bg-primary hover:text-primary-foreground focus-ring after:absolute after:-inset-2.5 after:content-['']"
+        aria-label={label}
+        title={label}
+        onClick={(event) => {
+          own(event);
+          onClick(event);
+        }}
+      >
+        <Plus className="h-3.5 w-3.5" aria-hidden />
+      </button>
+    </span>
+  );
+}
 
 /**
  * The shared workflow node card — a React Flow custom node for both the run
@@ -60,6 +103,21 @@ export function WorkflowNodeCard({ data, selected: flowSelected }: WorkflowNodeC
   const label = data.label.trim();
   // A label that only repeats the kind shows once: the tile and its accent already say the kind.
   const sameAsKind = Boolean(label) && label.toLowerCase() === kindLabel.trim().toLowerCase();
+  const tb = data.direction === "TB";
+  const direction = tb ? "TB" : "LR";
+  const headerHeight = tb ? NODE_CARD_TB.headerHeight : NODE_CARD.headerHeight;
+  const sourcePosition = tb ? Position.Bottom : Position.Right;
+  // Where a source handle sits: a branch row's middle (LR), or along the bottom (TB).
+  const branchSpot = (index: number): React.CSSProperties =>
+    tb
+      ? { left: `${branchHandleLeft(index, data.branches.length) * 100}%` }
+      : { top: branchHandleTop(index) };
+  const plainSpot: React.CSSProperties = tb ? {} : { top: HEADER_HANDLE_TOP };
+  // "+" past each source handle that leads nowhere yet (an end step has none).
+  const dangling =
+    editable && data.onAdd && data.kind !== "end"
+      ? (data.branches.length ? data.branches : [""]).filter((branch) => !(data.wired ?? []).includes(branch))
+      : [];
 
   return (
     <div
@@ -75,6 +133,8 @@ export function WorkflowNodeCard({ data, selected: flowSelected }: WorkflowNodeC
       data-selected={selected ? "true" : "false"}
       data-dimmed={data.dimmed ? "true" : "false"}
       data-errors={data.hasErrors ? "true" : "false"}
+      data-direction={direction}
+      data-carried={data.carried ? "true" : undefined}
     >
       {status === "running" ? <LiveBorder /> : null}
       <div className="workflow-node-card agent-map-flow-card relative flex h-full flex-col overflow-hidden rounded-[1.1rem] border border-border/70 bg-card">
@@ -84,8 +144,8 @@ export function WorkflowNodeCard({ data, selected: flowSelected }: WorkflowNodeC
         ) : null}
 
         <div
-          className="relative flex flex-shrink-0 items-center gap-3 px-3"
-          style={{ height: NODE_CARD.headerHeight }}
+          className={cn("relative flex flex-shrink-0 items-center", tb ? "gap-2.5 px-2.5" : "gap-3 px-3")}
+          style={{ height: headerHeight }}
         >
           <span className="workflow-node-tile relative flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl">
             <Glyph className="h-[17px] w-[17px]" aria-hidden />
@@ -147,7 +207,35 @@ export function WorkflowNodeCard({ data, selected: flowSelected }: WorkflowNodeC
           ) : null}
         </div>
 
-        {data.branches.length ? (
+        {data.branches.length && tb ? (
+          <ul
+            className="relative flex items-center border-t border-dashed border-border/70"
+            style={{ height: NODE_CARD_TB.branchRowHeight }}
+            aria-label="Branches"
+          >
+            {data.branches.map((branch) => {
+              const taken = data.mode === "view" && data.takenBranch === branch;
+              return (
+                <li
+                  key={branch}
+                  className="flex min-w-0 flex-1 justify-center px-0.5"
+                  data-branch={branch}
+                  data-taken={taken ? "true" : "false"}
+                >
+                  <span
+                    className={cn(
+                      "workflow-node-branch truncate rounded-full px-1.5 py-px text-[10.5px] font-medium",
+                      taken && "is-taken",
+                    )}
+                    title={branch}
+                  >
+                    {branch}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        ) : data.branches.length ? (
           <ul
             className="relative border-t border-dashed border-border/70"
             style={{ paddingBlock: NODE_CARD.branchPadding }}
@@ -209,10 +297,10 @@ export function WorkflowNodeCard({ data, selected: flowSelected }: WorkflowNodeC
       {data.isTrigger ? null : (
         <Handle
           type="target"
-          position={Position.Left}
+          position={tb ? Position.Top : Position.Left}
           isConnectable={editable}
           className={cn(handleClass, "is-target")}
-          style={{ top: HEADER_HANDLE_TOP }}
+          style={plainSpot}
         />
       )}
       {data.branches.length ? (
@@ -221,24 +309,38 @@ export function WorkflowNodeCard({ data, selected: flowSelected }: WorkflowNodeC
             key={branch}
             id={sourceHandleId(branch)}
             type="source"
-            position={Position.Right}
+            position={sourcePosition}
             isConnectable={editable}
             className={cn(
               handleClass,
               data.mode === "view" && data.takenBranch === branch && "is-taken",
             )}
-            style={{ top: branchHandleTop(index) }}
+            style={branchSpot(index)}
           />
         ))
       ) : (
         <Handle
           type="source"
-          position={Position.Right}
+          position={sourcePosition}
           isConnectable={editable}
           className={handleClass}
-          style={{ top: HEADER_HANDLE_TOP }}
+          style={plainSpot}
         />
       )}
+
+      {dangling.map((branch) => {
+        const index = data.branches.indexOf(branch);
+        const spot = branch ? branchSpot(index) : tb ? { left: "50%" } : { top: HEADER_HANDLE_TOP };
+        return (
+          <AddAfterButton
+            key={branch || "out"}
+            direction={direction}
+            label={branch ? `Add a step on ${branch}` : "Add the next step"}
+            style={spot}
+            onClick={(event) => data.onAdd?.(data.nodeId, branch || null, event.currentTarget.getBoundingClientRect())}
+          />
+        );
+      })}
     </div>
   );
 }

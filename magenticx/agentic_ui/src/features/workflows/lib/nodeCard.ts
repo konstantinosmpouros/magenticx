@@ -30,11 +30,27 @@ export const NODE_CARD = {
   branchPadding: 6,
 } as const;
 
-/** The card's height for a node with `branchCount` branches. */
-export const nodeCardHeight = (branchCount: number): number =>
-  branchCount > 0
+/**
+ * The top → bottom card (a phone, plan 50 D3): narrower, its target handle on
+ * top and its source handles along the bottom, the branch names in one row
+ * under the header (each over its handle).
+ */
+export const NODE_CARD_TB = {
+  width: 212,
+  headerHeight: 60,
+  branchRowHeight: 30,
+} as const;
+
+/** The card's height for a node with `branchCount` branches (`direction` TB: one row of them). */
+export const nodeCardHeight = (branchCount: number, direction: "LR" | "TB" = "LR"): number => {
+  if (direction === "TB") return NODE_CARD_TB.headerHeight + (branchCount > 0 ? NODE_CARD_TB.branchRowHeight : 0);
+  return branchCount > 0
     ? NODE_CARD.headerHeight + NODE_CARD.branchPadding * 2 + branchCount * NODE_CARD.branchRowHeight
     : NODE_CARD.headerHeight;
+};
+
+/** Top → bottom: where branch `index` of `count`'s handle sits along the bottom (fraction of the width). */
+export const branchHandleLeft = (index: number, count: number): number => (index + 0.5) / Math.max(1, count);
 
 /** Where branch `index`'s source handle sits, from the card's top (the row's middle). */
 export const branchHandleTop = (index: number): number =>

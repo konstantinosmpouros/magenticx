@@ -100,27 +100,31 @@ export function findBackEdges(
   return back;
 }
 
+type RankOptions = {
+  /** Source handle offset for an edge leaving `id` by `branch` (orders a column by branch). */
+  handleTop: (id: string, branch: string | null | undefined) => number;
+  isTrigger?: (id: string) => boolean;
+};
+
+type Ranked = {
+  /** Ids per rank (column in LR, row in TB), each in its crossing-reduced order. */
+  columns: string[][];
+  rank: Map<string, number>;
+  incoming: Map<string, LayoutEdge[]>;
+  outgoing: Map<string, LayoutEdge[]>;
+  backEdges: Set<string>;
+};
+
 /**
- * Lay the graph out left to right. `heightOf` gives a card's height and
- * `handleTop` the y (from the card's top) of the source handle an edge leaves
- * by — the shared card's geometry unless the caller draws something else.
+ * Steps 1–3 of the layout, for either direction: back-edges out, ranks by
+ * longest path, then each rank ordered by barycentre sweeps (the branch's
+ * handle counts, so `true` comes before `false`).
  */
-export function layoutWorkflow(
+function rankAndOrder(
   nodes: ReadonlyArray<LayoutNode>,
   edges: ReadonlyArray<LayoutEdge>,
-  {
-    heightOf,
-    handleTop,
-    isTrigger,
-    width = NODE_CARD.width,
-  }: {
-    heightOf: (id: string) => number;
-    /** Source handle y for an edge leaving `id` by `branch`. */
-    handleTop: (id: string, branch: string | null | undefined) => number;
-    isTrigger?: (id: string) => boolean;
-    width?: number;
-  },
-): WorkflowLayout {
+  { handleTop, isTrigger }: RankOptions,
+): Ranked {
   const ids = new Set(nodes.map((node) => node.id));
   const valid = edges.filter((edge) => ids.has(edge.source) && ids.has(edge.target));
   const backEdges = findBackEdges(nodes, valid, isTrigger);
@@ -165,8 +169,6 @@ export function layoutWorkflow(
     keyed.sort((a, b) => (a.key ?? a.index) - (b.key ?? b.index) || a.index - b.index);
     column.splice(0, column.length, ...keyed.map((entry) => entry.id));
   };
-  const mean = (values: number[]) =>
-    values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
   const forwardSweep = () => {
     for (let index = 1; index < columns.length; index += 1) {
       sortBy(columns[index], (id) =>
@@ -191,6 +193,34 @@ export function layoutWorkflow(
   }
   // End going forward, so each column follows the branch order of the one before.
   forwardSweep();
+  return { columns, rank, incoming, outgoing, backEdges };
+}
+
+const mean = (values: number[]) =>
+  values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
+
+/**
+ * Lay the graph out left to right. `heightOf` gives a card's height and
+ * `handleTop` the y (from the card's top) of the source handle an edge leaves
+ * by — the shared card's geometry unless the caller draws something else.
+ */
+export function layoutWorkflow(
+  nodes: ReadonlyArray<LayoutNode>,
+  edges: ReadonlyArray<LayoutEdge>,
+  {
+    heightOf,
+    handleTop,
+    isTrigger,
+    width = NODE_CARD.width,
+  }: {
+    heightOf: (id: string) => number;
+    /** Source handle y for an edge leaving `id` by `branch`. */
+    handleTop: (id: string, branch: string | null | undefined) => number;
+    isTrigger?: (id: string) => boolean;
+    width?: number;
+  },
+): WorkflowLayout {
+  const { columns, rank, incoming, backEdges } = rankAndOrder(nodes, edges, { handleTop, isTrigger });
 
   // 4. y: aim each card's target handle at its inputs' handles, then keep the gap.
   const y = new Map<string, number>();
@@ -218,6 +248,229 @@ export function layoutWorkflow(
     };
   }
   return { positions, backEdges };
+}
+
+/** Top → bottom spacing (px): between rows, and between cards in one row. */
+export const LAYOUT_GAP_TB = { x: 16, y: 64 } as const;
+
+/** The widest a top → bottom graph may be at zoom 1 (px): a crowded row narrows its cards. */
+export const TB_MAX_WIDTH = 430;
+
+export type WorkflowLayoutTB = WorkflowLayout & {
+  /** Each card's width (a crowded row narrows its cards to fit `TB_MAX_WIDTH`). */
+  widths: Record<string, number>;
+};
+
+/**
+ * Lay the graph out top to bottom (a phone, plan 50 D3): the same ranks and
+ * order as left → right, each rank a row centred on x = 0, rows `LAYOUT_GAP_TB.y`
+ * apart under the tallest card of the row above. A row wider than
+ * `maxWidth` narrows its cards so the graph fits a phone's width.
+ */
+export function layoutWorkflowTB(
+  nodes: ReadonlyArray<LayoutNode>,
+  edges: ReadonlyArray<LayoutEdge>,
+  {
+    heightOf,
+    branchesOf,
+    isTrigger,
+    width,
+    maxWidth = TB_MAX_WIDTH,
+  }: {
+    heightOf: (id: string) => number;
+    /** A node's branches, in handle order (orders a row so `true` sits left of `false`). */
+    branchesOf: (id: string) => ReadonlyArray<string>;
+    isTrigger?: (id: string) => boolean;
+    width: number;
+    maxWidth?: number;
+  },
+): WorkflowLayoutTB {
+  const handleTop = (id: string, branch: string | null | undefined) => {
+    const index = branch ? branchesOf(id).indexOf(branch) : -1;
+    return index >= 0 ? index + 1 : 0;
+  };
+  const { columns, backEdges } = rankAndOrder(nodes, edges, { handleTop, isTrigger });
+  const positions: Record<string, LayoutPoint> = {};
+  const widths: Record<string, number> = {};
+  let top = 0;
+  for (const row of columns) {
+    if (!row.length) continue;
+    const n = row.length;
+    const cardWidth = Math.min(width, Math.floor((maxWidth - LAYOUT_GAP_TB.x * (n - 1)) / n));
+    const total = n * cardWidth + LAYOUT_GAP_TB.x * (n - 1);
+    let left = -total / 2;
+    for (const id of row) {
+      positions[id] = { x: Math.round(left), y: top };
+      widths[id] = cardWidth;
+      left += cardWidth + LAYOUT_GAP_TB.x;
+    }
+    top += Math.max(...row.map(heightOf)) + LAYOUT_GAP_TB.y;
+  }
+  return { positions, widths, backEdges };
+}
+
+// ---- Restructure helpers (the canvas menu's Layout ▸ Restructure) ----------
+
+/** A box per node id: where it is and how big (flow px). */
+export type LayoutBoxes = Record<string, LayoutBox>;
+
+const snapTo = (value: number, grid: number) => Math.round(value / grid) * grid;
+
+/**
+ * Push apart the cards of each column that overlap (keeping their order and
+ * the gap), so a helper that moved cards never leaves two on top of each other.
+ */
+function separateColumns(boxes: LayoutBoxes, positions: Record<string, LayoutPoint>, gap: number) {
+  const columns = new Map<number, string[]>();
+  for (const id of Object.keys(positions)) {
+    const key = positions[id].x;
+    (columns.get(key) ?? columns.set(key, []).get(key)!).push(id);
+  }
+  for (const ids of columns.values()) {
+    ids.sort((a, b) => positions[a].y - positions[b].y);
+    let floor = -Infinity;
+    for (const id of ids) {
+      const y = Math.max(positions[id].y, floor);
+      positions[id] = { ...positions[id], y };
+      floor = y + boxes[id].height + gap;
+    }
+  }
+}
+
+/**
+ * Straighten branches: every step with exactly one way in from a step with
+ * exactly one way out moves level with that way's handle (straight lines along
+ * chains), each branch's first step level with its branch row; x is kept.
+ * Overlaps a move would make in a column are pushed apart. Snapped to `grid`.
+ */
+export function straightenBranches(
+  boxes: LayoutBoxes,
+  edges: ReadonlyArray<LayoutEdge>,
+  handleTop: (id: string, branch: string | null | undefined) => number,
+  grid = 16,
+): Record<string, LayoutPoint> {
+  const positions: Record<string, LayoutPoint> = Object.fromEntries(
+    Object.entries(boxes).map(([id, box]) => [id, { x: box.x, y: box.y }]),
+  );
+  const valid = edges.filter((edge) => boxes[edge.source] && boxes[edge.target] && edge.source !== edge.target);
+  const back = findBackEdges(Object.keys(boxes).map((id) => ({ id })), valid);
+  const forward = valid.filter((edge) => !back.has(edge.id));
+  const into = new Map<string, LayoutEdge[]>();
+  for (const edge of forward) (into.get(edge.target) ?? into.set(edge.target, []).get(edge.target)!).push(edge);
+  // Left to right, so a chain straightens from its start.
+  const order = Object.keys(boxes).sort((a, b) => boxes[a].x - boxes[b].x || boxes[a].y - boxes[b].y);
+  for (const id of order) {
+    const ins = into.get(id) ?? [];
+    if (ins.length !== 1) continue;
+    const edge = ins[0];
+    positions[id] = {
+      x: positions[id].x,
+      y: snapTo(positions[edge.source].y + handleTop(edge.source, edge.branch) - HEADER_HANDLE_TOP, grid),
+    };
+  }
+  separateColumns(boxes, positions, CLEAN_MIN_GAP.y);
+  return Object.fromEntries(
+    Object.entries(positions).map(([id, point]) => [id, { x: snapTo(point.x, grid), y: snapTo(point.y, grid) }]),
+  );
+}
+
+/** Compact spacing: the gaps the tight layout keeps (px). */
+export const COMPACT_GAP = { x: 96, y: 32 } as const;
+
+/**
+ * Compact spacing: the columns (cards sharing an x) close up to
+ * `COMPACT_GAP.x` apart and the cards in each column to `COMPACT_GAP.y`,
+ * keeping every card's column and order; the left-most column and each
+ * column's top card stay where they are.
+ */
+export function compactSpacing(boxes: LayoutBoxes, grid = 16): Record<string, LayoutPoint> {
+  const ids = Object.keys(boxes);
+  if (!ids.length) return {};
+  // Cards whose left edges are within a card's width of each other share a column.
+  const sorted = [...ids].sort((a, b) => boxes[a].x - boxes[b].x);
+  const columns: string[][] = [];
+  for (const id of sorted) {
+    const last = columns[columns.length - 1];
+    if (last && boxes[id].x - boxes[last[0]].x < boxes[last[0]].width / 2) last.push(id);
+    else columns.push([id]);
+  }
+  const positions: Record<string, LayoutPoint> = {};
+  let x = boxes[columns[0][0]].x;
+  for (const column of columns) {
+    column.sort((a, b) => boxes[a].y - boxes[b].y);
+    let y = boxes[column[0]].y;
+    let widest = 0;
+    for (const id of column) {
+      positions[id] = { x: snapTo(x, grid), y: snapTo(y, grid) };
+      y += boxes[id].height + COMPACT_GAP.y;
+      widest = Math.max(widest, boxes[id].width);
+    }
+    x += widest + COMPACT_GAP.x;
+  }
+  return positions;
+}
+
+/** The axis a selection is spread along: the one with the larger extent. */
+function spreadAxis(boxes: LayoutBoxes, ids: ReadonlyArray<string>): "x" | "y" {
+  const xs = ids.map((id) => boxes[id].x);
+  const ys = ids.map((id) => boxes[id].y);
+  return Math.max(...xs) - Math.min(...xs) >= Math.max(...ys) - Math.min(...ys) ? "x" : "y";
+}
+
+/**
+ * Align the selection: steps spread left to right line up on one row (the
+ * first one's y), steps spread top to bottom on one column (the first one's x;
+ * "first" = left-most / top-most). Fewer than two: nothing moves.
+ */
+export function alignSelection(
+  boxes: LayoutBoxes,
+  ids: ReadonlyArray<string>,
+  grid = 16,
+): Record<string, LayoutPoint> {
+  const picked = ids.filter((id) => boxes[id]);
+  if (picked.length < 2) return {};
+  const axis = spreadAxis(boxes, picked);
+  const sorted = [...picked].sort((a, b) => boxes[a][axis] - boxes[b][axis]);
+  const anchor = boxes[sorted[0]];
+  return Object.fromEntries(
+    picked.map((id) => [
+      id,
+      axis === "x"
+        ? { x: snapTo(boxes[id].x, grid), y: snapTo(anchor.y, grid) }
+        : { x: snapTo(anchor.x, grid), y: snapTo(boxes[id].y, grid) },
+    ]),
+  );
+}
+
+/**
+ * Distribute the selection: along the axis it is spread on, the first and last
+ * steps stay and the ones between get equal gaps. Fewer than three: nothing moves.
+ */
+export function distributeSelection(
+  boxes: LayoutBoxes,
+  ids: ReadonlyArray<string>,
+  grid = 16,
+): Record<string, LayoutPoint> {
+  const picked = ids.filter((id) => boxes[id]);
+  if (picked.length < 3) return {};
+  const axis = spreadAxis(boxes, picked);
+  const size = (id: string) => (axis === "x" ? boxes[id].width : boxes[id].height);
+  const sorted = [...picked].sort((a, b) => boxes[a][axis] - boxes[b][axis]);
+  const first = boxes[sorted[0]][axis];
+  const last = sorted[sorted.length - 1];
+  const span = boxes[last][axis] + size(last) - first;
+  const filled = sorted.reduce((sum, id) => sum + size(id), 0);
+  const gap = (span - filled) / (sorted.length - 1);
+  const out: Record<string, LayoutPoint> = {};
+  let at = first;
+  for (const id of sorted) {
+    out[id] =
+      axis === "x"
+        ? { x: snapTo(at, grid), y: snapTo(boxes[id].y, grid) }
+        : { x: snapTo(boxes[id].x, grid), y: snapTo(at, grid) };
+    at += size(id) + gap;
+  }
+  return out;
 }
 
 const overlaps = (a: LayoutBox, b: LayoutBox, margin: number) =>
@@ -335,7 +588,31 @@ export function backEdgePath(
   return { path, mid: { x: (source.x + target.x) / 2, y: floor } };
 }
 
-/** The small arrowhead at a target handle (edges always arrive heading right). */
-export function arrowHeadPath(tip: LayoutPoint, length = 7, half = 3.5): string {
+/** The small arrowhead at a target handle: heading right (LR) or down (TB). */
+export function arrowHeadPath(tip: LayoutPoint, length = 7, half = 3.5, direction: "LR" | "TB" = "LR"): string {
+  if (direction === "TB") {
+    return `M ${tip.x - half},${tip.y - length} L ${tip.x},${tip.y} L ${tip.x + half},${tip.y - length} Z`;
+  }
   return `M ${tip.x - length},${tip.y - half} L ${tip.x},${tip.y} L ${tip.x - length},${tip.y + half} Z`;
+}
+
+/**
+ * Top → bottom back-edge: out of the source's bottom handle, round to the
+ * left of the cards at `sideX`, up along it, then into the target's top
+ * handle. Returns the path and the middle of its side run.
+ */
+export function backEdgePathTB(
+  source: LayoutPoint,
+  target: LayoutPoint,
+  sideX: number,
+): { path: string; mid: LayoutPoint } {
+  const side = Math.min(sideX, source.x - 24, target.x - 24);
+  const swing = 40;
+  const path = [
+    `M ${source.x},${source.y}`,
+    `C ${source.x},${source.y + swing} ${side},${source.y + swing} ${side},${source.y}`,
+    `L ${side},${target.y}`,
+    `C ${side},${target.y - swing} ${target.x},${target.y - swing} ${target.x},${target.y}`,
+  ].join(" ");
+  return { path, mid: { x: side, y: (source.y + target.y) / 2 } };
 }

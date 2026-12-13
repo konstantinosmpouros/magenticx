@@ -1,165 +1,123 @@
+import type * as React from "react";
+
 import {
-  BoxSelect,
-  Copy,
-  Eraser,
-  LayoutGrid,
-  Maximize,
-  Pencil,
-  Redo2,
-  Shapes,
-  Trash2,
-  Undo2,
-  type LucideIcon,
-} from "lucide-react";
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuLabel,
+  ContextMenuRadioGroup,
+  ContextMenuRadioItem,
+  ContextMenuSeparator,
+  ContextMenuShortcut,
+  ContextMenuSub,
+  ContextMenuSubContent,
+  ContextMenuSubTrigger,
+  ContextMenuTrigger,
+} from "@/shared/ui/context-menu";
+import type { WorkflowCanvasMenuItem, WorkflowCanvasMenuSection } from "@/shared/lib/types";
 
-import { cn } from "@/shared/lib/utils";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/shared/ui/dropdown-menu";
-import type { WorkflowCanvasMenu } from "@/shared/lib/types";
-
-/** What the canvas's right-click menu can do; each closes the menu after. */
-export type CanvasMenuActions = {
-  openPalette: () => void;
-  tidy: () => void;
-  fit: () => void;
-  selectAll: () => void;
-  undo: () => void;
-  redo: () => void;
-  canUndo: boolean;
-  canRedo: boolean;
-  clear: () => void;
-  isEmpty: boolean;
-  editNode: (nodeId: string) => void;
-  duplicateNode: (nodeId: string) => void;
-  remove: (nodeIds: string[], edgeIds: string[]) => void;
-};
-
-function MenuRow({
-  icon: Icon,
-  label,
-  hint,
-  shortcut,
-  destructive = false,
-  disabled = false,
-  onSelect,
-}: {
-  icon: LucideIcon;
-  label: string;
-  /** One quiet line under the label: what it does. */
-  hint?: string;
-  shortcut?: string;
-  destructive?: boolean;
-  disabled?: boolean;
-  onSelect: () => void;
-}) {
+function MenuItem({ item }: { item: WorkflowCanvasMenuItem }) {
+  const Icon = item.icon;
+  if (item.sub) {
+    const sub = item.sub;
+    return (
+      <ContextMenuSub>
+        <ContextMenuSubTrigger disabled={item.disabled} className="gap-2 px-2 py-[0.3rem] text-[12.5px] data-[disabled]:opacity-50">
+          {Icon ? <Icon className="h-3.5 w-3.5 opacity-80" aria-hidden /> : null}
+          {item.label}
+        </ContextMenuSubTrigger>
+        <ContextMenuSubContent className="wf-dense-menu w-40 p-1">
+          <ContextMenuRadioGroup value={sub.value} onValueChange={sub.onChange}>
+            {sub.options.map((option) => (
+              <ContextMenuRadioItem key={option.id} value={option.id} className="py-[0.3rem] pl-7">
+                {option.label}
+              </ContextMenuRadioItem>
+            ))}
+          </ContextMenuRadioGroup>
+        </ContextMenuSubContent>
+      </ContextMenuSub>
+    );
+  }
+  if (item.items) {
+    return (
+      <ContextMenuSub>
+        <ContextMenuSubTrigger disabled={item.disabled} className="gap-2 px-2 py-[0.3rem] text-[12.5px] data-[disabled]:opacity-50">
+          {Icon ? <Icon className="h-3.5 w-3.5 opacity-80" aria-hidden /> : null}
+          {item.label}
+        </ContextMenuSubTrigger>
+        <ContextMenuSubContent className="wf-dense-menu w-52 p-1">
+          {item.items.map((child) => (
+            <MenuItem key={child.id} item={child} />
+          ))}
+        </ContextMenuSubContent>
+      </ContextMenuSub>
+    );
+  }
   return (
-    <DropdownMenuItem
-      disabled={disabled}
-      onSelect={onSelect}
-      className={cn(
-        "items-start gap-2.5 rounded-lg px-2.5 py-2",
-        destructive && "text-destructive focus:bg-destructive/[0.08] focus:text-destructive",
-      )}
+    <ContextMenuItem
+      onSelect={item.onSelect}
+      disabled={item.disabled}
+      variant={item.destructive ? "destructive" : "default"}
+      data-item={item.id}
     >
-      <Icon className={cn("mt-0.5 flex-shrink-0", destructive ? "" : "text-muted-foreground")} aria-hidden />
-      <span className="min-w-0 flex-1">
-        <span className="block text-[13px] leading-5">{label}</span>
-        {hint ? <span className="block text-[11px] leading-4 text-muted-foreground">{hint}</span> : null}
-      </span>
-      {shortcut ? (
-        <kbd className="mt-0.5 flex-shrink-0 rounded border border-border/70 bg-muted/50 px-1 py-px font-sans text-[10px] text-muted-foreground">
-          {shortcut}
-        </kbd>
-      ) : null}
-    </DropdownMenuItem>
+      {Icon ? <Icon aria-hidden /> : null}
+      {item.label}
+      {item.kbd ? <ContextMenuShortcut className="text-[11px] tracking-normal">{item.kbd}</ContextMenuShortcut> : null}
+    </ContextMenuItem>
   );
 }
 
 /**
- * The canvas's right-click menu, at the pointer: on the empty canvas the
- * graph's actions (add a step, Tidy up, fit, select all, undo / redo, clear),
- * on a step its own (edit, duplicate, delete), on a connection or a
- * multi-selection their delete. A dropdown opened on a point (no new
- * dependency): an empty trigger placed where the click was.
+ * The canvas's right-click menu (plan 50 §3.2.1): the app's Radix context
+ * menu, dense, key hints on the right, opened at the pointer over the canvas
+ * (`children`). Its rows (`sections`, from `lib/builder/canvasMenu`) are for
+ * what the click landed on, which `onTarget` learns from the element first.
+ * A phone (`disabled`) uses `CanvasMenuSheet` on a long press instead.
  */
 export function CanvasContextMenu({
-  menu,
-  open,
-  onClose,
-  actions,
+  children,
+  sections,
+  onTarget,
+  disabled = false,
 }: {
-  /** Where and on what (kept while the menu closes, so its exit stays in place). */
-  menu: WorkflowCanvasMenu | null;
-  /** Shown: set a frame after `menu`, once the anchor is at the pointer. */
-  open: boolean;
-  onClose: () => void;
-  actions: CanvasMenuActions;
+  children: React.ReactNode;
+  sections: WorkflowCanvasMenuSection[];
+  onTarget: (element: Element | null, x: number, y: number) => void;
+  disabled?: boolean;
 }) {
-  const run = (action: () => void) => () => {
-    onClose();
-    action();
-  };
   return (
-    <DropdownMenu open={open && menu !== null} onOpenChange={(next) => (next ? null : onClose())} modal={false}>
-      <DropdownMenuTrigger asChild>
-        <span
-          aria-hidden
-          className="pointer-events-none absolute h-px w-px"
-          style={{ left: menu?.x ?? 0, top: menu?.y ?? 0 }}
-        />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="start"
-        side="bottom"
-        sideOffset={2}
-        className="w-64 rounded-xl p-1"
+    <ContextMenu modal={false}>
+      <ContextMenuTrigger
+        asChild
+        disabled={disabled}
+        onContextMenu={(event) => onTarget(event.target as Element, event.clientX, event.clientY)}
+        // A touch long press is the canvas's own (it lifts a step first); Radix's would race it.
+        onPointerDown={(event) => {
+          if (event.pointerType !== "mouse") event.preventDefault();
+        }}
+      >
+        {children}
+      </ContextMenuTrigger>
+      <ContextMenuContent
+        className="wf-dense-menu w-56 p-1"
+        collisionPadding={12}
         data-testid="workflow-canvas-menu"
         onCloseAutoFocus={(event) => event.preventDefault()}
       >
-        {menu?.target.type === "node" ? (
-          <>
-            <DropdownMenuLabel className="truncate px-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-              {menu.target.label}
-            </DropdownMenuLabel>
-            <MenuRow icon={Pencil} label="Edit step" hint="Open its settings" shortcut="Enter" onSelect={run(() => actions.editNode((menu.target as { id: string }).id))} />
-            <MenuRow icon={Copy} label="Duplicate" hint="A copy beside it, settings included" onSelect={run(() => actions.duplicateNode((menu.target as { id: string }).id))} />
-            <DropdownMenuSeparator />
-            <MenuRow icon={Trash2} label="Delete step" hint="Its connections go with it" shortcut="Del" destructive onSelect={run(() => actions.remove([(menu.target as { id: string }).id], []))} />
-          </>
-        ) : menu?.target.type === "edge" ? (
-          <MenuRow icon={Trash2} label="Delete connection" shortcut="Del" destructive onSelect={run(() => actions.remove([], [(menu.target as { id: string }).id]))} />
-        ) : menu?.target.type === "selection" ? (
-          <MenuRow
-            icon={Trash2}
-            label="Delete selection"
-            hint={`${menu.target.nodeIds.length} steps, ${menu.target.edgeIds.length} connections`}
-            shortcut="Del"
-            destructive
-            onSelect={run(() => {
-              const target = menu.target as { nodeIds: string[]; edgeIds: string[] };
-              actions.remove(target.nodeIds, target.edgeIds);
-            })}
-          />
-        ) : (
-          <>
-            <MenuRow icon={Shapes} label="Add a step" hint="Open the step list" onSelect={run(actions.openPalette)} />
-            <MenuRow icon={LayoutGrid} label="Tidy up" hint="Line the steps up, left to right" disabled={actions.isEmpty} onSelect={run(actions.tidy)} />
-            <MenuRow icon={Maximize} label="Fit to view" hint="Frame the whole workflow" disabled={actions.isEmpty} onSelect={run(actions.fit)} />
-            <MenuRow icon={BoxSelect} label="Select all" disabled={actions.isEmpty} onSelect={run(actions.selectAll)} />
-            <DropdownMenuSeparator />
-            <MenuRow icon={Undo2} label="Undo" shortcut="Ctrl+Z" disabled={!actions.canUndo} onSelect={run(actions.undo)} />
-            <MenuRow icon={Redo2} label="Redo" shortcut="Ctrl+Shift+Z" disabled={!actions.canRedo} onSelect={run(actions.redo)} />
-            <DropdownMenuSeparator />
-            <MenuRow icon={Eraser} label="Clear canvas" hint="Remove every step (asks first)" destructive disabled={actions.isEmpty} onSelect={run(actions.clear)} />
-          </>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+        {sections.map((section, index) => (
+          <div key={index} role="group" aria-label={section.label}>
+            {index ? <ContextMenuSeparator /> : null}
+            {section.label ? (
+              <ContextMenuLabel className="px-2 pb-0.5 pt-1 text-[11px] font-medium text-muted-foreground">
+                {section.label}
+              </ContextMenuLabel>
+            ) : null}
+            {section.items.map((item) => (
+              <MenuItem key={item.id} item={item} />
+            ))}
+          </div>
+        ))}
+      </ContextMenuContent>
+    </ContextMenu>
   );
 }

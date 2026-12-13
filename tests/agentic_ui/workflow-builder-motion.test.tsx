@@ -9,9 +9,9 @@ import { typeTemplate } from "./templateField";
  * or closing it never re-frames or moves the graph; a step under it is brought
  * into view once, after the slide); typing in the drawer, a tooltip, or the
  * server's verdict arriving moves nothing (no view call, no drawer remount,
- * only the edited step's card changes); the palette is an overlay too (its
- * fold never resizes the canvas or moves the graph), its groups fold and are
- * remembered; and a real resize of the canvas (the app sidebar, the window)
+ * only the edited step's card changes); the step picker is an overlay too
+ * (opening it never resizes the canvas or moves the graph), and its search
+ * filters the steps; and a real resize of the canvas (the app sidebar, the window)
  * keeps the graph still on screen while a mere observer call does nothing.
  * React Flow is a stand-in whose view calls are spies.
  */
@@ -78,6 +78,9 @@ vi.mock("@xyflow/react", () => {
       setCenter: view.setCenter,
       getViewport: () => view.viewport,
       screenToFlowPosition: (point: { x: number; y: number }) => point,
+      zoomIn: vi.fn(async () => true),
+      zoomOut: vi.fn(async () => true),
+      zoomTo: vi.fn(async () => true),
       deleteElements: vi.fn(),
     }),
     useInternalNode: () => undefined,
@@ -99,7 +102,6 @@ vi.mock("@xyflow/react", () => {
 import catalog from "./fixtures/workflow-catalog.json";
 import WorkflowBuilderPage from "@/features/workflows/components/builder/WorkflowBuilderPage";
 import { VALIDATE_DEBOUNCE_MS } from "@/features/workflows/hooks/useWorkflowValidation";
-import { PALETTE_GROUPS_STORAGE_KEY } from "@/features/workflows/lib/builder/consts";
 import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
 import { SidebarProvider } from "@/shared/ui/sidebar";
 import { TooltipProvider } from "@/shared/ui/tooltip";
@@ -153,13 +155,26 @@ function renderBuilder() {
 const node = (id: string) => document.querySelector<HTMLElement>(`.react-flow__node[data-id="${id}"]`);
 const settle = (ms = 500) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** Add step (top-left): the step picker opens (after the picked step, if any). */
+async function openPicker() {
+  fireEvent.click(await screen.findByTestId("workflow-add-step"));
+  return screen.findByTestId("workflow-step-picker");
+}
+
+/** A step from the picker, by click: added after the picked step and picked. */
+async function addFromPicker(label: string) {
+  const picker = await openPicker();
+  // A suggested kind is listed twice (Suggested, its group): either adds it.
+  fireEvent.click((await within(picker).findAllByRole("button", { name: `Add ${label}` }))[0]);
+}
+
 /**
  * A new workflow is an empty canvas: the user starts it with the trigger from
- * the palette (it is picked once added; the drawer is shut again here, and
- * the first step's framing settles, before a test measures anything).
+ * the step picker (it is picked once added; the drawer is shut again here,
+ * and the first step's framing settles, before a test measures anything).
  */
 async function addTrigger() {
-  fireEvent.click(await screen.findByRole("button", { name: "Add Manual trigger" }));
+  await addFromPicker("Manual trigger");
   await waitFor(() => expect(node("trigger")).not.toBeNull());
   const drawer = await screen.findByTestId("workflow-inspector-drawer");
   fireEvent.click(within(drawer).getByRole("button", { name: "Close the inspector" }));
@@ -184,8 +199,6 @@ beforeEach(() => {
   api.getWorkflowCatalog.mockResolvedValue(catalog);
   document.cookie = "mx_csrf=tok";
   window.localStorage.clear();
-  // The palette is shut by default; these tests work in it.
-  window.localStorage.setItem("magenticx:workflow-builder:palette-open", "true");
 });
 
 afterEach(() => {
@@ -221,10 +234,9 @@ describe("workflow builder motion", () => {
   it("types 20 characters in an inspector field without moving the view or remounting the drawer", async () => {
     renderBuilder();
     await screen.findByTestId("react-flow");
-    await screen.findByRole("button", { name: "Add HTTP request" });
     await addTrigger();
     fireEvent.click(node("trigger")!);
-    fireEvent.click(screen.getByRole("button", { name: "Add HTTP request" }));
+    await addFromPicker("HTTP request");
     const drawer = await screen.findByTestId("workflow-inspector-drawer");
     const url = await within(drawer).findByLabelText(/^URL/);
     const body = within(drawer).getByRole("region", { name: "Inspector" }).firstElementChild;
@@ -261,10 +273,10 @@ describe("workflow builder motion", () => {
 
   it("puts a bad reference's issue under the field being typed in, not above the form", async () => {
     renderBuilder();
-    await screen.findByRole("button", { name: "Add HTTP request" });
+    await screen.findByTestId("react-flow");
     await addTrigger();
     fireEvent.click(node("trigger")!);
-    fireEvent.click(screen.getByRole("button", { name: "Add HTTP request" }));
+    await addFromPicker("HTTP request");
     const drawer = await screen.findByTestId("workflow-inspector-drawer");
     const url = await within(drawer).findByLabelText(/^URL/);
     typeTemplate(url, "https://x.io/{{input.a,b}}");
@@ -276,9 +288,31 @@ describe("workflow builder motion", () => {
     expect(issues.textContent).toMatch(/undeclared input 'a,b'/);
   });
 
-  it("opens a tooltip in the palette with the drawer open without moving the view", async () => {
+  it("picks an issue: its step is selected, centred, and its editor opens", async () => {
     renderBuilder();
-    await screen.findByRole("button", { name: "Add HTTP request" });
+    await screen.findByTestId("react-flow");
+    await addTrigger();
+    fireEvent.click(node("trigger")!);
+    await addFromPicker("HTTP request");
+    let drawer = await screen.findByTestId("workflow-inspector-drawer");
+    typeTemplate(await within(drawer).findByLabelText(/^URL/), "https://x.io/{{input.a}}");
+    fireEvent.click(within(drawer).getByRole("button", { name: "Close the inspector" }));
+    await waitFor(() => expect(screen.queryByTestId("workflow-inspector-drawer")).toBeNull());
+    await settle();
+    view.setCenter.mockClear();
+
+    fireEvent.keyDown(await screen.findByRole("button", { name: /issues?: show them/ }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: /undeclared input 'a'/ }));
+    drawer = await screen.findByTestId("workflow-inspector-drawer");
+    expect(within(drawer).getByText("Edit the step")).toBeInTheDocument();
+    expect(within(drawer).getByLabelText(/^URL/)).toBeInTheDocument();
+    // Centred once the drawer has slid in, even though it was in view.
+    await waitFor(() => expect(view.setCenter).toHaveBeenCalledTimes(1));
+  });
+
+  it("opens a tooltip on the canvas chrome with the drawer open without moving the view", async () => {
+    renderBuilder();
+    await screen.findByTestId("react-flow");
     await addTrigger();
     fireEvent.click(node("trigger")!);
     await screen.findByTestId("workflow-inspector-drawer");
@@ -287,16 +321,12 @@ describe("workflow builder motion", () => {
     view.setViewport.mockClear();
     view.setCenter.mockClear();
 
-    const toggle = screen.getByRole("button", { name: "Add Manual trigger" });
-    fireEvent.pointerMove(toggle);
-    fireEvent.focus(toggle);
+    const add = screen.getByTestId("workflow-add-step");
+    fireEvent.pointerMove(add);
+    fireEvent.focus(add);
     expect(await screen.findByRole("tooltip")).toBeInTheDocument();
     resizeAll();
-    fireEvent.blur(toggle);
-    const item = screen.getByRole("button", { name: "Add HTTP request" });
-    fireEvent.pointerMove(item);
-    fireEvent.focus(item);
-    resizeAll();
+    fireEvent.blur(add);
     await settle(300);
 
     expect(view.setViewport).not.toHaveBeenCalled();
@@ -304,24 +334,20 @@ describe("workflow builder motion", () => {
     expect(view.fitView).not.toHaveBeenCalled();
   });
 
-  it("opens and shuts the palette over the canvas: the canvas keeps its size, the graph stays", async () => {
+  it("opens and shuts the step picker over the canvas: the canvas keeps its size, the graph stays", async () => {
     renderBuilder();
     await screen.findByTestId("react-flow");
     const frame = screen.getByTestId("workflow-canvas-frame");
-    const palette = screen.getByTestId("workflow-palette");
-    expect(palette.style.width).toBe("17rem");
-    // The canvas takes the whole width: the palette lies over its left edge.
-    expect(frame.style.marginLeft).toBe("");
     await settle();
     view.fitView.mockClear();
     view.setViewport.mockClear();
     view.setCenter.mockClear();
 
-    fireEvent.click(within(palette).getByRole("button", { name: "Close the steps" }));
-    await waitFor(() => expect(screen.queryByTestId("workflow-palette")).toBeNull());
-    fireEvent.click(screen.getByTestId("workflow-palette-open"));
-    expect(await screen.findByTestId("workflow-palette")).toBeInTheDocument();
-    expect(frame.style.marginLeft).toBe("");
+    const picker = await openPicker();
+    expect(frame.style.marginRight).toBe("");
+    fireEvent.click(within(picker).getByRole("button", { name: "Close the steps" }));
+    await waitFor(() => expect(screen.queryByTestId("workflow-step-picker")).toBeNull());
+    await openPicker();
     resizeAll();
     await settle(300);
 
@@ -330,30 +356,16 @@ describe("workflow builder motion", () => {
     expect(view.fitView).not.toHaveBeenCalled();
   });
 
-  it("folds a palette group, remembers it, and opens it for a search", async () => {
-    const first = renderBuilder();
-    await screen.findByRole("button", { name: "Add HTTP request" });
-    const palette = screen.getByTestId("workflow-palette");
-    const heading = within(palette).getByRole("button", { name: "Data, 2 steps" });
-    expect(heading).toHaveAttribute("aria-expanded", "true");
-
-    fireEvent.click(heading);
-    expect(heading).toHaveAttribute("aria-expanded", "false");
-    await waitFor(() => expect(within(palette).queryByRole("button", { name: "Add HTTP request" })).toBeNull());
-    expect(JSON.parse(window.localStorage.getItem(PALETTE_GROUPS_STORAGE_KEY) ?? "[]")).toEqual(["data"]);
-    first.unmount();
-
-    // A new visit keeps the fold.
+  it("filters the step picker by its search", async () => {
     renderBuilder();
-    await screen.findByRole("button", { name: "Add Tool" });
-    const again = screen.getByTestId("workflow-palette");
-    expect(within(again).queryByRole("button", { name: "Add HTTP request" })).toBeNull();
-    // A search opens every group with a match.
-    const search = within(again).getByRole("searchbox", { name: "Search steps" });
+    const picker = await openPicker();
+    expect(await within(picker).findByRole("button", { name: "Add Tool" })).toBeInTheDocument();
+    const search = within(picker).getByRole("searchbox", { name: "Search steps" });
     fireEvent.change(search, { target: { value: "http" } });
-    expect(await within(again).findByRole("button", { name: "Add HTTP request" })).toBeInTheDocument();
+    expect(await within(picker).findByRole("button", { name: "Add HTTP request" })).toBeInTheDocument();
+    expect(within(picker).queryByRole("button", { name: "Add Tool" })).toBeNull();
     fireEvent.change(search, { target: { value: "" } });
-    await waitFor(() => expect(within(again).queryByRole("button", { name: "Add HTTP request" })).toBeNull());
+    expect(await within(picker).findByRole("button", { name: "Add Tool" })).toBeInTheDocument();
   });
 
   it("keeps the graph still on a real canvas resize and ignores an observer call without one", async () => {

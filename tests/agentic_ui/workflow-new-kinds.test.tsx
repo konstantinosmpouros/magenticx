@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 
 import catalogJson from "./fixtures/workflow-catalog.json";
-import { NodePalette } from "@/features/workflows/components/builder/builder_parts/NodePalette";
+import { StepPicker } from "@/features/workflows/components/builder/builder_parts/StepPicker";
 import { SchemaForm } from "@/features/workflows/components/builder/builder_parts/SchemaForm";
 import { ExecutionDetails } from "@/features/workflows/components/workflow_view_parts/ExecutionDetails";
 import { kindBlurb, kindCategory, kindMeta } from "@/features/workflows/lib/kinds";
@@ -116,38 +116,49 @@ describe("kind look", () => {
   });
 });
 
-describe("palette", () => {
-  const renderPalette = (kinds: readonly WorkflowNodeKindInfo[], onAdd = vi.fn()) => {
+describe("step picker", () => {
+  const renderPicker = (kinds: readonly WorkflowNodeKindInfo[], onPick = vi.fn()) => {
     render(
       <TooltipProvider>
-        <NodePalette catalog={kinds} isLoading={false} error={null} onRetry={vi.fn()} onAdd={onAdd} />
+        <StepPicker
+          open
+          compact={false}
+          catalog={kinds}
+          isLoading={false}
+          error={null}
+          onRetry={vi.fn()}
+          origin={null}
+          onPick={onPick}
+          onItemPointerDown={vi.fn()}
+          onClose={vi.fn()}
+        />
       </TooltipProvider>,
     );
-    return onAdd;
+    return onPick;
   };
 
   it("lists the new kinds under their groups and adds them on click", () => {
-    const onAdd = renderPalette(catalog);
-    expect(within(screen.getByRole("region", { name: "AI" })).getByRole("button", { name: "Add LLM" })).toBeInTheDocument();
-    expect(within(screen.getByRole("region", { name: "For developers" })).getByRole("button", { name: "Add Code" })).toBeInTheDocument();
+    const onPick = renderPicker(catalog);
+    expect(screen.getByRole("heading", { name: "AI" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "For developers" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add LLM" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Add Code" }));
-    expect(onAdd).toHaveBeenCalledWith("code");
+    expect(onPick).toHaveBeenCalledWith("code");
     expect(screen.getByRole("button", { name: "Add Set variables" })).toHaveTextContent("Save values into variables");
   });
 
-  it("shows an unavailable kind disabled: not draggable, a click adds nothing", () => {
-    const onAdd = renderPalette(withoutSandbox);
+  it("shows an unavailable kind disabled: a click adds nothing", () => {
+    const onPick = renderPicker(withoutSandbox);
     expect(screen.queryByRole("button", { name: "Add Code" })).toBeNull();
     const row = screen.getByRole("button", { name: "Add Code (unavailable)" });
     expect(row).toHaveAttribute("aria-disabled", "true");
-    expect(row).toHaveAttribute("draggable", "false");
     expect(row).toHaveTextContent("Unavailable");
     expect(row).not.toHaveTextContent("Run Python in the sandbox");
     fireEvent.click(row);
-    expect(onAdd).not.toHaveBeenCalled();
+    expect(onPick).not.toHaveBeenCalled();
     // The others still add.
     fireEvent.click(screen.getByRole("button", { name: "Add LLM" }));
-    expect(onAdd).toHaveBeenCalledWith("llm");
+    expect(onPick).toHaveBeenCalledWith("llm");
   });
 });
 

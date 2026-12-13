@@ -1,0 +1,139 @@
+import type * as React from "react";
+import { History, LayoutGrid, Play, Plus, Redo2, Save, Scan, Settings2, Undo2 } from "lucide-react";
+
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  CommandSeparator,
+  CommandShortcut,
+} from "@/shared/ui/command";
+import { Dialog, DialogContent, DialogTitle } from "@/shared/ui/dialog";
+import type { WorkflowNodeDef, WorkflowNodeKindInfo } from "@/shared/lib/types";
+import { humanizeKind, nodeLabel } from "@/features/workflows/lib/kinds";
+import { kindInfoOf } from "@/features/workflows/lib/builder/graph";
+import { KindTile } from "../../workflow_parts/KindTile";
+
+export type CommandBarActions = {
+  addStep: () => void;
+  tidy: () => void;
+  fit: () => void;
+  undo: () => void;
+  redo: () => void;
+  save: () => void;
+  /** Open the workflow to run it (a saved one only). */
+  run: (() => void) | null;
+  history: (() => void) | null;
+  settings: () => void;
+  goTo: (nodeId: string) => void;
+};
+
+function Row({
+  icon,
+  label,
+  kbd,
+  disabled,
+  onPick,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  kbd?: string;
+  disabled?: boolean;
+  onPick: () => void;
+}) {
+  return (
+    <CommandItem
+      value={label}
+      onSelect={onPick}
+      disabled={disabled}
+      className="gap-2.5 px-2 py-2.5 [&_svg]:!h-4 [&_svg]:!w-4 [&_svg]:text-muted-foreground"
+    >
+      {icon}
+      <span>{label}</span>
+      {kbd ? <CommandShortcut>{kbd}</CommandShortcut> : null}
+    </CommandItem>
+  );
+}
+
+/**
+ * The builder's command bar (Ctrl/Cmd+K, plan 50 §3.2): the shadcn command
+ * palette in a dialog. Build (add a step, tidy up, fit, undo / redo) · Run
+ * (open to run, save, version history, settings) · Go to step (every step:
+ * picked, centred, its editor open). A row closes the bar, then runs.
+ */
+export function CommandBar({
+  open,
+  onOpenChange,
+  nodes,
+  catalog,
+  canUndo,
+  canRedo,
+  actions,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  nodes: readonly WorkflowNodeDef[];
+  catalog: readonly WorkflowNodeKindInfo[];
+  canUndo: boolean;
+  canRedo: boolean;
+  actions: CommandBarActions;
+}) {
+  const run = (action: () => void) => () => {
+    onOpenChange(false);
+    // After the dialog has let go of focus (a picker opening wants it).
+    window.setTimeout(action, 0);
+  };
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-lg overflow-hidden p-0 shadow-lg" aria-describedby={undefined} data-testid="workflow-command-bar">
+        <DialogTitle className="sr-only">Commands</DialogTitle>
+        <Command className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group]]:px-2 [&_[cmdk-input]]:h-12">
+          <CommandInput placeholder="Type a command or a step…" />
+          <CommandList className="max-h-[min(420px,60vh)]">
+            <CommandEmpty>No command matches.</CommandEmpty>
+            <CommandGroup heading="Build">
+              <Row icon={<Plus aria-hidden />} label="Add a step" kbd="N" onPick={run(actions.addStep)} />
+              <Row icon={<LayoutGrid aria-hidden />} label="Tidy up" disabled={!nodes.length} onPick={run(actions.tidy)} />
+              <Row icon={<Scan aria-hidden />} label="Fit to view" kbd="1" disabled={!nodes.length} onPick={run(actions.fit)} />
+              <Row icon={<Undo2 aria-hidden />} label="Undo" kbd="Ctrl Z" disabled={!canUndo} onPick={run(actions.undo)} />
+              <Row icon={<Redo2 aria-hidden />} label="Redo" kbd="Ctrl ⇧ Z" disabled={!canRedo} onPick={run(actions.redo)} />
+            </CommandGroup>
+            <CommandSeparator />
+            <CommandGroup heading="Run">
+              {actions.run ? <Row icon={<Play aria-hidden />} label="Open to run" onPick={run(actions.run)} /> : null}
+              <Row icon={<Save aria-hidden />} label="Save" kbd="Ctrl S" onPick={run(actions.save)} />
+              {actions.history ? <Row icon={<History aria-hidden />} label="Version history" onPick={run(actions.history)} /> : null}
+              <Row icon={<Settings2 aria-hidden />} label="Settings" onPick={run(actions.settings)} />
+            </CommandGroup>
+            {nodes.length ? (
+              <>
+                <CommandSeparator />
+                <CommandGroup heading="Go to step">
+                  {nodes.map((node) => {
+                    const label = nodeLabel(node, node.id);
+                    const kind = kindInfoOf(catalog, node.kind)?.label ?? humanizeKind(node.kind);
+                    return (
+                      <CommandItem
+                        key={node.id}
+                        value={`go ${label} ${node.id}`}
+                        onSelect={run(() => actions.goTo(node.id))}
+                        className="gap-2.5 px-2 py-2"
+                      >
+                        <KindTile kind={node.kind} size="sm" />
+                        <span className="truncate">{label}</span>
+                        <span className="ml-auto text-[11px] text-muted-foreground">{kind}</span>
+                      </CommandItem>
+                    );
+                  })}
+                </CommandGroup>
+              </>
+            ) : null}
+          </CommandList>
+        </Command>
+      </DialogContent>
+    </Dialog>
+  );
+}

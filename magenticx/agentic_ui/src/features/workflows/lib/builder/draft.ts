@@ -149,6 +149,9 @@ export function draftReducer(spec: WorkflowSpec, action: WorkflowDraftAction): W
       return { ...spec, edges: [...spec.edges, action.edge] };
     case "replace":
       return action.spec;
+    case "batch":
+      // Applied in order; nothing changed by any of them = the same spec (no undo step).
+      return action.actions.reduce(draftReducer, spec);
     default:
       return spec;
   }

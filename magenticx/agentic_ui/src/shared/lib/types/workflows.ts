@@ -364,6 +364,14 @@ export type WorkflowNodeCardData = {
   modelSpec?: string | null;
   /** Edit mode: when set, a delete action comes up on hover, focus or selection. */
   onDelete?: (nodeId: string) => void;
+  /** Which way the canvas reads (default left → right): handles left/right or top/bottom. */
+  direction?: "LR" | "TB";
+  /** Edit mode: the source handles that already lead somewhere ("" = the plain one); the rest get a "+". */
+  wired?: string[];
+  /** Edit mode: "+" past a dangling handle (`branch` null = the plain output), at that button. */
+  onAdd?: (nodeId: string, branch: string | null, rect: DOMRect) => void;
+  /** A touch long-press lifted this step: it rides above the rest. */
+  carried?: boolean;
 };
 
 /**
@@ -393,4 +401,12 @@ export type WorkflowEdgeData = {
   floorY?: number;
   /** Edit mode: delete this edge (else the edge is removed through React Flow's `deleteElements`). */
   onDelete?: (edgeId: string) => void;
+  /** Which way the canvas reads (default left → right). */
+  direction?: "LR" | "TB";
+  /** Edit mode: "+" on the edge inserts a step there (the picker opens at the button). */
+  onInsert?: (edgeId: string, rect: DOMRect) => void;
+  /** A step dragged from the picker is over this edge: dropping inserts it here (highlighted). */
+  drop?: boolean;
+  /** Top → bottom: the x of a back-edge's side run (flow coordinates), left of the cards. */
+  sideX?: number;
 };

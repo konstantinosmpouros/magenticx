@@ -1,0 +1,219 @@
+import {
+  AlignHorizontalJustifyStart,
+  ArrowRightLeft,
+  ClipboardPaste,
+  CirclePlay,
+  Copy,
+  CopyPlus,
+  Eraser,
+  Focus,
+  LayoutGrid,
+  PencilLine,
+  Pin,
+  Play,
+  Plus,
+  Power,
+  Redo2,
+  Scan,
+  Spline,
+  SquareArrowOutUpRight,
+  SquareDashedMousePointer,
+  SquarePlus,
+  StickyNote,
+  StretchHorizontal,
+  Trash2,
+  Undo2,
+  Unlink,
+  Wand2,
+  ZoomIn,
+} from "lucide-react";
+
+import type {
+  WorkflowCanvasMenuSection,
+  WorkflowCanvasMenuTarget,
+  WorkflowLayoutDirection,
+} from "@/shared/lib/types";
+
+/**
+ * The canvas menu's rows per target (plan 50 §3.2.1): one list feeds the
+ * desktop's Radix context menu and the phone's long-press sheet. Pure, so the
+ * rows per target are unit-tested.
+ *
+ * Items that need a later phase render disabled, without a "coming soon"
+ * label: Add note and Orientation (R3: notes and `layout.direction` in the
+ * spec), Pin output, Execute step and Run from here (R7: test runs and pins),
+ * Turn off (R6: step run settings). Collapse notes (R3) is left out until
+ * there are notes.
+ */
+
+export type CanvasMenuActions = {
+  addStep: () => void;
+  paste: () => void;
+  undo: () => void;
+  redo: () => void;
+  tidy: () => void;
+  straighten: () => void;
+  compact: () => void;
+  align: (ids: string[]) => void;
+  distribute: (ids: string[]) => void;
+  fit: () => void;
+  zoom100: () => void;
+  zoomToSelection: () => void;
+  selectAll: () => void;
+  clear: () => void;
+  open: (nodeId: string) => void;
+  rename: (nodeId: string) => void;
+  duplicate: (nodeIds: string[]) => void;
+  copy: (nodeId: string) => void;
+  remove: (nodeIds: string[], edgeIds: string[]) => void;
+  insertOnEdge: (edgeId: string) => void;
+};
+
+export type CanvasMenuContext = {
+  target: WorkflowCanvasMenuTarget;
+  canUndo: boolean;
+  canRedo: boolean;
+  /** A step was copied (Ctrl C): Paste has something. */
+  hasClip: boolean;
+  isEmpty: boolean;
+  /** The steps picked now (Align / Distribute / Zoom to selection on the canvas menu). */
+  selectedNodeIds: string[];
+  direction: WorkflowLayoutDirection;
+  actions: CanvasMenuActions;
+};
+
+/** The menu's title (the phone sheet's heading). */
+export function canvasMenuTitle(target: WorkflowCanvasMenuTarget): string {
+  if (target.type === "node") return target.label;
+  if (target.type === "edge") return "Connection";
+  if (target.type === "selection") return `${target.nodeIds.length} steps`;
+  return "Canvas";
+}
+
+export function canvasMenuSections(ctx: CanvasMenuContext): WorkflowCanvasMenuSection[] {
+  const { target, actions } = ctx;
+  if (target.type === "node") {
+    const id = target.id;
+    return [
+      {
+        items: [
+          { id: "open", label: "Open", icon: SquareArrowOutUpRight, kbd: "↵", onSelect: () => actions.open(id) },
+          { id: "rename", label: "Rename", icon: PencilLine, kbd: "F2", onSelect: () => actions.rename(id) },
+        ],
+      },
+      {
+        items: [
+          { id: "duplicate", label: "Duplicate", icon: CopyPlus, kbd: "Ctrl D", onSelect: () => actions.duplicate([id]) },
+          { id: "copy", label: "Copy", icon: Copy, kbd: "Ctrl C", onSelect: () => actions.copy(id) },
+        ],
+      },
+      {
+        items: [
+          { id: "pin", label: "Pin output", icon: Pin, kbd: "P", disabled: true },
+          { id: "turn-off", label: "Turn off", icon: Power, kbd: "D", disabled: true },
+          { id: "execute", label: "Execute step", icon: Play, disabled: true },
+          { id: "run-from-here", label: "Run from here (test)", icon: CirclePlay, disabled: true },
+        ],
+      },
+      {
+        items: [
+          { id: "delete", label: "Delete", icon: Trash2, kbd: "Del", destructive: true, onSelect: () => actions.remove([id], []) },
+        ],
+      },
+    ];
+  }
+  if (target.type === "edge") {
+    const id = target.id;
+    return [
+      { items: [{ id: "insert", label: "Insert step here", icon: SquarePlus, onSelect: () => actions.insertOnEdge(id) }] },
+      {
+        items: [
+          { id: "delete-edge", label: "Delete connection", icon: Unlink, destructive: true, onSelect: () => actions.remove([], [id]) },
+        ],
+      },
+    ];
+  }
+  if (target.type === "selection") {
+    const { nodeIds, edgeIds } = target;
+    return [
+      {
+        items: [
+          { id: "align", label: "Align", icon: AlignHorizontalJustifyStart, disabled: nodeIds.length < 2, onSelect: () => actions.align(nodeIds) },
+          { id: "distribute", label: "Distribute", icon: StretchHorizontal, disabled: nodeIds.length < 3, onSelect: () => actions.distribute(nodeIds) },
+        ],
+      },
+      {
+        items: [
+          { id: "duplicate", label: "Duplicate", icon: CopyPlus, kbd: "Ctrl D", disabled: !nodeIds.length, onSelect: () => actions.duplicate(nodeIds) },
+          { id: "turn-off", label: "Turn off", icon: Power, kbd: "D", disabled: true },
+        ],
+      },
+      {
+        items: [
+          { id: "delete", label: "Delete", icon: Trash2, kbd: "Del", destructive: true, onSelect: () => actions.remove(nodeIds, edgeIds) },
+        ],
+      },
+    ];
+  }
+  const picked = ctx.selectedNodeIds;
+  return [
+    {
+      items: [
+        { id: "add-step", label: "Add step…", icon: Plus, kbd: "N", onSelect: actions.addStep },
+        { id: "add-note", label: "Add note", icon: StickyNote, kbd: "⇧S", disabled: true },
+        { id: "paste", label: "Paste", icon: ClipboardPaste, kbd: "Ctrl V", disabled: !ctx.hasClip, onSelect: actions.paste },
+      ],
+    },
+    {
+      items: [
+        { id: "undo", label: "Undo", icon: Undo2, kbd: "Ctrl Z", disabled: !ctx.canUndo, onSelect: actions.undo },
+        { id: "redo", label: "Redo", icon: Redo2, kbd: "Ctrl ⇧ Z", disabled: !ctx.canRedo, onSelect: actions.redo },
+      ],
+    },
+    {
+      label: "Layout",
+      items: [
+        { id: "tidy", label: "Tidy up (auto-arrange)", icon: LayoutGrid, disabled: ctx.isEmpty, onSelect: actions.tidy },
+        {
+          id: "orientation",
+          label: "Orientation",
+          icon: ArrowRightLeft,
+          disabled: true,
+          sub: {
+            value: ctx.direction,
+            onChange: () => undefined,
+            options: [
+              { id: "LR", label: "Left → right" },
+              { id: "TB", label: "Top → bottom" },
+            ],
+          },
+        },
+        {
+          id: "restructure",
+          label: "Restructure",
+          icon: Wand2,
+          disabled: ctx.isEmpty,
+          items: [
+            { id: "straighten", label: "Straighten branches", icon: Spline, onSelect: actions.straighten },
+            { id: "compact", label: "Compact spacing", icon: StretchHorizontal, onSelect: actions.compact },
+            { id: "align", label: "Align selection", icon: AlignHorizontalJustifyStart, disabled: picked.length < 2, onSelect: () => actions.align(picked) },
+            { id: "distribute", label: "Distribute selection", icon: StretchHorizontal, disabled: picked.length < 3, onSelect: () => actions.distribute(picked) },
+          ],
+        },
+      ],
+    },
+    {
+      items: [
+        { id: "fit", label: "Fit to view", icon: Scan, kbd: "1", disabled: ctx.isEmpty, onSelect: actions.fit },
+        { id: "zoom-100", label: "Zoom to 100%", icon: ZoomIn, kbd: "0", onSelect: actions.zoom100 },
+        { id: "zoom-selection", label: "Zoom to selection", icon: Focus, disabled: !picked.length, onSelect: actions.zoomToSelection },
+      ],
+    },
+    {
+      items: [
+        { id: "select-all", label: "Select all", icon: SquareDashedMousePointer, kbd: "Ctrl A", disabled: ctx.isEmpty, onSelect: actions.selectAll },
+        { id: "clear", label: "Clear canvas", icon: Eraser, destructive: true, disabled: ctx.isEmpty, onSelect: actions.clear },
+      ],
+    },
+  ];
+}

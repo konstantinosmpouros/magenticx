@@ -18,6 +18,7 @@ export function DockedPanel({
   compact,
   onClose,
   label,
+  className,
   children,
 }: {
   open: boolean;
@@ -25,6 +26,8 @@ export function DockedPanel({
   compact: boolean;
   onClose: () => void;
   label: string;
+  /** Extra classes on the panel (e.g. stepping aside while something is dragged out of it). */
+  className?: string;
   children: ReactNode;
 }) {
   const reduce = useReducedMotion() ?? false;
@@ -46,6 +49,7 @@ export function DockedPanel({
             compact
               ? "inset-0"
               : "inset-y-0 right-0 w-[min(420px,calc(100%-2.5rem))] border-l border-border/60 shadow-[-24px_0_48px_-28px_hsl(var(--foreground)/0.5)] dark:shadow-[-24px_0_48px_-24px_hsl(0_0%_0%/0.7)]",
+            className,
           )}
           {...motionSet.content}
         >

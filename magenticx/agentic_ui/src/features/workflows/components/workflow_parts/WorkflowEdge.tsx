@@ -9,12 +9,12 @@ import {
   type Edge,
   type EdgeProps,
 } from "@xyflow/react";
-import { X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
 import type { WorkflowEdgeData } from "@/shared/lib/types";
 import { edgeTone } from "@/features/workflows/lib/nodeCard";
-import { arrowHeadPath, backEdgePath } from "@/features/workflows/lib/layout";
+import { arrowHeadPath, backEdgePath, backEdgePathTB } from "@/features/workflows/lib/layout";
 
 type WorkflowEdgeProps = EdgeProps<Edge<WorkflowEdgeData>>;
 
@@ -53,11 +53,16 @@ export function WorkflowEdge({
   const targetNode = useInternalNode(target);
   const mode = data?.mode ?? "view";
   const tone = edgeTone(data ?? {});
-  const back = Boolean(data?.back) || targetX < sourceX + BACK_THRESHOLD;
+  const tb = data?.direction === "TB";
+  const back = Boolean(data?.back) || (tb ? targetY < sourceY + BACK_THRESHOLD : targetX < sourceX + BACK_THRESHOLD);
 
   let path: string;
   let mid: { x: number; y: number };
-  if (back) {
+  if (back && tb) {
+    const left = (node: typeof sourceNode) => (node ? node.internals.positionAbsolute.x : sourceX);
+    const sideX = data?.sideX ?? Math.min(left(sourceNode), left(targetNode)) - 28;
+    ({ path, mid } = backEdgePathTB({ x: sourceX, y: sourceY }, { x: targetX, y: targetY }, sideX));
+  } else if (back) {
     // The arc's floor: as the layout said, else under both cards.
     const bottom = (node: typeof sourceNode) =>
       node ? node.internals.positionAbsolute.y + (node.measured.height ?? node.height ?? 0) : 0;
@@ -67,10 +72,10 @@ export function WorkflowEdge({
     const [bezier, labelX, labelY] = getBezierPath({
       sourceX,
       sourceY,
-      sourcePosition: Position.Right,
+      sourcePosition: tb ? Position.Bottom : Position.Right,
       targetX,
       targetY,
-      targetPosition: Position.Left,
+      targetPosition: tb ? Position.Top : Position.Left,
     });
     path = bezier;
     mid = { x: labelX, y: labelY };
@@ -81,12 +86,19 @@ export function WorkflowEdge({
     if (data?.onDelete) data.onDelete(id);
     else void deleteElements({ edges: [{ id }] });
   };
-  const showDelete = mode === "edit" && (hovered || selected);
+  const showTools = mode === "edit" && (hovered || selected);
+  const canInsert = mode === "edit" && Boolean(data?.onInsert) && !back;
 
   return (
     <>
       <g
-        className={cn("workflow-edge", `is-${tone}`, back && "is-back", selected && "is-selected")}
+        className={cn(
+          "workflow-edge",
+          `is-${tone}`,
+          back && "is-back",
+          selected && "is-selected",
+          data?.drop && "is-drop",
+        )}
         data-tone={tone}
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
@@ -94,28 +106,45 @@ export function WorkflowEdge({
         {tone === "running" ? <path d={path} className="workflow-edge-glow" fill="none" /> : null}
         <BaseEdge id={id} path={path} style={style} interactionWidth={18} />
         <path
-          d={arrowHeadPath({ x: targetX + 1, y: targetY })}
+          d={arrowHeadPath(tb ? { x: targetX, y: targetY + 1 } : { x: targetX + 1, y: targetY }, 7, 3.5, tb ? "TB" : "LR")}
           className="workflow-edge-arrow"
           aria-hidden
         />
       </g>
       {mode === "edit" ? (
         <EdgeLabelRenderer>
-          <button
-            type="button"
-            className={cn(
-              "workflow-edge-delete nodrag nopan absolute flex h-6 w-6 items-center justify-center rounded-full border border-border/70 bg-card text-muted-foreground shadow-[0_4px_12px_-6px_hsl(var(--foreground)/0.4)] transition-[opacity,color,background-color] hover:bg-destructive hover:text-destructive-foreground focus-visible:opacity-100 focus-ring after:absolute after:-inset-2.5 after:content-['']",
-              showDelete ? "opacity-100" : "pointer-events-none opacity-0",
-            )}
+          {/* The edge's tools at its middle: insert a step ("+") and delete. */}
+          <div
+            className={cn("workflow-edge-tools nodrag nopan absolute flex items-center gap-1", showTools && "is-on")}
+            data-edge={id}
             style={{ transform: `translate(-50%, -50%) translate(${mid.x}px, ${mid.y}px)` }}
-            aria-label={data?.branch ? `Delete the ${data.branch} connection` : "Delete connection"}
-            title="Delete connection"
             onMouseEnter={() => setHovered(true)}
             onMouseLeave={() => setHovered(false)}
-            onClick={remove}
           >
-            <X className="h-3 w-3" aria-hidden />
-          </button>
+            {canInsert ? (
+              <button
+                type="button"
+                className="workflow-edge-btn workflow-edge-insert relative flex h-6 w-6 items-center justify-center rounded-full border border-border/70 bg-card text-muted-foreground shadow-[0_4px_12px_-6px_hsl(var(--foreground)/0.4)] transition-[opacity,transform,color,background-color] hover:border-primary/60 hover:bg-primary hover:text-primary-foreground focus-ring after:absolute after:-inset-2 after:content-['']"
+                aria-label="Insert a step here"
+                title="Insert a step"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  data?.onInsert?.(id, event.currentTarget.getBoundingClientRect());
+                }}
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden />
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="workflow-edge-btn workflow-edge-delete relative flex h-6 w-6 items-center justify-center rounded-full border border-border/70 bg-card text-muted-foreground shadow-[0_4px_12px_-6px_hsl(var(--foreground)/0.4)] transition-[opacity,transform,color,background-color] hover:bg-destructive hover:text-destructive-foreground focus-ring after:absolute after:-inset-2 after:content-['']"
+              aria-label={data?.branch ? `Delete the ${data.branch} connection` : "Delete connection"}
+              title="Delete connection"
+              onClick={remove}
+            >
+              <X className="h-3 w-3" aria-hidden />
+            </button>
+          </div>
         </EdgeLabelRenderer>
       ) : null}
     </>

@@ -5,6 +5,7 @@
 // paths the helper offers, and the draft's actions.
 // ------------------------------------------------------
 
+import type { LucideIcon } from "lucide-react";
 import type { ScheduleKind } from "./tasks";
 import type {
   WorkflowEdgeDef,
@@ -238,7 +239,9 @@ export type WorkflowDraftAction =
   | { type: "move-nodes"; positions: Record<string, { x: number; y: number }> }
   | { type: "remove"; nodeIds: string[]; edgeIds: string[] }
   | { type: "add-edge"; edge: WorkflowEdgeDef }
-  | { type: "replace"; spec: WorkflowSpec };
+  | { type: "replace"; spec: WorkflowSpec }
+  /** Several edits as one (one undo step): a step inserted on an edge, added pre-connected. */
+  | { type: "batch"; actions: WorkflowDraftAction[] };
 
 // ---------- The schedule trigger (`trigger.schedule`) ----------
 
@@ -319,17 +322,53 @@ export type WorkflowMiniGraph = {
   columns: number;
 };
 
-// ---------- The canvas's right-click menu ----------
+// ---------- The canvas: direction, menu, placing steps (plan 50 R2) ----------
 
-/** What a right-click on the builder's canvas landed on. */
+/** Which way the canvas reads: left → right (desktop), top → bottom (a phone). */
+export type WorkflowLayoutDirection = "LR" | "TB";
+
+/** What a right-click (or a touch long-press) on the builder's canvas landed on. */
 export type WorkflowCanvasMenuTarget =
   | { type: "pane" }
   | { type: "node"; id: string; label: string }
   | { type: "edge"; id: string }
   | { type: "selection"; nodeIds: string[]; edgeIds: string[] };
 
-/** The open right-click menu: where (px, in the canvas) and on what. */
+/** The open canvas menu: where (client px, for placing a step there) and on what. */
 export type WorkflowCanvasMenu = { x: number; y: number; target: WorkflowCanvasMenuTarget };
+
+/** One row of the canvas menu (the Radix context menu and the phone's sheet share the list). */
+export type WorkflowCanvasMenuItem = {
+  id: string;
+  label: string;
+  /** Lucide icon component. */
+  icon?: LucideIcon;
+  /** Key hint on the right ("Ctrl D"). */
+  kbd?: string;
+  destructive?: boolean;
+  disabled?: boolean;
+  onSelect?: () => void;
+  /** A radio submenu (Orientation). */
+  sub?: { value: string; onChange: (value: string) => void; options: Array<{ id: string; label: string }> };
+  /** A plain submenu (Restructure). */
+  items?: WorkflowCanvasMenuItem[];
+};
+
+/** A labelled group of menu rows (separators between groups). */
+export type WorkflowCanvasMenuSection = { label?: string; items: WorkflowCanvasMenuItem[] };
+
+/**
+ * Where a new step goes: after a step (its plain output or a branch), maybe
+ * at a point (a handle dragged to empty canvas); onto an edge (inserted); or
+ * loose on the canvas at a point (unconnected).
+ */
+export type WorkflowPlacement =
+  | { type: "after"; source: string; branch: string | null; at?: { x: number; y: number } }
+  | { type: "edge"; edgeId: string }
+  | { type: "canvas"; at: { x: number; y: number } };
+
+/** The step picker's request: where the picked step goes (null: after the selection, or loose). */
+export type WorkflowPickerRequest = { placement: WorkflowPlacement | null };
 
 // ---------- Tool step: the tools a workflow may call ----------
 

@@ -51,21 +51,14 @@ export const BAR_SECONDARY =
 export const PALETTE_TILE =
   "flex flex-shrink-0 items-center justify-center rounded-[0.65rem] bg-[hsl(var(--wf-accent)/0.12)] text-[hsl(var(--wf-accent))] shadow-[inset_0_0_0_1px_hsl(var(--wf-accent)/0.16)] transition-[background-color,box-shadow,transform] duration-200";
 
-/** A palette row: a quiet card that lifts on hover and focus. */
-export const PALETTE_ROW =
-  "group/item relative flex w-full cursor-grab items-center gap-3 overflow-hidden rounded-xl border border-transparent pl-2 pr-2 text-left outline-none transition-[background-color,border-color,box-shadow,transform,opacity] duration-200 ease-out hover:-translate-y-px hover:border-border/70 hover:bg-background hover:shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_22px_-14px_hsl(var(--foreground)/0.4)] focus-visible:border-primary/50 focus-visible:bg-background focus-visible:ring-2 focus-visible:ring-primary/25 active:translate-y-0 active:cursor-grabbing motion-reduce:transition-none motion-reduce:hover:translate-y-0 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:translate-y-0 aria-disabled:hover:border-transparent aria-disabled:hover:bg-transparent aria-disabled:hover:shadow-none";
-
-/** The palette's motion: a group folding, the panel sliding in. */
+/** The step picker's motion (a group folding). */
 export const PALETTE_MOTION = {
   durationMs: 240,
   ease: [0.22, 1, 0.36, 1] as const,
   cssEase: "cubic-bezier(0.22, 1, 0.36, 1)",
 };
 
-/** A palette row's height (px): tile, name and description. */
-export const PALETTE_ROW_HEIGHT = 52;
-
-/** The palette's groups, in order, with their headings (a group the catalogue grows later goes last). */
+/** The step picker's groups, in order, with their headings (a group the catalogue grows later goes last). */
 export const PALETTE_GROUPS: ReadonlyArray<{ id: string; label: string }> = [
   { id: "trigger", label: "Start" },
   { id: "ai", label: "AI" },
@@ -76,20 +69,31 @@ export const PALETTE_GROUPS: ReadonlyArray<{ id: string; label: string }> = [
   { id: "developer", label: "For developers" },
 ];
 
-/** Where the palette's open / shut choice is remembered on this device. */
-export const PALETTE_OPEN_STORAGE_KEY = "magenticx:workflow-builder:palette-open";
-
-/** Where the palette's folded groups (their ids) are remembered on this device. */
-export const PALETTE_GROUPS_STORAGE_KEY = "magenticx:workflow-builder:palette-groups-collapsed";
-
-/** The palette panel's width over the canvas's left edge (rem). */
-export const PALETTE_WIDTH_REM = 17;
-
 /** The inspector drawer's width over the canvas (px), short of the canvas's own width. */
 export const INSPECTOR_DRAWER_WIDTH = 420;
 
-/** The drag type a palette item carries onto the canvas; its value is the kind. */
-export const PALETTE_DRAG_TYPE = "application/x-magenticx-workflow-kind";
+/** The docked step picker's width over the canvas's right edge (px; `DockedPanel`). */
+export const PICKER_WIDTH = 420;
+
+/** A touch press held this long (ms), still, lifts a step (or opens the canvas menu). */
+export const LONG_PRESS_MS = 450;
+
+/** A touch that moves farther than this (px) before the long press is a pan, not a press. */
+export const LONG_PRESS_TOLERANCE_PX = 10;
+
+/** A mouse drag from the step picker starts once the pointer has moved this far (px). */
+export const DRAG_START_PX = 5;
+
+/** The builder header's quiet controls: a 44px touch target by an invisible hit area, desktop size kept. */
+export const HEADER_HIT =
+  "relative after:absolute after:left-1/2 after:top-1/2 after:h-11 after:min-w-11 after:w-full after:-translate-x-1/2 after:-translate-y-1/2 after:content-[''] [@media(pointer:fine)]:after:hidden";
+
+/** The canvas's floating pill buttons (Add step, the command bar hint). */
+export const FLOAT_PILL =
+  "inline-flex h-9 items-center gap-1.5 rounded-full border border-border/70 bg-card/95 px-3 text-[13px] font-medium text-foreground shadow-[0_8px_24px_-16px_hsl(var(--foreground)/0.5)] backdrop-blur transition-colors hover:bg-[hsl(var(--hover-surface))] focus-ring";
+
+/** The snap grid (px), as React Flow's `snapGrid`. */
+export const SNAP_PX = 16;
 
 /** The value types a run input may have. */
 export const VALUE_TYPES = ["string", "number", "boolean", "object", "array"] as const;

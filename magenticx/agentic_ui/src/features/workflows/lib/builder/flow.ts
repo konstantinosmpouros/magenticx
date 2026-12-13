@@ -13,11 +13,14 @@ import {
   findBackEdges,
   LAYOUT_GAP,
   layoutWorkflow,
+  layoutWorkflowTB,
   type LayoutBox,
+  type LayoutBoxes,
   type LayoutPoint,
 } from "@/features/workflows/lib/layout";
 import {
   NODE_CARD,
+  NODE_CARD_TB,
   WORKFLOW_EDGE_TYPE,
   WORKFLOW_NODE_TYPE,
   nodeBranches,
@@ -49,6 +52,21 @@ export type BuilderFlowOptions = {
   /** The saved workflow's live schedule: the trigger's subtitle shows its next run while the config matches it. */
   savedSchedule?: WorkflowSchedule | null;
   now?: Date;
+  /** Which way the canvas reads (default left → right, at the spec's positions). */
+  direction?: "LR" | "TB";
+  /**
+   * Where each card is drawn instead of the spec's position (a phone's top →
+   * bottom layout and its hand moves, which are never saved) and its width.
+   */
+  positions?: Record<string, LayoutPoint>;
+  widths?: Record<string, number>;
+  /** "+" past a dangling handle / on an edge: the step picker opens there. */
+  onAddAfter?: (nodeId: string, branch: string | null, rect: DOMRect) => void;
+  onInsertOnEdge?: (edgeId: string, rect: DOMRect) => void;
+  /** The edge a dragged step would be inserted into (highlighted). */
+  dropEdgeId?: string | null;
+  /** The step a touch long-press lifted. */
+  carriedId?: string | null;
 };
 
 const branchesFor = (spec: WorkflowSpec, catalog: readonly WorkflowNodeKindInfo[]) =>
@@ -67,6 +85,13 @@ export function specToFlow(
     onDeleteEdge,
     savedSchedule = null,
     now = new Date(),
+    direction = "LR",
+    positions,
+    widths,
+    onAddAfter,
+    onInsertOnEdge,
+    dropEdgeId = null,
+    carriedId = null,
   }: BuilderFlowOptions,
 ): { nodes: WorkflowFlowNode[]; edges: WorkflowFlowEdge[] } {
   const branchesOf = branchesFor(spec, catalog);
@@ -74,17 +99,23 @@ export function specToFlow(
     const node = spec.nodes.find((entry) => entry.id === id);
     return node ? isTriggerKind(catalog, node.kind) : false;
   };
+  const baseWidth = direction === "TB" ? NODE_CARD_TB.width : NODE_CARD.width;
   const boxes: Record<string, LayoutBox> = Object.fromEntries(
-    spec.nodes.map((node) => [
-      node.id,
-      {
-        x: node.position.x,
-        y: node.position.y,
-        width: NODE_CARD.width,
-        height: nodeCardHeight(branchesOf.get(node.id)?.length ?? 0),
-      },
-    ]),
+    spec.nodes.map((node) => {
+      const at = positions?.[node.id] ?? node.position;
+      return [
+        node.id,
+        {
+          x: at.x,
+          y: at.y,
+          width: widths?.[node.id] ?? baseWidth,
+          height: nodeCardHeight(branchesOf.get(node.id)?.length ?? 0, direction),
+        },
+      ];
+    }),
   );
+  const wiredOf = (id: string) =>
+    spec.edges.filter((edge) => edge.source === id).map((edge) => edge.branch ?? "");
   const pickedNodes = new Set(selection.nodes);
   const pickedEdges = new Set(selection.edges);
 
@@ -102,9 +133,10 @@ export function specToFlow(
     return {
       id: node.id,
       type: WORKFLOW_NODE_TYPE,
-      position: { x: node.position.x, y: node.position.y },
-      width: NODE_CARD.width,
+      position: { x: boxes[node.id].x, y: boxes[node.id].y },
+      width: boxes[node.id].width,
       height: boxes[node.id].height,
+      ...(carriedId === node.id ? { className: "wf-carried", zIndex: 1000 } : {}),
       selected: pickedNodes.has(node.id),
       // Every step, the trigger too, is deleted on the canvas (its card's
       // delete, Backspace / Delete); "exactly one trigger" is the checks' rule.
@@ -128,6 +160,9 @@ export function specToFlow(
           ? { modelSpec: node.config.model }
           : {}),
         ...(onDeleteNode ? { onDelete: onDeleteNode } : {}),
+        ...(direction === "TB" ? { direction } : {}),
+        ...(onAddAfter ? { onAdd: onAddAfter, wired: wiredOf(node.id) } : {}),
+        ...(carriedId === node.id ? { carried: true } : {}),
       },
     };
   });
@@ -149,8 +184,12 @@ export function specToFlow(
         mode: "edit",
         branch: edge.branch ?? null,
         back: isBack,
-        ...(isBack ? { floorY: backEdgeFloor(boxes, edge.source, edge.target) } : {}),
+        ...(isBack && direction === "LR" ? { floorY: backEdgeFloor(boxes, edge.source, edge.target) } : {}),
+        ...(isBack && direction === "TB" ? { sideX: backEdgeSide(boxes, edge.source, edge.target) } : {}),
         ...(onDeleteEdge ? { onDelete: onDeleteEdge } : {}),
+        ...(direction === "TB" ? { direction } : {}),
+        ...(onInsertOnEdge && !isBack ? { onInsert: onInsertOnEdge } : {}),
+        ...(dropEdgeId === edge.id ? { drop: true } : {}),
       },
     };
   });
@@ -223,6 +262,64 @@ export function flowToSpec(
       }),
     ),
   };
+}
+
+/** Top → bottom: how far left of the cards between its ends a back-edge runs. */
+function backEdgeSide(boxes: Record<string, LayoutBox>, sourceId: string, targetId: string): number {
+  const source = boxes[sourceId];
+  const target = boxes[targetId];
+  if (!source || !target) return 0;
+  const top = Math.min(source.y, target.y);
+  const bottom = Math.max(source.y + source.height, target.y + target.height);
+  let left = Math.min(source.x, target.x);
+  for (const box of Object.values(boxes)) {
+    if (box.y < bottom && box.y + box.height > top) left = Math.min(left, box.x);
+  }
+  return left - 28;
+}
+
+/**
+ * The phone's canvas (plan 50 D3): every card where the top → bottom
+ * auto-layout puts it, and its width (a crowded row narrows). The spec's own
+ * (left → right) positions are not used and never changed by it.
+ */
+export function layoutSpecTB(
+  spec: WorkflowSpec,
+  catalog: readonly WorkflowNodeKindInfo[],
+): { positions: Record<string, LayoutPoint>; widths: Record<string, number> } {
+  const branchesOf = branchesFor(spec, catalog);
+  const { positions, widths } = layoutWorkflowTB(spec.nodes, spec.edges, {
+    heightOf: (id) => nodeCardHeight(branchesOf.get(id)?.length ?? 0, "TB"),
+    branchesOf: (id) => branchesOf.get(id) ?? [],
+    isTrigger: (id) => {
+      const node = spec.nodes.find((entry) => entry.id === id);
+      return node ? isTriggerKind(catalog, node.kind) : false;
+    },
+    width: NODE_CARD_TB.width,
+  });
+  return { positions, widths };
+}
+
+/** Each step's box at its spec position (left → right), for the restructure helpers. */
+export function specBoxes(spec: WorkflowSpec, catalog: readonly WorkflowNodeKindInfo[]): LayoutBoxes {
+  const branchesOf = branchesFor(spec, catalog);
+  return Object.fromEntries(
+    spec.nodes.map((node) => [
+      node.id,
+      {
+        x: node.position.x,
+        y: node.position.y,
+        width: NODE_CARD.width,
+        height: nodeCardHeight(branchesOf.get(node.id)?.length ?? 0),
+      },
+    ]),
+  );
+}
+
+/** A step's source-handle offset for `branch` (its row on the left → right card). */
+export function specHandleTop(spec: WorkflowSpec, catalog: readonly WorkflowNodeKindInfo[]) {
+  const branchesOf = branchesFor(spec, catalog);
+  return (id: string, branch: string | null | undefined) => cardHandleTop(branchesOf.get(id) ?? [], branch);
 }
 
 /** "Tidy up": every node's new position, laid out left to right on the snap grid. */

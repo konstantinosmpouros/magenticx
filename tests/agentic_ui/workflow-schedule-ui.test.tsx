@@ -69,6 +69,10 @@ vi.mock("@xyflow/react", () => {
       screenToFlowPosition: (point: { x: number; y: number }) => point,
       getViewport: () => ({ x: 0, y: 0, zoom: 1 }),
       setCenter: vi.fn(),
+      setViewport: vi.fn(),
+      zoomIn: vi.fn(),
+      zoomOut: vi.fn(),
+      zoomTo: vi.fn(),
     }),
     useInternalNode: () => undefined,
     applyNodeChanges: (_changes: unknown[], nodes: unknown[]) => nodes,
@@ -117,8 +121,6 @@ beforeEach(() => {
   api.validateWorkflow.mockResolvedValue({ ok: true, errors: [] });
   document.cookie = "mx_csrf=tok";
   window.localStorage.clear();
-  // The palette is shut by default; these tests work in it.
-  window.localStorage.setItem("magenticx:workflow-builder:palette-open", "true");
 });
 
 // ---------------------------------------------------------------- the editor
@@ -333,12 +335,11 @@ describe("the builder's schedule trigger", () => {
     });
     renderBuilder();
     await screen.findByTestId("react-flow");
-    await screen.findByRole("button", { name: "Add HTTP request" });
-    // A new workflow is empty: the user picks how it starts from the palette.
-    fireEvent.click(screen.getByRole("button", { name: "Add Schedule" }));
+    // A new workflow is empty: the user picks how it starts from the step picker.
+    await addFromPicker("Schedule");
     await waitFor(() => expect(node("trigger")).not.toBeNull());
     fireEvent.change(screen.getByLabelText("Workflow name"), { target: { value: "Nightly" } });
-    fireEvent.click(screen.getByRole("button", { name: "Add HTTP request" }));
+    await addFromPicker("HTTP request");
     await waitFor(() => expect(node("fetch")).not.toBeNull());
     typeTemplate(await screen.findByLabelText(/^URL/), "https://example.com/a");
 
@@ -388,14 +389,21 @@ describe("the builder's schedule trigger", () => {
       ).toHaveTextContent(/^Every 10 minutes · next /),
     );
 
-    // A second trigger is no longer refused by the palette: it is added, and
+    // A second trigger is not refused by the step picker: it is added, and
     // the checks flag it (a workflow has exactly one).
-    fireEvent.click(screen.getByRole("button", { name: "Add Manual trigger" }));
+    await addFromPicker("Manual trigger");
     await waitFor(() => expect(node("trigger_2")).not.toBeNull());
     fireEvent.keyDown(screen.getByRole("button", { name: /issue/ }), { key: "Enter" });
     expect(await screen.findAllByText("A workflow has exactly one trigger.")).not.toHaveLength(0);
   });
 });
+
+/** Add step (over the canvas), then a kind from the step picker (a suggested one is listed twice). */
+async function addFromPicker(label: string) {
+  fireEvent.click(await screen.findByTestId("workflow-add-step"));
+  const picker = await screen.findByTestId("workflow-step-picker");
+  fireEvent.click((await within(picker).findAllByRole("button", { name: `Add ${label}` }))[0]);
+}
 
 // ---------------------------------------------------------------- pause / resume
 

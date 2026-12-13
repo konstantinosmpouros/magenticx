@@ -33,6 +33,7 @@ export function KindTile({
   return (
     <span
       aria-hidden
+      data-kind-category={meta.category}
       className={cn(PALETTE_TILE, "relative", sizes.box, className)}
       style={{ "--wf-accent": meta.accent } as React.CSSProperties}
     >
