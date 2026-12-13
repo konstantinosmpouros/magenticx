@@ -5,6 +5,7 @@ import { AlertCircle, AlertTriangle, ChevronDown, Info, SlidersHorizontal } from
 
 import { cn } from "@/shared/lib/utils";
 import { REVEAL, REVEAL_REDUCED } from "@/features/workflows/lib/builder/consts";
+import { FieldLayoutContext } from "@/features/workflows/lib/builder/fieldLayout";
 import type { WorkflowBuilderIssue } from "@/shared/lib/types";
 
 /**
@@ -69,8 +70,10 @@ export function Field({
   const [showHint, setShowHint] = React.useState(false);
   const reduceMotion = useReducedMotion();
   const hintId = React.useId();
+  // In the step wizard a field is a row of the panel pattern (padded, the row's title type).
+  const row = React.useContext(FieldLayoutContext) === "row";
   return (
-    <div className={cn("flex flex-col", className)}>
+    <div className={cn("flex flex-col", row && "px-4 py-3", className)}>
       {label || hint || aside ? (
         <div className="mb-1.5 flex min-h-[1.25rem] items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-1">
@@ -78,7 +81,9 @@ export function Field({
             <label
               htmlFor={htmlFor}
               id={htmlFor ? `${htmlFor}-label` : undefined}
-              className="text-xs font-medium text-muted-foreground"
+              className={cn(
+                row ? "text-[13.5px] font-medium text-foreground" : "text-xs font-medium text-muted-foreground",
+              )}
             >
               {label}
               {required ? (

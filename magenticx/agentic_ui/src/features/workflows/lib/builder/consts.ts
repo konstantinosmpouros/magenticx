@@ -69,9 +69,6 @@ export const PALETTE_GROUPS: ReadonlyArray<{ id: string; label: string }> = [
   { id: "developer", label: "For developers" },
 ];
 
-/** The inspector drawer's width over the canvas (px), short of the canvas's own width. */
-export const INSPECTOR_DRAWER_WIDTH = 420;
-
 /** The docked step picker's width over the canvas's right edge (px; `DockedPanel`). */
 export const PICKER_WIDTH = 420;
 

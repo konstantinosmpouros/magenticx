@@ -1,0 +1,137 @@
+/**
+ * The step editor's wizard (plan 50 §3.3): which steps a kind's editor has,
+ * which of them holds each config field, and which step an issue belongs to
+ * (the stepper's red dots, an issue picked in the issues pill). Also the
+ * workflow settings wizard's steps, and the order the editor's ‹ › walk the
+ * workflow's steps in.
+ *
+ * Default: Setup → When it runs → Test → Output & input. A trigger: Starts →
+ * Schedule (a schedule trigger only) → Test. An End step: Setup → Test.
+ */
+import type {
+  SettingsWizardStepId,
+  StepWizardStepId,
+  WizardStepDef,
+  WorkflowBuilderIssue,
+  WorkflowFormField,
+  WorkflowSpec,
+} from "@/shared/lib/types";
+import { END_KIND } from "./graph";
+import { SCHEDULE_TRIGGER_KIND } from "./schedule";
+
+const SETUP: WizardStepDef<StepWizardStepId> = { id: "setup", label: "Setup" };
+const RUNS: WizardStepDef<StepWizardStepId> = { id: "runs", label: "When it runs" };
+const TEST: WizardStepDef<StepWizardStepId> = { id: "test", label: "Test" };
+const DATA: WizardStepDef<StepWizardStepId> = { id: "data", label: "Output & input" };
+const STARTS: WizardStepDef<StepWizardStepId> = { id: "starts", label: "Starts" };
+const SCHEDULE: WizardStepDef<StepWizardStepId> = { id: "schedule", label: "Schedule" };
+
+/** Config keys on "When it runs": how long a step may take (R6 adds retry, on error, off). */
+const RUNS_KEYS: ReadonlySet<string> = new Set(["timeout_seconds"]);
+
+/**
+ * Config keys on "Output & input": what the step answers with (text or JSON,
+ * its shape, its length) and what it is handed (earlier steps' data, its
+ * conversation).
+ */
+const DATA_KEYS: ReadonlySet<string> = new Set([
+  "output",
+  "json_schema",
+  "max_output_tokens",
+  "context",
+  "memory",
+  "thread",
+]);
+
+const isTrigger = (kind: string) => kind.startsWith("trigger.");
+
+/** The editor's steps for a node of `kind`, in order. */
+export function stepWizardSteps(kind: string): WizardStepDef<StepWizardStepId>[] {
+  if (isTrigger(kind)) return kind === SCHEDULE_TRIGGER_KIND ? [STARTS, SCHEDULE, TEST] : [STARTS, TEST];
+  if (kind === END_KIND) return [SETUP, TEST];
+  return [SETUP, RUNS, TEST, DATA];
+}
+
+/** The step that holds config field `key` of a `kind` node (`""`: the node itself — its name, its edges). */
+export function wizardStepOfKey(kind: string, key: string): StepWizardStepId {
+  if (isTrigger(kind)) return kind === SCHEDULE_TRIGGER_KIND && key ? "schedule" : "starts";
+  if (kind === END_KIND) return "setup";
+  if (RUNS_KEYS.has(key)) return "runs";
+  if (DATA_KEYS.has(key)) return "data";
+  return "setup";
+}
+
+/**
+ * The step an issue on a `kind` node belongs to: a `config.<key>…` issue the
+ * step of its key; a schedule's whole-config issue its Schedule step;
+ * anything else (label, id, edges) the first step.
+ */
+export function wizardStepOfIssue(kind: string, field: string): StepWizardStepId {
+  const match = /^config\.([^.[\]]+)/.exec(field);
+  if (match) return wizardStepOfKey(kind, match[1]);
+  if (field === "config" && kind === SCHEDULE_TRIGGER_KIND) return "schedule";
+  return wizardStepOfKey(kind, "");
+}
+
+/** The steps of a `kind` node with at least one of `issues` (the stepper's red dots). */
+export function stepsWithIssues(kind: string, issues: readonly WorkflowBuilderIssue[]): Set<StepWizardStepId> {
+  return new Set(issues.map((issue) => wizardStepOfIssue(kind, issue.field)));
+}
+
+/** The fields of a `kind` node that step `step` shows, in the kind's own order. */
+export function fieldsOfStep(
+  kind: string,
+  step: StepWizardStepId,
+  fields: readonly WorkflowFormField[],
+): WorkflowFormField[] {
+  return fields.filter((field) => wizardStepOfKey(kind, field.key) === step);
+}
+
+/** The step to open at: `start` when the kind has it, else the first. */
+export function stepIndexOf(kind: string, start: StepWizardStepId | null): number {
+  if (!start) return 0;
+  return Math.max(0, stepWizardSteps(kind).findIndex((step) => step.id === start));
+}
+
+// ---------- Workflow settings ----------
+
+/** The settings wizard: General → Notifications → Inputs → Variables. */
+export const SETTINGS_WIZARD_STEPS: ReadonlyArray<WizardStepDef<SettingsWizardStepId>> = [
+  { id: "general", label: "General" },
+  { id: "notify", label: "Notifications" },
+  { id: "inputs", label: "Inputs" },
+  { id: "vars", label: "Variables" },
+];
+
+/** The settings step a workflow-level issue belongs to: an input's on Inputs, the rest on General. */
+export const settingsStepOfIssue = (field: string): SettingsWizardStepId =>
+  field === "inputs" || field.startsWith("inputs[") || field.startsWith("inputs.") ? "inputs" : "general";
+
+// ---------- Walking the workflow (‹ ›) ----------
+
+/**
+ * The workflow's steps in the order a run meets them: breadth first from the
+ * steps nothing leads into (the trigger first), each step's branches in the
+ * order they were drawn; steps no path reaches follow, left to right, top to
+ * bottom.
+ */
+export function workflowOrder(spec: Pick<WorkflowSpec, "nodes" | "edges">): string[] {
+  const ids = new Set(spec.nodes.map((node) => node.id));
+  const incoming = new Set(spec.edges.filter((edge) => ids.has(edge.source)).map((edge) => edge.target));
+  const byPosition = [...spec.nodes].sort((a, b) => a.position.x - b.position.x || a.position.y - b.position.y);
+  const roots = byPosition
+    .filter((node) => !incoming.has(node.id))
+    .sort((a, b) => Number(isTrigger(b.kind)) - Number(isTrigger(a.kind)));
+  const order: string[] = [];
+  const seen = new Set<string>();
+  const queue = roots.map((node) => node.id);
+  while (queue.length) {
+    const id = queue.shift() as string;
+    if (seen.has(id) || !ids.has(id)) continue;
+    seen.add(id);
+    order.push(id);
+    for (const edge of spec.edges) if (edge.source === id && !seen.has(edge.target)) queue.push(edge.target);
+  }
+  for (const node of byPosition) if (!seen.has(node.id)) order.push(node.id);
+  return order;
+}

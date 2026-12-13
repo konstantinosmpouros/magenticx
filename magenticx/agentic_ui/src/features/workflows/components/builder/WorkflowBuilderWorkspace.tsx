@@ -1,7 +1,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Command as CommandIcon, Loader2, Pencil, Plus, Settings2, StickyNote, Trash2, Undo2, X } from "lucide-react";
+import { useReducedMotion } from "framer-motion";
+import { Command as CommandIcon, Loader2, Pencil, Plus, Settings2, StickyNote, Undo2 } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
 import { toastError } from "@/shared/lib/toast";
@@ -9,9 +9,11 @@ import { useToast } from "@/shared/hooks/use-toast";
 import { useIsMobile } from "@/shared/hooks/use-mobile";
 import { useLeaveGuard } from "@/shared/hooks/useLeaveGuard";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
-import { Sheet, SheetContent, SheetTitle } from "@/shared/ui/sheet";
+import { CenterPanel, DockedPanel, PanelBody, PanelHeader } from "@/shared/ui/panel";
+import { PANEL_WIDTH } from "@/shared/lib/consts/panel";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 import type {
+  BuilderEditorState,
   Workflow,
   WorkflowBuilderIssue,
   WorkflowBuilderSelection,
@@ -37,8 +39,6 @@ import { nodeLabel } from "@/features/workflows/lib/kinds";
 import {
   BAR_SECONDARY,
   FLOAT_PILL,
-  ICON_BUTTON,
-  INSPECTOR_DRAWER_WIDTH,
   MAX_NOTE_CHARS,
   MAX_NOTES,
   NOTE_PLACEHOLDER,
@@ -60,6 +60,7 @@ import { fieldDomId, newEdgeId } from "@/features/workflows/lib/builder/ids";
 import { placeStep } from "@/features/workflows/lib/builder/placement";
 import { canvasMenuSections, canvasMenuTitle } from "@/features/workflows/lib/builder/canvasMenu";
 import { checkSpec, issueCountByNode, mergeIssues } from "@/features/workflows/lib/builder/validate";
+import { settingsStepOfIssue, wizardStepOfIssue, workflowOrder } from "@/features/workflows/lib/builder/wizardSteps";
 import { KindTile } from "../workflow_parts/KindTile";
 import type { BuilderCanvasApi } from "./builder_parts/BuilderCanvas";
 import { BuilderBanners } from "./builder_parts/BuilderBanners";
@@ -67,11 +68,11 @@ import { BuilderHeader } from "./builder_parts/BuilderHeader";
 import { CanvasMenuSheet } from "./builder_parts/CanvasMenuSheet";
 import { CommandBar } from "./builder_parts/CommandBar";
 import { IssuesPill } from "./builder_parts/IssuesPill";
-import { NodeInspector } from "./builder_parts/NodeInspector";
 import { SaveStatus } from "./builder_parts/SaveStatus";
 import { StepPicker } from "./builder_parts/StepPicker";
 import { WorkflowHistory } from "./builder_parts/WorkflowHistory";
-import { WorkflowSettings } from "./builder_parts/WorkflowSettings";
+import { StepWizard } from "./builder_parts/step_wizard_parts/StepWizard";
+import { WorkflowSettingsWizard } from "./builder_parts/step_wizard_parts/WorkflowSettingsWizard";
 
 // The canvas brings React Flow along: its own chunk, fetched when the builder opens.
 const BuilderCanvas = React.lazy(() => import("./builder_parts/BuilderCanvas"));
@@ -84,41 +85,17 @@ const NO_SELECTION: WorkflowBuilderSelection = { nodes: [], edges: [] };
 const sameIds = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((id, index) => id === b[index]);
 
-/**
- * The inspector drawer's motion, fixed once: it slides in when it opens and
- * out when it closes, and nothing else hands it new targets.
- */
-const DRAWER_MOTION = {
-  initial: { x: "100%", opacity: 0.6 },
-  animate: { x: 0, opacity: 1 },
-  exit: { x: "100%", opacity: 0.6, transition: { duration: 0.22, ease: [0.4, 0, 1, 1] } },
-  transition: { duration: 0.3, ease: [0.22, 1, 0.36, 1] },
-} as const;
-const DRAWER_MOTION_REDUCED = {
-  initial: { opacity: 0 },
-  animate: { opacity: 1 },
-  exit: { opacity: 0, transition: { duration: 0.12 } },
-  transition: { duration: 0.3, ease: [0.22, 1, 0.36, 1] },
-} as const;
-/** The drawer's content swapping (another step picked): a short fade. */
-const SWAP_MOTION = {
-  initial: { opacity: 0, y: 6 },
-  animate: { opacity: 1, y: 0 },
-  exit: { opacity: 0, transition: { duration: 0.08 } },
-  transition: { duration: 0.18, ease: "easeOut" },
-} as const;
-const SWAP_MOTION_REDUCED = { ...SWAP_MOTION, initial: { opacity: 0 } } as const;
-
 /** The phone bar's icon buttons: 44px high (its own size), like the preview's bar. */
 const BAR_ICON =
   "flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground transition-[background-color,color,transform] hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:scale-[0.94] focus-ring disabled:pointer-events-none disabled:opacity-40 [&_svg]:h-4 [&_svg]:w-4";
 
 /**
- * Scroll `element` into view inside `container` only (a plain `focus()`
- * scrolls every scrollable ancestor, the canvas frame too).
+ * Scroll `element` into view inside its own scrolling box only (a plain
+ * `focus()` scrolls every scrollable ancestor, the canvas frame too).
  */
-function scrollWithin(container: HTMLElement | null, element: HTMLElement, smooth: boolean) {
-  if (!container || !container.contains(element)) return;
+function scrollWithin(element: HTMLElement, smooth: boolean) {
+  const container = element.parentElement?.closest<HTMLElement>(".overflow-y-auto") ?? null;
+  if (!container) return;
   const box = container.getBoundingClientRect();
   const target = element.getBoundingClientRect();
   const top = container.scrollTop + (target.top - box.top) - (container.clientHeight - target.height) / 2;
@@ -136,8 +113,10 @@ type PickerState = { placement: WorkflowPlacement | null; originId: string | nul
  * the step picker (a docked panel; a sheet on a phone), opened by Add step,
  * N, "+" on a handle or an edge, a handle dragged to empty canvas, or the
  * canvas menu; a step is clicked in or dragged onto the canvas or an edge.
- * The inspector slides over the canvas from the right when a step is picked
- * (or Settings) and goes on Esc or ×. Sticky notes (R3) come from Add note
+ * A step opens in the step editor — a wizard in a central panel over the
+ * canvas, a bottom sheet on a phone (plan 50 R4) — on a double-click, Enter,
+ * the menu's Open or an issue picked; Settings opens the same kind of wizard;
+ * version history is a panel docked on the right. Sticky notes (R3) come from Add note
  * (Shift+S, the canvas menu, the command bar) and are edited in place. The
  * desktop draws the spec's orientation (`layout.direction`, the canvas menu's
  * Orientation); a phone draws the graph top to bottom from its own layout,
@@ -216,17 +195,15 @@ export function WorkflowBuilderWorkspace({
   // The note edited in place, and whether notes are folded to one line (not saved).
   const [editingNoteId, setEditingNoteId] = React.useState<string | null>(null);
   const [notesCollapsed, setNotesCollapsed] = React.useState(false);
-  // A phone's inspector sheet.
-  const [inspectorOpen, setInspectorOpen] = React.useState(false);
-  // The workflow's settings in the drawer (nothing picked).
-  const [settingsOpen, setSettingsOpen] = React.useState(false);
-  // The History panel in the drawer (a phone: a sheet), and the version laid
-  // read-only over the canvas, if any.
+  // The step editor or the settings wizard, and the step it opens at.
+  const [editor, setEditor] = React.useState<BuilderEditorState | null>(null);
+  const editorToken = React.useRef(0);
+  // The docked History panel (a phone: a full-screen sheet), and the version
+  // laid read-only over the canvas, if any.
   const [historyOpen, setHistoryOpen] = React.useState(initialPanel === "history" && Boolean(workflowId));
   const [preview, setPreview] = React.useState<number | null>(null);
   const [confirmRestore, setConfirmRestore] = React.useState<number | null>(null);
   const [confirmClear, setConfirmClear] = React.useState(false);
-  const inspectorRef = React.useRef<HTMLDivElement>(null);
   const canvasApi = React.useRef<BuilderCanvasApi | null>(null);
   const direction: WorkflowLayoutDirection = mobile ? "TB" : (spec.layout?.direction ?? "LR");
 
@@ -272,24 +249,26 @@ export function WorkflowBuilderWorkspace({
   const selectedNode =
     selection.nodes.length === 1 ? (spec.nodes.find((node) => node.id === selection.nodes[0]) ?? null) : null;
   const changeSelection = React.useCallback((next: WorkflowBuilderSelection) => {
-    // A pick takes the drawer over from the settings (and the history).
-    if (next.nodes.length || next.edges.length) {
-      setSettingsOpen(false);
-      setHistoryOpen(false);
-      setPreview(null);
-    }
     setSelection((current) =>
       sameIds(current.nodes, next.nodes) && sameIds(current.edges, next.edges) ? current : next,
     );
   }, []);
   const hasSelection = selection.nodes.length > 0 || selection.edges.length > 0;
 
+  /** The step editor on the picked step (or the settings wizard), at `start`; afresh each time. */
+  const openEditor = React.useCallback((next: Omit<BuilderEditorState, "token">) => {
+    editorToken.current += 1;
+    setPicker(null);
+    setHistoryOpen(false);
+    setPreview(null);
+    setEditor({ ...next, token: editorToken.current } as BuilderEditorState);
+  }, []);
+  const closeEditor = React.useCallback(() => setEditor(null), []);
+
   const openHistory = React.useCallback(() => {
     if (!savedId) return;
     setPicker(null);
-    setSettingsOpen(false);
-    setSelection(NO_SELECTION);
-    setInspectorOpen(false);
+    setEditor(null);
     setHistoryOpen(true);
   }, [savedId]);
 
@@ -305,61 +284,15 @@ export function WorkflowBuilderWorkspace({
     [mobile],
   );
 
-  // Desktop: the drawer is open while something is picked, or the settings
-  // (or the history) are — unless the step picker has the right edge.
-  const drawerOpen = !mobile && !picker && (settingsOpen || historyOpen || hasSelection);
-  const rightInset = mobile ? 0 : picker ? PICKER_WIDTH : drawerOpen ? INSPECTOR_DRAWER_WIDTH : 0;
+  // The docked panels take the canvas's right edge (the editor is modal: none).
+  const rightInset = mobile ? 0 : picker ? PICKER_WIDTH : historyOpen ? PANEL_WIDTH : 0;
 
-  // A step is brought into view only once the drawer has finished opening (one
-  // move after the slide, never during it); with the drawer already open, or
-  // on a phone (no drawer), at once.
-  const drawerReady = React.useRef(false);
-  const pendingReveal = React.useRef<{ nodeId: string; centre: boolean } | null>(null);
-  const requestReveal = React.useCallback(
-    (nodeId: string, centre = false) => {
-      if (mobile || drawerReady.current) {
-        pendingReveal.current = null;
-        setReveal({ nodeId, at: Date.now(), centre });
-      } else {
-        pendingReveal.current = { nodeId, centre };
-      }
-    },
-    [mobile],
-  );
-  const drawerOpenRef = React.useRef(drawerOpen);
-  drawerOpenRef.current = drawerOpen;
-  React.useEffect(() => {
-    if (drawerOpen) return;
-    drawerReady.current = false;
-    pendingReveal.current = null;
-  }, [drawerOpen]);
-  const onDrawerSettled = React.useCallback(() => {
-    if (!drawerOpenRef.current) return;
-    drawerReady.current = true;
-    const pending = pendingReveal.current;
-    pendingReveal.current = null;
-    if (pending) setReveal({ nodeId: pending.nodeId, at: Date.now(), centre: pending.centre });
+  /** A step brought into view (centred: an issue, a step gone to). */
+  const requestReveal = React.useCallback((nodeId: string, centre = false) => {
+    setReveal({ nodeId, at: Date.now(), centre });
   }, []);
 
-  const closeDrawer = React.useCallback(() => {
-    setSettingsOpen(false);
-    setHistoryOpen(false);
-    setPreview(null);
-    changeSelection(NO_SELECTION);
-  }, [changeSelection]);
-
-  const openSettings = React.useCallback(() => {
-    setPicker(null);
-    if (mobile) {
-      changeSelection(NO_SELECTION);
-      setInspectorOpen(true);
-      return;
-    }
-    changeSelection(NO_SELECTION);
-    setHistoryOpen(false);
-    setPreview(null);
-    setSettingsOpen(true);
-  }, [mobile, changeSelection]);
+  const openSettings = React.useCallback(() => openEditor({ target: "settings", start: null }), [openEditor]);
 
   // A step that went away (deleted, undone) is no longer picked.
   React.useEffect(() => {
@@ -381,10 +314,10 @@ export function WorkflowBuilderWorkspace({
           for (const candidate of candidates) {
             const element = document.getElementById(fieldDomId(nodeId, candidate));
             if (element) {
-              // Never scroll anything but the inspector itself (see scrollWithin).
+              // Never scroll anything but the editor itself (see scrollWithin).
               element.focus({ preventScroll: true });
               if (select && element instanceof HTMLInputElement) element.select();
-              scrollWithin(inspectorRef.current, element, !reduceMotion);
+              scrollWithin(element, !reduceMotion);
               return;
             }
           }
@@ -395,24 +328,26 @@ export function WorkflowBuilderWorkspace({
     [reduceMotion],
   );
 
-  /** An issue picked: its step selected, the camera centred on it, its editor open at the field. */
+  /**
+   * An issue picked: its step selected, the camera centred on it, and its
+   * editor open at the wizard step that holds the field (a workflow-level
+   * issue: the settings wizard), the field focused.
+   */
   const goToIssue = React.useCallback(
     (issue: WorkflowBuilderIssue) => {
-      setPicker(null);
-      changeSelection(issue.nodeId ? { nodes: [issue.nodeId], edges: [] } : NO_SELECTION);
-      if (issue.nodeId) requestReveal(issue.nodeId, true);
-      else setSettingsOpen(true);
-      setInspectorOpen(true);
+      const node = issue.nodeId ? spec.nodes.find((entry) => entry.id === issue.nodeId) : undefined;
+      if (node) {
+        changeSelection({ nodes: [node.id], edges: [] });
+        requestReveal(node.id, true);
+        openEditor({ target: "node", start: wizardStepOfIssue(node.kind, issue.field) });
+      } else {
+        changeSelection(NO_SELECTION);
+        openEditor({ target: "settings", start: settingsStepOfIssue(issue.field) });
+      }
       focusField(issue.nodeId, issue.field);
     },
-    [changeSelection, focusField, requestReveal],
+    [spec.nodes, changeSelection, focusField, requestReveal, openEditor],
   );
-
-  // A step picked on a wide screen: keep it out from under the drawer.
-  const pickedId = selectedNode?.id ?? null;
-  React.useEffect(() => {
-    if (pickedId && !mobile) requestReveal(pickedId);
-  }, [pickedId, mobile, requestReveal]);
 
   const nodeName = React.useCallback(
     (nodeId: string) => nodeLabel(spec.nodes.find((node) => node.id === nodeId), nodeId),
@@ -438,9 +373,8 @@ export function WorkflowBuilderWorkspace({
   /** The step picker, for a placement (null: after the picked step, or loose). */
   const openPicker = React.useCallback(
     (placement: WorkflowPlacement | null, originId: string | null = null) => {
-      setSettingsOpen(false);
+      setEditor(null);
       setHistoryOpen(false);
-      setInspectorOpen(false);
       setPreview(null);
       setPicker({ placement, originId });
     },
@@ -499,10 +433,13 @@ export function WorkflowBuilderWorkspace({
       // The first step on an empty canvas: frame it (nothing was framed yet).
       if (!spec.nodes.length) setFitSignal((n) => n + 1);
       setPicker(null);
-      // Added by click: picked (the next click adds after it). Dropped: placed only.
-      if (pick) changeSelection({ nodes: [placed.node.id], edges: [] });
+      // Added by click: picked and opened in its editor, as n8n does (the next Add goes after it). Dropped: placed only.
+      if (pick) {
+        changeSelection({ nodes: [placed.node.id], edges: [] });
+        openEditor({ target: "node", start: null });
+      }
     },
-    [catalog, spec, mobile, dispatch, changeSelection, toast],
+    [catalog, spec, mobile, dispatch, changeSelection, openEditor, toast],
   );
 
   const connect = React.useCallback(
@@ -671,43 +608,32 @@ export function WorkflowBuilderWorkspace({
     [dispatch],
   );
 
-  const activate = React.useCallback(() => {
-    setInspectorOpen(true);
-    window.setTimeout(() => {
-      inspectorRef.current
-        ?.querySelector<HTMLElement>("input, textarea, [role=combobox], button")
-        ?.focus({ preventScroll: true });
-    }, 60);
-  }, []);
-
+  /** Open a step (double-click, Enter, the menu's Open): its editor, at the first step. */
   const openNode = React.useCallback(
     (nodeId: string) => {
-      setPicker(null);
       changeSelection({ nodes: [nodeId], edges: [] });
-      activate();
+      openEditor({ target: "node", start: null });
     },
-    [changeSelection, activate],
+    [changeSelection, openEditor],
   );
 
-  /** Rename: the editor opens with its label field selected. */
+  /** Rename: the editor opens with its name selected. */
   const renameNode = React.useCallback(
     (nodeId: string) => {
-      setPicker(null);
       changeSelection({ nodes: [nodeId], edges: [] });
-      setInspectorOpen(true);
+      openEditor({ target: "node", start: null });
       focusField(nodeId, "label", true);
     },
-    [changeSelection, focusField],
+    [changeSelection, openEditor, focusField],
   );
 
   const goToNode = React.useCallback(
     (nodeId: string) => {
-      setPicker(null);
       changeSelection({ nodes: [nodeId], edges: [] });
       requestReveal(nodeId, true);
-      setInspectorOpen(true);
+      openEditor({ target: "node", start: null });
     },
-    [changeSelection, requestReveal],
+    [changeSelection, requestReveal, openEditor],
   );
 
   // ---- the step picker: click or drag ----------------------------------------------
@@ -910,7 +836,7 @@ export function WorkflowBuilderWorkspace({
     onDeleted();
   };
 
-  // ---- the inspector ------------------------------------------------------------
+  // ---- the step editor and the settings wizard -------------------------------------
   const updateSelected = (config: Record<string, unknown>, cases?: WorkflowCasesChange) => {
     if (!selectedNode) return;
     dispatch(
@@ -925,6 +851,73 @@ export function WorkflowBuilderWorkspace({
     );
   };
 
+  /** A trigger's Starts: the same trigger, another kind (manual ↔ schedule), its connections kept; one undo step. */
+  const swapTriggerKind = (kind: string) => {
+    if (!selectedNode || selectedNode.kind === kind) return;
+    const fresh = createNode(spec, kind, kindInfoOf(catalog, kind), selectedNode.position);
+    dispatch({
+      type: "replace",
+      spec: {
+        ...spec,
+        nodes: spec.nodes.map((node) =>
+          node.id === selectedNode.id ? { ...node, kind, label: null, config: fresh.config } : node,
+        ),
+      },
+    });
+  };
+
+  // ‹ › in the editor: the workflow's steps in run order, round and round.
+  const order = React.useMemo(() => workflowOrder(spec), [spec]);
+  const orderIndex = selectedNode ? order.indexOf(selectedNode.id) : -1;
+  const stepTo = (offset: number) => {
+    if (orderIndex < 0 || !order.length) return;
+    const nextId = order[(orderIndex + offset + order.length) % order.length];
+    changeSelection({ nodes: [nextId], edges: [] });
+    requestReveal(nextId, true);
+    openEditor({ target: "node", start: null });
+  };
+
+  const editingNode = editor?.target === "node" ? selectedNode : null;
+  const editorOpen = editor !== null && (editor.target === "settings" || editingNode !== null) && preview === null;
+  const editorBody =
+    editor?.target === "node" && editingNode ? (
+      <StepWizard
+        key={editor.token}
+        node={editingNode}
+        info={kindInfoOf(catalog, editingNode.kind)}
+        spec={spec}
+        catalog={catalog}
+        issues={visibleIssues.filter((issue) => issue.nodeId === editingNode.id)}
+        compact={mobile}
+        start={editor.start}
+        nav={
+          orderIndex >= 0
+            ? { index: orderIndex, total: order.length, prev: () => stepTo(-1), next: () => stepTo(1) }
+            : null
+        }
+        onClose={closeEditor}
+        onRename={(to) => {
+          dispatch({ type: "rename-node", from: editingNode.id, to });
+          changeSelection({ nodes: [to], edges: [] });
+        }}
+        onLabel={(label) =>
+          dispatch({ type: "update-node", id: editingNode.id, patch: { label } }, { coalesce: `label:${editingNode.id}` })
+        }
+        onConfig={updateSelected}
+        onKind={swapTriggerKind}
+      />
+    ) : editor?.target === "settings" ? (
+      <WorkflowSettingsWizard
+        key={editor.token}
+        spec={spec}
+        dispatch={dispatch}
+        issues={visibleIssues.filter((issue) => !issue.nodeId)}
+        compact={mobile}
+        start={editor.start}
+        onClose={closeEditor}
+      />
+    ) : null;
+
   const historyBody = savedId ? (
     <WorkflowHistory
       history={history}
@@ -935,74 +928,6 @@ export function WorkflowBuilderWorkspace({
       onRequestRestore={setConfirmRestore}
     />
   ) : null;
-
-  const inspectorBody = historyOpen && !mobile ? (
-    historyBody
-  ) : selectedNode ? (
-    <NodeInspector
-      key={selectedNode.id}
-      node={selectedNode}
-      info={kindInfoOf(catalog, selectedNode.kind)}
-      spec={spec}
-      issues={visibleIssues.filter((issue) => issue.nodeId === selectedNode.id)}
-      onRename={(to) => {
-        dispatch({ type: "rename-node", from: selectedNode.id, to });
-        changeSelection({ nodes: [to], edges: [] });
-      }}
-      onLabel={(label) =>
-        dispatch({ type: "update-node", id: selectedNode.id, patch: { label } }, { coalesce: `label:${selectedNode.id}` })
-      }
-      onConfig={updateSelected}
-    />
-  ) : selection.nodes.length > 1 || selection.edges.length ? (
-    <div className="space-y-3 text-sm text-muted-foreground">
-      <p>
-        {selection.nodes.length ? `${selection.nodes.length} steps` : null}
-        {selection.nodes.length && selection.edges.length ? " and " : null}
-        {selection.edges.length ? `${selection.edges.length} connection${selection.edges.length === 1 ? "" : "s"}` : null}{" "}
-        selected.
-      </p>
-      <button
-        type="button"
-        className={cn(BAR_SECONDARY, "hover:border-destructive/40 hover:text-destructive")}
-        onClick={() => removeElements(selection.nodes, selection.edges)}
-      >
-        <Trash2 className="h-3.5 w-3.5" aria-hidden />
-        Delete selection
-      </button>
-      <p className="text-xs">Backspace or Delete does the same. Right-click for Align and Distribute.</p>
-    </div>
-  ) : mobile || settingsOpen ? (
-    <WorkflowSettings spec={spec} dispatch={dispatch} issues={visibleIssues.filter((issue) => !issue.nodeId)} />
-  ) : null;
-  const inspectorKey =
-    historyOpen && !mobile
-      ? "history"
-      : selectedNode
-        ? `node:${selectedNode.id}`
-        : hasSelection
-          ? "many"
-          : inspectorBody
-            ? "workflow"
-            : "none";
-  const inspectorTitle =
-    historyOpen && !mobile ? "History" : selectedNode ? "Edit the step" : hasSelection ? "Selection" : "Workflow settings";
-
-  const inspector = (
-    <div
-      ref={inspectorRef}
-      className="scrollbar-muted h-full min-h-0 overflow-y-auto overscroll-contain px-5 py-5 [scrollbar-gutter:stable]"
-      role="region"
-      aria-label="Inspector"
-    >
-      {/* Keyed by what is picked: it swaps on a new pick, never on an edit. */}
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div key={inspectorKey} {...(reduceMotion ? SWAP_MOTION_REDUCED : SWAP_MOTION)}>
-          {inspectorBody}
-        </motion.div>
-      </AnimatePresence>
-    </div>
-  );
 
   const busyLabel = saving === "checking" ? "Checking…" : saving === "saving" ? (savedId ? "Saving…" : "Creating…") : null;
   const carried = stepDrag.carry ? kindInfoOf(catalog, stepDrag.carry.kind) : null;
@@ -1043,7 +968,7 @@ export function WorkflowBuilderWorkspace({
         onSave={() => void save()}
         onRun={() => savedId && guard.confirmLeave(() => onOpenView(savedId))}
         onSettings={openSettings}
-        settingsOpen={settingsOpen}
+        settingsOpen={editor?.target === "settings"}
         onHistory={openHistory}
         onDelete={() => setConfirmDelete(true)}
       />
@@ -1054,7 +979,7 @@ export function WorkflowBuilderWorkspace({
           const stored = autosave.offer;
           if (!stored) return;
           changeSelection(NO_SELECTION);
-          setSettingsOpen(false);
+          setEditor(null);
           restore(stored.spec);
           autosave.dismiss({ discard: false });
           setFitSignal((n) => n + 1);
@@ -1070,7 +995,7 @@ export function WorkflowBuilderWorkspace({
         onClosePreview={() => setPreview(null)}
       />
 
-      {/* ---- the canvas (the inspector and the step picker slide over it) ----
+      {/* ---- the canvas (the step picker, the history and the editor sit over it) ----
           `overflow-clip`, not `hidden`: a clipping box that is no scroll
           container, so no focus() or caret inside a panel can scroll it. */}
       <div className="relative flex min-h-0 flex-1 overflow-clip">
@@ -1078,10 +1003,10 @@ export function WorkflowBuilderWorkspace({
           className="relative isolate min-h-0 min-w-0 flex-1 overflow-clip bg-[radial-gradient(ellipse_at_top,hsl(var(--primary)/0.05),transparent_60%)]"
           data-testid="workflow-canvas-frame"
           onKeyDown={(event) => {
-            // A key from a portalled menu bubbles here through React too: it handles its own Esc.
-            if (event.key === "Escape" && drawerOpen && !event.defaultPrevented) {
+            // Esc on the canvas lets go of the pick (a menu or panel handles its own Esc first).
+            if (event.key === "Escape" && hasSelection && !event.defaultPrevented) {
               event.preventDefault();
-              closeDrawer();
+              changeSelection(NO_SELECTION);
             }
           }}
         >
@@ -1097,7 +1022,7 @@ export function WorkflowBuilderWorkspace({
               onConnect={connect}
               onRefused={refuse}
               onRemove={removeElements}
-              onActivate={activate}
+              onActivate={openNode}
               onOpenPicker={() => openPicker(null)}
               onAddAfter={(nodeId, branch) => openPicker({ type: "after", source: nodeId, branch }, nodeId)}
               onInsertOnEdge={(edgeId) => {
@@ -1155,7 +1080,7 @@ export function WorkflowBuilderWorkspace({
                     catalog={catalog}
                     selectedNodeId={null}
                     onSelectNode={ignoreNodePick}
-                    rightInset={drawerOpen ? INSPECTOR_DRAWER_WIDTH : 0}
+                    rightInset={historyOpen && !mobile ? PANEL_WIDTH : 0}
                   />
                 </React.Suspense>
               ) : previewFailed ? (
@@ -1251,7 +1176,7 @@ export function WorkflowBuilderWorkspace({
                 <button
                   type="button"
                   className={BAR_ICON}
-                  onClick={() => setInspectorOpen(true)}
+                  onClick={() => (selectedNode ? openNode(selectedNode.id) : openSettings())}
                   aria-label={selectedNode ? "Edit step" : "Settings"}
                 >
                   {selectedNode ? <Pencil aria-hidden /> : <Settings2 aria-hidden />}
@@ -1289,44 +1214,31 @@ export function WorkflowBuilderWorkspace({
             onClose={() => setPicker(null)}
           />
 
-          {mobile ? null : (
-            // Over the canvas from the right; shut, it is not rendered at all.
-            <AnimatePresence initial={false}>
-              {drawerOpen ? (
-                <motion.aside
-                  key="inspector-drawer"
-                  className="absolute inset-y-0 right-0 z-20 flex flex-col border-l border-border/60 bg-card shadow-[-24px_0_48px_-28px_hsl(var(--foreground)/0.5)] will-change-transform dark:shadow-[-24px_0_48px_-24px_hsl(0_0%_0%/0.7)]"
-                  style={{ width: `min(${INSPECTOR_DRAWER_WIDTH}px, calc(100% - 2.5rem))` }}
-                  {...(reduceMotion ? DRAWER_MOTION_REDUCED : DRAWER_MOTION)}
-                  onAnimationComplete={onDrawerSettled}
-                  data-state="open"
-                  data-testid="workflow-inspector-drawer"
-                  aria-label="Edit the selection"
-                >
-                  <div className="flex h-12 flex-shrink-0 items-center justify-between gap-2 border-b border-border/50 pl-5 pr-2.5">
-                    <p className="truncate text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                      {inspectorTitle}
-                    </p>
-                    <div className="flex flex-shrink-0 items-center gap-1.5">
-                      <kbd className="hidden rounded-md border border-border/70 bg-muted/50 px-1.5 py-px font-sans text-[10px] font-medium text-muted-foreground lg:inline">
-                        Esc
-                      </kbd>
-                      <button
-                        type="button"
-                        onClick={closeDrawer}
-                        aria-label="Close the inspector"
-                        title="Close (Esc)"
-                        className={cn(ICON_BUTTON, "h-8 w-8")}
-                      >
-                        <X className="h-4 w-4" aria-hidden />
-                      </button>
-                    </div>
-                  </div>
-                  <div className="min-h-0 flex-1">{inspector}</div>
-                </motion.aside>
-              ) : null}
-            </AnimatePresence>
-          )}
+          {/* Version history: docked on the right (it previews versions on the canvas beside it). */}
+          <DockedPanel
+            open={historyOpen && Boolean(savedId)}
+            compact={mobile}
+            onClose={() => setHistoryOpen(false)}
+            label="Version history"
+          >
+            <PanelHeader
+              title="Version history"
+              subtitle="Every save is a version. New runs use the newest."
+              onClose={() => setHistoryOpen(false)}
+              closeLabel="Close the history"
+            />
+            <PanelBody>{historyBody}</PanelBody>
+          </DockedPanel>
+
+          {/* The step editor and the settings wizard: a central panel (a bottom sheet on a phone). */}
+          <CenterPanel
+            open={editorOpen}
+            compact={mobile}
+            onClose={closeEditor}
+            label={editor?.target === "settings" ? "Workflow settings" : "Edit the step"}
+          >
+            {editorBody}
+          </CenterPanel>
 
           <CanvasMenuSheet
             open={canvasMenu.sheetOpen}
@@ -1336,39 +1248,6 @@ export function WorkflowBuilderWorkspace({
           />
         </div>
       </div>
-
-      {mobile ? (
-        <>
-          <Sheet open={inspectorOpen} onOpenChange={setInspectorOpen}>
-            <SheetContent side="bottom" hideClose aria-describedby={undefined} className="h-[75dvh] rounded-t-[1.4rem] p-0">
-              <SheetTitle className="sr-only">{selectedNode ? "Edit the step" : "Workflow settings"}</SheetTitle>
-              <button
-                type="button"
-                onClick={() => setInspectorOpen(false)}
-                aria-label="Close"
-                className={cn(ICON_BUTTON, "absolute right-3 top-3 z-10 h-8 w-8")}
-              >
-                <X className="h-4 w-4" aria-hidden />
-              </button>
-              {inspector}
-            </SheetContent>
-          </Sheet>
-          <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
-            <SheetContent side="bottom" hideClose aria-describedby={undefined} className="h-[75dvh] rounded-t-[1.4rem] p-0">
-              <SheetTitle className="sr-only">Version history</SheetTitle>
-              <button
-                type="button"
-                onClick={() => setHistoryOpen(false)}
-                aria-label="Close"
-                className={cn(ICON_BUTTON, "absolute right-3 top-3 z-10 h-8 w-8")}
-              >
-                <X className="h-4 w-4" aria-hidden />
-              </button>
-              <div className="scrollbar-muted h-full min-h-0 overflow-y-auto overscroll-contain px-5 py-5">{historyBody}</div>
-            </SheetContent>
-          </Sheet>
-        </>
-      ) : null}
 
       <CommandBar
         open={commandOpen}

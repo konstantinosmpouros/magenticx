@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes, useNavigate, useParams } from "react-route
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * The workflow builder's History panel: the `vN` badge opens it in the drawer
+ * The workflow builder's History panel: the ⋯ menu opens it, docked on the right
  * (nothing is loaded before); rows list the versions newest first with how
  * each came to be and its counts; opening one shows what it changed against
  * the version below (diffed client-side); Preview lays it read-only over the
@@ -161,7 +161,7 @@ function renderAt(path: string) {
   );
 }
 
-const drawer = () => screen.getByTestId("workflow-inspector-drawer");
+const drawer = () => screen.getByRole("complementary", { name: "Version history" });
 const versionRow = (n: number) =>
   within(drawer()).getByRole("button", { name: new RegExp(`^Version ${n}\\b`) });
 
@@ -196,7 +196,7 @@ describe("workflow builder History panel", () => {
     fireEvent.keyDown(screen.getByRole("button", { name: "More actions" }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: /Version history/ }));
     await waitFor(() => expect(api.listWorkflowVersions).toHaveBeenCalledWith("u1", "wf-9"));
-    expect(within(drawer()).getByText("History")).toBeInTheDocument();
+    expect(within(drawer()).getByText("Version history")).toBeInTheDocument();
     const list = await within(drawer()).findByRole("list", { name: "Versions" });
     const rows = within(list).getAllByRole("listitem");
     expect(rows).toHaveLength(3);
@@ -209,7 +209,7 @@ describe("workflow builder History panel", () => {
 
   it("shows what an opened version changed, diffed against the one below", async () => {
     renderAt(workflowHistoryPath("wf-9"));
-    await within(await screen.findByTestId("workflow-inspector-drawer")).findByRole("list", { name: "Versions" });
+    await within(await screen.findByRole("complementary", { name: "Version history" })).findByRole("list", { name: "Versions" });
     fireEvent.click(versionRow(2));
     await waitFor(() => expect(api.getWorkflowVersion).toHaveBeenCalledWith("u1", "wf-9", 2));
     expect(api.getWorkflowVersion).toHaveBeenCalledWith("u1", "wf-9", 1);
@@ -232,7 +232,7 @@ describe("workflow builder History panel", () => {
 
   it("previews a version read-only over the canvas, and goes back to editing", async () => {
     renderAt(workflowHistoryPath("wf-9"));
-    await within(await screen.findByTestId("workflow-inspector-drawer")).findByRole("list", { name: "Versions" });
+    await within(await screen.findByRole("complementary", { name: "Version history" })).findByRole("list", { name: "Versions" });
     fireEvent.click(versionRow(1));
     fireEvent.click(await within(drawer()).findByRole("button", { name: "Preview" }));
 
@@ -251,7 +251,7 @@ describe("workflow builder History panel", () => {
   it("restores after a confirmation that warns about unsaved edits, then loads the new version", async () => {
     api.restoreWorkflowVersion.mockResolvedValue(workflow(V1, 4));
     renderAt(workflowHistoryPath("wf-9"));
-    await within(await screen.findByTestId("workflow-inspector-drawer")).findByRole("list", { name: "Versions" });
+    await within(await screen.findByRole("complementary", { name: "Version history" })).findByRole("list", { name: "Versions" });
     // An unsaved edit.
     fireEvent.change(screen.getByLabelText("Workflow name"), { target: { value: "Edited" } });
 
@@ -281,12 +281,14 @@ describe("workflow builder History panel", () => {
       }),
     );
     renderAt(workflowHistoryPath("wf-9"));
-    await within(await screen.findByTestId("workflow-inspector-drawer")).findByRole("list", { name: "Versions" });
+    await within(await screen.findByRole("complementary", { name: "Version history" })).findByRole("list", { name: "Versions" });
     fireEvent.click(versionRow(2));
     fireEvent.click(await within(drawer()).findByRole("button", { name: "Restore this version" }));
     const dialog = await screen.findByRole("alertdialog").catch(() => screen.findByRole("dialog"));
     fireEvent.click(within(dialog).getByRole("button", { name: "Restore" }));
-    const alert = await within(drawer()).findByRole("alert");
+    // The confirm shuts first (the rest of the page is inert while it is open).
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    const alert = await waitFor(() => within(drawer()).getByRole("alert"));
     expect(alert).toHaveTextContent("Version 2 could not be restored");
     expect(alert).toHaveTextContent("poll: Unknown input nope.");
   });

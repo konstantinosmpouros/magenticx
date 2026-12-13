@@ -1,0 +1,91 @@
+import { Check } from "lucide-react";
+
+import { cn } from "@/shared/lib/utils";
+import { Group, PanelSection } from "@/shared/ui/panel";
+import type { WorkflowNodeKindInfo } from "@/shared/lib/types";
+import { kindMeta } from "@/features/workflows/lib/kinds";
+import { MANUAL_TRIGGER_KIND } from "@/features/workflows/lib/builder/schedule";
+
+/** Ways a workflow will start that the engine does not have yet (shown, not offered). */
+const LATER: ReadonlyArray<{ id: string; label: string; blurb: string }> = [
+  { id: "workflow", label: "After a workflow", blurb: "When another of your workflows finishes. Comes in a later update." },
+  { id: "webhook", label: "Webhook", blurb: "When another app calls this workflow's address. Not available yet." },
+];
+
+const ROW =
+  "flex w-full items-center gap-3 px-4 py-3 text-left transition-colors focus-ring [&+&]:border-t [&+&]:border-border/40";
+
+/**
+ * A trigger's Starts step: how the workflow starts, one of the catalogue's
+ * trigger kinds (by hand, on a schedule). Picking another swaps the trigger's
+ * kind in place (its connections stay). Starts the engine cannot do yet are
+ * listed, disabled, so the choice reads complete without pretending.
+ */
+export function TriggerStarts({
+  kind,
+  catalog,
+  onKind,
+}: {
+  kind: string;
+  catalog: readonly WorkflowNodeKindInfo[];
+  onKind: (kind: string) => void;
+}) {
+  const triggers = catalog.filter((entry) => entry.isTrigger);
+  return (
+    <>
+      <PanelSection label="Starts">
+        <Group>
+          <div role="radiogroup" aria-label="Starts">
+            {triggers.map((entry) => {
+              const on = entry.kind === kind;
+              const Icon = kindMeta(entry.kind).icon;
+              return (
+                <button
+                  key={entry.kind}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => {
+                    if (!on) onKind(entry.kind);
+                  }}
+                  className={cn(ROW, "hover:bg-[hsl(var(--hover-surface))]")}
+                >
+                  <Icon className={cn("h-4 w-4 flex-shrink-0", on ? "text-primary" : "text-muted-foreground")} aria-hidden />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[13.5px] font-medium text-foreground">{entry.label}</span>
+                    {entry.description ? (
+                      <span className="mt-0.5 block text-xs text-muted-foreground">{entry.description}</span>
+                    ) : null}
+                  </span>
+                  {on ? <Check className="h-4 w-4 flex-shrink-0 text-primary" aria-hidden /> : null}
+                </button>
+              );
+            })}
+            {LATER.map((entry) => (
+              <button
+                key={entry.id}
+                type="button"
+                role="radio"
+                aria-checked={false}
+                aria-disabled
+                disabled
+                className={cn(ROW, "cursor-not-allowed opacity-55")}
+              >
+                <span className="h-4 w-4 flex-shrink-0" aria-hidden />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[13.5px] font-medium text-foreground">{entry.label}</span>
+                  <span className="mt-0.5 block text-xs text-muted-foreground">{entry.blurb}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </Group>
+      </PanelSection>
+      {kind === MANUAL_TRIGGER_KIND ? (
+        <p className="text-xs leading-5 text-muted-foreground">
+          Starts when you press Run. Add inputs in the workflow&apos;s settings to be asked for them first.
+        </p>
+      ) : null}
+    </>
+  );
+}

@@ -1,9 +1,8 @@
 import * as React from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Info } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
+import { Group, PanelSection, Row } from "@/shared/ui/panel";
 import type {
   WorkflowBuilderIssue,
   WorkflowCasesChange,
@@ -12,28 +11,22 @@ import type {
   WorkflowNodeKindInfo,
   WorkflowSpec,
 } from "@/shared/lib/types";
-import { kindMeta, humanizeKind } from "@/features/workflows/lib/kinds";
-import { REVEAL, REVEAL_REDUCED } from "@/features/workflows/lib/builder/consts";
-import { fieldDomId, slugFromLabel } from "@/features/workflows/lib/builder/ids";
-import {
-  enumLabel,
-  isCustomised,
-  splitInspectorFields,
-} from "@/features/workflows/lib/builder/inspectorLayout";
+import { fieldDomId } from "@/features/workflows/lib/builder/ids";
+import { enumLabel, isCustomised, splitInspectorFields } from "@/features/workflows/lib/builder/inspectorLayout";
 import { SCHEDULE_TRIGGER_KIND } from "@/features/workflows/lib/builder/schedule";
 import { LLM_KIND } from "@/features/workflows/lib/builder/graph";
 import { templatePaths } from "@/features/workflows/lib/builder/templates";
 import { issueIsOn, kindFields } from "@/features/workflows/lib/builder/validate";
+import { fieldsOfStep } from "@/features/workflows/lib/builder/wizardSteps";
 import { Disclosure, FieldIssues } from "./FieldShell";
 import { LlmModelPicker } from "./LlmModelPicker";
 import { ScheduleTriggerEditor } from "./ScheduleTriggerEditor";
 import { SchemaForm } from "./SchemaForm";
 
-/**
- * A short enum shown as a quiet pill beside the kind's name — an HTTP step's
- * method, an LLM step's model: read at a glance, changed in place, without a
- * labelled dropdown of its own in the form.
- */
+/** Config keys shown under Output (the rest of Output & input's are its Input). */
+const OUTPUT_KEYS: ReadonlySet<string> = new Set(["output", "json_schema", "max_output_tokens"]);
+
+/** A short enum as a compact choice in its row: an HTTP step's method. */
 function HeaderChoice({
   nodeId,
   field,
@@ -54,7 +47,7 @@ function HeaderChoice({
         aria-label={field.label}
         aria-invalid={invalid || undefined}
         className={cn(
-          "h-6 w-auto min-w-0 max-w-[11rem] gap-1 rounded-md border-transparent bg-muted/60 px-1.5 py-0 font-mono text-[11px] font-medium text-muted-foreground shadow-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-0 aria-[invalid=true]:text-destructive [&>svg]:h-3 [&>svg]:w-3",
+          "h-7 w-auto min-w-0 max-w-[11rem] gap-1 rounded-md border-transparent bg-muted/60 px-2 py-0 font-mono text-[12px] font-medium text-muted-foreground shadow-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-0 aria-[invalid=true]:text-destructive [&>svg]:h-3 [&>svg]:w-3",
         )}
       >
         <SelectValue />
@@ -71,24 +64,21 @@ function HeaderChoice({
 }
 
 /**
- * The inspector for one step. Its header is the step itself: the kind's
- * glyph and name, a header choice where the kind has one (GET / POST, the
- * model), and the label as an editable title — so the form below holds only
- * the settings that shape what the step does. What the kind does, and how
- * later steps refer to it, sit behind the (i). Settings most steps never
- * touch fold under "More options" (`lib/builder/inspectorLayout`), with a
- * count of the ones changed. The id is never typed: it follows the label when
- * the label is committed (blur, Enter), through the same rename that moves
- * edges and references. A schedule trigger gets its own editor in place of
- * the generic form.
+ * One step's settings, one wizard step at a time (plan 50 §3.3), laid out on
+ * the panel pattern's sections, groups and rows. `setup` is what the step
+ * does: the kind's own fields from its JSON Schema (`SchemaForm`), the model
+ * or method as the first row, rarely used ones under "More options", and the
+ * issues of the step as a whole. `runs` is how long it may take; `data` is
+ * what it answers with and what it is handed (and the name later steps read
+ * it by); `schedule` is a schedule trigger's own editor. Which field goes
+ * where is `lib/builder/wizardSteps`. The step's name is the wizard's header.
  */
 export function NodeInspector({
   node,
   info,
   spec,
   issues,
-  onRename,
-  onLabel,
+  section,
   onConfig,
 }: {
   node: WorkflowNodeDef;
@@ -96,33 +86,100 @@ export function NodeInspector({
   spec: WorkflowSpec;
   /** This node's issues. */
   issues: readonly WorkflowBuilderIssue[];
-  onRename: (to: string) => void;
-  onLabel: (label: string) => void;
+  section: "setup" | "runs" | "data" | "schedule";
   onConfig: (config: Record<string, unknown>, cases?: WorkflowCasesChange) => void;
 }) {
-  const reduceMotion = useReducedMotion();
-  const meta = kindMeta(node.kind);
-  const Glyph = meta.icon;
   const fields = React.useMemo(() => (info ? kindFields(info) : []), [info]);
   const paths = React.useMemo(() => templatePaths(spec, node.id), [spec, node.id]);
-  const taken = React.useMemo(
-    () => new Set(spec.nodes.map((other) => other.id).filter((id) => id !== node.id)),
-    [spec.nodes, node.id],
+  const isSchedule = node.kind === SCHEDULE_TRIGGER_KIND;
+  const own = React.useMemo(
+    () => (isSchedule || section === "schedule" ? [] : fieldsOfStep(node.kind, section, fields)),
+    [isSchedule, section, node.kind, fields],
   );
-  const [aboutOpen, setAboutOpen] = React.useState(false);
+  const layout = React.useMemo(() => splitInspectorFields(node.kind, own, node.config), [node.kind, own, node.config]);
+  // Runs and Output & input have no "More options": every field of the step shows.
+  const all = React.useMemo(() => [...layout.main, ...layout.more], [layout]);
+
+  const form = (list: readonly WorkflowFormField[], lead?: React.ReactNode) =>
+    list.length || lead ? (
+      <SchemaForm
+        nodeId={node.id}
+        fields={list}
+        config={node.config}
+        onChange={onConfig}
+        issues={issues}
+        paths={paths}
+        barePaths={paths}
+        spec={spec}
+        rows
+        lead={lead}
+      />
+    ) : null;
+
+  if (section === "schedule") {
+    return (
+      <PanelSection label="Schedule">
+        <Group>
+          <Row>
+            <ScheduleTriggerEditor
+              nodeId={node.id}
+              config={node.config}
+              issues={issues}
+              onChange={(config) => onConfig(config)}
+            />
+          </Row>
+        </Group>
+      </PanelSection>
+    );
+  }
+
+  if (section === "runs") {
+    return (
+      <PanelSection label="When it runs" description="How long this step may take before the run stops it.">
+        {form(all) ?? (
+          <p className="text-xs leading-5 text-muted-foreground">This step has no time limit to set.</p>
+        )}
+        <p className="mt-3 text-xs leading-5 text-muted-foreground">
+          Retrying a failed step, what to do after an error and turning a step off come in a later update.
+        </p>
+      </PanelSection>
+    );
+  }
+
+  if (section === "data") {
+    const output = all.filter((field) => OUTPUT_KEYS.has(field.key));
+    const input = all.filter((field) => !OUTPUT_KEYS.has(field.key));
+    const reference = (
+      <Row
+        title="Later steps read it as"
+        description="This name follows the step's name."
+        control={
+          <code className="break-all rounded bg-muted/70 px-1.5 py-0.5 font-mono text-[12px] text-foreground/85">
+            nodes.{node.id}
+          </code>
+        }
+      />
+    );
+    return (
+      <>
+        <PanelSection label="Output">{form(output, reference)}</PanelSection>
+        <PanelSection label="Input">
+          {form(input) ?? (
+            <p className="text-xs leading-5 text-muted-foreground">
+              It reads earlier steps through the values in its setup (the {"{ }"} helper in a field).
+            </p>
+          )}
+        </PanelSection>
+      </>
+    );
+  }
+
+  // ---- setup ----
   const general = issues
     .filter((issue) => !issueIsOn(issue, "config") || issue.field === "config")
-    .filter((issue) => issue.field !== "id" && issue.field !== "label");
-  const labelId = fieldDomId(node.id, "label");
-  const isSchedule = node.kind === SCHEDULE_TRIGGER_KIND;
-  // The schedule trigger's own editor covers its whole config.
-  const layout = React.useMemo(
-    () => splitInspectorFields(node.kind, isSchedule ? [] : fields, node.config),
-    [node.kind, isSchedule, fields, node.config],
-  );
+    .filter((issue) => issue.field !== "label");
   const headerField = layout.header;
-  const headerWhere = headerField ? `config.${headerField.key}` : "";
-  const headerIssues = headerField ? issues.filter((issue) => issueIsOn(issue, headerWhere)) : [];
+  const headerIssues = headerField ? issues.filter((issue) => issueIsOn(issue, `config.${headerField.key}`)) : [];
   const headerValue = headerField
     ? typeof node.config[headerField.key] === "string"
       ? (node.config[headerField.key] as string)
@@ -130,209 +187,75 @@ export function NodeInspector({
         ? headerField.default
         : (headerField.options?.[0] ?? "")
     : "";
+  const setHeader = (next: string) => {
+    if (headerField) onConfig({ ...node.config, [headerField.key]: next });
+  };
+  const headerInvalid = headerIssues.some((issue) => issue.severity === "error");
+  const lead = headerField ? (
+    <div className="px-4 py-3">
+      <div className="flex items-center justify-between gap-4">
+        <p className="text-[13.5px] font-medium text-foreground">{headerField.label}</p>
+        <span className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
+          {node.kind === LLM_KIND && headerField.key === "model" ? (
+            <LlmModelPicker
+              nodeId={node.id}
+              field={headerField}
+              value={headerValue}
+              onChange={setHeader}
+              invalid={headerInvalid}
+            />
+          ) : (
+            <HeaderChoice
+              nodeId={node.id}
+              field={headerField}
+              value={headerValue}
+              onChange={setHeader}
+              invalid={headerInvalid}
+            />
+          )}
+        </span>
+      </div>
+      <FieldIssues issues={headerIssues} />
+    </div>
+  ) : undefined;
   const moreIssues = issues.filter(
-    (issue) =>
-      issue.severity === "error" &&
-      layout.more.some((field) => issueIsOn(issue, `config.${field.key}`)),
+    (issue) => issue.severity === "error" && layout.more.some((field) => issueIsOn(issue, `config.${field.key}`)),
   );
   const moreSet = layout.more.filter((field) => isCustomised(field, node.config)).length;
-  const titleIssues = issues.filter((i) => i.field === "label" || i.field === "id");
-  const kindLabel = info?.label ?? humanizeKind(node.kind);
-  // A label that only repeats the kind ("Wait for all" on a Wait for all step)
-  // is the title on its own: the glyph and its colour already say the kind.
-  const sameAsKind = (node.label ?? "").trim().toLowerCase() === kindLabel.trim().toLowerCase();
-  // The label as it was when the field took focus: the id follows only a label that changed.
-  const labelAtFocus = React.useRef<string | null>(null);
-  const commitLabel = () => {
-    const before = labelAtFocus.current;
-    labelAtFocus.current = null;
-    const label = node.label ?? "";
-    if (before === null || before === label) return;
-    const derived = slugFromLabel(label, node.kind, taken);
-    if (derived !== node.id) onRename(derived);
-  };
-  const setHeader = (next: string) => {
-    if (!headerField) return;
-    onConfig({ ...node.config, [headerField.key]: next });
-  };
 
   return (
-    <div className="space-y-6">
-      <header className="space-y-2">
-        <h2 className="sr-only">{node.label?.trim() || node.id}</h2>
-        <div className="flex items-start gap-3">
-          <span
-            className="mt-0.5 flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl ring-1 ring-inset"
-            style={{
-              background: `hsl(${meta.accent} / 0.12)`,
-              color: `hsl(${meta.accent})`,
-              ["--tw-ring-color" as string]: `hsl(${meta.accent} / 0.22)`,
-            }}
-          >
-            <Glyph className="h-[18px] w-[18px]" aria-hidden />
-          </span>
-          {/* One wrapping row in a fixed DOM order: the kind line, then the title on
-              a line of its own — or, when the title only repeats the kind, the
-              title alone beside the pill and (i). Only classes change between the
-              two, so the title field never remounts (and keeps focus) as it is typed. */}
+    <PanelSection label="Setup" description={info?.description}>
+      <div className="space-y-4">
+        {general.length ? (
           <div
-            className={cn(
-              "flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5",
-              sameAsKind ? "min-h-10" : "gap-y-0.5",
-            )}
+            className="rounded-xl border border-destructive/25 bg-destructive/[0.05] px-3 py-2.5"
+            id={fieldDomId(node.id, "edges")}
+            tabIndex={-1}
           >
-            <p
-              className={cn(
-                "truncate text-[11px] font-semibold uppercase tracking-[0.14em]",
-                sameAsKind && "sr-only",
-              )}
-              style={{ color: `hsl(${meta.accent})` }}
-            >
-              {kindLabel}
-            </p>
-            {headerField && node.kind === LLM_KIND && headerField.key === "model" ? (
-              <LlmModelPicker
-                nodeId={node.id}
-                field={headerField}
-                value={headerValue}
-                onChange={setHeader}
-                invalid={headerIssues.some((issue) => issue.severity === "error")}
-              />
-            ) : headerField ? (
-              <HeaderChoice
-                nodeId={node.id}
-                field={headerField}
-                value={headerValue}
-                onChange={setHeader}
-                invalid={headerIssues.some((issue) => issue.severity === "error")}
-              />
-            ) : null}
-            <button
-              type="button"
-              onClick={() => setAboutOpen((value) => !value)}
-              aria-expanded={aboutOpen}
-              aria-controls={`${labelId}-about`}
-              aria-label={`About ${kindLabel}`}
-              className={cn(
-                "relative flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground/70 transition-colors after:absolute after:-inset-2.5 after:content-[''] hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring",
-                aboutOpen && "text-primary",
-              )}
-            >
-              <Info className="h-3.5 w-3.5" aria-hidden />
-            </button>
-            <input
-              id={labelId}
-              aria-label="Label"
-              value={node.label ?? ""}
-              onChange={(event) => onLabel(event.target.value)}
-              onFocus={() => {
-                labelAtFocus.current = node.label ?? "";
-              }}
-              onBlur={commitLabel}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                  commitLabel();
-                  event.currentTarget.blur();
-                }
-              }}
-              maxLength={120}
-              placeholder="Name this step"
-              aria-invalid={titleIssues.some((issue) => issue.severity === "error") || undefined}
-              className={
-                cn(
-                  "-ml-1.5 min-w-0 rounded-lg",
-                  sameAsKind
-                    ? "order-first w-auto flex-1"
-                    : "order-last w-[calc(100%+0.375rem)] basis-full",
-                ) +
-                " border border-transparent border border-transparent bg-transparent px-1.5 py-0.5 text-[17px] font-semibold tracking-tight text-foreground transition-[border-color,background-color,box-shadow] placeholder:text-muted-foreground/60 hover:border-border/60 focus-visible:border-primary/50 focus-visible:bg-background/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 aria-[invalid=true]:border-destructive/60"
-              }
-            />
+            <FieldIssues issues={general} />
           </div>
-        </div>
-        <AnimatePresence initial={false}>
-          {aboutOpen ? (
-            <motion.div
-              key="about"
-              id={`${labelId}-about`}
-              {...(reduceMotion ? REVEAL_REDUCED : REVEAL)}
-              className="space-y-1 pl-[3.25rem] text-xs leading-relaxed text-muted-foreground"
-            >
-              {info?.description ? <p>{info.description}</p> : null}
-              <p>
-                Later steps read its result as{" "}
-                <code className="break-all rounded bg-muted/70 px-1 py-px font-mono text-[11px] text-foreground/85">
-                  nodes.{node.id}
-                </code>
-                ; that name follows the label.
-              </p>
-            </motion.div>
-          ) : null}
-        </AnimatePresence>
-        <div id={fieldDomId(node.id, "id")} tabIndex={-1} className="pl-[3.25rem] empty:hidden">
-          <FieldIssues issues={[...titleIssues, ...headerIssues]} />
-        </div>
-      </header>
-
-      {general.length ? (
-        <div
-          className="rounded-xl border border-destructive/25 bg-destructive/[0.05] px-3 py-2.5"
-          id={fieldDomId(node.id, "edges")}
-          tabIndex={-1}
-        >
-          <FieldIssues issues={general} />
-        </div>
-      ) : null}
-
-      {isSchedule ? (
-        <ScheduleTriggerEditor
-          nodeId={node.id}
-          config={node.config}
-          issues={issues}
-          onChange={(config) => onConfig(config)}
-        />
-      ) : null}
-
-      {info ? (
-        layout.main.length ? (
-          <SchemaForm
-            nodeId={node.id}
-            fields={layout.main}
-            config={node.config}
-            onChange={onConfig}
-            issues={issues}
-            paths={paths}
-            barePaths={paths}
-            spec={spec}
-          />
-        ) : null
-      ) : isSchedule ? null : (
-        <p className="text-xs text-muted-foreground">
-          This kind isn&apos;t in the catalogue; its settings can&apos;t be edited here.
-        </p>
-      )}
-
-      {info && layout.more.length ? (
-        <Disclosure
-          id={fieldDomId(node.id, "advanced")}
-          title="More options"
-          defaultOpen={moreIssues.length > 0}
-          issueCount={moreIssues.length}
-          setCount={moreSet}
-        >
-          <SchemaForm
-            nodeId={node.id}
-            fields={layout.more}
-            config={node.config}
-            onChange={onConfig}
-            issues={issues}
-            paths={paths}
-            barePaths={paths}
-            spec={spec}
-          />
-        </Disclosure>
-      ) : null}
-    </div>
+        ) : null}
+        {info ? (
+          (form(layout.main, lead) ?? (
+            <p className="text-xs leading-5 text-muted-foreground">This step has nothing to set up.</p>
+          ))
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            This kind isn&apos;t in the catalogue; its settings can&apos;t be edited here.
+          </p>
+        )}
+        {info && layout.more.length ? (
+          <Disclosure
+            id={fieldDomId(node.id, "advanced")}
+            title="More options"
+            defaultOpen={moreIssues.length > 0}
+            issueCount={moreIssues.length}
+            setCount={moreSet}
+          >
+            {form(layout.more)}
+          </Disclosure>
+        ) : null}
+      </div>
+    </PanelSection>
   );
 }

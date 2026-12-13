@@ -17,6 +17,7 @@ import { ToolCallList } from "./ToolCallList";
 import { StepInput, StepOutput } from "./StepOutput";
 import { ValueTree } from "./ValueTree";
 import { UnderlineTabs } from "@/shared/ui/underline-tabs";
+import { PanelSection } from "@/shared/ui/panel";
 
 type ExecutionDetailsProps = {
   execution: WorkflowExecution;
@@ -77,7 +78,7 @@ function StateTab({ execution }: { execution: WorkflowExecution }) {
 }
 
 /**
- * One execution's details: its header (step, Run N when it ran more than once,
+ * One execution's details, on the panel pattern's sections: its header (step, Run N when it ran more than once,
  * status, timing, branch), its
  * error, the approval it waits on, and tabs — Input (the resolved config it
  * ran with), Output (a summary of what it did per kind, then the rest as a
@@ -107,7 +108,7 @@ export function ExecutionDetails({
   };
 
   return (
-    <section aria-label={`${label} details`} className="min-w-0 space-y-4">
+    <section aria-label={`${label} details`} className="min-w-0 space-y-6">
       {!hideTitle ? (
         <header className="flex min-w-0 items-start gap-3">
           <KindTile kind={kind} size="md" className="mt-0.5" />
@@ -178,7 +179,7 @@ export function ExecutionDetails({
         />
       ) : null}
 
-      <div>
+      <PanelSection label="Data">
         <UnderlineTabs
           tabs={DETAIL_TABS.map((entry) => ({ ...entry, count: counts[entry.id] || null }))}
           value={tab}
@@ -208,7 +209,7 @@ export function ExecutionDetails({
           {tab === "tools" ? <ToolCallList calls={execution.toolCalls} /> : null}
           </motion.div>
         </div>
-      </div>
+      </PanelSection>
     </section>
   );
 }

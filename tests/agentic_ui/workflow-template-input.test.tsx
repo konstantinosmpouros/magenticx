@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import catalogJson from "./fixtures/workflow-catalog.json";
@@ -267,7 +267,12 @@ describe("template chip editor", () => {
 });
 
 describe("data from earlier steps in a field", () => {
-  const renderInspector = (spec: WorkflowSpec, nodeId: string, onConfig = vi.fn()) => {
+  const renderInspector = (
+    spec: WorkflowSpec,
+    nodeId: string,
+    onConfig = vi.fn(),
+    section: "setup" | "runs" | "data" = "setup",
+  ) => {
     const target = spec.nodes.find((entry) => entry.id === nodeId)!;
     // An LLM step's model picker reads the user's models (plan 47) through a query.
     render(
@@ -278,8 +283,7 @@ describe("data from earlier steps in a field", () => {
             info={info(target.kind)}
             spec={spec}
             issues={[]}
-            onRename={vi.fn()}
-            onLabel={vi.fn()}
+            section={section}
             onConfig={onConfig}
           />
         </TooltipProvider>
@@ -311,21 +315,25 @@ describe("data from earlier steps in a field", () => {
     expect(screen.queryByRole("button", { name: /^More options/ })).toBeNull();
   });
 
-  it("says how later steps read a step behind its (i), not in a fold of its own", () => {
+  it("says how later steps read a step on its Output & input step, not in its setup", () => {
     renderInspector(linear(), "fetch");
     expect(screen.queryByText("nodes.fetch")).toBeNull();
-    // The header's (i) comes first, before any field's own.
-    fireEvent.click(screen.getAllByRole("button", { name: /^About / })[0]);
-    expect(screen.getByText("nodes.fetch")).toBeInTheDocument();
+    cleanup();
+    renderInspector(linear(), "fetch", vi.fn(), "data");
+    expect(screen.getByText("Later steps read it as")).toBeInTheDocument();
+    expect(screen.getByText("nodes.fetch", { exact: false })).toBeInTheDocument();
     expect(screen.queryByText(/Save to a variable/)).toBeNull();
   });
 
-  it("folds an HTTP step's rarely used settings under More options, and its method in the header", () => {
+  it("folds an HTTP step's rarely used settings under More options, its method first, its timeout on When it runs", () => {
     renderInspector(linear(), "fetch");
     expect(screen.getByRole("combobox", { name: "Method" })).toBeInTheDocument();
     expect(screen.queryByText("Headers")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /^More options/ }));
     expect(screen.getByText("Headers")).toBeInTheDocument();
+    expect(screen.queryByText("Timeout")).toBeNull();
+    cleanup();
+    renderInspector(linear(), "fetch", vi.fn(), "runs");
     expect(screen.getByText("Timeout")).toBeInTheDocument();
   });
 

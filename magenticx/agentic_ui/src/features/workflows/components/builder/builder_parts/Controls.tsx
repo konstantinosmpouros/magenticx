@@ -23,6 +23,7 @@ export function ChoiceSelect({
   invalid,
   describedBy,
   placeholder = "Choose",
+  disabled = false,
 }: {
   id?: string;
   value: string;
@@ -33,9 +34,10 @@ export function ChoiceSelect({
   invalid?: boolean;
   describedBy?: string;
   placeholder?: string;
+  disabled?: boolean;
 }) {
   return (
-    <Select value={value || undefined} onValueChange={onChange}>
+    <Select value={value || undefined} onValueChange={onChange} disabled={disabled}>
       <SelectTrigger
         id={id}
         aria-label={ariaLabel}

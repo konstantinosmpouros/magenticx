@@ -273,6 +273,29 @@ export type WorkflowScheduleConfig = {
 /** What is picked on the canvas: nodes and edges (multi-select), or nothing (the workflow's settings). */
 export type WorkflowBuilderSelection = { nodes: string[]; edges: string[] };
 
+// ---------- The step editor and settings wizards (plan 50 §3.3) ----------
+
+/**
+ * A step of the step editor: Setup, When it runs, Test, Output & input; a
+ * trigger's Starts and Schedule.
+ */
+export type StepWizardStepId = "setup" | "runs" | "test" | "data" | "starts" | "schedule";
+
+/** A step of the workflow settings wizard. */
+export type SettingsWizardStepId = "general" | "notify" | "inputs" | "vars";
+
+/** One wizard step as a list names it (its content is the component's). */
+export type WizardStepDef<Id extends string> = { id: Id; label: string };
+
+/**
+ * Which wizard is open over the builder: a step's (the single picked node)
+ * or the workflow's settings, the step it opens at (null: the first), and a
+ * token that changes on every open so the wizard starts afresh.
+ */
+export type BuilderEditorState =
+  | { target: "node"; start: StepWizardStepId | null; token: number }
+  | { target: "settings"; start: SettingsWizardStepId | null; token: number };
+
 /** The builder page's props (`features/workflows`), from its route view. */
 export type WorkflowBuilderPageProps = {
   /** The workflow being edited; null on `/workflows/new`. */

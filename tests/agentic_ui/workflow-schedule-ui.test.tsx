@@ -343,10 +343,15 @@ describe("the builder's schedule trigger", () => {
     await waitFor(() => expect(node("fetch")).not.toBeNull());
     typeTemplate(await screen.findByLabelText(/^URL/), "https://example.com/a");
 
-    // Back on the trigger: its schedule editor (no manual/schedule switch: another start is another step).
+    // Back on the trigger (Enter opens its editor): Starts, then its Schedule step.
     fireEvent.click(node("trigger")!);
-    expect(await screen.findByTestId("schedule-trigger-editor")).toBeInTheDocument();
-    expect(screen.queryByRole("radiogroup", { name: "How the workflow starts" })).toBeNull();
+    fireEvent.keyDown(node("trigger")!, { key: "Enter" });
+    const wizard = await screen.findByTestId("workflow-step-wizard");
+    expect(within(wizard).getByRole("radio", { name: /Schedule/ })).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(within(wizard).getByRole("button", { name: /^Step 2: Schedule/ }));
+    // Visible once the panel's fade-in ends.
+    const editor = await screen.findByTestId("schedule-trigger-editor");
+    await waitFor(() => expect(editor).toBeVisible());
     expect(
       within(node("trigger")!).getByTestId("workflow-node-subtitle-trigger"),
     ).toHaveTextContent("Every day");
@@ -358,15 +363,20 @@ describe("the builder's schedule trigger", () => {
     expect(within(node("trigger")!).getByTestId("workflow-node-issues-trigger")).toHaveTextContent(
       "1",
     );
-    fireEvent.keyDown(screen.getByRole("button", { name: /issue/ }), { key: "Enter" });
-    expect(
-      (await screen.findAllByText("The shortest interval is 5 minutes.")).length,
-    ).toBeGreaterThan(1);
-    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
-    fireEvent.change(screen.getByLabelText("Interval amount"), { target: { value: "10" } });
+    // The Issues menu lists it; picking it opens the editor at the Schedule step, its dot red.
+    await shutEditor();
+    fireEvent.keyDown(screen.getByRole("button", { name: /issues?: show them/ }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: /The shortest interval is 5 minutes/ }));
+    const again = await screen.findByTestId("workflow-step-wizard");
+    expect(within(again).getByRole("button", { name: /^Step 2: Schedule \(has an issue\)/ })).toHaveAttribute(
+      "aria-current",
+      "step",
+    );
+    fireEvent.change(within(again).getByLabelText("Interval amount"), { target: { value: "10" } });
     await waitFor(() =>
       expect(screen.queryByText("The shortest interval is 5 minutes.")).toBeNull(),
     );
+    await shutEditor();
 
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
     await waitFor(() => expect(api.createWorkflow).toHaveBeenCalledTimes(1));
@@ -393,10 +403,19 @@ describe("the builder's schedule trigger", () => {
     // the checks flag it (a workflow has exactly one).
     await addFromPicker("Manual trigger");
     await waitFor(() => expect(node("trigger_2")).not.toBeNull());
-    fireEvent.keyDown(screen.getByRole("button", { name: /issue/ }), { key: "Enter" });
+    await shutEditor();
+    fireEvent.keyDown(screen.getByRole("button", { name: /issues?: show them/ }), { key: "Enter" });
     expect(await screen.findAllByText("A workflow has exactly one trigger.")).not.toHaveLength(0);
   });
 });
+
+/** The step editor's ×: the canvas and header are reachable again. */
+async function shutEditor() {
+  const wizard = screen.queryByTestId("workflow-step-wizard");
+  if (!wizard) return;
+  fireEvent.click(within(wizard).getByRole("button", { name: "Close the step editor" }));
+  await waitFor(() => expect(screen.queryByTestId("workflow-step-wizard")).toBeNull());
+}
 
 /** Add step (over the canvas), then a kind from the step picker (a suggested one is listed twice). */
 async function addFromPicker(label: string) {

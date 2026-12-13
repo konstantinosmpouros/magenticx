@@ -5,10 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { typeTemplate } from "./templateField";
 
 /**
- * The workflow builder's motion: the inspector drawer is an overlay (opening
- * or closing it never re-frames or moves the graph; a step under it is brought
- * into view once, after the slide); typing in the drawer, a tooltip, or the
- * server's verdict arriving moves nothing (no view call, no drawer remount,
+ * The workflow builder's motion: the step editor is an overlay (opening or
+ * closing it never re-frames or moves the graph; an issue picked centres its
+ * step once); typing in the editor, a tooltip, or the
+ * server's verdict arriving moves nothing (no view call, no editor remount,
  * only the edited step's card changes); the step picker is an overlay too
  * (opening it never resizes the canvas or moves the graph), and its search
  * filters the steps; and a real resize of the canvas (the app sidebar, the window)
@@ -170,16 +170,23 @@ async function addFromPicker(label: string) {
 
 /**
  * A new workflow is an empty canvas: the user starts it with the trigger from
- * the step picker (it is picked once added; the drawer is shut again here,
+ * the step picker (it is picked and opened once added; the editor is shut again here,
  * and the first step's framing settles, before a test measures anything).
  */
 async function addTrigger() {
   await addFromPicker("Manual trigger");
   await waitFor(() => expect(node("trigger")).not.toBeNull());
-  const drawer = await screen.findByTestId("workflow-inspector-drawer");
-  fireEvent.click(within(drawer).getByRole("button", { name: "Close the inspector" }));
-  await waitFor(() => expect(screen.queryByTestId("workflow-inspector-drawer")).toBeNull());
+  await closeEditor();
   await settle();
+}
+
+const editorEl = () => screen.queryByTestId("workflow-step-wizard");
+
+/** The step editor's ×. */
+async function closeEditor() {
+  const wizard = await screen.findByTestId("workflow-step-wizard");
+  fireEvent.click(within(wizard).getByRole("button", { name: "Close the step editor" }));
+  await waitFor(() => expect(editorEl()).toBeNull());
 }
 
 beforeEach(() => {
@@ -207,7 +214,7 @@ afterEach(() => {
 });
 
 describe("workflow builder motion", () => {
-  it("opens and closes the drawer without re-framing or moving the graph", async () => {
+  it("opens and closes the step editor without re-framing or moving the graph", async () => {
     renderBuilder();
     await screen.findByTestId("react-flow");
     await addTrigger();
@@ -216,30 +223,27 @@ describe("workflow builder motion", () => {
     view.setCenter.mockClear();
 
     fireEvent.click(node("trigger")!);
-    await screen.findByTestId("workflow-inspector-drawer");
+    // Enter on the picked step opens its editor.
+    fireEvent.keyDown(node("trigger")!, { key: "Enter" });
+    await screen.findByTestId("workflow-step-wizard");
     await settle();
-    // Another step's content swaps in the open drawer: still nothing moves.
-    fireEvent.click(node("trigger")!);
-    fireEvent.click(within(screen.getByTestId("workflow-inspector-drawer")).getByRole("button", { name: "Close the inspector" }));
-    await waitFor(() => expect(screen.queryByTestId("workflow-inspector-drawer")).toBeNull());
+    await closeEditor();
     await settle();
 
     expect(view.fitView).not.toHaveBeenCalled();
     expect(view.setViewport).not.toHaveBeenCalled();
-    // At most one move to bring the picked step out from under the drawer,
-    // made after the slide, never frame by frame.
-    expect(view.setCenter.mock.calls.length).toBeLessThanOrEqual(1);
+    expect(view.setCenter).not.toHaveBeenCalled();
   });
 
-  it("types 20 characters in an inspector field without moving the view or remounting the drawer", async () => {
+  it("types 20 characters in an editor field without moving the view or remounting the editor", async () => {
     renderBuilder();
     await screen.findByTestId("react-flow");
     await addTrigger();
     fireEvent.click(node("trigger")!);
     await addFromPicker("HTTP request");
-    const drawer = await screen.findByTestId("workflow-inspector-drawer");
+    const drawer = await screen.findByTestId("workflow-step-wizard");
     const url = await within(drawer).findByLabelText(/^URL/);
-    const body = within(drawer).getByRole("region", { name: "Inspector" }).firstElementChild;
+    const body = within(drawer).getByRole("group", { name: "Setup" }).firstElementChild;
     await settle();
     view.fitView.mockClear();
     view.setViewport.mockClear();
@@ -262,9 +266,9 @@ describe("workflow builder motion", () => {
     expect(view.setViewport).not.toHaveBeenCalled();
     expect(view.setCenter).not.toHaveBeenCalled();
     expect(view.fitView).not.toHaveBeenCalled();
-    // The same drawer, the same content element, the same field: nothing remounted.
-    expect(screen.getByTestId("workflow-inspector-drawer")).toBe(drawer);
-    expect(within(drawer).getByRole("region", { name: "Inspector" }).firstElementChild).toBe(body);
+    // The same editor, the same content element, the same field: nothing remounted.
+    expect(screen.getByTestId("workflow-step-wizard")).toBe(drawer);
+    expect(within(drawer).getByRole("group", { name: "Setup" }).firstElementChild).toBe(body);
     expect(within(drawer).getByLabelText(/^URL/)).toBe(url);
     // A config edit shows on no card: the steps React Flow holds are the same objects.
     const after = view.nodeProps[view.nodeProps.length - 1];
@@ -277,7 +281,7 @@ describe("workflow builder motion", () => {
     await addTrigger();
     fireEvent.click(node("trigger")!);
     await addFromPicker("HTTP request");
-    const drawer = await screen.findByTestId("workflow-inspector-drawer");
+    const drawer = await screen.findByTestId("workflow-step-wizard");
     const url = await within(drawer).findByLabelText(/^URL/);
     typeTemplate(url, "https://x.io/{{input.a,b}}");
     const issues = await waitFor(() => {
@@ -294,28 +298,30 @@ describe("workflow builder motion", () => {
     await addTrigger();
     fireEvent.click(node("trigger")!);
     await addFromPicker("HTTP request");
-    let drawer = await screen.findByTestId("workflow-inspector-drawer");
+    let drawer = await screen.findByTestId("workflow-step-wizard");
     typeTemplate(await within(drawer).findByLabelText(/^URL/), "https://x.io/{{input.a}}");
-    fireEvent.click(within(drawer).getByRole("button", { name: "Close the inspector" }));
-    await waitFor(() => expect(screen.queryByTestId("workflow-inspector-drawer")).toBeNull());
+    await closeEditor();
     await settle();
     view.setCenter.mockClear();
 
     fireEvent.keyDown(await screen.findByRole("button", { name: /issues?: show them/ }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: /undeclared input 'a'/ }));
-    drawer = await screen.findByTestId("workflow-inspector-drawer");
-    expect(within(drawer).getByText("Edit the step")).toBeInTheDocument();
+    drawer = await screen.findByTestId("workflow-step-wizard");
+    // Open at the step that holds the field (Setup), its dot red like the pill.
+    expect(within(drawer).getByRole("button", { name: /^Step 1: Setup \(has an issue\)/ })).toHaveAttribute(
+      "aria-current",
+      "step",
+    );
     expect(within(drawer).getByLabelText(/^URL/)).toBeInTheDocument();
-    // Centred once the drawer has slid in, even though it was in view.
+    // Centred once, even though it was in view.
     await waitFor(() => expect(view.setCenter).toHaveBeenCalledTimes(1));
   });
 
-  it("opens a tooltip on the canvas chrome with the drawer open without moving the view", async () => {
+  it("opens a tooltip on the canvas chrome with a step picked without moving the view", async () => {
     renderBuilder();
     await screen.findByTestId("react-flow");
     await addTrigger();
     fireEvent.click(node("trigger")!);
-    await screen.findByTestId("workflow-inspector-drawer");
     await settle();
     view.fitView.mockClear();
     view.setViewport.mockClear();

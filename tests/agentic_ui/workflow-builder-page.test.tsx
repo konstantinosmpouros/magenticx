@@ -51,7 +51,9 @@ vi.mock("@xyflow/react", async () => {
     onSelectionChange,
     onPaneContextMenu,
     onNodeContextMenu,
+    onNodeDoubleClick,
   }: {
+    onNodeDoubleClick?: (event: React.MouseEvent, node: MockNode) => void;
     onPaneContextMenu?: (event: React.MouseEvent) => void;
     onNodeContextMenu?: (event: React.MouseEvent, node: MockNode) => void;
     nodes: MockNode[];
@@ -85,6 +87,7 @@ vi.mock("@xyflow/react", async () => {
               aria-label={node.ariaLabel}
               onClick={() => onSelectionChange?.({ nodes: [node], edges: [] })}
               onContextMenu={(event) => onNodeContextMenu?.(event, node)}
+              onDoubleClick={(event) => onNodeDoubleClick?.(event, node)}
             >
               <NodeView id={node.id} data={node.data} />
             </div>
@@ -206,7 +209,8 @@ function renderLeavable(sidebarOpen: boolean) {
 }
 
 const canvas = () => screen.findByTestId("react-flow");
-const drawerEl = () => screen.queryByTestId("workflow-inspector-drawer");
+const wizardEl = () => screen.queryByTestId("workflow-step-wizard");
+const settingsEl = () => screen.queryByTestId("workflow-settings-wizard");
 const node = (id: string) =>
   document.querySelector<HTMLElement>(`.react-flow__node[data-id="${id}"]`);
 
@@ -232,10 +236,25 @@ async function addFromPicker(label: string) {
   fireEvent.click((await within(picker).findAllByRole("button", { name: `Add ${label}` }))[0]);
 }
 
-/** The user starts the workflow: the trigger from the step picker (picked once added). */
+/** The step editor's ×, if it is open: the canvas and header are reachable again. */
+async function shutEditor() {
+  const wizard = wizardEl();
+  if (!wizard) return;
+  fireEvent.click(within(wizard).getByRole("button", { name: "Close the step editor" }));
+  await waitFor(() => expect(wizardEl()).toBeNull());
+}
+
+/** Enter on a step's card: its editor opens. */
+async function openStep(id: string) {
+  fireEvent.keyDown(node(id)!, { key: "Enter" });
+  return screen.findByTestId("workflow-step-wizard");
+}
+
+/** The user starts the workflow: the trigger from the step picker (picked once added; its editor shut again). */
 async function addTrigger() {
   await addFromPicker("Manual trigger");
   await waitFor(() => expect(node("trigger")).not.toBeNull());
+  await shutEditor();
 }
 
 /** The header's ⋯ menu, then one of its items. */
@@ -268,11 +287,14 @@ describe("workflow builder page", () => {
     });
     renderAt("/workflows/new");
     await buildFetchAfterTrigger();
+    await shutEditor();
     // `input.x` is not declared: the issues pill says so at once.
     fireEvent.keyDown(screen.getByRole("button", { name: /issue/ }), { key: "Enter" });
     expect(await screen.findAllByText(/undeclared input 'x'/)).not.toHaveLength(0);
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    await openStep("fetch");
     typeTemplate(await screen.findByLabelText(/^URL/), "https://example.com/a");
+    await shutEditor();
 
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
     await waitFor(() => expect(api.createWorkflow).toHaveBeenCalledTimes(1));
@@ -296,7 +318,10 @@ describe("workflow builder page", () => {
     api.updateWorkflow.mockImplementation(async (_user: string, _id: string, spec: WorkflowSpec) =>
       saved(spec, 2),
     );
-    fireEvent.change(screen.getByLabelText("Label"), { target: { value: "Poll" } });
+    await openStep("fetch");
+    fireEvent.change(screen.getByLabelText("Step name"), { target: { value: "Poll" } });
+    fireEvent.blur(screen.getByLabelText("Step name"));
+    await shutEditor();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(api.updateWorkflow).toHaveBeenCalledTimes(1));
     expect(api.updateWorkflow.mock.calls[0][1]).toBe("wf-9");
@@ -310,7 +335,6 @@ describe("workflow builder page", () => {
     await canvas();
     await addTrigger();
     fireEvent.click(node("trigger")!);
-    await screen.findByTestId("workflow-inspector-drawer");
     reported.length = 0;
     await addFromPicker("HTTP request");
     await waitFor(() => expect(node("fetch")).not.toBeNull());
@@ -318,11 +342,8 @@ describe("workflow builder page", () => {
     // React Flow's stale "trigger" was never handed back: the pick went to the new step and stayed.
     expect(reported.filter((ids) => ids.join() === "trigger")).toEqual([]);
     expect(reported.at(-1)).toEqual(["fetch"]);
-    expect(
-      within(screen.getByTestId("workflow-inspector-drawer")).getByRole("heading", {
-        name: "fetch",
-      }),
-    ).toBeInTheDocument();
+    // Added by click: its editor opens on it.
+    expect(within(await screen.findByTestId("workflow-step-wizard")).getByText("HTTP request")).toBeInTheDocument();
   });
 
   it("places a 422's issues in the issues pill and stays put", async () => {
@@ -344,10 +365,12 @@ describe("workflow builder page", () => {
     fireEvent.click(node("trigger")!);
     await addFromPicker("HTTP request");
     typeTemplate(await screen.findByLabelText(/^URL/), "https://example.com");
+    await shutEditor();
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
     await waitFor(() => expect(api.createWorkflow).toHaveBeenCalled());
     expect(await screen.findAllByText("The URL is refused.")).not.toHaveLength(0);
     expect(screen.getByTestId("where").textContent).toBe("/workflows/new");
+    await shutEditor();
     expect(screen.getByRole("button", { name: "Create" })).toBeInTheDocument();
   });
 
@@ -357,6 +380,7 @@ describe("workflow builder page", () => {
     // Added with nothing picked: unconnected, and its URL is empty.
     await addFromPicker("HTTP request");
     await waitFor(() => expect(node("fetch")).not.toBeNull());
+    await shutEditor();
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
     await waitFor(() =>
       expect(within(node("fetch")!).getByTestId("workflow-node-issues-fetch")).toBeInTheDocument(),
@@ -410,26 +434,69 @@ describe("workflow builder page", () => {
     expect(within(node("trigger")!).queryByRole("button", { name: "Add the next step" })).toBeNull();
   });
 
-  it("opens the inspector as a drawer on a pick, and closes it with × or Esc", async () => {
+  it("picks a step on a click; opens its editor on a double-click or Enter; closes it with × or Esc", async () => {
     renderAt("/workflows/new");
     await canvas();
-    // Nothing picked: no drawer at all (nothing of it left at the canvas's edge).
-    expect(drawerEl()).toBeNull();
-    await addTrigger();
+    expect(wizardEl()).toBeNull();
+    // Added by click: its editor opened. Close it: the step stays picked.
+    await addFromPicker("Manual trigger");
+    await screen.findByTestId("workflow-step-wizard");
+    await shutEditor();
 
+    // A click only picks.
     fireEvent.click(node("trigger")!);
-    const drawer = await screen.findByTestId("workflow-inspector-drawer");
-    expect(drawer).toHaveAttribute("data-state", "open");
-    expect(within(drawer).getByText("Edit the step")).toBeInTheDocument();
-    fireEvent.click(within(drawer).getByRole("button", { name: "Close the inspector" }));
-    await waitFor(() => expect(drawerEl()).toBeNull());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(wizardEl()).toBeNull();
 
-    fireEvent.click(node("trigger")!);
-    const again = await screen.findByTestId("workflow-inspector-drawer");
-    fireEvent.keyDown(within(again).getByRole("button", { name: "Close the inspector" }), {
-      key: "Escape",
-    });
-    await waitFor(() => expect(drawerEl()).toBeNull());
+    fireEvent.doubleClick(node("trigger")!);
+    const wizard = await screen.findByTestId("workflow-step-wizard");
+    expect(within(wizard).getByRole("button", { name: /^Step 1: Starts/ })).toHaveAttribute("aria-current", "step");
+    fireEvent.keyDown(within(wizard).getByLabelText("Step name"), { key: "Escape" });
+    await waitFor(() => expect(wizardEl()).toBeNull());
+
+    fireEvent.keyDown(node("trigger")!, { key: "Enter" });
+    await screen.findByTestId("workflow-step-wizard");
+  });
+
+  it("moves between steps in workflow order with ‹ ›; Done on the last step shuts the editor", async () => {
+    const spec: WorkflowSpec = {
+      version: 1,
+      name: "Chain",
+      description: "",
+      inputs: [],
+      // Placed right to left: ‹ › follow the edges, not the canvas.
+      nodes: [
+        { id: "last", kind: "end", label: "Last", config: {}, position: { x: 0, y: 0 } },
+        { id: "fetch", kind: "fetch", label: "Fetch it", config: { url: "https://x.io" }, position: { x: 200, y: 0 } },
+        { id: "start", kind: "trigger.manual", label: "Go", config: {}, position: { x: 400, y: 0 } },
+      ],
+      edges: [
+        { id: "e1", source: "start", target: "fetch", branch: null },
+        { id: "e2", source: "fetch", target: "last", branch: null },
+      ],
+    };
+    api.getWorkflow.mockResolvedValue(saved(spec, 1));
+    renderAt("/workflows/wf-9/edit");
+    await canvas();
+    await waitFor(() => expect(node("start")).not.toBeNull());
+    let wizard = await openStep("start");
+    expect(within(wizard).getByLabelText("Step name")).toHaveValue("Go");
+    const nextStep = () =>
+      fireEvent.click(within(wizardEl()!).getByRole("button", { name: "Next step in the workflow" }));
+    nextStep();
+    await waitFor(() => expect(within(wizardEl()!).getByLabelText("Step name")).toHaveValue("Fetch it"));
+    nextStep();
+    await waitFor(() => expect(within(wizardEl()!).getByLabelText("Step name")).toHaveValue("Last"));
+    // Round and round: past the last is the first; ‹ goes back.
+    nextStep();
+    await waitFor(() => expect(within(wizardEl()!).getByLabelText("Step name")).toHaveValue("Go"));
+    fireEvent.click(within(wizardEl()!).getByRole("button", { name: "Previous step in the workflow" }));
+    await waitFor(() => expect(within(wizardEl()!).getByLabelText("Step name")).toHaveValue("Last"));
+    wizard = wizardEl()!;
+    // On its last step, Done shuts it.
+    fireEvent.click(within(wizard).getByRole("button", { name: /^Next$/ }));
+    fireEvent.click(within(wizard).getByRole("button", { name: /Done/ }));
+    await waitFor(() => expect(wizardEl()).toBeNull());
   });
 
   it("deletes any step, a trigger too, from its card; the inspector has no delete of its own", async () => {
@@ -438,7 +505,8 @@ describe("workflow builder page", () => {
     await addTrigger();
     await addFromPicker("Manual trigger");
     await waitFor(() => expect(node("trigger_2")).not.toBeNull());
-    expect(within(screen.getByTestId("workflow-inspector-drawer")).queryByRole("button", { name: /Delete step/ })).toBeNull();
+    expect(within(screen.getByTestId("workflow-step-wizard")).queryByRole("button", { name: /Delete/ })).toBeNull();
+    await shutEditor();
     fireEvent.click(within(node("trigger_2")!).getByRole("button", { name: /^Delete / }));
     await waitFor(() => expect(node("trigger_2")).toBeNull());
     fireEvent.click(within(node("trigger")!).getByRole("button", { name: /^Delete / }));
@@ -490,6 +558,7 @@ describe("workflow builder page", () => {
     renderAt("/workflows/new");
     await buildFetchAfterTrigger();
     typeTemplate(await screen.findByLabelText(/^URL/), "https://example.com/a");
+    await shutEditor();
     await waitFor(() => expect(window.localStorage.getItem(key)).not.toBeNull(), { timeout: 2000 });
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
     await waitFor(() => expect(api.createWorkflow).toHaveBeenCalledTimes(1));
@@ -498,41 +567,43 @@ describe("workflow builder page", () => {
     expect(window.localStorage.getItem("workflow-draft:u1:wf-9")).toBeNull();
   });
 
-  it("leaves nothing of a shut drawer in the canvas frame, which clips", async () => {
+  it("leaves nothing of a shut editor in the canvas frame, which clips", async () => {
     renderAt("/workflows/new");
     await canvas();
     const frame = screen.getByTestId("workflow-canvas-frame");
     // Clipped, and no scroll container: nothing inside can scroll it sideways.
     expect(frame.className).toMatch(/\boverflow-clip\b/);
     await moreAction(/Settings/);
-    const drawer = await screen.findByTestId("workflow-inspector-drawer");
-    fireEvent.click(within(drawer).getByRole("button", { name: "Close the inspector" }));
-    await waitFor(() => expect(drawerEl()).toBeNull());
-    // No region, no close button, no inspector left behind (hidden or not).
-    expect(within(frame).queryByRole("region", { name: "Inspector", hidden: true })).toBeNull();
-    expect(
-      within(frame).queryByRole("button", { name: "Close the inspector", hidden: true }),
-    ).toBeNull();
-    expect(within(frame).queryByLabelText("Edit the selection")).toBeNull();
+    const wizard = await screen.findByTestId("workflow-settings-wizard");
+    fireEvent.click(within(wizard).getByRole("button", { name: "Close the settings" }));
+    await waitFor(() => expect(settingsEl()).toBeNull());
+    expect(within(frame).queryByRole("dialog", { hidden: true })).toBeNull();
+    expect(within(frame).queryByRole("button", { name: "Close the settings", hidden: true })).toBeNull();
   });
 
-  it("opens the workflow's settings from the ⋯ menu; a pick takes the drawer over", async () => {
+  it("opens the workflow's settings from the ⋯ menu as a wizard, and a step's editor in its place", async () => {
     renderAt("/workflows/new");
     await canvas();
-    expect(drawerEl()).toBeNull();
+    expect(settingsEl()).toBeNull();
     await moreAction(/Settings/);
-    const drawer = await screen.findByTestId("workflow-inspector-drawer");
-    expect(within(drawer).getByText("Workflow settings")).toBeInTheDocument();
+    const settings = await screen.findByTestId("workflow-settings-wizard");
+    expect(within(settings).getByText("Workflow settings")).toBeInTheDocument();
+    for (const [n, label] of [[1, "General"], [2, "Notifications"], [3, "Inputs"], [4, "Variables"]] as const) {
+      expect(within(settings).getByRole("button", { name: new RegExp(`^Step ${n}: ${label}`) })).toBeInTheDocument();
+    }
+    // Notify me is shown, not stored yet.
+    fireEvent.click(within(settings).getByRole("button", { name: /^Step 2: Notifications/ }));
+    expect(within(settings).getByRole("combobox", { name: "Notify me" })).toBeDisabled();
 
-    await addTrigger();
-    fireEvent.click(node("trigger")!);
-    await waitFor(() => expect(within(drawerEl()!).getByText("Edit the step")).toBeInTheDocument());
+    await addFromPicker("Manual trigger");
+    await waitFor(() => expect(settingsEl()).toBeNull());
+    expect(await screen.findByTestId("workflow-step-wizard")).toBeInTheDocument();
 
-    // Settings again: the pick is dropped, the settings show.
+    // Settings again (the step editor shut): the settings open in its place.
+    await shutEditor();
     await moreAction(/Settings/);
-    await waitFor(() =>
-      expect(within(drawerEl()!).getByText("Workflow settings")).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(settingsEl()).not.toBeNull());
+    expect(wizardEl()).toBeNull();
   });
 
   it("shows each kind in the step picker with its accent tile, label and description", async () => {
@@ -561,6 +632,7 @@ describe("workflow builder page", () => {
     fireEvent.click(trigger);
     expect(document.querySelectorAll(".react-flow__node")).toHaveLength(1);
     expect(screen.queryByTestId("workflow-canvas-empty")).toBeNull();
+    await shutEditor();
     // The search narrows the list; a miss says so and offers to clear.
     picker = await openPicker();
     fireEvent.change(within(picker).getByRole("searchbox", { name: "Search steps" }), {

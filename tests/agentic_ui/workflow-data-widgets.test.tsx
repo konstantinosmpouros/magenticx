@@ -5,6 +5,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import catalogJson from "./fixtures/workflow-catalog.json";
 import { NodeInspector } from "@/features/workflows/components/builder/builder_parts/NodeInspector";
+import { StepWizard } from "@/features/workflows/components/builder/builder_parts/step_wizard_parts/StepWizard";
+import { TooltipProvider } from "@/shared/ui/tooltip";
 import { SchemaForm } from "@/features/workflows/components/builder/builder_parts/SchemaForm";
 import { draftReducer } from "@/features/workflows/lib/builder/draft";
 import { slugFromLabel } from "@/features/workflows/lib/builder/ids";
@@ -343,8 +345,8 @@ describe("checks", () => {
   });
 });
 
-describe("inspector: the id follows the label", () => {
-  it("renames on blur, rewriting references, and shows the new name behind the (i)", () => {
+describe("step editor: the id follows the name", () => {
+  it("renames on blur, rewriting references, and shows the new name on Output & input", () => {
     let spec = graph({
       calc: { inputs: { s: "{{nodes.summarize.output.text}}" } },
       extract: { thread: "summarize" },
@@ -360,32 +362,41 @@ describe("inspector: the id follows the label", () => {
     const tree = () => {
       const current = spec.nodes.find((entry) => entry.id === selected)!;
       return (
-        <NodeInspector
-          key={selected}
+        <StepWizard
           node={current}
           info={info(current.kind)}
           spec={spec}
+          catalog={catalog}
           issues={[]}
+          compact={false}
+          start={null}
+          nav={null}
+          onClose={vi.fn()}
           onRename={onRename}
           onLabel={onLabel}
           onConfig={vi.fn()}
+          onKind={vi.fn()}
         />
       );
     };
     // An LLM step's model picker reads the user's models (plan 47) through a query.
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const view = render(tree(), {
-      wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>
+          <TooltipProvider>{children}</TooltipProvider>
+        </QueryClientProvider>
+      ),
     });
     expect(screen.queryByLabelText(/^Step id/)).toBeNull();
 
-    const label = screen.getByLabelText("Label");
+    const label = screen.getByLabelText("Step name");
     fireEvent.focus(label);
     fireEvent.change(label, { target: { value: "Σύντομη περίληψη" } });
     view.rerender(tree());
     // Typing alone never renames.
     expect(onRename).not.toHaveBeenCalled();
-    fireEvent.blur(screen.getByLabelText("Label"));
+    fireEvent.blur(screen.getByLabelText("Step name"));
     expect(onRename).toHaveBeenCalledWith("syntomi_perilipsi");
     view.rerender(tree());
 
@@ -393,9 +404,10 @@ describe("inspector: the id follows the label", () => {
     expect(configOf(spec, "extract").thread).toBe("syntomi_perilipsi");
     expect(spec.edges.some((edge) => edge.source === "syntomi_perilipsi")).toBe(true);
 
-    // The header's (i) comes first, before any field's own.
-    fireEvent.click(screen.getAllByRole("button", { name: /^About / })[0]);
-    expect(screen.getByText("nodes.syntomi_perilipsi")).toBeInTheDocument();
+    // The step it opened on survives the rename; Output & input shows the new name.
+    expect(screen.getByRole("button", { name: /^Step 1: Setup/ })).toHaveAttribute("aria-current", "step");
+    fireEvent.click(screen.getByRole("button", { name: /^Step 4: Output & input/ }));
+    expect(screen.getByText("nodes.syntomi_perilipsi", { exact: false })).toBeInTheDocument();
   });
 
   it("does not rename when the label is committed unchanged", () => {
@@ -403,9 +415,25 @@ describe("inspector: the id follows the label", () => {
     const onRename = vi.fn();
     const current = spec.nodes.find((entry) => entry.id === "fetch")!;
     render(
-      <NodeInspector node={current} info={info("fetch")} spec={spec} issues={[]} onRename={onRename} onLabel={vi.fn()} onConfig={vi.fn()} />,
+      <TooltipProvider>
+        <StepWizard
+          node={current}
+          info={info("fetch")}
+          spec={spec}
+          catalog={catalog}
+          issues={[]}
+          compact={false}
+          start={null}
+          nav={null}
+          onClose={vi.fn()}
+          onRename={onRename}
+          onLabel={vi.fn()}
+          onConfig={vi.fn()}
+          onKind={vi.fn()}
+        />
+      </TooltipProvider>,
     );
-    const label = screen.getByLabelText("Label");
+    const label = screen.getByLabelText("Step name");
     fireEvent.focus(label);
     fireEvent.keyDown(label, { key: "Enter" });
     fireEvent.blur(label);
@@ -450,8 +478,7 @@ describe("inspector: a router's cases", () => {
         info={info("router")}
         spec={spec}
         issues={[]}
-        onRename={vi.fn()}
-        onLabel={vi.fn()}
+        section="setup"
         onConfig={onConfig}
       />,
     );

@@ -1,0 +1,170 @@
+import * as React from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+
+import { PanelHeader, Wizard } from "@/shared/ui/panel";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
+import type {
+  StepWizardStepId,
+  WizardStep,
+  WorkflowBuilderIssue,
+  WorkflowCasesChange,
+  WorkflowNodeDef,
+  WorkflowNodeKindInfo,
+  WorkflowSpec,
+} from "@/shared/lib/types";
+import { humanizeKind } from "@/features/workflows/lib/kinds";
+import { kindInfoOf } from "@/features/workflows/lib/builder/graph";
+import { stepIndexOf, stepWizardSteps, stepsWithIssues } from "@/features/workflows/lib/builder/wizardSteps";
+import { FieldIssues } from "../FieldShell";
+import { NodeInspector } from "../NodeInspector";
+import { StepNameInput } from "./StepNameInput";
+import { StepTestSection } from "./StepTestSection";
+import { TriggerStarts } from "./TriggerStarts";
+
+/** The header's ‹ ›: small, with a 36px hit area on touch screens. */
+const NAV_BUTTON =
+  "flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring [@media(pointer:coarse)]:size-9";
+
+/** Moving to the previous / next step of the workflow without closing. */
+export type StepWizardNav = { index: number; total: number; prev: () => void; next: () => void };
+
+/**
+ * The step editor (plan 50 §3.3): a wizard over one step, in the builder's
+ * central panel (a bottom sheet on a phone). The header is the step's name,
+ * edited in place, with ‹ › to the previous / next step of the workflow and
+ * close; under it the stepper, a red dot on each step with an issue (the
+ * same issues the header's issues pill lists). The steps follow the kind
+ * (`lib/builder/wizardSteps`): Setup → When it runs → Test → Output & input;
+ * a trigger Starts → Schedule → Test; an End step Setup → Test. Every step
+ * stays mounted, so what was typed survives Back and Next.
+ */
+export function StepWizard({
+  node,
+  info,
+  spec,
+  catalog,
+  issues,
+  compact,
+  start,
+  nav,
+  onClose,
+  onRename,
+  onLabel,
+  onConfig,
+  onKind,
+}: {
+  node: WorkflowNodeDef;
+  info: WorkflowNodeKindInfo | null;
+  spec: WorkflowSpec;
+  catalog: readonly WorkflowNodeKindInfo[];
+  /** This node's issues (as the issues pill shows them). */
+  issues: readonly WorkflowBuilderIssue[];
+  compact: boolean;
+  /** The step to open at (an issue's), else the first. */
+  start: StepWizardStepId | null;
+  nav: StepWizardNav | null;
+  onClose: () => void;
+  onRename: (to: string) => void;
+  onLabel: (label: string) => void;
+  onConfig: (config: Record<string, unknown>, cases?: WorkflowCasesChange) => void;
+  /** A trigger's Starts: swap the trigger's kind. */
+  onKind: (kind: string) => void;
+}) {
+  const kindLabel = info?.label ?? kindInfoOf(catalog, node.kind)?.label ?? humanizeKind(node.kind);
+  const taken = React.useMemo(
+    () => new Set(spec.nodes.map((other) => other.id).filter((id) => id !== node.id)),
+    [spec.nodes, node.id],
+  );
+  const flagged = stepsWithIssues(node.kind, issues);
+  const labelIssues = issues.filter((issue) => issue.field === "label");
+  // Opened at once and never moved by an edit (a kind swapped keeps the step it is on).
+  const [initial] = React.useState(() => stepIndexOf(node.kind, start));
+
+  const section = (id: StepWizardStepId): React.ReactNode => {
+    switch (id) {
+      case "starts":
+        return <TriggerStarts kind={node.kind} catalog={catalog} onKind={onKind} />;
+      case "test":
+        return <StepTestSection />;
+      default:
+        return <NodeInspector node={node} info={info} spec={spec} issues={issues} section={id} onConfig={onConfig} />;
+    }
+  };
+  const steps: WizardStep[] = stepWizardSteps(node.kind).map((step) => ({
+    id: step.id,
+    label: step.label,
+    issue: flagged.has(step.id),
+    content: section(step.id),
+  }));
+
+  return (
+    <div
+      className="flex min-h-0 flex-1 flex-col"
+      data-testid="workflow-step-wizard"
+      // The canvas deletes a picked step on Delete / Backspace: never from inside the editor.
+      onKeyDown={(event) => {
+        if (event.key === "Delete" || event.key === "Backspace") event.stopPropagation();
+      }}
+    >
+      <Wizard
+        compact={compact}
+        steps={steps}
+        initial={initial}
+        onDone={onClose}
+        header={(stepper) => (
+          <PanelHeader
+            title={
+              <span className="flex min-w-0 items-center gap-1">
+                <StepNameInput
+                  nodeId={node.id}
+                  kind={node.kind}
+                  label={node.label ?? ""}
+                  placeholder={kindLabel}
+                  taken={taken}
+                  invalid={labelIssues.some((issue) => issue.severity === "error")}
+                  onLabel={onLabel}
+                  onRename={onRename}
+                />
+                {nav && nav.total > 1 ? (
+                  <span className="flex flex-shrink-0 items-center">
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <button
+                          type="button"
+                          onClick={nav.prev}
+                          className={NAV_BUTTON}
+                          aria-label="Previous step in the workflow"
+                        >
+                          <ChevronLeft className="h-3.5 w-3.5" aria-hidden />
+                        </button>
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        Previous step in the workflow · {((nav.index - 1 + nav.total) % nav.total) + 1} of {nav.total}
+                      </TooltipContent>
+                    </Tooltip>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <button type="button" onClick={nav.next} className={NAV_BUTTON} aria-label="Next step in the workflow">
+                          <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+                        </button>
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        Next step in the workflow · {((nav.index + 1) % nav.total) + 1} of {nav.total}
+                      </TooltipContent>
+                    </Tooltip>
+                  </span>
+                ) : null}
+              </span>
+            }
+            subtitle={kindLabel}
+            onClose={onClose}
+            closeLabel="Close the step editor"
+          >
+            {labelIssues.length ? <FieldIssues issues={labelIssues} /> : null}
+            {stepper}
+          </PanelHeader>
+        )}
+      />
+    </div>
+  );
+}

@@ -10,9 +10,11 @@ import type {
   WorkflowToolInfo,
 } from "@/shared/lib/types";
 import { NumberField } from "@/shared/ui/number-field";
+import { Group } from "@/shared/ui/panel";
 import { Segmented } from "@/shared/ui/segmented";
 import { useWorkflowTools } from "@/features/workflows/hooks/useWorkflowTools";
 import { INPUT, NUMBER_FIELD } from "@/features/workflows/lib/builder/consts";
+import { FieldLayoutContext } from "@/features/workflows/lib/builder/fieldLayout";
 import { fieldDomId } from "@/features/workflows/lib/builder/ids";
 import {
   SEGMENTED_MAX_OPTIONS,
@@ -108,6 +110,8 @@ const rangeHint = (field: WorkflowFormField): string | null => {
  * picker over `GET /v1/workflows/tools`) and that tool's own arguments, and
  * a JSON editor for anything else.
  * Templated text gets the `{ }` helper; issues sit under the field they name.
+ * `rows` lays the fields out as the panel pattern's rows in one group (the
+ * step wizard); without it they stack as a compact form.
  */
 export function SchemaForm({
   nodeId,
@@ -119,6 +123,8 @@ export function SchemaForm({
   barePaths,
   spec,
   prefix = "config",
+  rows = false,
+  lead,
 }: {
   nodeId: string;
   fields: readonly WorkflowFormField[];
@@ -132,6 +138,10 @@ export function SchemaForm({
   /** The workflow: what "Data from earlier steps", "Conversation" and the variable fields offer and preview. */
   spec?: WorkflowSpec;
   prefix?: string;
+  /** Option A rows in a group (the step wizard), not a stacked form. */
+  rows?: boolean;
+  /** A row before the fields, in the same group (the wizard's model or method). */
+  lead?: React.ReactNode;
 }) {
   const set = (key: string, value: unknown, cases?: WorkflowCasesChange) => {
     const next = { ...config };
@@ -163,8 +173,19 @@ export function SchemaForm({
     onChange(next);
   };
 
-  return (
-    <div className="space-y-5">
+  // A box of its own (a nested object, a tool's arguments) inside a row: padded like a row, its fields stacked.
+  const boxed = (node: React.ReactNode, key: string) =>
+    rows ? (
+      <div key={key} className="px-4 py-3">
+        <FieldLayoutContext.Provider value="stack">{node}</FieldLayoutContext.Provider>
+      </div>
+    ) : (
+      node
+    );
+
+  const body = (
+    <>
+      {lead}
       {fields.map((field) => {
         const where = `${prefix}.${field.key}`;
         const id = fieldDomId(nodeId, where);
@@ -340,7 +361,7 @@ export function SchemaForm({
               value && typeof value === "object" && !Array.isArray(value)
                 ? (value as Record<string, unknown>)
                 : {};
-            return (
+            return boxed(
               <fieldset
                 key={field.key}
                 className="space-y-3 rounded-2xl border border-border/60 bg-muted/15 p-3.5"
@@ -369,7 +390,8 @@ export function SchemaForm({
                     {null}
                   </Field>
                 ) : null}
-              </fieldset>
+              </fieldset>,
+              field.key,
             );
           }
           case "rules":
@@ -525,7 +547,7 @@ export function SchemaForm({
           case "tool_args":
             if (!toolField) return null;
             if (pickedTool) {
-              return (
+              return boxed(
                 <fieldset
                   key={field.key}
                   className="min-w-0 space-y-3 rounded-2xl border border-border/60 bg-muted/15 p-3.5"
@@ -543,7 +565,8 @@ export function SchemaForm({
                     paths={paths}
                     issues={own}
                   />
-                </fieldset>
+                </fieldset>,
+                field.key,
               );
             }
             // No tool yet: nothing to fill in. The list is loading, can't be
@@ -646,6 +669,11 @@ export function SchemaForm({
             );
         }
       })}
-    </div>
+    </>
+  );
+  return (
+    <FieldLayoutContext.Provider value={rows ? "row" : "stack"}>
+      {rows ? <Group>{body}</Group> : <div className="space-y-5">{body}</div>}
+    </FieldLayoutContext.Provider>
   );
 }

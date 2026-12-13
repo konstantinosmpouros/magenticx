@@ -1,15 +1,28 @@
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { AlertCircle, ChevronDown, Eye, EyeOff, History, Loader2, RotateCcw, X } from "lucide-react";
+import {
+  AlertCircle,
+  ChevronDown,
+  Eye,
+  EyeOff,
+  History,
+  Loader2,
+  RotateCcw,
+  X,
+} from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
 import { Skeleton } from "@/shared/ui/skeleton";
+import { PanelSection } from "@/shared/ui/panel";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { VersionGraphRail } from "@/shared/ui/version-graph-rail";
 import { formatVersionTime, layoutVersionGraph, railWidth } from "@/shared/lib/versionHistory";
 import type { WorkflowVersionSummary } from "@/shared/lib/types";
 import type { WorkflowHistoryHandlers } from "@/features/workflows/hooks/useWorkflowHistory";
-import { HISTORY_PANEL as PANEL, HISTORY_ROW_BUTTON as ROW_BUTTON } from "@/features/workflows/lib/consts";
+import {
+  HISTORY_PANEL as PANEL,
+  HISTORY_ROW_BUTTON as ROW_BUTTON,
+} from "@/features/workflows/lib/consts";
 import {
   compareWorkflowSpecs,
   isEmptyWorkflowComparison,
@@ -22,7 +35,7 @@ import { WorkflowVersionChanges } from "./WorkflowVersionChanges";
 
 /**
  * The workflow builder's History panel (the custom agent's History tab, for
- * workflows): every saved version newest first, on the version graph rail,
+ * workflows; the body of the builder's docked Version history panel): every saved version newest first, on the version graph rail,
  * each row a one-line summary (how it came to be, when, its steps and
  * connections and how they moved). Opening a row shows what that version
  * changed against the one before it — or any other loaded version the user
@@ -69,8 +82,7 @@ export function WorkflowHistory({
       ? (versions?.find((v) => v.versionNo === against) ?? null)
       : null;
   const previous = picked ?? below;
-  const current =
-    versions?.find((v) => v.versionNo === currentVersionNo) ?? versions?.[0] ?? null;
+  const current = versions?.find((v) => v.versionNo === currentVersionNo) ?? versions?.[0] ?? null;
   const graph = useMemo(() => layoutVersionGraph(toGraphVersions(versions ?? [])), [versions]);
   // Row text starts after the rail: its left inset, its width and a gap.
   const indent = 12 + railWidth(graph.lanes) + 12;
@@ -123,7 +135,7 @@ export function WorkflowHistory({
   const failure = history.restoreFailure;
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-6">
       {failure ? (
         <div className={cn(PANEL, "flex items-start gap-3 px-4 py-3")}>
           <AlertCircle size={16} className="mt-0.5 shrink-0 text-destructive" aria-hidden />
@@ -153,117 +165,128 @@ export function WorkflowHistory({
         </div>
       ) : null}
 
-      <div className={cn(PANEL, "p-1.5")}>
-        <ol aria-label="Versions">
-          {versions.map((version, index) => {
-            const isOpen = version === selected;
-            const isCurrent = version === current;
-            const restoring = history.restoringVersion === version.versionNo;
-            const isPreviewed = previewing === version.versionNo;
-            return (
-              <li
-                key={version.versionNo}
-                className={cn(
-                  "relative rounded-2xl transition-[background-color,box-shadow] duration-150",
-                  isOpen && "bg-background/80 shadow-sm ring-1 ring-border/60",
-                )}
-              >
-                <VersionGraphRail row={graph.rows[index]} lanes={graph.lanes} current={isCurrent} />
-                <VersionRow
-                  version={version}
-                  older={versions[index + 1] ?? null}
-                  isCurrent={isCurrent}
-                  isPreviewed={isPreviewed}
-                  indent={indent}
-                  open={isOpen}
-                  onToggle={() => {
-                    setOpened(isOpen ? null : version.versionNo);
-                    setAgainst(null);
-                    history.clearRestoreFailure();
-                  }}
-                />
-                <AnimatePresence initial={false}>
-                  {isOpen ? (
-                    <motion.div
-                      key="body"
-                      id={`workflow-version-${version.versionNo}-body`}
-                      initial={reduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
-                      animate={reduceMotion ? { opacity: 1 } : { opacity: 1, height: "auto" }}
-                      exit={reduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
-                      transition={{ duration: 0.18, ease: "easeOut" }}
-                      className="overflow-hidden"
-                    >
-                      <div className="space-y-4 pb-4 pr-3 pt-1" style={{ paddingLeft: indent }}>
-                        {versions.length > 1 ? (
-                          <CompareWith
-                            versionNo={version.versionNo}
-                            versions={versions}
-                            currentVersionNo={current?.versionNo ?? null}
-                            value={previous?.versionNo ?? null}
-                            onChange={setAgainst}
+      <PanelSection label="Versions">
+        <div className={cn(PANEL, "p-1.5")}>
+          <ol aria-label="Versions">
+            {versions.map((version, index) => {
+              const isOpen = version === selected;
+              const isCurrent = version === current;
+              const restoring = history.restoringVersion === version.versionNo;
+              const isPreviewed = previewing === version.versionNo;
+              return (
+                <li
+                  key={version.versionNo}
+                  className={cn(
+                    "relative rounded-2xl transition-[background-color,box-shadow] duration-150",
+                    isOpen && "bg-background/80 shadow-sm ring-1 ring-border/60",
+                  )}
+                >
+                  <VersionGraphRail
+                    row={graph.rows[index]}
+                    lanes={graph.lanes}
+                    current={isCurrent}
+                  />
+                  <VersionRow
+                    version={version}
+                    older={versions[index + 1] ?? null}
+                    isCurrent={isCurrent}
+                    isPreviewed={isPreviewed}
+                    indent={indent}
+                    open={isOpen}
+                    onToggle={() => {
+                      setOpened(isOpen ? null : version.versionNo);
+                      setAgainst(null);
+                      history.clearRestoreFailure();
+                    }}
+                  />
+                  <AnimatePresence initial={false}>
+                    {isOpen ? (
+                      <motion.div
+                        key="body"
+                        id={`workflow-version-${version.versionNo}-body`}
+                        initial={reduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+                        animate={reduceMotion ? { opacity: 1 } : { opacity: 1, height: "auto" }}
+                        exit={reduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+                        transition={{ duration: 0.18, ease: "easeOut" }}
+                        className="overflow-hidden"
+                      >
+                        <div className="space-y-4 pb-4 pr-3 pt-1" style={{ paddingLeft: indent }}>
+                          {versions.length > 1 ? (
+                            <CompareWith
+                              versionNo={version.versionNo}
+                              versions={versions}
+                              currentVersionNo={current?.versionNo ?? null}
+                              value={previous?.versionNo ?? null}
+                              onChange={setAgainst}
+                            />
+                          ) : null}
+                          <VersionBody
+                            history={history}
+                            workflowName={workflowName}
+                            selected={version}
+                            previous={previous}
                           />
-                        ) : null}
-                        <VersionBody
-                          history={history}
-                          workflowName={workflowName}
-                          selected={version}
-                          previous={previous}
-                        />
-                        <div className="flex flex-wrap justify-end gap-2">
-                          <button
-                            type="button"
-                            onClick={() => onPreview(isPreviewed ? null : version.versionNo)}
-                            aria-pressed={isPreviewed}
-                            className={cn(ROW_BUTTON, isPreviewed && "border-primary/40 bg-primary/[0.08] text-primary")}
-                          >
-                            {isPreviewed ? (
-                              <EyeOff className="h-4 w-4" aria-hidden />
-                            ) : (
-                              <Eye className="h-4 w-4" aria-hidden />
-                            )}
-                            {isPreviewed ? "Stop preview" : "Preview"}
-                          </button>
-                          {!isCurrent ? (
+                          <div className="flex flex-wrap justify-end gap-2">
                             <button
                               type="button"
-                              onClick={() => onRequestRestore(version.versionNo)}
-                              disabled={history.restoringVersion !== null}
-                              aria-busy={restoring}
-                              className={ROW_BUTTON}
-                            >
-                              {restoring ? (
-                                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-                              ) : (
-                                <RotateCcw className="h-4 w-4" aria-hidden />
+                              onClick={() => onPreview(isPreviewed ? null : version.versionNo)}
+                              aria-pressed={isPreviewed}
+                              className={cn(
+                                ROW_BUTTON,
+                                isPreviewed && "border-primary/40 bg-primary/[0.08] text-primary",
                               )}
-                              Restore this version
+                            >
+                              {isPreviewed ? (
+                                <EyeOff className="h-4 w-4" aria-hidden />
+                              ) : (
+                                <Eye className="h-4 w-4" aria-hidden />
+                              )}
+                              {isPreviewed ? "Stop preview" : "Preview"}
                             </button>
-                          ) : null}
+                            {!isCurrent ? (
+                              <button
+                                type="button"
+                                onClick={() => onRequestRestore(version.versionNo)}
+                                disabled={history.restoringVersion !== null}
+                                aria-busy={restoring}
+                                className={ROW_BUTTON}
+                              >
+                                {restoring ? (
+                                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                                ) : (
+                                  <RotateCcw className="h-4 w-4" aria-hidden />
+                                )}
+                                Restore this version
+                              </button>
+                            ) : null}
+                          </div>
                         </div>
-                      </div>
-                    </motion.div>
-                  ) : null}
-                </AnimatePresence>
-              </li>
-            );
-          })}
-        </ol>
-        {history.hasMore ? (
-          <div className="flex justify-center px-3 pb-2 pt-1">
-            <button
-              type="button"
-              onClick={() => void history.loadMore()}
-              disabled={history.loadingMore}
-              className={ROW_BUTTON}
-            >
-              {history.loadingMore ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
-              Show older versions
-            </button>
-          </div>
-        ) : null}
-      </div>
+                      </motion.div>
+                    ) : null}
+                  </AnimatePresence>
+                </li>
+              );
+            })}
+          </ol>
+          {history.hasMore ? (
+            <div className="flex justify-center px-3 pb-2 pt-1">
+              <button
+                type="button"
+                onClick={() => void history.loadMore()}
+                disabled={history.loadingMore}
+                className={ROW_BUTTON}
+              >
+                {history.loadingMore ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                ) : null}
+                Show older versions
+              </button>
+            </div>
+          ) : null}
+        </div>
+      </PanelSection>
 
-      <p className="flex items-start gap-2 px-1 pt-1 text-xs text-muted-foreground">
+      <p className="flex items-start gap-2 px-1 text-xs text-muted-foreground">
         <History className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary/70" aria-hidden />
         Every save of {workflowName} is kept. Restoring one saves it again as a new version; nothing
         is deleted.
@@ -292,7 +315,10 @@ function CompareWith({
       <label htmlFor={id} className="text-xs font-medium text-muted-foreground">
         Compare with
       </label>
-      <Select value={value === null ? "" : String(value)} onValueChange={(next) => onChange(Number(next))}>
+      <Select
+        value={value === null ? "" : String(value)}
+        onValueChange={(next) => onChange(Number(next))}
+      >
         <SelectTrigger
           id={id}
           // A compact filter in the header row: a chip (pill), not a form field.

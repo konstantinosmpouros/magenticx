@@ -12,7 +12,7 @@ import { checkSpec, kindFields } from "@/features/workflows/lib/builder/validate
 import { templatePaths } from "@/features/workflows/lib/builder/templates";
 import { reduceRunEvents } from "@/features/workflows/lib/runReducer";
 import { WorkflowCatalogSchema, WorkflowSchema } from "@/shared/lib/schemas";
-import { WorkflowSettings } from "@/features/workflows/components/builder/builder_parts/WorkflowSettings";
+import { WorkflowSettingsWizard } from "@/features/workflows/components/builder/builder_parts/step_wizard_parts/WorkflowSettingsWizard";
 import { TooltipProvider } from "@/shared/ui/tooltip";
 import type { WorkflowNodeKindInfo, WorkflowRunEvent, WorkflowSpec } from "@/shared/lib/types";
 
@@ -393,10 +393,12 @@ describe("llm run text", () => {
 });
 
 describe("implicit variables", () => {
-  it("shows Settings with inputs and no Variables section", () => {
-    render(<WorkflowSettings spec={spec([])} dispatch={vi.fn()} issues={[]} />);
-    expect(screen.getByText("Inputs")).toBeInTheDocument();
-    expect(screen.queryByText(/^Variables/)).toBeNull();
+  it("shows Settings with inputs, and variables only as what a Set step writes (none declared here)", () => {
+    render(
+      <WorkflowSettingsWizard spec={spec([])} dispatch={vi.fn()} issues={[]} compact={false} start="vars" onClose={vi.fn()} />,
+    );
+    expect(screen.getByRole("button", { name: /^Step 3: Inputs/ })).toBeInTheDocument();
+    expect(screen.getByText("None yet. A Set step creates one.")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Add variable" })).toBeNull();
   });
 

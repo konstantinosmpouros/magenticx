@@ -148,7 +148,8 @@ function fieldFor(key: string, raw: unknown, root: Schema, required: boolean): W
   const type = str(schema.type);
   const base: WorkflowFormField = {
     key,
-    label: humanize(key, str(schema.title)),
+    // The property's own title only: a `$ref` target's title is a model name (`ToolRef`).
+    label: humanize(key, isRecord(raw) ? str(raw.title) : ""),
     description,
     required,
     widget: "json",

@@ -129,7 +129,7 @@ export type BuilderCanvasProps = {
   /** A connection dropped where it may not go: why. */
   onRefused: (reason: string) => void;
   onRemove: (nodeIds: string[], edgeIds: string[]) => void;
-  /** Enter on a focused step: into the inspector. */
+  /** Enter on a focused step, or a double-click: its editor. */
   onActivate: (nodeId: string) => void;
   /** The empty canvas's "Add a step". */
   onOpenPicker: () => void;
@@ -747,6 +747,12 @@ function Canvas({
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
           onSelectionChange={emitSelection}
+          // A double-click opens the step's editor (a note edits itself in place).
+          onNodeDoubleClick={(_, node) => {
+            if (noteIdOf(node.id)) return;
+            onSelectionChange({ nodes: [node.id], edges: [] });
+            onActivate(node.id);
+          }}
           onConnect={(connection) => onConnect(toConnection(connection))}
           onConnectEnd={onConnectEnd}
           isValidConnection={isValidConnection}
