@@ -140,6 +140,8 @@ _UNAVAILABLE_REASONS = {
     "blocked": "This server's address isn't allowed.",
     "auth_required": "This server needs you to sign in again in Plugins.",
 }
+#: Plan 51: a tool the user switched off on its server's page, for every agent.
+_TOOL_OFF_REASON = "Off in Plugins."
 
 
 def _tool_category(tool: dict[str, Any]) -> str:
@@ -163,7 +165,9 @@ async def user_server_tool_rows(db: AsyncSession, user_id: str) -> list[dict[str
     no part in approvals: the row carries ``trusted`` for display only, and
     its gate is never locked. The agents service
     cannot list these: only the bridge holds the snapshot, and the agents'
-    process-wide tool cache must never hold one user's tools.
+    process-wide tool cache must never hold one user's tools. A tool the user
+    switched off on the server's Plugins page (plan 51) is unavailable with
+    the reason "Off in Plugins.".
     """
     entries = await mcp_registry.catalogue(db)
     rows: list[dict[str, Any]] = []
@@ -171,9 +175,11 @@ async def user_server_tool_rows(db: AsyncSession, user_id: str) -> list[dict[str
         entry = entries.get(server.catalogue_id or "")
         if not server.enabled:
             continue
-        reason = _UNAVAILABLE_REASONS.get(server.health)
+        server_reason = _UNAVAILABLE_REASONS.get(server.health)
+        off = set(mcp_registry.disabled_tools(server))
         group = server.display_name or (entry.display_name if entry is not None else server.server_id)
         for tool in mcp_registry.approved_tools(server):
+            reason = server_reason or (_TOOL_OFF_REASON if tool["name"] in off else None)
             rows.append({
                 "key": f"{server.server_id}/{tool['name']}",
                 "name": tool["name"],

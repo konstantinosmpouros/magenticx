@@ -1,24 +1,21 @@
 // @vitest-environment happy-dom
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { TooltipProvider } from "@/shared/ui/tooltip";
-import { MemoryRouter } from "react-router-dom";
-import { useState } from "react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * Plugins → MCP servers, "Searches the web": only a web search server's
+ * Plugins, "Searches the web": only a web search server's
  * results get source citations in answers.
  *
  * Pinned: the custom server form has a keyboard-reachable switch (the
  * project's ToggleSwitch, off by default) labelled "Searches the web" with
  * its helper text, and Add sends `webSearch: true` only when it is on; editing
  * a custom server flips it with a PATCH of that field alone; a catalogue
- * server's flag is read-only — a "Web search" chip on the catalogue entry and
- * on the row, and no switch when its key is edited.
+ * server's flag is read-only — a "Web search" chip on the catalogue card and
+ * on a server's page, and no switch when its key is edited.
  */
 
-const { api, toast } = vi.hoisted(() => ({
+
+const { api, toast, ws } = vi.hoisted(() => ({
   api: {
     getMcpServers: vi.fn(),
     addMcpServer: vi.fn(),
@@ -31,50 +28,46 @@ const { api, toast } = vi.hoisted(() => ({
     applyMcpConfig: vi.fn(),
     startMcpOAuth: vi.fn(),
     secretsStepUpUrl: vi.fn(),
+    getPlatformSkills: vi.fn(),
+    searchCatalogue: vi.fn(),
   },
   toast: vi.fn(),
+  ws: { current: {} as Record<string, unknown> },
 }));
 vi.mock("@/shared/lib/api", () => api);
 vi.mock("@/shared/hooks/use-toast", () => ({
   toast,
   useToast: () => ({ toast, dismiss: vi.fn() }),
 }));
+vi.mock("@/app/workspaceContext", () => ({ useChatWorkspaceContext: () => ws.current }));
 
-import McpServersTab from "@/features/plugins/components/McpServersTab";
 import type { McpServersResponse } from "@/shared/lib/types";
 import { catalogueEntry, mcpList, myTools } from "./fixtures/mcpServers";
+import { renderPluginsPage } from "./fixtures/pluginsPage";
 
-function Harness({ startOpen = true }: { startOpen?: boolean }) {
-  const [open, setOpen] = useState(startOpen);
-  return <McpServersTab userId="u1" addOpen={open} onAddOpenChange={setOpen} />;
-}
-
-function renderTab(list: McpServersResponse = mcpList(), ui = <Harness />) {
+function renderAt(path: string, list: McpServersResponse = mcpList()) {
   api.getMcpServers.mockResolvedValue(list);
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
-    <QueryClientProvider client={client}>
-      <TooltipProvider>
-      <MemoryRouter initialEntries={["/plugins?tab=mcp"]}>{ui}</MemoryRouter>
-      </TooltipProvider>
-    </QueryClientProvider>,
-  );
+  return renderPluginsPage(path, ws);
 }
 
 async function openCustomForm() {
+  renderAt("/plugins");
+  fireEvent.keyDown(await screen.findByRole("button", { name: "New" }), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "MCP server" }));
   const dialog = await screen.findByRole("dialog", { name: "New MCP server" });
-  fireEvent.click(within(dialog).getByText("Custom server"));
-  return screen.findByRole("dialog", { name: "Custom server" });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Advanced" }));
+  return dialog;
 }
 
-function fillCustom(dialog: HTMLElement) {
-  fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "My search" } });
-  fireEvent.change(within(dialog).getByLabelText("URL"), {
-    target: { value: "https://search.example.com/mcp" },
-  });
+async function fillCustom(dialog: HTMLElement) {
+  fireEvent.change(within(dialog).getByLabelText(/Name/), { target: { value: "My search" } });
+  const url = within(dialog).getByLabelText("URL");
+  fireEvent.change(url, { target: { value: "https://search.example.com/mcp" } });
+  fireEvent.blur(url);
+  await waitFor(() => expect(within(dialog).getByRole("button", { name: "Add server" })).not.toBeDisabled());
 }
 
-/** Open a server's edit dialog from its ⋯ menu (a catalogue server's is its key: "Add key"). */
+/** Open a server's edit dialog from its page's ⋯ menu (a catalogue server's is its key: "Add key"). */
 async function openEdit(name: string, { catalogue = false }: { catalogue?: boolean } = {}) {
   fireEvent.keyDown(await screen.findByRole("button", { name: `More for ${name}` }), { key: "Enter" });
   fireEvent.click(await screen.findByRole("menuitem", { name: catalogue ? "Add key" : "Edit" }));
@@ -84,12 +77,16 @@ async function openEdit(name: string, { catalogue = false }: { catalogue?: boole
 beforeEach(() => {
   Object.values(api).forEach((fn) => fn.mockReset());
   toast.mockReset();
+  api.getPlatformSkills.mockResolvedValue([]);
+  api.searchCatalogue.mockResolvedValue({ results: [], total: 0, limit: 6, offset: 0, remoteEnabled: true });
+  api.testNewMcpServer.mockResolvedValue({
+    ok: true, errorCode: null, transport: "streamable_http", tools: [], latencyMs: null, authHint: "none",
+  });
   api.secretsStepUpUrl.mockImplementation((popup: boolean) => (popup ? "/step-up?popup=1" : "/step-up"));
 });
 
 describe("the custom server form", () => {
   it("has a 'Searches the web' switch, off by default, with its helper text", async () => {
-    renderTab();
     const dialog = await openCustomForm();
     const toggle = within(dialog).getByRole("switch", { name: "Searches the web" });
     expect(toggle).toHaveAttribute("aria-checked", "false");
@@ -100,9 +97,8 @@ describe("the custom server form", () => {
 
   it("sends webSearch: true when switched on (the visible label toggles it too)", async () => {
     api.addMcpServer.mockResolvedValue(myTools({ id: "r-my-search", name: "My search", webSearch: true }));
-    renderTab();
     const dialog = await openCustomForm();
-    fillCustom(dialog);
+    await fillCustom(dialog);
     fireEvent.click(within(dialog).getByText("Searches the web"));
     expect(within(dialog).getByRole("switch", { name: "Searches the web" })).toHaveAttribute(
       "aria-checked",
@@ -120,9 +116,8 @@ describe("the custom server form", () => {
 
   it("leaves webSearch out when the switch stays off", async () => {
     api.addMcpServer.mockResolvedValue(myTools());
-    renderTab();
     const dialog = await openCustomForm();
-    fillCustom(dialog);
+    await fillCustom(dialog);
     fireEvent.click(within(dialog).getByRole("button", { name: "Add server" }));
     await waitFor(() =>
       expect(api.addMcpServer).toHaveBeenCalledWith("u1", {
@@ -136,7 +131,7 @@ describe("the custom server form", () => {
 describe("editing", () => {
   it("flips a custom server's flag with a PATCH of that field alone", async () => {
     api.updateMcpServer.mockResolvedValue(myTools({ webSearch: true }));
-    renderTab(mcpList(), <Harness startOpen={false} />);
+    renderAt("/plugins/mcp/r-my-tools");
     const dialog = await openEdit("My tools");
     const toggle = within(dialog).getByRole("switch", { name: "Searches the web" });
     expect(toggle).toHaveAttribute("aria-checked", "false");
@@ -152,7 +147,7 @@ describe("editing", () => {
     list.servers = list.servers.map((s) =>
       s.id === "notion" ? { ...s, authType: "token", oauth: null, health: "ok" } : s,
     );
-    renderTab(list, <Harness startOpen={false} />);
+    renderAt("/plugins/mcp/notion", list);
     const dialog = await openEdit("Notion", { catalogue: true });
     expect(within(dialog).queryByRole("switch", { name: "Searches the web" })).toBeNull();
   });
@@ -162,26 +157,26 @@ describe("read-only chips", () => {
   it("names each catalogue card's kind: web search, and only for a web search entry", async () => {
     // No entry is built in: the card says whatever kind the catalogue gives it.
     const list = mcpList();
-    renderTab({
+    renderAt("/plugins", {
       ...list,
       catalogue: [
         ...list.catalogue,
         catalogueEntry({ id: "searchco", name: "SearchCo", webSearch: true, category: "search" }),
       ],
     });
-    const dialog = await screen.findByRole("dialog", { name: "New MCP server" });
-    const search = within(dialog).getByText("SearchCo").closest("article") as HTMLElement;
-    expect(within(search).getByText("Web search")).toBeTruthy();
-    const github = within(dialog).getByText("GitHub").closest("article") as HTMLElement;
+    expect(within(await screen.findByRole("article", { name: "SearchCo" })).getByText("Web search")).toBeTruthy();
+    const github = screen.getByRole("article", { name: "GitHub" });
     expect(within(github).queryByText("Web search")).toBeNull();
     expect(within(github).getByText("Developer")).toBeTruthy();
   });
 
-  it("marks a web search server's row, and not the others", async () => {
-    renderTab(mcpList(), <Harness startOpen={false} />);
-    const tavilyRow = (await screen.findByRole("button", { name: "Tavily" })).closest("li") as HTMLElement;
-    expect(within(tavilyRow).getByText("Web search")).toBeTruthy();
-    const myRow = screen.getByRole("button", { name: "My tools" }).closest("li") as HTMLElement;
-    expect(within(myRow).queryByText("Web search")).toBeNull();
+  it("marks a web search server's page, and not the others", async () => {
+    const { unmount } = renderAt("/plugins/mcp/r-tavily");
+    expect(await screen.findByRole("heading", { level: 2, name: "Tavily" })).toBeTruthy();
+    expect(screen.getByText("Web search")).toBeTruthy();
+    unmount();
+    renderAt("/plugins/mcp/r-my-tools");
+    expect(await screen.findByRole("heading", { level: 2, name: "My tools" })).toBeTruthy();
+    expect(screen.queryByText("Web search")).toBeNull();
   });
 });

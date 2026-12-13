@@ -3,8 +3,8 @@ import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-li
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * Inspecting a catalogue skill before adding it (Plugins → Skills → Browse
- * catalogue).
+ * Inspecting a catalogue skill before adding it (Plugins → Browse, the
+ * skills shelf).
  *
  * Pinned here:
  * - the contract keeps only safe values (an https upstream link) and parses
@@ -25,7 +25,7 @@ const { api } = vi.hoisted(() => ({
 }));
 vi.mock("@/shared/lib/api", () => api);
 
-import SkillCatalogue from "@/features/plugins/components/skills_parts/SkillCatalogue";
+import { SkillShelf } from "@/features/plugins/components/browse_parts/SkillShelf";
 import { useCatalogueSkillDetails } from "@/features/plugins/hooks/useCatalogueSkillDetails";
 import { CatalogueSkillDetailSchema } from "@/shared/lib/schemas";
 import type { CatalogueSkill, CatalogueSkillDetail } from "@/shared/lib/types";
@@ -69,8 +69,18 @@ beforeEach(() => {
   });
 });
 
-const renderCatalogue = (onAdd = vi.fn().mockResolvedValue(true)) => {
-  render(<SkillCatalogue mySkills={[]} onAdd={onAdd} onCreateNamed={vi.fn()} />);
+const renderShelf = (added: ReadonlySet<string> = new Set(), onAdd = vi.fn().mockResolvedValue(true)) => {
+  render(
+    <SkillShelf
+      heading={null}
+      skills={[result]}
+      added={added}
+      loading={false}
+      error={null}
+      onRetry={vi.fn()}
+      onAdd={onAdd}
+    />,
+  );
   return onAdd;
 };
 
@@ -131,7 +141,7 @@ describe("useCatalogueSkillDetails", () => {
 describe("a catalogue result", () => {
   it("opens to its provenance and file tree without adding it", async () => {
     api.getCatalogueSkillDetail.mockResolvedValue(detail);
-    const onAdd = renderCatalogue();
+    const onAdd = renderShelf();
     const toggle = await rowToggle();
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(api.getCatalogueSkillDetail).not.toHaveBeenCalled(); // nothing read until opened
@@ -165,7 +175,7 @@ describe("a catalogue result", () => {
   });
 
   it("still adds from the row, without opening it", async () => {
-    const onAdd = renderCatalogue();
+    const onAdd = renderShelf();
     await rowToggle();
     fireEvent.click(screen.getByRole("button", { name: "Add postgres-patterns from affaan-m/ECC" }));
     await waitFor(() => expect(onAdd).toHaveBeenCalledWith("ecc", "postgres-patterns"));
@@ -175,15 +185,7 @@ describe("a catalogue result", () => {
 
   it("shows a skill already in your list without an Add, and still opens it", async () => {
     api.getCatalogueSkillDetail.mockResolvedValue(detail);
-    render(
-      <SkillCatalogue
-        mySkills={[
-          { name: "postgres-patterns", type: "remote", description: "", source_path: "", category: "", provenance: null },
-        ]}
-        onAdd={vi.fn()}
-        onCreateNamed={vi.fn()}
-      />,
-    );
+    renderShelf(new Set(["postgres-patterns"]), vi.fn());
     fireEvent.click(await rowToggle());
     expect(screen.getByText("In your skills")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Add / })).toBeNull();
@@ -194,7 +196,7 @@ describe("a catalogue result", () => {
     api.getCatalogueSkillDetail
       .mockRejectedValueOnce(new Error("The skill's source could not be reached."))
       .mockResolvedValueOnce(detail);
-    const onAdd = renderCatalogue();
+    const onAdd = renderShelf();
     fireEvent.click(await rowToggle());
     expect(screen.getByText("Loading files…")).toBeTruthy();
     expect(await screen.findByText(/Couldn't load the files\./)).toBeTruthy();

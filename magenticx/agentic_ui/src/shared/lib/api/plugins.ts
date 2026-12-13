@@ -94,6 +94,8 @@ const toServer = (server: McpServerWire): McpServer => ({
     : null,
   key: toKey(server.key),
   logoHost: logoHost(server.logo_host),
+  disabledTools: server.disabled_tools,
+  lastLatencyMs: server.last_latency_ms,
   replaced: server.replaced
     ? {
         serverId: server.replaced.server_id,
@@ -135,6 +137,7 @@ const toCatalogueEntry = (entry: McpCatalogueEntryWire): McpCatalogueEntry => ({
   added: entry.added,
   addedServerId: entry.added_server_id,
   addedByUrl: entry.added_by_url,
+  toolsPreview: entry.tools_preview.map(toTool),
 });
 
 /** The body of an add (and of a test of an unsaved server), in the wire's words. */
@@ -200,6 +203,7 @@ export async function updateMcpServer(
       ...(body.trusted !== undefined ? { trusted: body.trusted } : {}),
       ...(body.webSearch !== undefined ? { web_search: body.webSearch } : {}),
       ...(body.acceptToolChange ? { accept_tool_change: true } : {}),
+      ...(body.disabledTools !== undefined ? { disabled_tools: body.disabledTools } : {}),
     },
     schema: McpServerWireSchema,
     errorMessages: SECRET_ERRORS,
@@ -223,11 +227,15 @@ const toTestResult = (wire: {
   error_code: McpTestResult["errorCode"];
   transport: McpTestResult["transport"];
   tools: McpToolWire[];
+  latency_ms: number | null;
+  auth_hint: McpTestResult["authHint"];
 }): McpTestResult => ({
   ok: wire.ok,
   errorCode: wire.ok ? null : wire.error_code,
   transport: wire.transport,
   tools: wire.tools.map(toTool),
+  latencyMs: wire.latency_ms,
+  authHint: wire.auth_hint,
 });
 
 /** Test a custom server before it is saved: the tools it offers, or why it can't be reached. */

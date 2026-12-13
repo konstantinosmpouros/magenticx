@@ -226,7 +226,7 @@ export default function AgentPage() {
             notice={notice}
             summary={summary}
             skillCount={skillCount}
-            pluginsHref={pluginsPath("mcp")}
+            pluginsHref={pluginsPath("installed")}
             skills={
               section === "skills" ? (
                 <AgentSkills
@@ -234,7 +234,7 @@ export default function AgentPage() {
                   agentName={agent.name}
                   mySkills={mySkills}
                   assignments={skills}
-                  pluginsHref={pluginsPath("skills")}
+                  pluginsHref={pluginsPath("browse")}
                   definitionSkillCount={summary?.skillCount ?? null}
                 />
               ) : null

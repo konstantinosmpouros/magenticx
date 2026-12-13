@@ -1,12 +1,9 @@
 // @vitest-environment happy-dom
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { TooltipProvider } from "@/shared/ui/tooltip";
-import { MemoryRouter } from "react-router-dom";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * Plugins → MCP servers → the mcp.json dialog (plan 46 §4.5): the user's servers as
+ * Plugins → Installed → the mcp.json dialog (plan 46 §4.5): the user's servers as
  * the universal `mcp.json`, read-only and coloured, with Copy, Download and
  * the Variables list ("Saved · ends in abcd" only when the bridge says so);
  * Edit JSON with a validity check as you type; Review changes from the
@@ -16,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * A key pasted in the file is never shown back.
  */
 
-const { api, toast, download } = vi.hoisted(() => ({
+const { api, toast, download, ws } = vi.hoisted(() => ({
   api: {
     getMcpServers: vi.fn(),
     addMcpServer: vi.fn(),
@@ -29,9 +26,12 @@ const { api, toast, download } = vi.hoisted(() => ({
     applyMcpConfig: vi.fn(),
     startMcpOAuth: vi.fn(),
     secretsStepUpUrl: vi.fn(),
+    getPlatformSkills: vi.fn(),
+    searchCatalogue: vi.fn(),
   },
   toast: vi.fn(),
   download: vi.fn(),
+  ws: { current: {} as Record<string, unknown> },
 }));
 vi.mock("@/shared/lib/api", () => api);
 vi.mock("@/shared/hooks/use-toast", () => ({
@@ -39,11 +39,12 @@ vi.mock("@/shared/hooks/use-toast", () => ({
   useToast: () => ({ toast, dismiss: vi.fn() }),
 }));
 vi.mock("@/shared/lib/download", () => ({ triggerBrowserDownload: download }));
+vi.mock("@/app/workspaceContext", () => ({ useChatWorkspaceContext: () => ws.current }));
 
-import McpServersTab from "@/features/plugins/components/McpServersTab";
 import { checkJson, tokenizeJsonLine } from "@/features/plugins/lib/mcpJson";
 import type { McpConfigPreview, McpConfigView, McpServersResponse } from "@/shared/lib/types";
 import { mcpList } from "./fixtures/mcpServers";
+import { renderPluginsPage } from "./fixtures/pluginsPage";
 
 const FILE = `{
   "mcpServers": {
@@ -84,16 +85,7 @@ let openSpy: ReturnType<typeof vi.spyOn>;
 
 function renderTab(list: McpServersResponse = mcpList({ secretsWindow: true })) {
   api.getMcpServers.mockResolvedValue(list);
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
-    <QueryClientProvider client={client}>
-      <TooltipProvider>
-      <MemoryRouter initialEntries={["/plugins?tab=mcp"]}>
-        <McpServersTab userId="u1" addOpen={false} onAddOpenChange={vi.fn()} />
-      </MemoryRouter>
-      </TooltipProvider>
-    </QueryClientProvider>,
-  );
+  return renderPluginsPage("/plugins?tab=installed", ws);
 }
 
 async function openJson() {
@@ -112,6 +104,8 @@ beforeEach(() => {
   toast.mockReset();
   download.mockReset();
   api.getMcpConfig.mockResolvedValue(config());
+  api.getPlatformSkills.mockResolvedValue([]);
+  api.searchCatalogue.mockResolvedValue({ results: [], total: 0, limit: 6, offset: 0, remoteEnabled: true });
   api.secretsStepUpUrl.mockImplementation((popup: boolean) => (popup ? "/step-up?popup=1" : "/step-up"));
   openSpy = vi
     .spyOn(window, "open")
@@ -123,14 +117,14 @@ afterEach(() => {
 });
 
 describe("the JSON view", () => {
-  it("opens the servers as mcp.json in a dialog from the tab's mcp.json button", async () => {
+  it("opens the servers as mcp.json in a dialog from Installed's mcp.json button", async () => {
     renderTab();
     expect(screen.queryByRole("dialog")).toBeNull();
     const code = await openJson();
     expect(within(screen.getByRole("dialog", { name: "mcp.json" })).getByLabelText("mcp.json", { selector: "pre" })).toBe(code);
     expect(code.textContent).toContain('"mcpServers"');
     expect(code.textContent).toContain("${MY_TOOLS_TOKEN}");
-    // The list stays the tab's only view behind it.
+    // The list stays behind it.
     expect(screen.getByRole("list", { name: "MCP servers", hidden: true })).toBeTruthy();
   });
 

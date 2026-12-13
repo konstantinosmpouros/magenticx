@@ -6,7 +6,7 @@ import type {
 } from "@/shared/lib/types";
 
 /**
- * Plugins → MCP servers (plan 46) test data, in the app's camelCase shapes
+ * Plugins MCP servers (plans 46 and 51) test data, in the app's camelCase shapes
  * (what `shared/lib/api` hands the UI). The API module is mocked in the UI
  * tests, so these are what the mocked calls resolve with.
  */
@@ -39,6 +39,8 @@ export const server = (over: Partial<McpServer> & { id: string }): McpServer => 
   pendingToolChange: null,
   key: null,
   logoHost: null,
+  disabledTools: [],
+  lastLatencyMs: null,
   ...over,
 });
 
@@ -99,6 +101,7 @@ export const catalogueEntry = (over: Partial<McpCatalogueEntry> & { id: string }
   added: false,
   addedServerId: null,
   addedByUrl: false,
+  toolsPreview: [],
   ...over,
 });
 

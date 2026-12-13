@@ -11,6 +11,7 @@ import type { CatalogueSkill } from "@/shared/lib/types";
 // - keystrokes are debounced, and a newer query aborts the one in flight, so a
 //   slow response can never overwrite a newer one;
 // - an empty query is the alphabetical browse page;
+// - `offset` reads a later page of the same matches (Browse's pagination);
 // - failures surface as an inline error with a retry, never as a toast per
 //   keystroke.
 
@@ -25,7 +26,7 @@ export type CatalogueSearchState = {
   retry: () => void;
 };
 
-export function useCatalogueSearch(query: string, limit: number): CatalogueSearchState {
+export function useCatalogueSearch(query: string, limit: number, offset = 0): CatalogueSearchState {
   const [results, setResults] = useState<CatalogueSkill[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -42,7 +43,7 @@ export function useCatalogueSearch(query: string, limit: number): CatalogueSearc
       controllerRef.current?.abort();
       const controller = new AbortController();
       controllerRef.current = controller;
-      searchCatalogue(trimmed, { limit, signal: controller.signal })
+      searchCatalogue(trimmed, { limit, offset, signal: controller.signal })
         .then((page) => {
           if (controller.signal.aborted) return;
           setResults(page.results);
@@ -59,7 +60,7 @@ export function useCatalogueSearch(query: string, limit: number): CatalogueSearc
         });
     }, CATALOG_SEARCH_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
-  }, [trimmed, limit, attempt]);
+  }, [trimmed, limit, offset, attempt]);
 
   // Cancel whatever is in flight when the tab unmounts.
   useEffect(() => () => controllerRef.current?.abort(), []);

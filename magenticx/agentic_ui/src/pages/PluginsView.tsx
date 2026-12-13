@@ -1,16 +1,20 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { motion, type Variants } from "framer-motion";
-import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
-import PluginsPage from "@/features/plugins/components/PluginsPage";
+import PluginsPage, { type PluginsSkills } from "@/features/plugins/components/PluginsPage";
 import {
+  PLUGINS_PATH,
+  SKILL_BUILDER_VIEW,
   TAB_PARAM,
   VIEW_PARAM,
+  legacyRedirect,
+  mcpServerPath,
   parsePluginsTab,
   parseSkillsView,
-  skillsViewSlug,
+  pluginsPath,
 } from "@/features/plugins/lib/routes";
-import type { PluginsTab, SkillsSubView } from "@/shared/lib/types";
+import type { PluginsTab } from "@/shared/lib/types";
 
 import { useChatWorkspaceContext } from "@/app/workspaceContext";
 import { usePageEntrance } from "@/shared/hooks/usePageEntrance";
@@ -32,16 +36,19 @@ const PAGE_FADE: Variants = {
 };
 
 /**
- * The Plugins page for the "/plugins" route (plan 39): fills the shell's
- * content area (the sidebar stays) and slides in over the chat, like
- * AutomationsView. It wires routing — `?tab=` is the open tab and `?view=` the
- * Skills tab's inner page, each a new history entry so the browser's Back and
- * Forward move between them — and hands the page the shell's skill library,
- * the same state an agent's Skills tab reads.
+ * The Plugins page for the "/plugins" and "/plugins/mcp/:serverId" routes
+ * (plans 39 and 51): fills the shell's content area (the sidebar stays) and
+ * slides in over the chat, like AutomationsView. It wires routing — `?tab=`
+ * is the open tab, `?view=create` the skill builder, the path's server id an
+ * MCP server's page, each a new history entry so the browser's Back and
+ * Forward move between them; a link made before plan 51 is rewritten in
+ * place — and hands the page the shell's skill library, the same state an
+ * agent's Skills tab reads.
  */
 
-/** History state marking an inner page opened from the list, so "Back" can step back to it. */
-type FromList = { pluginsFromList?: boolean } | null;
+/** History state of an inner page: which tab opened it, so its Back can step back there. */
+type FromTab = { pluginsFrom?: PluginsTab } | null;
+
 export default function PluginsView() {
   const ws = useChatWorkspaceContext();
   const {
@@ -58,71 +65,57 @@ export default function PluginsView() {
     refreshMySkills,
   } = ws;
   const [searchParams, setSearchParams] = useSearchParams();
+  const { serverId = null } = useParams<{ serverId?: string }>();
   const location = useLocation();
   const navigate = useNavigate();
   const tab = parsePluginsTab(searchParams.get(TAB_PARAM));
-  const view = tab === "skills" ? parseSkillsView(searchParams.get(VIEW_PARAM)) : "list";
+  const view = serverId ? "list" : parseSkillsView(searchParams.get(VIEW_PARAM));
+  const from = (location.state as FromTab)?.pluginsFrom ?? null;
 
-  // A tab is a page of its own: switching pushes, and leaves any inner page.
+  // A link made before plan 51 (`?tab=mcp`, `?view=catalogue`) lands where its content lives now.
+  useEffect(() => {
+    const next = legacyRedirect(searchParams);
+    if (next) setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
+
+  // A tab is a page of its own: switching pushes, and leaves Browse's search behind.
   const setTab = useCallback(
-    (next: PluginsTab) =>
-      setSearchParams((params) => {
-        const out = new URLSearchParams(params);
-        out.set(TAB_PARAM, next);
-        out.delete(VIEW_PARAM);
-        return out;
-      }),
-    [setSearchParams],
+    (next: PluginsTab) => navigate(pluginsPath(next)),
+    [navigate],
   );
 
-  // An inner page belongs to Skills: the header opens it from either tab, so
-  // opening one also leaves `?tab=mcp` (Skills is the bare path).
-  const openView = useCallback(
-    (next: Exclude<SkillsSubView, "list">) =>
-      setSearchParams(
-        (params) => {
-          const out = new URLSearchParams(params);
-          out.delete(TAB_PARAM);
-          out.set(VIEW_PARAM, skillsViewSlug(next) ?? "");
-          return out;
-        },
-        { state: { pluginsFromList: true } },
-      ),
-    [setSearchParams],
+  const openServer = useCallback(
+    (id: string) => navigate(mcpServerPath(id), { state: { pluginsFrom: tab } }),
+    [navigate, tab],
   );
 
-  // The in-page Back is the browser's Back when the list is the entry before
-  // this one; opened from a link or a refresh, it replaces the entry with the
-  // list instead, so it never leaves the app.
-  const backToList = useCallback(() => {
-    if ((location.state as FromList)?.pluginsFromList) {
+  const openBuilder = useCallback(
+    () => navigate(`${PLUGINS_PATH}?${VIEW_PARAM}=${SKILL_BUILDER_VIEW}`, { state: { pluginsFrom: tab } }),
+    [navigate, tab],
+  );
+
+  // An inner page's Back is the browser's Back when the page that opened it
+  // is the entry before; opened from a link or a refresh, it replaces the
+  // entry with Plugins instead, so it never leaves the app.
+  const back = useCallback(() => {
+    if (from) {
       navigate(-1);
       return;
     }
-    setSearchParams(
-      (params) => {
-        const out = new URLSearchParams(params);
-        out.delete(VIEW_PARAM);
-        return out;
-      },
-      { replace: true },
-    );
-  }, [location.state, navigate, setSearchParams]);
+    navigate(PLUGINS_PATH, { replace: true });
+  }, [from, navigate]);
 
-  const skills = useMemo(
+  const skills = useMemo<PluginsSkills>(
     () => ({
-      mySkills,
-      loadingMySkills,
-      mySkillDetails,
-      isMySkillDetailLoading: loadingSkillDetail,
-      onLoadMySkillDetail: ensureSkillDetail,
+      mySkills: mySkills ?? [],
+      loading: loadingMySkills,
+      details: mySkillDetails,
+      isDetailLoading: loadingSkillDetail,
+      onLoadDetail: ensureSkillDetail,
+      onRemove: handleRemoveSkillFromPool,
       onAddRemoteSkillToPool: handleAddRemoteSkill,
       onCreateCustomSkill: handleCreateCustomSkill,
-      onRemoveSkillFromPool: handleRemoveSkillFromPool,
       onRefreshMySkills: refreshMySkills,
-      view,
-      onOpenView: openView,
-      onBackToList: backToList,
     }),
     [
       mySkills,
@@ -130,13 +123,10 @@ export default function PluginsView() {
       mySkillDetails,
       loadingSkillDetail,
       ensureSkillDetail,
+      handleRemoveSkillFromPool,
       handleAddRemoteSkill,
       handleCreateCustomSkill,
-      handleRemoveSkillFromPool,
       refreshMySkills,
-      view,
-      openView,
-      backToList,
     ],
   );
 
@@ -152,7 +142,18 @@ export default function PluginsView() {
       animate="shown"
       exit="exit"
     >
-      <PluginsPage tab={tab} onTabChange={setTab} userId={userId ?? null} skills={skills} />
+      <PluginsPage
+        tab={tab}
+        onTabChange={setTab}
+        view={view}
+        serverId={serverId}
+        from={from}
+        onOpenServer={openServer}
+        onOpenBuilder={openBuilder}
+        onBack={back}
+        userId={userId ?? null}
+        skills={skills}
+      />
     </motion.div>
   );
 }

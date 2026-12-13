@@ -81,6 +81,10 @@ export type McpServer = {
   key: McpKeyInfo | null;
   /** The site whose icon is the server's logo, or null (its initial stands in). */
   logoHost: string | null;
+  /** The tools switched off for every agent (plan 51), by the server's own names. */
+  disabledTools: string[];
+  /** How long the last good test took, in ms; null until one is measured. */
+  lastLatencyMs: number | null;
   /** Only on the answer to a replace: what happened to the server added by URL. */
   replaced?: McpReplaced | null;
 };
@@ -112,6 +116,8 @@ export type McpCatalogueEntry = {
   addedServerId: string | null;
   /** Added because a server the user added by URL lives at its address ("Added by URL"). */
   addedByUrl: boolean;
+  /** The tools the server lists before it is added (plan 51); empty when they are not known. */
+  toolsPreview: McpServerTool[];
 };
 
 /**
@@ -176,6 +182,8 @@ export type McpUpdateServerBody = {
   /** A custom server only: a catalogue server's flag is its entry's. */
   webSearch?: boolean;
   acceptToolChange?: true;
+  /** The tools to switch off for every agent (the whole list; empty = all on). */
+  disabledTools?: string[];
 };
 
 /** Why a connection test failed (the bridge's typed reasons; the page words each one). */
@@ -187,7 +195,14 @@ export type McpTestResult = {
   errorCode: McpTestErrorCode | null;
   transport: McpTransport | null;
   tools: McpServerTool[];
+  /** How long the probe took, in ms. */
+  latencyMs: number | null;
+  /** An unsaved test sent with no credential: how the server signs in (null = could not tell). */
+  authHint: McpAuthHint | null;
 };
+
+/** How a server at a URL signs in, as a credential-less probe found it. */
+export type McpAuthHint = "none" | "oauth" | "key";
 
 /** One `${VARIABLE}` of the `mcp.json` view and whether its value is saved. */
 export type McpConfigVariable = {
@@ -236,8 +251,31 @@ export type McpJsonCheck =
 /** The `mcp.json` view's step: reading, editing, or reviewing an edit. */
 export type McpJsonMode = "view" | "edit" | "review";
 
-/** The Plugins page's tabs, in order; `?tab=` in the URL. */
-export type PluginsTab = "skills" | "mcp";
+/** The Plugins page's tabs, in order; `?tab=` in the URL (plan 51). */
+export type PluginsTab = "browse" | "installed";
+
+/** What a catalogue item is: an MCP server, or a skill. */
+export type PluginsKind = "mcp" | "skill";
+
+/** What adding a catalogue item asks of the user: nothing, an API key, or a sign-in. */
+export type PluginsNeed = "free" | "key" | "sign_in";
+
+/** The Browse page's six groups, each a fold of the fifteen MCP categories. */
+export type PluginsGroup = "knowledge" | "dev" | "data" | "work" | "creative" | "business";
+
+/** Browse's filter: the group row's tab and the Filter menu's choices (all in the URL). */
+export type PluginsFilter = {
+  kind: PluginsKind | "all";
+  need: PluginsNeed | "any";
+  group: PluginsGroup | "all";
+  hideAdded: boolean;
+};
+
+/**
+ * Why an added server needs the user ("N need you" on Installed): a tool
+ * change to review, a sign-in or key, an address refused, or never tested.
+ */
+export type McpAttention = "review" | "sign_in" | "blocked" | "untested";
 
 /** One tab of the Plugins page's tab row. */
 export type PluginsTabItem = {

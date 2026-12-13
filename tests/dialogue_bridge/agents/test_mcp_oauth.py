@@ -142,7 +142,7 @@ async def test_the_state_is_bound_to_the_session(client, catalogue, provider, ca
     callback_session["ctx"] = other
     refused = await client.get("/v1/plugins/oauth/callback",
                                params={"state": query["state"], "code": _authorize(auth, query), "iss": auth.issuer})
-    assert refused.headers["location"] == "/plugins?tab=mcp&oauth=failed"
+    assert refused.headers["location"] == "/plugins?tab=installed&oauth=failed"
     callback_session["ctx"] = None
     query = await _add_and_start_again(client, seeded_user.id)
     no_session = await client.get("/v1/plugins/oauth/callback",

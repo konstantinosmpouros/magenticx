@@ -111,7 +111,7 @@ export function AgentDetail({
    * version is always 1.0.0, which reads as if no save had ever happened.
    */
   versionLabel?: string | null;
-  /** Plugins → MCP servers, linked from the Tools tab ("Install more servers"). */
+  /** Plugins, linked from the Tools tab ("Install more servers"). */
   pluginsHref?: string;
 }) {
   const reduceMotion = useReducedMotion();

@@ -49,7 +49,7 @@ const exa: McpServer = {
   transport: "streamable_http", authType: "none", authHeader: null, enabled: false, trusted: false,
   webSearch: true, health: "ok", lastCheckedAt: null, lastErrorCode: null,
   tools: [{ name: "web_search_exa", description: "Search with Exa", readOnly: true, destructive: false }],
-  secret: null, oauth: null, pendingToolChange: null, key: null, logoHost: null,
+  secret: null, oauth: null, pendingToolChange: null, key: null, logoHost: null, disabledTools: [], lastLatencyMs: null,
 };
 
 describe("ToolList", () => {

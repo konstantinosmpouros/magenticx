@@ -7,6 +7,7 @@ import { isQuietPopupOutcome } from "@/shared/lib/popupAuth";
 import { toastError } from "@/shared/lib/toast";
 import type {
   McpAddServerBody,
+  McpAuthHint,
   McpCustomHeader,
   McpDuplicate,
   McpFormTest,
@@ -15,6 +16,7 @@ import type {
   McpUpdateServerBody,
 } from "@/shared/lib/types";
 import { looksLikeHttpsUrl, mcpDuplicateOf } from "@/features/plugins/lib/mcpServers";
+import { serverHost } from "@/shared/lib/mcpStatus";
 
 const NAME_MAX = 80;
 
@@ -31,6 +33,11 @@ const NAME_MAX = 80;
  *
  * A test answer of `oauth_required` turns Save into Connect: the server signs
  * users in with OAuth, so the dialog adds it and starts the connection.
+ *
+ * Adding (plan 51), the URL is enough: leaving the URL field runs `detect`, a
+ * test sent with no credential, whose `authHint` picks how the server signs
+ * in (`auth`: a sign-in, an API key, or none). The user can still change it.
+ * The name may be left empty: the URL's host stands in.
  *
  * "Searches the web" (`webSearch`) is a custom server's own setting: only a
  * web search server's results get source citations in answers. A catalogue
@@ -77,6 +84,11 @@ export function useMcpServerForm({
   const [advancedOpen, setAdvancedOpen] = useState(server?.authType === "header");
   const [webSearch, setWebSearch] = useState(server?.webSearch ?? false);
   const [test, setTest] = useState<McpFormTest>({ status: "idle" });
+  // How a new server signs in: detected from its URL, or the user's choice.
+  const [auth, setAuthState] = useState<McpAuthHint | null>(null);
+  const [authDetected, setAuthDetected] = useState(false);
+  const authDetectedRef = useRef(false);
+  const detectedUrl = useRef("");
   const [saving, setSaving] = useState(false);
   const stepUp = useStepUp();
   // A test is about the fields it ran with; a later answer for older fields is dropped.
@@ -91,6 +103,21 @@ export function useMcpServerForm({
   const setUrl = useCallback(
     (value: string) => {
       setUrlState(value);
+      staleTest();
+      // A detected sign-in belonged to the old address; a chosen one stays.
+      if (authDetectedRef.current) {
+        authDetectedRef.current = false;
+        setAuthState(null);
+        setAuthDetected(false);
+      }
+    },
+    [staleTest],
+  );
+  const setAuth = useCallback(
+    (value: McpAuthHint) => {
+      setAuthState(value);
+      authDetectedRef.current = false;
+      setAuthDetected(false);
       staleTest();
     },
     [staleTest],
@@ -131,8 +158,10 @@ export function useMcpServerForm({
     setHeaderValueState("");
   }, []);
 
-  const trimmedName = name.trim();
   const trimmedUrl = url.trim();
+  // An empty name on a new server: the address's host, without a leading "mcp.".
+  const trimmedName =
+    name.trim() || (editing ? "" : (serverHost(trimmedUrl)?.replace(/^(mcp|www)\./, "") ?? ""));
   const nameError =
     trimmedName.length > NAME_MAX ? `Keep the name to ${NAME_MAX} characters.` : null;
   const urlHint =
@@ -149,12 +178,17 @@ export function useMcpServerForm({
   const needsUrl = !editing || server?.kind === "remote";
   const ready =
     Boolean(trimmedName && (!needsUrl || trimmedUrl)) &&
+    (editing || auth !== "key" || Boolean(token) || Boolean(headerName.trim() && headerValue)) &&
     !nameError &&
     !headerError &&
     !saving &&
     test.status !== "running";
   // Only a new server turns Save into Connect; a saved one connects from its row and Details.
-  const connectMode = !editing && test.status === "done" && test.result.errorCode === "oauth_required";
+  const connectMode =
+    !editing &&
+    (auth === "oauth" || (auth === null && test.status === "done" && test.result.errorCode === "oauth_required"));
+  // With "None" chosen, a typed key is not sent.
+  const sendsKey = editing || auth !== "none";
 
   /** Test the server as the form describes it (before it is saved). */
   const runTest = useCallback(() => {
@@ -187,13 +221,43 @@ export function useMcpServerForm({
       });
   }, [userId, trimmedName, trimmedUrl, token, tokenAction, headerName, headerValue, headerAction, stepUp]);
 
+  /**
+   * How a new server at the URL signs in: a test with no credential, whose
+   * hint sets `auth` (once per address; the user's own choice is kept).
+   */
+  const detect = useCallback(() => {
+    if (!userId || editing || !looksLikeHttpsUrl(trimmedUrl) || detectedUrl.current === trimmedUrl) return;
+    detectedUrl.current = trimmedUrl;
+    const run = ++testRun.current;
+    setTest({ status: "running" });
+    testNewMcpServer(userId, { name: trimmedName || "server", url: trimmedUrl })
+      .then((result) => {
+        if (run !== testRun.current) return;
+        setTest({ status: "done", result });
+        // The hint fills in a choice not made yet; the user's own choice stays.
+        if (result.authHint && (auth === null || authDetectedRef.current)) {
+          authDetectedRef.current = true;
+          setAuthState(result.authHint);
+          setAuthDetected(true);
+        }
+      })
+      .catch((error: unknown) => {
+        if (run !== testRun.current) return;
+        detectedUrl.current = "";
+        setTest({
+          status: "failed",
+          message: error instanceof Error ? error.message : "The check could not run.",
+        });
+      });
+  }, [userId, editing, trimmedUrl, trimmedName, auth]);
+
   /** Save (or, in connect mode, add then connect). Clears the secret fields at once. */
   const submit = useCallback(() => {
     if (!userId || !ready) return;
     // The values leave the form here: into this request's closure only.
-    const tokenValue = tokenAction === "replace" && token ? token : undefined;
+    const tokenValue = sendsKey && tokenAction === "replace" && token ? token : undefined;
     const header: McpCustomHeader | undefined =
-      headerAction === "replace" && headerName.trim() && headerValue
+      sendsKey && headerAction === "replace" && headerName.trim() && headerValue
         ? { name: headerName.trim(), value: headerValue }
         : undefined;
     clearSecrets();
@@ -270,6 +334,7 @@ export function useMcpServerForm({
     headerAction,
     webSearch,
     connectMode,
+    sendsKey,
     secretsWindow,
     stepUp,
     onSaved,
@@ -298,6 +363,10 @@ export function useMcpServerForm({
       if (action !== "replace") setHeaderValueState("");
       staleTest();
     },
+    auth,
+    setAuth,
+    authDetected,
+    detect,
     advancedOpen,
     setAdvancedOpen,
     webSearch,

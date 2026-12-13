@@ -39,7 +39,7 @@ type Pending = { serverId: string | null; serverName: string };
  * When the bridge first wants the fresh sign-in (`step_up_required`), that
  * popup comes first and the provider's page opens after it — in a second
  * popup if the browser allows one, else in this window, returning to
- * `/plugins?tab=mcp&oauth=done|failed`, which this hook reads back.
+ * `/plugins?tab=installed&oauth=done|failed`, which this hook reads back.
  */
 export function useMcpOAuthConnect({
   userId,

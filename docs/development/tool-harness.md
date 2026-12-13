@@ -322,7 +322,7 @@ See [database-schema](../architecture/database-schema.md#agent_runtime-tables) f
   instructions. **A failure keeps that view** and adds one human line under the row
   (`tool_views/StepErrorLine.tsx`, wording in `lib/toolOutcome.ts`): *Couldn't read
   budget.xlsx — file not found*; an MCP server's auth failure reads *Linear needs
-  reconnecting* with a link to Plugins → MCP servers, a timeout *Acme CRM didn't answer
+  reconnecting* with a link to Plugins, a timeout *Acme CRM didn't answer
   (30 s)*. A gated call looks exactly like the same tool's step plus a *Needs
   approval* chip (the decision is the composer card's); a declined one is muted with
   *You declined: …*. The block's title skips failed and declined steps. The canvas

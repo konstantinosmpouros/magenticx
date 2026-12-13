@@ -1,9 +1,9 @@
-import { Plug, Plus, RotateCw } from "lucide-react";
+import { RotateCw } from "lucide-react";
 
 import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { cn } from "@/shared/lib/utils";
-import { PILL_BUTTON, TOUCH_HIT } from "@/features/plugins/lib/styles";
+import { TOUCH_HIT } from "@/features/plugins/lib/styles";
 import { PluginsList } from "../plugins_parts/PluginsList";
 
 /**
@@ -69,26 +69,6 @@ export function McpServersError({
       >
         <RotateCw aria-hidden />
         Try again
-      </Button>
-    </div>
-  );
-}
-
-/** No servers yet: what the tab is for, and the one action that fills it. */
-export function McpServersEmpty({ onAdd }: { onAdd: () => void }) {
-  return (
-    <div className="rounded-[1.4rem] border border-border/70 px-6 py-10 text-center">
-      <span className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-        <Plug size={18} aria-hidden />
-      </span>
-      <p className="text-sm font-medium text-foreground">No MCP servers yet</p>
-      <p className="mx-auto mt-1 max-w-sm text-[13px] leading-relaxed text-muted-foreground">
-        Add one from the catalogue or any remote server of your own. Its tools then show up on
-        your agents' Tools tabs.
-      </p>
-      <Button type="button" onClick={onAdd} className={cn(PILL_BUTTON, TOUCH_HIT, "mt-4")}>
-        <Plus aria-hidden />
-        Add a server
       </Button>
     </div>
   );

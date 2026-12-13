@@ -22,11 +22,11 @@ export const LEGACY_TAB_MAP: Record<string, string> = {
  * command or a stored id still lands where that content lives now.
  */
 export const PLUGINS_TAB_FOR_SETTINGS_TAB: Readonly<Record<string, PluginsTab>> = {
-  skills: "skills",
-  mcp: "mcp",
-  // The old "coming soon" stub promised connectors, but Skills is what a
-  // Plugins link most likely wants.
-  plugins: "skills",
+  // The user's own skills and servers are on Installed (plan 51).
+  skills: "installed",
+  mcp: "installed",
+  // The old "coming soon" stub promised connectors: the catalogue is the place.
+  plugins: "browse",
 };
 
 /** The Plugins tab an old Settings tab id now lives on, or null if it is still a Settings section. */

@@ -175,7 +175,7 @@ Who signs session JWTs and which public keys verify them. Production signs with 
 | `FILES_LIST_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `120` / `60` | The Artifacts page's file listing (`GET /v1/attachments/files/{user_id}`, plan 44), per user, after auth. Metadata only, but each page (search, filters, load more) joins across all of the user's files. |
 | `REFRESH_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `10` / `60` | Session refresh (OCI KMS mint) per client IP. |
 | `STREAM_CONNECT_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `20` / `60` | Connects to the live SSE streams per user — the run stream, the conversation channel and the task drill-down share one budget (`stream_connect_rate_limit`, `429`). Replaces `WS_CONNECT_RATE_LIMIT_*`. |
-| `MCP_READ_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `60` / `60` | Plugins → MCP servers (plan 46), per user: the server list and the `mcp.json` view. |
+| `MCP_READ_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `60` / `60` | Plugins MCP servers (plan 46), per user: the server list and the `mcp.json` view. |
 | `MCP_ADD_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `20` / `3600` | Adding an MCP server (`POST …/mcp-servers` and the catalogue shortcut `PUT …/mcp-servers/{id}`), per user — each may test a server or save a secret. |
 | `MCP_UPDATE_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `60` / `3600` | Changing a server (`PATCH`), per user. |
 | `MCP_REMOVE_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `20` / `3600` | Removing a server (`DELETE`), per user. |

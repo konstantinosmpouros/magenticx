@@ -791,8 +791,8 @@ The callback never takes a return address from the request. A fresh sign-in for 
 | --- | --- |
 | Popup, success | `/step-up-done.html?ok=1&popup=1` |
 | Popup, failure | `/step-up-done.html?ok=0&reason=<code>&popup=1` |
-| Full page (popups blocked), success | `/plugins?tab=mcp&reauth=done` |
-| Full page, failure | `/plugins?tab=mcp&reauth=failed&reason=<code>` |
+| Full page (popups blocked), success | `/plugins?tab=installed&reauth=done` |
+| Full page, failure | `/plugins?tab=installed&reauth=failed&reason=<code>` |
 
 `<code>` is one of the callback's own refusal codes: `failed`, `denied`, `mismatch` (another Microsoft account than the session's), `conflict`, `disabled`, `unavailable` (the window could not be recorded). As with every re-authentication, a failure leaves the existing session untouched.
 
@@ -800,9 +800,9 @@ The callback never takes a return address from the request. A fresh sign-in for 
 
 The app is served with `Cross-Origin-Opener-Policy: same-origin` (`agentic_ui/security-headers.conf`). Once a popup has been to Microsoft and back, the browser has severed the opener link: `window.opener` is null in the popup, and the opener's handle reports the popup `closed` while it is still open. So the end page cannot rely on the opener alone:
 
-- `public/step-up-done.html` loads `step-up-done.js` (a file, not an inline script: the CSP allows scripts from this origin only). It posts `{type: "magenticx:step-up", ok}` to `window.opener` (our origin only) **and** on `BroadcastChannel("magenticx:popup")`, which reaches the app because it is keyed by origin, not by opener. Then a popup closes itself; a full-page sign-in (no opener, no `popup=1`) goes on to `/plugins?tab=mcp&reauth=done|failed`.
+- `public/step-up-done.html` loads `step-up-done.js` (a file, not an inline script: the CSP allows scripts from this origin only). It posts `{type: "magenticx:step-up", ok}` to `window.opener` (our origin only) **and** on `BroadcastChannel("magenticx:popup")`, which reaches the app because it is keyed by origin, not by opener. Then a popup closes itself; a full-page sign-in (no opener, no `popup=1`) goes on to `/plugins?tab=installed&reauth=done|failed`.
 - `shared/lib/popupAuth.ts` listens on both channels and checks every message (same origin, the expected `type`, its fields). There is no "popup closed" polling, because that signal lies after the first redirect; the wait ends with the answer, a Cancel, or 5 minutes.
-- `shared/hooks/useStepUp.ts` wraps a write: it sends it and, on `403 step_up_required`, opens the popup, waits, and sends the same write once more (a second refusal is the caller's error). When the caller already knows the window is closed, the popup opens first, inside the click, because a popup opened after a request returns is often blocked. With popups blocked the whole page goes to the sign-in and comes back to `/plugins?tab=mcp&reauth=done`.
+- `shared/hooks/useStepUp.ts` wraps a write: it sends it and, on `403 step_up_required`, opens the popup, waits, and sends the same write once more (a second refusal is the caller's error). When the caller already knows the window is closed, the popup opens first, inside the click, because a popup opened after a request returns is often blocked. With popups blocked the whole page goes to the sign-in and comes back to `/plugins?tab=installed&reauth=done`.
 
 The same COOP-proof pattern ends an MCP server's OAuth popup (`/mcp-oauth-done.html`, [mcp-servers.md § Phase 4](mcp-servers.md#phase-4--oauth)).
 

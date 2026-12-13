@@ -158,7 +158,7 @@ export function BuilderWorkspace({
   userAgents: UserAgentsHandlers;
   catalogs: AgentCatalogs;
   liveRows: AgentToolRow[] | null;
-  /** Plugins → MCP servers, where a server is added, connected or switched on. */
+  /** Plugins, where a server is added, connected or switched on. */
   pluginsHref: string;
   section: BuilderSection;
   onSection: (section: BuilderSection) => void;

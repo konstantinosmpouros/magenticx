@@ -176,6 +176,41 @@ export function useMcpServers(userId: string | null) {
     (server: McpServer, enabled: boolean) => setFlag(server, "enabled", enabled),
     [setFlag],
   );
+
+  // Per-tool switches (plan 51): each flip shows at once, and the server's
+  // writes go one after another, each sending the whole off-list as it stands
+  // when it leaves, so quick flips never undo one another. Only the last
+  // reply of a run is laid over the list; a failure restores the list the
+  // run started from.
+  const toolWrites = useRef<Map<string, { chain: Promise<void>; queued: number; before: string[] }>>(new Map());
+  const setToolEnabled = useCallback(
+    (server: McpServer, toolName: string, on: boolean) => {
+      if (!userId) return;
+      const disabledOf = (list: McpServersResponse | undefined) =>
+        list?.servers.find((row) => row.id === server.id)?.disabledTools ?? server.disabledTools;
+      const current = disabledOf(queryClient.getQueryData<McpServersResponse>(mcpServersKey(userId)));
+      const next = on ? current.filter((name) => name !== toolName) : [...new Set([...current, toolName])];
+      const entry = toolWrites.current.get(server.id) ?? { chain: Promise.resolve(), queued: 0, before: current };
+      if (entry.queued === 0) entry.before = current;
+      entry.queued += 1;
+      setList((prev) => withServerPatch(prev, server.id, { disabledTools: next }));
+      entry.chain = entry.chain.then(async () => {
+        const list = disabledOf(queryClient.getQueryData<McpServersResponse>(mcpServersKey(userId)));
+        try {
+          const saved = await updateMcpServer(userId, server.id, { disabledTools: list });
+          if (entry.queued === 1) setList((prev) => withServer(prev, saved));
+        } catch (error) {
+          setList((prev) => withServerPatch(prev, server.id, { disabledTools: entry.before }));
+          toastError(toast, `Could not change ${server.name}'s tools`, error);
+        } finally {
+          entry.queued -= 1;
+          if (entry.queued === 0) toolWrites.current.delete(server.id);
+        }
+      });
+      toolWrites.current.set(server.id, entry);
+    },
+    [userId, queryClient, setList],
+  );
   /** Put a server the bridge just answered with into the list (after an add or an edit). */
   const upsert = useCallback(
     (server: McpServer) => {
@@ -197,6 +232,7 @@ export function useMcpServers(userId: string | null) {
     retry,
     refresh,
     setEnabled,
+    setToolEnabled,
     acceptToolChange,
     test,
     remove,

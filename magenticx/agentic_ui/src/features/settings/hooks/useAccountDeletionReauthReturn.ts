@@ -10,7 +10,7 @@ import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
 // removes it from the URL so a reload does not replay it, reopens Settings on
 // Account (where Delete account is), and leaves the outcome in the store for the delete dialog.
 // Only on `/`: the fresh sign-in before a secret is written (plan 46) returns
-// to `/plugins?tab=mcp&reauth=done`, which is that page's to read.
+// to `/plugins?tab=installed&reauth=done`, which is that page's to read.
 
 export function useAccountDeletionReauthReturn({
   enabled,

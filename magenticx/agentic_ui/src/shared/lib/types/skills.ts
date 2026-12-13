@@ -17,11 +17,10 @@ export type {
   UserSkillDetail,
 } from "../schemas";
 
-// Plugins → Skills sub-view. The tab opens on the list (your skills, the
-// built-in ones folded below); the header's actions open the catalogue or the
-// builder as inner pages, and their Back returns to the list. (Assigning
-// skills to an agent lives on that agent's own Skills tab.)
-export type SkillsSubView = "list" | "global" | "create";
+// The Plugins page's skill inner page: none (the tabs), or the skill builder
+// that "+ New → Skill" opens (`?view=create`; plan 51 moved the catalogue into
+// Browse). Assigning skills to an agent lives on that agent's own Skills tab.
+export type SkillsSubView = "list" | "create";
 
 // A node in a skill's folder tree, derived from a flat list of file paths.
 // `path` is the full relative path to this node; folders have children.

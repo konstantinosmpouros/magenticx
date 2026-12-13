@@ -22,6 +22,10 @@ such servers' tool results for citable sources (``[src:ID]``). A catalogue
 server's flag is its entry's (set by migrations); a remote server's is the
 user's choice on its row.
 
+``disabled_tools`` (plan 51) names the server's own tools the user switched
+off in Plugins for every agent: the agents service never binds them, in a
+chat run, an async task or a workflow Tool step alike.
+
 A secret that cannot be opened (KMS down, rate-limited, missing) drops **that
 server** from the bundle, with a log line — never the run.
 """
@@ -54,6 +58,7 @@ class ServerAccess:
     headers: dict[str, str] = field(default_factory=dict, repr=False)
     tools_hash: str | None = None
     web_search: bool = False
+    disabled_tools: list[str] = field(default_factory=list)
 
     def __repr__(self) -> str:
         return f"ServerAccess(id={self.id!r}, kind={self.kind!r}, headers=<{len(self.headers)} hidden>)"
@@ -64,7 +69,7 @@ class ServerAccess:
             "id": self.id, "kind": self.kind, "url": self.url,
             "transport": self.transport, "prefix": self.prefix,
             "headers": dict(self.headers), "tools_hash": self.tools_hash,
-            "web_search": self.web_search,
+            "web_search": self.web_search, "disabled_tools": list(self.disabled_tools),
         }
 
 
@@ -167,6 +172,7 @@ async def build_bundle(db: AsyncSession, user_id: str, *, run_id: str | None = N
             headers=headers,
             tools_hash=row.tools_hash,
             web_search=web_search_of(row, entry),
+            disabled_tools=registry.disabled_tools(row),
         ))
     # A refresh at run start saved new tokens (or marked a server to reconnect).
     await db.commit()

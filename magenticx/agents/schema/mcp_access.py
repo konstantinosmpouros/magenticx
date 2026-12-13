@@ -12,7 +12,7 @@ are read only when a session's httpx client is built.
 from __future__ import annotations
 
 import re
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
 
@@ -27,6 +27,8 @@ MAX_SERVERS = 20
 #: Most headers one server may carry, and the longest value.
 MAX_HEADERS = 8
 MAX_HEADER_VALUE_CHARS = 8192
+#: Most tool names one server may switch off (plan 51; a server serves at most 100 tools).
+MAX_DISABLED_TOOLS = 100
 
 _HEADER_NAME = re.compile(r"^[A-Za-z0-9-]{1,64}$")
 #: Headers our client sets itself, which a bundle may never override.
@@ -65,6 +67,10 @@ class McpServerAccess(BaseModel):
     #: The server searches / fetches the web: its tools' results are cited.
     #: Default False keeps a bundle from a bridge that predates the flag valid.
     web_search: bool = False
+    #: Plan 51: the server's own tool names the user switched off in Plugins for
+    #: every agent; never bound. Default empty keeps an older bridge's bundle valid.
+    disabled_tools: list[Annotated[str, Field(min_length=1, max_length=128)]] = Field(
+        default_factory=list, max_length=MAX_DISABLED_TOOLS)
 
     @field_validator("headers")
     @classmethod

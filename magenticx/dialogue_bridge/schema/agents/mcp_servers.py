@@ -9,14 +9,26 @@ No response model has a field that could carry a secret value.
 """
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, StrictBool, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SecretStr,
+    StrictBool,
+    field_validator,
+    model_validator,
+)
 
 #: A server id: a catalogue id (``github``, ``notion``) or ``r-<slug>``.
 MCP_SERVER_ID_PATTERN = r"^[a-z0-9][a-z0-9_-]{0,63}$"
 #: A custom header's name (the value is a secret).
 MCP_HEADER_NAME_PATTERN = r"^[A-Za-z0-9-]{1,64}$"
+#: Plan 51: the most tool names one server can switch off (a server has at most 100 tools).
+MAX_DISABLED_TOOLS = 100
+#: Plan 51: the longest tool name ``disabled_tools`` accepts.
+MAX_TOOL_NAME_CHARS = 128
 
 McpHealth = Literal["unknown", "ok", "auth_required", "unreachable", "blocked", "changed"]
 McpTransport = Literal["streamable_http", "sse"]
@@ -123,6 +135,10 @@ class McpServerOut(BaseModel):
     pending_tool_change: McpPendingToolChange | None = None
     key: McpKeyOut | None = None
     logo_host: str | None = None
+    #: Plan 51: the server's own tool names switched off for every agent.
+    disabled_tools: list[str] = Field(default_factory=list)
+    #: Plan 51: the last successful test's or re-list's time, in ms.
+    last_latency_ms: int | None = None
     #: Set only on the answer to a catalogue add that replaced a custom server.
     replaced: McpReplacedOut | None = None
 
@@ -145,6 +161,8 @@ class McpCatalogueEntryOut(BaseModel):
     url: str | None = None
     auth_type: Literal["none", "token", "oauth"] = "none"
     tools_hint: list[str] = Field(default_factory=list)
+    #: Plan 51: the tools as the vendor's own docs list them (curated by migrations, never a user's list).
+    tools_preview: list[McpToolOut] = Field(default_factory=list)
     #: A web search server: its results get source citations (set by migrations).
     web_search: bool = False
     #: A ``token`` entry's key: where it goes, whether it is optional, where to get one.
@@ -233,15 +251,36 @@ class McpPatchBody(BaseModel):
     trusted: bool | None = None
     web_search: StrictBool | None = None
     accept_tool_change: Literal[True] | None = None
+    #: Plan 51: the server's own tool names to switch off for every agent (``[]`` = all on).
+    #: Each must be in the approved tool list; checked in the engine.
+    disabled_tools: list[Annotated[str, Field(min_length=1, max_length=MAX_TOOL_NAME_CHARS)]] | None = Field(
+        None, max_length=MAX_DISABLED_TOOLS)
+
+    @field_validator("disabled_tools")
+    @classmethod
+    def _dedupe(cls, value: list[str] | None) -> list[str] | None:
+        """The names once each, in the order given."""
+        return None if value is None else list(dict.fromkeys(value))
+
+
+#: What a credential-less test says about a server's sign-in (plan 51): it ran
+#: with nothing, it asked for OAuth, or it refused without OAuth metadata (a key).
+McpAuthHint = Literal["none", "oauth", "key"]
 
 
 class McpTestResult(BaseModel):
-    """``POST /mcp-servers/test`` and ``/{server_id}/test``."""
+    """``POST /mcp-servers/test`` and ``/{server_id}/test``.
+
+    ``latency_ms``: the probe's wall time (connect + handshake + tools/list).
+    ``auth_hint``: only on a test of an unsaved server sent with no credential.
+    """
 
     ok: bool
     error_code: McpTestErrorCode | None = None
     transport: McpTransport | None = None
     tools: list[McpToolOut] = Field(default_factory=list)
+    latency_ms: int | None = None
+    auth_hint: McpAuthHint | None = None
 
 
 # ---------------------------------------------------------------------------

@@ -1403,6 +1403,8 @@ class McpCatalogueEntryTable(Base):
     auth_type = Column(String(16), nullable=False, server_default="none")
     oauth = Column(_nullable_jsonb(), nullable=True)
     tools_hint = Column(_nullable_jsonb(), nullable=True)
+    #: Plan 51: curated ``[{name, description, read_only, destructive}]`` from the vendor's own docs.
+    tools_preview = Column(_nullable_jsonb(), nullable=True)
     enabled = Column(Boolean, nullable=False, server_default=text("true"))
     web_search = Column(Boolean, nullable=False, server_default=text("false"))
     key_header = Column(String(64), nullable=True)
@@ -1475,6 +1477,10 @@ class UserMcpServerTable(Base):
     tools_snapshot = Column(_nullable_jsonb(), nullable=True)
     tools_hash = Column(String(64), nullable=True)
     oauth = Column(_nullable_jsonb(), nullable=True)
+    #: Plan 51: the server's own tool names switched off for every agent (``None`` = none).
+    disabled_tools = Column(_nullable_jsonb(), nullable=True)
+    #: Plan 51: the last successful test's or re-list's time (connect + handshake + list), ms.
+    last_latency_ms = Column(Integer, nullable=True)
     created_at = Column(DateTime, server_default=func.now(), nullable=False)
     updated_at = Column(DateTime, server_default=func.now(), nullable=False)
 

@@ -145,7 +145,7 @@ export function ToolsSection() {
           <EmptyNote>
             You haven&apos;t added an MCP server yet. Add one in{" "}
             <a href={mcp.pluginsHref} onClick={openPlugins} className="font-medium text-primary hover:underline focus-ring">
-              Plugins → MCP servers
+              Plugins
             </a>
             , then switch its tools on here.
           </EmptyNote>
@@ -197,7 +197,7 @@ export function ToolsSection() {
       <p className="px-1 text-xs leading-relaxed text-muted-foreground">
         Add or remove servers in{" "}
         <a href={mcp.pluginsHref} onClick={openPlugins} className="font-medium text-foreground/90 hover:underline focus-ring">
-          Plugins → MCP servers
+          Plugins
         </a>
         .
       </p>

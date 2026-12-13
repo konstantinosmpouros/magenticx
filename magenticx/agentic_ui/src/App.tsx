@@ -33,7 +33,7 @@ import { hasCookieConsent } from "@/shared/lib/cookieConsentStorage";
 import { AUTOMATIONS_PATH, LEGACY_TASKS_PATH } from "@/features/automations/lib/routes";
 import { WORKFLOWS_PATH } from "@/features/workflows/lib/routes";
 import { ARTIFACTS_PATH } from "@/features/artifacts/lib/routes";
-import { PLUGINS_PATH } from "@/features/plugins/lib/routes";
+import { MCP_SERVER_ROUTE, PLUGINS_PATH } from "@/features/plugins/lib/routes";
 
 // Defaults (plan 45, Phase 5): data stays fresh for 30 s, so a remount within
 // that window paints from the cache without a request; no refetch on every
@@ -109,8 +109,9 @@ const App = () => {
                   <Route path={AUTOMATIONS_PATH} element={<AutomationsView />} />
                   {/* Every file of the user's, across conversations (plan 44). */}
                   <Route path={ARTIFACTS_PATH} element={<ArtifactsView />} />
-                  {/* Your library — Skills and MCP servers (plan 39). */}
+                  {/* Your library — Skills and MCP servers (plan 39), and one server's page (plan 51). */}
                   <Route path={PLUGINS_PATH} element={<PluginsView />} />
+                  <Route path={MCP_SERVER_ROUTE} element={<PluginsView />} />
                   {/* The old Schedules URL, for one release: query kept. */}
                   <Route path={LEGACY_TASKS_PATH} element={<LegacyTasksRedirect />} />
                   {/* The workflow builder (plan 38, step 3): a new workflow, or one being edited. */}

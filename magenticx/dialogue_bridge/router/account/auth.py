@@ -542,8 +542,8 @@ def _with_query(base: str, query: dict) -> str:
 #: origin, never taken from the request: no open redirect. The popup page is a
 #: static file of the UI (no inline script — the CSP forbids it) that tells the
 #: opening tab how it went and closes itself.
-STEP_UP_DONE_PATH = "/plugins?tab=mcp&reauth=done"
-STEP_UP_FAILED_PATH = "/plugins?tab=mcp&reauth=failed"
+STEP_UP_DONE_PATH = "/plugins?tab=installed&reauth=done"
+STEP_UP_FAILED_PATH = "/plugins?tab=installed&reauth=failed"
 STEP_UP_POPUP_PATH = "/step-up-done.html"
 
 

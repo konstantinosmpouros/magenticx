@@ -26,7 +26,7 @@ const STEP_UP_WINDOW = "magenticx-step-up";
  * after a request has come back is often blocked.
  *
  * Popups blocked: the whole page goes to the sign-in instead and comes back
- * to `/plugins?tab=mcp&reauth=done` (see `useStepUpReturn`); `run` rejects
+ * to `/plugins?tab=installed&reauth=done` (see `useStepUpReturn`); `run` rejects
  * with `PopupRedirectedError`, which callers ignore, as they ignore a
  * `PopupCancelledError` (the user pressed Cancel, or no answer in 5 minutes).
  * A failed sign-in rejects with `PopupSignInFailedError`.

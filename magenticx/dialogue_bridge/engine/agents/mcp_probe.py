@@ -31,6 +31,7 @@ import asyncio
 import contextlib
 import json
 import re
+import time
 from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -80,6 +81,8 @@ class ProbeResult:
     snapshot: Snapshot | None = None
     resource_metadata: str | None = None
     tools: list[dict[str, Any]] = field(default_factory=list)
+    #: Wall time of the probe (connect + handshake + tools/list), in ms.
+    latency_ms: int | None = None
 
 
 class _ProbeFailure(Exception):
@@ -282,6 +285,7 @@ async def probe_server(url: str, headers: dict[str, str] | None = None) -> Probe
     except McpUrlError:
         return ProbeResult(ok=False, error_code="address_not_allowed")
     host_ref = hash_identifier(checked.host)
+    started = time.monotonic()
     try:
         async with asyncio.timeout(settings.mcp.probe_timeout_seconds):
             result = await _run(checked.url, headers)
@@ -301,6 +305,7 @@ async def probe_server(url: str, headers: dict[str, str] | None = None) -> Probe
         result = ProbeResult(ok=False, error_code=code, resource_metadata=resource_metadata)
         logger.info("mcp_probe_failed", "An MCP connection test failed", host_ref=host_ref,
                     error_code=code, exception_type=type(exc).__name__)
+    result.latency_ms = round((time.monotonic() - started) * 1000)
     logger.info("mcp_user_server_test", "Tested an MCP server", host_ref=host_ref, ok=result.ok,
                 error_code=result.error_code, transport=result.transport, tool_count=len(result.tools))
     return result

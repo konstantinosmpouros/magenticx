@@ -190,7 +190,7 @@ export function beginEntraLogin(options: { park?: boolean } = {}): void {
  * the same re-auth route as account deletion, with the `secrets` purpose, so a
  * success opens the 10-minute window in which this session may write a saved
  * key. `popup` asks the bridge to finish on a page that tells the opener and
- * closes; without it the bridge lands back on `/plugins?tab=mcp&reauth=done`.
+ * closes; without it the bridge lands back on `/plugins?tab=installed&reauth=done`.
  * A URL, not a fetch: the browser has to follow the redirects to Microsoft.
  */
 export const secretsStepUpUrl = (popup: boolean): string =>

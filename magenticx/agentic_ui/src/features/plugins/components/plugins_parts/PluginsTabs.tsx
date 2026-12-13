@@ -1,5 +1,7 @@
 /**
- * The Plugins page's tabs: Skills · MCP servers.
+ * The Plugins page's tabs: Browse · Installed (plan 51). Installed carries
+ * how many items the user added and, when any of them needs the user (a tool
+ * change, a sign-in), a warning dot with its count in words.
  *
  * Written here rather than taken from shadcn's Tabs (not in shared/ui) so it
  * reads exactly like the Automations page's area switch beside it — quiet text
@@ -19,10 +21,16 @@ export function PluginsTabs({
   tabs,
   value,
   onChange,
+  installed,
+  attention,
 }: {
   tabs: readonly PluginsTabItem[];
   value: PluginsTab;
   onChange: (tab: PluginsTab) => void;
+  /** How many items Installed holds (null while still loading). */
+  installed: number | null;
+  /** How many of them need the user. */
+  attention: number;
 }) {
   const refs = React.useRef(new Map<PluginsTab, HTMLButtonElement>());
   const index = Math.max(
@@ -84,6 +92,17 @@ export function PluginsTabs({
               <SelectedIndicator className="absolute inset-0 rounded-lg bg-secondary shadow-[inset_0_0_0_1px_hsl(var(--border)/0.6)]" />
             ) : null}
             <span className="relative">{tab.label}</span>
+            {tab.id === "installed" && installed !== null ? (
+              <span className="relative inline-flex items-center gap-1 text-xs tabular-nums text-muted-foreground">
+                {installed}
+                {attention ? (
+                  <>
+                    <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-warning" />
+                    <span className="sr-only">{`, ${attention} need${attention === 1 ? "s" : ""} you`}</span>
+                  </>
+                ) : null}
+              </span>
+            ) : null}
           </button>
         );
       })}

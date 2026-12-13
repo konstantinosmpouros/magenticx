@@ -212,7 +212,20 @@ def server_view(
         pending_tool_change=McpPendingToolChange(**pending) if pending else None,
         key=key_view(entry) if row.kind == registry.KIND_CATALOGUE else None,
         logo_host=registry.logo_host(row, entry),
+        disabled_tools=registry.disabled_tools(row),
+        last_latency_ms=row.last_latency_ms,
     )
+
+
+def tools_preview_view(entry: McpCatalogueEntryTable) -> list[McpToolOut]:
+    """A catalogue entry's curated tool preview (plan 51); malformed items are skipped."""
+    value = entry.tools_preview if isinstance(entry.tools_preview, list) else []
+    return [
+        McpToolOut(name=str(item["name"]), description=str(item.get("description") or ""),
+                   read_only=bool(item.get("read_only")), destructive=bool(item.get("destructive", True)))
+        for item in value
+        if isinstance(item, dict) and item.get("name")
+    ]
 
 
 async def _metas(db: AsyncSession, user_id: str, server_id: str | None = None) -> dict[str, user_secrets.UserSecretMeta]:
@@ -243,6 +256,7 @@ async def list_mcp_servers(db: AsyncSession, user_id: str, session_id: str) -> M
             id=entry.id, kind=entry.kind, name=entry.display_name, description=entry.description or "",
             logo=entry.logo, url=entry.url, auth_type=entry.auth_type,
             tools_hint=[str(t) for t in (entry.tools_hint or [])][:20],
+            tools_preview=tools_preview_view(entry),
             web_search=bool(entry.web_search), key=key_view(entry),
             logo_host=entry.site, category=entry.category or "dev",
             added=entry.id in added or by_url is not None,
@@ -637,6 +651,10 @@ async def update_server(
                     web_search=body.web_search, server_ref=hash_identifier(f"{user_id}:{row.server_id}"))
     if body.accept_tool_change:
         registry.accept_pending(row)
+    if body.disabled_tools is not None:
+        _set_disabled_tools(row, body.disabled_tools)
+        logger.info("mcp_user_server_tools_switched", "Changed which of an MCP server's tools are off",
+                    disabled=len(body.disabled_tools), server_ref=hash_identifier(f"{user_id}:{row.server_id}"))
     row.updated_at = registry.utcnow()
 
     if url_changed and row.auth_type == registry.AUTH_OAUTH:
@@ -672,6 +690,19 @@ async def update_server(
     logger.info("mcp_user_server_updated", "Changed an MCP server",
                 fields=sorted(fields), server_ref=hash_identifier(f"{user_id}:{row.server_id}"))
     return await _view_one(db, user_id, row, window=True if secret_change else await has_secrets_window(ctx.id))
+
+
+def _set_disabled_tools(row: UserMcpServerTable, names: list[str]) -> None:
+    """Switch off exactly ``names`` for every agent (plan 51); each must be an approved tool.
+
+    A name the server does not serve (or serves only in an unreviewed change)
+    is a 422 that names nothing back, so the list can never hold a stale name.
+    """
+    approved = {str(tool.get("name")) for tool in registry.approved_tools(row)}
+    if any(name not in approved for name in names):
+        raise registry.error(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_request",
+                             "Only this server's approved tools can be switched off.")
+    row.disabled_tools = list(names) or None
 
 
 async def _write_catalogue_key(
@@ -738,11 +769,25 @@ async def remove_server(db: AsyncSession, user_id: str, ctx: AuthContext | None,
 # ---------------------------------------------------------------------------
 # Test
 # ---------------------------------------------------------------------------
-def test_result(result: ProbeResult) -> McpTestResult:
+#: What a credential-less probe's outcome says about the server's sign-in (plan 51).
+_AUTH_HINTS = {"oauth_required": "oauth", "sign_in_failed": "key"}
+
+
+def auth_hint(result: ProbeResult) -> str | None:
+    """``none`` (it ran with nothing), ``oauth`` (an OAuth challenge), ``key`` (refused without
+    OAuth metadata), else ``None``. Meaningful only for a probe sent with no credential."""
+    if result.ok:
+        return "none"
+    return _AUTH_HINTS.get(result.error_code or "")
+
+
+def test_result(result: ProbeResult, *, hint: str | None = None) -> McpTestResult:
+    """A probe's outcome as the API answers it (tools, time, and the sign-in hint when asked)."""
     return McpTestResult(
         ok=result.ok, error_code=None if result.ok else result.error_code, transport=result.transport,
         tools=[McpToolOut(name=t["name"], description=t["description"], read_only=t["read_only"],
                           destructive=t["destructive"]) for t in result.tools],
+        latency_ms=result.latency_ms, auth_hint=hint,
     )
 
 
@@ -761,10 +806,13 @@ async def test_new_server(body: McpAddBody) -> McpTestResult:
         if exc.code == "address_not_allowed":
             return McpTestResult(ok=False, error_code="address_not_allowed")
         raise registry.error(status.HTTP_422_UNPROCESSABLE_CONTENT, exc.code, exc.message) from exc
+    headers = credential_headers(token, header)
     try:
-        return test_result(await probe_server(url, credential_headers(token, header)))
+        result = await probe_server(url, headers)
     except McpEgressUnavailable as exc:
         raise mcp_unavailable() from exc
+    # Only a probe with nothing to offer tells how the server wants to be signed in to.
+    return test_result(result, hint=None if headers else auth_hint(result))
 
 
 async def test_saved_server(db: AsyncSession, user_id: str, server_id: str) -> McpTestResult:

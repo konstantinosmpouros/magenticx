@@ -19,7 +19,7 @@ export type BuilderMcpTools = {
   /** How many of the servers' tools are on for this agent. */
   onCount: number;
   setToolsOn: (keys: string[], on: boolean) => void;
-  /** Plugins → MCP servers, and the guarded way there (unsaved work asks first). */
+  /** Plugins, and the guarded way there (unsaved work asks first). */
   pluginsHref: string;
   openPlugins: () => void;
   /** The agent was saved but these choices were not: offer them again. */

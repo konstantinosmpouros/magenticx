@@ -48,6 +48,8 @@ const server = (over: Partial<McpServer> & { id: string }): McpServer => ({
   pendingToolChange: null,
   key: null,
   logoHost: null,
+  disabledTools: [],
+  lastLatencyMs: null,
   ...over,
 });
 

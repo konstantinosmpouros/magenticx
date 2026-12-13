@@ -53,10 +53,10 @@ export function ErrorLine({
 
 const RECONNECT_CLASS = "rounded font-medium underline underline-offset-2 hover:no-underline focus-ring";
 
-/** Plugins → MCP servers, where a server is signed in again; a plain link outside the router. */
+/** Plugins, where a server is signed in again; a plain link outside the router. */
 function ReconnectLink() {
   const routed = useInRouterContext();
-  const to = pluginsPath("mcp");
+  const to = pluginsPath("installed");
   return routed ? (
     <Link to={to} className={RECONNECT_CLASS}>
       Reconnect

@@ -7,14 +7,15 @@ import { skillMatchesTokens, tokenizeSkillQuery } from "@/shared/lib/utils";
 import type { UserSkill, UserSkillDetail } from "@/shared/lib/types";
 import type { PlatformSkillsState } from "@/shared/hooks/usePlatformSkills";
 import { useRowMotion } from "@/features/plugins/hooks/useRowMotion";
+import { KindHeading } from "../plugins_parts/KindHeading";
 import { PluginsList } from "../plugins_parts/PluginsList";
 import BuiltInSkills from "./BuiltInSkills";
 import SkillRow from "./SkillRow";
 
 /**
- * The Skills tab's main page: your skills, straight away. A filter, the "Your
- * skills · N added" heading and one bordered list — a row per skill, the
- * built-in skills folded at its foot.
+ * Installed's skills (plan 51): the "Skills · N" heading, a filter once there
+ * are any, and one bordered list — a row per skill, the built-in skills
+ * folded at its foot.
  *
  * Remove asks first (ConfirmDialog): it takes the skill off every agent that
  * uses it. The empty list offers the two ways to fill it; the first load shows
@@ -66,40 +67,21 @@ export default function SkillsLibrary({
 
   return (
     <div className="space-y-5">
-      {mySkills.length > 0 ? (
-        <label className="flex h-10 items-center gap-2 rounded-xl border border-border/70 bg-background px-3 transition-[border-color,box-shadow] focus-within:border-primary/55 focus-within:shadow-[0_0_0_3px_hsl(var(--primary)/0.12)]">
-          <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-          <span className="sr-only">Filter your skills</span>
-          <input
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Filter your skills"
-            className="h-full min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
-          />
-        </label>
-      ) : null}
-
-      <section aria-labelledby="your-skills-heading" className="space-y-2.5">
-        <div className="flex items-center gap-2 px-1">
-          <h2 id="your-skills-heading" className="text-sm font-semibold text-foreground">
-            Your skills
-          </h2>
-          {!firstLoad ? (
-            <span className="text-[13px] tabular-nums text-muted-foreground">
-              {mySkills.length} added
-            </span>
-          ) : null}
-          {/* On a phone the header keeps only New skill; Browse sits here. */}
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onBrowseCatalogue}
-            className="ml-auto h-10 rounded-full px-3 text-[13px] font-semibold sm:hidden"
-          >
-            Browse catalogue
-          </Button>
-        </div>
+      <section aria-label="Skills">
+        <KindHeading kind="skill" title="Skills" count={firstLoad ? null : mySkills.length} />
+        {mySkills.length > 0 ? (
+          <label className="mb-3 flex h-10 items-center gap-2 rounded-xl border border-border/70 bg-background px-3 transition-[border-color,box-shadow] focus-within:border-primary/55 focus-within:shadow-[0_0_0_3px_hsl(var(--primary)/0.12)]">
+            <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+            <span className="sr-only">Filter your skills</span>
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Filter your skills"
+              className="h-full min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
+            />
+          </label>
+        ) : null}
 
         <PluginsList label="Your skills">
           {firstLoad

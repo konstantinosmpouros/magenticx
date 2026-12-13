@@ -21,10 +21,6 @@ export const CODE_TOKEN_CLASS: Record<CodeTokenKind, string> = {
 // Profile panel — shared display + layout constants.
 export const NA = "N/A";
 
-// Skills tab catalog search: how many ranked results to show for a query, and
-// how many to show as an alphabetical browse slice when there is no query.
-export const CATALOG_RESULT_LIMIT = 10;
-export const CATALOG_BROWSE_LIMIT = 6;
 // The search runs server-side, so keystrokes are coalesced before a request:
 // long enough to skip the intermediate words of a fast typist, short enough
 // that results still feel live.

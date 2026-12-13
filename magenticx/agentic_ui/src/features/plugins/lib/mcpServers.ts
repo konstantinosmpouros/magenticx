@@ -1,6 +1,6 @@
 import type {
+  McpAttention,
   McpCatalogueCategory,
-  McpCatalogueEntry,
   McpDuplicate,
   McpKeyInfo,
   McpSecretInfo,
@@ -23,9 +23,14 @@ import { formatRelative } from "@/shared/lib/schedule";
 export const toolSummary = (tools: McpServerTool[]): string =>
   `${tools.length} tool${tools.length === 1 ? "" : "s"}`;
 
+/**
+ * Whether a tool changes data, as its server claims (`readOnlyHint` /
+ * `destructiveHint`): display only, approvals never relax on it (plan 46).
+ */
+export const changesData = (tool: McpServerTool): boolean => !tool.readOnly || tool.destructive;
+
 /** A tool's access as the server declares it, in words. */
-export const toolAccess = (tool: McpServerTool): string =>
-  tool.readOnly && !tool.destructive ? "Read-only" : "Changes things";
+export const toolAccess = (tool: McpServerTool): string => (changesData(tool) ? "Changes data" : "Read-only");
 
 /** Connect or Reconnect for an OAuth server that needs it; null otherwise. */
 export const connectAction = (server: McpServer): "connect" | "reconnect" | null => {
@@ -102,7 +107,7 @@ export const withServer = (response: McpServersResponse, server: McpServer): Mcp
 export const withServerPatch = (
   response: McpServersResponse,
   serverId: string,
-  patch: Partial<Pick<McpServer, "enabled">>,
+  patch: Partial<Pick<McpServer, "enabled" | "disabledTools">>,
 ): McpServersResponse => ({
   ...response,
   servers: response.servers.map((server) => (server.id === serverId ? { ...server, ...patch } : server)),
@@ -119,38 +124,7 @@ export const withoutServer = (response: McpServersResponse, server: McpServer): 
     : response.catalogue,
 });
 
-/** The catalogue in the add dialog's order: what you can still add first, then what you have. */
-export const catalogueOrder = (entries: McpCatalogueEntry[]): McpCatalogueEntry[] =>
-  [...entries].sort((a, b) => Number(a.added) - Number(b.added));
-
-/** What a catalogue server needs before it runs: nothing, an optional or a required key, or a sign-in. */
-export type McpCatalogueNeed = { kind: "free" | "optional_key" | "required_key" | "sign_in"; text: string };
-
-/**
- * The line at the foot of a catalogue card saying what adding it will ask for.
- * Every card's button is the same "Add"; this line is how the user knows in
- * advance whether a key or a sign-in at the vendor follows. Short: it shares
- * the card's foot with the button.
- */
-export const catalogueNeed = (entry: McpCatalogueEntry): McpCatalogueNeed => {
-  if (entry.authType === "oauth") return { kind: "sign_in", text: `Sign in with ${entry.name}` };
-  if (entry.authType === "token") {
-    return entry.key?.optional
-      ? { kind: "optional_key", text: "Free · key optional" }
-      : { kind: "required_key", text: "Needs your key" };
-  }
-  return { kind: "free", text: "Free, no key" };
-};
-
-/** The catalogue filter's "What it needs" options, in the order the panel lists them. */
-export const CATALOGUE_NEEDS: { kind: McpCatalogueNeed["kind"]; label: string }[] = [
-  { kind: "free", label: "Free, no key" },
-  { kind: "optional_key", label: "Free · key optional" },
-  { kind: "required_key", label: "Needs a key" },
-  { kind: "sign_in", label: "Sign in" },
-];
-
-/** The catalogue filter's "Kind" options (one per category, migration 0076), and each card's label under its name. */
+/** Each category's words (migration 0076): a card's line under its name, and the server page's chip. */
 export const CATALOGUE_CATEGORIES: { kind: McpCatalogueCategory; label: string }[] = [
   { kind: "docs", label: "Docs" },
   { kind: "search", label: "Web search" },
@@ -171,42 +145,6 @@ export const CATALOGUE_CATEGORIES: { kind: McpCatalogueCategory; label: string }
 
 export const categoryLabel = (kind: McpCatalogueCategory): string =>
   CATALOGUE_CATEGORIES.find((c) => c.kind === kind)?.label ?? "";
-
-/** The catalogue filter: needs and kinds to keep (empty = all), and whether added servers are hidden. */
-export type McpCatalogueFilter = {
-  needs: McpCatalogueNeed["kind"][];
-  kinds: McpCatalogueCategory[];
-  hideAdded: boolean;
-};
-
-export const NO_CATALOGUE_FILTER: McpCatalogueFilter = { needs: [], kinds: [], hideAdded: false };
-
-/** How many filter choices are on (the badge on the filter button). */
-export const activeFilterCount = (filter: McpCatalogueFilter): number =>
-  filter.needs.length + filter.kinds.length + (filter.hideAdded ? 1 : 0);
-
-/**
- * The catalogue entries a search and a filter keep, in catalogue order. The
- * search matches the name, id, description and tool names, case-insensitively;
- * within one filter group the choices are alternatives (any of), across groups
- * they all apply.
- */
-export const filterCatalogue = (
-  entries: McpCatalogueEntry[],
-  query: string,
-  filter: McpCatalogueFilter,
-): McpCatalogueEntry[] => {
-  const needle = query.trim().toLowerCase();
-  return catalogueOrder(entries).filter((entry) => {
-    if (filter.hideAdded && entry.added) return false;
-    if (filter.needs.length && !filter.needs.includes(catalogueNeed(entry).kind)) return false;
-    if (filter.kinds.length && !filter.kinds.includes(entry.category)) return false;
-    if (!needle) return true;
-    return [entry.name, entry.id, entry.description, ...entry.toolsHint].some((text) =>
-      text.toLowerCase().includes(needle),
-    );
-  });
-};
 
 /** The key field's hint: where a catalogue server's key goes, and whether it can be left out. */
 export const keyHint = (key: McpKeyInfo | null): string => {
@@ -234,4 +172,47 @@ export function mcpDuplicateOf(error: unknown): McpDuplicate | null {
     name: text(detail.name) ?? existingServerId,
     catalogueId: text(detail.catalogueId),
   };
+}
+
+/**
+ * Why an added server needs the user (Installed's "N need you"), or null when
+ * it can run as it is. An unreachable server is not counted: it keeps its
+ * approved tools and still joins runs (plan 46); its row warns instead.
+ */
+export function serverAttention(server: McpServer): McpAttention | null {
+  if (server.pendingToolChange || server.health === "changed") return "review";
+  if (
+    server.oauth?.state === "connect_needed" ||
+    server.oauth?.state === "reconnect_needed" ||
+    server.secret?.state === "missing" ||
+    server.health === "auth_required"
+  ) {
+    return "sign_in";
+  }
+  if (server.health === "blocked") return "blocked";
+  if (server.health === "unknown") return "untested";
+  return null;
+}
+
+/** How many of a server's tools are on for agents (not switched off on its page). */
+export const toolsOn = (server: McpServer): number =>
+  server.tools.filter((tool) => !server.disabledTools.includes(tool.name)).length;
+
+/** The line under a server in "N need you": what is wrong, in words. */
+export function attentionLine(server: McpServer, attention: McpAttention): string {
+  if (attention === "review") {
+    const change = server.pendingToolChange;
+    const count = change ? change.added.length + change.changed.length + change.removed.length : 0;
+    return count
+      ? `${count} tool change${count === 1 ? "" : "s"} to review, its tools are paused`
+      : "Its tools changed, they are paused until you review them";
+  }
+  if (attention === "sign_in") {
+    if (server.oauth?.state === "reconnect_needed") return "Sign-in expired, its tools are paused";
+    if (server.oauth?.state === "connect_needed") return "Not signed in yet";
+    if (server.secret?.state === "missing") return "Needs its API key";
+    return "The server turned the sign-in down";
+  }
+  if (attention === "blocked") return "Its address is not allowed";
+  return "Not checked yet: test it so agents can use it";
 }

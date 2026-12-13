@@ -524,7 +524,7 @@ class CallbackOutcome:
     def location(self) -> str:
         """The static page (popup) or the Plugins page (full-page sign-in)."""
         if self.popup is False:
-            return f"{PLUGINS_PAGE}?{urlencode({'tab': 'mcp', 'oauth': 'done' if self.ok else 'failed'})}"
+            return f"{PLUGINS_PAGE}?{urlencode({'tab': 'installed', 'oauth': 'done' if self.ok else 'failed'})}"
         query: dict[str, str] = {"server_id": self.server_id or "", "ok": "1" if self.ok else "0"}
         if not self.ok:
             query["error_code"] = self.error_code or "failed"

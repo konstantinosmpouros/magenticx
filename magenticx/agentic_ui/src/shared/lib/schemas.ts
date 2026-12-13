@@ -696,6 +696,10 @@ export const McpServerWireSchema = z.object({
   key: McpKeyWireSchema,
   // The site whose icon is the server's logo (fetched by the bridge's icon proxy).
   logo_host: nullableString,
+  // Plan 51: the tools switched off for every agent (the server's own names),
+  // and the last good test's response time. Missing reads as none off / unmeasured.
+  disabled_tools: stringList,
+  last_latency_ms: z.number().int().nonnegative().nullable().catch(null),
   // Only on the answer to a catalogue add that replaced a server added by URL.
   replaced: z
     .object({
@@ -745,6 +749,9 @@ export const McpCatalogueEntryWireSchema = z.object({
   // The user's server at the entry's address, and whether it is one added by URL.
   added_server_id: nullableString,
   added_by_url: z.boolean().catch(false),
+  // Plan 51: the tools the server lists before it is added (seeded from its
+  // own keyless list, never from a user's server); empty when unknown.
+  tools_preview: keepParsed(McpToolWireSchema),
 });
 export type McpCatalogueEntryWire = z.output<typeof McpCatalogueEntryWireSchema>;
 
@@ -773,6 +780,10 @@ export const McpTestResultWireSchema = z.object({
   error_code: z.enum(MCP_TEST_ERROR_CODES).nullable().catch("unreachable"),
   transport: McpTransportWireSchema,
   tools: keepParsed(McpToolWireSchema),
+  // Plan 51: how long the probe took, and (an unsaved test sent with no
+  // credential) how the server signs in. Unknown reads as null: no guess.
+  latency_ms: z.number().int().nonnegative().nullable().catch(null),
+  auth_hint: z.enum(["none", "oauth", "key"]).nullable().catch(null),
 });
 export type McpTestResultWire = z.output<typeof McpTestResultWireSchema>;
 

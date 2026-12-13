@@ -1,19 +1,16 @@
 // @vitest-environment happy-dom
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { TooltipProvider } from "@/shared/ui/tooltip";
-import { MemoryRouter } from "react-router-dom";
-import { useState } from "react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * One server, one row: the add dialog on the bridge's `409
  * mcp_server_duplicate` (a clear "you already have it" step, with "Replace
  * with the catalogue version" for a server added by URL at a catalogue
- * entry's address), and catalogue cards marked "Added by URL".
+ * entry's address), and catalogue cards marked "Added by URL" whose page
+ * offers the catalogue version.
  */
 
-const { api, toast } = vi.hoisted(() => ({
+const { api, toast, ws } = vi.hoisted(() => ({
   api: {
     getMcpServers: vi.fn(),
     addMcpServer: vi.fn(),
@@ -26,36 +23,27 @@ const { api, toast } = vi.hoisted(() => ({
     applyMcpConfig: vi.fn(),
     startMcpOAuth: vi.fn(),
     secretsStepUpUrl: vi.fn(),
+    getPlatformSkills: vi.fn(),
+    searchCatalogue: vi.fn(),
   },
   toast: vi.fn(),
+  ws: { current: {} as Record<string, unknown> },
 }));
 vi.mock("@/shared/lib/api", () => api);
 vi.mock("@/shared/hooks/use-toast", () => ({
   toast,
   useToast: () => ({ toast, dismiss: vi.fn() }),
 }));
+vi.mock("@/app/workspaceContext", () => ({ useChatWorkspaceContext: () => ws.current }));
 
-import McpServersTab from "@/features/plugins/components/McpServersTab";
 import { ApiError } from "@/shared/lib/http";
 import type { McpServersResponse } from "@/shared/lib/types";
 import { catalogueEntry, mcpList, server } from "./fixtures/mcpServers";
+import { renderPluginsPage } from "./fixtures/pluginsPage";
 
-/** The tab with "+ New MCP server" open, as the page header opens it. */
-function Harness({ startOpen = true }: { startOpen?: boolean }) {
-  const [open, setOpen] = useState(startOpen);
-  return <McpServersTab userId="u1" addOpen={open} onAddOpenChange={setOpen} />;
-}
-
-function renderTab(list: McpServersResponse = mcpList(), ui = <Harness />) {
+function renderAt(path: string, list: McpServersResponse = mcpList()) {
   api.getMcpServers.mockResolvedValue(list);
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
-    <QueryClientProvider client={client}>
-      <TooltipProvider>
-      <MemoryRouter initialEntries={["/plugins?tab=mcp"]}>{ui}</MemoryRouter>
-      </TooltipProvider>
-    </QueryClientProvider>,
-  );
+  return renderPluginsPage(path, ws);
 }
 
 /** A stand-in popup: what `window.open` hands back when popups are allowed. */
@@ -63,22 +51,8 @@ function fakePopup() {
   return { location: { href: "" }, closed: false, close: vi.fn() } as unknown as Window;
 }
 
-async function openCustomForm() {
-  const dialog = await screen.findByRole("dialog", { name: "New MCP server" });
-  fireEvent.click(within(dialog).getByText("Custom server"));
-  return screen.findByRole("dialog", { name: "Custom server" });
-}
-
-function fillCustom(dialog: HTMLElement, { token = "" }: { token?: string } = {}) {
-  fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "My tools" } });
-  fireEvent.change(within(dialog).getByLabelText("URL"), {
-    target: { value: "https://tools.example.com/mcp" },
-  });
-  if (token) {
-    fireEvent.change(within(dialog).getByLabelText("Authorization token"), {
-      target: { value: token },
-    });
-  }
+async function addWeather() {
+  fireEvent.click(within(await screen.findByRole("article", { name: "Weather" })).getByRole("button", { name: "Add Weather" }));
 }
 
 let openSpy: ReturnType<typeof vi.spyOn>;
@@ -86,6 +60,11 @@ let openSpy: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   Object.values(api).forEach((fn) => fn.mockReset());
   toast.mockReset();
+  api.getPlatformSkills.mockResolvedValue([]);
+  api.searchCatalogue.mockResolvedValue({ results: [], total: 0, limit: 6, offset: 0, remoteEnabled: true });
+  api.testNewMcpServer.mockResolvedValue({
+    ok: true, errorCode: null, transport: "streamable_http", tools: [], latencyMs: null, authHint: "none",
+  });
   api.secretsStepUpUrl.mockImplementation((popup: boolean) => (popup ? "/step-up?popup=1" : "/step-up"));
   openSpy = vi.spyOn(window, "open").mockImplementation(() => fakePopup());
 });
@@ -112,9 +91,8 @@ describe("a server the user already has", () => {
       replaced: { serverId: "r-tavily", keyCarried: true, keyRequired: false },
     });
     api.addMcpServer.mockRejectedValueOnce(duplicateOf(TAVILY_BY_URL)).mockResolvedValueOnce(replaced);
-    renderTab(mcpList({ secretsWindow: true }));
-    fireEvent.click(within(await screen.findByRole("dialog", { name: "New MCP server" }))
-      .getByRole("button", { name: "Add Weather" }));
+    renderAt("/plugins", mcpList({ secretsWindow: true }));
+    await addWeather();
 
     const dialog = await screen.findByRole("dialog", { name: "Already added" });
     const notice = within(dialog).getByRole("alert");
@@ -138,9 +116,8 @@ describe("a server the user already has", () => {
       id: "weather", kind: "catalogue", catalogueId: "weather", name: "Weather",
       replaced: { serverId: "r-tavily", keyCarried: false, keyRequired: true },
     }));
-    renderTab(mcpList({ secretsWindow: true }));
-    fireEvent.click(within(await screen.findByRole("dialog", { name: "New MCP server" }))
-      .getByRole("button", { name: "Add Weather" }));
+    renderAt("/plugins", mcpList({ secretsWindow: true }));
+    await addWeather();
     fireEvent.click(within(await screen.findByRole("dialog", { name: "Already added" }))
       .getByRole("button", { name: "Replace with the catalogue version" }));
     await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({
@@ -153,10 +130,15 @@ describe("a server the user already has", () => {
       message: "You already have Notion: it is the same server.",
       existingServerId: "notion", existingKind: "catalogue", name: "Notion", catalogueId: "notion",
     }));
-    renderTab(mcpList({ secretsWindow: true }));
-    const form = await openCustomForm();
-    fillCustom(form);
-    fireEvent.click(within(form).getByRole("button", { name: "Add server" }));
+    renderAt("/plugins", mcpList({ secretsWindow: true }));
+    fireEvent.keyDown(await screen.findByRole("button", { name: "New" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "MCP server" }));
+    const form = await screen.findByRole("dialog", { name: "New MCP server" });
+    fireEvent.change(within(form).getByLabelText("URL"), { target: { value: "https://mcp.notion.com/mcp" } });
+    fireEvent.blur(within(form).getByLabelText("URL"));
+    const add = within(form).getByRole("button", { name: "Add server" });
+    await waitFor(() => expect(add).not.toBeDisabled());
+    fireEvent.click(add);
     const dialog = await screen.findByRole("dialog", { name: "Already added" });
     expect(within(dialog).getByRole("alert").textContent).toContain("You already have Notion");
     expect(within(dialog).queryByRole("button", { name: "Replace with the catalogue version" })).toBeNull();
@@ -164,18 +146,19 @@ describe("a server the user already has", () => {
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Already added" })).toBeNull());
   });
 
-  it("marks a catalogue card added by URL, whose Replace opens the same step", async () => {
-    renderTab(mcpList({
+  it("marks a catalogue card added by URL, whose page offers the catalogue version", async () => {
+    const list = mcpList({
       secretsWindow: true,
       catalogue: [catalogueEntry({
         id: "weather", name: "Weather", authType: "none", added: true, addedByUrl: true, addedServerId: "r-weather",
       })],
-    }));
-    const dialog = await screen.findByRole("dialog", { name: "New MCP server" });
-    const card = within(dialog).getByText("Weather").closest("article") as HTMLElement;
+    });
+    renderAt("/plugins", list);
+    const card = await screen.findByRole("article", { name: "Weather" });
     expect(within(card).getByText("Added by URL")).toBeTruthy();
     expect(within(card).queryByRole("button", { name: "Add Weather" })).toBeNull();
-    fireEvent.click(within(card).getByRole("button", { name: /Replace Weather added by URL/ }));
+    fireEvent.click(within(card).getByRole("button", { name: "Weather" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Use the catalogue version" }));
     const step = await screen.findByRole("dialog", { name: "Already added" });
     api.addMcpServer.mockResolvedValueOnce(server({ id: "weather", kind: "catalogue", catalogueId: "weather", name: "Weather" }));
     fireEvent.click(within(step).getByRole("button", { name: "Replace with the catalogue version" }));

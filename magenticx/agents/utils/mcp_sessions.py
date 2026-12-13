@@ -30,6 +30,12 @@ another server's tool is prefixed too.
 approved; a live list with another hash drops that server's tools for the run
 (``mcp_tools_changed``, server id only).
 
+**Tools switched off.** A bundle entry's ``disabled_tools`` (plan 51) are the
+server's own names the user switched off in Plugins: they are dropped after
+the rug-pull check (the hash covers the list as served) and before naming,
+so no run, async task or workflow Tool step can bind or call them
+(``mcp_tool_disabled``, counts and server id only).
+
 **Secrets.** Header values exist in plaintext only inside the server's own
 httpx client. Logs name the server id and kind, never a URL, header or value.
 
@@ -114,6 +120,8 @@ class _Server:
     tools_hash: str | None
     #: A web search server: its tools' results are read for citable sources.
     web_search: bool = False
+    #: The server's own tool names switched off in Plugins (plan 51): never bound.
+    disabled_tools: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -181,6 +189,7 @@ def _user_entry(server: McpServerAccess) -> _Server | None:
         id=server.id, kind=server.kind, url=str(server.url), transport=server.transport,
         prefix=server.prefix or server.id, headers=server.header_values(),
         tools_hash=server.tools_hash, web_search=server.web_search,
+        disabled_tools=frozenset(server.disabled_tools),
     )
 
 
@@ -316,8 +325,15 @@ def _accept_server_tools(
         logger.warning("mcp_tools_changed", "MCP server's tools changed since they were approved; dropped for this run",
                        server_id=server.id, server_kind=server.kind)
         return None
+    if server.disabled_tools:
+        switched_off = sum(1 for tool in served if tool.name in server.disabled_tools)
+        if switched_off:
+            logger.info("mcp_tool_disabled", "MCP tools switched off in Plugins left out of this run",
+                        server_id=server.id, server_kind=server.kind, count=switched_off)
     kept: list[types.Tool] = []
     for tool in served:
+        if tool.name in server.disabled_tools:
+            continue
         reason = drop_reason(tool)
         if reason is not None:
             logger.warning("mcp_tool_dropped", "MCP tool refused by the tool rules",

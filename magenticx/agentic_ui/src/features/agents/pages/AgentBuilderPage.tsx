@@ -226,7 +226,7 @@ export default function AgentBuilderPage({ mode }: { mode: "create" | "edit" }) 
       userAgents={userAgents}
       catalogs={catalogs}
       liveRows={isEdit ? live.tools : null}
-      pluginsHref={pluginsPath("mcp")}
+      pluginsHref={pluginsPath("installed")}
       section={section}
       onSection={onSection}
       backLabel={isEdit ? (source?.name ?? "Agent") : "Agents"}

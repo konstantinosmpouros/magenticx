@@ -11,7 +11,7 @@ import {
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * Platform skills in the Skills tab (plan 44): the document skills that ship
+ * Platform skills on Plugins → Installed (plan 44): the document skills that ship
  * with mAgenticX and are on for every deep agent.
  *
  * Pinned here:
@@ -20,7 +20,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  *   skill's (path-less entries dropped);
  * - the hook reads the list once, a SKILL.md on demand and once per visit, and
  *   surfaces failures for a retry instead of throwing;
- * - the Skills tab folds them under "Built-in skills · N · always on" at the
+ * - Installed folds them under "Built-in skills · N · always on" at the
  *   foot of your skills; each is Always on with no remove or toggle, opens to
  *   its source, version, licence and file count (the upstream link outside the
  *   toggle button) and a read-only file tree with the selected file beside it;
@@ -36,15 +36,14 @@ const { api } = vi.hoisted(() => ({
 }));
 vi.mock("@/shared/lib/api", () => api);
 
-import { useState } from "react";
 import { MemoryRouter } from "react-router-dom";
 
 import { usePlatformSkills } from "@/shared/hooks/usePlatformSkills";
 import BuiltInSkills from "@/features/plugins/components/skills_parts/BuiltInSkills";
-import SkillsTab from "@/features/plugins/components/SkillsTab";
+import SkillsLibrary from "@/features/plugins/components/skills_parts/SkillsLibrary";
 import { AgentSkills } from "@/features/agents/components/detail/AgentSkills";
 import { PlatformSkillDetailSchema, PlatformSkillListSchema } from "@/shared/lib/schemas";
-import type { PlatformSkill, SkillsSubView } from "@/shared/lib/types";
+import type { PlatformSkill } from "@/shared/lib/types";
 
 const COMMIT = "e4bb5d960d87126ff3b3a8af1a104b7db67560ba";
 
@@ -304,36 +303,36 @@ describe("BuiltInSkills", () => {
   });
 });
 
-describe("SkillsTab", () => {
-  // The route owns the open page (`?view=`); here a plain state stands in for it.
-  function Hosted() {
-    const [view, setView] = useState<SkillsSubView>("list");
+describe("your skills on Installed", () => {
+  function Hosted({ onBrowse }: { onBrowse: () => void }) {
+    const platform = usePlatformSkills();
     return (
-      <SkillsTab
+      <SkillsLibrary
         mySkills={[]}
-        onRefreshMySkills={vi.fn().mockResolvedValue(undefined)}
-        view={view}
-        onOpenView={setView}
-        onBackToList={() => setView("list")}
+        loading={false}
+        details={undefined}
+        isDetailLoading={() => false}
+        platform={platform}
+        onBrowseCatalogue={onBrowse}
+        onNewSkill={vi.fn()}
       />
     );
   }
 
-  it("opens on your skills with the built-in skills folded below", async () => {
+  it("folds the built-in skills below your skills", async () => {
     api.getPlatformSkills.mockResolvedValue([skill("docx"), skill("pdf")]);
-    render(<Hosted />);
-    expect(screen.getByRole("heading", { name: "Your skills" })).toBeTruthy();
+    const onBrowse = vi.fn();
+    render(<Hosted onBrowse={onBrowse} />);
+    expect(screen.getByRole("heading", { name: /^Skills/ })).toBeTruthy();
     const fold = await screen.findByRole("button", { name: "Built-in skills · 2 · always on" });
     // Assigning skills lives on each agent's page: no Agent skills entry here.
     expect(screen.queryByRole("button", { name: /agent skills/i })).toBeNull();
     fireEvent.click(fold);
     expect(await screen.findByText("docx")).toBeTruthy();
 
-    // The empty list leads to the catalogue, whose Back returns here.
+    // The empty list leads to the catalogue on Browse.
     fireEvent.click(screen.getAllByRole("button", { name: /browse catalogue/i })[0]);
-    expect(await screen.findByRole("heading", { name: "Add from the catalogue" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Skills" }));
-    expect(await screen.findByRole("heading", { name: "Your skills" })).toBeTruthy();
+    expect(onBrowse).toHaveBeenCalled();
   });
 
   it("lists them on an agent's Skills tab as always on, with no switch", async () => {

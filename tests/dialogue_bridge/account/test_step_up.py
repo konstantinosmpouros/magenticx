@@ -129,7 +129,7 @@ async def test_a_popup_reauth_grants_the_new_session_and_lands_on_the_popup_page
 async def test_an_in_page_reauth_lands_back_on_plugins(client, sso_login):
     user_id, _ = await _signed_in(client, sso_login)
     resp = await sso_login("alice", email="alice@example.com", reauth_for=user_id, reauth_purpose=IN_PAGE)
-    assert resp.headers["location"] == "/plugins?tab=mcp&reauth=done"
+    assert resp.headers["location"] == "/plugins?tab=installed&reauth=done"
     assert await has_secrets_window(await _session_id(client)) is True
 
 
@@ -142,7 +142,7 @@ async def test_a_reauth_as_someone_else_grants_nothing(client, sso_login):
     assert await _window_keys() == []
 
     resp = await sso_login("mallory", email="mallory@example.com", reauth_for=user_id, reauth_purpose=IN_PAGE)
-    assert resp.headers["location"] == "/plugins?tab=mcp&reauth=failed&reason=mismatch"
+    assert resp.headers["location"] == "/plugins?tab=installed&reauth=failed&reason=mismatch"
 
 
 async def test_a_plain_reauth_or_a_purpose_without_a_reauth_grants_nothing(client, sso_login):

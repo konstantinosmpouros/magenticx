@@ -1,56 +1,75 @@
 import type { PluginsTab, SkillsSubView } from "@/shared/lib/types";
 
 /**
- * The Plugins page's URL (plan 39), in one place.
+ * The Plugins page's URL (plans 39 and 51), in one place.
  *
- *   /plugins                 your library: Skills (the default tab), your skills listed
- *   /plugins?view=catalogue  a Skills inner page: catalogue · create
- *   /plugins?tab=mcp         MCP servers you install for your agents
+ *   /plugins                   Browse: the one catalogue (skills and MCP servers)
+ *   /plugins?tab=installed     Installed: what the user added, what needs them first
+ *   /plugins?view=create       the skill builder ("+ New → Skill")
+ *   /plugins/mcp/:serverId     one MCP server's page (a catalogue id or `r-<slug>`)
  *
- * The tab and the Skills inner page live in the URL, like an agent page's
- * `?section=`, so a link (an agent's "Install more servers in Plugins", an old
- * Settings tab id) opens the right one, a refresh keeps it, and the browser's
- * Back and Forward move between them.
+ * Browse's search and filter live in the URL too (`q`, `group`, `kind`,
+ * `need`, `hide`; see `browse.ts`). Links made before plan 51 keep working:
+ * `?tab=mcp` and `?tab=skills` open Installed, `?view=catalogue` opens Browse
+ * on skills (`legacyRedirect`).
  */
 
 export const PLUGINS_PATH = "/plugins";
 
+/** The route of one MCP server's page, as React Router matches it. */
+export const MCP_SERVER_ROUTE = `${PLUGINS_PATH}/mcp/:serverId`;
+
 /** The query parameter that holds the open tab. */
 export const TAB_PARAM = "tab";
 
-/** The query parameter that holds the Skills tab's open inner page. */
+/** The query parameter that holds the skill builder (`create`). */
 export const VIEW_PARAM = "view";
 
-/** Each Skills inner page's word in the URL ("global" reads as "catalogue"). */
-const VIEW_SLUGS: Record<Exclude<SkillsSubView, "list">, string> = {
-  global: "catalogue",
-  create: "create",
-};
+const CREATE_SLUG = "create";
 
-/**
- * `?view=` read against the inner pages; missing or unknown is the list. The
- * old `?view=mine` and `?view=platform` pages are now parts of the list, so
- * they land there too.
- */
-export const parseSkillsView = (raw: string | null): SkillsSubView =>
-  (Object.entries(VIEW_SLUGS).find(([, slug]) => slug === raw)?.[0] as SkillsSubView | undefined) ??
-  "list";
+/** The tabs, in order. The first is the default and keeps the bare path. */
+export const PLUGINS_TABS = ["browse", "installed"] as const satisfies readonly PluginsTab[];
 
-/** The URL word for an inner page (none for the list). */
-export const skillsViewSlug = (view: SkillsSubView): string | null =>
-  view === "list" ? null : VIEW_SLUGS[view];
-
-/** The tabs, in order. The first is the default. */
-export const PLUGINS_TABS = ["skills", "mcp"] as const satisfies readonly PluginsTab[];
-
-/** Whether a pathname is the Plugins page (not merely starts with the word). */
+/** Whether a pathname is the Plugins page or one of its server pages. */
 export const isPluginsPath = (pathname: string): boolean =>
   pathname === PLUGINS_PATH || pathname.startsWith(`${PLUGINS_PATH}/`);
 
-/** The page on one tab; the default tab keeps the bare path. */
+/** The page on one tab; Browse keeps the bare path. */
 export const pluginsPath = (tab?: PluginsTab | null): string =>
   tab && tab !== PLUGINS_TABS[0] ? `${PLUGINS_PATH}?${TAB_PARAM}=${tab}` : PLUGINS_PATH;
 
-/** `?tab=` read against the tabs; missing or misspelt opens Skills. */
+/** One MCP server's page. */
+export const mcpServerPath = (serverId: string): string =>
+  `${PLUGINS_PATH}/mcp/${encodeURIComponent(serverId)}`;
+
+/** `?tab=` read against the tabs; missing or misspelt opens Browse. */
 export const parsePluginsTab = (raw: string | null): PluginsTab =>
   raw && (PLUGINS_TABS as readonly string[]).includes(raw) ? (raw as PluginsTab) : PLUGINS_TABS[0];
+
+/** `?view=` read: the skill builder, or none. */
+export const parseSkillsView = (raw: string | null): SkillsSubView =>
+  raw === CREATE_SLUG ? "create" : "list";
+
+/** The URL word of the skill builder. */
+export const SKILL_BUILDER_VIEW = CREATE_SLUG;
+
+/**
+ * Where a link made before plan 51 now lands, as the query to replace the
+ * current one with; null when the query is already current. `?tab=mcp` and
+ * `?tab=skills` were the two tabs (now Installed); `?view=catalogue` was the
+ * skills catalogue (now Browse on skills).
+ */
+export const legacyRedirect = (params: URLSearchParams): URLSearchParams | null => {
+  const tab = params.get(TAB_PARAM);
+  const view = params.get(VIEW_PARAM);
+  if (tab !== "mcp" && tab !== "skills" && view !== "catalogue") return null;
+  const out = new URLSearchParams(params);
+  if (view === "catalogue") {
+    out.delete(VIEW_PARAM);
+    out.delete(TAB_PARAM);
+    out.set("kind", "skill");
+    return out;
+  }
+  out.set(TAB_PARAM, "installed");
+  return out;
+};

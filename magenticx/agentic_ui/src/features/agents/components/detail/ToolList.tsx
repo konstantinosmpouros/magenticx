@@ -53,7 +53,7 @@ export function ToolList({
   onToggle?: (row: AgentToolRow) => void;
   /** Turn several tools of one source on or off in one request; `busyKey` is `source:<id>`. */
   onSetAll?: (busyKey: string, rows: AgentToolRow[], on: boolean) => void;
-  /** Plugins → MCP servers: where servers are added, connected or switched on. */
+  /** Plugins: where servers are added, connected or switched on. */
   pluginsHref?: string;
 }) {
   const navigate = useNavigate();
@@ -125,7 +125,7 @@ export function ToolList({
       <section aria-label="MCP servers" className="flex flex-col gap-2">
         <Eyebrow title="MCP servers" aside={groups.length ? `${groups.length} added` : null} />
         {!groups.length ? (
-          <EmptyNote>You haven&apos;t added an MCP server yet. Add one in {pluginsLink("Plugins → MCP servers")}, then switch its tools on here.</EmptyNote>
+          <EmptyNote>You haven&apos;t added an MCP server yet. Add one in {pluginsLink("Plugins")}, then switch its tools on here.</EmptyNote>
         ) : !filter.shown.length ? (
           <EmptyNote>
             {filter.query.trim() ? `No tool matches “${filter.query.trim()}”.` : "No tool fits these filters."}
@@ -170,7 +170,7 @@ export function ToolList({
       ) : null}
 
       <p className="px-1 text-xs leading-relaxed text-muted-foreground">
-        Add or remove servers in {pluginsLink("Plugins → MCP servers")}.
+        Add or remove servers in {pluginsLink("Plugins")}.
       </p>
     </div>
   );

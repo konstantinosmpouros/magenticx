@@ -416,6 +416,8 @@ describe("MCP tools in the builder", () => {
     pendingToolChange: null,
     key: null,
     logoHost: null,
+    disabledTools: [],
+    lastLatencyMs: null,
   };
   const notion: McpServer = { ...github, id: "notion", catalogueId: "notion", name: "Notion", url: "https://mcp.notion.com/mcp", oauth: { state: "connect_needed" } };
 

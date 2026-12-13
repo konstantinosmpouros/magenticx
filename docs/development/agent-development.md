@@ -407,7 +407,7 @@ One consequence of the middleware: deepagents keeps `skills_metadata` in the thr
 
 ##### User-authored custom skills (multi-file)
 
-End users author their own skills from **Plugins → Skills** (`/plugins`), and switch them on per agent on that agent's Skills tab. A custom skill is created at runtime and stored as rows in `agent_runtime` (`skill_pool` + `skill_files`); skills added from the remote catalogue are rows there too, pointing at a shared pinned copy (see [remote-skills](../flows/remote-skills.md)). There is no per-user directory: the `/skills/` mount resolves each enabled skill from these rows per read. See [database-schema](../architecture/database-schema.md#agent_runtime-tables).
+End users author their own skills in **Plugins** (`/plugins`: + New → Skill; the catalogue on Browse), and switch them on per agent on that agent's Skills tab. A custom skill is created at runtime and stored as rows in `agent_runtime` (`skill_pool` + `skill_files`); skills added from the remote catalogue are rows there too, pointing at a shared pinned copy (see [remote-skills](../flows/remote-skills.md)). There is no per-user directory: the `/skills/` mount resolves each enabled skill from these rows per read. See [database-schema](../architecture/database-schema.md#agent_runtime-tables).
 
 A custom skill is a **folder of files**, not a single `SKILL.md`. The bridge's `POST /v1/skills/users/{user_id}/custom` forwards to the agents service's `POST /users/{user_id}/skills/custom`, which accepts a file list:
 

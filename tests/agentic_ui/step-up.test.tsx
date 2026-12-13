@@ -249,19 +249,19 @@ describe("useStepUpReturn", () => {
         useStepUpReturn(onReturn);
         return useLocation();
       },
-      { wrapper: wrapper("/plugins?tab=mcp&reauth=done") },
+      { wrapper: wrapper("/plugins?tab=installed&reauth=done") },
     );
     await waitFor(() => expect(onReturn).toHaveBeenCalledWith(true));
     expect(onReturn).toHaveBeenCalledTimes(1);
-    expect(result.current.search).toBe("?tab=mcp");
+    expect(result.current.search).toBe("?tab=installed");
   });
 
   it("reports a failed one, and ignores any other value", async () => {
     const failed = vi.fn();
-    renderHook(() => useStepUpReturn(failed), { wrapper: wrapper("/plugins?tab=mcp&reauth=failed") });
+    renderHook(() => useStepUpReturn(failed), { wrapper: wrapper("/plugins?tab=installed&reauth=failed") });
     await waitFor(() => expect(failed).toHaveBeenCalledWith(false));
     const other = vi.fn();
-    renderHook(() => useStepUpReturn(other), { wrapper: wrapper("/plugins?tab=mcp&reauth=maybe") });
+    renderHook(() => useStepUpReturn(other), { wrapper: wrapper("/plugins?tab=installed&reauth=maybe") });
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(other).not.toHaveBeenCalled();
   });

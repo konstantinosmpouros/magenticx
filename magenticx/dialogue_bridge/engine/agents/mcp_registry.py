@@ -264,6 +264,23 @@ def approved_tools(row: UserMcpServerTable) -> list[dict[str, Any]]:
     return snapshot_of(row)["tools"]
 
 
+def disabled_tools(row: UserMcpServerTable) -> list[str]:
+    """The server's own tool names the user switched off for every agent (plan 51)."""
+    value = row.disabled_tools if isinstance(row.disabled_tools, list) else []
+    return [str(name) for name in value]
+
+
+def prune_disabled(row: UserMcpServerTable) -> None:
+    """Forget switched-off names the approved list no longer has (a removed tool, after a change).
+
+    Tools that are new in the approved list are not added: they start on at
+    the server, and stay off on every agent until chosen (plan 46).
+    """
+    names = {str(tool.get("name")) for tool in approved_tools(row)}
+    kept = [name for name in disabled_tools(row) if name in names]
+    row.disabled_tools = kept or None
+
+
 def pending_change(row: UserMcpServerTable) -> dict[str, list[str]] | None:
     pending = snapshot_of(row)["pending"]
     if not pending:
@@ -279,6 +296,8 @@ def record_probe(row: UserMcpServerTable, result: ProbeResult, *, fresh: bool = 
     approved one is held as pending and the server's health becomes
     ``changed``: its tools leave every run until the user accepts the change.
     A failed test changes health and the error code only, never the snapshot.
+    A successful one also records its time (``last_latency_ms``) and forgets
+    switched-off tool names the approved list no longer has.
     """
     row.last_checked_at = utcnow()
     row.last_error_code = result.error_code
@@ -288,6 +307,7 @@ def record_probe(row: UserMcpServerTable, result: ProbeResult, *, fresh: bool = 
         if document["pending"] is None:
             row.health = _FAILURE_HEALTH.get(result.error_code or "", "unreachable")
         return
+    row.last_latency_ms = result.latency_ms
     snapshot = result.snapshot
     document["transport"] = result.transport
     if fresh or row.tools_hash is None or snapshot.tools_hash == row.tools_hash:
@@ -295,6 +315,8 @@ def record_probe(row: UserMcpServerTable, result: ProbeResult, *, fresh: bool = 
         document["pending"] = None
         row.tools_hash = snapshot.tools_hash
         row.health = "ok"
+        row.tools_snapshot = document
+        prune_disabled(row)
     else:
         diff = diff_tools(document["tools"], snapshot.tools)
         document["pending"] = {"tools": snapshot.tools, "tools_hash": snapshot.tools_hash, **diff}
@@ -315,6 +337,7 @@ def accept_pending(row: UserMcpServerTable) -> bool:
     row.tools_hash = pending.get("tools_hash")
     document["pending"] = None
     row.tools_snapshot = document
+    prune_disabled(row)
     row.health = "ok"
     row.updated_at = utcnow()
     return True
@@ -353,6 +376,7 @@ __all__ = [
     "catalogue",
     "catalogue_auth",
     "count_rows",
+    "disabled_tools",
     "enabled_server_ids",
     "error",
     "get_row",
@@ -362,6 +386,7 @@ __all__ = [
     "oauth_purpose",
     "owner_of_purpose",
     "pending_change",
+    "prune_disabled",
     "record_probe",
     "remote_server_id",
     "runnable",
