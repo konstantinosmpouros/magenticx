@@ -15,6 +15,7 @@ import {
 
 import { cn } from "@/shared/lib/utils";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
+import { UnderlineTabs } from "@/shared/ui/underline-tabs";
 import { importMyAgent } from "@/shared/lib/api";
 import { mapIcon } from "@/shared/lib/consts";
 import type { AgentCatalogs } from "@/features/agents/hooks/useAgentCatalogs";
@@ -127,30 +128,27 @@ export function ImportView({
       <AnimatePresence mode="wait" initial={false}>
         {outcome === null ? (
           <motion.div key="input" {...fade} className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 pb-10 sm:px-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div role="tablist" aria-label="How to import" className="inline-flex rounded-full border border-border/70 bg-muted/30 p-0.5">
-                {(
+            <div className="flex flex-wrap-reverse items-center justify-between gap-3 border-b border-border/60">
+              <UnderlineTabs
+                tabs={(
                   [
                     { id: "files", label: "Upload files", Icon: FileUp },
                     { id: "paste", label: "Paste YAML", Icon: ClipboardPaste },
                   ] as const
-                ).map(({ id, label, Icon }) => (
-                  <button
-                    key={id}
-                    type="button"
-                    role="tab"
-                    aria-selected={tab === id}
-                    onClick={() => setTab(id)}
-                    className={cn(
-                      "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-colors focus-ring [@media(pointer:coarse)]:min-h-11",
-                      tab === id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    <Icon className="h-3.5 w-3.5" aria-hidden />
-                    {label}
-                  </button>
-                ))}
-              </div>
+                ).map(({ id, label, Icon }) => ({
+                  id,
+                  label: (
+                    <>
+                      <Icon className="h-3.5 w-3.5" aria-hidden />
+                      {label}
+                    </>
+                  ),
+                }))}
+                value={tab}
+                onChange={setTab}
+                label="How to import"
+                bordered={false}
+              />
               <YamlHelpButton onClick={() => openHelp()} />
             </div>
 

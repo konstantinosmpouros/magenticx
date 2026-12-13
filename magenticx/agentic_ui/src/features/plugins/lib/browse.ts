@@ -2,44 +2,51 @@ import type {
   CatalogueSkill,
   McpCatalogueEntry,
   PluginsFilter,
-  PluginsGroup,
   PluginsKind,
   PluginsNeed,
+  PluginsSection,
 } from "@/shared/lib/types";
-import { PLUGINS_GROUPS, groupOf } from "./groups";
+import { FEATURED_SERVERS, PLUGINS_GROUPS, groupOf } from "./groups";
 import { categoryLabel } from "./mcpServers";
 
 /**
- * Browse (plan 51): one catalogue for skills and MCP servers, one search, the
- * group row and the Filter menu. The MCP catalogue is a short list the bridge
- * sends whole, so it is matched here; skills are searched on the server
- * (`useCatalogueSearch`) with the same words.
+ * Browse (plan 51, v4 layout): three kind tabs — MCP servers, skills,
+ * connectors — each a run of sections of compact rows, a section's › opening
+ * its full list. The MCP catalogue is a short list the bridge sends whole, so
+ * it is matched here; skills are searched on the server (`useCatalogueSearch`)
+ * with the same words.
  */
 
-export const NO_FILTER: PluginsFilter = { kind: "all", need: "any", group: "all", hideAdded: false };
+export const NO_FILTER: PluginsFilter = { need: "any", hideAdded: false };
 
 /** The URL parameters Browse keeps its state in (replaced, never pushed, as the user types). */
 export const BROWSE_PARAMS = {
   query: "q",
-  group: "group",
   kind: "kind",
+  section: "section",
   need: "need",
   hide: "hide",
   page: "page",
 } as const;
 
-/** How many items each shelf shows before "Show all" while nothing narrows the page. */
-export const SHELF_SIZE: Record<PluginsKind, number> = { mcp: 9, skill: 5 };
+/** The kind tabs, in order; the first is the default and keeps the bare URL. */
+export const KIND_TABS: readonly { id: PluginsKind; label: string }[] = [
+  { id: "mcp", label: "MCP servers" },
+  { id: "skill", label: "Skills" },
+  { id: "connector", label: "Connectors" },
+];
+
+/** Rows a section shows before its › (three per column on a wide screen). */
+export const SECTION_ROWS = 6;
 
 /**
- * How many items one page holds when a kind is listed alone (a Type filter,
- * "Show all", or a search only one kind answers): enough to fill a screen.
- * MCP pages are whole rows of cards at every width (12 = 4 rows of 3, 6 of 2).
+ * A full list (a section's ›, a search, a filter) is paged to fit the
+ * screen: the list takes the space above its pinned page row and a page
+ * holds the whole rows that fit (`useFitPageSize`). These are a row's height
+ * before one can be measured, and the fewest rows a page holds on a short
+ * window.
  */
-export const PAGE_SIZE: Record<"desktop" | "phone", Record<PluginsKind, number>> = {
-  desktop: { mcp: 12, skill: 20 },
-  phone: { mcp: 6, skill: 12 },
-};
+export const PAGED_ROWS = { rowHeight: 58, minRows: 4 } as const;
 
 /** The page number in the URL; anything missing or malformed reads as page 1. */
 export const parsePage = (params: URLSearchParams): number => {
@@ -68,13 +75,6 @@ export const pageItems = (page: number, count: number): (number | "gap")[] => {
   return items;
 };
 
-/** The Filter menu's Type rows. */
-export const KIND_OPTIONS: readonly { id: PluginsKind | "all"; label: string; short: string }[] = [
-  { id: "all", label: "All types", short: "All" },
-  { id: "mcp", label: "MCP servers", short: "MCP" },
-  { id: "skill", label: "Skills", short: "Skills" },
-];
-
 /** The Filter menu's Needs rows. */
 export const NEED_OPTIONS: readonly { id: PluginsNeed | "any"; label: string; short: string }[] = [
   { id: "any", label: "Anything", short: "Any" },
@@ -83,49 +83,46 @@ export const NEED_OPTIONS: readonly { id: PluginsNeed | "any"; label: string; sh
   { id: "sign_in", label: "A sign-in", short: "Sign-in" },
 ];
 
-const KINDS = new Set<string>(["mcp", "skill"]);
+const KINDS = new Set<string>(KIND_TABS.map((tab) => tab.id));
 const NEEDS = new Set<string>(["free", "key", "sign_in"]);
-const GROUPS = new Set<string>(PLUGINS_GROUPS.map((group) => group.id));
+const SECTIONS = new Set<string>(["featured", ...PLUGINS_GROUPS.map((group) => group.id)]);
 
-/** Browse's filter read from the URL; anything unknown reads as "all". */
-export const parseFilter = (params: URLSearchParams): PluginsFilter => {
+/** The kind tab in the URL; missing or unknown opens MCP servers. */
+export const parseKind = (params: URLSearchParams): PluginsKind => {
   const kind = params.get(BROWSE_PARAMS.kind) ?? "";
+  return KINDS.has(kind) ? (kind as PluginsKind) : "mcp";
+};
+
+/** The section whose full list is open, if any. */
+export const parseSection = (params: URLSearchParams): PluginsSection | null => {
+  const section = params.get(BROWSE_PARAMS.section) ?? "";
+  return SECTIONS.has(section) ? (section as PluginsSection) : null;
+};
+
+/** Browse's filter read from the URL; anything unknown reads as "any". */
+export const parseFilter = (params: URLSearchParams): PluginsFilter => {
   const need = params.get(BROWSE_PARAMS.need) ?? "";
-  const group = params.get(BROWSE_PARAMS.group) ?? "";
   return {
-    kind: KINDS.has(kind) ? (kind as PluginsKind) : "all",
     need: NEEDS.has(need) ? (need as PluginsNeed) : "any",
-    group: GROUPS.has(group) ? (group as PluginsGroup) : "all",
     hideAdded: params.get(BROWSE_PARAMS.hide) === "1",
   };
 };
 
-/** The URL with Browse's filter written in (a default choice leaves its parameter out). */
-export const withFilter = (params: URLSearchParams, filter: PluginsFilter): URLSearchParams => {
-  const out = new URLSearchParams(params);
-  const set = (key: string, value: string | null) => (value ? out.set(key, value) : out.delete(key));
-  set(BROWSE_PARAMS.kind, filter.kind === "all" ? null : filter.kind);
-  set(BROWSE_PARAMS.need, filter.need === "any" ? null : filter.need);
-  set(BROWSE_PARAMS.group, filter.group === "all" ? null : filter.group);
-  set(BROWSE_PARAMS.hide, filter.hideAdded ? "1" : null);
-  return out;
+/** Write Browse's filter into the URL in place (a default choice leaves its parameter out). */
+export const writeFilter = (params: URLSearchParams, filter: PluginsFilter): void => {
+  if (filter.need === "any") params.delete(BROWSE_PARAMS.need);
+  else params.set(BROWSE_PARAMS.need, filter.need);
+  if (filter.hideAdded) params.set(BROWSE_PARAMS.hide, "1");
+  else params.delete(BROWSE_PARAMS.hide);
 };
 
-/** How many Filter-menu choices are on (the group row has its own tabs). */
+/** How many Filter-menu choices are on. */
 export const filterCount = (filter: PluginsFilter): number =>
-  (filter.kind !== "all" ? 1 : 0) + (filter.need !== "any" ? 1 : 0) + (filter.hideAdded ? 1 : 0);
+  (filter.need !== "any" ? 1 : 0) + (filter.hideAdded ? 1 : 0);
 
 /** What adding a catalogue server asks for: an OAuth sign-in, a required key, or nothing (an optional key is free). */
 export const entryNeed = (entry: McpCatalogueEntry): PluginsNeed =>
   entry.authType === "oauth" ? "sign_in" : entry.authType === "token" && !entry.key?.optional ? "key" : "free";
-
-/** A catalogue card's foot line: what adding the server will ask for. */
-export const needText = (entry: McpCatalogueEntry): string => {
-  const need = entryNeed(entry);
-  if (need === "sign_in") return `Sign in with ${entry.name}`;
-  if (need === "key") return "Needs an API key";
-  return entry.key?.optional ? "Free, key optional" : "Free, no sign-in";
-};
 
 const matches = (needle: string, fields: readonly string[]): boolean =>
   !needle || fields.some((field) => field.toLowerCase().includes(needle));
@@ -139,19 +136,36 @@ export const filterEntries = (
   const needle = query.trim().toLowerCase();
   return entries.filter(
     (entry) =>
-      (filter.kind === "all" || filter.kind === "mcp") &&
       (filter.need === "any" || filter.need === entryNeed(entry)) &&
-      (filter.group === "all" || groupOf(entry.category) === filter.group) &&
       (!filter.hideAdded || !entry.added) &&
       matches(needle, [entry.name, entry.id, entry.description, categoryLabel(entry.category), ...entry.toolsHint]),
   );
 };
 
-/** Whether skills belong on the page at all: they are free, and in no group. */
-export const skillsShown = (filter: PluginsFilter): boolean =>
-  (filter.kind === "all" || filter.kind === "skill") &&
-  (filter.need === "any" || filter.need === "free") &&
-  filter.group === "all";
+/** One Browse section of MCP servers: its id, its title and its servers. */
+export type McpSection = { id: PluginsSection; title: string; entries: McpCatalogueEntry[] };
+
+/** The MCP tab's sections, in order: "New & noteworthy", then each group that has servers. */
+export const mcpSections = (entries: readonly McpCatalogueEntry[]): McpSection[] => {
+  const featured = FEATURED_SERVERS.flatMap((id) => entries.filter((entry) => entry.id === id));
+  return [
+    { id: "featured" as const, title: "New & noteworthy", entries: featured },
+    ...PLUGINS_GROUPS.map((group) => ({
+      id: group.id,
+      title: group.label,
+      entries: entries.filter((entry) => groupOf(entry.category) === group.id),
+    })),
+  ].filter((section) => section.entries.length > 0);
+};
+
+/** A section's title (for the heading and the page row's label). */
+export const sectionTitle = (section: PluginsSection): string =>
+  section === "featured"
+    ? "New & noteworthy"
+    : (PLUGINS_GROUPS.find((group) => group.id === section)?.label ?? section);
+
+/** Whether skills meet a filter's need at all: they are free. */
+export const skillsMeetNeed = (filter: PluginsFilter): boolean => filter.need === "any" || filter.need === "free";
 
 /** The skill results a filter keeps (the search itself ran on the server). */
 export const filterSkills = (
@@ -159,24 +173,12 @@ export const filterSkills = (
   filter: PluginsFilter,
   added: ReadonlySet<string>,
 ): CatalogueSkill[] =>
-  skillsShown(filter) ? skills.filter((skill) => !filter.hideAdded || !added.has(skill.skillId)) : [];
+  skillsMeetNeed(filter) ? skills.filter((skill) => !filter.hideAdded || !added.has(skill.skillId)) : [];
 
-/** The counts beside each Filter-menu row: what picking that row would show, under the group tab. */
-export const filterCounts = (
-  entries: readonly McpCatalogueEntry[],
-  skillTotal: number,
-  filter: PluginsFilter,
-) => {
-  const inGroup = entries.filter((entry) => filter.group === "all" || groupOf(entry.category) === filter.group);
-  const skills = filter.group === "all" ? skillTotal : 0;
-  return {
-    kind: (kind: PluginsKind | "all"): number =>
-      kind === "all" ? inGroup.length + skills : kind === "skill" ? skills : inGroup.length,
-    need: (need: PluginsNeed | "any"): number =>
-      need === "any"
-        ? inGroup.length + skills
-        : inGroup.filter((entry) => entryNeed(entry) === need).length + (need === "free" ? skills : 0),
-  };
-};
+/** The counts beside each Needs row on the MCP tab: what picking it would show. */
+export const needCounts =
+  (entries: readonly McpCatalogueEntry[]) =>
+  (need: PluginsNeed | "any"): number =>
+    need === "any" ? entries.length : entries.filter((entry) => entryNeed(entry) === need).length;
 
-export type FilterCounts = ReturnType<typeof filterCounts>;
+export type NeedCounts = ReturnType<typeof needCounts>;

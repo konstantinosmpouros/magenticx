@@ -18,7 +18,7 @@ import {
 import { ToolsSection } from "./ToolsSection";
 import { ApprovalsSection } from "./ApprovalsSection";
 import { SubagentForm } from "./SubagentForm";
-import { SelectedIndicator } from "@/shared/ui/selected-indicator";
+import { UnderlineTabs, type UnderlineTab } from "@/shared/ui/underline-tabs";
 
 const SECTION_LABELS: Record<BuilderSection, string> = {
   identity: "Identity",
@@ -65,7 +65,7 @@ export const Inspector = forwardRef<
     return keys.size;
   }, [draft.tools, mcp.servers]);
 
-  const tabs: InspectorTab[] = useMemo(() => {
+  const tabs: UnderlineTab<BuilderSection>[] = useMemo(() => {
     const flagged = new Set(
       issues
         .filter((item) => item.target.uid === ROOT_UID && item.severity === "error")
@@ -74,7 +74,8 @@ export const Inspector = forwardRef<
     return BUILDER_SECTIONS.map((id) => ({
       id,
       label: SECTION_LABELS[id],
-      flagged: flagged.has(id),
+      dot: flagged.has(id) ? ("destructive" as const) : undefined,
+      dotLabel: "has issues",
       count:
         id === "tools"
           ? toolCount || null
@@ -147,7 +148,16 @@ export const Inspector = forwardRef<
             </div>
           </div>
         )}
-        {isRoot ? <InspectorTabs tabs={tabs} active={section} onSelect={onSection} /> : null}
+        {isRoot ? (
+          <UnderlineTabs
+            tabs={tabs}
+            value={section}
+            onChange={onSection}
+            label="Main agent sections"
+            size="sm"
+            bordered={false}
+          />
+        ) : null}
       </div>
       <div data-inspector-body className="scrollbar-muted min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5">
         <AnimatePresence mode="wait" initial={false}>
@@ -183,51 +193,3 @@ export const Inspector = forwardRef<
     </div>
   );
 });
-
-type InspectorTab = { id: BuilderSection; label: string; flagged: boolean; count: number | null };
-
-/**
- * The main agent's six tabs as a 3 × 2 segmented control: every tab in view
- * at the inspector's width, none scrolled off. A tab holding an error carries
- * a dot; Tools, Skills and Files their counts. The active one slides.
- */
-function InspectorTabs({
-  tabs,
-  active,
-  onSelect,
-}: {
-  tabs: InspectorTab[];
-  active: BuilderSection;
-  onSelect: (id: BuilderSection) => void;
-}) {
-  return (
-    <nav aria-label="Main agent sections" className="mb-3.5 grid grid-cols-3 gap-0.5 rounded-xl bg-muted/45 p-0.5">
-      {tabs.map((tab) => {
-        const selected = tab.id === active;
-        return (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => onSelect(tab.id)}
-            aria-current={selected ? "page" : undefined}
-            className={cn(
-              "relative flex items-center justify-center gap-1.5 rounded-[0.6rem] px-2 py-1.5 text-[13px] font-medium transition-colors focus-ring [@media(pointer:coarse)]:min-h-11",
-              selected ? "text-foreground" : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {selected ? (
-              <SelectedIndicator className="absolute inset-0 rounded-[0.6rem] bg-background shadow-[0_1px_3px_hsl(var(--foreground)/0.12)]" />
-            ) : null}
-            <span className="relative">{tab.label}</span>
-            {tab.count ? (
-              <span className="relative text-[11px] tabular-nums text-muted-foreground">{tab.count}</span>
-            ) : null}
-            {tab.flagged ? (
-              <span className="relative h-1.5 w-1.5 rounded-full bg-destructive" aria-label="has issues" />
-            ) : null}
-          </button>
-        );
-      })}
-    </nav>
-  );
-}

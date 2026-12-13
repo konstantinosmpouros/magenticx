@@ -261,11 +261,11 @@ describe("saving", () => {
     fireEvent.change(await screen.findByRole("textbox", { name: "Agent name" }), {
       target: { value: "Market Researcher" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /Instructions/ }));
+    fireEvent.click(screen.getByRole("tab", { name: /Instructions/ }));
     fireEvent.change(await screen.findByRole("textbox", { name: /^Instructions/ }), {
       target: { value: "You research." },
     });
-    fireEvent.click(screen.getByRole("button", { name: /Approvals/ }));
+    fireEvent.click(screen.getByRole("tab", { name: /Approvals/ }));
     // One "Ask first" switch per tool, in the built-ins' card (open at first); write_file starts on.
     fireEvent.click(await screen.findByRole("switch", { name: "write_file: asks you" }));
     expect(screen.getByRole("switch", { name: "write_file: asks you" })).toHaveAttribute("aria-checked", "false");
@@ -427,11 +427,11 @@ describe("MCP tools in the builder", () => {
     fireEvent.change(await screen.findByRole("textbox", { name: "Agent name" }), {
       target: { value: "Market Researcher" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /Instructions/ }));
+    fireEvent.click(screen.getByRole("tab", { name: /Instructions/ }));
     fireEvent.change(await screen.findByRole("textbox", { name: /^Instructions/ }), {
       target: { value: "You research." },
     });
-    fireEvent.click(screen.getByRole("button", { name: /^Tools/ }));
+    fireEvent.click(screen.getByRole("tab", { name: /^Tools/ }));
     // Each server is a card; one that needs a sign-in says so and can't be switched.
     expect(await screen.findByText("Connect needed")).toBeInTheDocument();
     expect(screen.getByRole("switch", { name: /Notion: switch every tool on/ })).toBeDisabled();
@@ -470,7 +470,7 @@ describe("MCP tools in the builder", () => {
 
   it("lists a picked MCP tool in its server's card in Approvals, and its switch sets the approval", async () => {
     await fillAndPick();
-    fireEvent.click(screen.getByRole("button", { name: /^Approvals/ }));
+    fireEvent.click(screen.getByRole("tab", { name: /^Approvals/ }));
     expect(await screen.findByText("1 used")).toBeInTheDocument();
     // execute always asks and ask_user never does: greyed switches, said in their line.
     expect(screen.getByRole("switch", { name: "execute: asks you" })).toBeDisabled();

@@ -2,7 +2,6 @@ import * as React from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { CircleAlert, Clock, GitBranch, Timer } from "lucide-react";
 
-import { cn } from "@/shared/lib/utils";
 import type {
   WorkflowApprovalDecision,
   WorkflowDetailTab,
@@ -17,7 +16,7 @@ import { StatusChip } from "./StatusChip";
 import { ToolCallList } from "./ToolCallList";
 import { StepInput, StepOutput } from "./StepOutput";
 import { ValueTree } from "./ValueTree";
-import { SelectedIndicator } from "@/shared/ui/selected-indicator";
+import { UnderlineTabs } from "@/shared/ui/underline-tabs";
 
 type ExecutionDetailsProps = {
   execution: WorkflowExecution;
@@ -101,20 +100,10 @@ export function ExecutionDetails({
   const reduceMotion = useReducedMotion();
   const meta = EXECUTION_STATUS_META[execution.status];
   const tabsId = React.useId();
-  const tablistRef = React.useRef<HTMLDivElement>(null);
   const duration = formatDuration(execution.durationMs);
 
   const counts: Partial<Record<WorkflowDetailTab, number>> = {
     tools: execution.toolCalls.length,
-  };
-
-  const focusTab = (offset: number) => {
-    const index = DETAIL_TABS.findIndex((entry) => entry.id === tab);
-    const next = DETAIL_TABS[(index + offset + DETAIL_TABS.length) % DETAIL_TABS.length];
-    setTab(next.id);
-    Array.from(tablistRef.current?.querySelectorAll<HTMLElement>("[role=tab]") ?? [])
-      .find((element) => element.id === `${tabsId}-tab-${next.id}`)
-      ?.focus();
   };
 
   return (
@@ -190,50 +179,15 @@ export function ExecutionDetails({
       ) : null}
 
       <div>
-        <div
-          ref={tablistRef}
-          role="tablist"
-          aria-label="Execution details"
-          className="scrollbar-none -mx-1 flex gap-1 overflow-x-auto overflow-y-hidden px-1 shadow-[inset_0_-1px_0_hsl(var(--border)/0.6)]"
-          onKeyDown={(event) => {
-            if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
-              event.preventDefault();
-              focusTab(event.key === "ArrowRight" ? 1 : -1);
-            }
-          }}
-        >
-          {DETAIL_TABS.map((entry) => {
-            const active = entry.id === tab;
-            const count = counts[entry.id];
-            return (
-              <button
-                key={entry.id}
-                id={`${tabsId}-tab-${entry.id}`}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                aria-controls={`${tabsId}-panel`}
-                tabIndex={active ? 0 : -1}
-                onClick={() => setTab(entry.id)}
-                className={cn(
-                  "relative inline-flex min-h-[2.5rem] flex-shrink-0 items-center gap-1.5 whitespace-nowrap px-2.5 text-[13px] font-medium transition-colors duration-200",
-                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/60",
-                  active ? "text-foreground" : "text-muted-foreground [@media(hover:hover)]:hover:text-foreground",
-                )}
-              >
-                {entry.label}
-                {count ? (
-                  <span className="rounded-full bg-muted px-1.5 text-[11px] tabular-nums text-muted-foreground">
-                    {count}
-                  </span>
-                ) : null}
-                {active ? (
-                  <SelectedIndicator className="absolute inset-x-1 bottom-0 h-0.5 rounded-full bg-primary" />
-                ) : null}
-              </button>
-            );
-          })}
-        </div>
+        <UnderlineTabs
+          tabs={DETAIL_TABS.map((entry) => ({ ...entry, count: counts[entry.id] || null }))}
+          value={tab}
+          onChange={setTab}
+          label="Execution details"
+          panelId={`${tabsId}-panel`}
+          tabIdFor={(id) => `${tabsId}-tab-${id}`}
+          size="sm"
+        />
 
         <div
           id={`${tabsId}-panel`}

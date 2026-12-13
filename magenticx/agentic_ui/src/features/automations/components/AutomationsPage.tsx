@@ -22,11 +22,11 @@ import { cn } from "@/shared/lib/utils";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { TooltipProvider } from "@/shared/ui/tooltip";
 import { SidebarTrigger } from "@/shared/ui/sidebar";
+import { UnderlineTabs } from "@/shared/ui/underline-tabs";
 import {
   AutomationList,
   AutomationListSkeleton,
 } from "@/features/automations/components/automations_parts/AutomationRow";
-import { AutomationsAreaSwitch } from "@/features/automations/components/automations_parts/AutomationsAreaSwitch";
 import { AutomationToolbar } from "@/features/automations/components/automations_parts/AutomationToolbar";
 import { EmptyState } from "@/features/automations/components/automations_parts/EmptyState";
 import { ErrorState } from "@/features/automations/components/automations_parts/ErrorState";
@@ -41,7 +41,7 @@ import {
   sortAutomations,
   statusFilterCounts,
 } from "@/features/automations/lib/filters";
-import { areaKind, automationItemId, automationKind } from "@/features/automations/lib/kinds";
+import { AUTOMATION_AREAS, areaKind, automationItemId, automationKind } from "@/features/automations/lib/kinds";
 import { scheduleName } from "@/features/automations/lib/rows";
 import { PRIMARY_BUTTON } from "@/features/automations/lib/styles";
 import { findTemplate } from "@/features/automations/lib/templates";
@@ -501,8 +501,15 @@ export default function AutomationsPage({
             </button>
           </div>
           {/* The tabs left, the tools (search, filter, sort) right, over a hairline. */}
-          <div className="mx-auto mt-4 flex w-full max-w-[60rem] flex-wrap items-center justify-between gap-x-2 gap-y-2 border-b border-border pb-3 sm:mt-5">
-            <AutomationsAreaSwitch value={area} onChange={onAreaChange} />
+          <div className="mx-auto mt-4 flex w-full max-w-[60rem] flex-wrap-reverse items-center justify-between gap-x-2 gap-y-2 border-b border-border/60 sm:mt-5">
+            <UnderlineTabs
+              tabs={AUTOMATION_AREAS}
+              value={area}
+              onChange={onAreaChange}
+              label="Automation type"
+              bordered={false}
+              data-tour="automations-area"
+            />
             <AutomationToolbar
               searchLabel={area === "workflows" ? "Search workflows" : "Search schedules"}
               query={query}

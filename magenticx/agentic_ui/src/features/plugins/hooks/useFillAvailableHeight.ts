@@ -32,7 +32,8 @@ export function useFillAvailableHeight<T extends HTMLElement>(gap = 24) {
     const bottom = viewport
       ? viewport.getBoundingClientRect().bottom
       : document.documentElement.clientHeight;
-    const next = Math.round(bottom - el.getBoundingClientRect().top - gap);
+    // Floor, not round: half a pixel too many would scroll the page by one.
+    const next = Math.floor(bottom - el.getBoundingClientRect().top - gap);
     // A floor keeps the editor usable on a short window instead of collapsing
     // to nothing; below this the page's own scroll takes over.
     setHeight(Math.max(next, 320));
@@ -49,6 +50,10 @@ export function useFillAvailableHeight<T extends HTMLElement>(gap = 24) {
     observer.observe(el);
     const viewport = el.closest("[data-radix-scroll-area-viewport]");
     if (viewport) observer.observe(viewport);
+    // A line appearing above the element (a result count, a filter token) moves its top
+    // without resizing it or its parent; the scroll content around it does resize.
+    const content = viewport?.firstElementChild;
+    if (content) observer.observe(content);
     const parent = el.parentElement;
     if (parent) observer.observe(parent);
     window.addEventListener("resize", measure);

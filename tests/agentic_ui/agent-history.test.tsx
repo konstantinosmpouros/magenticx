@@ -337,10 +337,10 @@ describe("an agent's history", () => {
   it("does not exist for a platform agent, which opens on Overview and loads nothing", async () => {
     renderAt("/agents/p1?section=history");
     expect(await screen.findByRole("heading", { name: "Platform Analyst" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "History" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Overview" })).toHaveAttribute(
-      "aria-current",
-      "page",
+    expect(screen.queryByRole("tab", { name: "History" })).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Overview" })).toHaveAttribute(
+      "aria-selected",
+      "true",
     );
     const row = screen.getByText("Version").parentElement!;
     expect(within(row).getByText("1.0.0")).toBeInTheDocument();

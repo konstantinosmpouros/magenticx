@@ -579,13 +579,13 @@ describe("AutomationsPage — areas", () => {
   it("defaults to Schedules and switches areas through the handler", () => {
     const onAreaChange = vi.fn();
     renderPage({ items: [item()], onAreaChange });
-    const switcher = screen.getByRole("radiogroup", { name: "Automation type" });
-    expect(within(switcher).getByRole("radio", { name: /Schedules/ })).toHaveAttribute(
-      "aria-checked",
+    const switcher = screen.getByRole("tablist", { name: "Automation type" });
+    expect(within(switcher).getByRole("tab", { name: /Schedules/ })).toHaveAttribute(
+      "aria-selected",
       "true",
     );
     expect(screen.getByRole("button", { name: /New schedule/ })).toBeInTheDocument();
-    fireEvent.click(within(switcher).getByRole("radio", { name: /Workflows/ }));
+    fireEvent.click(within(switcher).getByRole("tab", { name: /Workflows/ }));
     expect(onAreaChange).toHaveBeenCalledWith("workflows");
   });
 

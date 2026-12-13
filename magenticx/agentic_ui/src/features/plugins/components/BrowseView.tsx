@@ -1,41 +1,47 @@
-import { useCallback, useEffect, useMemo, useRef } from "react";
-import { motion, useReducedMotion } from "framer-motion";
-import { ArrowRight, Plus, Search, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { ArrowLeft, ChevronRight, Plus } from "lucide-react";
 
 import { Button } from "@/shared/ui/button";
-import { Skeleton } from "@/shared/ui/skeleton";
-import type { PluginsKind } from "@/shared/lib/types";
+import { McpServerTile } from "@/shared/ui/McpServerTile";
+import type { CatalogueSkill, McpCatalogueEntry } from "@/shared/lib/types";
 import { useBrowseState } from "@/features/plugins/hooks/useBrowseState";
 import { useCatalogueSearch } from "@/features/plugins/hooks/useCatalogueSearch";
 import type { PluginsMcp } from "@/features/plugins/hooks/usePluginsMcp";
+import { useFitPageSize } from "@/features/plugins/hooks/useFitPageSize";
 import { useRowMotion } from "@/features/plugins/hooks/useRowMotion";
 import {
-  PAGE_SIZE,
-  SHELF_SIZE,
+  PAGED_ROWS,
+  SECTION_ROWS,
   filterCount,
-  filterCounts,
   filterEntries,
   filterSkills,
+  mcpSections,
   pageCountOf,
-  skillsShown,
+  sectionTitle,
+  skillsMeetNeed,
 } from "@/features/plugins/lib/browse";
+import { catalogueKey } from "@/features/plugins/lib/catalogue";
+import { AddMark } from "./browse_parts/AddMark";
 import { BrowsePager } from "./browse_parts/BrowsePager";
-import { FilterControl } from "./browse_parts/FilterControl";
 import { FilterTokens } from "./browse_parts/FilterTokens";
-import { GroupRow } from "./browse_parts/GroupRow";
-import { McpCard } from "./browse_parts/McpCard";
-import { SkillShelf } from "./browse_parts/SkillShelf";
-import { KindHeading } from "./plugins_parts/KindHeading";
+import { FitFrame } from "./browse_parts/FitFrame";
+import { RowSkeletons } from "./browse_parts/RowSkeletons";
 import { McpServersError } from "./mcp_parts/McpServersStates";
+import { ConnectorsSoon } from "./plugins_parts/ConnectorsSoon";
+import { KindTabs } from "./plugins_parts/KindTabs";
+import { PluginRow, RowGrid } from "./plugins_parts/PluginRow";
+import { SkillTile } from "./plugins_parts/SkillTile";
 
 /**
- * Plugins → Browse (plan 51): one catalogue for skills and MCP servers, with
- * one search, the six group tabs and the Filter menu (all kept in the URL).
- * While both kinds are on the page, each shows a short shelf with "Show all".
- * A kind listed alone (a Type filter, "Show all", a group or need only MCP
- * servers meet, or a search only one kind answers) is paged instead, with
- * the page in the URL; skills page on the server, MCP cards here. An MCP card
- * opens the server's own page; a skill row opens in place.
+ * Plugins → Browse (plan 51, v4): the kind tabs (MCP servers · Skills ·
+ * Connectors), and under MCP servers a run of sections — "New & noteworthy",
+ * then one per group — each a two-column list of compact rows (logo, name,
+ * one line, a quiet + or ✓). A section's › opens its full list; the header's
+ * search and filter narrow the tab into one result list. A full list is paged
+ * to fit the screen: it fills the space above a pinned page row, a page holds
+ * the rows that fit, and the page is in the URL. Skills are a server-side
+ * search of over a thousand, so their tab is that paged list from the start.
+ * A row opens the server's or the skill's own page.
  */
 export default function BrowseView({
   pmcp,
@@ -43,6 +49,7 @@ export default function BrowseView({
   mySkillIds,
   onAddSkill,
   onOpenServer,
+  onOpenSkill,
   onNewServer,
   onCreateSkill,
 }: {
@@ -53,212 +60,259 @@ export default function BrowseView({
   /** Resolves true when the skill landed in the list. */
   onAddSkill?: (sourceId: string, skillId: string) => Promise<boolean>;
   onOpenServer: (serverId: string) => void;
+  onOpenSkill: (skill: CatalogueSkill) => void;
   onNewServer: () => void;
   /** Open the skill builder with this name filled in. */
   onCreateSkill: (name: string) => void;
 }) {
-  const { query, setQuery, filter, setFilter, clearAll, page, setPage } = useBrowseState();
-  const cardMotion = useRowMotion(0.03);
-  const reduceMotion = useReducedMotion();
-  const listTopRef = useRef<HTMLDivElement>(null);
-  const pageSize = PAGE_SIZE[compact ? "phone" : "desktop"];
-  const narrowed = Boolean(query.trim()) || filterCount(filter) > 0 || filter.group !== "all";
+  const { query, filter, setFilter, kind, setKind, section, setSection, clearAll, page, setPage } =
+    useBrowseState();
+  const rowMotion = useRowMotion(0.025);
+  const [addingSkills, setAddingSkills] = useState<ReadonlySet<string>>(new Set());
+  const narrowed = Boolean(query.trim()) || filterCount(filter) > 0;
 
   const entries = useMemo(() => pmcp.mcp.data?.catalogue ?? [], [pmcp.mcp.data]);
   const servers = useMemo(() => filterEntries(entries, query, filter), [entries, query, filter]);
-  // Skills alone: the Type filter says so, or the search left no MCP server.
-  // Known from the MCP list alone, so the skill request can ask for the right page at once.
-  const skillsAlone =
-    skillsShown(filter) && (filter.kind === "skill" || (narrowed && Boolean(pmcp.mcp.data) && servers.length === 0));
-  const catalog = useCatalogueSearch(
-    query,
-    skillsAlone ? pageSize.skill : SHELF_SIZE.skill,
-    skillsAlone ? (page - 1) * pageSize.skill : 0,
+  const sections = useMemo(() => mcpSections(entries), [entries]);
+  const openSection = narrowed ? null : (sections.find((item) => item.id === section) ?? null);
+  // The MCP servers listed whole: a search's or filter's results, or one section's.
+  const mcpList = kind !== "mcp" ? null : narrowed ? servers : (openSection?.entries ?? null);
+
+  const fit = useFitPageSize<HTMLDivElement>(
+    PAGED_ROWS.rowHeight,
+    PAGED_ROWS.minRows,
+    `${kind}:${page}:${mcpList?.length ?? 0}`,
   );
-  const skills = useMemo(() => filterSkills(catalog.results, filter, mySkillIds), [catalog.results, filter, mySkillIds]);
-  const counts = filterCounts(entries, catalog.remoteEnabled ? catalog.total : 0, filter);
-  const showSkills = skillsShown(filter) && catalog.remoteEnabled && (catalog.loading || catalog.error !== null || skills.length > 0);
-  const skillTotal = catalog.total;
-  const shown = servers.length + (showSkills ? skillTotal : 0);
-  const settled = !pmcp.mcp.loading && !catalog.loading;
-  // MCP servers alone: the Type filter says so, or no skill is on the page once both lists are in.
-  const mcpAlone = filter.kind === "mcp" || (narrowed && settled && !showSkills);
+  const size = fit.size ?? PAGED_ROWS.minRows;
+  // On another tab the search still runs, one row long, for the Skills tab's match count.
+  const catalog = useCatalogueSearch(query, kind === "skill" ? size : 1, kind === "skill" ? (page - 1) * size : 0);
+  const skillTotal = catalog.remoteEnabled && skillsMeetNeed(filter) ? catalog.total : 0;
+  const skills = useMemo(
+    () => filterSkills(catalog.results, filter, mySkillIds),
+    [catalog.results, filter, mySkillIds],
+  );
 
-  const pageCount = skillsAlone
-    ? pageCountOf(skillTotal, pageSize.skill)
-    : mcpAlone
-      ? pageCountOf(servers.length, pageSize.mcp)
-      : 1;
-  const mcpPage = mcpAlone ? Math.min(page, pageCount) : 1;
-  const shownServers = mcpAlone
-    ? servers.slice((mcpPage - 1) * pageSize.mcp, mcpPage * pageSize.mcp)
-    : servers.slice(0, SHELF_SIZE.mcp);
-  const shownSkills = skillsAlone ? skills : skills.slice(0, SHELF_SIZE.skill);
+  const pageCount =
+    kind === "skill" ? pageCountOf(skillTotal, size) : mcpList ? pageCountOf(mcpList.length, size) : 1;
 
-  // A page past the end (an old link, a smaller page on a phone) moves to the last page.
-  const listed = skillsAlone ? !catalog.loading && !catalog.error : mcpAlone && Boolean(pmcp.mcp.data);
+  // A page past the end (an old link, or a resize that made pages bigger) moves to the last page.
+  const listed = kind === "skill" ? !catalog.loading && !catalog.error : Boolean(mcpList && pmcp.mcp.data);
   useEffect(() => {
     if (listed && page > pageCount) setPage(pageCount, { replace: true });
   }, [listed, page, pageCount, setPage]);
 
-  /** Turn the page and bring the list's top back into view. */
-  const goToPage = useCallback(
-    (next: number) => {
-      setPage(next);
-      listTopRef.current?.scrollIntoView({ block: "start", behavior: reduceMotion ? "auto" : "smooth" });
+  const addSkill = useCallback(
+    async (skill: CatalogueSkill) => {
+      if (!onAddSkill) return;
+      const key = catalogueKey(skill);
+      setAddingSkills((current) => new Set(current).add(key));
+      try {
+        await onAddSkill(skill.sourceId, skill.skillId);
+      } finally {
+        setAddingSkills((current) => {
+          const next = new Set(current);
+          next.delete(key);
+          return next;
+        });
+      }
     },
-    [setPage, reduceMotion],
-  );
-  const pager = (label: string) => (
-    <BrowsePager page={page} pageCount={pageCount} onPage={goToPage} compact={compact} label={label} />
+    [onAddSkill],
   );
 
-  const showAll = (kind: PluginsKind) => setFilter({ ...filter, kind });
-  const showAllButton = (kind: PluginsKind, total: number, limit: number, alone: boolean) =>
-    !alone && total > limit ? (
-      <button
-        type="button"
-        onClick={() => showAll(kind)}
-        className="group/all relative inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-2.5 text-[13px] font-medium text-primary transition-colors hover:bg-primary/10 focus-ring after:absolute after:-inset-1.5 after:content-['']"
-      >
-        Show all
-        <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover/all:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
-      </button>
-    ) : null;
+  const serverRow = (entry: McpCatalogueEntry, index: number) => (
+    <PluginRow
+      key={entry.id}
+      tile={<McpServerTile host={entry.logoHost} name={entry.name} size="lg" />}
+      name={entry.name}
+      line={entry.description}
+      onOpen={() => onOpenServer(entry.id)}
+      motionProps={rowMotion(index)}
+      end={
+        <AddMark
+          name={entry.name}
+          added={entry.added}
+          addedLabel={entry.addedByUrl ? `${entry.name} added by URL` : undefined}
+          busy={pmcp.catalogueAdd.addingId === entry.id || pmcp.isConnecting(entry.id)}
+          label={entry.authType === "oauth" ? `Connect ${entry.name}` : `Add ${entry.name}`}
+          onAdd={() => pmcp.addEntry(entry)}
+        />
+      }
+    />
+  );
 
-  return (
-    <div className="space-y-8">
-      <div>
-        <div className="flex items-center gap-2">
-          <label
-            data-tour="plugins-search"
-            className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-xl border border-border/70 bg-background px-3 transition-[border-color,box-shadow] focus-within:border-primary/55 focus-within:shadow-[0_0_0_3px_hsl(var(--primary)/0.12)]"
+  const skillRow = (skill: CatalogueSkill, index: number) => (
+    <PluginRow
+      key={catalogueKey(skill)}
+      tile={<SkillTile />}
+      name={skill.name}
+      line={skill.description}
+      onOpen={() => onOpenSkill(skill)}
+      motionProps={rowMotion(index)}
+      end={
+        onAddSkill ? (
+          <AddMark
+            name={skill.name}
+            added={mySkillIds.has(skill.skillId)}
+            busy={addingSkills.has(catalogueKey(skill))}
+            label={`Add ${skill.name}`}
+            onAdd={() => void addSkill(skill)}
+          />
+        ) : null
+      }
+    />
+  );
+
+  /** A full list's heading: a back arrow out of an open section, the title and how many. */
+  const listHeading = (title: string, count: number | null, back: boolean) => (
+    <div className="mb-3 flex items-center gap-1">
+      {back ? (
+        <button
+          type="button"
+          onClick={() => setSection(null)}
+          aria-label="Back to all sections"
+          className="-ml-2 grid h-8 w-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring [@media(pointer:coarse)]:size-11"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden />
+        </button>
+      ) : null}
+      <h2 className="text-[17px] font-semibold tracking-tight text-foreground">{title}</h2>
+      {count !== null ? <span className="ml-1.5 text-sm tabular-nums text-muted-foreground">{count}</span> : null}
+    </div>
+  );
+
+  const framed = (label: string, rows: ReactNode) => (
+    <FitFrame
+      listRef={fit.ref}
+      pager={<BrowsePager page={page} pageCount={pageCount} onPage={setPage} compact={compact} label={label} />}
+    >
+      <RowGrid label={label}>{rows}</RowGrid>
+    </FitFrame>
+  );
+
+  const resultsTitle = query.trim() ? `Results for “${query.trim()}”` : "Results";
+
+  const nothing = (
+    <div className="rounded-[1.4rem] border border-dashed border-border/70 px-6 py-14 text-center">
+      <p className="text-sm font-semibold text-foreground">Nothing matches</p>
+      <p className="mx-auto mt-1 max-w-sm text-[13px] text-muted-foreground">
+        {kind === "mcp"
+          ? "Try another word or clear the filter. A server that is not listed can still be added by its URL."
+          : "Try another word or clear the filter."}
+      </p>
+      <div className="mt-4 flex flex-wrap justify-center gap-2">
+        <Button type="button" variant="outline" onClick={clearAll} className="h-9 rounded-full px-4 text-[13px] font-semibold">
+          Clear all
+        </Button>
+        {kind === "mcp" ? (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onNewServer}
+            className="h-9 gap-1.5 rounded-full px-4 text-[13px] font-semibold"
           >
-            <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-            <input
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search skills and MCP servers"
-              aria-label="Search the catalogue"
-              className="h-full min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
-            />
-            {query ? (
-              <button
-                type="button"
-                onClick={() => setQuery("")}
-                aria-label="Clear search"
-                className="relative rounded-md p-0.5 text-muted-foreground hover:text-foreground focus-ring after:absolute after:-inset-2 after:content-['']"
-              >
-                <X className="h-3.5 w-3.5" aria-hidden />
-              </button>
-            ) : null}
-          </label>
-          <FilterControl filter={filter} onChange={setFilter} counts={counts} compact={compact} />
-        </div>
-        <GroupRow value={filter.group} onChange={(group) => setFilter({ ...filter, group })} />
-        <FilterTokens filter={filter} onChange={setFilter} />
-        {narrowed && settled ? (
-          <p className="pt-3 text-xs tabular-nums text-muted-foreground" aria-live="polite">
-            {shown} {shown === 1 ? "result" : "results"}
-          </p>
+            <Plus aria-hidden />
+            Add a server by URL
+          </Button>
+        ) : null}
+        {kind === "skill" && query.trim() ? (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onCreateSkill(query.trim())}
+            className="h-9 gap-1.5 rounded-full px-4 text-[13px] font-semibold"
+          >
+            <Plus aria-hidden />
+            Create “{query.trim()}” as a skill
+          </Button>
         ) : null}
       </div>
+    </div>
+  );
 
-      {/* Where a page turn scrolls back to: the top of the list shown alone. */}
-      <div ref={listTopRef} aria-hidden className="-mb-8 scroll-mt-4" />
-
-      {!pmcp.mcp.data && pmcp.mcp.error ? <McpServersError onRetry={pmcp.mcp.retry} /> : null}
-
-      {pmcp.mcp.loading ? (
-        <ul aria-busy="true" aria-label="Loading MCP servers" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {[0, 1, 2].map((card) => (
-            <li key={card} className="space-y-3 rounded-2xl border border-border/70 p-4">
-              <div className="flex items-center gap-3">
-                <Skeleton className="h-10 w-10 rounded-xl" />
-                <Skeleton className="h-3.5 w-28" />
-              </div>
-              <Skeleton className="h-3 w-full" />
-              <Skeleton className="h-3 w-2/3" />
-            </li>
-          ))}
-        </ul>
-      ) : null}
-
-      {servers.length ? (
-        <section aria-label="MCP servers">
-          <KindHeading
-            kind="mcp"
-            title="MCP servers"
-            count={servers.length}
-            description="Remote servers from their vendors, over HTTPS. Calls leave through our egress proxy."
-            action={showAllButton("mcp", servers.length, SHELF_SIZE.mcp, mcpAlone)}
-          />
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {shownServers.map((entry, index) => (
-              <motion.li key={entry.id} {...cardMotion(index)}>
-                <McpCard
-                  entry={entry}
-                  busy={pmcp.catalogueAdd.addingId === entry.id || pmcp.isConnecting(entry.id)}
-                  onOpen={() => onOpenServer(entry.id)}
-                  onAdd={() => pmcp.addEntry(entry)}
-                />
-              </motion.li>
-            ))}
-          </ul>
-          {mcpAlone ? pager("MCP servers") : null}
+  const mcpBody = () => {
+    if (!pmcp.mcp.data) {
+      return pmcp.mcp.loading ? (
+        <RowGrid label="Loading MCP servers">
+          <RowSkeletons />
+        </RowGrid>
+      ) : (
+        <McpServersError onRetry={pmcp.mcp.retry} />
+      );
+    }
+    if (mcpList) {
+      const label = narrowed ? "Results" : sectionTitle(openSection?.id ?? "featured");
+      return (
+        <section aria-label={label}>
+          {listHeading(narrowed ? resultsTitle : label, mcpList.length, !narrowed)}
+          {mcpList.length
+            ? framed(label, mcpList.slice((page - 1) * size, page * size).map(serverRow))
+            : nothing}
         </section>
-      ) : null}
-
-      {showSkills ? (
-        <SkillShelf
-          heading={
-            <KindHeading
-              kind="skill"
-              title="Skills"
-              count={catalog.loading && !skills.length ? null : skillTotal}
-              description="Instructions and scripts an agent loads when a task calls for them."
-              action={showAllButton("skill", skillTotal, SHELF_SIZE.skill, skillsAlone)}
-            />
-          }
-          skills={shownSkills}
-          added={mySkillIds}
-          loading={catalog.loading}
-          error={catalog.error}
-          onRetry={catalog.retry}
-          onAdd={onAddSkill}
-          footer={skillsAlone ? pager("Skills") : null}
-        />
-      ) : null}
-
-      {settled && pmcp.mcp.data && !shown ? (
-        <div className="rounded-[1.4rem] border border-dashed border-border/70 px-6 py-14 text-center">
-          <p className="text-sm font-semibold text-foreground">Nothing matches</p>
-          <p className="mx-auto mt-1 max-w-sm text-[13px] text-muted-foreground">
-            Try another word or clear the filters. A server that is not listed can still be added by its URL.
-          </p>
-          <div className="mt-4 flex flex-wrap justify-center gap-2">
-            <Button type="button" variant="outline" onClick={clearAll} className="h-9 rounded-full px-4 text-[13px] font-semibold">
-              Clear all
-            </Button>
-            <Button type="button" variant="outline" onClick={onNewServer} className="h-9 gap-1.5 rounded-full px-4 text-[13px] font-semibold">
-              <Plus aria-hidden />
-              Add a server by URL
-            </Button>
-            {query.trim() ? (
-              <Button
+      );
+    }
+    return (
+      <div className="space-y-9">
+        {sections.map((item) => (
+          <section key={item.id} aria-label={item.title}>
+            <h2 className="mb-2">
+              <button
                 type="button"
-                variant="outline"
-                onClick={() => onCreateSkill(query.trim())}
-                className="h-9 gap-1.5 rounded-full px-4 text-[13px] font-semibold"
+                onClick={() => setSection(item.id)}
+                className="group/h -ml-1 inline-flex items-center gap-0.5 rounded-lg px-1 text-[17px] font-semibold tracking-tight text-foreground focus-ring"
               >
-                <Plus aria-hidden />
-                Create “{query.trim()}” as a skill
-              </Button>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
+                {item.title}
+                <ChevronRight
+                  className="h-[18px] w-[18px] text-muted-foreground transition-transform group-hover/h:translate-x-0.5 group-hover/h:text-foreground motion-reduce:transition-none"
+                  aria-hidden
+                />
+              </button>
+            </h2>
+            <RowGrid label={item.title}>{item.entries.slice(0, SECTION_ROWS).map(serverRow)}</RowGrid>
+          </section>
+        ))}
+      </div>
+    );
+  };
+
+  const skillBody = () => {
+    if (!catalog.remoteEnabled) {
+      return (
+        <p className="rounded-[1.4rem] border border-dashed border-border/70 px-6 py-14 text-center text-[13px] text-muted-foreground">
+          The skill catalogue is switched off on this server. You can still make skills of your own.
+        </p>
+      );
+    }
+    const title = narrowed ? resultsTitle : "All skills";
+    if (catalog.error) {
+      return (
+        <section aria-label="Skills">
+          {listHeading(title, null, false)}
+          <McpServersError onRetry={catalog.retry} message="Couldn't search the skill catalogue." />
+        </section>
+      );
+    }
+    const firstLoad = catalog.loading && !skills.length;
+    return (
+      <section aria-label="Skills">
+        {listHeading(title, firstLoad ? null : skillTotal, false)}
+        {firstLoad || skills.length
+          ? framed("Skills", firstLoad ? <RowSkeletons count={size} /> : skills.map(skillRow))
+          : nothing}
+      </section>
+    );
+  };
+
+  return (
+    <div>
+      <KindTabs
+        value={kind}
+        counts={narrowed ? { mcp: servers.length, skill: skillTotal, connector: 0 } : null}
+        onChange={setKind}
+      />
+      <FilterTokens filter={filter} onChange={setFilter} />
+      <div className="pt-6">
+        {kind === "mcp" ? mcpBody() : kind === "skill" ? skillBody() : <ConnectorsSoon />}
+      </div>
     </div>
   );
 }

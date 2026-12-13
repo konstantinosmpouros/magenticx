@@ -1,9 +1,9 @@
 import { X } from "lucide-react";
 
 import type { PluginsFilter } from "@/shared/lib/types";
-import { KIND_OPTIONS, NEED_OPTIONS } from "@/features/plugins/lib/browse";
+import { NEED_OPTIONS } from "@/features/plugins/lib/browse";
 
-/** What the Filter menu has on, as Linear-style tokens under the search ("Type: MCP servers ×"). */
+/** What the Filter menu has on, as Linear-style tokens under the kind tabs ("Needs: Key ×"). */
 export function FilterTokens({
   filter,
   onChange,
@@ -12,16 +12,6 @@ export function FilterTokens({
   onChange: (filter: PluginsFilter) => void;
 }) {
   const items = [
-    ...(filter.kind !== "all"
-      ? [
-          {
-            key: "kind",
-            name: "Type",
-            value: KIND_OPTIONS.find((option) => option.id === filter.kind)?.label ?? "",
-            remove: () => onChange({ ...filter, kind: "all" }),
-          },
-        ]
-      : []),
     ...(filter.need !== "any"
       ? [
           {

@@ -161,8 +161,8 @@ describe("agents routes", () => {
 
   it("opens the section named in ?section=, and an unknown one on Overview", async () => {
     renderAt("/agents/c1?section=approvals");
-    const tab = await screen.findByRole("button", { name: /Approvals/ });
-    expect(tab).toHaveAttribute("aria-current", "page");
+    const tab = await screen.findByRole("tab", { name: /Approvals/ });
+    expect(tab).toHaveAttribute("aria-selected", "true");
 
     expect(parseSection("bogus", DETAIL_SECTIONS, "overview")).toBe("overview");
     expect(parseSection(null, DETAIL_SECTIONS, "overview")).toBe("overview");

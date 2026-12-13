@@ -1,23 +1,43 @@
 import type { McpCatalogueCategory, PluginsGroup } from "@/shared/lib/types";
 
 /**
- * Browse's group row (plan 51): the fifteen MCP categories (migration 0076)
- * folded into six tabs. The fine category stays on each card. Skills carry a
- * free-text folder name, not a category, so they show only under All.
+ * Browse's MCP sections (plan 51): the fifteen MCP categories (migration
+ * 0076) folded into six groups, one section each after "New & noteworthy".
+ * The fine category stays on the server's page.
  */
 export const PLUGINS_GROUPS: readonly {
   id: PluginsGroup;
   label: string;
   categories: readonly McpCatalogueCategory[];
 }[] = [
-  { id: "knowledge", label: "Knowledge", categories: ["docs", "search"] },
-  { id: "dev", label: "Developer", categories: ["dev", "observability"] },
-  { id: "data", label: "Data", categories: ["data"] },
-  { id: "work", label: "Work", categories: ["productivity", "comms", "content"] },
-  { id: "creative", label: "Creative", categories: ["image", "video", "audio", "3d"] },
-  { id: "business", label: "Business", categories: ["finance", "automation", "maps"] },
+  { id: "knowledge", label: "Search & docs", categories: ["docs", "search"] },
+  { id: "dev", label: "Developer tools", categories: ["dev", "observability"] },
+  { id: "data", label: "Data & analytics", categories: ["data"] },
+  { id: "work", label: "Work & communication", categories: ["productivity", "comms", "content"] },
+  { id: "creative", label: "Creative studio", categories: ["image", "video", "audio", "3d"] },
+  { id: "business", label: "Business & travel", categories: ["finance", "automation", "maps"] },
 ];
 
 /** The group a category belongs to (every category has exactly one; a test guards it). */
 export const groupOf = (category: McpCatalogueCategory): PluginsGroup | null =>
   PLUGINS_GROUPS.find((group) => group.categories.includes(category))?.id ?? null;
+
+/**
+ * "New & noteworthy": the catalogue servers shown first, in this order. An id
+ * the catalogue does not hold is skipped, so the list may name a server that
+ * is not seeded yet.
+ */
+export const FEATURED_SERVERS: readonly string[] = [
+  "notion",
+  "github",
+  "linear",
+  "context7",
+  "exa",
+  "perplexity",
+  "stripe",
+  "sentry",
+  "huggingface",
+  "atlassian",
+  "firecrawl",
+  "tavily",
+];

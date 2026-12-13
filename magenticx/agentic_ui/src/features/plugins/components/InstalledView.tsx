@@ -1,46 +1,56 @@
 import { useMemo, useState } from "react";
-import { Braces, Search } from "lucide-react";
+import { Braces, ChevronRight, Plus, Search } from "lucide-react";
 
 import { Button } from "@/shared/ui/button";
 import { ResponsiveModal } from "@/shared/ui/responsive-modal";
 import { usePlatformSkills } from "@/shared/hooks/usePlatformSkills";
-import { serverHost } from "@/shared/lib/mcpStatus";
 import { cn } from "@/shared/lib/utils";
-import type { UserSkill, UserSkillDetail } from "@/shared/lib/types";
+import type { PluginsKind, UserSkill } from "@/shared/lib/types";
+import { useBrowseState } from "@/features/plugins/hooks/useBrowseState";
 import type { PluginsMcp } from "@/features/plugins/hooks/usePluginsMcp";
 import { useRowMotion } from "@/features/plugins/hooks/useRowMotion";
-import { categoryLabel, serverAttention } from "@/features/plugins/lib/mcpServers";
+import { KIND_TABS } from "@/features/plugins/lib/browse";
+import { serverAttention } from "@/features/plugins/lib/mcpServers";
 import { TOOLBAR_PILL, TOUCH_HIT_SM } from "@/features/plugins/lib/styles";
+import { RowSkeletons } from "./browse_parts/RowSkeletons";
 import { InstalledServerRow } from "./installed_parts/InstalledServerRow";
 import { NeedsYou, type NeedsYouItem } from "./installed_parts/NeedsYou";
 import { McpJsonPanel } from "./mcp_parts/McpJsonPanel";
-import { McpServersError, McpServersSkeleton } from "./mcp_parts/McpServersStates";
-import { KindHeading } from "./plugins_parts/KindHeading";
+import { McpServersError } from "./mcp_parts/McpServersStates";
+import { ConnectorsSoon } from "./plugins_parts/ConnectorsSoon";
+import { KindTabs } from "./plugins_parts/KindTabs";
+import { PluginRow, RowGrid } from "./plugins_parts/PluginRow";
 import { PluginsList } from "./plugins_parts/PluginsList";
-import SkillsLibrary from "./skills_parts/SkillsLibrary";
+import { SkillTile } from "./plugins_parts/SkillTile";
+import BuiltInSkills from "./skills_parts/BuiltInSkills";
 
 /** The user's skill library, as the shell holds it (the same state an agent's Skills tab reads). */
 export type InstalledSkills = {
   mySkills: UserSkill[];
   loading: boolean;
-  details?: Record<string, UserSkillDetail>;
-  isDetailLoading: (skillName: string) => boolean;
-  onLoadDetail?: (skillName: string) => Promise<void>;
-  onRemove?: (skillName: string) => Promise<void>;
 };
 
+/** A skill's line on Installed: where it came from, and its folder. */
+const skillLine = (skill: UserSkill): string =>
+  [skill.type === "custom" ? "Custom" : (skill.provenance?.sourceLabel ?? "Catalogue"), skill.category]
+    .filter(Boolean)
+    .join(" · ");
+
 /**
- * Plugins → Installed (plan 51): everything the user added. What needs them
- * leads ("N need you": a tool change to review, a sign-in, a key, a test);
- * then their MCP servers, each row opening its page with an on/off switch
- * beside it, and the `mcp.json` view of them; then their skills, with the
- * built-in ones folded below.
+ * Plugins → Installed (plan 51, v4): what the user added, under the same kind
+ * tabs as Browse (the chosen tab carries over). Each tab lists its own kind in
+ * compact rows. On MCP servers what needs the user ("N need you": a tool
+ * change to review, a sign-in, a key, a test) leads, its tab carries a
+ * warning dot, every row has its on/off switch and opens the server's page,
+ * and the `mcp.json` view sits above them. On Skills each row opens the
+ * skill's page, the built-in skills folded below.
  */
 export default function InstalledView({
   pmcp,
   compact,
   skills,
   onOpenServer,
+  onOpenSkill,
   onBrowse,
   onNewSkill,
 }: {
@@ -48,10 +58,14 @@ export default function InstalledView({
   compact: boolean;
   skills: InstalledSkills;
   onOpenServer: (serverId: string) => void;
+  /** Open one of the user's skills by its name. */
+  onOpenSkill: (skillName: string) => void;
+  /** Browse the open kind. */
   onBrowse: () => void;
   onNewSkill: () => void;
 }) {
-  const rowMotion = useRowMotion(0.03);
+  const { kind, setKind } = useBrowseState();
+  const rowMotion = useRowMotion(0.025);
   const [jsonOpen, setJsonOpen] = useState(false);
   const platform = usePlatformSkills();
   const { mcp } = pmcp;
@@ -65,11 +79,6 @@ export default function InstalledView({
       }),
     [servers],
   );
-
-  const subtitleOf = (catalogueId: string | null, url: string | null) => {
-    const entry = catalogueId ? catalogue.find((row) => row.id === catalogueId) : undefined;
-    return entry ? categoryLabel(entry.category) : serverHost(url);
-  };
 
   const act = ({ server, attention }: NeedsYouItem) => {
     if (attention === "untested") {
@@ -88,87 +97,136 @@ export default function InstalledView({
     onOpenServer(server.id);
   };
 
-  const nothing = mcp.data !== null && servers.length === 0 && !skills.loading && skills.mySkills.length === 0;
+  const counts: Partial<Record<PluginsKind, number>> = {
+    ...(mcp.data ? { mcp: servers.length } : {}),
+    ...(skills.loading && !skills.mySkills.length ? {} : { skill: skills.mySkills.length }),
+    connector: 0,
+  };
+  // In a sentence: "MCP" keeps its capitals.
+  const label = (KIND_TABS.find((tab) => tab.id === kind)?.label ?? "").replace(/^(Skills|Connectors)$/, (word) =>
+    word.toLowerCase(),
+  );
+
+  const empty = (
+    <div className="rounded-[1.4rem] border border-dashed border-border/70 px-6 py-14 text-center">
+      <p className="text-sm font-semibold text-foreground">No {label} added yet</p>
+      <p className="mx-auto mt-1 max-w-sm text-[13px] text-muted-foreground">
+        Add them from Browse; your agents pick from what is here.
+      </p>
+      <div className="mt-4 flex flex-wrap justify-center gap-2">
+        <Button type="button" onClick={onBrowse} className="h-9 gap-1.5 rounded-full px-4 text-[13px] font-semibold">
+          <Search aria-hidden />
+          Browse {label}
+        </Button>
+        {kind === "skill" ? (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onNewSkill}
+            className="h-9 gap-1.5 rounded-full px-4 text-[13px] font-semibold"
+          >
+            <Plus aria-hidden />
+            New skill
+          </Button>
+        ) : null}
+      </div>
+    </div>
+  );
+
+  const mcpBody = () => {
+    if (!mcp.data) {
+      return mcp.loading ? (
+        <RowGrid label="Loading MCP servers">
+          <RowSkeletons count={2} />
+        </RowGrid>
+      ) : (
+        <McpServersError onRetry={mcp.retry} />
+      );
+    }
+    if (!servers.length) return empty;
+    return (
+      <div className="space-y-5">
+        {needs.length ? (
+          <NeedsYou
+            items={needs}
+            busy={(server) => mcp.isBusy(server.id) || pmcp.isConnecting(server.id)}
+            onAct={act}
+          />
+        ) : null}
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={() => setJsonOpen(true)}
+            aria-haspopup="dialog"
+            className={cn(TOOLBAR_PILL, TOUCH_HIT_SM, "shrink-0 gap-2 pl-2.5 [&_svg]:text-primary")}
+          >
+            <Braces aria-hidden />
+            <span className="font-mono">mcp.json</span>
+          </button>
+        </div>
+        <RowGrid label="MCP servers">
+          {servers.map((server, index) => (
+            <InstalledServerRow
+              key={server.id}
+              server={server}
+              busy={mcp.isBusy(server.id)}
+              onOpen={() => onOpenServer(server.id)}
+              onSetEnabled={(enabled) => void mcp.setEnabled(server, enabled)}
+              motionProps={rowMotion(index)}
+            />
+          ))}
+        </RowGrid>
+      </div>
+    );
+  };
+
+  const skillBody = () => {
+    if (skills.loading && !skills.mySkills.length) {
+      return (
+        <RowGrid label="Loading your skills">
+          <RowSkeletons count={2} />
+        </RowGrid>
+      );
+    }
+    return (
+      <div className="space-y-6">
+        {skills.mySkills.length ? (
+          <RowGrid label="Your skills">
+            {skills.mySkills.map((skill, index) => (
+              <PluginRow
+                key={skill.name}
+                tile={<SkillTile />}
+                name={skill.name}
+                line={skillLine(skill)}
+                onOpen={() => onOpenSkill(skill.name)}
+                motionProps={rowMotion(index)}
+                end={
+                  <ChevronRight
+                    className="pointer-events-none h-4 w-4 text-muted-foreground/70 transition-transform group-hover/row:translate-x-0.5 motion-reduce:transition-none"
+                    aria-hidden
+                  />
+                }
+              />
+            ))}
+          </RowGrid>
+        ) : (
+          empty
+        )}
+        {platform.loading || platform.error || platform.skills.length ? (
+          <PluginsList label="Built-in skills">
+            <BuiltInSkills platform={platform} />
+          </PluginsList>
+        ) : null}
+      </div>
+    );
+  };
 
   return (
-    <div className="space-y-8">
-      {needs.length ? (
-        <NeedsYou
-          items={needs}
-          busy={(server) => mcp.isBusy(server.id) || pmcp.isConnecting(server.id)}
-          onAct={act}
-        />
-      ) : null}
-
-      {nothing ? (
-        <div className="rounded-[1.4rem] border border-dashed border-border/70 px-6 py-14 text-center">
-          <p className="text-sm font-semibold text-foreground">Nothing added yet</p>
-          <p className="mx-auto mt-1 max-w-sm text-[13px] text-muted-foreground">
-            Add skills and MCP servers from the catalogue; your agents pick from what is here.
-          </p>
-          <Button type="button" onClick={onBrowse} className="mt-4 h-9 gap-1.5 rounded-full px-4 text-[13px] font-semibold">
-            <Search aria-hidden />
-            Browse the catalogue
-          </Button>
-        </div>
-      ) : null}
-
-      {mcp.loading || mcp.error || servers.length ? (
-        <section aria-label="MCP servers">
-          <KindHeading
-            kind="mcp"
-            title="MCP servers"
-            count={mcp.data ? servers.length : null}
-            description="Their tools start off on every agent: switch them on in an agent's Tools tab."
-            action={
-              servers.length ? (
-                <button
-                  type="button"
-                  onClick={() => setJsonOpen(true)}
-                  aria-haspopup="dialog"
-                  className={cn(TOOLBAR_PILL, TOUCH_HIT_SM, "shrink-0 gap-2 pl-2.5 [&_svg]:text-primary")}
-                >
-                  <Braces aria-hidden />
-                  <span className="font-mono">mcp.json</span>
-                </button>
-              ) : null
-            }
-          />
-          {mcp.loading ? (
-            <McpServersSkeleton />
-          ) : !mcp.data ? (
-            <McpServersError onRetry={mcp.retry} />
-          ) : (
-            <PluginsList label="MCP servers">
-              {servers.map((server, index) => (
-                <InstalledServerRow
-                  key={server.id}
-                  server={server}
-                  subtitle={subtitleOf(server.catalogueId, server.url)}
-                  busy={mcp.isBusy(server.id)}
-                  onOpen={() => onOpenServer(server.id)}
-                  onSetEnabled={(enabled) => void mcp.setEnabled(server, enabled)}
-                  motionProps={rowMotion(index)}
-                />
-              ))}
-            </PluginsList>
-          )}
-        </section>
-      ) : null}
-
-      {nothing ? null : (
-        <SkillsLibrary
-          mySkills={skills.mySkills}
-          loading={skills.loading}
-          details={skills.details}
-          isDetailLoading={skills.isDetailLoading}
-          onLoadDetail={skills.onLoadDetail}
-          onRemove={skills.onRemove}
-          platform={platform}
-          onBrowseCatalogue={onBrowse}
-          onNewSkill={onNewSkill}
-        />
-      )}
+    <div>
+      <KindTabs value={kind} counts={counts} attention={{ mcp: needs.length }} onChange={setKind} />
+      <div className="pt-6">
+        {kind === "mcp" ? mcpBody() : kind === "skill" ? skillBody() : <ConnectorsSoon />}
+      </div>
 
       <ResponsiveModal
         open={jsonOpen}

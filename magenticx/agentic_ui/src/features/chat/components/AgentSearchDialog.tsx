@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 
 import { cn } from "@/shared/lib/utils";
+import { UnderlineTabs } from "@/shared/ui/underline-tabs";
 import type { Agent } from "@/shared/lib/types";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/shared/ui/dialog";
 import { AgentsIcon } from "@/shared/ui/agents-icon";
@@ -159,7 +160,7 @@ export function AgentSearchDialog({
         </DialogDescription>
 
         {/* ---- search + filters ---- */}
-        <div className="border-b border-border/60 bg-gradient-to-b from-primary/[0.06] to-transparent px-5 pb-4 pt-5 sm:px-6">
+        <div className="border-b border-border/60 bg-gradient-to-b from-primary/[0.06] to-transparent px-5 pt-5 sm:px-6">
           <div className="flex items-center gap-3 rounded-2xl border border-border/70 bg-card px-4 shadow-[0_1px_2px_hsl(var(--foreground)/0.05)] focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/15">
             <Search className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
             <input
@@ -194,39 +195,17 @@ export function AgentSearchDialog({
             </DialogPrimitive.Close>
           </div>
 
-          <div role="tablist" aria-label="Which agents" className="mt-3.5 flex flex-wrap gap-1.5">
-            {SCOPES.map(({ id, label }) => {
-              const on = scope === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={on}
-                  onClick={() => {
-                    setScope(id);
-                    resetPaging();
-                  }}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] font-medium transition-colors focus-ring",
-                    on
-                      ? "border-primary/40 bg-primary/[0.1] text-primary"
-                      : "border-border/70 bg-background text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {label}
-                  <span
-                    className={cn(
-                      "rounded-full px-1.5 text-[11px] tabular-nums",
-                      on ? "bg-primary/15" : "bg-muted",
-                    )}
-                  >
-                    {counts[id]}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          <UnderlineTabs
+            tabs={SCOPES.map((entry) => ({ ...entry, count: counts[entry.id] }))}
+            value={scope}
+            onChange={(id) => {
+              setScope(id);
+              resetPaging();
+            }}
+            label="Which agents"
+            bordered={false}
+            className="mt-2"
+          />
         </div>
 
         {/* ---- results: a fixed-height page of cards ---- */}

@@ -1,31 +1,44 @@
 // @vitest-environment happy-dom
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * Browse's pages (plan 51): a kind listed alone (a Type filter, "Show all",
- * or a search only one kind answers) is paged under the list, the page kept
- * in the URL and reset by a new search or filter; skills page on the server
- * (offset), MCP cards in whole pages here. Both kinds on the page keep their
- * short shelves with "Show all".
+ * Browse's pages (plan 51, v4): a full list — the Skills tab, an MCP
+ * section's ›, a search — is paged to fit the screen, as many rows as the
+ * space above the pinned page row holds, the page kept in the URL and reset
+ * by a new search or filter; skills page on the server (offset), MCP rows in
+ * whole pages here. Unnarrowed, the MCP tab is short sections.
  */
 
-const { api, ws } = vi.hoisted(() => ({
+const { api, ws, fitted } = vi.hoisted(() => ({
+  fitted: { measure: false },
   api: {
     getMcpServers: vi.fn(),
     getPlatformSkills: vi.fn(),
     searchCatalogue: vi.fn(),
+    getCatalogueSkillDetail: vi.fn(),
   },
   ws: { current: {} as Record<string, unknown> },
 }));
 vi.mock("@/shared/lib/api", () => api);
 vi.mock("@/shared/hooks/use-toast", () => ({ toast: vi.fn(), useToast: () => ({ toast: vi.fn(), dismiss: vi.fn() }) }));
 vi.mock("@/app/workspaceContext", () => ({ useChatWorkspaceContext: () => ws.current }));
+// happy-dom lays nothing out, so the rows that fit are given: 20
+// (useFitPageSize's own count is tested below, on a box with set sizes).
+vi.mock("@/features/plugins/hooks/useFitPageSize", async (original) => {
+  const real = await original<typeof import("@/features/plugins/hooks/useFitPageSize")>();
+  return {
+    ...real,
+    useFitPageSize: (rowHeight: number, minRows: number, content: unknown) =>
+      fitted.measure ? real.useFitPageSize(rowHeight, minRows, content) : { ref: () => {}, size: 20 },
+  };
+});
 
 import type { CatalogueSkill } from "@/shared/lib/types";
+import { useFitPageSize } from "@/features/plugins/hooks/useFitPageSize";
 import { pageCountOf, pageItems, parsePage } from "@/features/plugins/lib/browse";
 import { catalogueEntry, mcpList } from "./fixtures/mcpServers";
-import { renderPluginsPage } from "./fixtures/pluginsPage";
+import { findRow, queryRow, renderPluginsPage } from "./fixtures/pluginsPage";
 
 const SKILL_TOTAL = 47;
 
@@ -61,15 +74,14 @@ const manyServers = (count: number) =>
 
 const where = () => screen.getByTestId("where").textContent;
 
-let scrolled: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
   Object.values(api).forEach((fn) => fn.mockReset());
   api.getPlatformSkills.mockResolvedValue([]);
   api.getMcpServers.mockResolvedValue(mcpList());
   serveSkills(SKILL_TOTAL);
-  scrolled = vi.fn();
-  Element.prototype.scrollIntoView = scrolled as unknown as Element["scrollIntoView"];
+  api.getCatalogueSkillDetail.mockReturnValue(new Promise(() => {}));
+  Element.prototype.scrollIntoView = vi.fn();
 });
 
 describe("paging helpers", () => {
@@ -90,34 +102,33 @@ describe("paging helpers", () => {
   });
 });
 
-describe("skills listed alone", () => {
-  it("pages a skills search on the server, keeps the page in the URL and scrolls to the list", async () => {
+describe("the Skills tab", () => {
+  it("pages a skills search on the server and keeps the page in the URL", async () => {
     renderPluginsPage("/plugins?q=claude&kind=skill", ws);
     const nav = await screen.findByRole("navigation", { name: "Skills pages" });
     expect(await screen.findByText("claude-skill-20")).toBeTruthy();
     expect(screen.queryByText("claude-skill-21")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Results for “claude”" })).toBeTruthy();
     expect(within(nav).getByRole("button", { name: "Page 1" }).getAttribute("aria-current")).toBe("page");
     expect((within(nav).getByRole("button", { name: "Previous page" }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.queryByText(/more$/)).toBeNull();
 
     fireEvent.click(within(nav).getByRole("button", { name: "Page 3" }));
     expect(where()).toBe("/plugins?q=claude&kind=skill&page=3");
     expect(await screen.findByText("claude-skill-47")).toBeTruthy();
     expect(api.searchCatalogue).toHaveBeenLastCalledWith("claude", expect.objectContaining({ limit: 20, offset: 40 }));
-    expect(scrolled).toHaveBeenCalled();
     expect((within(nav).getByRole("button", { name: "Next page" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("pages a search only skills answer, with no Type filter", async () => {
-    renderPluginsPage("/plugins?q=claude&page=2", ws);
+  it("lists every skill, paged, with nothing typed", async () => {
+    renderPluginsPage("/plugins?kind=skill&page=2", ws);
     expect(await screen.findByText("claude-skill-21")).toBeTruthy();
-    expect(screen.getByRole("navigation", { name: "Skills pages" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "All skills" })).toBeTruthy();
   });
 
   it("goes back to page 1 when the search changes", async () => {
     renderPluginsPage("/plugins?q=claude&kind=skill&page=2", ws);
     expect(await screen.findByText("claude-skill-21")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Search the catalogue"), { target: { value: "claudes" } });
+    fireEvent.change(screen.getByLabelText("Search plugins"), { target: { value: "claudes" } });
     expect(where()).toBe("/plugins?q=claudes&kind=skill");
   });
 
@@ -125,40 +136,89 @@ describe("skills listed alone", () => {
     renderPluginsPage("/plugins?kind=skill&page=9", ws);
     await waitFor(() => expect(where()).toBe("/plugins?kind=skill&page=3"));
   });
-});
 
-describe("MCP servers listed alone", () => {
-  it("pages Show all in whole pages of cards", async () => {
-    api.getMcpServers.mockResolvedValue(manyServers(30));
-    renderPluginsPage("/plugins", ws);
-    expect(await screen.findByRole("article", { name: "Server 9" })).toBeTruthy();
-    expect(screen.queryByRole("article", { name: "Server 10" })).toBeNull();
-    expect(screen.queryByRole("navigation", { name: "MCP servers pages" })).toBeNull();
-
-    const section = screen.getByRole("region", { name: "MCP servers" });
-    fireEvent.click(within(section).getByRole("button", { name: /Show all/ }));
-    expect(where()).toBe("/plugins?kind=mcp");
-    expect(await screen.findByRole("article", { name: "Server 12" })).toBeTruthy();
-    expect(screen.queryByRole("article", { name: "Server 13" })).toBeNull();
-
-    const nav = screen.getByRole("navigation", { name: "MCP servers pages" });
-    fireEvent.click(within(nav).getByRole("button", { name: "Next page" }));
-    expect(where()).toBe("/plugins?kind=mcp&page=2");
-    expect(await screen.findByRole("article", { name: "Server 13" })).toBeTruthy();
-    expect(screen.queryByRole("article", { name: "Server 12" })).toBeNull();
+  it("opens a skill's page from its row, with its source", async () => {
+    renderPluginsPage("/plugins?kind=skill", ws);
+    fireEvent.click(within(await findRow("claude-skill-3")).getByRole("button", { name: "claude-skill-3" }));
+    expect(where()).toBe("/plugins/skill/claude-skill-3?source=anthropics");
   });
 });
 
-describe("both kinds on the page", () => {
-  it("keeps short shelves with Show all on a search both kinds answer", async () => {
-    api.getMcpServers.mockResolvedValue(
-      mcpList({ catalogue: [catalogueEntry({ id: "claude-tools", name: "Claude tools" })] }),
+describe("MCP sections", () => {
+  it("shows six rows a section, and pages a section's full list", async () => {
+    api.getMcpServers.mockResolvedValue(manyServers(30));
+    renderPluginsPage("/plugins", ws);
+    const section = await screen.findByRole("region", { name: "Developer tools" });
+    expect(within(section).getAllByRole("article")).toHaveLength(6);
+    expect(screen.queryByRole("navigation", { name: "Developer tools pages" })).toBeNull();
+
+    fireEvent.click(within(section).getByRole("button", { name: "Developer tools" }));
+    expect(where()).toBe("/plugins?section=dev");
+    expect(await findRow("Server 20")).toBeTruthy();
+    expect(queryRow("Server 21")).toBeNull();
+
+    const nav = screen.getByRole("navigation", { name: "Developer tools pages" });
+    fireEvent.click(within(nav).getByRole("button", { name: "Next page" }));
+    expect(where()).toBe("/plugins?section=dev&page=2");
+    expect(await findRow("Server 21")).toBeTruthy();
+    expect(queryRow("Server 20")).toBeNull();
+  });
+
+  it("narrows the tab to one result list on a search, counting each kind", async () => {
+    api.getMcpServers.mockResolvedValue(manyServers(30));
+    renderPluginsPage("/plugins?q=Server 2", ws);
+    expect(await screen.findByRole("heading", { name: "Results for “Server 2”" })).toBeTruthy();
+    // Server 2 and Server 20–29.
+    await waitFor(() => expect(within(screen.getByRole("tab", { name: /MCP servers/ })).getByText("11")).toBeTruthy());
+    await waitFor(() => expect(within(screen.getByRole("tab", { name: /Skills/ })).getByText("47")).toBeTruthy());
+  });
+});
+
+describe("the Connectors tab", () => {
+  it("says what is coming, with nothing to add yet", async () => {
+    renderPluginsPage("/plugins?kind=connector", ws);
+    expect(await screen.findByText("Coming soon: Gmail, Drive, calendars…")).toBeTruthy();
+  });
+});
+
+describe("the rows that fit", () => {
+  /** A box of the given height holding a list of rows of the given height, in `columns` columns. */
+  function Box({ height, row, columns, minRows }: { height: number; row: number; columns: number; minRows: number }) {
+    const { ref, size } = useFitPageSize<HTMLDivElement>(58, minRows, null);
+    return (
+      <div
+        data-sized=""
+        ref={(node) => {
+          if (node) Object.defineProperty(node, "clientHeight", { configurable: true, value: height });
+          ref(node);
+        }}
+      >
+        <ul style={{ display: "grid", gridTemplateColumns: Array(columns).fill("1fr").join(" "), rowGap: "12px" }}>
+          {[0, 1, 2].map((i) => (
+            <li
+              key={i}
+              ref={(node) => {
+                if (node) node.getBoundingClientRect = () => ({ height: row }) as DOMRect;
+              }}
+            />
+          ))}
+        </ul>
+        <output data-testid="size">{size}</output>
+      </div>
     );
-    renderPluginsPage("/plugins?q=claude", ws);
-    expect(await screen.findByText("claude-skill-5")).toBeTruthy();
-    expect(screen.queryByText("claude-skill-6")).toBeNull();
-    expect(screen.queryByRole("navigation", { name: "Skills pages" })).toBeNull();
-    fireEvent.click(within(screen.getByRole("region", { name: "Skills" })).getByRole("button", { name: /Show all/ }));
-    expect(where()).toBe("/plugins?q=claude&kind=skill");
+  }
+
+  it("counts whole rows that fit, times the columns, never fewer than the minimum", () => {
+    fitted.measure = true;
+    try {
+      const { unmount } = render(<Box height={700} row={185} columns={3} minRows={1} />);
+      // (700 + 12) / (185 + 12) = 3.6 → 3 rows of 3.
+      expect(screen.getByTestId("size").textContent).toBe("9");
+      unmount();
+      render(<Box height={120} row={67} columns={1} minRows={5} />);
+      expect(screen.getByTestId("size").textContent).toBe("5");
+    } finally {
+      fitted.measure = false;
+    }
   });
 });

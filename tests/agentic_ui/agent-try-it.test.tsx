@@ -218,7 +218,7 @@ const fill = async () => {
   fireEvent.change(await screen.findByRole("textbox", { name: "Agent name" }), {
     target: { value: "Market Researcher" },
   });
-  fireEvent.click(screen.getByRole("button", { name: /Instructions/ }));
+  fireEvent.click(screen.getByRole("tab", { name: /Instructions/ }));
   fireEvent.change(await screen.findByRole("textbox", { name: /^Instructions/ }), {
     target: { value: "You research." },
   });

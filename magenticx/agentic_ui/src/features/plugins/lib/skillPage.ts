@@ -1,0 +1,60 @@
+import type { CatalogueSkill, SkillFile, UserSkill } from "@/shared/lib/types";
+
+/**
+ * What a skill's page (`/plugins/skill/:skillId`, plan 51) shows, from either
+ * side of the library: one of the user's skills (added from the catalogue, or
+ * custom), or a catalogue skill not added yet.
+ */
+export type SkillPageModel = {
+  /** The skill's id: its name in the user's list, its id in the catalogue. */
+  name: string;
+  description: string;
+  category: string;
+  /** Made in the Skill Builder: the user's only, no upstream. */
+  custom: boolean;
+  /** In the user's list. */
+  added: boolean;
+  sourceId: string | null;
+  sourceLabel: string | null;
+  upstreamUrl: string | null;
+  commit: string | null;
+  licence: string | null;
+};
+
+/** One of the user's skills, as its page reads it. */
+export const poolSkillModel = (skill: UserSkill): SkillPageModel => ({
+  name: skill.name,
+  description: skill.description,
+  category: skill.category,
+  custom: skill.type === "custom",
+  added: true,
+  sourceId: skill.provenance?.sourceId ?? null,
+  sourceLabel: skill.provenance?.sourceLabel ?? null,
+  upstreamUrl: skill.provenance?.upstreamUrl ?? null,
+  commit: skill.provenance?.commit ?? null,
+  licence: skill.provenance?.licence ?? null,
+});
+
+/** A catalogue skill not added yet, as its page reads it. */
+export const catalogueSkillModel = (skill: CatalogueSkill): SkillPageModel => ({
+  name: skill.skillId,
+  description: skill.description,
+  category: skill.category,
+  custom: false,
+  added: false,
+  sourceId: skill.sourceId,
+  sourceLabel: skill.sourceLabel,
+  upstreamUrl: skill.upstreamUrl,
+  commit: skill.commit,
+  licence: skill.licence,
+});
+
+/** SKILL.md without its frontmatter fence, for the rendered preview. */
+export const skillBody = (markdown: string): string => markdown.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n+/, "");
+
+/** The folder's size in words: "4.2 KB · 3 files" (binary files count by their size too). */
+export const folderSize = (files: readonly SkillFile[]): string => {
+  const bytes = files.reduce((total, file) => total + (file.size ?? 0), 0);
+  const size = bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`;
+  return `${size} · ${files.length} ${files.length === 1 ? "file" : "files"}`;
+};

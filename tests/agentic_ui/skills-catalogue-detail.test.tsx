@@ -1,34 +1,20 @@
 // @vitest-environment happy-dom
-import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 /**
- * Inspecting a catalogue skill before adding it (Plugins → Browse, the
- * skills shelf).
+ * A catalogue skill as its page reads it (Plugins → a skill's page, plan 51).
  *
  * Pinned here:
  * - the contract keeps only safe values (an https upstream link) and parses
  *   the files like a user skill's (path-less entries dropped);
- * - the hook reads a skill's files on its first open only, once even for two
- *   quick opens, and keeps a failure for a retry;
- * - a result opens in place to its provenance and its file tree, and opening
- *   never adds it;
- * - Add still works from the row, without opening it;
- * - a failed read says so inline and retries.
+ * - the page model reads a catalogue skill and one of the user's alike;
+ * - SKILL.md is shown without its frontmatter, and the folder's size is said
+ *   in words.
  */
 
-const { api } = vi.hoisted(() => ({
-  api: {
-    searchCatalogue: vi.fn(),
-    getCatalogueSkillDetail: vi.fn(),
-  },
-}));
-vi.mock("@/shared/lib/api", () => api);
-
-import { SkillShelf } from "@/features/plugins/components/browse_parts/SkillShelf";
-import { useCatalogueSkillDetails } from "@/features/plugins/hooks/useCatalogueSkillDetails";
 import { CatalogueSkillDetailSchema } from "@/shared/lib/schemas";
-import type { CatalogueSkill, CatalogueSkillDetail } from "@/shared/lib/types";
+import type { CatalogueSkill, UserSkill } from "@/shared/lib/types";
+import { catalogueSkillModel, folderSize, poolSkillModel, skillBody } from "@/features/plugins/lib/skillPage";
 
 const COMMIT = "c".repeat(40);
 
@@ -43,49 +29,6 @@ const result: CatalogueSkill = {
   commit: COMMIT,
   upstreamUrl: `https://github.com/affaan-m/ECC/tree/${COMMIT}/skills/postgres-patterns`,
 };
-
-const detail: CatalogueSkillDetail = {
-  ...result,
-  content: "---\nname: postgres-patterns\n---\n# Postgres patterns",
-  files: [
-    {
-      path: "SKILL.md",
-      content: "---\nname: postgres-patterns\n---\n# Postgres patterns",
-      encoding: "utf-8",
-      size: 48,
-    },
-    { path: "references/indexes.md", content: "Use partial indexes.", encoding: "utf-8", size: 20 },
-  ],
-};
-
-beforeEach(() => {
-  Object.values(api).forEach((fn) => fn.mockReset());
-  api.searchCatalogue.mockResolvedValue({
-    results: [result],
-    total: 1,
-    limit: 10,
-    offset: 0,
-    remoteEnabled: true,
-  });
-});
-
-const renderShelf = (added: ReadonlySet<string> = new Set(), onAdd = vi.fn().mockResolvedValue(true)) => {
-  render(
-    <SkillShelf
-      heading={null}
-      skills={[result]}
-      added={added}
-      loading={false}
-      error={null}
-      onRetry={vi.fn()}
-      onAdd={onAdd}
-    />,
-  );
-  return onAdd;
-};
-
-// The toggle's name starts with the skill's name; Add's starts with "Add".
-const rowToggle = () => screen.findByRole("button", { name: /^postgres-patterns/ });
 
 describe("the contract", () => {
   it("parses the detail like a search row plus its files", () => {
@@ -111,100 +54,40 @@ describe("the contract", () => {
   });
 });
 
-describe("useCatalogueSkillDetails", () => {
-  it("reads a skill once, however often it is opened", async () => {
-    api.getCatalogueSkillDetail.mockResolvedValue(detail);
-    const { result: hook } = renderHook(() => useCatalogueSkillDetails());
-    act(() => {
-      hook.current.load(result);
-      hook.current.load(result);
-    });
-    await waitFor(() => expect(hook.current.details["ecc/postgres-patterns"]).toBeTruthy());
-    act(() => hook.current.load(result));
-    expect(api.getCatalogueSkillDetail).toHaveBeenCalledTimes(1);
-    expect(api.getCatalogueSkillDetail).toHaveBeenCalledWith("ecc", "postgres-patterns");
+describe("the page model", () => {
+  it("reads a catalogue skill as not added, with its provenance", () => {
+    const model = catalogueSkillModel(result);
+    expect(model).toMatchObject({ name: "postgres-patterns", added: false, custom: false, sourceId: "ecc", commit: COMMIT });
   });
 
-  it("keeps a failure for a retry, and clears it on the next load", async () => {
-    api.getCatalogueSkillDetail
-      .mockRejectedValueOnce(new Error("source down"))
-      .mockResolvedValueOnce(detail);
-    const { result: hook } = renderHook(() => useCatalogueSkillDetails());
-    act(() => hook.current.load(result));
-    await waitFor(() => expect(hook.current.errors["ecc/postgres-patterns"]).toBe("source down"));
-    act(() => hook.current.load(result));
-    expect(hook.current.errors["ecc/postgres-patterns"]).toBeUndefined();
-    await waitFor(() => expect(hook.current.details["ecc/postgres-patterns"]).toBeTruthy());
-  });
-});
-
-describe("a catalogue result", () => {
-  it("opens to its provenance and file tree without adding it", async () => {
-    api.getCatalogueSkillDetail.mockResolvedValue(detail);
-    const onAdd = renderShelf();
-    const toggle = await rowToggle();
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(api.getCatalogueSkillDetail).not.toHaveBeenCalled(); // nothing read until opened
-
-    fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByText("affaan-m/ECC")).toBeTruthy();
-    expect(screen.getByText(COMMIT.slice(0, 7))).toBeTruthy();
-    expect(screen.getByText("MIT")).toBeTruthy();
-    const link = screen.getByRole("link", { name: /view source/i });
-    expect(link.getAttribute("href")).toBe(result.upstreamUrl);
-    expect(link.closest("button")).toBeNull();
-
-    // The tree: SKILL.md selected first, the folder and its file beside it.
-    expect(await screen.findByText(/# Postgres patterns/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "references" })).toHaveAttribute(
-      "aria-expanded",
-      "true",
-    );
-    expect(screen.getByText("2 files")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "indexes.md" }));
-    expect(await screen.findByText("Use partial indexes.")).toBeTruthy();
-
-    // Closing and opening again reads nothing more, and nothing was added.
-    fireEvent.click(toggle);
-    fireEvent.click(toggle);
-    expect(api.getCatalogueSkillDetail).toHaveBeenCalledTimes(1);
-    expect(onAdd).not.toHaveBeenCalled();
-    // Add is still on the row.
-    expect(screen.getByRole("button", { name: "Add postgres-patterns from affaan-m/ECC" })).toBeTruthy();
+  it("reads one of the user's skills as added, custom or from its source", () => {
+    const custom: UserSkill = {
+      name: "weekly-report",
+      type: "custom",
+      description: "",
+      source_path: "",
+      category: "",
+      provenance: null,
+    };
+    expect(poolSkillModel(custom)).toMatchObject({ added: true, custom: true, sourceId: null });
+    const remote: UserSkill = {
+      ...custom,
+      name: "postgres-patterns",
+      type: "remote",
+      provenance: { sourceId: "ecc", sourceLabel: "affaan-m/ECC", commit: COMMIT, licence: "MIT", upstreamUrl: null },
+    };
+    expect(poolSkillModel(remote)).toMatchObject({ added: true, custom: false, sourceLabel: "affaan-m/ECC" });
   });
 
-  it("still adds from the row, without opening it", async () => {
-    const onAdd = renderShelf();
-    await rowToggle();
-    fireEvent.click(screen.getByRole("button", { name: "Add postgres-patterns from affaan-m/ECC" }));
-    await waitFor(() => expect(onAdd).toHaveBeenCalledWith("ecc", "postgres-patterns"));
-    expect(api.getCatalogueSkillDetail).not.toHaveBeenCalled();
-    expect(await rowToggle()).toHaveAttribute("aria-expanded", "false");
-  });
-
-  it("shows a skill already in your list without an Add, and still opens it", async () => {
-    api.getCatalogueSkillDetail.mockResolvedValue(detail);
-    renderShelf(new Set(["postgres-patterns"]), vi.fn());
-    fireEvent.click(await rowToggle());
-    expect(screen.getByText("In your skills")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /^Add / })).toBeNull();
-    expect(await screen.findByText(/# Postgres patterns/)).toBeTruthy();
-  });
-
-  it("says when the files could not be read, and retries", async () => {
-    api.getCatalogueSkillDetail
-      .mockRejectedValueOnce(new Error("The skill's source could not be reached."))
-      .mockResolvedValueOnce(detail);
-    const onAdd = renderShelf();
-    fireEvent.click(await rowToggle());
-    expect(screen.getByText("Loading files…")).toBeTruthy();
-    expect(await screen.findByText(/Couldn't load the files\./)).toBeTruthy();
-    expect(screen.getByText(/source could not be reached/)).toBeTruthy();
-
-    fireEvent.click(screen.getByRole("button", { name: /retry/i }));
-    expect(await screen.findByText(/# Postgres patterns/)).toBeTruthy();
-    expect(api.getCatalogueSkillDetail).toHaveBeenCalledTimes(2);
-    expect(onAdd).not.toHaveBeenCalled();
+  it("drops SKILL.md's frontmatter and sizes the folder", () => {
+    expect(skillBody("---\nname: x\n---\n\n# Body")).toBe("# Body");
+    expect(skillBody("# No fence")).toBe("# No fence");
+    expect(folderSize([{ path: "a", content: "", encoding: "utf-8", size: 512 }])).toBe("512 B · 1 file");
+    expect(
+      folderSize([
+        { path: "a", content: "", encoding: "utf-8", size: 1024 },
+        { path: "b", content: "", encoding: "base64", size: 1536 },
+      ]),
+    ).toBe("2.5 KB · 2 files");
   });
 });

@@ -1,28 +1,12 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { Check, Copy, Lock, Route, ShieldCheck } from "lucide-react";
 
 import { McpStatusDot } from "@/shared/ui/McpStatusDot";
-import { DangerButton, InfoCard, SoftPanel, ToggleSwitch } from "@/shared/ui/surfaces";
+import { DangerButton, InfoCard, ToggleSwitch } from "@/shared/ui/surfaces";
 import { serverStatus } from "@/shared/lib/mcpStatus";
-import { cn } from "@/shared/lib/utils";
 import { lastCheckedLine, secretLine } from "@/features/plugins/lib/mcpServers";
 import { authLabel, keyHeaderOf, type ServerPageModel } from "@/features/plugins/lib/serverPage";
-
-/** The aside's rows: one quiet group, a hairline between rows. */
-function Rows({ children }: { children: ReactNode }) {
-  return <SoftPanel className="divide-y divide-border/40 overflow-hidden">{children}</SoftPanel>;
-}
-
-function Line({ label, children, mono }: { label: string; children: ReactNode; mono?: boolean }) {
-  return (
-    <div className="flex items-center justify-between gap-3 px-4 py-2.5">
-      <span className="shrink-0 text-[13px] text-muted-foreground">{label}</span>
-      <span className={cn("min-w-0 truncate text-right text-[13px] font-medium text-foreground", mono && "font-mono text-[12px]")}>
-        {children}
-      </span>
-    </div>
-  );
-}
+import { AsideLine, AsideRows, SecurityRow } from "./AsideRows";
 
 const TRANSPORT_LABEL = { streamable_http: "Streamable HTTP", sse: "Server-sent events" } as const;
 
@@ -69,7 +53,7 @@ export function ServerAside({
     <aside className="min-w-0 space-y-6">
       {server && status ? (
         <InfoCard title="Status" className="[&>div:last-child]:mt-3">
-          <Rows>
+          <AsideRows>
             <div className="flex items-center justify-between gap-3 px-4 py-3">
               <div className="min-w-0">
                 <p className="text-[13.5px] font-medium text-foreground">On for agents</p>
@@ -82,24 +66,24 @@ export function ServerAside({
                 label={`${model.name} on for agents`}
               />
             </div>
-            <Line label="Health">
+            <AsideLine label="Health">
               <span className="inline-flex items-center gap-1.5">
                 <McpStatusDot status={status} />
                 {status.label}
               </span>
-            </Line>
-            <Line label="Last checked">{checked ? checked.replace(/^Checked /, "") : "Never"}</Line>
-            {server.lastLatencyMs !== null ? <Line label="Response">{`${server.lastLatencyMs} ms`}</Line> : null}
+            </AsideLine>
+            <AsideLine label="Last checked">{checked ? checked.replace(/^Checked /, "") : "Never"}</AsideLine>
+            {server.lastLatencyMs !== null ? <AsideLine label="Response">{`${server.lastLatencyMs} ms`}</AsideLine> : null}
             {server.oauth ? (
-              <Line label="Sign-in">{server.oauth.state === "connected" ? "Connected" : "Needed"}</Line>
+              <AsideLine label="Sign-in">{server.oauth.state === "connected" ? "Connected" : "Needed"}</AsideLine>
             ) : null}
-            {secret ? <Line label="Key">{secretLine(secret)}</Line> : null}
-          </Rows>
+            {secret ? <AsideLine label="Key">{secretLine(secret)}</AsideLine> : null}
+          </AsideRows>
         </InfoCard>
       ) : null}
 
       <InfoCard title="Connection" className="[&>div:last-child]:mt-3">
-        <Rows>
+        <AsideRows>
           {url ? (
             <div className="px-4 py-2.5">
               <div className="flex items-center justify-between gap-2">
@@ -116,18 +100,18 @@ export function ServerAside({
               <p className="mt-1 break-all font-mono text-[12px] leading-relaxed text-foreground">{url}</p>
             </div>
           ) : null}
-          {server?.transport ? <Line label="Transport">{TRANSPORT_LABEL[server.transport]}</Line> : null}
-          <Line label="Auth">{authLabel(model)}</Line>
+          {server?.transport ? <AsideLine label="Transport">{TRANSPORT_LABEL[server.transport]}</AsideLine> : null}
+          <AsideLine label="Auth">{authLabel(model)}</AsideLine>
           {takesKey ? (
-            <Line label="Sent as" mono>
+            <AsideLine label="Sent as" mono>
               {keyHeaderOf(model)}
-            </Line>
+            </AsideLine>
           ) : null}
-        </Rows>
+        </AsideRows>
       </InfoCard>
 
       <InfoCard title="Security" className="[&>div:last-child]:mt-3">
-        <Rows>
+        <AsideRows>
           <SecurityRow
             icon={ShieldCheck}
             title="Tool changes need your review"
@@ -143,7 +127,7 @@ export function ServerAside({
             title={keyless ? "Nothing secret to store" : "Secrets stay in the bridge"}
             text={keyless ? "It needs no key or sign-in from you." : "Encrypted at rest and never shown to an agent or a model."}
           />
-        </Rows>
+        </AsideRows>
       </InfoCard>
 
       {server ? (
@@ -158,17 +142,5 @@ export function ServerAside({
         </InfoCard>
       ) : null}
     </aside>
-  );
-}
-
-function SecurityRow({ icon: Icon, title, text }: { icon: typeof Lock; title: string; text: string }) {
-  return (
-    <div className="flex items-start gap-3 px-4 py-3">
-      <Icon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-      <div className="min-w-0">
-        <p className="text-[13px] font-medium text-foreground">{title}</p>
-        <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{text}</p>
-      </div>
-    </div>
   );
 }

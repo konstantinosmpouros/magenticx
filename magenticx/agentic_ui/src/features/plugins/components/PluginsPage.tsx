@@ -1,29 +1,49 @@
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { Search } from "lucide-react";
 
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { InfoCard } from "@/shared/ui/surfaces";
 import { ScrollArea } from "@/shared/ui/scroll-area";
 import { SidebarTrigger } from "@/shared/ui/sidebar";
 import { StepUpNotice } from "@/shared/ui/step-up-notice";
+import { UnderlineTabs } from "@/shared/ui/underline-tabs";
 import { useIsMobile } from "@/shared/hooks/use-mobile";
-import type { CustomSkillCreatePayload, McpServer, PluginsTab, SkillsSubView, UserSkill } from "@/shared/lib/types";
+import { cn } from "@/shared/lib/utils";
+import type {
+  Agent,
+  AgentSkillAssignments,
+  CustomSkillCreatePayload,
+  McpServer,
+  PluginsTab,
+  SkillsSubView,
+  UserSkill,
+  UserSkillDetail,
+} from "@/shared/lib/types";
+import { useBrowseState } from "@/features/plugins/hooks/useBrowseState";
 import { usePluginsMcp, type McpDialog } from "@/features/plugins/hooks/usePluginsMcp";
+import { useSkillPage } from "@/features/plugins/hooks/useSkillPage";
+import { filterEntries, needCounts } from "@/features/plugins/lib/browse";
 import { serverAttention } from "@/features/plugins/lib/mcpServers";
 import { serverPageModel } from "@/features/plugins/lib/serverPage";
 import { PLUGINS_PANEL_ID, PLUGINS_TAB_ITEMS, pluginsTabId } from "@/features/plugins/lib/tabs";
 import BrowseView from "./BrowseView";
 import InstalledView, { type InstalledSkills } from "./InstalledView";
 import McpServerPage from "./McpServerPage";
+import SkillPage from "./SkillPage";
+import { FilterControl } from "./browse_parts/FilterControl";
 import { ConnectKeyModal } from "./mcp_parts/ConnectKeyModal";
 import { McpServerDialog, type McpServerDialogMode } from "./mcp_parts/McpServerDialog";
-import { NewMenu } from "./plugins_parts/NewMenu";
+import { AddMenu } from "./plugins_parts/AddMenu";
 import { PluginsBreadcrumb } from "./plugins_parts/PluginsBreadcrumb";
-import { PluginsTabs } from "./plugins_parts/PluginsTabs";
+import { SearchField } from "./plugins_parts/SearchField";
 import SkillBuilder from "./skills_parts/SkillBuilder";
 
 /** The shell's skill library and its writes, as the page needs them. */
 export type PluginsSkills = InstalledSkills & {
+  details?: Record<string, UserSkillDetail>;
+  onLoadDetail?: (skillName: string) => Promise<void>;
+  onRemove?: (skillName: string) => Promise<void>;
   /** Resolves true when the skill landed in the list. */
   onAddRemoteSkillToPool?: (sourceId: string, skillId: string) => Promise<boolean>;
   onCreateCustomSkill?: (payload: CustomSkillCreatePayload) => Promise<UserSkill | null>;
@@ -34,25 +54,31 @@ export type PluginsSkills = InstalledSkills & {
 const NO_DIALOG: McpServerDialogMode = { kind: "new" };
 
 /**
- * The Plugins page (`/plugins`, plans 39 and 51): one catalogue of what
- * agents can use and the user's library of it. Two tabs — Browse (skills and
- * MCP servers, one search and filter) and Installed (what needs the user
- * first) — and inner pages that replace the tabs with a breadcrumb: an MCP
- * server's page and the skill builder. "+ New" adds an MCP server by its URL
- * or makes a skill. The MCP dialogs and the remove confirmation live here, so
- * every view opens the same ones.
+ * The Plugins page (`/plugins`, plans 39 and 51, v4 layout): one catalogue of
+ * what agents can use and the user's library of it. One header line — the
+ * title, the search ("Search plugins"; behind an icon on a phone), the Filter
+ * and "Add ▾" (an MCP server by its URL, or a new skill) — then two tabs,
+ * Browse and Installed, each under the same kind tabs. Inner pages replace the
+ * tabs with a breadcrumb: an MCP server's page, a skill's page and the skill
+ * builder. The MCP dialogs and the remove confirmation live here, so every
+ * view opens the same ones.
  */
 export default function PluginsPage({
   tab,
   onTabChange,
   view,
   serverId,
+  skillId,
+  skillSource,
   from,
   onOpenServer,
+  onOpenSkill,
   onOpenBuilder,
   onBack,
   userId,
   skills,
+  agents,
+  assignments,
 }: {
   tab: PluginsTab;
   onTabChange: (tab: PluginsTab) => void;
@@ -60,20 +86,38 @@ export default function PluginsPage({
   view: SkillsSubView;
   /** The MCP server page open, if any. */
   serverId: string | null;
+  /** The skill page open, if any, and the catalogue source of one not added. */
+  skillId: string | null;
+  skillSource: string | null;
   /** The tab an inner page was opened from, for its breadcrumb (none when opened from a link). */
   from: PluginsTab | null;
   onOpenServer: (serverId: string) => void;
+  /** Open a skill's page: one of the user's by name, or a catalogue one with its source. */
+  onOpenSkill: (skillId: string, sourceId?: string) => void;
   onOpenBuilder: () => void;
   /** Leave an inner page. */
   onBack: () => void;
   userId: string | null;
   skills: PluginsSkills;
+  /** The agents that take skills (deep agents), for a skill page's switches. */
+  agents: readonly Agent[];
+  assignments: AgentSkillAssignments;
 }) {
   const reduceMotion = useReducedMotion();
   const compact = useIsMobile();
   const pmcp = usePluginsMcp(userId);
   const { mcp, oauth } = pmcp;
   const [builderName, setBuilderName] = useState("");
+  const { query, setQuery, filter, setFilter, kind } = useBrowseState();
+  const [searchOpen, setSearchOpen] = useState(Boolean(query));
+  const skillPage = useSkillPage({
+    skillId: skillId ?? "",
+    sourceId: skillSource,
+    mySkills: skills.mySkills,
+    loadingMySkills: skills.loading,
+    details: skills.details,
+    onLoadDetail: skillId ? skills.onLoadDetail : undefined,
+  });
 
   // The list may have changed since the last visit (an agent's `create_skill`
   // tool writes to it, and nothing tells the client), so it is read again.
@@ -86,19 +130,30 @@ export default function PluginsPage({
   const attention = servers.filter((server) => serverAttention(server) !== null).length;
   const installed = mcp.data ? servers.length + skills.mySkills.length : null;
   const serverModel = serverId && mcp.data ? serverPageModel(serverId, servers, mcp.data.catalogue) : null;
-  const serverName = serverModel?.name ?? serverId ?? "";
-  // Opened from a link, an added server reads as part of Installed, one not added as part of the catalogue.
-  const serverCrumb =
-    from === "installed" || (from === null && serverModel?.server) ? "Installed" : "MCP servers";
+  const innerName = serverId ? (serverModel?.name ?? serverId) : (skillPage.model?.name ?? skillId ?? "");
+  // Opened from a link, an added item reads as part of Installed, one not added as part of the catalogue.
+  const innerCrumb =
+    from === "installed" || (from === null && (serverId ? serverModel?.server : skillPage.model?.added))
+      ? "Installed"
+      : serverId
+        ? "MCP servers"
+        : "Skills";
+  const needCount = useMemo(
+    () =>
+      kind === "mcp"
+        ? needCounts(filterEntries(mcp.data?.catalogue ?? [], query, { need: "any", hideAdded: filter.hideAdded }))
+        : null,
+    [kind, mcp.data, query, filter.hideAdded],
+  );
   const mySkillIds = useMemo(() => new Set(skills.mySkills.map((skill) => skill.name)), [skills.mySkills]);
 
   useEffect(() => {
     const previous = document.title;
-    document.title = serverId ? `${serverName} · Plugins · mAgenticX` : "Plugins · mAgenticX";
+    document.title = innerName ? `${innerName} · Plugins · mAgenticX` : "Plugins · mAgenticX";
     return () => {
       document.title = previous;
     };
-  }, [serverId, serverName]);
+  }, [innerName]);
 
   // The dialogs keep their last content while they close.
   const [lastDialog, setLastDialog] = useState<McpDialog | null>(null);
@@ -126,8 +181,9 @@ export default function PluginsPage({
     onOpenBuilder();
   };
 
-  const inner = serverId ? "server" : view === "create" ? "builder" : null;
-  const viewKey = inner === "server" ? `server-${serverId}` : inner ?? tab;
+  const inner = serverId ? "server" : skillId ? "skill" : view === "create" ? "builder" : null;
+  const viewKey =
+    inner === "server" ? `server-${serverId}` : inner === "skill" ? `skill-${skillSource}/${skillId}` : (inner ?? tab);
   const fade = {
     initial: reduceMotion ? { opacity: 0 } : { opacity: 0, y: 6 },
     animate: { opacity: 1, y: 0, transition: { duration: 0.22, ease: "easeOut" as const } },
@@ -146,25 +202,55 @@ export default function PluginsPage({
           />
           {inner ? (
             <PluginsBreadcrumb
-              from={inner === "server" ? serverCrumb : null}
-              current={inner === "server" ? serverName : "New skill"}
+              from={inner === "builder" ? null : innerCrumb}
+              current={inner === "builder" ? "New skill" : innerName}
               onBack={onBack}
             />
           ) : (
             <>
               <h1 className="min-w-0 flex-1 text-xl font-semibold tracking-tight text-foreground sm:text-2xl">Plugins</h1>
-              <NewMenu onNewServer={() => pmcp.setDialog({ kind: "new" })} onNewSkill={() => openBuilder()} />
+              {compact ? (
+                <button
+                  type="button"
+                  onClick={() => setSearchOpen((open) => !open)}
+                  aria-label="Search plugins"
+                  aria-expanded={searchOpen}
+                  className={cn(
+                    "grid size-11 shrink-0 place-items-center rounded-full transition-colors hover:bg-[hsl(var(--hover-surface))] focus-ring",
+                    searchOpen ? "bg-[hsl(var(--hover-surface))] text-foreground" : "text-muted-foreground",
+                  )}
+                >
+                  <Search className="h-[18px] w-[18px]" aria-hidden />
+                </button>
+              ) : (
+                <SearchField value={query} onChange={setQuery} className="w-64 lg:w-72" />
+              )}
+              <FilterControl filter={filter} onChange={setFilter} counts={needCount} compact={compact} />
+              <AddMenu onNewServer={() => pmcp.setDialog({ kind: "new" })} onNewSkill={() => openBuilder()} />
             </>
           )}
         </div>
+        {!inner && compact && searchOpen ? (
+          <div className="mx-auto mt-3 w-full max-w-5xl">
+            <SearchField value={query} onChange={setQuery} autoFocus={!query} className="w-full" />
+          </div>
+        ) : null}
         {inner ? null : (
-          <div className="mx-auto mt-3 w-full max-w-5xl border-b border-border/60 pb-3 sm:mt-5">
-            <PluginsTabs
-              tabs={PLUGINS_TAB_ITEMS}
+          <div className="mx-auto mt-3 w-full max-w-5xl sm:mt-5">
+            <UnderlineTabs
+              tabs={PLUGINS_TAB_ITEMS.map((item) => ({
+                ...item,
+                count: item.id === "installed" ? installed : null,
+                dot: item.id === "installed" && attention ? "warning" : undefined,
+                dotLabel: `${attention} need${attention === 1 ? "s" : ""} you`,
+              }))}
               value={tab}
               onChange={onTabChange}
-              installed={installed}
-              attention={attention}
+              label="Plugins"
+              panelId={PLUGINS_PANEL_ID}
+              tabIdFor={pluginsTabId}
+              data-tour="plugins-tabs"
+              className="-mx-4 px-4 sm:mx-0 sm:px-0"
             />
           </div>
         )}
@@ -190,6 +276,15 @@ export default function PluginsPage({
               <motion.div key={viewKey} {...fade}>
                 {inner === "server" && serverId ? (
                   <McpServerPage serverId={serverId} pmcp={pmcp} onBack={onBack} />
+                ) : inner === "skill" ? (
+                  <SkillPage
+                    page={skillPage}
+                    agents={agents}
+                    assignments={assignments}
+                    onAdd={skills.onAddRemoteSkillToPool}
+                    onRemove={skills.onRemove}
+                    onBack={onBack}
+                  />
                 ) : inner === "builder" ? (
                   <InfoCard>
                     <SkillBuilder
@@ -206,6 +301,7 @@ export default function PluginsPage({
                     compact={compact}
                     skills={skills}
                     onOpenServer={onOpenServer}
+                    onOpenSkill={(name) => onOpenSkill(name)}
                     onBrowse={() => onTabChange("browse")}
                     onNewSkill={() => openBuilder()}
                   />
@@ -216,6 +312,11 @@ export default function PluginsPage({
                     mySkillIds={mySkillIds}
                     onAddSkill={skills.onAddRemoteSkillToPool}
                     onOpenServer={onOpenServer}
+                    onOpenSkill={(skill) =>
+                      skills.mySkills.some((mine) => mine.name === skill.skillId)
+                        ? onOpenSkill(skill.skillId)
+                        : onOpenSkill(skill.skillId, skill.sourceId)
+                    }
                     onNewServer={() => pmcp.setDialog({ kind: "new" })}
                     onCreateSkill={openBuilder}
                   />

@@ -2,7 +2,6 @@ import * as React from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, ChevronDown, ChevronUp } from "lucide-react";
 
-import { cn } from "@/shared/lib/utils";
 import type {
   WorkflowApprovalDecision,
   WorkflowRun,
@@ -15,7 +14,7 @@ import { ExecutionDetails } from "./ExecutionDetails";
 import { ExecutionTimeline } from "./ExecutionTimeline";
 import { RunResult } from "./RunResult";
 import { SectionBoundary } from "@/shared/ui/SectionBoundary";
-import { SelectedIndicator } from "@/shared/ui/selected-indicator";
+import { UnderlineTabs } from "@/shared/ui/underline-tabs";
 
 type RunPanelProps = {
   run: WorkflowRun;
@@ -185,54 +184,18 @@ export function RunPanel({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div
-        role="tablist"
-        aria-label="Run"
-        className="flex flex-shrink-0 items-end gap-5 border-b border-border/60 px-5"
-        onKeyDown={(event) => {
-          if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
-          event.preventDefault();
-          const next = TABS[(TABS.findIndex((entry) => entry.id === tab) + 1) % TABS.length];
-          onTab(next.id);
-          document.getElementById(`${tabsId}-${next.id}`)?.focus();
-        }}
-      >
-        {TABS.map((entry) => {
-          const active = entry.id === tab;
-          return (
-            <button
-              key={entry.id}
-              id={`${tabsId}-${entry.id}`}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              aria-controls={`${tabsId}-panel`}
-              tabIndex={active ? 0 : -1}
-              onClick={() => onTab(entry.id)}
-              className={cn(
-                "relative inline-flex min-h-[3rem] items-center gap-1.5 text-sm font-medium transition-colors duration-200",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/60",
-                active ? "text-foreground" : "text-muted-foreground [@media(hover:hover)]:hover:text-foreground",
-              )}
-            >
-              {entry.label}
-              {entry.id === "steps" && rows.length ? (
-                <span
-                  className={cn(
-                    "rounded-full px-1.5 text-[11px] tabular-nums transition-colors duration-200",
-                    active ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground",
-                  )}
-                >
-                  {rows.length}
-                </span>
-              ) : null}
-              {active ? (
-                <SelectedIndicator className="absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-primary" />
-              ) : null}
-            </button>
-          );
-        })}
-      </div>
+      <UnderlineTabs
+        tabs={TABS.map((entry) => ({
+          ...entry,
+          count: entry.id === "steps" && rows.length ? rows.length : null,
+        }))}
+        value={tab}
+        onChange={onTab}
+        label="Run"
+        panelId={`${tabsId}-panel`}
+        tabIdFor={(id) => `${tabsId}-${id}`}
+        className="flex-shrink-0 px-5"
+      />
 
       <div
         id={`${tabsId}-panel`}

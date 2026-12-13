@@ -44,7 +44,7 @@ src/
     LegacyTasksRedirect.tsx  #   "/tasks" → "/automations", query kept (one release)
     AgentsView.tsx           #   "/agents…" — layout over the chat; the agents pages render in its outlet
     ArtifactsView.tsx        #   "/artifacts" — every file of the user's, across conversations (plan 44)
-    PluginsView.tsx          #   "/plugins" and "/plugins/mcp/:serverId" — Browse / Installed, `?tab=` (plans 39, 51)
+    PluginsView.tsx          #   "/plugins", "/plugins/mcp/:serverId", "/plugins/skill/:skillId" — Browse / Installed, `?tab=` (plans 39, 51)
     Login.tsx  SharedConvPage.tsx
     TermsAndConditions.tsx  PrivacyPolicy.tsx
     NotFound.tsx  ErrorPage.tsx
@@ -111,7 +111,7 @@ src/
                    #   WorkflowRow, WorkflowsArea; ScheduleDialog — the New / Edit schedule panel,
                    #   a centred dialog, a bottom sheet on a phone; ScheduleForm — its four steps;
                    #   ScheduleTimingStep — the Repeats choice, summary, cron link;
-                   #   ApprovalRadioList; AutomationsAreaSwitch, AutomationToolbar; TemplateSection,
+                   #   ApprovalRadioList; AutomationToolbar; TemplateSection,
                    #   TemplateCard, EmptyState, NoMatch, ErrorState), hooks/useAutomations,
                    #   hooks/useScheduleTiming (Timing state → interval / cron / runAt),
                    #   lib/ (kinds registry, rows — each row's chip and meta line, timing —
@@ -124,31 +124,37 @@ src/
                    #   real tabs + ComingSoon stubs), useSettingsPanels, useUsageSummary,
                    #   preferences handler; lib/settingsTabs (legacy tab ids; `skills`, `mcp`,
                    #   `plugins` open /plugins (Installed or Browse) instead of the panel)
-    plugins/       # the Plugins page (plans 39, 51): PluginsPage (title + "+ New" — NewMenu — and the
-                   #   Browse / Installed tabs, or a PluginsBreadcrumb on an inner page; the MCP
-                   #   dialogs and the remove confirmation), BrowseView (one search, GroupRow,
-                   #   FilterControl + FilterTokens, McpCard grid, SkillShelf, BrowsePager), InstalledView
-                   #   (NeedsYou, InstalledServerRow, the mcp.json dialog, SkillsLibrary with the
-                   #   built-in skills folded below), McpServerPage (server_parts/*: ServerHero,
-                   #   PageChip, ServerTools — a switch per tool — ServerAside), plugins_parts/*
-                   #   (PluginsTabs, PluginsList, PluginsChip, RowChevron, ExpandPanel, UnfoldText,
-                   #   KindHeading, NewMenu, PluginsBreadcrumb), skills_parts/* (SkillsLibrary,
-                   #   SkillRow, CatalogueSkillRow, BuiltInSkills, SkillBuilder, SkillFilesViewer,
-                   #   SkillProvenance), mcp_parts/* (McpServerDialog, NewServerForm,
-                   #   ConnectKeyModal, McpServerForm (Edit), McpSecretField, McpKeyLink,
-                   #   McpTestResult, McpToolChangeBanner, McpDuplicateNotice, McpServersStates,
-                   #   McpJsonPanel, McpJsonView, McpJsonEditor, McpJsonReview; McpServerTile,
-                   #   McpStatusDot and shared/lib/mcpStatus live in shared/: the agent
-                   #   builder's Tools tab shows servers too); hooks (useSkillLibrary — the
-                   #   shell's one skill library, wrapping useSkills; usePluginsMcp — the page's
-                   #   one MCP state: useMcpServers (TanStack query, optimistic on/off and
-                   #   per-tool switches with rollback + toast), useMcpCatalogueAdd,
-                   #   useMcpOAuthConnect, the open dialog; useBrowseState (search + filter in
-                   #   the URL); useCatalogueSearch; useMcpServerForm; useMcpConfigJson;
-                   #   useRowMotion; useFillAvailableHeight), lib/ (routes: PLUGINS_PATH,
-                   #   MCP_SERVER_ROUTE, `?tab=`, legacyRedirect; tabs; groups; browse —
-                   #   filter, URL params, counts; serverPage; categoryIcons; mcpServers —
-                   #   counts, attention, optimistic patch; mcpJson)
+    plugins/       # the Plugins page (plans 39, 51, v4 layout): PluginsPage (one header line —
+                   #   title, SearchField, FilterControl, AddMenu — then the Browse / Installed
+                   #   tabs, or a PluginsBreadcrumb on an inner page; the MCP dialogs and the
+                   #   remove confirmation), BrowseView (KindTabs, FilterTokens, MCP sections of
+                   #   PluginRow rows with AddMark, a section's or a search's full list in
+                   #   FitFrame + BrowsePager, the Skills tab's paged list, ConnectorsSoon),
+                   #   InstalledView (KindTabs, NeedsYou, InstalledServerRow, the mcp.json
+                   #   dialog, your skills as rows, BuiltInSkills folded below), McpServerPage
+                   #   (server_parts/*: ServerHero, PageChip, ServerTools — a switch per tool —
+                   #   ServerAside, AsideRows), SkillPage (skills_parts/*: SkillHero,
+                   #   SkillInside, SkillAside, SkillAgents), plugins_parts/* (
+                   #   KindTabs, PluginRow + RowGrid, SkillTile, SearchField, AddMenu,
+                   #   ConnectorsSoon, PluginsList, PluginsChip, RowChevron, ExpandPanel,
+                   #   UnfoldText, PluginsBreadcrumb), skills_parts/* also (BuiltInSkills,
+                   #   SkillBuilder, SkillFilesViewer, SkillProvenance), mcp_parts/*
+                   #   (McpServerDialog, NewServerForm, ConnectKeyModal, McpServerForm (Edit),
+                   #   McpSecretField, McpKeyLink, McpTestResult, McpToolChangeBanner,
+                   #   McpDuplicateNotice, McpServersStates, McpJsonPanel, McpJsonView,
+                   #   McpJsonEditor, McpJsonReview; McpServerTile, McpStatusDot and
+                   #   shared/lib/mcpStatus live in shared/: the agent builder's Tools tab
+                   #   shows servers too); hooks (useSkillLibrary — the shell's one skill
+                   #   library, wrapping useSkills; usePluginsMcp — the page's one MCP state:
+                   #   useMcpServers (TanStack query, optimistic on/off and per-tool switches
+                   #   with rollback + toast), useMcpCatalogueAdd, useMcpOAuthConnect, the open
+                   #   dialog; useBrowseState (kind, section, search, filter, page in the URL);
+                   #   useCatalogueSearch; useSkillPage; useFitPageSize; useMcpServerForm;
+                   #   useMcpConfigJson; useRowMotion; useFillAvailableHeight), lib/ (routes:
+                   #   PLUGINS_PATH, MCP_SERVER_ROUTE, SKILL_ROUTE, `?tab=`, legacyRedirect;
+                   #   tabs; groups (sections, FEATURED_SERVERS); browse — kind tabs, filter,
+                   #   URL params, sections, paging; skillPage; serverPage; categoryIcons;
+                   #   mcpServers — counts, attention, optimistic patch; mcpJson)
     sharing/       # SharePanel + share handler
     reporting/     # ReportPanel + report handler
     search/        # SearchPanel + search handler
@@ -355,10 +361,14 @@ src/
 - **Sign-in popups** (`shared/hooks/useStepUp.ts`, `shared/lib/popupAuth.ts`):
   the fresh Microsoft sign-in before a secret write and an MCP server's OAuth
   connect; shared with plan 47's provider keys.
-- **Selection is shown in place.** Every tab row, segmented control and sidebar
-  highlight marks the chosen item with `shared/ui/selected-indicator.tsx`: the fill
-  or underline fades in on the chosen item and never slides from the previous one.
-  Don't bring back a shared framer-motion `layoutId` for this.
+- **One tab bar.** Every tab row uses `shared/ui/underline-tabs.tsx`
+  (`UnderlineTabs`): quiet text tabs on a hairline, a `tablist` with arrow / Home /
+  End keys, an optional count and dot per tab, and an underline that slides to the
+  chosen tab (a `layoutId` scoped per bar with `useId`; instant under reduced
+  motion). Value pickers inside a form stay on `shared/ui/segmented.tsx`.
+- **Other selection is shown in place.** Segmented controls, chips and sidebar
+  highlights mark the chosen item with `shared/ui/selected-indicator.tsx`: the
+  fill fades in on the chosen item and never slides from the previous one.
 - **No browser-default form controls.** Dates, times and date-times use
   `shared/ui/date-picker.tsx`, `time-picker.tsx` and `date-time-picker.tsx` (the
   shadcn `calendar.tsx` on `react-day-picker`, our hour/minute columns, a shared
@@ -446,9 +456,10 @@ servers left Settings for it; plan 51 merged them into one catalogue.
 
 | Piece | File | Role |
 | --- | --- | --- |
-| Routes + tabs | `pages/PluginsView.tsx`, `features/plugins/lib/routes.ts`, `App.tsx` | `/plugins` is **Browse**, `?tab=installed` **Installed** (missing or unknown → Browse), `?view=create` the skill builder, `/plugins/mcp/:serverId` one MCP server's page (a catalogue id or `r-<slug>`). Each move pushes a history entry; an inner page's Back steps back (or replaces with `/plugins` when opened from a link), and its breadcrumb names the tab it came from (history state `pluginsFrom`). `legacyRedirect` rewrites links made before plan 51 in place: `?tab=mcp` / `?tab=skills` → Installed, `?view=catalogue` → Browse on skills. Hands the page the shell's skill library |
-| Browse | `BrowseView`, `browse_parts/*`, `hooks/useBrowseState.ts`, `lib/browse.ts`, `lib/groups.ts` | One search for skills and MCP servers; six group tabs (`GroupRow`: the fifteen catalogue categories folded into Knowledge, Developer, Data, Work, Creative, Business; skills only under All) and one Filter menu (Type, Needs: free / a key / a sign-in, Hide added; a bottom sheet on a phone) with removable tokens. All of it lives in the URL (`q`, `group`, `kind`, `need`, `hide`; replaced, never pushed, and a change goes back to page 1). While both kinds are on the page, each shows a short shelf with "Show all". A kind listed alone (a Type filter, "Show all", a group or need only MCP servers meet, or a search only one kind answers) is paged under the list (`BrowsePager` over the shadcn `shared/ui/pagination.tsx`; a phone gets Previous · "2 / 5" · Next): 20 skills or 12 cards a page on a desktop, 12 or 6 on a phone (`PAGE_SIZE`). The page is `page` in the URL (pushed, so Back returns to the last page), a page past the end moves to the last one, and turning a page scrolls back to the top of the list. Skills page on the server (`offset`), MCP cards in the browser. The MCP catalogue is matched in the browser (the bridge sends it whole); skills are searched on the server. An `McpCard` opens the server's page; its Add adds at once, opens the key dialog, or starts the sign-in. "Nothing matches" offers Clear all, Add a server by URL and Create "…" as a skill |
-| Installed | `InstalledView`, `installed_parts/*` | What needs you first (`NeedsYou`, from `serverAttention`: a tool change to review, a sign-in or key, a blocked address, an untested server — each row is its one action), then your MCP servers (`InstalledServerRow`: logo + status dot, "N of M tools on", the whole-server switch beside the row, never inside it; the row opens the page) and the `mcp.json` button, then your skills (`SkillsLibrary`, built-in skills folded below). The Installed tab shows the count and a warning dot when anything needs you |
+| Routes + tabs | `pages/PluginsView.tsx`, `features/plugins/lib/routes.ts`, `App.tsx` | `/plugins` is **Browse**, `?tab=installed` **Installed** (missing or unknown → Browse), `?view=create` the skill builder, `/plugins/mcp/:serverId` one MCP server's page (a catalogue id or `r-<slug>`), `/plugins/skill/:skillId` one skill's page (one of yours by name; a catalogue skill not added yet with `?source=<sourceId>`). Each move pushes a history entry; switching Browse / Installed keeps the kind tab (`kind`); an inner page's Back steps back (or replaces with `/plugins` when opened from a link), and its breadcrumb names where it came from (history state `pluginsFrom`). `legacyRedirect` rewrites links made before plan 51 in place: `?tab=mcp` / `?tab=skills` → Installed, `?view=catalogue` → Browse on skills. Hands the page the shell's skill library and the per-agent skill assignments, and the deep agents from the workspace store |
+| Browse | `BrowseView`, `browse_parts/*`, `plugins_parts/{KindTabs,PluginRow,SearchField,AddMenu}`, `hooks/useBrowseState.ts`, `lib/browse.ts`, `lib/groups.ts` | One header line: Plugins, the search ("Search plugins"; behind an icon on a phone), the Filter (an icon: Needs — free / a key / a sign-in, with counts on the MCP tab — and Hide added; a bottom sheet on a phone; removable tokens under the kind tabs) and **Add ▾** (MCP server by URL, New skill). Searching or filtering brings Browse forward. Under it the kind tabs (MCP servers · Skills · Connectors, underlined, the choice kept across Browse and Installed). MCP servers: "New & noteworthy" (`FEATURED_SERVERS`) then a section per group (Search & docs, Developer tools, Data & analytics, Work & communication, Creative studio, Business & travel), each a two-column list of compact rows (`PluginRow`: logo, name, one line, a quiet + or ✓ — `AddMark`), six a section; a section's › opens its full list. Skills: one paged list from the start (a server-side search over the whole catalogue; no category index to make sections from). Connectors: a quiet "Coming soon" note. A search or filter narrows the open tab into one result list, the kind tabs counting each kind's matches. Every full list is paged to fit the screen: `FitFrame` runs it to the bottom of the scroll area with the page row pinned at its foot (`BrowsePager` over the shadcn `shared/ui/pagination.tsx`; a phone gets Previous · "2 / 5" · Next), and `useFitPageSize` makes a page the whole rows that fit (at least 4), recounting on resize; a page past the end moves to the last. All of it lives in the URL (`kind`, `section`, `q`, `need`, `hide`, `page`; words and filter replace the entry, a kind, section or page pushes). A row opens the server's or the skill's page; + adds at once, opens the key dialog, or starts the sign-in. "Nothing matches" offers Clear all, Add a server by URL, or Create "…" as a skill |
+| Installed | `InstalledView`, `installed_parts/*` | The same kind tabs, with each kind's count and a warning dot on one that needs you. MCP servers: what needs you first (`NeedsYou`, from `serverAttention`: a tool change to review, a sign-in or key, a blocked address, an untested server — each row is its one action), the `mcp.json` button, then your servers in compact rows (`InstalledServerRow`: logo, name over a status dot and "N of M tools on", the whole-server switch and ›; the row opens the page). Skills: your skills as rows (custom or their source, and their folder) that open the skill's page, the built-in skills folded below. Connectors: "Coming soon". An empty kind points to Browse on it |
+| A skill's page | `SkillPage`, `skills_parts/{SkillHero,SkillInside,SkillAside,SkillAgents}`, `hooks/useSkillPage.ts`, `lib/skillPage.ts` | The MCP server page's frame for a skill: `SkillHero` (tile, name, its upstream or "Custom", chips Skill · folder · Verified or Only you; **Add skill** before it is added, a ⋯ menu with Download SKILL.md and Remove), Overview and "When the agent uses it", What's inside (SKILL.md rendered without its frontmatter and folding, then `SkillFilesViewer`), and the aside: Details (Enabled on N of M agents, source, pinned commit, licence, size), Agents (`SkillAgents`: "Enabled on N of M agents", a switch per deep agent on the same assignment calls as the agent's Skills tab — optimistic, rolled back with a toast — five to a page with a ‹ 1 / 4 › pager and a search icon in the card's header, the enabled first), Security and Remove (confirmed). `useSkillPage` finds the skill in your list by name (its detail through the shell's cache) or in the catalogue by `?source=` (read-only; opening never adds). No new backend: there is no update or edit call for a skill, so neither is offered |
 | An MCP server's page | `McpServerPage`, `server_parts/*`, `lib/serverPage.ts` | The same page for a catalogue server not added yet and for an added one: `ServerHero` (logo, name, status, site, chips; Add / Sign in / Add with API key, or Test connection / Sign in again and a ⋯ menu: Add or Replace key, Edit, Turn off, Remove), the tool-change banner, Overview, `ServerTools` and `ServerAside` (status, last checked, response time, connection, what keeps it safe, Remove). Before adding, the tools are the list the server itself gives without a sign-in (`toolsPreview`, migration 0078), else its tool names; once added, each approved tool has a switch that takes it out of every agent (`disabledTools`, sent whole per write, serialized per server, rolled back on failure), on hold while a tool change waits |
 | Skill library | `features/plugins/hooks/useSkillLibrary.ts` → `useSkills.ts` | One instance in `app/useChatWorkspace`: the pool (Plugins → Installed) and the per-agent assignments (an agent's Skills tab, through `AgentsPageContext.skills`), so a change on one shows on the other |
 | MCP servers (plan 46) | `shared/lib/api/plugins.ts` (`getMcpServers`, `addMcpServer`, `updateMcpServer`, `deleteMcpServer`, `testNewMcpServer`, `testMcpServer`, `getMcpConfig`, `previewMcpConfig`, `applyMcpConfig`, `startMcpOAuth`), `McpServersResponseSchema`, `hooks/usePluginsMcp.ts` | The user's own registry: catalogue vendor servers and their own servers, every one added by the user (no server is built in) — the flow end to end is [mcp-servers.md](../flows/mcp-servers.md). **+ New → MCP server** (`McpServerDialog` → `NewServerForm`) asks for the URL; leaving the field runs a credential-less check whose `authHint` picks Sign in / API key / None ("Detected"; the user's choice wins), the name defaults to the host, a key field shows only for an API-key server, a custom header and "Searches the web" sit under Advanced; a sign-in server is added and its OAuth popup opens in the same click. A catalogue server's key goes through `ConnectKeyModal`; Edit keeps `McpServerForm`. On/off and the tool switches are optimistic, rolled back with a toast. Secrets are write-only (`McpSecretField`: "Saved · ends in abcd · last used …" only inside the fresh-sign-in window). Logos come through our icon proxy (`McpServerTile`), never a third-party favicon service. The step-up notice is the shared `shared/ui/step-up-notice.tsx` (Settings → Providers shows it too) |

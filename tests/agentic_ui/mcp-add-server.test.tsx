@@ -43,9 +43,9 @@ import { ApiError } from "@/shared/lib/http";
 import type { McpServersResponse, McpTestResult } from "@/shared/lib/types";
 import { CATALOGUE_CATEGORIES } from "@/features/plugins/lib/mcpServers";
 import { PLUGINS_GROUPS, groupOf } from "@/features/plugins/lib/groups";
-import { NO_FILTER, filterCounts, filterEntries, parseFilter, withFilter } from "@/features/plugins/lib/browse";
+import { NO_FILTER, filterEntries, needCounts, parseFilter, writeFilter } from "@/features/plugins/lib/browse";
 import { catalogueEntry, mcpList, myTools, notion, server, tool } from "./fixtures/mcpServers";
-import { renderPluginsPage } from "./fixtures/pluginsPage";
+import { findRow, getRow, queryRow, renderPluginsPage } from "./fixtures/pluginsPage";
 
 const STEP_UP = new ApiError("Confirm it's you", {
   status: 403,
@@ -80,8 +80,8 @@ function answer(data: Record<string, unknown>, origin = window.location.origin) 
 }
 
 async function openNewServer() {
-  fireEvent.keyDown(await screen.findByRole("button", { name: "New" }), { key: "Enter" });
-  fireEvent.click(await screen.findByRole("menuitem", { name: "MCP server" }));
+  fireEvent.keyDown(await screen.findByRole("button", { name: "Add" }), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "MCP server by URL" }));
   return screen.findByRole("dialog", { name: "New MCP server" });
 }
 
@@ -113,33 +113,42 @@ afterEach(() => {
 });
 
 describe("the catalogue on Browse", () => {
-  it("shows each server with what adding asks for, the ones you have marked Added", async () => {
+  it("lists each server in its sections, a sign-in one to connect, the ones you have with a check", async () => {
     renderAt("/plugins");
-    const github = await screen.findByRole("article", { name: "GitHub" });
-    expect(within(github).getByText("Sign in with GitHub")).toBeTruthy();
-    expect(within(github).getByRole("button", { name: "Add GitHub" }).textContent).toContain("Connect");
-    expect(within(screen.getByRole("article", { name: "Linear" })).getByText("Needs an API key")).toBeTruthy();
-    expect(within(screen.getByRole("article", { name: "Weather" })).getByText("Free, no sign-in")).toBeTruthy();
-    const added = screen.getByRole("article", { name: "Notion" });
-    expect(within(added).getByText("Added")).toBeTruthy();
+    expect(await screen.findByRole("region", { name: "New & noteworthy" })).toBeTruthy();
+    const github = await findRow("GitHub");
+    expect(within(github).getByRole("button", { name: "Connect GitHub" })).toBeTruthy();
+    expect(within(getRow("Linear")).getByRole("button", { name: "Add Linear" })).toBeTruthy();
+    const added = getRow("Notion");
+    expect(within(added).getByRole("img", { name: "Notion added" })).toBeTruthy();
     expect(within(added).queryByRole("button", { name: "Add Notion" })).toBeNull();
+  });
+
+  it("opens a section's full list from its heading, and comes back", async () => {
+    renderAt("/plugins");
+    fireEvent.click(await screen.findByRole("button", { name: "Work & communication" }));
+    expect(screen.getByTestId("where").textContent).toBe("/plugins?section=work");
+    expect(await screen.findByRole("heading", { name: "Work & communication" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Back to all sections" }));
+    expect(screen.getByTestId("where").textContent).toBe("/plugins");
   });
 
   it("searches by name, description or tool, and counts the results", async () => {
     renderAt("/plugins?q=forecast");
-    expect(await screen.findByRole("article", { name: "Weather" })).toBeTruthy();
-    expect(screen.queryByRole("article", { name: "GitHub" })).toBeNull();
-    expect(await screen.findByText("1 result")).toBeTruthy();
+    expect(await findRow("Weather")).toBeTruthy();
+    expect(queryRow("GitHub")).toBeNull();
+    expect(await screen.findByRole("heading", { name: "Results for “forecast”" })).toBeTruthy();
+    expect(within(screen.getByRole("tab", { name: /MCP servers/ })).getByText("1")).toBeTruthy();
   });
 
   it("shows a filter from the URL as a token, and the token removes it", async () => {
     renderAt("/plugins?need=free");
-    expect(await screen.findByRole("article", { name: "Weather" })).toBeTruthy();
-    expect(screen.queryByRole("article", { name: "GitHub" })).toBeNull();
+    expect(await findRow("Weather")).toBeTruthy();
+    expect(queryRow("GitHub")).toBeNull();
     expect(screen.getByRole("button", { name: "Filter, 1 on" })).toBeTruthy();
     const tokens = screen.getByRole("list", { name: "Filters on" });
     fireEvent.click(within(tokens).getAllByRole("button")[0]);
-    expect(await screen.findByRole("article", { name: "GitHub" })).toBeTruthy();
+    expect(await findRow("GitHub")).toBeTruthy();
     expect(screen.getByTestId("where").textContent).toBe("/plugins");
   });
 
@@ -151,13 +160,15 @@ describe("the catalogue on Browse", () => {
     expect(CATALOGUE_CATEGORIES).toHaveLength(15);
   });
 
-  it("keeps the filter in the URL both ways, unknown values reading as all", () => {
-    const filter = { kind: "mcp", need: "key", group: "dev", hideAdded: true } as const;
-    const params = withFilter(new URLSearchParams("q=x"), filter);
-    expect(params.toString()).toBe("q=x&kind=mcp&need=key&group=dev&hide=1");
+  it("keeps the filter in the URL both ways, unknown values reading as any", () => {
+    const filter = { need: "key", hideAdded: true } as const;
+    const params = new URLSearchParams("q=x");
+    writeFilter(params, filter);
+    expect(params.toString()).toBe("q=x&need=key&hide=1");
     expect(parseFilter(params)).toEqual(filter);
-    expect(parseFilter(new URLSearchParams("kind=x&need=y&group=z&hide=yes"))).toEqual(NO_FILTER);
-    expect(withFilter(params, NO_FILTER).toString()).toBe("q=x");
+    expect(parseFilter(new URLSearchParams("need=y&hide=yes"))).toEqual(NO_FILTER);
+    writeFilter(params, NO_FILTER);
+    expect(params.toString()).toBe("q=x");
   });
 
   it("filters the servers and counts what each choice would show", () => {
@@ -168,18 +179,16 @@ describe("the catalogue on Browse", () => {
       "linear",
       "weather",
     ]);
-    expect(filterEntries(entries, "", { ...NO_FILTER, kind: "skill" })).toEqual([]);
-    const counts = filterCounts(entries, 7, NO_FILTER);
-    expect(counts.kind("all")).toBe(11);
-    expect(counts.kind("skill")).toBe(7);
-    expect(counts.need("free")).toBe(8);
-    expect(counts.need("key")).toBe(1);
+    const counts = needCounts(entries);
+    expect(counts("any")).toBe(4);
+    expect(counts("free")).toBe(1);
+    expect(counts("key")).toBe(1);
   });
 
   it("adds a keyless server in one step", async () => {
     api.addMcpServer.mockResolvedValue(server({ id: "weather", kind: "catalogue", catalogueId: "weather", name: "Weather" }));
     renderAt("/plugins");
-    fireEvent.click(within(await screen.findByRole("article", { name: "Weather" })).getByRole("button", { name: "Add Weather" }));
+    fireEvent.click(within(await findRow("Weather")).getByRole("button", { name: "Add Weather" }));
     await waitFor(() => expect(api.addMcpServer).toHaveBeenCalledWith("u1", { catalogueId: "weather" }));
     await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Weather added" })));
   });
@@ -189,7 +198,7 @@ describe("the catalogue on Browse", () => {
     api.addMcpServer.mockResolvedValue(linear);
     api.updateMcpServer.mockResolvedValue({ ...linear, secret: { state: "saved", hint: null, createdAt: null, lastUsedAt: null, usesToday: null } });
     renderAt("/plugins");
-    fireEvent.click(within(await screen.findByRole("article", { name: "Linear" })).getByRole("button", { name: "Add Linear" }));
+    fireEvent.click(within(await findRow("Linear")).getByRole("button", { name: "Add Linear" }));
     const dialog = await screen.findByRole("dialog", { name: "Connect Linear" });
     const key = within(dialog).getByLabelText("API key") as HTMLInputElement;
     expect(key.type).toBe("password");
@@ -214,7 +223,7 @@ describe("the catalogue on Browse", () => {
     api.addMcpServer.mockResolvedValue(github);
     api.startMcpOAuth.mockResolvedValue("https://github.com/login/oauth/authorize?x=1");
     renderAt("/plugins", mcpList({ secretsWindow: true }));
-    fireEvent.click(within(await screen.findByRole("article", { name: "GitHub" })).getByRole("button", { name: "Add GitHub" }));
+    fireEvent.click(within(await findRow("GitHub")).getByRole("button", { name: "Connect GitHub" }));
     const popup = openSpy.mock.results[0]?.value as Window;
     expect(openSpy).toHaveBeenCalledWith("about:blank", "magenticx-mcp-oauth", expect.any(String));
     await waitFor(() => expect(api.startMcpOAuth).toHaveBeenCalledWith("u1", "github", { popup: true }));
@@ -243,8 +252,7 @@ describe("a server whose key is optional", () => {
   it("is added from its card without a key and without a sign-in", async () => {
     api.addMcpServer.mockResolvedValue(exa);
     renderAt("/plugins", withExa());
-    const card = await screen.findByRole("article", { name: "Exa" });
-    expect(within(card).getByText("Free, key optional")).toBeTruthy();
+    const card = await findRow("Exa");
     fireEvent.click(within(card).getByRole("button", { name: "Add Exa" }));
     await waitFor(() => expect(api.addMcpServer).toHaveBeenCalledWith("u1", { catalogueId: "exa" }));
     expect(openSpy).not.toHaveBeenCalled();

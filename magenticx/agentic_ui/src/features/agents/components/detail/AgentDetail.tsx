@@ -7,10 +7,10 @@ import { gateRowsFromTools } from "@/features/agents/lib/approvalGates";
 import { modelLabel } from "@/features/agents/lib/agentSpec";
 import { useModelOptions } from "@/features/agents/hooks/useModelOptions";
 import type { DetailSection } from "@/features/agents/lib/routes";
-import { SectionTabs, type SectionTab } from "./SectionTabs";
 import { ToolList } from "./ToolList";
 import { AgentApprovals } from "./AgentApprovals";
 import { SoftPanel } from "@/shared/ui/surfaces";
+import { UnderlineTabs, type UnderlineTab } from "@/shared/ui/underline-tabs";
 
 /**
  * One agent's configuration, as sections rather than a stack of cards — the
@@ -126,12 +126,12 @@ export function AgentDetail({
     [gateRows],
   );
 
-  const tabs: SectionTab<DetailSection>[] = [
+  const tabs: UnderlineTab<DetailSection>[] = [
     { id: "overview", label: "Overview" },
-    { id: "tools", label: "Tools", count: enabledCount },
+    { id: "tools", label: "Tools", count: enabledCount || null },
     // Which installed skills it uses — a deep-agent concept, like its tools.
-    ...(configurable ? [{ id: "skills" as const, label: "Skills", count: skillCount }] : []),
-    { id: "approvals", label: "Approvals", count: gatedCount },
+    ...(configurable ? [{ id: "skills" as const, label: "Skills", count: skillCount || null }] : []),
+    { id: "approvals", label: "Approvals", count: gatedCount || null },
     // What it remembers about the user — a deep-agent concept, like its tools.
     ...(configurable ? [{ id: "memory" as const, label: "Memory" }] : []),
     // Saved versions of the definition — only an agent you own has one.
@@ -142,13 +142,7 @@ export function AgentDetail({
 
   return (
     <section className="space-y-5">
-      <div className="border-b border-border/50">
-        <SectionTabs
-          tabs={tabs}
-          active={section}
-          onSelect={onSectionChange}
-        />
-      </div>
+      <UnderlineTabs tabs={tabs} value={section} onChange={onSectionChange} label="Sections" />
 
       {notice ? (
         <SoftPanel className="flex items-start gap-3 px-4 py-3">

@@ -246,12 +246,6 @@ export function AgentMemory({
           );
         })}
       </AnimatePresence>
-
-      <p className="flex items-center gap-2 px-1 pt-1 text-xs text-muted-foreground">
-        <Brain className="h-3.5 w-3.5 shrink-0 text-primary/70" aria-hidden />
-        What {agentName} remembers about you between conversations. Memory itself is switched on or
-        off in Settings → Personalization.
-      </p>
     </div>
   );
 }

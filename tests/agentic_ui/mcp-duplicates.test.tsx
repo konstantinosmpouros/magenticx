@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * One server, one row: the add dialog on the bridge's `409
  * mcp_server_duplicate` (a clear "you already have it" step, with "Replace
  * with the catalogue version" for a server added by URL at a catalogue
- * entry's address), and catalogue cards marked "Added by URL" whose page
+ * entry's address), and catalogue rows marked "added by URL" whose page
  * offers the catalogue version.
  */
 
@@ -39,7 +39,7 @@ vi.mock("@/app/workspaceContext", () => ({ useChatWorkspaceContext: () => ws.cur
 import { ApiError } from "@/shared/lib/http";
 import type { McpServersResponse } from "@/shared/lib/types";
 import { catalogueEntry, mcpList, server } from "./fixtures/mcpServers";
-import { renderPluginsPage } from "./fixtures/pluginsPage";
+import { findRow, renderPluginsPage } from "./fixtures/pluginsPage";
 
 function renderAt(path: string, list: McpServersResponse = mcpList()) {
   api.getMcpServers.mockResolvedValue(list);
@@ -52,7 +52,7 @@ function fakePopup() {
 }
 
 async function addWeather() {
-  fireEvent.click(within(await screen.findByRole("article", { name: "Weather" })).getByRole("button", { name: "Add Weather" }));
+  fireEvent.click(within(await findRow("Weather")).getByRole("button", { name: "Add Weather" }));
 }
 
 let openSpy: ReturnType<typeof vi.spyOn>;
@@ -131,8 +131,8 @@ describe("a server the user already has", () => {
       existingServerId: "notion", existingKind: "catalogue", name: "Notion", catalogueId: "notion",
     }));
     renderAt("/plugins", mcpList({ secretsWindow: true }));
-    fireEvent.keyDown(await screen.findByRole("button", { name: "New" }), { key: "Enter" });
-    fireEvent.click(await screen.findByRole("menuitem", { name: "MCP server" }));
+    fireEvent.keyDown(await screen.findByRole("button", { name: "Add" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "MCP server by URL" }));
     const form = await screen.findByRole("dialog", { name: "New MCP server" });
     fireEvent.change(within(form).getByLabelText("URL"), { target: { value: "https://mcp.notion.com/mcp" } });
     fireEvent.blur(within(form).getByLabelText("URL"));
@@ -154,8 +154,8 @@ describe("a server the user already has", () => {
       })],
     });
     renderAt("/plugins", list);
-    const card = await screen.findByRole("article", { name: "Weather" });
-    expect(within(card).getByText("Added by URL")).toBeTruthy();
+    const card = await findRow("Weather");
+    expect(within(card).getByRole("img", { name: "Weather added by URL" })).toBeTruthy();
     expect(within(card).queryByRole("button", { name: "Add Weather" })).toBeNull();
     fireEvent.click(within(card).getByRole("button", { name: "Weather" }));
     fireEvent.click(await screen.findByRole("button", { name: "Use the catalogue version" }));

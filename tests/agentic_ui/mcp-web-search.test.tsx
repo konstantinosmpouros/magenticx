@@ -10,7 +10,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * project's ToggleSwitch, off by default) labelled "Searches the web" with
  * its helper text, and Add sends `webSearch: true` only when it is on; editing
  * a custom server flips it with a PATCH of that field alone; a catalogue
- * server's flag is read-only — a "Web search" chip on the catalogue card and
+ * server's flag is read-only — a "Web search" chip
  * on a server's page, and no switch when its key is edited.
  */
 
@@ -42,7 +42,7 @@ vi.mock("@/shared/hooks/use-toast", () => ({
 vi.mock("@/app/workspaceContext", () => ({ useChatWorkspaceContext: () => ws.current }));
 
 import type { McpServersResponse } from "@/shared/lib/types";
-import { catalogueEntry, mcpList, myTools } from "./fixtures/mcpServers";
+import { mcpList, myTools } from "./fixtures/mcpServers";
 import { renderPluginsPage } from "./fixtures/pluginsPage";
 
 function renderAt(path: string, list: McpServersResponse = mcpList()) {
@@ -52,8 +52,8 @@ function renderAt(path: string, list: McpServersResponse = mcpList()) {
 
 async function openCustomForm() {
   renderAt("/plugins");
-  fireEvent.keyDown(await screen.findByRole("button", { name: "New" }), { key: "Enter" });
-  fireEvent.click(await screen.findByRole("menuitem", { name: "MCP server" }));
+  fireEvent.keyDown(await screen.findByRole("button", { name: "Add" }), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "MCP server by URL" }));
   const dialog = await screen.findByRole("dialog", { name: "New MCP server" });
   fireEvent.click(within(dialog).getByRole("button", { name: "Advanced" }));
   return dialog;
@@ -154,22 +154,6 @@ describe("editing", () => {
 });
 
 describe("read-only chips", () => {
-  it("names each catalogue card's kind: web search, and only for a web search entry", async () => {
-    // No entry is built in: the card says whatever kind the catalogue gives it.
-    const list = mcpList();
-    renderAt("/plugins", {
-      ...list,
-      catalogue: [
-        ...list.catalogue,
-        catalogueEntry({ id: "searchco", name: "SearchCo", webSearch: true, category: "search" }),
-      ],
-    });
-    expect(within(await screen.findByRole("article", { name: "SearchCo" })).getByText("Web search")).toBeTruthy();
-    const github = screen.getByRole("article", { name: "GitHub" });
-    expect(within(github).queryByText("Web search")).toBeNull();
-    expect(within(github).getByText("Developer")).toBeTruthy();
-  });
-
   it("marks a web search server's page, and not the others", async () => {
     const { unmount } = renderAt("/plugins/mcp/r-tavily");
     expect(await screen.findByRole("heading", { level: 2, name: "Tavily" })).toBeTruthy();

@@ -3,9 +3,11 @@ import { motion, type Variants } from "framer-motion";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import PluginsPage, { type PluginsSkills } from "@/features/plugins/components/PluginsPage";
+import { parseKind } from "@/features/plugins/lib/browse";
 import {
   PLUGINS_PATH,
   SKILL_BUILDER_VIEW,
+  SOURCE_PARAM,
   TAB_PARAM,
   VIEW_PARAM,
   legacyRedirect,
@@ -13,8 +15,10 @@ import {
   parsePluginsTab,
   parseSkillsView,
   pluginsPath,
+  skillPath,
 } from "@/features/plugins/lib/routes";
-import type { PluginsTab } from "@/shared/lib/types";
+import type { AgentSkillAssignments, PluginsTab } from "@/shared/lib/types";
+import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
 
 import { useChatWorkspaceContext } from "@/app/workspaceContext";
 import { usePageEntrance } from "@/shared/hooks/usePageEntrance";
@@ -36,14 +40,14 @@ const PAGE_FADE: Variants = {
 };
 
 /**
- * The Plugins page for the "/plugins" and "/plugins/mcp/:serverId" routes
- * (plans 39 and 51): fills the shell's content area (the sidebar stays) and
+ * The Plugins page for the "/plugins", "/plugins/mcp/:serverId" and
+ * "/plugins/skill/:skillId" routes (plans 39 and 51): fills the shell's content area (the sidebar stays) and
  * slides in over the chat, like AutomationsView. It wires routing — `?tab=`
  * is the open tab, `?view=create` the skill builder, the path's server id an
- * MCP server's page, each a new history entry so the browser's Back and
+ * MCP server's page and its skill id a skill's page, each a new history entry so the browser's Back and
  * Forward move between them; a link made before plan 51 is rewritten in
- * place — and hands the page the shell's skill library, the same state an
- * agent's Skills tab reads.
+ * place — and hands the page the shell's skill library and the per-agent
+ * skill assignments, the same state an agent's Skills tab reads.
  */
 
 /** History state of an inner page: which tab opened it, so its Back can step back there. */
@@ -57,19 +61,41 @@ export default function PluginsView() {
     mySkills,
     loadingMySkills,
     mySkillDetails,
-    loadingSkillDetail,
     ensureSkillDetail,
     handleAddRemoteSkill,
     handleCreateCustomSkill,
     handleRemoveSkillFromPool,
     refreshMySkills,
+    skillSelections,
+    loadAgentSkills,
+    isAgentSkillLoading,
+    toggleUserAgentSkill,
+    isSkillToggling,
   } = ws;
+  const allAgents = useWorkspaceStore((s) => s.agents);
+  // Only deep agents take skills (as on an agent's Skills tab).
+  const agents = useMemo(
+    () => allAgents.filter((agent) => agent.isActive && agent.type === "deep agent"),
+    [allAgents],
+  );
+  const assignments = useMemo<AgentSkillAssignments>(
+    () => ({
+      selections: skillSelections,
+      ensureLoaded: loadAgentSkills,
+      isLoading: isAgentSkillLoading,
+      toggleSkill: toggleUserAgentSkill,
+      isToggling: isSkillToggling,
+    }),
+    [skillSelections, loadAgentSkills, isAgentSkillLoading, toggleUserAgentSkill, isSkillToggling],
+  );
   const [searchParams, setSearchParams] = useSearchParams();
-  const { serverId = null } = useParams<{ serverId?: string }>();
+  const { serverId = null, skillId = null } = useParams<{ serverId?: string; skillId?: string }>();
   const location = useLocation();
   const navigate = useNavigate();
   const tab = parsePluginsTab(searchParams.get(TAB_PARAM));
-  const view = serverId ? "list" : parseSkillsView(searchParams.get(VIEW_PARAM));
+  const view = serverId || skillId ? "list" : parseSkillsView(searchParams.get(VIEW_PARAM));
+  const skillSource = skillId ? searchParams.get(SOURCE_PARAM) : null;
+  const kind = parseKind(searchParams);
   const from = (location.state as FromTab)?.pluginsFrom ?? null;
 
   // A link made before plan 51 (`?tab=mcp`, `?view=catalogue`) lands where its content lives now.
@@ -78,14 +104,19 @@ export default function PluginsView() {
     if (next) setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
 
-  // A tab is a page of its own: switching pushes, and leaves Browse's search behind.
+  // A tab is a page of its own: switching pushes, keeps the kind tab and leaves Browse's search behind.
   const setTab = useCallback(
-    (next: PluginsTab) => navigate(pluginsPath(next)),
-    [navigate],
+    (next: PluginsTab) => navigate(pluginsPath(next, kind)),
+    [navigate, kind],
   );
 
   const openServer = useCallback(
     (id: string) => navigate(mcpServerPath(id), { state: { pluginsFrom: tab } }),
+    [navigate, tab],
+  );
+
+  const openSkill = useCallback(
+    (id: string, sourceId?: string) => navigate(skillPath(id, sourceId), { state: { pluginsFrom: tab } }),
     [navigate, tab],
   );
 
@@ -110,7 +141,6 @@ export default function PluginsView() {
       mySkills: mySkills ?? [],
       loading: loadingMySkills,
       details: mySkillDetails,
-      isDetailLoading: loadingSkillDetail,
       onLoadDetail: ensureSkillDetail,
       onRemove: handleRemoveSkillFromPool,
       onAddRemoteSkillToPool: handleAddRemoteSkill,
@@ -121,7 +151,6 @@ export default function PluginsView() {
       mySkills,
       loadingMySkills,
       mySkillDetails,
-      loadingSkillDetail,
       ensureSkillDetail,
       handleRemoveSkillFromPool,
       handleAddRemoteSkill,
@@ -147,12 +176,17 @@ export default function PluginsView() {
         onTabChange={setTab}
         view={view}
         serverId={serverId}
+        skillId={skillId}
+        skillSource={skillSource}
         from={from}
         onOpenServer={openServer}
+        onOpenSkill={openSkill}
         onOpenBuilder={openBuilder}
         onBack={back}
         userId={userId ?? null}
         skills={skills}
+        agents={agents}
+        assignments={assignments}
       />
     </motion.div>
   );

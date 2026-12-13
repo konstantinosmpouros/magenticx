@@ -19,8 +19,8 @@ import { SoftPanel, ToggleSwitch } from "@/shared/ui/surfaces";
  * toast on failure, applied from the agent's next conversation. Installing a
  * skill happens in Plugins → Skills; the empty state sends you there.
  *
- * Laid out like the Tools tab beside it: a tally strip, then the rows in one
- * bordered list, so the agent's page reads as one page.
+ * Laid out like the Tools tab beside it: the rows in one bordered list, so
+ * the agent's page reads as one page.
  */
 export function AgentSkills({
   agentId,
@@ -49,7 +49,6 @@ export function AgentSkills({
   const enabled = useMemo(() => new Set(assigned ?? []), [assigned]);
   // Not loaded yet (or loading): skeleton rows rather than every switch "off".
   const pending = assigned === undefined && isLoading(agentId);
-  const onCount = mySkills.filter((skill) => enabled.has(skill.name)).length;
   const platform = usePlatformSkills();
 
   return (
@@ -70,16 +69,6 @@ export function AgentSkills({
         </SoftPanel>
       ) : (
         <section aria-label="Your skills" className="space-y-3">
-          <SoftPanel className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-            <Sparkles size={16} className="shrink-0 text-primary" aria-hidden />
-            <p className="min-w-0 flex-1 text-sm text-muted-foreground">
-              <span className="font-medium tabular-nums text-foreground">
-                {pending ? "Loading…" : `${onCount} of ${mySkills.length} skills on.`}
-              </span>{" "}
-              <span className="max-sm:hidden">A switch applies from the agent's next conversation.</span>
-            </p>
-          </SoftPanel>
-
           {pending ? (
             <div className="space-y-2" aria-busy="true" aria-label="Loading skills">
               {mySkills.slice(0, 4).map((skill) => (

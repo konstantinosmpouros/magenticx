@@ -254,20 +254,21 @@ export type McpJsonMode = "view" | "edit" | "review";
 /** The Plugins page's tabs, in order; `?tab=` in the URL (plan 51). */
 export type PluginsTab = "browse" | "installed";
 
-/** What a catalogue item is: an MCP server, or a skill. */
-export type PluginsKind = "mcp" | "skill";
+/** The kind tabs on Browse and Installed: MCP servers, skills, connectors (`?kind=`). */
+export type PluginsKind = "mcp" | "skill" | "connector";
 
 /** What adding a catalogue item asks of the user: nothing, an API key, or a sign-in. */
 export type PluginsNeed = "free" | "key" | "sign_in";
 
-/** The Browse page's six groups, each a fold of the fifteen MCP categories. */
+/** The six groups the fifteen MCP categories fold into, one Browse section each. */
 export type PluginsGroup = "knowledge" | "dev" | "data" | "work" | "creative" | "business";
 
-/** Browse's filter: the group row's tab and the Filter menu's choices (all in the URL). */
+/** A Browse section: the hand-picked "New & noteworthy", or a group (`?section=`). */
+export type PluginsSection = "featured" | PluginsGroup;
+
+/** Browse's Filter menu: what adding asks for, and hiding what is added (both in the URL). */
 export type PluginsFilter = {
-  kind: PluginsKind | "all";
   need: PluginsNeed | "any";
-  group: PluginsGroup | "all";
   hideAdded: boolean;
 };
 

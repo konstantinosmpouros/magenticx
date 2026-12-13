@@ -14,7 +14,7 @@ import {
 import { Sheet, SheetContent, SheetTitle } from "@/shared/ui/sheet";
 import { cn } from "@/shared/lib/utils";
 import type { PluginsFilter } from "@/shared/lib/types";
-import { KIND_OPTIONS, NEED_OPTIONS, filterCount, type FilterCounts } from "@/features/plugins/lib/browse";
+import { NEED_OPTIONS, filterCount, type NeedCounts } from "@/features/plugins/lib/browse";
 
 /** A dense menu row, with the check in a left gutter and a count on the right. */
 const ROW = "min-h-9 gap-2.5 rounded-lg px-2 text-[13px] [@media(pointer:coarse)]:min-h-11";
@@ -23,16 +23,19 @@ const LABEL = "px-2 pb-1 pt-1.5 text-[11px] font-medium text-muted-foreground";
 type Props = {
   filter: PluginsFilter;
   onChange: (filter: PluginsFilter) => void;
-  counts: FilterCounts;
+  /** The count each Needs row would show; null on a tab where it means nothing (skills are all free). */
+  counts: NeedCounts | null;
   /** Phone layout: the same rows in a bottom sheet. */
   compact: boolean;
 };
 
 /**
- * Browse's Filter (plan 51, Linear style): a "Filter" button opens Type › and
- * Needs › submenus (a check on the choice, the count each would show) and
- * Hide added. Every choice applies at once; what is on shows as tokens under
- * the search (`FilterTokens`). On a phone the same rows open as a bottom sheet.
+ * The Plugins header's Filter (plan 51, Linear style): an icon button (a dot
+ * on it while a choice is on) opens a Needs › submenu (a check on the choice,
+ * the count each would show on the MCP tab) and Hide added. Every choice
+ * applies at once and brings Browse forward; what is on shows as tokens under
+ * the kind tabs (`FilterTokens`). On a phone the same rows open as a bottom
+ * sheet.
  */
 export function FilterControl({ filter, onChange, counts, compact }: Props) {
   const [open, setOpen] = useState(false);
@@ -42,10 +45,11 @@ export function FilterControl({ filter, onChange, counts, compact }: Props) {
       type="button"
       aria-label={count ? `Filter, ${count} on` : "Filter"}
       onClick={compact ? () => setOpen(true) : undefined}
-      className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-2.5 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring data-[state=open]:bg-[hsl(var(--hover-surface))] data-[state=open]:text-foreground [@media(pointer:coarse)]:min-h-11"
+      title="Filter"
+      className="relative grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring data-[state=open]:bg-[hsl(var(--hover-surface))] data-[state=open]:text-foreground [@media(pointer:coarse)]:size-11"
     >
-      <ListFilter className="h-4 w-4" aria-hidden />
-      <span className="max-sm:sr-only">Filter</span>
+      <ListFilter className="h-[18px] w-[18px]" aria-hidden />
+      {count ? <span aria-hidden className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-primary" /> : null}
     </button>
   );
 
@@ -62,24 +66,13 @@ export function FilterControl({ filter, onChange, counts, compact }: Props) {
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
       <DropdownMenuContent align="end" sideOffset={6} className="w-52 rounded-xl p-1">
-        <SubMenu label="Type" value={KIND_OPTIONS.find((option) => option.id === filter.kind)?.short ?? ""}>
-          {KIND_OPTIONS.map((option) => (
-            <MenuRow
-              key={option.id}
-              checked={filter.kind === option.id}
-              label={option.label}
-              count={counts.kind(option.id)}
-              onSelect={() => onChange({ ...filter, kind: option.id })}
-            />
-          ))}
-        </SubMenu>
         <SubMenu label="Needs" value={NEED_OPTIONS.find((option) => option.id === filter.need)?.short ?? ""}>
           {NEED_OPTIONS.map((option) => (
             <MenuRow
               key={option.id}
               checked={filter.need === option.id}
               label={option.label}
-              count={counts.need(option.id)}
+              count={counts?.(option.id)}
               onSelect={() => onChange({ ...filter, need: option.id })}
             />
           ))}
@@ -113,7 +106,7 @@ function MenuRow({
 }: {
   checked: boolean;
   label: string;
-  count: number;
+  count?: number;
   onSelect: () => void;
 }) {
   return (
@@ -122,7 +115,7 @@ function MenuRow({
         {checked ? <Check className="h-3.5 w-3.5" aria-hidden /> : null}
       </span>
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      <span className="text-[11px] tabular-nums text-muted-foreground">{count}</span>
+      {count !== undefined ? <span className="text-[11px] tabular-nums text-muted-foreground">{count}</span> : null}
     </DropdownMenuItem>
   );
 }
@@ -182,7 +175,8 @@ function FilterSheet({
   onOpenChange: (open: boolean) => void;
   filter: PluginsFilter;
   onChange: (filter: PluginsFilter) => void;
-  counts: FilterCounts;
+  /** The count each Needs row would show; null on a tab where it means nothing (skills are all free). */
+  counts: NeedCounts | null;
 }) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -199,27 +193,14 @@ function FilterSheet({
           {filterCount(filter) ? (
             <button
               type="button"
-              onClick={() => onChange({ ...filter, kind: "all", need: "any", hideAdded: false })}
+              onClick={() => onChange({ need: "any", hideAdded: false })}
               className="relative rounded-md px-1.5 py-1 text-xs font-medium text-muted-foreground focus-ring after:absolute after:-inset-2 after:content-['']"
             >
               Clear
             </button>
           ) : null}
         </div>
-        <div role="menu" aria-label="Type">
-          <p className={LABEL}>Type</p>
-          {KIND_OPTIONS.map((option) => (
-            <SheetRow
-              key={option.id}
-              role="menuitemradio"
-              checked={filter.kind === option.id}
-              label={option.label}
-              count={counts.kind(option.id)}
-              onPick={() => onChange({ ...filter, kind: option.id })}
-            />
-          ))}
-        </div>
-        <div role="menu" aria-label="Needs" className="mt-1 border-t border-border/50 pt-1">
+        <div role="menu" aria-label="Needs">
           <p className={LABEL}>Needs</p>
           {NEED_OPTIONS.map((option) => (
             <SheetRow
@@ -227,7 +208,7 @@ function FilterSheet({
               role="menuitemradio"
               checked={filter.need === option.id}
               label={option.label}
-              count={counts.need(option.id)}
+              count={counts?.(option.id)}
               onPick={() => onChange({ ...filter, need: option.id })}
             />
           ))}

@@ -40,7 +40,6 @@ import { MemoryRouter } from "react-router-dom";
 
 import { usePlatformSkills } from "@/shared/hooks/usePlatformSkills";
 import BuiltInSkills from "@/features/plugins/components/skills_parts/BuiltInSkills";
-import SkillsLibrary from "@/features/plugins/components/skills_parts/SkillsLibrary";
 import { AgentSkills } from "@/features/agents/components/detail/AgentSkills";
 import { PlatformSkillDetailSchema, PlatformSkillListSchema } from "@/shared/lib/schemas";
 import type { PlatformSkill } from "@/shared/lib/types";
@@ -303,38 +302,7 @@ describe("BuiltInSkills", () => {
   });
 });
 
-describe("your skills on Installed", () => {
-  function Hosted({ onBrowse }: { onBrowse: () => void }) {
-    const platform = usePlatformSkills();
-    return (
-      <SkillsLibrary
-        mySkills={[]}
-        loading={false}
-        details={undefined}
-        isDetailLoading={() => false}
-        platform={platform}
-        onBrowseCatalogue={onBrowse}
-        onNewSkill={vi.fn()}
-      />
-    );
-  }
-
-  it("folds the built-in skills below your skills", async () => {
-    api.getPlatformSkills.mockResolvedValue([skill("docx"), skill("pdf")]);
-    const onBrowse = vi.fn();
-    render(<Hosted onBrowse={onBrowse} />);
-    expect(screen.getByRole("heading", { name: /^Skills/ })).toBeTruthy();
-    const fold = await screen.findByRole("button", { name: "Built-in skills · 2 · always on" });
-    // Assigning skills lives on each agent's page: no Agent skills entry here.
-    expect(screen.queryByRole("button", { name: /agent skills/i })).toBeNull();
-    fireEvent.click(fold);
-    expect(await screen.findByText("docx")).toBeTruthy();
-
-    // The empty list leads to the catalogue on Browse.
-    fireEvent.click(screen.getAllByRole("button", { name: /browse catalogue/i })[0]);
-    expect(onBrowse).toHaveBeenCalled();
-  });
-
+describe("the built-in skills elsewhere", () => {
   it("lists them on an agent's Skills tab as always on, with no switch", async () => {
     api.getPlatformSkills.mockResolvedValue([skill("docx"), skill("pdf")]);
     render(
