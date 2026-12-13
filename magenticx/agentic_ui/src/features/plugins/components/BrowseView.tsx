@@ -12,7 +12,6 @@ import { useRowMotion } from "@/features/plugins/hooks/useRowMotion";
 import {
   PAGED_ROWS,
   SECTION_ROWS,
-  filterCount,
   filterEntries,
   filterSkills,
   mcpSections,
@@ -69,11 +68,13 @@ export default function BrowseView({
     useBrowseState();
   const rowMotion = useRowMotion(0.025);
   const [addingSkills, setAddingSkills] = useState<ReadonlySet<string>>(new Set());
-  const narrowed = Boolean(query.trim()) || filterCount(filter) > 0;
+  // Only a search swaps the sections for one results list. A filter keeps the
+  // sectioned layout and just thins each section (an emptied section drops out).
+  const narrowed = Boolean(query.trim());
 
   const entries = useMemo(() => pmcp.mcp.data?.catalogue ?? [], [pmcp.mcp.data]);
   const servers = useMemo(() => filterEntries(entries, query, filter), [entries, query, filter]);
-  const sections = useMemo(() => mcpSections(entries), [entries]);
+  const sections = useMemo(() => mcpSections(filterEntries(entries, "", filter)), [entries, filter]);
   const openSection = narrowed ? null : (sections.find((item) => item.id === section) ?? null);
   // The MCP servers listed whole: a search's or filter's results, or one section's.
   const mcpList = kind !== "mcp" ? null : narrowed ? servers : (openSection?.entries ?? null);
@@ -250,6 +251,7 @@ export default function BrowseView({
         </section>
       );
     }
+    if (!sections.length) return nothing;
     return (
       <div className="space-y-9">
         {sections.map((item) => (
