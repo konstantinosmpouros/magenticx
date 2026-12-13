@@ -216,3 +216,14 @@ export const REVEAL_REDUCED = {
   animate: { opacity: 1, transition: { duration: 0.01 } },
   exit: { opacity: 0, transition: { duration: 0.01 } },
 } as const;
+
+// ---- Notes (plan 50 R3) ----
+/** The engine's caps on notes (`harness/workflows/spec.py`). */
+export const MAX_NOTES = 30;
+export const MAX_NOTE_CHARS = 2000;
+/** A note's width (px): its default, and the range a resize keeps to (the engine's bounds). */
+export const NOTE_WIDTH = { default: 236, min: 160, max: 560 } as const;
+/** React Flow ids of notes: prefixed, so they never meet a step's id (a step id has no ":"). */
+export const NOTE_FLOW_PREFIX = "note:";
+/** What a new note says until it is edited. */
+export const NOTE_PLACEHOLDER = "**Note**: what this part does, for whoever edits it next.";

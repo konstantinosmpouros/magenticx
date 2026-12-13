@@ -464,6 +464,42 @@
 
 /* ---- Reduced motion ---------------------------------------------------- */
 
+/* ---- sticky notes (plan 50 R3): the preview's `.wf-note` ---- */
+.wf-note {
+  background: hsl(var(--warning) / 0.1);
+  border-color: hsl(var(--warning) / 0.3);
+  color: hsl(var(--foreground));
+  box-shadow: 0 10px 24px -20px hsl(var(--foreground) / 0.6);
+  backdrop-filter: blur(6px);
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+  animation: workflow-node-in 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.wf-note.is-selected {
+  border-color: hsl(var(--warning) / 0.7);
+  box-shadow: 0 0 0 3px hsl(var(--warning) / 0.15);
+}
+.workflow-flow .react-flow__node-workflowNote {
+  cursor: grab;
+}
+.workflow-flow .react-flow__node-workflowNote:focus-visible {
+  outline: none;
+}
+.workflow-flow .react-flow__node-workflowNote:focus-visible .wf-note {
+  box-shadow: 0 0 0 3px hsl(var(--ring) / 0.35);
+}
+/* The right edge resizes the note: an invisible 12px strip, a thin line on hover. */
+.workflow-flow .react-flow__resize-control.line.wf-note-resize {
+  border-color: transparent;
+  border-right-width: 2px;
+  width: 12px;
+  transform: translateX(-50%);
+  cursor: ew-resize;
+  transition: border-color 0.15s ease;
+}
+.workflow-flow .react-flow__node-workflowNote:hover .react-flow__resize-control.line.wf-note-resize {
+  border-color: hsl(var(--warning) / 0.45);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .workflow-node,
   .workflow-node-card,
@@ -493,5 +529,10 @@
   .workflow-flow .react-flow__edge.animated .workflow-edge .react-flow__edge-path {
     stroke-dasharray: none;
     animation: none;
+  }
+
+  .wf-note {
+    animation: none;
+    transition: none;
   }
 }

@@ -7,6 +7,7 @@ export type BuilderShortcutActions = {
   redo: () => void;
   commandBar: () => void;
   addStep: () => void;
+  addNote: () => void;
   selectAll: () => void;
   copy: () => void;
   paste: () => void;
@@ -30,7 +31,7 @@ const isInsideOverlay = (target: EventTarget | null) =>
  * The builder's keyboard (plan 50 §3.2.1): Ctrl/Cmd+K the command bar,
  * Ctrl+S save, Ctrl+Z / Ctrl+Shift+Z (Ctrl+Y) undo / redo, Ctrl+A select all,
  * Ctrl+C / Ctrl+V copy and paste a step, Ctrl+D duplicate, F2 rename, N add a
- * step, 1 fit to view, 0 zoom to 100%. Delete / Backspace and Enter are the
+ * step, Shift+S add a note, 1 fit to view, 0 zoom to 100%. Delete / Backspace and Enter are the
  * canvas's (React Flow). In a text field only Ctrl+K and Ctrl+S apply;
  * `paused` (a version previewed) leaves the draft's keys alone.
  */
@@ -71,7 +72,13 @@ export function useBuilderShortcuts(actions: BuilderShortcutActions, paused: boo
         event.preventDefault();
         return;
       }
-      if (isInsideOverlay(event.target) || event.shiftKey) return;
+      if (isInsideOverlay(event.target)) return;
+      if (event.shiftKey) {
+        if (key !== "s") return;
+        event.preventDefault();
+        run.addNote();
+        return;
+      }
       if (event.key === "F2") run.rename();
       else if (key === "n") run.addStep();
       else if (event.key === "1") run.fit();

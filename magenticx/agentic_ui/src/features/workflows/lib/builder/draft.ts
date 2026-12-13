@@ -152,6 +152,42 @@ export function draftReducer(spec: WorkflowSpec, action: WorkflowDraftAction): W
     case "batch":
       // Applied in order; nothing changed by any of them = the same spec (no undo step).
       return action.actions.reduce(draftReducer, spec);
+    case "add-note": {
+      const notes = spec.notes ?? [];
+      if (notes.some((note) => note.id === action.note.id)) return spec;
+      return { ...spec, notes: [...notes, action.note] };
+    }
+    case "update-note": {
+      const notes = spec.notes ?? [];
+      let changed = false;
+      const next = notes.map((note) => {
+        if (note.id !== action.id) return note;
+        const patched = { ...note, ...action.patch };
+        if (patched.text === note.text && patched.width === note.width) return note;
+        changed = true;
+        return patched;
+      });
+      return changed ? { ...spec, notes: next } : spec;
+    }
+    case "move-notes": {
+      let moved = false;
+      const notes = (spec.notes ?? []).map((note) => {
+        const position = action.positions[note.id];
+        if (!position || (position.x === note.position.x && position.y === note.position.y)) return note;
+        moved = true;
+        return { ...note, position: { x: position.x, y: position.y } };
+      });
+      return moved ? { ...spec, notes } : spec;
+    }
+    case "remove-notes": {
+      const ids = new Set(action.ids);
+      const notes = spec.notes ?? [];
+      if (!notes.some((note) => ids.has(note.id))) return spec;
+      return { ...spec, notes: notes.filter((note) => !ids.has(note.id)) };
+    }
+    case "set-direction":
+      if ((spec.layout?.direction ?? "LR") === action.direction) return spec;
+      return { ...spec, layout: { direction: action.direction } };
     default:
       return spec;
   }
@@ -176,7 +212,22 @@ export function normalizeSpec(spec: WorkflowSpec): WorkflowSpec {
       config: withoutAssign(node.config),
     })),
     edges: spec.edges.map((edge) => ({ ...edge, branch: edge.branch || null })),
+    notes: (spec.notes ?? []).map((note) => ({
+      id: note.id,
+      text: note.text,
+      position: { x: note.position.x, y: note.position.y },
+      width: note.width ?? null,
+    })),
+    layout: { direction: spec.layout?.direction ?? "LR" },
   };
+}
+
+/** A free note id (`note-1`, `note-2`…): notes have their own namespace. */
+export function newNoteId(spec: WorkflowSpec): string {
+  const taken = new Set((spec.notes ?? []).map((note) => note.id));
+  let n = taken.size + 1;
+  while (taken.has(`note-${n}`)) n += 1;
+  return `note-${n}`;
 }
 
 /** A node config without the retired `assign` (the same object when it has none). */

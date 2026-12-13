@@ -1941,6 +1941,22 @@ const toWorkflowSpec = (raw: unknown) => {
       target: wfString(edge.target),
       branch: wfNullableString(edge.branch),
     })),
+    // Sticky notes and the orientation (plan 50 R3); a spec saved before them has none / left → right.
+    notes: wfRecords(spec.notes)
+      .map((note) => {
+        const position = wfRecord(note.position);
+        return {
+          id: wfString(note.id),
+          text: wfString(note.text),
+          position: {
+            x: typeof position.x === "number" ? position.x : 0,
+            y: typeof position.y === "number" ? position.y : 0,
+          },
+          width: typeof note.width === "number" ? note.width : null,
+        };
+      })
+      .filter((note) => note.id),
+    layout: { direction: wfRecord(spec.layout).direction === "TB" ? ("TB" as const) : ("LR" as const) },
   };
 };
 

@@ -1,8 +1,10 @@
 import type { WorkflowCanvasMenuTarget } from "@/shared/lib/types";
+import { noteIdOf } from "./flow";
 
 /**
  * What is under a point of the builder's canvas, read from the DOM React Flow
- * draws: a step card (`.react-flow__node[data-id]`), an edge (its `<g>`'s
+ * draws: a step card (`.react-flow__node[data-id]`), a note (its id is
+ * `note:<id>`), an edge (its `<g>`'s
  * `data-testid="rf__edge-<id>"`, or the edge's own "+" / delete tools,
  * `[data-edge]`), the selection box, or the empty pane.
  */
@@ -36,6 +38,8 @@ export function canvasTargetAt(
   const node = element?.closest<HTMLElement>(".react-flow__node");
   const id = node?.dataset.id;
   if (id) {
+    const noteId = noteIdOf(id);
+    if (noteId) return { type: "note", id: noteId };
     if (selection.nodes.length > 1 && selection.nodes.includes(id)) {
       return { type: "selection", nodeIds: [...selection.nodes], edgeIds: [...selection.edges] };
     }

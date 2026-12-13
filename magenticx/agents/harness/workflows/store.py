@@ -27,7 +27,7 @@ from typing import Any
 
 from psycopg.types.json import Jsonb
 
-from harness.workflows.spec import canonical_json
+from harness.workflows.spec import canonical_json, normalize_spec
 
 MAX_LIST_LIMIT = 100
 #: The most versions one history page returns.
@@ -186,7 +186,9 @@ class WorkflowStore:
             if row is None:
                 return None
             latest = row["latest_version_no"]
-            if row["spec"] is None or canonical_json(_json(row["spec"])) != canonical_json(spec):
+            # Compared in today's shape: a spec stored before notes / layout (or
+            # with legacy state) is not "changed" by a resave that only fills defaults.
+            if row["spec"] is None or canonical_json(normalize_spec(_json(row["spec"]))) != canonical_json(spec):
                 latest += 1
                 await conn.execute(
                     "INSERT INTO workflow_versions (workflow_id, version_no, spec, created_by, restored_from) "

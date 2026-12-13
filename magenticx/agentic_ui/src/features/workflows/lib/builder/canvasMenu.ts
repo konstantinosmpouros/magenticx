@@ -6,6 +6,8 @@ import {
   Copy,
   CopyPlus,
   Eraser,
+  ChevronsDownUp,
+  ChevronsUpDown,
   Focus,
   LayoutGrid,
   PencilLine,
@@ -33,6 +35,7 @@ import type {
   WorkflowCanvasMenuTarget,
   WorkflowLayoutDirection,
 } from "@/shared/lib/types";
+import { MAX_NOTES } from "./consts";
 
 /**
  * The canvas menu's rows per target (plan 50 §3.2.1): one list feeds the
@@ -40,10 +43,11 @@ import type {
  * rows per target are unit-tested.
  *
  * Items that need a later phase render disabled, without a "coming soon"
- * label: Add note and Orientation (R3: notes and `layout.direction` in the
- * spec), Pin output, Execute step and Run from here (R7: test runs and pins),
- * Turn off (R6: step run settings). Collapse notes (R3) is left out until
- * there are notes.
+ * label: Pin output, Execute step and Run from here (R7: test runs and pins),
+ * Turn off (R6: step run settings). Notes and Orientation are R3's: Add note
+ * stops at the cap, Collapse notes shows once there are notes, and a phone
+ * (always top to bottom, D3) cannot change the orientation; Straighten and
+ * Compact are left to right only.
  */
 
 export type CanvasMenuActions = {
@@ -67,6 +71,11 @@ export type CanvasMenuActions = {
   copy: (nodeId: string) => void;
   remove: (nodeIds: string[], edgeIds: string[]) => void;
   insertOnEdge: (edgeId: string) => void;
+  addNote: () => void;
+  editNote: (noteId: string) => void;
+  removeNote: (noteId: string) => void;
+  toggleNotes: () => void;
+  setDirection: (direction: WorkflowLayoutDirection) => void;
 };
 
 export type CanvasMenuContext = {
@@ -79,6 +88,11 @@ export type CanvasMenuContext = {
   /** The steps picked now (Align / Distribute / Zoom to selection on the canvas menu). */
   selectedNodeIds: string[];
   direction: WorkflowLayoutDirection;
+  /** How many notes the spec has, and whether they are folded to one line. */
+  noteCount: number;
+  notesCollapsed: boolean;
+  /** A phone: the orientation is fixed (top to bottom) and notes are read only. */
+  mobile: boolean;
   actions: CanvasMenuActions;
 };
 
@@ -86,6 +100,7 @@ export type CanvasMenuContext = {
 export function canvasMenuTitle(target: WorkflowCanvasMenuTarget): string {
   if (target.type === "node") return target.label;
   if (target.type === "edge") return "Connection";
+  if (target.type === "note") return "Note";
   if (target.type === "selection") return `${target.nodeIds.length} steps`;
   return "Canvas";
 }
@@ -118,6 +133,17 @@ export function canvasMenuSections(ctx: CanvasMenuContext): WorkflowCanvasMenuSe
       {
         items: [
           { id: "delete", label: "Delete", icon: Trash2, kbd: "Del", destructive: true, onSelect: () => actions.remove([id], []) },
+        ],
+      },
+    ];
+  }
+  if (target.type === "note") {
+    const id = target.id;
+    return [
+      { items: [{ id: "edit-note", label: "Edit note", icon: PencilLine, kbd: "↵", disabled: ctx.mobile, onSelect: () => actions.editNote(id) }] },
+      {
+        items: [
+          { id: "delete-note", label: "Delete note", icon: Trash2, kbd: "Del", destructive: true, disabled: ctx.mobile, onSelect: () => actions.removeNote(id) },
         ],
       },
     ];
@@ -156,11 +182,12 @@ export function canvasMenuSections(ctx: CanvasMenuContext): WorkflowCanvasMenuSe
     ];
   }
   const picked = ctx.selectedNodeIds;
+  const tb = ctx.direction === "TB";
   return [
     {
       items: [
         { id: "add-step", label: "Add step…", icon: Plus, kbd: "N", onSelect: actions.addStep },
-        { id: "add-note", label: "Add note", icon: StickyNote, kbd: "⇧S", disabled: true },
+        { id: "add-note", label: "Add note", icon: StickyNote, kbd: "⇧S", disabled: ctx.mobile || ctx.noteCount >= MAX_NOTES, onSelect: actions.addNote },
         { id: "paste", label: "Paste", icon: ClipboardPaste, kbd: "Ctrl V", disabled: !ctx.hasClip, onSelect: actions.paste },
       ],
     },
@@ -178,10 +205,10 @@ export function canvasMenuSections(ctx: CanvasMenuContext): WorkflowCanvasMenuSe
           id: "orientation",
           label: "Orientation",
           icon: ArrowRightLeft,
-          disabled: true,
+          disabled: ctx.mobile,
           sub: {
             value: ctx.direction,
-            onChange: () => undefined,
+            onChange: (value) => actions.setDirection(value === "TB" ? "TB" : "LR"),
             options: [
               { id: "LR", label: "Left → right" },
               { id: "TB", label: "Top → bottom" },
@@ -194,12 +221,22 @@ export function canvasMenuSections(ctx: CanvasMenuContext): WorkflowCanvasMenuSe
           icon: Wand2,
           disabled: ctx.isEmpty,
           items: [
-            { id: "straighten", label: "Straighten branches", icon: Spline, onSelect: actions.straighten },
-            { id: "compact", label: "Compact spacing", icon: StretchHorizontal, onSelect: actions.compact },
+            { id: "straighten", label: "Straighten branches", icon: Spline, disabled: tb, onSelect: actions.straighten },
+            { id: "compact", label: "Compact spacing", icon: StretchHorizontal, disabled: tb, onSelect: actions.compact },
             { id: "align", label: "Align selection", icon: AlignHorizontalJustifyStart, disabled: picked.length < 2, onSelect: () => actions.align(picked) },
             { id: "distribute", label: "Distribute selection", icon: StretchHorizontal, disabled: picked.length < 3, onSelect: () => actions.distribute(picked) },
           ],
         },
+        ...(ctx.noteCount
+          ? [
+              {
+                id: "toggle-notes",
+                label: ctx.notesCollapsed ? "Expand notes" : "Collapse notes",
+                icon: ctx.notesCollapsed ? ChevronsUpDown : ChevronsDownUp,
+                onSelect: actions.toggleNotes,
+              },
+            ]
+          : []),
       ],
     },
     {

@@ -523,3 +523,77 @@ def test_catalog_lists_every_kind_with_a_json_schema(wf):
     assert catalog["set"]["configSchema"]["properties"]["values"]["x-widget"] == "assign"
     keep = catalog["end"]["configSchema"]["properties"]["keep"]
     assert keep["type"] == "array" and keep["items"]["type"] == "string" and keep["x-widget"] == "keep"
+
+
+# -- notes and orientation (plan 50 R3) ---------------------------------------
+
+
+def _note(note_id: str = "n1", **overrides) -> dict:
+    return {"id": note_id, "text": "Remember **this**.", "position": {"x": 10, "y": -80}, **overrides}
+
+
+def test_a_spec_without_notes_or_layout_normalises_to_the_defaults(wf):
+    raw = _minimal()
+    assert "notes" not in raw and "layout" not in raw
+    normalized = wf.spec.normalize_spec(raw)
+    assert normalized["notes"] == [] and normalized["layout"] == {"direction": "LR"}
+    # A spec that no longer parses comes back as stored.
+    assert wf.spec.normalize_spec({"version": 1}) == {"version": 1}
+
+
+def test_notes_and_orientation_round_trip(wf):
+    raw = _minimal(notes=[_note(), _note("n2", width=320)], layout={"direction": "TB"})
+    spec, issues = wf.validator.validate_spec(raw)
+    assert issues == []
+    dumped = spec.model_dump(mode="json")
+    assert dumped["layout"] == {"direction": "TB"}
+    assert [(n["id"], n["text"], n["position"], n["width"]) for n in dumped["notes"]] == [
+        ("n1", "Remember **this**.", {"x": 10.0, "y": -80.0}, None),
+        ("n2", "Remember **this**.", {"x": 10.0, "y": -80.0}, 320.0),
+    ]
+    assert wf.spec.normalize_spec(dumped) == dumped
+
+
+@pytest.mark.parametrize(
+    ("overrides", "path"),
+    [
+        ({"notes": [_note(f"n{i}") for i in range(31)]}, "notes"),
+        ({"notes": [_note(text="x" * 2001)]}, "notes[0].text"),
+        ({"notes": [_note(colour="yellow")]}, "notes[0].colour"),
+        ({"notes": [_note(width=40)]}, "notes[0].width"),
+        ({"notes": [_note(), _note()]}, "notes"),
+        ({"notes": [_note("bad id")]}, "notes[0].id"),
+        ({"layout": {"direction": "RL"}}, "layout.direction"),
+        ({"layout": {"direction": "TB", "zoom": 2}}, "layout.zoom"),
+    ],
+)
+def test_notes_and_layout_are_capped_and_strict(wf, overrides, path):
+    spec, issues = wf.validator.validate_spec(_minimal(**overrides))
+    assert spec is None
+    assert any(issue.path.startswith(path) and issue.node_id is None for issue in issues), [
+        (issue.path, issue.message) for issue in issues
+    ]
+
+
+def test_thirty_long_notes_still_fit_the_size_cap_and_more_text_does_not(wf):
+    notes = [_note(f"n{i}", text="x" * 2000) for i in range(30)]
+    spec, issues = wf.validator.validate_spec(_minimal(notes=notes))
+    assert issues == [] and len(spec.notes) == 30
+    huge = _minimal(notes=notes, description="y" * 2000)
+    huge["nodes"][0]["config"] = {"pad": "z" * (wf.spec.MAX_SPEC_BYTES)}
+    spec, issues = wf.validator.validate_spec(huge)
+    assert spec is None and "KiB" in issues[0].message
+
+
+def test_the_validator_and_engine_ignore_notes(wf):
+    # A note may share a node's id (its own namespace) and sits anywhere.
+    raw = _minimal(notes=[_note("start"), _note("done", text="")])
+    spec, issues = wf.validator.validate_spec(raw)
+    assert issues == []
+    instances = wf.validator.build_node_instances(spec)
+    assert sorted(instances) == ["done", "start"]
+    # A note is never an edge end: an edge to one is an edge to a missing node.
+    raw = _minimal(notes=[_note("memo")])
+    raw["edges"].append({"id": "e2", "source": "start", "target": "memo"})
+    spec, issues = wf.validator.validate_spec(raw)
+    assert spec is None and any("memo" in message for message in _messages(issues))

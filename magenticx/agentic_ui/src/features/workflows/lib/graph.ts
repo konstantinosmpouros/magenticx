@@ -5,6 +5,7 @@ import type {
   WorkflowExecution,
   WorkflowNodeCardData,
   WorkflowNodeKindInfo,
+  WorkflowNoteCardData,
   WorkflowRunView,
   WorkflowSchedule,
   WorkflowSpec,
@@ -25,6 +26,7 @@ import {
 } from "./layout";
 import {
   NODE_CARD,
+  NOTE_NODE_TYPE,
   WORKFLOW_EDGE_TYPE,
   WORKFLOW_NODE_TYPE,
   nodeBranches,
@@ -53,6 +55,8 @@ export type WorkflowFlowNode = Node<WorkflowNodeCardData, typeof WORKFLOW_NODE_T
 export type WorkflowFlowEdge = Edge<WorkflowEdgeData, typeof WORKFLOW_EDGE_TYPE>;
 
 export type WorkflowFlow = { nodes: WorkflowFlowNode[]; edges: WorkflowFlowEdge[] };
+/** A sticky note on the builder's canvas (its own node type; never connectable). */
+export type WorkflowNoteFlowNode = Node<WorkflowNoteCardData, typeof NOTE_NODE_TYPE>;
 
 /** A node's executions in this run (empty before it runs, or with no run). */
 export const nodeExecutions = (view: WorkflowRunView | null, nodeId: string): WorkflowExecution[] =>

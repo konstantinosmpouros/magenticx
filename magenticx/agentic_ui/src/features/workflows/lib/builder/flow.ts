@@ -1,17 +1,19 @@
 import type {
+  WorkflowNoteCardData,
   WorkflowBuilderSelection,
   WorkflowEdgeDef,
   WorkflowNodeKindInfo,
   WorkflowSchedule,
   WorkflowSpec,
 } from "@/shared/lib/types";
-import type { WorkflowFlowEdge, WorkflowFlowNode } from "@/features/workflows/lib/graph";
+import type { WorkflowFlowEdge, WorkflowFlowNode, WorkflowNoteFlowNode } from "@/features/workflows/lib/graph";
 import { nodeLabel } from "@/features/workflows/lib/kinds";
 import {
   backEdgeFloor,
   cardHandleTop,
   findBackEdges,
   LAYOUT_GAP,
+  LAYOUT_GAP_TB,
   layoutWorkflow,
   layoutWorkflowTB,
   type LayoutBox,
@@ -21,6 +23,7 @@ import {
 import {
   NODE_CARD,
   NODE_CARD_TB,
+  NOTE_NODE_TYPE,
   WORKFLOW_EDGE_TYPE,
   WORKFLOW_NODE_TYPE,
   nodeBranches,
@@ -29,6 +32,7 @@ import {
 } from "@/features/workflows/lib/nodeCard";
 import { LLM_KIND, TOOL_KIND, isTriggerKind, kindInfoOf } from "./graph";
 import { snap } from "./draft";
+import { NOTE_FLOW_PREFIX, NOTE_WIDTH } from "./consts";
 import { SCHEDULE_TRIGGER_KIND, scheduleNodeSubtitle } from "./schedule";
 import { toolNodeSubtitle } from "./toolArgs";
 
@@ -240,15 +244,91 @@ export function reuseUnchangedFlow(
   return nodes === previous.nodes && edges === previous.edges ? previous : { nodes, edges };
 }
 
-/** The spec with the flow's positions and edges (branch = the edge's source handle). */
+/** A note's React Flow id (prefixed: never a step's), and back. */
+export const noteFlowId = (noteId: string) => `${NOTE_FLOW_PREFIX}${noteId}`;
+export const noteIdOf = (flowId: string): string | null =>
+  flowId.startsWith(NOTE_FLOW_PREFIX) ? flowId.slice(NOTE_FLOW_PREFIX.length) : null;
+
+/**
+ * The spec's sticky notes as React Flow nodes (plan 50 R3): at their saved
+ * positions (or `positions`, keyed by note id: a phone's), never connectable,
+ * drawn under the steps.
+ */
+export function notesToFlow(
+  spec: WorkflowSpec,
+  {
+    positions,
+    collapsed = false,
+    readOnly = false,
+    editingId = null,
+    handlers,
+  }: {
+    positions?: Record<string, LayoutPoint>;
+    collapsed?: boolean;
+    readOnly?: boolean;
+    editingId?: string | null;
+    handlers: Pick<WorkflowNoteCardData, "onText" | "onWidth" | "onDelete" | "onEditingChange">;
+  },
+): WorkflowNoteFlowNode[] {
+  return (spec.notes ?? []).map((note) => {
+    const width = note.width ?? NOTE_WIDTH.default;
+    return {
+      id: noteFlowId(note.id),
+      type: NOTE_NODE_TYPE,
+      position: positions?.[note.id] ?? note.position,
+      width,
+      zIndex: -1,
+      connectable: false,
+      deletable: !readOnly,
+      ariaLabel: `Note: ${note.text.split("\n")[0]?.replace(/[#*_`>]/g, "").trim() || "empty"}`,
+      data: {
+        noteId: note.id,
+        text: note.text,
+        width,
+        collapsed,
+        readOnly,
+        editing: editingId === note.id,
+        ...handlers,
+      },
+    };
+  });
+}
+
+/**
+ * A phone's notes (plan 50 D3): stacked above its top → bottom graph, left-aligned
+ * with it, in the spec's order; never saved.
+ */
+export function phoneNotePositions(
+  spec: WorkflowSpec,
+  stepPositions: Record<string, LayoutPoint>,
+): Record<string, LayoutPoint> {
+  const points = Object.values(stepPositions);
+  const left = points.length ? Math.min(...points.map((point) => point.x)) : 0;
+  const top = points.length ? Math.min(...points.map((point) => point.y)) : 0;
+  const notes = spec.notes ?? [];
+  return Object.fromEntries(
+    notes.map((note, index) => [note.id, { x: left, y: top - (notes.length - index) * 150 }]),
+  );
+}
+
+/** The spec with the flow's positions and edges (branch = the edge's source handle); notes' positions too. */
 export function flowToSpec(
   spec: WorkflowSpec,
   nodes: ReadonlyArray<Pick<WorkflowFlowNode, "id" | "position">>,
   edges: ReadonlyArray<Pick<WorkflowFlowEdge, "id" | "source" | "target" | "sourceHandle">>,
 ): WorkflowSpec {
   const positions = new Map(nodes.map((node) => [node.id, node.position]));
+  const notePosition = (noteId: string) => positions.get(noteFlowId(noteId));
   return {
     ...spec,
+    ...(spec.notes
+      ? {
+          notes: spec.notes.map((note) => {
+            const position = notePosition(note.id);
+            return position ? { ...note, position: { x: position.x, y: position.y } } : note;
+          }),
+        }
+      : {}),
     nodes: spec.nodes.map((node) => {
       const position = positions.get(node.id);
       return position ? { ...node, position: { x: position.x, y: position.y } } : node;
@@ -286,6 +366,7 @@ function backEdgeSide(boxes: Record<string, LayoutBox>, sourceId: string, target
 export function layoutSpecTB(
   spec: WorkflowSpec,
   catalog: readonly WorkflowNodeKindInfo[],
+  { maxWidth }: { maxWidth?: number } = {},
 ): { positions: Record<string, LayoutPoint>; widths: Record<string, number> } {
   const branchesOf = branchesFor(spec, catalog);
   const { positions, widths } = layoutWorkflowTB(spec.nodes, spec.edges, {
@@ -296,6 +377,7 @@ export function layoutSpecTB(
       return node ? isTriggerKind(catalog, node.kind) : false;
     },
     width: NODE_CARD_TB.width,
+    ...(maxWidth !== undefined ? { maxWidth } : {}),
   });
   return { positions, widths };
 }
@@ -327,6 +409,11 @@ export function layoutSpec(
   spec: WorkflowSpec,
   catalog: readonly WorkflowNodeKindInfo[],
 ): Record<string, LayoutPoint> {
+  if (spec.layout?.direction === "TB") {
+    // The saved orientation is top to bottom: rows, no width cap (a desktop canvas).
+    const { positions } = layoutSpecTB(spec, catalog, { maxWidth: Number.POSITIVE_INFINITY });
+    return Object.fromEntries(Object.entries(positions).map(([id, point]) => [id, snap(point)]));
+  }
   const branchesOf = branchesFor(spec, catalog);
   const { positions } = layoutWorkflow(spec.nodes, spec.edges, {
     heightOf: (id) => nodeCardHeight(branchesOf.get(id)?.length ?? 0),
@@ -348,6 +435,19 @@ export function nextNodePosition(spec: WorkflowSpec, afterId: string | null): La
     spec.nodes.find((node) => node.id === afterId) ??
     [...spec.nodes].sort((a, b) => b.position.x - a.position.x)[0];
   if (!anchor) return { x: 0, y: 0 };
+  if (spec.layout?.direction === "TB") {
+    // Top to bottom: below it, stepping right past anything already there.
+    const y = anchor.position.y + NODE_CARD_TB.headerHeight + NODE_CARD_TB.branchRowHeight + LAYOUT_GAP_TB.y;
+    let x = anchor.position.x;
+    while (
+      spec.nodes.some(
+        (node) => Math.abs(node.position.y - y) < NODE_CARD_TB.headerHeight && Math.abs(node.position.x - x) < NODE_CARD_TB.width,
+      )
+    ) {
+      x += NODE_CARD_TB.width + LAYOUT_GAP_TB.x;
+    }
+    return snap({ x, y });
+  }
   const x = anchor.position.x + NODE_CARD.width + LAYOUT_GAP.x;
   let y = anchor.position.y;
   // Step down past anything already standing there.

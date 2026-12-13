@@ -29,20 +29,22 @@ import type {
   WorkflowCanvasMenuSection,
   WorkflowLayoutDirection,
   WorkflowNodeKindInfo,
+  WorkflowNoteCardData,
   WorkflowSchedule,
   WorkflowSpec,
 } from "@/shared/lib/types";
-import type { WorkflowFlowEdge, WorkflowFlowNode } from "@/features/workflows/lib/graph";
-import { WORKFLOW_EDGE_TYPE, WORKFLOW_NODE_TYPE } from "@/features/workflows/lib/nodeCard";
+import type { WorkflowFlowEdge, WorkflowFlowNode, WorkflowNoteFlowNode } from "@/features/workflows/lib/graph";
+import { NOTE_NODE_TYPE, WORKFLOW_EDGE_TYPE, WORKFLOW_NODE_TYPE } from "@/features/workflows/lib/nodeCard";
 import { GRAPH_FIT_VIEW, graphFitView } from "@/features/workflows/lib/consts";
 import { BAR_SECONDARY, SNAP_PX } from "@/features/workflows/lib/builder/consts";
 import { SNAP_GRID, snap } from "@/features/workflows/lib/builder/draft";
-import { reuseUnchangedFlow, specToFlow } from "@/features/workflows/lib/builder/flow";
+import { noteIdOf, notesToFlow, reuseUnchangedFlow, specToFlow } from "@/features/workflows/lib/builder/flow";
 import { canConnect } from "@/features/workflows/lib/builder/graph";
 import { useLongPress } from "@/features/workflows/hooks/useLongPress";
 import { WorkflowEdge } from "../../workflow_parts/WorkflowEdge";
 import { WorkflowNodeCard } from "../../workflow_parts/WorkflowNodeCard";
 import { CanvasContextMenu } from "./CanvasContextMenu";
+import { NoteNode } from "./NoteNode";
 import { ZoomPill } from "./ZoomPill";
 
 // The builder's canvas (lazy: this module, React Flow and its stylesheets load
@@ -53,9 +55,11 @@ import { ZoomPill } from "./ZoomPill";
 // go), or to empty canvas to add a step there, pre-connected; "+" on a
 // dangling handle or an edge opens the step picker; right-click (a phone:
 // long-press) opens the canvas menu; the zoom pill zooms and fits. Every
-// change goes back to the builder as a draft action.
+// change goes back to the builder as a draft action. Notes (R3) are nodes too,
+// drawn behind the steps with ids `note:<id>`: never connected, never part of
+// the builder's step selection; their moves go back as `onMoveNotes`.
 
-const NODE_TYPES: NodeTypes = { [WORKFLOW_NODE_TYPE]: WorkflowNodeCard };
+const NODE_TYPES: NodeTypes = { [WORKFLOW_NODE_TYPE]: WorkflowNodeCard, [NOTE_NODE_TYPE]: NoteNode };
 const EDGE_TYPES: EdgeTypes = { [WORKFLOW_EDGE_TYPE]: WorkflowEdge };
 const DELETE_KEYS = ["Backspace", "Delete"];
 /** A window resize frames again once it has stopped for this long (ms). */
@@ -80,6 +84,31 @@ const ARIA_LABELS = {
 };
 
 /** What the builder may ask of the canvas's camera (set by the canvas, inside React Flow's provider). */
+/** A node on the canvas: a step or a note. */
+type CanvasNode = WorkflowFlowNode | WorkflowNoteFlowNode;
+
+/** Split React Flow ids into steps and notes (note ids unprefixed). */
+function splitIds(ids: readonly string[]) {
+  const steps: string[] = [];
+  const notes: string[] = [];
+  for (const id of ids) {
+    const noteId = noteIdOf(id);
+    if (noteId) notes.push(noteId);
+    else steps.push(id);
+  }
+  return { steps, notes };
+}
+
+/** Whether two note nodes draw the same (their handlers are stable). */
+const sameNote = (a: WorkflowNoteFlowNode, b: WorkflowNoteFlowNode) =>
+  a.position.x === b.position.x &&
+  a.position.y === b.position.y &&
+  a.width === b.width &&
+  a.data.text === b.data.text &&
+  a.data.collapsed === b.data.collapsed &&
+  a.data.readOnly === b.data.readOnly &&
+  a.data.editing === b.data.editing;
+
 export type BuilderCanvasApi = {
   screenToFlow: (point: { x: number; y: number }) => { x: number; y: number };
   fit: () => void;
@@ -139,6 +168,18 @@ export type BuilderCanvasProps = {
   savedSchedule?: WorkflowSchedule | null;
   /** The builder's handle on the camera. */
   apiRef?: React.MutableRefObject<BuilderCanvasApi | null>;
+  /** Notes let go after a move: their new top-left corners (note ids), snapped. */
+  onMoveNotes: (positions: Record<string, { x: number; y: number }>) => void;
+  onRemoveNotes: (noteIds: string[]) => void;
+  onNoteText: (noteId: string, text: string) => void;
+  onNoteWidth: (noteId: string, width: number) => void;
+  /** The note being edited in place (null: none). */
+  editingNoteId?: string | null;
+  onEditNote: (noteId: string | null) => void;
+  /** Notes folded to their first line (Collapse notes; not saved). */
+  notesCollapsed?: boolean;
+  /** Where each note is drawn instead of its spec position (the phone's layout). */
+  notePositions?: Record<string, { x: number; y: number }>;
 };
 
 /** Whether a touch on `element` is one the canvas's long press handles (not a handle or a button). */
@@ -174,8 +215,19 @@ function Canvas({
   rightInset = 0,
   savedSchedule = null,
   apiRef,
+  onMoveNotes,
+  onRemoveNotes,
+  onNoteText,
+  onNoteWidth,
+  editingNoteId = null,
+  onEditNote,
+  notesCollapsed = false,
+  notePositions,
 }: BuilderCanvasProps) {
   const reduceMotion = useReducedMotion() ?? false;
+  // A phone frames its top → bottom graph by width from the top; a desktop frames
+  // either orientation whole (React Flow's fitView).
+  const phoneFrame = mobile && direction === "TB";
   const flowApi = useReactFlow();
   const { fitView, screenToFlowPosition, getViewport, setCenter, setViewport } = flowApi;
   const duration = reduceMotion ? 0 : 300;
@@ -195,8 +247,38 @@ function Canvas({
   // The builder's handlers change with every draft (they close over it): read
   // through refs, so the cards' actions and React Flow's connection checks
   // stay the same functions and a keystroke changes no card by itself.
-  const latest = React.useRef({ spec, catalog, onRemove, onRefused, onAddAfter, onInsertOnEdge, onHandleDrop, onMove, onLongPressMenu });
-  latest.current = { spec, catalog, onRemove, onRefused, onAddAfter, onInsertOnEdge, onHandleDrop, onMove, onLongPressMenu };
+  const latest = React.useRef({
+    spec,
+    catalog,
+    onRemove,
+    onRefused,
+    onAddAfter,
+    onInsertOnEdge,
+    onHandleDrop,
+    onMove,
+    onLongPressMenu,
+    onMoveNotes,
+    onRemoveNotes,
+    onNoteText,
+    onNoteWidth,
+    onEditNote,
+  });
+  latest.current = {
+    spec,
+    catalog,
+    onRemove,
+    onRefused,
+    onAddAfter,
+    onInsertOnEdge,
+    onHandleDrop,
+    onMove,
+    onLongPressMenu,
+    onMoveNotes,
+    onRemoveNotes,
+    onNoteText,
+    onNoteWidth,
+    onEditNote,
+  };
   const removeNode = React.useCallback((nodeId: string) => latest.current.onRemove([nodeId], []), []);
   const removeEdge = React.useCallback((edgeId: string) => latest.current.onRemove([], [edgeId]), []);
   const addAfter = React.useCallback(
@@ -209,10 +291,40 @@ function Canvas({
   const selectionHandler = React.useRef(onSelectionChange);
   selectionHandler.current = onSelectionChange;
   const emitSelection = React.useCallback(
-    ({ nodes: picked, edges: pickedEdges }: { nodes: WorkflowFlowNode[]; edges: WorkflowFlowEdge[] }) =>
-      selectionHandler.current({ nodes: picked.map((node) => node.id), edges: pickedEdges.map((edge) => edge.id) }),
+    ({ nodes: picked, edges: pickedEdges }: { nodes: CanvasNode[]; edges: WorkflowFlowEdge[] }) =>
+      selectionHandler.current({
+        nodes: picked.filter((node) => node.type !== NOTE_NODE_TYPE).map((node) => node.id),
+        edges: pickedEdges.map((edge) => edge.id),
+      }),
     [],
   );
+  // Notes' handlers: the same functions for the canvas's life (read through `latest`).
+  const noteHandlers = React.useMemo<
+    Pick<WorkflowNoteCardData, "onText" | "onWidth" | "onDelete" | "onEditingChange">
+  >(
+    () => ({
+      onText: (noteId, text) => latest.current.onNoteText(noteId, text),
+      onWidth: (noteId, width) => latest.current.onNoteWidth(noteId, width),
+      onDelete: (noteId) => latest.current.onRemoveNotes([noteId]),
+      onEditingChange: (noteId) => latest.current.onEditNote(noteId),
+    }),
+    [],
+  );
+  const previousNotes = React.useRef<Map<string, WorkflowNoteFlowNode>>(new Map());
+  const noteNodes = React.useMemo(() => {
+    const next = notesToFlow(spec, {
+      positions: notePositions,
+      collapsed: notesCollapsed,
+      readOnly: mobile,
+      editingId: editingNoteId,
+      handlers: noteHandlers,
+    }).map((node) => {
+      const before = previousNotes.current.get(node.id);
+      return before && sameNote(before, node) ? before : node;
+    });
+    previousNotes.current = new Map(next.map((node) => [node.id, node]));
+    return next;
+  }, [spec, notePositions, notesCollapsed, mobile, editingNoteId, noteHandlers]);
   const previousFlow = React.useRef<{ nodes: WorkflowFlowNode[]; edges: WorkflowFlowEdge[] } | null>(null);
   const flow = React.useMemo(() => {
     const next = reuseUnchangedFlow(
@@ -257,18 +369,20 @@ function Canvas({
   // React Flow edits its own copy while a drag is under way; the draft is
   // written when a move settles. A new draft replaces the copy, except where a
   // node is mid-drag (its position is the pointer's until it is let go).
-  const [nodes, setNodes] = React.useState<WorkflowFlowNode[]>(flow.nodes);
+  // Notes first: drawn behind the steps.
+  const flowNodes = React.useMemo<CanvasNode[]>(() => [...noteNodes, ...flow.nodes], [noteNodes, flow.nodes]);
+  const [nodes, setNodes] = React.useState<CanvasNode[]>(flowNodes);
   const [edges, setEdges] = React.useState<WorkflowFlowEdge[]>(flow.edges);
   const nodesRef = React.useRef(nodes);
   nodesRef.current = nodes;
-  const adoptedNodes = React.useRef(flow.nodes);
+  const adoptedNodes = React.useRef(flowNodes);
   React.useEffect(() => {
     const before = new Map(adoptedNodes.current.map((node) => [node.id, node]));
-    adoptedNodes.current = flow.nodes;
+    adoptedNodes.current = flowNodes;
     setNodes((previous) => {
       const copies = new Map(previous.map((node) => [node.id, node]));
-      let changed = previous.length !== flow.nodes.length;
-      const next = flow.nodes.map((node, index) => {
+      let changed = previous.length !== flowNodes.length;
+      const next = flowNodes.map((node, index): CanvasNode => {
         const copy = copies.get(node.id);
         if (!copy) {
           changed = true;
@@ -283,25 +397,31 @@ function Canvas({
           ...node,
           ...(copy.measured ? { measured: copy.measured } : {}),
           ...(copy.dragging ? { position: copy.position, dragging: true } : {}),
-        };
+          // A note's selection is React Flow's own (steps' comes from the builder).
+          ...(node.type === NOTE_NODE_TYPE && copy.selected ? { selected: true } : {}),
+        } as CanvasNode;
       });
       return changed ? next : previous;
     });
-  }, [flow.nodes]);
+  }, [flowNodes]);
   React.useEffect(() => setEdges(flow.edges), [flow.edges]);
 
   const onNodesChange = React.useCallback(
-    (changes: NodeChange<WorkflowFlowNode>[]) => {
+    (changes: NodeChange<CanvasNode>[]) => {
       // Removal goes through onDelete → the draft; the copy follows the draft.
       const kept = changes.filter((change) => change.type !== "remove");
       setNodes((current) => applyNodeChanges(kept, current));
       const settled: Record<string, { x: number; y: number }> = {};
+      const settledNotes: Record<string, { x: number; y: number }> = {};
       for (const change of kept) {
         if (change.type === "position" && change.position && !change.dragging) {
-          settled[change.id] = change.position;
+          const noteId = noteIdOf(change.id);
+          if (noteId) settledNotes[noteId] = change.position;
+          else settled[change.id] = change.position;
         }
       }
       if (Object.keys(settled).length) onMove(settled);
+      if (Object.keys(settledNotes).length) latest.current.onMoveNotes(settledNotes);
     },
     [onMove],
   );
@@ -380,20 +500,20 @@ function Canvas({
 
   const fitAll = React.useCallback(() => {
     autoFit.current = true;
-    if (direction === "TB") fitWidth(true);
+    if (phoneFrame) fitWidth(true);
     else void fitView({ ...fitOptionsRef.current, duration: durationRef.current });
-  }, [direction, fitView, fitWidth]);
+  }, [phoneFrame, fitView, fitWidth]);
   const fitAllRef = React.useRef(fitAll);
   fitAllRef.current = fitAll;
 
   // A phone's first framing (React Flow's own `fitView` frames left → right only).
   const framedTB = React.useRef(false);
   React.useEffect(() => {
-    if (direction !== "TB" || framedTB.current || !nodes.length) return;
+    if (!phoneFrame || framedTB.current || !nodes.length) return;
     framedTB.current = true;
     const frame = window.requestAnimationFrame(() => fitWidth(false));
     return () => window.cancelAnimationFrame(frame);
-  }, [direction, nodes.length, fitWidth]);
+  }, [phoneFrame, nodes.length, fitWidth]);
 
   // Frame again on request (Tidy up): the builder's framing from here on.
   const fitted = React.useRef(fitSignal);
@@ -471,10 +591,10 @@ function Canvas({
       const inView =
         left >= 0 && top >= 0 && left + width * zoom <= visibleWidth && top + Math.min(height, 64) * zoom <= element.clientHeight;
       if (inView && !centre) return;
-      const nextZoom = direction === "TB" ? zoom : Math.max(zoom, 0.8);
+      const nextZoom = phoneFrame ? zoom : Math.max(zoom, 0.8);
       autoFit.current = false;
       // Centre it in what the panel leaves of the canvas; a phone moves up and down only.
-      if (direction === "TB") {
+      if (phoneFrame) {
         void setViewport(
           { x, y: element.clientHeight / 2 - (node.position.y + height / 2) * zoom, zoom },
           { duration },
@@ -486,7 +606,7 @@ function Canvas({
         duration,
       });
     },
-    [getViewport, setCenter, setViewport, duration, direction],
+    [getViewport, setCenter, setViewport, duration, phoneFrame],
   );
   const revealRef = React.useRef(revealNode);
   revealRef.current = revealNode;
@@ -557,7 +677,10 @@ function Canvas({
           latest.current.onLongPressMenu(start.target, start.x, start.y);
           return;
         }
-        latest.current.onMove({ [nodeId]: snap(place(last.x, last.y)) });
+        const noteId = noteIdOf(nodeId);
+        const at = snap(place(last.x, last.y));
+        if (noteId) latest.current.onMoveNotes({ [noteId]: at });
+        else latest.current.onMove({ [nodeId]: at });
       };
       window.addEventListener("pointermove", onMove);
       window.addEventListener("pointerup", finish);
@@ -605,11 +728,16 @@ function Canvas({
           const id = target.getAttribute("data-id");
           if (!id) return;
           event.preventDefault();
+          const noteId = noteIdOf(id);
+          if (noteId) {
+            if (!mobile) onEditNote(noteId);
+            return;
+          }
           onSelectionChange({ nodes: [id], edges: [] });
           onActivate(id);
         }}
       >
-        <ReactFlow<WorkflowFlowNode, WorkflowFlowEdge>
+        <ReactFlow<CanvasNode, WorkflowFlowEdge>
           className="agent-map-flow workflow-flow workflow-builder-flow"
           aria-label="Workflow canvas"
           nodes={nodes}
@@ -622,12 +750,11 @@ function Canvas({
           onConnect={(connection) => onConnect(toConnection(connection))}
           onConnectEnd={onConnectEnd}
           isValidConnection={isValidConnection}
-          onDelete={({ nodes: gone, edges: goneEdges }) =>
-            onRemove(
-              gone.map((node) => node.id),
-              goneEdges.map((edge) => edge.id),
-            )
-          }
+          onDelete={({ nodes: gone, edges: goneEdges }) => {
+            const ids = splitIds(gone.map((node) => node.id));
+            if (ids.steps.length || goneEdges.length) onRemove(ids.steps, goneEdges.map((edge) => edge.id));
+            if (ids.notes.length) onRemoveNotes(ids.notes);
+          }}
           connectionLineType={ConnectionLineType.Bezier}
           connectionRadius={28}
           deleteKeyCode={DELETE_KEYS}
@@ -635,7 +762,7 @@ function Canvas({
           selectNodesOnDrag={false}
           snapToGrid
           snapGrid={SNAP_GRID}
-          fitView={direction === "LR"}
+          fitView={!phoneFrame}
           fitViewOptions={GRAPH_FIT_VIEW}
           onMoveStart={(event) => {
             // A pan or zoom by the user (programmatic moves carry no event).
@@ -644,7 +771,7 @@ function Canvas({
           minZoom={0.2}
           maxZoom={1.75}
           zoomOnDoubleClick={false}
-          panOnScroll={direction === "TB"}
+          panOnScroll={phoneFrame}
           elevateEdgesOnSelect
           ariaLabelConfig={ARIA_LABELS}
           // MIT licensed; the attribution stays (React Flow asks that only Pro

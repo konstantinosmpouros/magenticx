@@ -6,8 +6,8 @@ import type {
   WorkflowPlacement,
   WorkflowSpec,
 } from "@/shared/lib/types";
-import { LAYOUT_GAP } from "@/features/workflows/lib/layout";
-import { NODE_CARD, nodeBranches } from "@/features/workflows/lib/nodeCard";
+import { LAYOUT_GAP, LAYOUT_GAP_TB } from "@/features/workflows/lib/layout";
+import { NODE_CARD, NODE_CARD_TB, nodeBranches } from "@/features/workflows/lib/nodeCard";
 import { draftReducer, snap } from "./draft";
 import { nextNodePosition } from "./flow";
 import { canConnect, kindInfoOf } from "./graph";
@@ -95,21 +95,30 @@ export function placeStep(
   const target = spec.nodes.find((entry) => entry.id === edge.target);
   if (!source || !target) return { ok: false, reason: "That connection is gone." };
 
-  // Between the two cards; when they are too close, everything from the target on moves right.
-  const pitch = NODE_CARD.width + LAYOUT_GAP.x;
-  const room = target.position.x - source.position.x >= 2 * pitch;
-  const placed = at(node, {
-    x: room ? (source.position.x + target.position.x) / 2 : source.position.x + pitch,
-    y: room ? (source.position.y + target.position.y) / 2 : target.position.y,
-  });
+  // Between the two cards; when they are too close, everything from the target
+  // on moves on (right; down when the graph reads top to bottom).
+  const tb = spec.layout?.direction === "TB";
+  const axis = tb ? "y" : "x";
+  const pitch = tb ? NODE_CARD_TB.headerHeight + NODE_CARD_TB.branchRowHeight + LAYOUT_GAP_TB.y : NODE_CARD.width + LAYOUT_GAP.x;
+  const room = target.position[axis] - source.position[axis] >= 2 * pitch;
+  const along = (point: { x: number; y: number }, by: number) =>
+    tb ? { x: point.x, y: point.y + by } : { x: point.x + by, y: point.y };
+  const placed = at(
+    node,
+    room
+      ? { x: (source.position.x + target.position.x) / 2, y: (source.position.y + target.position.y) / 2 }
+      : tb
+        ? { x: target.position.x, y: source.position.y + pitch }
+        : { x: source.position.x + pitch, y: target.position.y },
+  );
   const actions: WorkflowDraftAction[] = [];
   if (!room) {
-    const shift = source.position.x + 2 * pitch - target.position.x;
+    const shift = source.position[axis] + 2 * pitch - target.position[axis];
     const moving = downstream(spec, target.id, source.id);
     const positions = Object.fromEntries(
       spec.nodes
         .filter((entry) => moving.has(entry.id))
-        .map((entry) => [entry.id, snap({ x: entry.position.x + shift, y: entry.position.y })]),
+        .map((entry) => [entry.id, snap(along(entry.position, shift))]),
     );
     actions.push({ type: "move-nodes", positions });
   }

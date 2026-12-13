@@ -165,6 +165,11 @@ describe("canvas menu", () => {
     copy: vi.fn(),
     remove: vi.fn(),
     insertOnEdge: vi.fn(),
+    addNote: vi.fn(),
+    editNote: vi.fn(),
+    removeNote: vi.fn(),
+    toggleNotes: vi.fn(),
+    setDirection: vi.fn(),
   });
   const menu = (target: WorkflowCanvasMenuTarget, extra: Partial<Parameters<typeof canvasMenuSections>[0]> = {}) => {
     const acts = actions();
@@ -176,6 +181,9 @@ describe("canvas menu", () => {
       isEmpty: false,
       selectedNodeIds: [],
       direction: "LR",
+      noteCount: 0,
+      notesCollapsed: false,
+      mobile: false,
       actions: acts,
       ...extra,
     });
@@ -224,11 +232,11 @@ describe("canvas menu", () => {
     expect(three.acts.remove).toHaveBeenCalledWith(["a", "b", "c"], ["e1"]);
   });
 
-  it("the canvas: add, paste, undo/redo, layout, view, select; notes and orientation wait for R3", () => {
+  it("the canvas: add, paste, undo/redo, layout, view, select", () => {
     const { byId, items } = menu({ type: "pane" });
     expect(byId("add-step")?.disabled).toBeFalsy();
-    expect(byId("add-note")?.disabled).toBe(true);
-    expect(byId("orientation")?.disabled).toBe(true);
+    expect(byId("add-note")?.disabled).toBe(false);
+    expect(byId("orientation")?.disabled).toBe(false);
     // Nothing copied, nothing to undo.
     expect(byId("paste")?.disabled).toBe(true);
     expect(byId("undo")?.disabled).toBe(true);

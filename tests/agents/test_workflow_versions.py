@@ -62,8 +62,9 @@ def wf(agents_service):
 class FakeVersionStore:
     """``WorkflowStore``'s definition + history half, in memory, same rules."""
 
-    def __init__(self, canonical_json):
+    def __init__(self, canonical_json, normalize_spec):
         self._canonical = canonical_json
+        self._normalize = normalize_spec
         self.rows: dict[str, dict] = {}
         self.versions: dict[tuple[str, int], dict] = {}
 
@@ -94,7 +95,8 @@ class FakeVersionStore:
         if row is None:
             return None
         latest = row["latest_version_no"]
-        if self._canonical(self.versions[(workflow_id, latest)]["spec"]) != self._canonical(spec):
+        stored = self._normalize(self.versions[(workflow_id, latest)]["spec"])
+        if self._canonical(stored) != self._canonical(spec):
             latest += 1
             self.versions[(workflow_id, latest)] = {
                 "version_no": latest, "spec": spec, "created_by": owner, "created_at": NOW,
@@ -129,7 +131,7 @@ class FakeVersionStore:
 
 @pytest.fixture
 def store(wf, monkeypatch):
-    fake = FakeVersionStore(wf.spec.canonical_json)
+    fake = FakeVersionStore(wf.spec.canonical_json, wf.spec.normalize_spec)
     monkeypatch.setattr(wf.utils, "workflow_store", lambda: fake)
     return fake
 
@@ -263,6 +265,47 @@ async def test_a_version_that_no_longer_validates_is_refused_with_its_issues(cli
     assert store.rows[WORKFLOW_ID]["latest_version_no"] == 3
 
 
+NOTES = [
+    {"id": "n1", "text": "**Why:** the job API is slow.", "position": {"x": -40.0, "y": -200.0}, "width": 260.0},
+    {"id": "n2", "text": "Pages on-call only after approval.", "position": {"x": 900.0, "y": 300.0}, "width": None},
+]
+
+
+@pytest.mark.asyncio
+async def test_notes_and_orientation_survive_save_version_restore(client, internal_headers, wf, store):
+    first = _normalized(wf, {**_example(), "notes": NOTES, "layout": {"direction": "TB"}})
+    assert first["notes"] == NOTES and first["layout"] == {"direction": "TB"}
+    second = {**copy.deepcopy(first), "notes": [], "layout": {"direction": "LR"}}
+    store.seed(WORKFLOW_ID, "u1", [first, second])
+
+    body = (await client.get(f"/workflows/u1/{WORKFLOW_ID}/versions/1", headers=internal_headers)).json()
+    assert body["spec"]["notes"] == NOTES and body["spec"]["layout"] == {"direction": "TB"}
+    # Restore: version 3 is version 1 again, notes and orientation included.
+    response = await client.post(f"/workflows/u1/{WORKFLOW_ID}/versions/1/restore", headers=internal_headers)
+    assert response.status_code == 200
+    restored = response.json()
+    assert restored["latest_version_no"] == 3
+    assert restored["spec"]["notes"] == NOTES and restored["spec"]["layout"] == {"direction": "TB"}
+    assert store.versions[(WORKFLOW_ID, 3)]["spec"]["notes"] == NOTES
+
+
+@pytest.mark.asyncio
+async def test_a_spec_saved_before_notes_reads_with_defaults_and_resaves_as_unchanged(
+    client, internal_headers, wf, store
+):
+    # Stored before notes / layout existed: neither key.
+    old = _normalized(wf, _example())
+    old.pop("notes")
+    old.pop("layout")
+    store.seed(WORKFLOW_ID, "u1", [old])
+    body = (await client.get(f"/workflows/u1/{WORKFLOW_ID}", headers=internal_headers)).json()
+    assert body["spec"]["notes"] == [] and body["spec"]["layout"] == {"direction": "LR"}
+    # Saving it again (here: restoring the newest) fills only the defaults: no new version.
+    response = await client.post(f"/workflows/u1/{WORKFLOW_ID}/versions/1/restore", headers=internal_headers)
+    assert response.status_code == 200 and response.json()["latest_version_no"] == 1
+    assert (WORKFLOW_ID, 2) not in store.versions
+
+
 # -- the store's SQL, against Postgres ---------------------------------------------
 
 
@@ -324,6 +367,20 @@ async def test_store_history_against_postgres(pg_store, wf):
     assert (await pg_store.get_version_detail("u1", workflow_id, 1))["spec"] == versions[0]
     # The same spec again adds nothing.
     assert await pg_store.update("u1", workflow_id, versions[0], restored_from=1) == 4
+
+
+@pytest.mark.asyncio
+async def test_store_keeps_notes_and_treats_a_pre_notes_spec_as_unchanged(pg_store, wf):
+    old = _normalized(wf, _example())
+    old.pop("notes")
+    old.pop("layout")
+    workflow_id = await pg_store.create("u1", old)
+    # The same spec in today's shape (defaults filled) is no change.
+    assert await pg_store.update("u1", workflow_id, _normalized(wf, old)) == 1
+    with_notes = _normalized(wf, {**old, "notes": NOTES, "layout": {"direction": "TB"}})
+    assert await pg_store.update("u1", workflow_id, with_notes) == 2
+    detail = await pg_store.get_version_detail("u1", workflow_id, 2)
+    assert detail["spec"]["notes"] == NOTES and detail["spec"]["layout"] == {"direction": "TB"}
 
 
 @pytest.mark.asyncio

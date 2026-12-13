@@ -1,7 +1,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Command as CommandIcon, Loader2, Pencil, Plus, Settings2, Trash2, Undo2, X } from "lucide-react";
+import { Command as CommandIcon, Loader2, Pencil, Plus, Settings2, StickyNote, Trash2, Undo2, X } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
 import { toastError } from "@/shared/lib/toast";
@@ -16,6 +16,7 @@ import type {
   WorkflowBuilderIssue,
   WorkflowBuilderSelection,
   WorkflowCasesChange,
+  WorkflowLayoutDirection,
   WorkflowNodeDef,
   WorkflowNodeKindInfo,
   WorkflowPlacement,
@@ -38,13 +39,17 @@ import {
   FLOAT_PILL,
   ICON_BUTTON,
   INSPECTOR_DRAWER_WIDTH,
+  MAX_NOTE_CHARS,
+  MAX_NOTES,
+  NOTE_PLACEHOLDER,
   PICKER_WIDTH,
 } from "@/features/workflows/lib/builder/consts";
-import { createNode, normalizeSpec } from "@/features/workflows/lib/builder/draft";
+import { createNode, newNoteId, normalizeSpec, snap } from "@/features/workflows/lib/builder/draft";
 import {
   layoutSpec,
   layoutSpecTB,
   nextNodePosition,
+  phoneNotePositions,
   specBoxes,
   specHandleTop,
 } from "@/features/workflows/lib/builder/flow";
@@ -132,8 +137,11 @@ type PickerState = { placement: WorkflowPlacement | null; originId: string | nul
  * N, "+" on a handle or an edge, a handle dragged to empty canvas, or the
  * canvas menu; a step is clicked in or dragged onto the canvas or an edge.
  * The inspector slides over the canvas from the right when a step is picked
- * (or Settings) and goes on Esc or ×. A phone draws the graph top to bottom
- * from its own layout, and steps moved there are not saved (plan 50 D3).
+ * (or Settings) and goes on Esc or ×. Sticky notes (R3) come from Add note
+ * (Shift+S, the canvas menu, the command bar) and are edited in place. The
+ * desktop draws the spec's orientation (`layout.direction`, the canvas menu's
+ * Orientation); a phone draws the graph top to bottom from its own layout,
+ * notes read only above it, and nothing moved there is saved (plan 50 D3).
  *
  * It owns the draft (`useWorkflowDraft`: every gesture one undo step) and
  * what watches it: the builder's own checks, the server's ~800 ms later, the
@@ -204,6 +212,10 @@ export function WorkflowBuilderWorkspace({
   const [clip, setClip] = React.useState<WorkflowNodeDef | null>(null);
   // A phone's hand moves: shown, never saved (plan 50 D3).
   const [phoneMoves, setPhoneMoves] = React.useState<Record<string, { x: number; y: number }>>({});
+  const [phoneNoteMoves, setPhoneNoteMoves] = React.useState<Record<string, { x: number; y: number }>>({});
+  // The note edited in place, and whether notes are folded to one line (not saved).
+  const [editingNoteId, setEditingNoteId] = React.useState<string | null>(null);
+  const [notesCollapsed, setNotesCollapsed] = React.useState(false);
   // A phone's inspector sheet.
   const [inspectorOpen, setInspectorOpen] = React.useState(false);
   // The workflow's settings in the drawer (nothing picked).
@@ -216,7 +228,7 @@ export function WorkflowBuilderWorkspace({
   const [confirmClear, setConfirmClear] = React.useState(false);
   const inspectorRef = React.useRef<HTMLDivElement>(null);
   const canvasApi = React.useRef<BuilderCanvasApi | null>(null);
-  const direction = mobile ? "TB" : "LR";
+  const direction: WorkflowLayoutDirection = mobile ? "TB" : (spec.layout?.direction ?? "LR");
 
   // ---- issues ---------------------------------------------------------------
   // A tool step's arguments are checked against its tool's schema once the tool list is in.
@@ -417,6 +429,10 @@ export function WorkflowBuilderWorkspace({
     () => (phoneLayout ? { ...phoneLayout.positions, ...phoneMoves } : undefined),
     [phoneLayout, phoneMoves],
   );
+  const notePositions = React.useMemo(
+    () => (phoneLayout ? { ...phoneNotePositions(spec, phoneLayout.positions), ...phoneNoteMoves } : undefined),
+    [phoneLayout, spec, phoneNoteMoves],
+  );
 
   // ---- editing ----------------------------------------------------------------
   /** The step picker, for a placement (null: after the picked step, or loose). */
@@ -518,6 +534,66 @@ export function WorkflowBuilderWorkspace({
     [mobile, dispatch],
   );
 
+  // ---- notes (R3): never run, never connected; a phone shows them read only ----
+  const noteCount = spec.notes?.length ?? 0;
+  const canAddNote = !mobile && noteCount < MAX_NOTES;
+  /** A new note at `at` (flow px), else above the graph's top-left; opened for editing. */
+  const addNote = React.useCallback(
+    (at: { x: number; y: number } | null) => {
+      if (mobile || (spec.notes?.length ?? 0) >= MAX_NOTES) return;
+      const id = newNoteId(spec);
+      let position = at;
+      if (!position) {
+        const xs = spec.nodes.map((node) => node.position.x);
+        const ys = spec.nodes.map((node) => node.position.y);
+        position = xs.length ? { x: Math.min(...xs), y: Math.min(...ys) - 160 } : { x: 0, y: -160 };
+      }
+      dispatch({ type: "add-note", note: { id, text: NOTE_PLACEHOLDER, position: snap(position), width: null } });
+      setEditingNoteId(id);
+    },
+    [mobile, spec, dispatch],
+  );
+  const moveNotes = React.useCallback(
+    (positions: Record<string, { x: number; y: number }>) => {
+      if (mobile) setPhoneNoteMoves((current) => ({ ...current, ...positions }));
+      else dispatch({ type: "move-notes", positions });
+    },
+    [mobile, dispatch],
+  );
+  const removeNotes = React.useCallback(
+    (ids: string[]) => {
+      if (mobile || !ids.length) return;
+      dispatch({ type: "remove-notes", ids });
+      setEditingNoteId((current) => (current && ids.includes(current) ? null : current));
+    },
+    [mobile, dispatch],
+  );
+  const setNoteText = React.useCallback(
+    (id: string, text: string) => dispatch({ type: "update-note", id, patch: { text: text.slice(0, MAX_NOTE_CHARS) } }),
+    [dispatch],
+  );
+  const setNoteWidth = React.useCallback(
+    (id: string, width: number) => dispatch({ type: "update-note", id, patch: { width } }),
+    [dispatch],
+  );
+  const editNote = React.useCallback((id: string | null) => setEditingNoteId(mobile ? null : id), [mobile]);
+  /** Orientation: saved in the spec and laid out again that way (one undo step). */
+  const setDirection = React.useCallback(
+    (next: WorkflowLayoutDirection) => {
+      if (mobile || next === (spec.layout?.direction ?? "LR")) return;
+      const turned = { ...spec, layout: { direction: next } };
+      dispatch({
+        type: "batch",
+        actions: [
+          { type: "set-direction", direction: next },
+          { type: "move-nodes", positions: layoutSpec(turned, catalog) },
+        ],
+      });
+      setFitSignal((n) => n + 1);
+    },
+    [mobile, spec, catalog, dispatch],
+  );
+
   const refuse = React.useCallback(
     (reason: string) => toast({ title: "Can't connect these", description: reason }),
     [toast],
@@ -569,13 +645,22 @@ export function WorkflowBuilderWorkspace({
   // Every step and connection goes; Undo brings them back (asked first).
   const clearCanvas = React.useCallback(() => {
     changeSelection(NO_SELECTION);
-    dispatch({ type: "remove", nodeIds: spec.nodes.map((node) => node.id), edgeIds: spec.edges.map((edge) => edge.id) });
-  }, [spec.nodes, spec.edges, dispatch, changeSelection]);
+    setEditingNoteId(null);
+    dispatch({
+      type: "batch",
+      actions: [
+        { type: "remove", nodeIds: spec.nodes.map((node) => node.id), edgeIds: spec.edges.map((edge) => edge.id) },
+        { type: "remove-notes", ids: (spec.notes ?? []).map((note) => note.id) },
+      ],
+    });
+  }, [spec.nodes, spec.edges, spec.notes, dispatch, changeSelection]);
 
   /** Tidy up: the auto-layout for every step (hand positions cleared); a phone forgets its own moves. */
   const tidy = React.useCallback(() => {
-    if (mobile) setPhoneMoves({});
-    else dispatch({ type: "move-nodes", positions: layoutSpec(spec, catalog) });
+    if (mobile) {
+      setPhoneMoves({});
+      setPhoneNoteMoves({});
+    } else dispatch({ type: "move-nodes", positions: layoutSpec(spec, catalog) });
     setFitSignal((n) => n + 1);
   }, [mobile, dispatch, spec, catalog]);
 
@@ -666,6 +751,9 @@ export function WorkflowBuilderWorkspace({
     isEmpty: spec.nodes.length === 0,
     selectedNodeIds: selection.nodes,
     direction,
+    noteCount,
+    notesCollapsed,
+    mobile,
     actions: {
       addStep: () => {
         const at = menuPoint();
@@ -693,6 +781,14 @@ export function WorkflowBuilderWorkspace({
         const edge = spec.edges.find((entry) => entry.id === edgeId);
         openPicker({ type: "edge", edgeId }, edge?.source ?? null);
       },
+      addNote: () => {
+        const api = canvasApi.current;
+        addNote(api ? api.screenToFlow({ x: canvasMenu.menu.x, y: canvasMenu.menu.y }) : null);
+      },
+      editNote: (id) => editNote(id),
+      removeNote: (id) => removeNotes([id]),
+      toggleNotes: () => setNotesCollapsed((value) => !value),
+      setDirection,
     },
   });
 
@@ -783,6 +879,7 @@ export function WorkflowBuilderWorkspace({
       redo,
       commandBar: () => setCommandOpen(true),
       addStep: openPickerFromSelection,
+      addNote: () => addNote(null),
       selectAll: () => changeSelection({ nodes: spec.nodes.map((node) => node.id), edges: spec.edges.map((edge) => edge.id) }),
       copy: () => {
         if (selectedNode) copyNode(selectedNode.id);
@@ -1031,6 +1128,14 @@ export function WorkflowBuilderWorkspace({
               rightInset={rightInset}
               savedSchedule={savedSchedule}
               apiRef={canvasApi}
+              onMoveNotes={moveNotes}
+              onRemoveNotes={removeNotes}
+              onNoteText={setNoteText}
+              onNoteWidth={setNoteWidth}
+              editingNoteId={editingNoteId}
+              onEditNote={editNote}
+              notesCollapsed={notesCollapsed}
+              notePositions={notePositions}
             />
           </React.Suspense>
           {/* A previewed version, read-only over the draft (which stays mounted underneath). */}
@@ -1091,6 +1196,29 @@ export function WorkflowBuilderWorkspace({
                     <span className="block font-medium">Add a step</span>
                     <span className="mt-0.5 block text-muted-foreground">
                       After the picked step. Or drag one from the list onto the canvas or a connection.
+                    </span>
+                  </TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      onClick={() => addNote(null)}
+                      disabled={!canAddNote}
+                      className={cn(FLOAT_PILL, "pl-3 pr-2 disabled:pointer-events-none disabled:opacity-50")}
+                      data-testid="workflow-add-note"
+                    >
+                      <StickyNote className="h-4 w-4" aria-hidden />
+                      Note
+                      <kbd className="ml-1 rounded border border-border/70 bg-muted/50 px-1 font-sans text-[10px] text-muted-foreground">
+                        ⇧S
+                      </kbd>
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom" sideOffset={8} className="max-w-[15rem] text-xs">
+                    <span className="block font-medium">Add a note</span>
+                    <span className="mt-0.5 block text-muted-foreground">
+                      Markdown for whoever edits this next. Never run, never connected.
                     </span>
                   </TooltipContent>
                 </Tooltip>
@@ -1251,6 +1379,7 @@ export function WorkflowBuilderWorkspace({
         canRedo={canRedo}
         actions={{
           addStep: openPickerFromSelection,
+          addNote: canAddNote ? () => addNote(null) : null,
           tidy,
           fit: () => canvasApi.current?.fit(),
           undo,

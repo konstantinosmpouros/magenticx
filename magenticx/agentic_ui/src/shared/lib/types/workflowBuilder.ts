@@ -10,7 +10,9 @@ import type { ScheduleKind } from "./tasks";
 import type {
   WorkflowEdgeDef,
   WorkflowInputDef,
+  WorkflowLayoutDirection,
   WorkflowNodeDef,
+  WorkflowNoteDef,
   WorkflowSpec,
 } from "./workflows";
 
@@ -241,7 +243,14 @@ export type WorkflowDraftAction =
   | { type: "add-edge"; edge: WorkflowEdgeDef }
   | { type: "replace"; spec: WorkflowSpec }
   /** Several edits as one (one undo step): a step inserted on an edge, added pre-connected. */
-  | { type: "batch"; actions: WorkflowDraftAction[] };
+  | { type: "batch"; actions: WorkflowDraftAction[] }
+  /** Sticky notes (plan 50 R3). */
+  | { type: "add-note"; note: WorkflowNoteDef }
+  | { type: "update-note"; id: string; patch: Partial<Pick<WorkflowNoteDef, "text" | "width">> }
+  | { type: "move-notes"; positions: Record<string, { x: number; y: number }> }
+  | { type: "remove-notes"; ids: string[] }
+  /** The graph's orientation, saved in `layout.direction`. */
+  | { type: "set-direction"; direction: WorkflowLayoutDirection };
 
 // ---------- The schedule trigger (`trigger.schedule`) ----------
 
@@ -325,13 +334,13 @@ export type WorkflowMiniGraph = {
 // ---------- The canvas: direction, menu, placing steps (plan 50 R2) ----------
 
 /** Which way the canvas reads: left → right (desktop), top → bottom (a phone). */
-export type WorkflowLayoutDirection = "LR" | "TB";
 
 /** What a right-click (or a touch long-press) on the builder's canvas landed on. */
 export type WorkflowCanvasMenuTarget =
   | { type: "pane" }
   | { type: "node"; id: string; label: string }
   | { type: "edge"; id: string }
+  | { type: "note"; id: string }
   | { type: "selection"; nodeIds: string[]; edgeIds: string[] };
 
 /** The open canvas menu: where (client px, for placing a step there) and on what. */

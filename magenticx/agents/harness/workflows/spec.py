@@ -26,6 +26,9 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 MAX_NODES = 50
 MAX_EDGES = 200
 MAX_INPUTS = 32
+#: Sticky notes on the canvas, and how long one may be (markdown).
+MAX_NOTES = 30
+MAX_NOTE_CHARS = 2000
 MAX_SPEC_BYTES = 256 * 1024
 
 #: Input and variable names: identifiers, so they are valid template path
@@ -35,6 +38,8 @@ NAME_PATTERN = r"^[A-Za-z_][A-Za-z0-9_]{0,63}$"
 #: underscore (LangGraph reserves ``__start__`` / ``__end__``).
 NODE_ID_PATTERN = r"^[A-Za-z][A-Za-z0-9_-]{0,63}$"
 EDGE_ID_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+#: Note ids: their own namespace (a note is never a node or an edge end).
+NOTE_ID_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$"
 #: Branch names a node can produce (router cases included).
 BRANCH_PATTERN = r"^[a-z][a-z0-9_]{0,31}$"
 
@@ -93,6 +98,23 @@ class EdgeSpec(_Strict):
     branch: str | None = Field(default=None, pattern=BRANCH_PATTERN)
 
 
+class NoteSpec(_Strict):
+    """A sticky note on the canvas: markdown for the reader, never executed,
+    never an edge end — the engine does not read it."""
+
+    id: str = Field(pattern=NOTE_ID_PATTERN)
+    text: str = Field(default="", max_length=MAX_NOTE_CHARS)
+    position: Position = Field(default_factory=Position)
+    #: The note's width on the canvas (px); ``None`` is the builder's default.
+    width: float | None = Field(default=None, ge=120, le=800)
+
+
+class LayoutSpec(_Strict):
+    """How the builder lays the graph out — layout only, never read by the engine."""
+
+    direction: Literal["LR", "TB"] = "LR"
+
+
 class WorkflowSpec(_Strict):
     """The whole workflow document, version 1."""
 
@@ -102,6 +124,8 @@ class WorkflowSpec(_Strict):
     inputs: list[InputSpec] = Field(default_factory=list, max_length=MAX_INPUTS)
     nodes: list[NodeSpec] = Field(min_length=1, max_length=MAX_NODES)
     edges: list[EdgeSpec] = Field(default_factory=list, max_length=MAX_EDGES)
+    notes: list[NoteSpec] = Field(default_factory=list, max_length=MAX_NOTES)
+    layout: LayoutSpec = Field(default_factory=LayoutSpec)
 
     @model_validator(mode="before")
     @classmethod
@@ -131,6 +155,17 @@ class WorkflowSpec(_Strict):
         if isinstance(nodes, list):
             data["nodes"] = [_upgrade_legacy_node(node, persisted) for node in nodes]
         return data
+
+    @field_validator("notes")
+    @classmethod
+    def _note_ids_unique(cls, notes: list[NoteSpec]) -> list[NoteSpec]:
+        """Two notes never share an id (the builder addresses them by it)."""
+        seen: set[str] = set()
+        for note in notes:
+            if note.id in seen:
+                raise ValueError(f"Two notes share the id '{note.id}'.")
+            seen.add(note.id)
+        return notes
 
     @field_validator("name")
     @classmethod
@@ -192,7 +227,8 @@ def _upgrade_legacy_node(node: Any, persisted: list[str]) -> Any:
 
 def normalize_spec(raw: Any) -> Any:
     """A stored spec as the API returns it: parsed and dumped, so a legacy one
-    comes back without ``state`` or ``assign``.
+    comes back without ``state`` or ``assign``, and with ``notes: []`` and
+    ``layout: {direction: "LR"}`` when it was saved before either existed.
 
     Stored specs were dumped from this same model when saved, so a current one
     keeps its exact shape. A document that no longer parses at all is returned
@@ -238,14 +274,19 @@ __all__ = [
     "MAX_EDGES",
     "MAX_INPUTS",
     "MAX_NODES",
+    "MAX_NOTES",
+    "MAX_NOTE_CHARS",
     "MAX_SPEC_BYTES",
     "NAME_PATTERN",
     "NODE_ID_PATTERN",
+    "NOTE_ID_PATTERN",
     "RESERVED_NAMES",
     "SET_KIND",
     "EdgeSpec",
     "InputSpec",
+    "LayoutSpec",
     "NodeSpec",
+    "NoteSpec",
     "Position",
     "WorkflowSpec",
     "canonical_json",

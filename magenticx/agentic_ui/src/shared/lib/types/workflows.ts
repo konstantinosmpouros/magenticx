@@ -35,6 +35,21 @@ export type WorkflowEdgeDef = {
   branch?: string | null;
 };
 
+/** Which way the builder lays the graph out (plan 50 R3): left → right or top → bottom. */
+export type WorkflowLayoutDirection = "LR" | "TB";
+
+/**
+ * A sticky note on the canvas (plan 50 R3): markdown for whoever edits the
+ * workflow next. Never executed, never an edge end; `width` null is the
+ * builder's default width.
+ */
+export type WorkflowNoteDef = {
+  id: string;
+  text: string;
+  position: { x: number; y: number };
+  width: number | null;
+};
+
 export type WorkflowSpec = {
   version: 1;
   name: string;
@@ -46,6 +61,10 @@ export type WorkflowSpec = {
    */
   nodes: WorkflowNodeDef[];
   edges: WorkflowEdgeDef[];
+  /** Sticky notes (absent on a spec built before them: none). */
+  notes?: WorkflowNoteDef[];
+  /** The graph's orientation (absent: left → right). */
+  layout?: { direction: WorkflowLayoutDirection };
 };
 
 // ---------- Catalogue ----------
@@ -328,6 +347,24 @@ export type WorkflowExecutionPick = { runId: string; executionId: string };
 // ---------- Shared canvas node (view graph + builder use the same card) ----------
 
 /** `data` of a React Flow node rendered by `WorkflowNodeCard`, in both the run view and the builder. */
+/** A sticky note on the builder's canvas (plan 50 R3): what its card shows and does. */
+export type WorkflowNoteCardData = {
+  noteId: string;
+  text: string;
+  /** Its width (px); the default when the spec has none. */
+  width: number;
+  /** Folded to its first line (Collapse notes; not saved). */
+  collapsed: boolean;
+  /** A phone: read only (a phone does not save hand edits to the canvas). */
+  readOnly: boolean;
+  /** Open in its editor (a new note, or Edit from the menu). */
+  editing: boolean;
+  onText: (noteId: string, text: string) => void;
+  onWidth: (noteId: string, width: number) => void;
+  onDelete: (noteId: string) => void;
+  onEditingChange: (noteId: string | null) => void;
+};
+
 export type WorkflowNodeCardData = {
   nodeId: string;
   kind: string;

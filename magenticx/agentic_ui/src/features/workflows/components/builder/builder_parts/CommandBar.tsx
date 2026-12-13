@@ -1,5 +1,5 @@
 import type * as React from "react";
-import { History, LayoutGrid, Play, Plus, Redo2, Save, Scan, Settings2, Undo2 } from "lucide-react";
+import { History, LayoutGrid, Play, Plus, Redo2, Save, Scan, Settings2, StickyNote, Undo2 } from "lucide-react";
 
 import {
   Command,
@@ -19,6 +19,8 @@ import { KindTile } from "../../workflow_parts/KindTile";
 
 export type CommandBarActions = {
   addStep: () => void;
+  /** Null: no more notes (the cap) or a phone. */
+  addNote: (() => void) | null;
   tidy: () => void;
   fit: () => void;
   undo: () => void;
@@ -60,7 +62,7 @@ function Row({
 
 /**
  * The builder's command bar (Ctrl/Cmd+K, plan 50 §3.2): the shadcn command
- * palette in a dialog. Build (add a step, tidy up, fit, undo / redo) · Run
+ * palette in a dialog. Build (add a step, add a note, tidy up, fit, undo / redo) · Run
  * (open to run, save, version history, settings) · Go to step (every step:
  * picked, centred, its editor open). A row closes the bar, then runs.
  */
@@ -96,6 +98,9 @@ export function CommandBar({
             <CommandEmpty>No command matches.</CommandEmpty>
             <CommandGroup heading="Build">
               <Row icon={<Plus aria-hidden />} label="Add a step" kbd="N" onPick={run(actions.addStep)} />
+              {actions.addNote ? (
+                <Row icon={<StickyNote aria-hidden />} label="Add a note" kbd="⇧S" onPick={run(actions.addNote)} />
+              ) : null}
               <Row icon={<LayoutGrid aria-hidden />} label="Tidy up" disabled={!nodes.length} onPick={run(actions.tidy)} />
               <Row icon={<Scan aria-hidden />} label="Fit to view" kbd="1" disabled={!nodes.length} onPick={run(actions.fit)} />
               <Row icon={<Undo2 aria-hidden />} label="Undo" kbd="Ctrl Z" disabled={!canUndo} onPick={run(actions.undo)} />

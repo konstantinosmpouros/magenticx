@@ -19,6 +19,8 @@ import type {
 
 /** React Flow node / edge `type` names the card and the edge register under. */
 export const WORKFLOW_NODE_TYPE = "workflowNode";
+/** The builder's sticky notes (plan 50 R3): their own React Flow node type. */
+export const NOTE_NODE_TYPE = "workflowNote" as const;
 export const WORKFLOW_EDGE_TYPE = "workflowEdge";
 
 /** Card geometry (px). The header alone is the whole card for a node with no branches. */
