@@ -150,11 +150,23 @@ export const CATALOGUE_NEEDS: { kind: McpCatalogueNeed["kind"]; label: string }[
   { kind: "sign_in", label: "Sign in" },
 ];
 
-/** The catalogue filter's "Kind" options, and the label each card shows under its name. */
+/** The catalogue filter's "Kind" options (one per category, migration 0076), and each card's label under its name. */
 export const CATALOGUE_CATEGORIES: { kind: McpCatalogueCategory; label: string }[] = [
+  { kind: "docs", label: "Docs" },
   { kind: "search", label: "Web search" },
-  { kind: "dev", label: "Code & docs" },
-  { kind: "work", label: "Work apps" },
+  { kind: "dev", label: "Developer" },
+  { kind: "data", label: "Analytics" },
+  { kind: "observability", label: "Observability" },
+  { kind: "productivity", label: "Productivity" },
+  { kind: "comms", label: "Comms" },
+  { kind: "content", label: "Content" },
+  { kind: "image", label: "Image" },
+  { kind: "video", label: "Video" },
+  { kind: "audio", label: "Audio" },
+  { kind: "3d", label: "3D" },
+  { kind: "finance", label: "Finance" },
+  { kind: "automation", label: "Automation" },
+  { kind: "maps", label: "Maps & travel" },
 ];
 
 export const categoryLabel = (kind: McpCatalogueCategory): string =>

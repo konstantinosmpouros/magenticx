@@ -708,6 +708,25 @@ export const McpServerWireSchema = z.object({
 });
 export type McpServerWire = z.output<typeof McpServerWireSchema>;
 
+/** The catalogue filter's kinds, as the bridge sends them (migration 0076). */
+export const MCP_CATALOGUE_CATEGORIES = [
+  "docs",
+  "search",
+  "dev",
+  "data",
+  "observability",
+  "productivity",
+  "comms",
+  "content",
+  "image",
+  "video",
+  "audio",
+  "3d",
+  "finance",
+  "automation",
+  "maps",
+] as const;
+
 export const McpCatalogueEntryWireSchema = z.object({
   id: z.string().min(1),
   kind: z.literal("vendor_remote").catch("vendor_remote"),
@@ -720,8 +739,8 @@ export const McpCatalogueEntryWireSchema = z.object({
   web_search: z.boolean().catch(false),
   key: McpKeyWireSchema,
   logo_host: nullableString,
-  // The catalogue filter's kind; an unknown one reads as code and docs.
-  category: z.enum(["search", "dev", "work"]).catch("dev"),
+  // The catalogue filter's kind; an unknown one reads as code.
+  category: z.enum(MCP_CATALOGUE_CATEGORIES).catch("dev"),
   added: z.boolean().catch(false),
   // The user's server at the entry's address, and whether it is one added by URL.
   added_server_id: nullableString,

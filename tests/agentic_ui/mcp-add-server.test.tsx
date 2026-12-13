@@ -156,13 +156,28 @@ describe("the catalogue step", () => {
     expect(within(dialog).queryByRole("button", { name: /Remove filter/, hidden: true })).toBeNull();
   });
 
+  it("offers every catalogue kind, each with its count", async () => {
+    renderTab();
+    const dialog = await screen.findByRole("dialog", { name: "New MCP server" });
+    fireEvent.keyDown(within(dialog).getByRole("button", { name: "Filters" }), { key: "Enter" });
+    const kinds = await screen.findByRole("group", { name: "Kind" });
+    const options = within(kinds).getAllByRole("menuitemcheckbox");
+    expect(options.map((o) => o.textContent?.replace(/\d+$/, ""))).toEqual([
+      "Docs", "Web search", "Developer", "Analytics", "Observability", "Productivity", "Comms", "Content",
+      "Image", "Video", "Audio", "3D", "Finance", "Automation", "Maps & travel",
+    ]);
+    // The fixture: Notion is productivity, the other three code.
+    expect(within(within(kinds).getByRole("menuitemcheckbox", { name: /Productivity/ })).getByText("1")).toBeTruthy();
+    expect(within(within(kinds).getByRole("menuitemcheckbox", { name: /Developer/ })).getByText("3")).toBeTruthy();
+  });
+
   it("hides the servers already added, and offers to clear a filter that leaves none", async () => {
     renderTab();
     const dialog = await screen.findByRole("dialog", { name: "New MCP server" });
     fireEvent.keyDown(within(dialog).getByRole("button", { name: "Filters" }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitemcheckbox", { name: "Hide added" }));
     expect(within(dialog).queryByText("Notion")).toBeNull();
-    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: /Work apps/ }));
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: /Productivity/ }));
     expect(within(dialog).getByText("No catalogue server matches.")).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("button", { name: "Clear the filters", hidden: true }));
     expect(within(dialog).getByText("Notion")).toBeTruthy();

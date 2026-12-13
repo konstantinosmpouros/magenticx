@@ -147,7 +147,7 @@ describe("a catalogue server's key on the wire", () => {
           wireServer({ id: "r-none" }),
         ],
         catalogue: [
-          wireEntry({ id: "notion", kind: "vendor_remote", logo_host: "notion.com", category: "work" }),
+          wireEntry({ id: "notion", kind: "vendor_remote", logo_host: "notion.com", category: "productivity" }),
           wireEntry({ id: "odd", kind: "vendor_remote", logo_host: "https://odd.example.com/x", category: "games" }),
         ],
         secrets_window: false,
@@ -160,8 +160,8 @@ describe("a catalogue server's key on the wire", () => {
       "r-none": null,
     });
     expect(list.catalogue.map((e) => [e.id, e.logoHost, e.category])).toEqual([
-      ["notion", "notion.com", "work"],
-      // A URL is cut to its host; an unknown kind reads as code and docs.
+      ["notion", "notion.com", "productivity"],
+      // A URL is cut to its host; an unknown kind (or the retired "work") reads as code.
       ["odd", "odd.example.com", "dev"],
     ]);
   });

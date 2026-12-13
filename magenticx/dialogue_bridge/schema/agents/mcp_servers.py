@@ -127,6 +127,13 @@ class McpServerOut(BaseModel):
     replaced: McpReplacedOut | None = None
 
 
+#: The catalogue filter's kinds (``ck_mcp_catalogue_entries_category``, migration 0076).
+McpCatalogueCategory = Literal[
+    "docs", "search", "dev", "data", "observability", "productivity", "comms", "content",
+    "image", "video", "audio", "3d", "finance", "automation", "maps",
+]
+
+
 class McpCatalogueEntryOut(BaseModel):
     """One server the platform offers to add (contract §4 ``McpCatalogueEntry``)."""
 
@@ -144,8 +151,8 @@ class McpCatalogueEntryOut(BaseModel):
     key: McpKeyOut | None = None
     #: The vendor's site, whose icon (via the bridge's icon proxy) is the logo.
     logo_host: str | None = None
-    #: The catalogue filter's kind: web search, code and docs, or work apps.
-    category: Literal["search", "dev", "work"] = "dev"
+    #: The catalogue filter's kind: what the server is for (migration 0076).
+    category: McpCatalogueCategory = "dev"
     added: bool = False
     #: The user's server at this entry's address: the entry itself, or a custom server added by URL.
     added_server_id: str | None = None

@@ -1377,15 +1377,21 @@ class McpCatalogueEntryTable(Base):
     whose icon is the entry's logo — fetched and cached by the bridge's icon
     proxy, never by the browser. Named per entry because the server's host is
     not always the brand's (GitHub's runs on ``api.githubcopilot.com``).
-    ``category`` groups the catalogue's filter: ``search`` (web search),
-    ``dev`` (code and docs) or ``work`` (work apps).
+    ``category`` groups the catalogue's filter by what a server is for
+    (migration 0076): ``docs``, ``search``, ``dev``, ``data``,
+    ``observability``, ``productivity``, ``comms``, ``content``, ``image``,
+    ``video``, ``audio``, ``3d``, ``finance``, ``automation`` or ``maps``.
     """
 
     __tablename__ = "mcp_catalogue_entries"
     __table_args__ = (
         CheckConstraint("kind IN ('vendor_remote')", name="ck_mcp_catalogue_entries_kind"),
         CheckConstraint("auth_type IN ('none', 'token', 'oauth')", name="ck_mcp_catalogue_entries_auth_type"),
-        CheckConstraint("category IN ('search', 'dev', 'work')", name="ck_mcp_catalogue_entries_category"),
+        CheckConstraint(
+            "category IN ('docs', 'search', 'dev', 'data', 'observability', 'productivity', 'comms', 'content', "
+            "'image', 'video', 'audio', '3d', 'finance', 'automation', 'maps')",
+            name="ck_mcp_catalogue_entries_category",
+        ),
     )
 
     id = Column(String(64), primary_key=True)

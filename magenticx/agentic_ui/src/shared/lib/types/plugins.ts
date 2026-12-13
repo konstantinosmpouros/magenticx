@@ -6,7 +6,7 @@
 // other. No type here ever holds a secret value: a saved key is at most a
 // 4-character hint. The values a user types live only in a form's state and
 // in the body of the one request that sends them.
-import type { MCP_TEST_ERROR_CODES } from "../schemas";
+import type { MCP_CATALOGUE_CATEGORIES, MCP_TEST_ERROR_CODES } from "../schemas";
 
 /** Where a server came from: a catalogue vendor, or the user's own URL. Every server is one the user added. */
 export type McpServerKind = "catalogue" | "remote";
@@ -85,8 +85,8 @@ export type McpServer = {
   replaced?: McpReplaced | null;
 };
 
-/** The catalogue filter's kinds: web search, code and docs, work apps. */
-export type McpCatalogueCategory = "search" | "dev" | "work";
+/** The catalogue filter's kinds: what a server is for (docs, search, dev, image, …). */
+export type McpCatalogueCategory = (typeof MCP_CATALOGUE_CATEGORIES)[number];
 
 /** A server the catalogue offers: a vendor's official remote server. */
 export type McpCatalogueEntry = {

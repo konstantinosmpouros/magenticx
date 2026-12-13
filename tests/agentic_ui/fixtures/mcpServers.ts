@@ -105,7 +105,7 @@ export const catalogueEntry = (over: Partial<McpCatalogueEntry> & { id: string }
 export const mcpList = (over: Partial<McpServersResponse> = {}): McpServersResponse => ({
   servers: [tavily(), myTools(), notion()],
   catalogue: [
-    catalogueEntry({ id: "notion", name: "Notion", added: true }),
+    catalogueEntry({ id: "notion", name: "Notion", added: true, category: "productivity" }),
     catalogueEntry({ id: "github", name: "GitHub", description: "Repos, issues and pull requests" }),
     catalogueEntry({ id: "linear", name: "Linear", authType: "token", description: "Issues and projects" }),
     catalogueEntry({ id: "weather", name: "Weather", authType: "none", description: "Forecasts" }),

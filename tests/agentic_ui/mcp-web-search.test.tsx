@@ -174,7 +174,7 @@ describe("read-only chips", () => {
     expect(within(search).getByText("Web search")).toBeTruthy();
     const github = within(dialog).getByText("GitHub").closest("article") as HTMLElement;
     expect(within(github).queryByText("Web search")).toBeNull();
-    expect(within(github).getByText("Code & docs")).toBeTruthy();
+    expect(within(github).getByText("Developer")).toBeTruthy();
   });
 
   it("marks a web search server's row, and not the others", async () => {

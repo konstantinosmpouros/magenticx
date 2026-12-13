@@ -27,7 +27,9 @@ Pinned here:
 """
 from __future__ import annotations
 
+import importlib.util
 import re
+import typing
 from datetime import timedelta
 from pathlib import Path
 
@@ -48,7 +50,9 @@ from engine.agents import mcp_registry, mcp_sweep
 from engine.agents.mcp_access import default_ask_first, user_server_tool_keys
 from engine.agents.mcp_probe import probe_server
 from engine.agents.mcp_snapshot import tools_hash
+from engine.agents.mcp_url_guard import check_url_static
 from engine.agents.tools import user_server_tool_rows
+from schema.agents.mcp_servers import McpCatalogueCategory
 from utils.validators import validate_userId
 
 from mcp_fakes import FakeMcpServer, tool
@@ -694,6 +698,72 @@ def test_0063_names_each_entrys_site_and_category():
         assert entry in text
     for column in ("category", "site"):
         assert f'op.drop_column("mcp_catalogue_entries", "{column}")' in text
+
+
+# ---------------------------------------------------------------------------
+# More vendor servers and the finer categories (migration 0076)
+# ---------------------------------------------------------------------------
+def _migration_0076():
+    path = VERSIONS / "0076_mcp_catalogue_categories.py"
+    spec = importlib.util.spec_from_file_location("migration_0076", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_0076_categories_match_the_model_and_the_api():
+    migration = _migration_0076()
+    check = next(c for c in McpCatalogueEntryTable.__table__.constraints
+                 if c.name == "ck_mcp_catalogue_entries_category")
+    assert str(check.sqltext) == migration._check(migration.CATEGORIES)
+    assert set(typing.get_args(McpCatalogueCategory)) == set(migration.CATEGORIES)
+    # Every entry seeded before is re-categorised; none stays in the retired "work".
+    assert {category for _, category in migration._RECATEGORISED} <= set(migration.CATEGORIES)
+    assert dict(migration._RECATEGORISED)["notion"] == "productivity"
+    assert dict(migration._RECATEGORISED)["stripe"] == "finance"
+
+
+def test_0076_entries_pass_the_url_rules_and_are_well_formed():
+    migration = _migration_0076()
+    ids = [entry["id"] for entry in migration._ENTRIES]
+    assert len(ids) == len(set(ids))
+    assert not set(ids) & {entry_id for entry_id, _ in migration._RECATEGORISED}
+    for entry in migration._ENTRIES:
+        assert check_url_static(entry["url"]).url, entry["id"]
+        assert entry["category"] in migration.CATEGORIES, entry["id"]
+        assert len(entry["id"]) <= 64 and len(entry["display_name"]) <= 80 and entry["site"]
+        if entry["auth_type"] == "oauth":
+            assert entry["oauth"]["registration"] == ["preregistered", "cimd", "dcr"], entry["id"]
+        else:
+            assert entry["oauth"] is None, entry["id"]
+        if entry["auth_type"] != "token":
+            assert entry["key_header"] is None and not entry["key_optional"] and entry["key_url"] is None
+    by_id = {entry["id"]: entry for entry in migration._ENTRIES}
+    assert by_id["google-maps"]["key_header"] == "X-Goog-Api-Key" and not by_id["google-maps"]["key_optional"]
+    assert by_id["firecrawl"]["key_optional"] and by_id["firecrawl"]["key_header"] is None
+    assert {e["id"] for e in migration._ENTRIES if e["web_search"]} == {"perplexity", "firecrawl", "parallel"}
+    # Dropped after the probe: they are not in the catalogue.
+    assert not set(ids) & {"zoom", "stackoverflow", "ramp", "morningstar", "bfl", "wordpress"}
+
+
+def test_0076_downgrade_restores_the_old_check():
+    text = (VERSIONS / "0076_mcp_catalogue_categories.py").read_text(encoding="utf-8")
+    assert 'down_revision: str | None = "0075_drop_voice_mode_language"' in text
+    assert '_OLD_CATEGORIES: tuple[str, ...] = ("search", "dev", "work")' in text
+    assert "DELETE FROM user_mcp_servers WHERE catalogue_id IN :ids" in text
+
+
+async def test_a_new_category_reaches_the_catalogue_listing(
+    client, mcp_session, catalogue, server, seeded_user, session_factory,
+):
+    async with session_factory() as db:
+        db.add(McpCatalogueEntryTable(id="pixels", kind="vendor_remote", display_name="Pixels",
+                                      url="https://mcp.pixels.example.com/mcp", auth_type="none",
+                                      site="pixels.example.com", category="image"))
+        await db.commit()
+    listing = (await client.get(_base(seeded_user.id))).json()
+    cards = {e["id"]: e["category"] for e in listing["catalogue"]}
+    assert cards["pixels"] == "image"
 
 
 async def test_secret_purposes_follow_the_variable_names():

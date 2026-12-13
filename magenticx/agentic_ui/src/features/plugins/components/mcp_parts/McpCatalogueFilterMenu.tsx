@@ -1,5 +1,27 @@
 import { useState, type ReactNode } from "react";
-import { Briefcase, Check, Code2, Globe, KeyRound, ListFilter, LogIn, X, type LucideIcon } from "lucide-react";
+import {
+  Activity,
+  AudioLines,
+  BookOpen,
+  Box,
+  Briefcase,
+  ChartColumn,
+  Check,
+  Clapperboard,
+  Code2,
+  Globe,
+  Image,
+  KeyRound,
+  ListFilter,
+  LogIn,
+  Mail,
+  MapPinned,
+  PenLine,
+  Wallet,
+  Workflow,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 
 import {
   DropdownMenu,
@@ -47,9 +69,21 @@ const NEED_ICON: Record<McpCatalogueNeed["kind"], LucideIcon> = {
 };
 
 const KIND_ICON: Record<McpCatalogueCategory, LucideIcon> = {
+  docs: BookOpen,
   search: Globe,
   dev: Code2,
-  work: Briefcase,
+  data: ChartColumn,
+  observability: Activity,
+  productivity: Briefcase,
+  comms: Mail,
+  content: PenLine,
+  image: Image,
+  video: Clapperboard,
+  audio: AudioLines,
+  "3d": Box,
+  finance: Wallet,
+  automation: Workflow,
+  maps: MapPinned,
 };
 
 const toggle = <T,>(list: T[], value: T): T[] =>
@@ -91,7 +125,14 @@ export function McpCatalogueFilterMenu({
       {/* z-[93]: it opens over the "New MCP server" dialog (z-[92]), like the
           app's other in-dialog pickers; at the menu's default z-50 it sat
           under the dialog's scrim, which took every click. */}
-      <DropdownMenuContent align="end" sideOffset={8} className="z-[93] w-72 rounded-2xl p-1.5">
+      {/* Fifteen kinds: they sit in two columns, and the panel scrolls when
+          the screen is shorter than it (a phone in landscape). */}
+      <DropdownMenuContent
+        align="end"
+        sideOffset={8}
+        collisionPadding={12}
+        className="z-[93] max-h-[var(--radix-dropdown-menu-content-available-height)] w-[22rem] max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-2xl p-1.5"
+      >
         <FilterGroup title="What it needs">
           {CATALOGUE_NEEDS.map(({ kind, label }) => (
             <FilterOption
@@ -106,16 +147,18 @@ export function McpCatalogueFilterMenu({
         </FilterGroup>
         <DropdownMenuSeparator className="mx-1 my-1.5" />
         <FilterGroup title="Kind">
-          {CATALOGUE_CATEGORIES.map(({ kind, label }) => (
-            <FilterOption
-              key={kind}
-              icon={KIND_ICON[kind]}
-              label={label}
-              count={catalogue.filter((entry) => entry.category === kind).length}
-              checked={filter.kinds.includes(kind)}
-              onToggle={() => onChange({ ...filter, kinds: toggle(filter.kinds, kind) })}
-            />
-          ))}
+          <div className="grid grid-cols-2">
+            {CATALOGUE_CATEGORIES.map(({ kind, label }) => (
+              <FilterOption
+                key={kind}
+                icon={KIND_ICON[kind]}
+                label={label}
+                count={catalogue.filter((entry) => entry.category === kind).length}
+                checked={filter.kinds.includes(kind)}
+                onToggle={() => onChange({ ...filter, kinds: toggle(filter.kinds, kind) })}
+              />
+            ))}
+          </div>
         </FilterGroup>
         <DropdownMenuSeparator className="mx-1 my-1.5" />
         <DropdownMenuCheckboxItem
@@ -198,7 +241,7 @@ function FilterOption({
         {checked ? <Check className="h-3 w-3" strokeWidth={3} /> : null}
       </span>
       <Icon className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
-      <span className="flex-1">{label}</span>
+      <span className="min-w-0 flex-1 truncate">{label}</span>
       <span className="text-[11px] tabular-nums text-muted-foreground">{count}</span>
     </DropdownMenuCheckboxItem>
   );
