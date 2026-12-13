@@ -1,9 +1,11 @@
 """Plan 42: site icons for the source chips, fetched safely by the bridge."""
 from __future__ import annotations
 
+import io
 from types import SimpleNamespace
 
 import pytest
+from PIL import Image
 
 import engine.conversations.favicons as favicons
 from core.auth.session import require_current_user
@@ -63,6 +65,37 @@ async def test_the_www_twin_and_the_next_service_are_tried(monkeypatch):
         "https://first/twin.example", "https://first/www.twin.example",
         "https://second/twin.example", "https://second/www.twin.example",
     ]
+
+
+def _png(colour: tuple[int, int, int, int]) -> bytes:
+    """A 16x16 PNG of one colour, with a transparent corner like a real icon."""
+    image = Image.new("RGBA", (16, 16), colour)
+    image.putpixel((0, 0), (0, 0, 0, 0))
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+async def test_an_icon_blank_on_white_gives_way_to_the_next_service(monkeypatch):
+    white, dark = _png((255, 255, 255, 255)), _png((20, 30, 200, 255))
+
+    async def one(url: str):
+        return Favicon("image/png", white if url.startswith("https://first/") else dark)
+
+    monkeypatch.setattr(favicons, "_fetch_one", one)
+    monkeypatch.setattr(favicons.settings.favicons, "service_urls", "https://first/{host},https://second/{host}")
+    assert (await get_favicon("darkmode.example")).data == dark
+
+
+async def test_a_blank_on_white_icon_is_kept_when_nothing_better_exists(monkeypatch):
+    white = _png((255, 255, 255, 255))
+
+    async def one(url: str):
+        return Favicon("image/png", white) if url.startswith("https://first/") else None
+
+    monkeypatch.setattr(favicons, "_fetch_one", one)
+    monkeypatch.setattr(favicons.settings.favicons, "service_urls", "https://first/{host},https://second/{host}")
+    assert (await get_favicon("onlywhite.example")).data == white
 
 
 async def test_a_host_without_an_icon_is_remembered(upstream):
