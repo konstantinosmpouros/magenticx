@@ -99,9 +99,9 @@ export const SoftPanel = ({ children, className }: { children: ReactNode; classN
 //
 // Two sizes because two genuinely different rows exist: `md` for a settings row
 // with its own line, `sm` for the dense per-skill rows inside an agent card.
-// They differ in more than scale (the small one signals an in-flight toggle with
-// `cursor-wait`), so the variants carry their own classes rather than deriving
-// one from the other.
+// They differ in more than scale (track colours, hit area), so the variants carry
+// their own classes rather than deriving one from the other. Both show the
+// not-allowed cursor when disabled, whatever the reason.
 export const ToggleSwitch = ({
   checked,
   disabled = false,
@@ -150,7 +150,7 @@ export const ToggleSwitch = ({
             // The off track gets an inset outline: bare `bg-muted` all but
             // vanishes on a light list row.
             checked ? "bg-primary" : "bg-muted ring-1 ring-inset ring-border",
-            "disabled:cursor-wait disabled:opacity-70",
+            "aria-disabled:cursor-not-allowed aria-disabled:opacity-60",
           ),
     )}
   >
