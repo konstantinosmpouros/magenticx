@@ -9,7 +9,7 @@ import type { ApprovalMode } from "./conversations";
 import type { LucideIcon } from "lucide-react";
 
 import type { ScheduleKind, ScheduledTask, TaskTargetMode } from "./tasks";
-import type { Workflow } from "./workflows";
+import type { Workflow, WorkflowRunStatus } from "./workflows";
 
 /** The kinds of automation the UI knows. */
 export type AutomationKind = "schedule" | "workflow";
@@ -109,6 +109,15 @@ export type AutomationRowAction = {
   danger?: boolean;
   disabled?: boolean;
 };
+
+/**
+ * One tick of a workflow row's run strip (its last runs, oldest first). The
+ * status is the run's own; `queued` reads as running.
+ */
+export type WorkflowRunTick = { id: string; status: WorkflowRunStatus };
+
+/** What a row's ⋯ opens on a phone: the row's actions in a bottom sheet, under its name. */
+export type AutomationRowActionSheet = { title: string; actions: AutomationRowAction[] };
 
 /** One part of a row's meta line; `danger` marks a failure ("Last run failed"). */
 export type AutomationMetaPart = { text: string; danger?: boolean; title?: string };

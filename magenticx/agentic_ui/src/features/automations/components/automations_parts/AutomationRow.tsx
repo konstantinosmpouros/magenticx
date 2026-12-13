@@ -1,8 +1,10 @@
 /**
- * The Automations page's list chrome, one anatomy for both tabs: a bordered,
- * rounded list; each row an icon tile, the name with one status chip, one
- * meta line, a ghost action and a ⋯ menu. A schedule's and a workflow's row
- * (ScheduleRow, WorkflowRow) only fill these slots.
+ * The Automations page's list chrome, one anatomy for both tabs (plan 50
+ * R1): a bordered, rounded list; each row an icon tile, the name over a
+ * description and one meta line, then on the right the status chip
+ * (`RowStatusChip`), a quick action where the row has one and a ⋯ menu (a
+ * sheet on a phone). A schedule's and a workflow's row (ScheduleRow,
+ * WorkflowRow) only fill these slots.
  *
  * Written here rather than taken from shadcn: shadcn ships no list-row
  * component, and the row's pieces are already shadcn/Radix (DropdownMenu,
@@ -12,16 +14,11 @@ import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Loader2, MoreHorizontal, type LucideIcon } from "lucide-react";
 
-import type {
-  AutomationKind,
-  AutomationMetaPart,
-  AutomationRowAction,
-  AutomationRowStatus,
-  AutomationRowTone,
-} from "@/shared/lib/types";
+import type { AutomationKind, AutomationMetaPart, AutomationRowAction } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
 import { EASE_ENTER } from "@/shared/lib/motion/panels";
 import { useTouchMenuTrigger } from "@/shared/hooks/useTouchMenuTrigger";
+import { useIsMobile } from "@/shared/hooks/use-mobile";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -29,17 +26,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/shared/ui/dropdown-menu";
-import { GHOST_BUTTON, ICON_BUTTON } from "@/features/automations/lib/styles";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
+import { ROW_ICON_BUTTON } from "@/features/automations/lib/styles";
 import { useCardLayoutDependency } from "@/features/automations/hooks/useCardLayoutWindow";
-
-/** The chip's colours per tone (semantic tokens, so light and dark both hold). */
-const TONE: Record<AutomationRowTone, string> = {
-  success: "bg-success/10 text-success",
-  warning: "bg-warning/10 text-warning",
-  running: "bg-primary/10 text-primary",
-  danger: "bg-destructive/10 text-destructive",
-  neutral: "bg-muted text-muted-foreground",
-};
+import { useRowActionSheet } from "@/features/automations/hooks/useRowActionSheet";
 
 /** The bordered list that holds a tab's rows. Its layout animates only after a user change. */
 export function AutomationList({
@@ -151,43 +141,20 @@ export function RowIconTile({ icon: Icon }: { icon: React.ComponentType<{ classN
   );
 }
 
-/** The one status chip. It fades in when the status changes (Pause → Paused). */
-export function RowStatusChip({ status }: { status: AutomationRowStatus }) {
-  return (
-    <motion.span
-      key={status.label}
-      data-status={status.label}
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.2, ease: "easeOut" }}
-      className={cn(
-        "inline-flex flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-[11.5px] font-medium",
-        TONE[status.tone],
-      )}
-    >
-      {status.pulse ? (
-        <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-current motion-safe:animate-pulse" />
-      ) : null}
-      {status.label}
-    </motion.span>
-  );
-}
-
 /**
- * The name and chip, then the meta line. The name is the row's main button:
+ * The name, the description, then the meta line (the status chip sits on the
+ * row's right since plan 50, `RowStatusChip`). The name is the row's main button:
  * its hit area stretches over the whole row (`after:inset-0`), so a click
  * anywhere opens it while the row's own buttons, lifted above it, stay theirs.
  */
 export function RowBody({
   name,
-  status,
   description,
   meta,
   metaTestId,
   onOpen,
 }: {
   name: string;
-  status: AutomationRowStatus | null;
   description?: string | null;
   meta: AutomationMetaPart[];
   metaTestId?: string;
@@ -204,7 +171,6 @@ export function RowBody({
         >
           {name}
         </button>
-        {status ? <RowStatusChip status={status} /> : null}
       </div>
       {description ? (
         <p className="mt-0.5 truncate text-[13px] text-foreground/80" title={description}>
@@ -228,49 +194,70 @@ export function RowBody({
 }
 
 /**
- * The row's one quiet action (Pause, Resume, Run): icon and word on desktop,
- * a 44px icon button on phones. Spins while its request is in flight.
+ * A row's quick action beside its ⋯ (a workflow's Run): a quiet icon button
+ * with a tooltip, desktop only — on a phone the same action is first in the
+ * ⋯ sheet, so the row keeps one label (its status). Spins while its request
+ * is in flight.
  */
-export function RowActionButton({
+export function RowQuickAction({
   label,
+  tooltip,
   icon: Icon,
   busy,
   onClick,
 }: {
   label: string;
+  tooltip: string;
   icon: LucideIcon;
   busy?: boolean;
   onClick: () => void;
 }) {
   return (
-    <button
-      type="button"
-      aria-label={label}
-      onClick={onClick}
-      disabled={busy}
-      className={cn(
-        GHOST_BUTTON,
-        "relative z-10 max-sm:h-11 max-sm:w-11 max-sm:border max-sm:border-border max-sm:px-0",
-      )}
-    >
-      {busy ? (
-        <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-      ) : (
-        <Icon className="h-4 w-4" aria-hidden />
-      )}
-      <span className="max-sm:hidden">{label}</span>
-    </button>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          aria-label={label}
+          onClick={onClick}
+          disabled={busy}
+          className={cn(ROW_ICON_BUTTON, "relative z-10 max-sm:hidden")}
+        >
+          {busy ? (
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+          ) : (
+            <Icon className="h-4 w-4" aria-hidden />
+          )}
+        </button>
+      </TooltipTrigger>
+      <TooltipContent side="top">{tooltip}</TooltipContent>
+    </Tooltip>
   );
 }
 
 /**
- * The row's ⋯ menu with its other actions; a destructive one sits last, after
- * a separator. Modal, and opened on a tap's click (useTouchMenuTrigger), like
- * the app's other row menus.
+ * The row's ⋯ menu with its actions; a destructive one sits last, after a
+ * separator. On desktop a modal dropdown, opened on a tap's click
+ * (useTouchMenuTrigger) like the app's other row menus; on a phone the page's
+ * action sheet (`RowActionSheetProvider`), with its drag handle.
  */
 export function RowMenu({ name, actions }: { name: string; actions: AutomationRowAction[] }) {
   const [open, setOpen] = React.useState(false);
   const touchMenuTrigger = useTouchMenuTrigger();
+  const phone = useIsMobile();
+  const openSheet = useRowActionSheet();
+  if (phone && openSheet) {
+    return (
+      <button
+        type="button"
+        aria-label={`More for ${name}`}
+        aria-haspopup="dialog"
+        onClick={() => openSheet({ title: name, actions })}
+        className={cn(ROW_ICON_BUTTON, "relative z-10")}
+      >
+        <MoreHorizontal className="h-[18px] w-[18px]" aria-hidden />
+      </button>
+    );
+  }
   const plain = actions.filter((action) => !action.danger);
   const danger = actions.filter((action) => action.danger);
   const item = (action: AutomationRowAction) => {
@@ -293,7 +280,11 @@ export function RowMenu({ name, actions }: { name: string; actions: AutomationRo
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild {...touchMenuTrigger(() => setOpen((value) => !value))}>
-        <button type="button" aria-label={`More for ${name}`} className={cn(ICON_BUTTON, "relative z-10")}>
+        <button
+          type="button"
+          aria-label={`More for ${name}`}
+          className={cn(ROW_ICON_BUTTON, "relative z-10")}
+        >
           <MoreHorizontal className="h-[18px] w-[18px]" aria-hidden />
         </button>
       </DropdownMenuTrigger>

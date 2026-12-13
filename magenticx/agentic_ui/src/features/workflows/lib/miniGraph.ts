@@ -1,0 +1,46 @@
+/**
+ * A workflow spec drawn in miniature for the start page's template cards
+ * (plan 50 R1, the preview's `MiniGraph`): each step a kind tile, columns by
+ * longest path from the trigger, the tiles of one column spread round the
+ * middle. Pure: positions as fractions of the box, so the card scales it.
+ */
+import type { WorkflowMiniGraph, WorkflowSpec } from "@/shared/lib/types";
+
+/** How far apart two tiles of one column sit, as a fraction of the box's height. */
+const ROW_GAP = 0.42;
+
+export function miniGraph(spec: Pick<WorkflowSpec, "nodes" | "edges">): WorkflowMiniGraph {
+  const index = new Map(spec.nodes.map((node, i) => [node.id, i]));
+  const links = spec.edges
+    .map((edge) => ({ from: index.get(edge.source), to: index.get(edge.target) }))
+    .filter(
+      (link): link is { from: number; to: number } =>
+        link.from !== undefined && link.to !== undefined,
+    );
+  // Longest path: relax every link once per node (templates have no cycles;
+  // the pass count also bounds a loop's back edge).
+  const column = spec.nodes.map(() => 0);
+  for (let pass = 0; pass < spec.nodes.length; pass++) {
+    let moved = false;
+    for (const { from, to } of links) {
+      if (column[to]! < column[from]! + 1 && column[from]! + 1 < spec.nodes.length) {
+        column[to] = column[from]! + 1;
+        moved = true;
+      }
+    }
+    if (!moved) break;
+  }
+  const columns = Math.max(0, ...column) + 1;
+  const tiles = spec.nodes.map((node, i) => {
+    const peers = column.flatMap((value, j) => (value === column[i] ? [j] : []));
+    const row = peers.indexOf(i) - (peers.length - 1) / 2;
+    return {
+      id: node.id,
+      kind: node.kind,
+      column: column[i]!,
+      x: columns === 1 ? 0.5 : column[i]! / (columns - 1),
+      y: 0.5 + row * ROW_GAP,
+    };
+  });
+  return { tiles, links, columns };
+}

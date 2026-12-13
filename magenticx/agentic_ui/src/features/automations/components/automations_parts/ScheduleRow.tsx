@@ -1,9 +1,10 @@
 /**
  * One schedule on the Automations page (its Schedules tab), in the shared row
- * anatomy: the agent's icon, the schedule's name with its one chip (Active /
- * Paused, or Running / Failed / Finished), "agent · cadence · next run",
- * Pause / Resume, and a ⋯ menu (Open latest result, Edit, Delete). A click on
- * the row opens its Edit panel.
+ * anatomy (plan 50 R1): the agent's icon, the schedule's name over "agent ·
+ * cadence · next run", its one chip on the right (Active / Paused, or Running
+ * / Failed / Finished), and a ⋯ menu (Open latest result, Pause / Resume,
+ * Edit, Delete). A click on the row opens its Edit panel. No run strip: the
+ * schedules API keeps only a schedule's last run.
  */
 import * as React from "react";
 import { ArrowUpRight, CalendarClock, Pause, Pencil, Play, Trash2 } from "lucide-react";
@@ -16,11 +17,11 @@ import type {
 } from "@/shared/lib/types";
 import {
   AutomationRowFrame,
-  RowActionButton,
   RowBody,
   RowIconTile,
   RowMenu,
 } from "@/features/automations/components/automations_parts/AutomationRow";
+import { RowStatusChip } from "@/features/automations/components/automations_parts/RowStatusChip";
 import { scheduleName, scheduleRowMeta, scheduleRowStatus } from "@/features/automations/lib/rows";
 
 export type ScheduleRowProps = {
@@ -69,6 +70,17 @@ export const ScheduleRow = React.forwardRef<HTMLLIElement, ScheduleRowProps>(fun
           },
         ]
       : []),
+    ...(canToggle
+      ? [
+          {
+            id: "toggle",
+            label: isPaused ? "Resume" : "Pause",
+            icon: isPaused ? Play : Pause,
+            disabled: busy,
+            onSelect: () => void toggle(),
+          },
+        ]
+      : []),
     { id: "edit", label: "Edit", icon: Pencil, onSelect: () => onEdit(task) },
     { id: "delete", label: "Delete", icon: Trash2, danger: true, disabled: busy, onSelect: () => onDelete(task) },
   ];
@@ -82,20 +94,8 @@ export const ScheduleRow = React.forwardRef<HTMLLIElement, ScheduleRowProps>(fun
       highlighted={highlighted}
     >
       <RowIconTile icon={AgentIcon} />
-      <RowBody
-        name={name}
-        status={scheduleRowStatus(task)}
-        meta={scheduleRowMeta(task, now)}
-        onOpen={() => onEdit(task)}
-      />
-      {canToggle ? (
-        <RowActionButton
-          label={isPaused ? "Resume" : "Pause"}
-          icon={isPaused ? Play : Pause}
-          busy={busy}
-          onClick={() => void toggle()}
-        />
-      ) : null}
+      <RowBody name={name} meta={scheduleRowMeta(task, now)} onOpen={() => onEdit(task)} />
+      <RowStatusChip status={scheduleRowStatus(task)} compact />
       <RowMenu name={name} actions={actions} />
     </AutomationRowFrame>
   );

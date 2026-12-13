@@ -277,6 +277,46 @@ export type WorkflowBuilderPageProps = {
   onExit: (workflowId: string | null) => void;
   /** Open with this panel showing (`?panel=history`: the view's History link). */
   initialPanel?: "history" | null;
+  /**
+   * What a new workflow starts from (`/workflows/new?template=<id>`): a starter
+   * template's spec. Ignored when editing; absent = the empty canvas.
+   */
+  seedSpec?: WorkflowSpec | null;
+};
+
+// ---------- The new-workflow start page (`/workflows/new`) ----------
+
+/** The groups the start page's templates are filed under (the card's eyebrow). */
+export type WorkflowTemplateCategory = "Support" | "Research" | "Engineering" | "Personal";
+
+/**
+ * A starter workflow on the start page: a ready-made spec the builder opens
+ * (`?template=<id>`), never saved until the user saves it. `uses` says what
+ * the user still connects ("Web search", "Any public URL").
+ */
+export type WorkflowStarterTemplate = {
+  id: string;
+  name: string;
+  blurb: string;
+  category: WorkflowTemplateCategory;
+  uses: string;
+  spec: WorkflowSpec;
+};
+
+/** What `/workflows/new` opens, from its query (`lib/routes.ts`). */
+export type WorkflowNewStart =
+  | { kind: "start" }
+  | { kind: "blank" }
+  | { kind: "template"; templateId: string };
+
+/** One tile of a template's miniature graph: its kind and where it sits (0–1 of the box). */
+export type WorkflowMiniGraphTile = { id: string; kind: string; x: number; y: number; column: number };
+
+/** A template's miniature graph: tiles, links between tile indexes, and the box's shape. */
+export type WorkflowMiniGraph = {
+  tiles: WorkflowMiniGraphTile[];
+  links: Array<{ from: number; to: number }>;
+  columns: number;
 };
 
 // ---------- The canvas's right-click menu ----------

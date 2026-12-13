@@ -2,8 +2,20 @@ import { motion, type Variants } from "framer-motion";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import WorkflowBuilderPage from "@/features/workflows/components/builder/WorkflowBuilderPage";
+import WorkflowStartPage from "@/features/workflows/pages/WorkflowStartPage";
 import { automationsAreaPath } from "@/features/automations/lib/routes";
-import { HISTORY_PANEL_PARAM, workflowEditPath, workflowPath } from "@/features/workflows/lib/routes";
+import {
+  HISTORY_PANEL_PARAM,
+  blankWorkflowPath,
+  workflowEditPath,
+  workflowNewStart,
+  workflowPath,
+  workflowTemplatePath,
+} from "@/features/workflows/lib/routes";
+import {
+  findWorkflowTemplate,
+  workflowTemplateSpec,
+} from "@/features/workflows/lib/starterTemplates";
 
 import { useChatWorkspaceContext } from "@/app/workspaceContext";
 import { usePageEntrance } from "@/shared/hooks/usePageEntrance";
@@ -23,9 +35,26 @@ const PAGE_FADE: Variants = {
   exit: { opacity: 0, transition: { duration: 0.12 } },
 };
 
+/** The user's own time zone: a template's cron schedule is read in it. */
+const localTimeZone = (): string | null => {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+  } catch {
+    return null;
+  }
+};
+
 /**
  * The workflow builder's route view, for "/workflows/new" and
- * "/workflows/:workflowId/edit": fills the shell's content area (the builder
+ * "/workflows/:workflowId/edit".
+ *
+ * "/workflows/new" alone is the start page (plan 50 R1): Blank opens
+ * `?blank=1` (the empty builder), a template `?template=<id>` (the builder
+ * seeded from it); an unknown template id shows the start page again. Each
+ * start replaces the start page in history, so Back from the builder goes
+ * where the start page was opened from.
+ *
+ * The builder fills the shell's content area (the builder
  * collapses the sidebar while it is open, restoring it on leave) and only
  * wires the route — the id in; after a save the sidebar's
  * list reloads, a create moves to the edit route (replacing "new", so Back
@@ -42,6 +71,10 @@ export default function WorkflowBuilderView() {
   const { workflowId } = useParams();
   const [searchParams] = useSearchParams();
   const initialPanel = searchParams.get("panel") === HISTORY_PANEL_PARAM ? "history" : null;
+  const requested = workflowId ? null : workflowNewStart(searchParams);
+  const template =
+    requested?.kind === "template" ? findWorkflowTemplate(requested.templateId) : null;
+  const start = requested?.kind === "start" || (requested?.kind === "template" && !template);
 
   const pageInitial = usePageEntrance();
 
@@ -54,15 +87,26 @@ export default function WorkflowBuilderView() {
       animate="shown"
       exit="exit"
     >
-      <WorkflowBuilderPage
-        workflowId={workflowId ?? null}
-        onSaved={workflows.refresh}
-        onCreated={(id) => navigate(workflowEditPath(id), { replace: true })}
-        onOpenView={(id) => navigate(workflowPath(id))}
-        onDeleted={() => navigate(automationsAreaPath("workflows"), { replace: true })}
-        onExit={(id) => navigate(id ? workflowPath(id) : automationsAreaPath("workflows"))}
-        initialPanel={initialPanel}
-      />
+      {start ? (
+        <WorkflowStartPage
+          onBack={() => navigate(automationsAreaPath("workflows"))}
+          onBlank={() => navigate(blankWorkflowPath(), { replace: true })}
+          onTemplate={(id) => navigate(workflowTemplatePath(id), { replace: true })}
+        />
+      ) : (
+        <WorkflowBuilderPage
+          workflowId={workflowId ?? null}
+          onSaved={workflows.refresh}
+          onCreated={(id) => navigate(workflowEditPath(id), { replace: true })}
+          onOpenView={(id) => navigate(workflowPath(id))}
+          onDeleted={() => navigate(automationsAreaPath("workflows"), { replace: true })}
+          onExit={(id) => navigate(id ? workflowPath(id) : automationsAreaPath("workflows"))}
+          initialPanel={initialPanel}
+          // Read once by the builder (its first render), so a create that
+          // moves to the edit route keeps the same builder.
+          seedSpec={template ? workflowTemplateSpec(template, localTimeZone()) : null}
+        />
+      )}
     </motion.div>
   );
 }

@@ -300,6 +300,8 @@ describe("the schedule panel's frame", () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: /New schedule/ }));
     const dialog = await screen.findByRole("dialog");
-    expect(dialog).toHaveAttribute("data-schedule-panel", "sheet");
+    // The panel pattern's BottomSheet (plan 50 R1): the form inside, under a drag handle.
+    expect(dialog.querySelector('[data-schedule-panel="sheet"]')).not.toBeNull();
+    expect(dialog.querySelector("[data-sheet-handle]")).not.toBeNull();
   });
 });

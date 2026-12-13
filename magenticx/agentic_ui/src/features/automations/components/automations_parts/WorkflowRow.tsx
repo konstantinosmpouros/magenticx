@@ -1,21 +1,29 @@
 /**
  * One workflow on the Automations page (its Workflows tab), in the shared row
- * anatomy: the workflow icon, its name with its newest run's status, whatever
- * started it (Running / Succeeded / Failed / Not run …), its one-line
- * description, "schedule · next · last run · version", Run, and a ⋯ menu (Open, Edit in
- * builder, Pause / Resume schedule, Delete). A click on the row opens it.
+ * anatomy (plan 50 R1): the workflow icon, its name over its one-line
+ * description and "schedule · next · last run · version"; on the right its
+ * run strip (the last runs, desktop), its newest run's status chip (Running /
+ * Waiting / Succeeded / Failed / Not run …; a click opens that run), a quick
+ * Run (desktop) and a ⋯ menu (Run, Open, Edit in builder, Pause / Resume
+ * schedule, Delete — a sheet on a phone). A click on the row opens it.
  */
 import * as React from "react";
 import { ArrowUpRight, CalendarClock, Pause, Pencil, Play, Trash2 } from "lucide-react";
 
-import type { AutomationRowAction, WorkflowAutomationItem } from "@/shared/lib/types";
+import type {
+  AutomationRowAction,
+  WorkflowAutomationItem,
+  WorkflowRunTick,
+} from "@/shared/lib/types";
 import {
   AutomationRowFrame,
-  RowActionButton,
   RowBody,
   RowIconTile,
   RowMenu,
+  RowQuickAction,
 } from "@/features/automations/components/automations_parts/AutomationRow";
+import { RowStatusChip } from "@/features/automations/components/automations_parts/RowStatusChip";
+import { RunStrip } from "@/features/automations/components/automations_parts/RunStrip";
 import { automationKind } from "@/features/automations/lib/kinds";
 import { workflowRowMeta, workflowRunStatus } from "@/features/automations/lib/rows";
 
@@ -24,7 +32,11 @@ export type WorkflowRowProps = {
   now: Date;
   index: number;
   reduceMotion: boolean;
+  /** The last runs, oldest first (`useWorkflowRunStrips`); none = no strip. */
+  runs?: readonly WorkflowRunTick[];
   onOpen: (workflowId: string) => void;
+  /** Open one run of it (the chip opens its newest). Without it the chip is plain. */
+  onOpenRun?: (workflowId: string, runId: string) => void;
   onEdit: (workflowId: string) => void;
   /** Resolves when the run started (or the view opened); the button spins until then. */
   onRunNow: (workflowId: string) => Promise<void>;
@@ -36,8 +48,22 @@ export type WorkflowRowProps = {
   onSetSchedulePaused?: (workflowId: string, paused: boolean) => Promise<void>;
 };
 
+const NO_RUNS: readonly WorkflowRunTick[] = [];
+
 export const WorkflowRow = React.forwardRef<HTMLLIElement, WorkflowRowProps>(function WorkflowRow(
-  { item, now, index, reduceMotion, onOpen, onEdit, onRunNow, onDelete, onSetSchedulePaused },
+  {
+    item,
+    now,
+    index,
+    reduceMotion,
+    runs = NO_RUNS,
+    onOpen,
+    onOpenRun,
+    onEdit,
+    onRunNow,
+    onDelete,
+    onSetSchedulePaused,
+  },
   ref,
 ) {
   const { workflow } = item;
@@ -45,6 +71,8 @@ export const WorkflowRow = React.forwardRef<HTMLLIElement, WorkflowRowProps>(fun
   const schedule = workflow.schedule ?? null;
   const paused = schedule?.status === "paused";
   const canToggle = Boolean(onSetSchedulePaused && schedule && schedule.status !== "finished");
+  const status = workflowRunStatus(workflow);
+  const lastRun = workflow.lastRun ?? null;
 
   const runNow = async () => {
     setStarting(true);
@@ -56,6 +84,7 @@ export const WorkflowRow = React.forwardRef<HTMLLIElement, WorkflowRowProps>(fun
   };
 
   const actions: AutomationRowAction[] = [
+    { id: "run", label: "Run", icon: Play, disabled: starting, onSelect: () => void runNow() },
     { id: "open", label: "Open", icon: ArrowUpRight, onSelect: () => onOpen(workflow.id) },
     { id: "edit", label: "Edit in builder", icon: Pencil, onSelect: () => onEdit(workflow.id) },
     ...(canToggle && onSetSchedulePaused
@@ -83,13 +112,33 @@ export const WorkflowRow = React.forwardRef<HTMLLIElement, WorkflowRowProps>(fun
       <RowIconTile icon={automationKind("workflow").icon} />
       <RowBody
         name={workflow.name}
-        status={workflowRunStatus(workflow)}
         description={workflow.description}
         meta={workflowRowMeta(workflow, now)}
         metaTestId="workflow-meta-line"
         onOpen={() => onOpen(workflow.id)}
       />
-      <RowActionButton label="Run" icon={Play} busy={starting} onClick={() => void runNow()} />
+      <RunStrip ticks={runs} className="mr-1 max-sm:hidden" />
+      {status ? (
+        lastRun && onOpenRun ? (
+          <button
+            type="button"
+            onClick={() => onOpenRun(workflow.id, lastRun.id)}
+            aria-label={`Open the last run: ${status.label}`}
+            className="touch-hit relative z-10 flex-shrink-0 rounded-full focus-ring"
+          >
+            <RowStatusChip status={status} compact />
+          </button>
+        ) : (
+          <RowStatusChip status={status} compact />
+        )
+      ) : null}
+      <RowQuickAction
+        label="Run"
+        tooltip="Run now"
+        icon={Play}
+        busy={starting}
+        onClick={() => void runNow()}
+      />
       <RowMenu name={workflow.name} actions={actions} />
     </AutomationRowFrame>
   );

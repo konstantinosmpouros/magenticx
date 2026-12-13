@@ -282,7 +282,7 @@ export const LESSONS: Lesson[] = [
       {
         id: "automation-workflow",
         target: "workflow-trigger",
-        route: "/workflows/new",
+        route: "/workflows/new?blank=1",
         title: "Or build a workflow",
         body: "Start with a trigger — a schedule or a manual run — then add steps after it.",
         side: "bottom",
@@ -291,7 +291,7 @@ export const LESSONS: Lesson[] = [
       },
       {
         id: "automation-steps",
-        route: "/workflows/new",
+        route: "/workflows/new?blank=1",
         target: "workflow-palette",
         first: true,
         title: "Add steps",
@@ -302,7 +302,7 @@ export const LESSONS: Lesson[] = [
       },
       {
         id: "automation-workflow-save",
-        route: "/workflows/new",
+        route: "/workflows/new?blank=1",
         target: "workflow-save",
         title: "Save it",
         body: "Run it now, or let its trigger start it.",

@@ -1,7 +1,8 @@
 /**
  * The New / Edit schedule panel: a centred dialog on desktop (shared/ui
- * dialog), a full-height bottom sheet on phones (shared/ui sheet, under
- * 768px via useIsMobile). Both share one body — a fixed header (title and
+ * dialog), a near-full-height bottom sheet on phones (the panel pattern's
+ * `BottomSheet`, under 768px via useIsMobile: drag the handle down, or flick,
+ * to close — plan 50 R1). Both share one body — a fixed header (title and
  * close), the optional "From template" line, then the form, whose steps
  * scroll above its sticky footer. Radix owns the focus trap and Esc.
  *
@@ -20,7 +21,7 @@ import { useIsMobile } from "@/shared/hooks/use-mobile";
 import { EASE_ENTER, EASE_EXIT } from "@/shared/lib/motion/panels";
 import { cn } from "@/shared/lib/utils";
 import { Dialog, DialogClose, DialogOverlay, DialogPortal, DialogTitle } from "@/shared/ui/dialog";
-import { Sheet, SheetContent } from "@/shared/ui/sheet";
+import { BottomSheet } from "@/shared/ui/panel";
 import ScheduleForm from "@/features/automations/components/automations_parts/ScheduleForm";
 import { ICON_BUTTON } from "@/features/automations/lib/styles";
 
@@ -69,17 +70,22 @@ function SchedulePanelBody({
   submitError,
   onSubmit,
   onClose,
-}: Omit<ScheduleDialogProps, "open">) {
+  inSheet = false,
+}: Omit<ScheduleDialogProps, "open"> & {
+  /** In the phone sheet, which names the dialog itself: the title is a plain heading. */
+  inSheet?: boolean;
+}) {
   const editing = mode === "edit";
+  const Title = inSheet ? "h2" : DialogTitle;
   // The template line is dismissed per form: a new form (another template) shows it again.
   const [dismissedFor, setDismissedFor] = React.useState<string | null>(null);
   const showTemplate = Boolean(templateLabel) && dismissedFor !== formKey;
   return (
     <>
       <div className="flex flex-shrink-0 items-center gap-2 border-b border-border py-3 pl-4 pr-2.5 sm:py-3.5 sm:pl-6 sm:pr-4">
-        <DialogTitle className="min-w-0 flex-1 text-base font-semibold leading-tight">
+        <Title className="min-w-0 flex-1 text-base font-semibold leading-tight">
           {editing ? "Edit schedule" : "New schedule"}
-        </DialogTitle>
+        </Title>
         <DialogClose aria-label="Close" disabled={submitting} className={ICON_BUTTON}>
           <X className="h-[17px] w-[17px]" aria-hidden />
         </DialogClose>
@@ -125,20 +131,19 @@ export function ScheduleDialog({ open, ...body }: ScheduleDialogProps) {
   };
 
   if (phone) {
+    // Covers the page's box (the route view), not the whole app; a submit in
+    // flight keeps it open, as the dialog does.
     return (
-      <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent
-          side="bottom"
-          hideClose
-          aria-describedby={undefined}
-          data-schedule-panel="sheet"
-          onOpenAutoFocus={focusInstruction}
-          className="flex h-[calc(100dvh-1.75rem)] flex-col gap-0 overflow-hidden rounded-t-[1.4rem] border-border p-0 outline-none"
-        >
-          <div aria-hidden className="mx-auto mt-2 h-1 w-10 flex-shrink-0 rounded-full bg-muted-foreground/25" />
-          <SchedulePanelBody {...body} />
-        </SheetContent>
-      </Sheet>
+      <BottomSheet
+        open={open}
+        onClose={() => onOpenChange(false)}
+        label={body.mode === "edit" ? "Edit schedule" : "New schedule"}
+        className="h-[calc(100%-1.75rem)] max-h-none"
+      >
+        <div data-schedule-panel="sheet" className="flex min-h-0 flex-1 flex-col">
+          <SchedulePanelBody {...body} inSheet />
+        </div>
+      </BottomSheet>
     );
   }
 

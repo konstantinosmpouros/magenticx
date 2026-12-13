@@ -1,7 +1,7 @@
 import * as React from "react";
 import { CircleAlert } from "lucide-react";
 
-import type { AutomationSort, WorkflowAutomationItem } from "@/shared/lib/types";
+import type { AutomationSort, WorkflowAutomationItem, WorkflowRunTick } from "@/shared/lib/types";
 import {
   AutomationList,
   AutomationListSkeleton,
@@ -15,10 +15,10 @@ import { automationItemId } from "@/features/automations/lib/kinds";
 
 /**
  * The Automations page's Workflows tab: the user's workflows as rows (the
- * schedules' row anatomy), searched and sorted from the page's toolbar, and
- * with none yet a hero whose action opens the builder. A workflow is
- * scheduled through its own start node in the builder — never from the
- * Schedules tab.
+ * schedules' row anatomy, plus each one's run strip), searched and sorted
+ * from the page's toolbar, and with none yet a hero whose action opens the
+ * builder. A workflow is scheduled through its own start node in the builder
+ * — never from the Schedules tab.
  */
 export function WorkflowsArea({
   items,
@@ -28,10 +28,12 @@ export function WorkflowsArea({
   now,
   reduceMotion,
   onOpen,
+  onOpenRun,
   onEdit,
   onRunNow,
   onDelete,
   onSetSchedulePaused,
+  runStrips,
   query,
   onQueryChange,
   sort,
@@ -47,6 +49,10 @@ export function WorkflowsArea({
   now: Date;
   reduceMotion: boolean;
   onOpen: (workflowId: string) => void;
+  /** Open one of a workflow's runs (its chip opens the newest). */
+  onOpenRun?: (workflowId: string, runId: string) => void;
+  /** Each workflow's last runs, oldest first, by id (`useWorkflowRunStrips`). */
+  runStrips?: Readonly<Record<string, readonly WorkflowRunTick[]>>;
   onEdit: (workflowId: string) => void;
   onRunNow: (workflowId: string) => Promise<void>;
   onDelete: (workflowId: string) => void;
@@ -91,7 +97,9 @@ export function WorkflowsArea({
               now={now}
               index={index}
               reduceMotion={reduceMotion}
+              runs={runStrips?.[item.workflow.id]}
               onOpen={onOpen}
+              onOpenRun={onOpenRun}
               onEdit={onEdit}
               onRunNow={onRunNow}
               onDelete={onDelete}

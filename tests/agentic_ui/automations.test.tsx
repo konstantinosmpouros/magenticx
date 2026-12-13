@@ -59,8 +59,8 @@ import { SidebarProvider } from "@/shared/ui/sidebar";
  * opens the schedule panel filled in, in one click (also from `?template=`);
  * the panel refuses a too-short interval or a missing instruction inline —
  * step 1 turns red and the instruction takes focus — and a valid form sends
- * the same payload as before; Pause / Resume on the row and Delete (in its
- * menu, behind a confirm) call the page's handlers; "/tasks" redirects to
+ * the same payload as before; Pause / Resume and Delete (in the row's menu,
+ * Delete behind a confirm) call the page's handlers; "/tasks" redirects to
  * "/automations" with its query.
  *
  * The Workflows tab (`?view=workflows`): the switch and the header's create
@@ -495,14 +495,16 @@ describe("AutomationsPage", () => {
     expect(within(dialog).getByRole("button", { name: "Save" })).toBeInTheDocument();
   });
 
-  it("pauses and resumes from the row, and its chip follows", async () => {
+  it("pauses and resumes from the row's menu, and its chip says the state once", async () => {
     const h = renderPage({ items: [item(), item({ id: "t2", title: "Evening", status: "paused" })] });
-    const [active, paused] = screen.getAllByTestId("automation-row");
-    // "Paused" is said once: the chip, nowhere else on the row.
+    const [, paused] = screen.getAllByTestId("automation-row");
+    // "Paused" is said once: the chip, nowhere else on the row (plan 50: Pause lives in ⋯).
     expect(within(paused!).getAllByText(/paused/i)).toHaveLength(1);
-    fireEvent.click(within(active!).getByRole("button", { name: "Pause" }));
+    fireEvent.keyDown(screen.getByRole("button", { name: "More for Morning briefing" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Pause" }));
     await waitFor(() => expect(h.onUpdate).toHaveBeenCalledWith("t1", { status: "paused" }));
-    fireEvent.click(within(paused!).getByRole("button", { name: "Resume" }));
+    fireEvent.keyDown(screen.getByRole("button", { name: "More for Evening" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Resume" }));
     await waitFor(() => expect(h.onUpdate).toHaveBeenCalledWith("t2", { status: "active" }));
   });
 

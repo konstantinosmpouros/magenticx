@@ -9,6 +9,7 @@ import {
   VIEW_PARAM,
   automationsAreaFromParam,
 } from "@/features/automations/lib/routes";
+import { useWorkflowRunStrips } from "@/features/automations/hooks/useWorkflowRunStrips";
 import { useWorkflowMutations } from "@/features/workflows/hooks/useWorkflowMutations";
 import { useWorkflowQuickRun } from "@/features/workflows/hooks/useWorkflowQuickRun";
 import { useWorkflowSchedulePause } from "@/features/workflows/hooks/useWorkflowSchedulePause";
@@ -36,6 +37,9 @@ const PAGE: Variants = {
 };
 /** The query parameters that open the create form (see the component's doc). */
 const DEEP_LINK_PARAMS = [AGENT_PARAM, TEMPLATE_PARAM] as const;
+
+/** Stable, so the strips hook reads nothing while the Schedules area shows. */
+const NO_WORKFLOWS: never[] = [];
 
 const PAGE_FADE: Variants = {
   hidden: { opacity: 0 },
@@ -88,6 +92,8 @@ export default function AutomationsView() {
     setSchedule: setWorkflowSchedule,
     workflows: workflowList,
   } = workflows;
+  // Only read while the Workflows area shows: the Schedules area has no strips.
+  const runStrips = useWorkflowRunStrips(area === "workflows" ? workflowList : NO_WORKFLOWS);
   // The workflow list loads once per session and polls only while a run is
   // active, so a run started from a workflow's own view (or "Run", which opens
   // it) would be missing from its row on the way back: reload on arrival.
@@ -186,6 +192,8 @@ export default function AutomationsView() {
         onRetryWorkflows={refreshWorkflows}
         onNewWorkflow={() => navigate(newWorkflowPath())}
         onOpenWorkflow={(workflowId) => navigate(workflowPath(workflowId))}
+        onOpenWorkflowRun={(workflowId, runId) => navigate(workflowRunPath(workflowId, runId))}
+        workflowRunStrips={runStrips}
         onEditWorkflow={(workflowId) => navigate(workflowEditPath(workflowId))}
         onRunWorkflow={runWorkflow}
         onDeleteWorkflow={deleteWorkflow}

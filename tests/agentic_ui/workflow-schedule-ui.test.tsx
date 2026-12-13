@@ -428,19 +428,21 @@ describe("pause / resume on the workflow row and the view header", () => {
   it("the row shows the last run's outcome and the schedule, and pauses / resumes from its menu", async () => {
     const onSetSchedulePaused = vi.fn(async () => undefined);
     const row = (wf: Workflow) => (
-      <ul>
-        <WorkflowRow
-          item={{ kind: "workflow", workflow: wf }}
-          now={now}
-          index={0}
-          reduceMotion
-          onOpen={vi.fn()}
-          onEdit={vi.fn()}
-          onRunNow={vi.fn(async () => undefined)}
-          onDelete={vi.fn()}
-          onSetSchedulePaused={onSetSchedulePaused}
-        />
-      </ul>
+      <TooltipProvider>
+        <ul>
+          <WorkflowRow
+            item={{ kind: "workflow", workflow: wf }}
+            now={now}
+            index={0}
+            reduceMotion
+            onOpen={vi.fn()}
+            onEdit={vi.fn()}
+            onRunNow={vi.fn(async () => undefined)}
+            onDelete={vi.fn()}
+            onSetSchedulePaused={onSetSchedulePaused}
+          />
+        </ul>
+      </TooltipProvider>
     );
     const openMenu = async () => {
       fireEvent.keyDown(screen.getByRole("button", { name: "More for Digest" }), { key: "Enter" });

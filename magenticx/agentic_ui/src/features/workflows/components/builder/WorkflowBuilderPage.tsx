@@ -13,8 +13,9 @@ import { WorkflowBuilderWorkspace } from "./WorkflowBuilderWorkspace";
 /**
  * `/workflows/new` and `/workflows/:workflowId/edit` (plan 38, step 3).
  *
- * Gathers what the builder starts from — the workflow's saved spec (edit) or
- * a new, empty one (no name, no steps), and the step catalogue — and wires
+ * Gathers what the builder starts from — the workflow's saved spec (edit), a
+ * starter template's (`seedSpec`, from the start page) or a new, empty one (no
+ * name, no steps), and the step catalogue — and wires
  * where it goes after. A create moves the URL to the new workflow's edit
  * route without remounting the builder: the workflow it just made is kept
  * here, so the edit route does not load it again.
@@ -30,6 +31,7 @@ export function WorkflowBuilderPage({
   onDeleted,
   onExit,
   initialPanel = null,
+  seedSpec = null,
 }: WorkflowBuilderPageProps) {
   useSidebarFocusMode();
   const catalog = useWorkflowCatalog();
@@ -37,7 +39,8 @@ export function WorkflowBuilderPage({
   const [created, setCreated] = React.useState<Workflow | null>(null);
   const continuing = Boolean(workflowId && created?.id === workflowId);
   const { workflow, isLoading, error } = useWorkflow(continuing ? "" : (workflowId ?? ""));
-  const [fresh] = React.useState<WorkflowSpec>(() => newWorkflowSpec());
+  // Read once: the route remounts the page for another template.
+  const [fresh] = React.useState<WorkflowSpec>(() => seedSpec ?? newWorkflowSpec());
 
   const handleSaved = React.useCallback(
     (saved: Workflow | null) => {

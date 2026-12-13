@@ -142,3 +142,9 @@ export const HISTORY_PANEL = "rounded-[1.4rem] bg-muted/30";
 /** The History panel's row actions: the secondary pill with tighter padding and text for the narrow drawer. */
 export const HISTORY_ROW_BUTTON =
   "inline-flex min-h-[2.5rem] flex-shrink-0 items-center gap-1.5 rounded-full border border-border/70 bg-card/60 px-3 py-1.5 text-[13px] font-medium text-foreground transition-colors disabled:pointer-events-none disabled:opacity-60 focus-ring [@media(hover:hover)]:hover:bg-[hsl(var(--hover-surface))] [@media(pointer:coarse)]:min-h-11";
+
+/**
+ * Whether the new-workflow start page offers "Build it with the agent"
+ * (plan 50): off until the Workflow builder agent ships (R10), which flips it.
+ */
+export const DESCRIBE_IT_ENABLED = false;

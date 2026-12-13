@@ -15,6 +15,7 @@ import type {
   ScheduledTaskUpdatePayload,
   Workflow,
   WorkflowAutomationItem,
+  WorkflowRunTick,
 } from "@/shared/lib/types";
 import { useToast } from "@/shared/hooks/use-toast";
 import { toastError } from "@/shared/lib/toast";
@@ -31,6 +32,7 @@ import { AutomationToolbar } from "@/features/automations/components/automations
 import { EmptyState } from "@/features/automations/components/automations_parts/EmptyState";
 import { ErrorState } from "@/features/automations/components/automations_parts/ErrorState";
 import { NoMatch } from "@/features/automations/components/automations_parts/NoMatch";
+import { RowActionSheetProvider } from "@/features/automations/components/automations_parts/RowActionSheet";
 import { ScheduleRow } from "@/features/automations/components/automations_parts/ScheduleRow";
 import { ScheduleDialog } from "@/features/automations/components/automations_parts/ScheduleDialog";
 import { TemplateSection } from "@/features/automations/components/automations_parts/TemplateSection";
@@ -41,7 +43,12 @@ import {
   sortAutomations,
   statusFilterCounts,
 } from "@/features/automations/lib/filters";
-import { AUTOMATION_AREAS, areaKind, automationItemId, automationKind } from "@/features/automations/lib/kinds";
+import {
+  AUTOMATION_AREAS,
+  areaKind,
+  automationItemId,
+  automationKind,
+} from "@/features/automations/lib/kinds";
 import { scheduleName } from "@/features/automations/lib/rows";
 import { PRIMARY_BUTTON } from "@/features/automations/lib/styles";
 import { findTemplate } from "@/features/automations/lib/templates";
@@ -86,6 +93,10 @@ type AutomationsPageProps = {
   onNewWorkflow?: () => void;
   /** Open a workflow's view (`/workflows/:id`). */
   onOpenWorkflow?: (workflowId: string) => void;
+  /** Open one run of a workflow (`/workflows/:id/runs/:runId`): a row's status chip. */
+  onOpenWorkflowRun?: (workflowId: string, runId: string) => void;
+  /** Each workflow's last runs, oldest first, by id: the rows' run strips. */
+  workflowRunStrips?: Readonly<Record<string, readonly WorkflowRunTick[]>>;
   /** Open the builder on a workflow (`/workflows/:id/edit`). */
   onEditWorkflow?: (workflowId: string) => void;
   /**
@@ -151,8 +162,10 @@ const NO_WORKFLOWS: Workflow[] = [];
  * tabs (Schedules | Workflows, kept in the URL as `?view=`) with search,
  * filter and sort, then the tab itself.
  *
- * Both tabs are one bordered list of rows in the same anatomy (icon tile,
- * name and one status chip, one meta line, a ghost action, a ⋯ menu).
+ * The two areas stay separate (plan 50 R1): never one merged list. Both are
+ * one bordered list of rows in the same anatomy (icon tile, name over one
+ * meta line, then on the right one compact status chip, a quick action and a
+ * ⋯ menu — a bottom sheet with a drag handle on a phone).
  *
  * Schedules: your schedules, then "Templates". With nothing yet, a short
  * empty state sits above the full template grid. New schedule, a template, a
@@ -160,10 +173,11 @@ const NO_WORKFLOWS: Workflow[] = [];
  * phones), filled in from the template or the schedule; after a create, the
  * new row scrolls into view and pulses once.
  *
- * Workflows: Run, and Open / Edit in builder / Pause or Resume schedule /
- * Delete (behind a confirm) in the menu; a click on the row opens it; "New
- * workflow" opens the builder. A workflow is scheduled through its own start
- * node, never from the Schedules tab.
+ * Workflows: a run strip (the last runs), the newest run's chip (opens that
+ * run), a quick Run, and Run / Open / Edit in builder / Pause or Resume
+ * schedule / Delete (behind a confirm) in the menu; a click on the row opens
+ * it; "New workflow" opens the start page (`/workflows/new`). A workflow is
+ * scheduled through its own start node, never from the Schedules tab.
  */
 export default function AutomationsPage({
   onClose,
@@ -188,6 +202,8 @@ export default function AutomationsPage({
   onRetryWorkflows,
   onNewWorkflow = noop,
   onOpenWorkflow = noop,
+  onOpenWorkflowRun,
+  workflowRunStrips,
   onEditWorkflow = noop,
   onRunWorkflow,
   onDeleteWorkflow,
@@ -401,6 +417,8 @@ export default function AutomationsPage({
         now={now}
         reduceMotion={reduceMotion}
         onOpen={onOpenWorkflow}
+        onOpenRun={onOpenWorkflowRun}
+        runStrips={workflowRunStrips}
         onEdit={onEditWorkflow}
         onRunNow={runWorkflow}
         onSetSchedulePaused={onSetWorkflowSchedulePaused ? setWorkflowSchedulePaused : undefined}
@@ -475,108 +493,110 @@ export default function AutomationsPage({
 
   return (
     <TooltipProvider delayDuration={200}>
-      <div className="flex h-full flex-col bg-background">
-        {/* Page header: the title and the tab's create action. */}
-        <header className="relative flex-shrink-0 px-4 pt-4 sm:px-8 sm:pt-10">
-          <div className="mx-auto flex w-full max-w-[60rem] items-center gap-3">
-            {/* On mobile the sidebar is an overlay sheet — once collapsed
+      <RowActionSheetProvider>
+        <div className="relative flex h-full flex-col bg-background">
+          {/* Page header: the title and the tab's create action. */}
+          <header className="relative flex-shrink-0 px-4 pt-4 sm:px-8 sm:pt-10">
+            <div className="mx-auto flex w-full max-w-[60rem] items-center gap-3">
+              {/* On mobile the sidebar is an overlay sheet — once collapsed
                 it's gone, and this page covers ChatHeader's own trigger.
                 Mirror that md:hidden toggle here so there's always a way
                 back to the sidebar from the Automations page. */}
-            <SidebarTrigger
-              aria-label="Toggle sidebar"
-              className="-ml-2 inline-flex h-10 w-10 flex-shrink-0 rounded-xl bg-transparent text-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:bg-[hsl(var(--hover-surface-strong))] focus-visible:ring-2 focus-visible:ring-ring md:hidden [&_svg]:size-5"
-            />
-            <h1 className="min-w-0 flex-1 text-xl font-semibold tracking-tight text-foreground sm:text-[1.625rem] sm:leading-tight">
-              Automations
-            </h1>
-            <button
-              type="button"
-              data-tour={area === "schedules" ? "automations-new" : undefined}
-              onClick={onCreateInArea}
-              className={cn(PRIMARY_BUTTON, "h-9 max-[480px]:w-11 max-[480px]:px-0")}
-            >
-              <Plus className="h-4 w-4" aria-hidden />
-              <span className="max-[480px]:sr-only">{createMeta.createLabel}</span>
-            </button>
-          </div>
-          {/* The tabs left, the tools (search, filter, sort) right, over a hairline. */}
-          <div className="mx-auto mt-4 flex w-full max-w-[60rem] flex-wrap-reverse items-center justify-between gap-x-2 gap-y-2 border-b border-border/60 sm:mt-5">
-            <UnderlineTabs
-              tabs={AUTOMATION_AREAS}
-              value={area}
-              onChange={onAreaChange}
-              label="Automation type"
-              bordered={false}
-              data-tour="automations-area"
-            />
-            <AutomationToolbar
-              searchLabel={area === "workflows" ? "Search workflows" : "Search schedules"}
-              query={query}
-              onQueryChange={setQuery}
-              {...(area === "schedules" ? { filter, onFilterChange: setFilter, counts } : {})}
-              sort={sort}
-              onSortChange={setSort}
-            />
-          </div>
-        </header>
+              <SidebarTrigger
+                aria-label="Toggle sidebar"
+                className="-ml-2 inline-flex h-10 w-10 flex-shrink-0 rounded-xl bg-transparent text-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:bg-[hsl(var(--hover-surface-strong))] focus-visible:ring-2 focus-visible:ring-ring md:hidden [&_svg]:size-5"
+              />
+              <h1 className="min-w-0 flex-1 text-xl font-semibold tracking-tight text-foreground sm:text-[1.625rem] sm:leading-tight">
+                Automations
+              </h1>
+              <button
+                type="button"
+                data-tour={area === "schedules" ? "automations-new" : undefined}
+                onClick={onCreateInArea}
+                className={cn(PRIMARY_BUTTON, "h-9 max-[480px]:w-11 max-[480px]:px-0")}
+              >
+                <Plus className="h-4 w-4" aria-hidden />
+                <span className="max-[480px]:sr-only">{createMeta.createLabel}</span>
+              </button>
+            </div>
+            {/* The tabs left, the tools (search, filter, sort) right, over a hairline. */}
+            <div className="mx-auto mt-4 flex w-full max-w-[60rem] flex-wrap-reverse items-center justify-between gap-x-2 gap-y-2 border-b border-border/60 sm:mt-5">
+              <UnderlineTabs
+                tabs={AUTOMATION_AREAS}
+                value={area}
+                onChange={onAreaChange}
+                label="Automation type"
+                bordered={false}
+                data-tour="automations-area"
+              />
+              <AutomationToolbar
+                searchLabel={area === "workflows" ? "Search workflows" : "Search schedules"}
+                query={query}
+                onQueryChange={setQuery}
+                {...(area === "schedules" ? { filter, onFilterChange: setFilter, counts } : {})}
+                sort={sort}
+                onSortChange={setSort}
+              />
+            </div>
+          </header>
 
-        {/* Body */}
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-8">
-          <div className="mx-auto w-full max-w-[60rem] pb-16 pt-5">
-            <CardLayoutProvider value={layoutArmed}>{body}</CardLayoutProvider>
+          {/* Body */}
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-8">
+            <div className="mx-auto w-full max-w-[60rem] pb-16 pt-5">
+              <CardLayoutProvider value={layoutArmed}>{body}</CardLayoutProvider>
+            </div>
           </div>
         </div>
-      </div>
 
-      <ScheduleDialog
-        open={form.open}
-        mode={form.open ? form.mode : "create"}
-        formKey={form.open ? form.key : "closed"}
-        agents={agents}
-        initial={form.open ? form.initial : undefined}
-        templateLabel={form.open ? form.templateLabel : null}
-        submitting={submitting}
-        submitError={submitError}
-        onSubmit={(payload) => void handleSubmit(payload)}
-        onClose={closeForm}
-      />
+        <ScheduleDialog
+          open={form.open}
+          mode={form.open ? form.mode : "create"}
+          formKey={form.open ? form.key : "closed"}
+          agents={agents}
+          initial={form.open ? form.initial : undefined}
+          templateLabel={form.open ? form.templateLabel : null}
+          submitting={submitting}
+          submitError={submitError}
+          onSubmit={(payload) => void handleSubmit(payload)}
+          onClose={closeForm}
+        />
 
-      <ConfirmDialog
-        open={deleteTarget !== null}
-        onOpenChange={(open) => {
-          if (!open) setDeleteTarget(null);
-        }}
-        title="Delete this schedule?"
-        description={
-          <>
-            <span className="font-medium text-foreground">
-              {deleteTarget ? scheduleName(deleteTarget) : "This schedule"}
-            </span>{" "}
-            stops running. Conversations from earlier runs stay in your chats.
-          </>
-        }
-        confirmLabel="Delete schedule"
-        onConfirm={confirmDelete}
-      />
+        <ConfirmDialog
+          open={deleteTarget !== null}
+          onOpenChange={(open) => {
+            if (!open) setDeleteTarget(null);
+          }}
+          title="Delete this schedule?"
+          description={
+            <>
+              <span className="font-medium text-foreground">
+                {deleteTarget ? scheduleName(deleteTarget) : "This schedule"}
+              </span>{" "}
+              stops running. Conversations from earlier runs stay in your chats.
+            </>
+          }
+          confirmLabel="Delete schedule"
+          onConfirm={confirmDelete}
+        />
 
-      <ConfirmDialog
-        open={workflowDeleteTarget !== null}
-        onOpenChange={(open) => {
-          if (!open) setWorkflowDeleteTarget(null);
-        }}
-        title="Delete this workflow?"
-        description={
-          <>
-            <span className="font-medium text-foreground">
-              {workflowDeleteTarget?.name || "This workflow"}
-            </span>{" "}
-            and its run history are deleted; a run in progress is cancelled first.
-          </>
-        }
-        confirmLabel="Delete workflow"
-        onConfirm={confirmWorkflowDelete}
-      />
+        <ConfirmDialog
+          open={workflowDeleteTarget !== null}
+          onOpenChange={(open) => {
+            if (!open) setWorkflowDeleteTarget(null);
+          }}
+          title="Delete this workflow?"
+          description={
+            <>
+              <span className="font-medium text-foreground">
+                {workflowDeleteTarget?.name || "This workflow"}
+              </span>{" "}
+              and its run history are deleted; a run in progress is cancelled first.
+            </>
+          }
+          confirmLabel="Delete workflow"
+          onConfirm={confirmWorkflowDelete}
+        />
+      </RowActionSheetProvider>
     </TooltipProvider>
   );
 }

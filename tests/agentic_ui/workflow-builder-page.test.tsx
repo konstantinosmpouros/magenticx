@@ -124,8 +124,10 @@ vi.mock("@xyflow/react", async () => {
 });
 
 import catalog from "./fixtures/workflow-catalog.json";
+import scheduleKind from "./fixtures/workflow-catalog-schedule.json";
 import WorkflowBuilderPage from "@/features/workflows/components/builder/WorkflowBuilderPage";
 import { workflowEditPath, workflowPath } from "@/features/workflows/lib/routes";
+import { findWorkflowTemplate, workflowTemplateSpec } from "@/features/workflows/lib/starterTemplates";
 import { ApiError } from "@/shared/lib/http";
 import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
 import { PALETTE_OPEN_STORAGE_KEY } from "@/features/workflows/lib/builder/consts";
@@ -675,5 +677,65 @@ describe("workflow builder page", () => {
   it("links: edit and view routes", () => {
     expect(workflowEditPath("wf-9")).toBe("/workflows/wf-9/edit");
     expect(workflowPath("wf-9")).toBe("/workflows/wf-9");
+  });
+});
+
+describe("a new workflow seeded from a starter template (plan 50 R1)", () => {
+  const renderSeeded = (seedSpec: WorkflowSpec) =>
+    render(
+      <MemoryRouter initialEntries={["/workflows/new"]}>
+        <TooltipProvider>
+          <SidebarProvider defaultOpen>
+            <Routes>
+              <Route
+                path="/workflows/new"
+                element={
+                  <WorkflowBuilderPage
+                    workflowId={null}
+                    seedSpec={seedSpec}
+                    onSaved={spies.onSaved}
+                    onCreated={vi.fn()}
+                    onOpenView={spies.onOpenView}
+                    onDeleted={spies.onDeleted}
+                    onExit={spies.onExit}
+                  />
+                }
+              />
+            </Routes>
+          </SidebarProvider>
+        </TooltipProvider>
+      </MemoryRouter>,
+    );
+
+  it("opens the builder on the template's steps and creates it as seeded", async () => {
+    const template = findWorkflowTemplate("watch")!;
+    let created: WorkflowSpec | null = null;
+    api.createWorkflow.mockImplementation(async (_user: string, spec: WorkflowSpec) => {
+      created = spec;
+      return saved(spec, 1);
+    });
+    // This template starts on a schedule: the catalogue with the schedule trigger.
+    api.getWorkflowCatalog.mockResolvedValue([...catalog, scheduleKind]);
+    renderSeeded(workflowTemplateSpec(template, "Europe/Athens"));
+    await canvas();
+    for (const step of template.spec.nodes) {
+      await waitFor(() => expect(node(step.id)).not.toBeNull());
+    }
+    expect(screen.getByLabelText("Workflow name")).toHaveValue("Watch a page for changes");
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    await waitFor(() => expect(api.createWorkflow).toHaveBeenCalledTimes(1));
+    const sent = created as unknown as WorkflowSpec;
+    expect(sent.nodes.map((n) => [n.id, n.kind])).toEqual(
+      template.spec.nodes.map((n) => [n.id, n.kind]),
+    );
+    expect(sent.edges).toEqual(template.spec.edges);
+  });
+
+  it("leaves what only the user can say to the checks (a tool to pick)", async () => {
+    renderSeeded(workflowTemplateSpec(findWorkflowTemplate("post")!, null));
+    await canvas();
+    fireEvent.click(await screen.findByRole("button", { name: "Create" }));
+    await waitFor(() => expect(screen.getAllByText(/Pick a tool\./).length).toBeGreaterThan(0));
+    expect(api.createWorkflow).not.toHaveBeenCalled();
   });
 });

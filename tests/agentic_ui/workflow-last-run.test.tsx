@@ -11,6 +11,7 @@ import {
 import { WorkflowListSchema, WorkflowSchema } from "@/shared/lib/schemas";
 import type { Workflow, WorkflowLastRun, WorkflowSchedule } from "@/shared/lib/types";
 import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
+import { TooltipProvider } from "@/shared/ui/tooltip";
 
 /**
  * A workflow row's status and "Last run …" come from its newest run of any
@@ -106,19 +107,22 @@ describe("a workflow row reads its newest run", () => {
   });
 
   it("renders the chip and the meta line on the row", () => {
+    // The row's quick Run has a tooltip: the page's TooltipProvider stands around it.
     render(
-      <ul>
-        <WorkflowRow
-          item={{ kind: "workflow", workflow: workflow({ lastRun: lastRun() }) }}
-          now={now}
-          index={0}
-          reduceMotion
-          onOpen={vi.fn()}
-          onEdit={vi.fn()}
-          onRunNow={vi.fn(async () => undefined)}
-          onDelete={vi.fn()}
-        />
-      </ul>,
+      <TooltipProvider>
+        <ul>
+          <WorkflowRow
+            item={{ kind: "workflow", workflow: workflow({ lastRun: lastRun() }) }}
+            now={now}
+            index={0}
+            reduceMotion
+            onOpen={vi.fn()}
+            onEdit={vi.fn()}
+            onRunNow={vi.fn(async () => undefined)}
+            onDelete={vi.fn()}
+          />
+        </ul>
+      </TooltipProvider>,
     );
     expect(screen.getByText("Succeeded")).toBeInTheDocument();
     expect(screen.getByTestId("workflow-meta-line")).toHaveTextContent("Last run 2 h ago");

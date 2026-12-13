@@ -3,7 +3,9 @@
  *
  *   /workflows/:workflowId                  a workflow, showing its latest run
  *   /workflows/:workflowId/runs/:runId      …showing that run
- *   /workflows/new                          the builder, a new workflow (step 3)
+ *   /workflows/new                          the new-workflow start page (plan 50 R1)
+ *   /workflows/new?blank=1                  …the builder on an empty canvas
+ *   /workflows/new?template=<id>            …the builder seeded from a starter template
  *   /workflows/:workflowId/edit             the builder, editing one
  *   /workflows/:workflowId/edit?panel=history   …with its History panel open
  *
@@ -12,6 +14,7 @@
  * quick-access list in the sidebar. Prefix-matched, so the shell treats every
  * sub-route as the same page.
  */
+import type { WorkflowNewStart } from "@/shared/lib/types";
 
 export const WORKFLOWS_PATH = "/workflows";
 
@@ -40,8 +43,31 @@ export const workflowPath = (workflowId: string): string =>
 export const workflowRunPath = (workflowId: string, runId: string): string =>
   `${workflowPath(workflowId)}/runs/${encodeURIComponent(runId)}`;
 
-/** The builder for a new workflow. */
+/** The new-workflow start page: Blank, the templates (and, from R10, Describe it). */
 export const newWorkflowPath = (): string => `${WORKFLOWS_PATH}/${NEW_SEGMENT}`;
+
+/** `/workflows/new`'s query: `?blank=1` opens the empty builder, `?template=<id>` a seeded one. */
+export const BLANK_PARAM = "blank";
+export const TEMPLATE_PARAM = "template";
+
+/** The builder on a new, empty workflow (the start page's Blank). */
+export const blankWorkflowPath = (): string => `${newWorkflowPath()}?${BLANK_PARAM}=1`;
+
+/** The builder on a new workflow seeded from a starter template. */
+export const workflowTemplatePath = (templateId: string): string =>
+  `${newWorkflowPath()}?${TEMPLATE_PARAM}=${encodeURIComponent(templateId)}`;
+
+/**
+ * What `/workflows/new` opens for its query: a template wins over `blank`;
+ * neither (or an empty template id) is the start page. Whether the template
+ * exists is the caller's check (an unknown id falls back to the start page).
+ */
+export function workflowNewStart(params: URLSearchParams): WorkflowNewStart {
+  const templateId = params.get(TEMPLATE_PARAM)?.trim();
+  if (templateId) return { kind: "template", templateId };
+  if (params.get(BLANK_PARAM) === "1") return { kind: "blank" };
+  return { kind: "start" };
+}
 
 /** The builder for an existing workflow. */
 export const workflowEditPath = (workflowId: string): string => `${workflowPath(workflowId)}/edit`;
