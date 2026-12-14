@@ -21,6 +21,7 @@ import type {
   WorkflowNodeKindInfo,
   WorkflowSpec,
 } from "@/shared/lib/types";
+import { stepTestFixture } from "./workflowFixture";
 
 const catalog = WorkflowCatalogSchema.parse(catalogJson) as WorkflowNodeKindInfo[];
 const info = (kind: string) => catalog.find((entry) => entry.kind === kind) ?? null;
@@ -66,6 +67,7 @@ function Harness({ initial, issues = [], onClose = vi.fn() }: {
       onConfig={(config) => setCurrent((node) => ({ ...node, config }))}
       onSettings={vi.fn()}
       onKind={vi.fn()}
+      test={stepTestFixture()}
     />
   );
 }
@@ -144,12 +146,14 @@ describe("the step wizard's steps", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("offers Test honestly: the button is off until draft mode", () => {
+  it("offers Execute and Pin on its Test step (plan 50 R7)", () => {
     renderWizard({ initial: step("ask", "llm") });
     fireEvent.click(screen.getByRole("button", { name: /^Step 3: Test/ }));
     const test = screen.getByRole("group", { name: "Test" });
-    const execute = within(test).getByLabelText("Execute: Test runs arrive with draft mode");
-    expect(execute.querySelector("button")).toBeDisabled();
+    expect(within(test).getByRole("button", { name: "Execute" })).toBeEnabled();
+    expect(within(test).getByText("Not run yet")).toBeInTheDocument();
+    // Nothing to pin before a run (or a typed pin).
+    expect(within(test).getByRole("switch", { name: "Pin its output" })).toHaveAttribute("aria-disabled", "true");
   });
 });
 

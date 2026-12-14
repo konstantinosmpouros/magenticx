@@ -30,6 +30,7 @@ from sqlalchemy import (
     PrimaryKeyConstraint,
     text,
     UniqueConstraint,
+    Uuid,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -1028,6 +1029,13 @@ class WorkflowRunTable(Base):
     ``workflow_name`` is denormalised so the history still reads after the
     workflow is renamed. ``version_no`` is the published version the engine ran.
 
+    ``mode`` (plan 50 R7): ``live`` runs a published version (``version_no``);
+    ``test`` runs an immutable snapshot of the draft (``test_snapshot_id``,
+    ``version_no`` null), possibly entered at ``start_at`` and ended after
+    ``stop_at`` (Execute step: both the same step), or forked from a finished
+    run (``forked_from_run_id``, Run from here). Schedules only ever start
+    live runs.
+
     Lifecycle (``status``): ``queued`` → ``running`` → ``waiting`` (paused on an
     approval node; the agents stream has ended) → ``running`` again on resume →
     ``succeeded`` | ``failed`` | ``cancelled``. ``updated_at`` moves on every
@@ -1039,12 +1047,20 @@ class WorkflowRunTable(Base):
     __table_args__ = (
         # The run list: one workflow's runs, newest first, keyset-paged.
         Index("ix_workflow_runs_user_workflow_created", "user_id", "workflow_id", text("created_at DESC")),
-        # One live run per workflow per user — enforced by the database, so two
-        # racing "Run" clicks cannot both start one (the loser gets a 409).
+        # The run list filtered by mode, and the per-mode retention.
+        Index(
+            "ix_workflow_runs_user_workflow_mode_created", "user_id", "workflow_id", "mode", text("created_at DESC")
+        ),
+        CheckConstraint("mode IN ('live', 'test')", name="ck_workflow_runs_mode"),
+        # One live run per workflow, user and mode — enforced by the database,
+        # so two racing "Run" clicks cannot both start one (the loser gets a
+        # 409). A test run has its own slot: testing never waits on a live run
+        # parked on an approval.
         Index(
             "uq_workflow_runs_one_live",
             "user_id",
             "workflow_id",
+            "mode",
             unique=True,
             postgresql_where=text(WORKFLOW_RUN_LIVE_STATUSES_SQL),
             sqlite_where=text(WORKFLOW_RUN_LIVE_STATUSES_SQL),
@@ -1068,6 +1084,16 @@ class WorkflowRunTable(Base):
     # 'manual' ("Run now") or 'schedule' (a workflow_schedules fire); event
     # triggers come later (plan 38).
     trigger_kind = Column(String, nullable=False, server_default="manual")
+    # 'live' (a published version) or 'test' (a draft snapshot).
+    mode = Column(String, nullable=False, server_default="live")
+    # The agents service's immutable draft snapshot a test run executes.
+    test_snapshot_id = Column(Uuid(as_uuid=False), nullable=True)
+    # Test runs only: the step the run entered at / ended after.
+    start_at = Column(Text, nullable=True)
+    stop_at = Column(Text, nullable=True)
+    # Run from here: the finished run this one was forked from. Not a foreign
+    # key: the source may be pruned and the fork keeps its own history.
+    forked_from_run_id = Column(Uuid(as_uuid=False), nullable=True)
     status = Column(String, nullable=False, server_default="queued")
     inputs = Column(JSON, nullable=False, default=dict)
     # A short, user-facing reason for failed/cancelled runs — never a traceback.

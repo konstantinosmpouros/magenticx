@@ -74,6 +74,8 @@ export type BuilderFlowOptions = {
   dropEdgeId?: string | null;
   /** The step a touch long-press lifted. */
   carriedId?: string | null;
+  /** Steps with a pinned output (plan 50 R7): a "Pinned" badge. */
+  pinnedNodes?: ReadonlySet<string>;
 };
 
 const branchesFor = (spec: WorkflowSpec, catalog: readonly WorkflowNodeKindInfo[]) =>
@@ -99,6 +101,7 @@ export function specToFlow(
     onInsertOnEdge,
     dropEdgeId = null,
     carriedId = null,
+    pinnedNodes,
   }: BuilderFlowOptions,
 ): { nodes: WorkflowFlowNode[]; edges: WorkflowFlowEdge[] } {
   const branchesOf = branchesFor(spec, catalog);
@@ -160,6 +163,7 @@ export function specToFlow(
         branches: branchesOf.get(node.id) ?? [],
         ...((branchesOf.get(node.id) ?? []).length && nodeHasPlainOut(node, kindInfo) ? { plainOut: true } : {}),
         ...(isTurnedOff(node, kindInfo) ? { off: true } : {}),
+        ...(pinnedNodes?.has(node.id) ? { pinned: true } : {}),
         isTrigger: isTrigger(node.id),
         issueCount,
         hasErrors: errorNodes.has(node.id),

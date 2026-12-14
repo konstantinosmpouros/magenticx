@@ -10,6 +10,7 @@ import {
   workflowEditPath,
   workflowNewStart,
   workflowPath,
+  workflowRunPath,
   workflowTemplatePath,
 } from "@/features/workflows/lib/routes";
 import {
@@ -99,6 +100,7 @@ export default function WorkflowBuilderView() {
           onSaved={workflows.refresh}
           onCreated={(id) => navigate(workflowEditPath(id), { replace: true })}
           onOpenView={(id) => navigate(workflowPath(id))}
+          onOpenRun={(id, runId) => navigate(workflowRunPath(id, runId))}
           onDeleted={() => navigate(automationsAreaPath("workflows"), { replace: true })}
           onExit={(id) => navigate(id ? workflowPath(id) : automationsAreaPath("workflows"))}
           initialPanel={initialPanel}

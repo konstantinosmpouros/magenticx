@@ -146,6 +146,7 @@ function Route_() {
       onSaved={vi.fn()}
       onCreated={(id) => navigate(workflowEditPath(id), { replace: true })}
       onOpenView={vi.fn()}
+      onOpenRun={vi.fn()}
       onDeleted={vi.fn()}
       onExit={vi.fn()}
       initialPanel={panel === "history" ? "history" : null}

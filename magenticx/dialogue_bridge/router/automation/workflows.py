@@ -22,7 +22,14 @@ Draft vs live: create stores a draft; ``PUT …/draft`` autosaves it (builder
 bucket — it fires every edit pause) and never touches the schedule;
 ``POST …/publish`` makes the draft the live version and only then re-syncs
 the schedule from the **live** spec. Runs use the live version only (409
-``not_live`` before the first Publish), so a draft never runs.
+``not_live`` before the first Publish), so a draft never runs live.
+
+Test runs (plan 50 §3.4, R7): ``POST …/test-runs`` runs a snapshot of the
+draft (whole, one step, from a step, or continuing a finished run) in the run
+bucket, never touching kept variables; ``…/pins`` and ``…/pins/{node_id}``
+read (read bucket) and set / clear (mutate bucket, CSRF) the pinned outputs a
+test run uses instead of running a step; ``…/test-snapshots/{snapshot_id}``
+is the graph a test run ran. Schedules never start test runs.
 
 The literal ``catalog`` and ``validate`` segments are declared before the
 ``{user_id}`` routes so they are never read as a user id. Path ids are
@@ -49,14 +56,20 @@ from schema import (
     WorkflowDraftWrite,
     WorkflowNotify,
     WorkflowOut,
+    WorkflowPinList,
+    WorkflowPinOut,
+    WorkflowPinWrite,
     WorkflowPublish,
     WorkflowRunDetail,
+    WorkflowRunMode,
     WorkflowRunOut,
     WorkflowRunPage,
     WorkflowRunResume,
     WorkflowRunStart,
     WorkflowRunStarted,
     WorkflowScheduleOut,
+    WorkflowTestRunStart,
+    WorkflowTestSnapshotOut,
     WorkflowValidation,
     WorkflowVersionDetailOut,
     WorkflowVersionPage,
@@ -75,6 +88,7 @@ from engine.automation.workflow_runs import (
     resume_workflow_run,
     run_out,
     start_workflow_run,
+    start_workflow_test_run,
     stream_run_events,
 )
 from engine.automation.workflow_schedules import (
@@ -85,14 +99,19 @@ from engine.automation.workflow_schedules import (
 )
 from engine.automation.workflows import (
     create_workflow,
+    delete_pin,
     delete_workflow,
+    get_pin,
+    get_test_snapshot,
     get_workflow,
     get_workflow_catalog,
     get_workflow_tools,
     get_workflow_version,
     list_workflow_versions,
+    list_pins,
     list_workflows,
     publish_workflow,
+    put_pin,
     restore_workflow_version,
     save_workflow_draft,
     set_workflow_notify,
@@ -109,6 +128,11 @@ _ID_PATTERN = r"^[A-Za-z0-9_-]{1,128}$"
 WorkflowId = Path(..., pattern=_ID_PATTERN)
 RunId = Path(..., pattern=_ID_PATTERN)
 VersionNo = Path(..., ge=1, le=1_000_000)
+#: A step id, as the engine names nodes.
+NodeId = Path(..., pattern=r"^[A-Za-z][A-Za-z0-9_-]{0,63}$")
+SnapshotId = Path(
+    ..., pattern=r"^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$"
+)
 
 _RUN_NOT_FOUND = "Workflow run not found."
 
@@ -424,13 +448,132 @@ async def list_my_workflow_runs(
     user_id: str,
     workflow_id: str = WorkflowId,
     cursor: str | None = Query(None, max_length=512),
+    mode: WorkflowRunMode | None = Query(None),
     current_user: AuthUser = Depends(validate_userId),
     _: None = Depends(workflow_read_rate_limit),
     db: AsyncSession = Depends(get_db),
 ) -> WorkflowRunPage:
-    """The workflow's runs, newest first; pass ``nextCursor`` back for more."""
+    """The workflow's runs, newest first; pass ``nextCursor`` back for more.
+    ``?mode=live`` / ``?mode=test`` keeps one kind (default: both)."""
     set_context(user_id=user_id)
-    return await list_runs(db, current_user.id, workflow_id, cursor)
+    return await list_runs(db, current_user.id, workflow_id, cursor, mode)
+
+
+# ---------------------------------------------------------------------------
+# Test runs and pinned outputs (plan 50 §3.4, R7)
+# ---------------------------------------------------------------------------
+@router.post(
+    "/{user_id}/{workflow_id}/test-runs",
+    response_model=WorkflowRunStarted,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def start_my_workflow_test_run(
+    user_id: str,
+    payload: WorkflowTestRunStart,
+    workflow_id: str = WorkflowId,
+    current_user: AuthUser = Depends(validate_userId),
+    _: None = Depends(require_csrf_protection),
+    __: None = Depends(workflow_run_rate_limit),
+    db: AsyncSession = Depends(get_db),
+) -> WorkflowRunStarted:
+    """Test the current **draft** in the background; follow it on its event stream.
+
+    Pinned outputs stand in for their steps; kept variables are read, never
+    written. 422 ``draft_invalid`` (with ``errors``); 409 ``missing_upstream``
+    / ``upstream_changed`` / ``step_not_reached`` / ``unknown_step`` /
+    ``start_in_parallel_path`` (with ``nodeIds``), ``run_not_finished`` /
+    ``run_not_forkable``, ``test_run_in_progress``; 404 an unknown workflow or
+    fork run; 429 past the per-user cap on runs in progress.
+    """
+    set_context(user_id=user_id)
+    run = await start_workflow_test_run(
+        db, current_user.id, workflow_id, payload.inputs,
+        start_at=payload.startAt, stop_at=payload.stopAt, fork_from_run_id=payload.forkFromRunId,
+    )
+    await launch_or_fail(run.id)
+    return WorkflowRunStarted(runId=run.id)
+
+
+@router.get(
+    "/{user_id}/{workflow_id}/test-snapshots/{snapshot_id}",
+    response_model=WorkflowTestSnapshotOut,
+    status_code=status.HTTP_200_OK,
+)
+async def get_my_workflow_test_snapshot(
+    user_id: str,
+    workflow_id: str = WorkflowId,
+    snapshot_id: str = SnapshotId,
+    current_user: AuthUser = Depends(validate_userId),
+    _: None = Depends(workflow_read_rate_limit),
+) -> WorkflowTestSnapshotOut:
+    """The draft snapshot a test run ran (its ``testSnapshotId``): the graph to draw it on."""
+    set_context(user_id=user_id)
+    return await get_test_snapshot(current_user.id, workflow_id, snapshot_id)
+
+
+@router.get("/{user_id}/{workflow_id}/pins", response_model=WorkflowPinList, status_code=status.HTTP_200_OK)
+async def list_my_workflow_pins(
+    user_id: str,
+    workflow_id: str = WorkflowId,
+    current_user: AuthUser = Depends(validate_userId),
+    _: None = Depends(workflow_read_rate_limit),
+) -> WorkflowPinList:
+    """Every pinned output of the workflow."""
+    set_context(user_id=user_id)
+    return await list_pins(current_user.id, workflow_id)
+
+
+@router.get(
+    "/{user_id}/{workflow_id}/pins/{node_id}", response_model=WorkflowPinOut, status_code=status.HTTP_200_OK
+)
+async def get_my_workflow_pin(
+    user_id: str,
+    workflow_id: str = WorkflowId,
+    node_id: str = NodeId,
+    current_user: AuthUser = Depends(validate_userId),
+    _: None = Depends(workflow_read_rate_limit),
+) -> WorkflowPinOut:
+    """One step's pinned output (404 when it has none)."""
+    set_context(user_id=user_id)
+    return await get_pin(current_user.id, workflow_id, node_id)
+
+
+@router.put(
+    "/{user_id}/{workflow_id}/pins/{node_id}", response_model=WorkflowPinOut, status_code=status.HTTP_200_OK
+)
+async def put_my_workflow_pin(
+    user_id: str,
+    payload: WorkflowPinWrite,
+    workflow_id: str = WorkflowId,
+    node_id: str = NodeId,
+    current_user: AuthUser = Depends(validate_userId),
+    _: None = Depends(require_csrf_protection),
+    __: None = Depends(workflow_mutate_rate_limit),
+) -> WorkflowPinOut:
+    """Pin a step's output (any JSON, ≤ 64 KiB) for test runs. 422 for a body
+    too large, or ``{code}`` ``unknown_step`` / ``pin_unsupported`` (a step
+    that picks a path)."""
+    set_context(user_id=user_id)
+    pin = await put_pin(current_user.id, workflow_id, node_id, payload.output, payload.sourceRunId)
+    logger.info("workflow_pin_set", "Workflow step output pinned", workflow_id=workflow_id, node_id=node_id,
+                from_run=payload.sourceRunId is not None)
+    return pin
+
+
+@router.delete("/{user_id}/{workflow_id}/pins/{node_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_my_workflow_pin(
+    user_id: str,
+    workflow_id: str = WorkflowId,
+    node_id: str = NodeId,
+    current_user: AuthUser = Depends(validate_userId),
+    _: None = Depends(require_csrf_protection),
+    __: None = Depends(workflow_mutate_rate_limit),
+) -> Response:
+    """Unpin a step (204 whether or not it had a pin)."""
+    set_context(user_id=user_id)
+    await delete_pin(current_user.id, workflow_id, node_id)
+    logger.info("workflow_pin_cleared", "Workflow step output unpinned", workflow_id=workflow_id, node_id=node_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 # ---------------------------------------------------------------------------

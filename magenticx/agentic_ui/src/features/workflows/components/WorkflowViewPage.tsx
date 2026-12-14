@@ -25,7 +25,8 @@ import { latestExecution } from "@/features/workflows/lib/graph";
 import { isLiveRunStatus } from "@/features/workflows/lib/runStatus";
 import { RUN_STATUS_META } from "@/features/workflows/lib/status";
 import { buildTimelineRows } from "@/features/workflows/lib/timeline";
-import { NOT_LIVE_MESSAGE } from "@/features/workflows/lib/consts";
+import { isTestRun } from "@/features/workflows/lib/testRun";
+import { useRunSpec } from "@/features/workflows/hooks/useRunSpec";
 import { RunFeed } from "./workflow_view_parts/RunFeed";
 import { RunInputDialog } from "./workflow_view_parts/RunInputDialog";
 import { RunPanel } from "./workflow_view_parts/RunPanel";
@@ -76,6 +77,10 @@ function GraphFallback() {
  * graph node — stops following, "Follow live" resumes it. A pick belongs to
  * its run, so opening another run starts following again. `runId` null shows
  * the latest run.
+ *
+ * Test runs (plan 50 R7) are labelled "Test" (header, run picker) and drawn
+ * on the draft snapshot they ran (`useRunSpec`). A workflow never published
+ * has no live version: Run ▸ becomes **Test run** and runs the draft (D2).
  */
 export function WorkflowViewPage({
   workflowId,
@@ -90,9 +95,10 @@ export function WorkflowViewPage({
   const { workflow, catalog, isLoading, error, setSchedule } = useWorkflow(workflowId);
   const setSchedulePaused = useWorkflowSchedulePause();
   const [scheduleBusy, setScheduleBusy] = React.useState(false);
-  const { runs, hasMore, loadMore, isLoading: runsLoading, startRun } = useWorkflowRuns(workflowId);
+  const { runs, hasMore, loadMore, isLoading: runsLoading, startRun, startTestRun } = useWorkflowRuns(workflowId);
   const shownRunId = runId ?? runs[0]?.id ?? null;
   const { run, view, error: runError, resume, cancel } = useWorkflowRun(shownRunId);
+  const runSpec = useRunSpec(workflowId, run);
 
   const [runDialogOpen, setRunDialogOpen] = React.useState(false);
   const [cancelling, setCancelling] = React.useState(false);
@@ -123,7 +129,11 @@ export function WorkflowViewPage({
     return () => window.clearInterval(timer);
   }, [runIsLive]);
 
-  const spec = workflow?.spec ?? null;
+  // Never published (D2): Run runs the draft as a test.
+  const notLive = workflow?.liveVersionNo === null;
+  // A test run's own graph; else the live spec (the draft before a first Publish).
+  const spec = runSpec ?? workflow?.spec ?? (notLive ? workflow?.draft : null) ?? null;
+  const runnable = (notLive ? workflow?.draft : workflow?.spec) ?? null;
   const rows = React.useMemo(() => buildTimelineRows(view, spec, catalog), [view, spec, catalog]);
   const pickedId = pick && pick.runId === shownRunId ? pick.executionId : null;
   const following = pickedId === null;
@@ -151,7 +161,7 @@ export function WorkflowViewPage({
   };
 
   const handleStart = async (inputs: Record<string, unknown>) => {
-    const newRunId = await startRun(inputs);
+    const newRunId = await (notLive ? startTestRun : startRun)(inputs);
     setPick(null);
     setPanelTab("result");
     setStepOpen(false);
@@ -267,8 +277,10 @@ export function WorkflowViewPage({
           onCancel={runIsLive ? () => void handleCancel() : undefined}
           cancelling={cancelling}
           onRun={() => setRunDialogOpen(true)}
-          runDisabled={!spec}
-          runHint={workflow.liveVersionNo === null ? NOT_LIVE_MESSAGE : undefined}
+          runDisabled={!runnable}
+          runLabel={notLive ? "Test run" : undefined}
+          runTip={notLive ? "Not live yet: this runs a test of the draft" : undefined}
+          testRun={isTestRun(run)}
           onEdit={onEdit}
           onHistory={onHistory}
           onDelete={onDeleted ? () => setConfirmDelete(true) : undefined}
@@ -305,9 +317,7 @@ export function WorkflowViewPage({
               </SectionBoundary>
             ) : (
               <p className="absolute inset-0 grid place-items-center px-6 text-center text-sm text-muted-foreground">
-                {workflow.liveVersionNo === null
-                  ? "Not live yet: publish it in the builder, then run it here."
-                  : "This workflow has no definition yet."}
+                This workflow has no definition yet.
               </p>
             )}
             {isMobile && run ? (
@@ -373,8 +383,9 @@ export function WorkflowViewPage({
         open={runDialogOpen}
         onOpenChange={setRunDialogOpen}
         workflowName={name}
-        inputs={spec?.inputs ?? NO_INPUTS}
+        inputs={runnable?.inputs ?? NO_INPUTS}
         onStart={handleStart}
+        test={notLive}
       />
 
       <ConfirmDialog

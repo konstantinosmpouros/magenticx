@@ -26,6 +26,7 @@ import type {
   WorkflowPlacement,
   WorkflowSchedule,
   WorkflowSpec,
+  WorkflowTestRunError,
 } from "@/shared/lib/types";
 import { useCanvasMenu } from "@/features/workflows/hooks/useCanvasMenu";
 import { useBuilderShortcuts } from "@/features/workflows/hooks/useBuilderShortcuts";
@@ -33,6 +34,11 @@ import { useStepDrag } from "@/features/workflows/hooks/useStepDrag";
 import { useWorkflowDraft } from "@/features/workflows/hooks/useWorkflowDraft";
 import { useDraftAutosave } from "@/features/workflows/hooks/useDraftAutosave";
 import { usePublish } from "@/features/workflows/hooks/usePublish";
+import { usePins } from "@/features/workflows/hooks/usePins";
+import { useFindStepSample } from "@/features/workflows/hooks/useStepSample";
+import { useStepExecute, useTestRun } from "@/features/workflows/hooks/useTestRun";
+import { needsRunInputs } from "@/features/workflows/lib/inputs";
+import { isPinnableKind } from "@/features/workflows/lib/testRun";
 import { useWorkflowHistory } from "@/features/workflows/hooks/useWorkflowHistory";
 import { useWorkflowUserId } from "@/features/workflows/hooks/useWorkflowUserId";
 import { useWorkflowMutations } from "@/features/workflows/hooks/useWorkflowMutations";
@@ -67,6 +73,7 @@ import { canvasMenuSections, canvasMenuTitle } from "@/features/workflows/lib/bu
 import { checkSpec, issueCountByNode, mergeIssues } from "@/features/workflows/lib/builder/validate";
 import { settingsStepOfIssue, wizardStepOfIssue, workflowOrder } from "@/features/workflows/lib/builder/wizardSteps";
 import { KindTile } from "../workflow_parts/KindTile";
+import { RunInputDialog } from "../workflow_view_parts/RunInputDialog";
 import type { BuilderCanvasApi } from "./builder_parts/BuilderCanvas";
 import { BuilderBanners } from "./builder_parts/BuilderBanners";
 import { BuilderHeader } from "./builder_parts/BuilderHeader";
@@ -134,6 +141,13 @@ type PickerState = { placement: WorkflowPlacement | null; originId: string | nul
  * prompt). A new workflow is created by its first autosave. **Publish**
  * (`usePublish`) makes the draft the live version that Run and the schedule
  * use; editing never changes what runs until then.
+ *
+ * Test runs (plan 50 R7): **Test run** (header, command bar) saves the
+ * pending edit and runs the draft, then opens the run; **Execute step**
+ * (canvas menu, the step editor's Test step) runs one step alone and shows
+ * its output in the editor; **Run from here** continues the newest finished
+ * run from a step; **Pin output / Unpin** (P) pins a step's last output,
+ * which test runs then use (a "Pinned" badge on its card).
  */
 export function WorkflowBuilderWorkspace({
   workflowId,
@@ -154,6 +168,7 @@ export function WorkflowBuilderWorkspace({
   onSaved,
   onCreated,
   onOpenView,
+  onOpenRun,
   onDeleted,
   initialPanel = null,
 }: {
@@ -184,6 +199,8 @@ export function WorkflowBuilderWorkspace({
   onSaved: (workflow: Workflow | null) => void;
   onCreated: (workflowId: string) => void;
   onOpenView: (workflowId: string) => void;
+  /** Open one run of the workflow (a test run just started). */
+  onOpenRun: (workflowId: string, runId: string) => void;
   onDeleted: () => void;
   /** Open with the History panel showing (the workflow view's History link). */
   initialPanel?: "history" | null;
@@ -725,6 +742,111 @@ export function WorkflowBuilderWorkspace({
   });
   const pickerOrigin = picker?.originId ? (spec.nodes.find((node) => node.id === picker.originId) ?? null) : null;
 
+  // ---- test runs and pins (plan 50 R7) ----------------------------------------------
+  const pins = usePins(savedId);
+  const testRunner = useTestRun({ userId, workflowId: autosave.currentId, flush: autosave.flush });
+  const stepExecute = useStepExecute(testRunner);
+  const findStepSample = useFindStepSample();
+  const [testInputsOpen, setTestInputsOpen] = React.useState(false);
+  const pinnedNodes = React.useMemo(() => new Set(Object.keys(pins.pins)), [pins.pins]);
+  const pinnableNode = React.useCallback(
+    (nodeId: string) => {
+      const node = spec.nodes.find((entry) => entry.id === nodeId);
+      return node ? isPinnableKind(node.kind, kindInfoOf(catalog, node.kind)) : false;
+    },
+    [spec.nodes, catalog],
+  );
+
+  /** A step's editor at its Test step (picked and brought into view). */
+  const openTestStep = React.useCallback(
+    (nodeId: string) => {
+      changeSelection({ nodes: [nodeId], edges: [] });
+      requestReveal(nodeId, true);
+      openEditor({ target: "node", start: "test" });
+    },
+    [changeSelection, requestReveal, openEditor],
+  );
+
+  /** The draft's issues from a `draft_invalid` refusal, in the issues pill. */
+  const adoptTestIssues = (error: WorkflowTestRunError) => {
+    if (error.code !== "draft_invalid" || !error.issues.length) return [];
+    setAttempted(true);
+    return server.adopt(error.issues, normalizeSpec(spec));
+  };
+
+  /** Execute step: its editor shows the run (or why it didn't start). */
+  const executeStep = async (nodeId: string) => {
+    if (!(editor?.target === "node" && selectedNode?.id === nodeId)) openTestStep(nodeId);
+    const outcome = await stepExecute.execute(nodeId);
+    if (!outcome.ok) adoptTestIssues(outcome.error);
+  };
+
+  /** A test that didn't start: the draft's issues go to the pill; the rest is a toast with the way on. */
+  const reportTestError = (error: WorkflowTestRunError, nodeId: string | null) => {
+    const placed = adoptTestIssues(error);
+    const first = placed.find((issue) => issue.severity === "error") ?? placed[0];
+    if (first) goToIssue(first);
+    const named = error.nodeIds[0];
+    const action =
+      error.code === "missing_upstream" && named
+        ? { label: `Open ${nodeName(named)}`, onClick: () => openTestStep(named) }
+        : (error.code === "upstream_changed" || error.code === "start_in_parallel_path") && nodeId
+          ? { label: "Execute step", onClick: () => void executeStep(nodeId) }
+          : undefined;
+    toast({ title: "The test didn't start", description: error.message, variant: "warning", ...(action ? { action } : {}) });
+  };
+
+  /** Test run: the draft as it is now (saved first); the run opens. */
+  const runTest = async (inputs: Record<string, unknown>) => {
+    const outcome = await testRunner.start({ inputs });
+    if (!outcome.ok) return outcome.error;
+    const id = autosave.currentId();
+    if (id) leaveTo(() => onOpenRun(id, outcome.runId));
+    return null;
+  };
+  const startTestRun = () => {
+    if (testRunner.starting) return;
+    if (needsRunInputs(spec.inputs)) {
+      setTestInputsOpen(true);
+      return;
+    }
+    void runTest({}).then((error) => error && reportTestError(error, null));
+  };
+
+  /** Run from here: the newest finished run continues from the step, on the draft. */
+  const runFromHere = async (nodeId: string) => {
+    const outcome = await testRunner.runFrom(nodeId);
+    if (!outcome.ok) {
+      reportTestError(outcome.error, nodeId);
+      return;
+    }
+    const id = autosave.currentId();
+    if (id) leaveTo(() => onOpenRun(id, outcome.runId));
+  };
+
+  /** Pin output / Unpin (P): the step's last output, from the workflow's runs. */
+  const togglePin = async (nodeId: string) => {
+    const name = nodeName(nodeId);
+    if (pins.pins[nodeId]) {
+      const message = await pins.unpin(nodeId);
+      toast(message ? { title: "Not unpinned", description: message } : { title: `Unpinned ${name}` });
+      return;
+    }
+    if (!pinnableNode(nodeId)) return;
+    const found = savedId ? await findStepSample(savedId, nodeId).catch(() => null) : null;
+    if (!found || found.execution.error) {
+      toast({ title: "Nothing to pin yet", description: "Execute the step first, or type an output on its Output & input." });
+      openTestStep(nodeId);
+      return;
+    }
+    const message = await pins.pin(nodeId, found.execution.output, found.run.id);
+    toast(
+      message
+        ? { title: "Not pinned", description: message }
+        : { title: `Pinned ${name}'s output`, description: "Test runs use it; live runs never do." },
+    );
+  };
+
   // ---- turning steps off (plan 50 R6) ----------------------------------------------------
   /** Turn the steps off — or back on when every one already is (one undo step). */
   const toggleOff = React.useCallback(
@@ -756,8 +878,13 @@ export function WorkflowBuilderWorkspace({
     notesCollapsed,
     mobile,
     offStateOf: (ids) => offState(spec, catalog, ids),
+    pinStateOf: (id) => (pinnableNode(id) ? (pins.pins[id] ? "pinned" : "unpinned") : null),
+    testing: testRunner.starting,
     actions: {
       toggleOff,
+      togglePin: (id) => void togglePin(id),
+      execute: (id) => void executeStep(id),
+      runFromHere: (id) => void runFromHere(id),
       addStep: () => {
         const at = menuPoint();
         openPicker(at ? { type: "canvas", at } : null);
@@ -917,6 +1044,9 @@ export function WorkflowBuilderWorkspace({
       paste: () => paste(null),
       duplicate: () => duplicateNodes(selection.nodes),
       toggleOff: () => toggleOff(selection.nodes),
+      togglePin: () => {
+        if (selectedNode) void togglePin(selectedNode.id);
+      },
       rename: () => {
         if (selectedNode) renameNode(selectedNode.id);
       },
@@ -1016,6 +1146,18 @@ export function WorkflowBuilderWorkspace({
           })
         }
         onKind={swapTriggerKind}
+        test={{
+          workflowId: savedId,
+          pin: pins.pins[editingNode.id] ?? null,
+          pinnable: pinnableNode(editingNode.id),
+          pinBusy: pins.busy === editingNode.id,
+          execute: stepExecute.stateOf(editingNode.id),
+          onExecute: () => void executeStep(editingNode.id),
+          onPin: (output, sourceRunId) => pins.pin(editingNode.id, output, sourceRunId),
+          onUnpin: () => pins.unpin(editingNode.id),
+          onOpenStep: openTestStep,
+          stepName: nodeName,
+        }}
       />
     ) : editor?.target === "settings" ? (
       <WorkflowSettingsWizard
@@ -1067,13 +1209,13 @@ export function WorkflowBuilderWorkspace({
           />
         }
         saved={Boolean(savedId)}
-        live={live.versionNo !== null}
+        testing={testRunner.starting}
         publishLabel={publishInfo.label}
         publishEnabled={publishInfo.enabled}
         publishTip={publishInfo.tip}
         publishing={publisher.publishing}
         onPublish={() => void publishRef.current()}
-        onRun={() => savedId && live.versionNo !== null && leaveTo(() => onOpenView(savedId))}
+        onTestRun={startTestRun}
         onSettings={openSettings}
         settingsOpen={editor?.target === "settings"}
         onHistory={openHistory}
@@ -1112,6 +1254,7 @@ export function WorkflowBuilderWorkspace({
               catalog={catalog}
               issueCounts={issueCounts}
               errorNodes={errorNodes}
+              pinnedNodes={pinnedNodes}
               selection={selection}
               onSelectionChange={changeSelection}
               onMove={moveNodes}
@@ -1362,6 +1505,7 @@ export function WorkflowBuilderWorkspace({
           save: saveNow,
           publish: publishInfo.enabled ? () => void publishRef.current() : null,
           run: savedId && live.versionNo !== null ? () => leaveTo(() => onOpenView(savedId)) : null,
+          testRun: startTestRun,
           history: savedId ? openHistory : null,
           settings: openSettings,
           goTo: goToNode,
@@ -1407,6 +1551,21 @@ export function WorkflowBuilderWorkspace({
         onConfirm={async () => {
           if (confirmRestore === null) return;
           await restoreVersion(confirmRestore);
+        }}
+      />
+
+      <RunInputDialog
+        open={testInputsOpen}
+        onOpenChange={setTestInputsOpen}
+        workflowName={spec.name.trim() || "this workflow"}
+        inputs={spec.inputs}
+        test
+        onStart={async (inputs) => {
+          const error = await runTest(inputs);
+          if (error) {
+            adoptTestIssues(error);
+            throw new Error(error.message);
+          }
         }}
       />
 

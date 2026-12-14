@@ -25,6 +25,9 @@ const api = vi.hoisted(() => ({
   publishWorkflow: vi.fn(),
   deleteWorkflow: vi.fn(async () => undefined),
   getWorkflow: vi.fn(),
+  listWorkflowPins: vi.fn(async () => []),
+  listWorkflowRuns: vi.fn(async () => ({ items: [], nextCursor: null })),
+  startWorkflowTestRun: vi.fn(),
 }));
 
 vi.mock("@/shared/lib/api", async (importOriginal) => ({
@@ -170,7 +173,7 @@ const draftOnly = (spec: WorkflowSpec, origin: "user" | "template" = "user"): Wo
 /** What the server holds, as the mocked autosave and publish leave it. */
 const server = { draft: null as WorkflowSpec | null, rev: 1 };
 
-const spies = { onSaved: vi.fn(), onDeleted: vi.fn(), onExit: vi.fn(), onOpenView: vi.fn() };
+const spies = { onSaved: vi.fn(), onDeleted: vi.fn(), onExit: vi.fn(), onOpenView: vi.fn(), onOpenRun: vi.fn() };
 
 /** The route view, minus the shell: params in, navigation out. */
 function Route_() {
@@ -182,6 +185,7 @@ function Route_() {
       onSaved={spies.onSaved}
       onCreated={(id) => navigate(workflowEditPath(id), { replace: true })}
       onOpenView={spies.onOpenView}
+      onOpenRun={spies.onOpenRun}
       onDeleted={spies.onDeleted}
       onExit={spies.onExit}
     />
@@ -344,8 +348,9 @@ describe("workflow builder page", () => {
     expect(spies.onSaved).toHaveBeenCalled();
     expect(api.getWorkflow).not.toHaveBeenCalled();
     await waitFor(() => expect(screen.getByTestId("workflow-save-status")).toHaveAttribute("data-state", "saved"));
-    // Never published: Run is off and says why.
-    expect(screen.getByRole("button", { name: /^Run: Not live yet/ })).toBeDisabled();
+    // Never published: Test run runs the draft (plan 50 D2), there is no Run.
+    expect(screen.getByRole("button", { name: "Test run" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: /^Run/ })).toBeNull();
 
     // The next edit saves the draft with the revision the create answered with.
     await openStep("fetch");
@@ -361,8 +366,8 @@ describe("workflow builder page", () => {
     expect(publishButton()).toHaveAccessibleName("Publish");
     fireEvent.click(publishButton());
     await waitFor(() => expect(api.publishWorkflow).toHaveBeenCalledWith("u1", "wf-9", 2));
-    // Live now: Run is on, and there is nothing new to publish.
-    expect(await screen.findByRole("button", { name: "Run" })).toBeEnabled();
+    // Live now: there is nothing new to publish (Test run still runs the draft).
+    expect(await screen.findByRole("button", { name: "Test run" })).toBeEnabled();
     await waitFor(() => expect(publishButton()).toHaveAccessibleName(/^Publish v2: Nothing new to publish · live is version 1/));
     expect(publishButton()).toBeDisabled();
   }, 15_000);
@@ -410,7 +415,7 @@ describe("workflow builder page", () => {
     expect(await screen.findAllByText("The URL is refused.")).not.toHaveLength(0);
     await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/workflows/wf-9/edit"));
     await shutEditor();
-    expect(screen.getByRole("button", { name: /^Run: Not live yet/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Test run" })).toBeEnabled();
   }, 15_000);
 
   it("refuses to publish with client errors and goes to the first one", async () => {
@@ -444,8 +449,11 @@ describe("workflow builder page", () => {
     expect(screen.getByLabelText("Workflow name")).toHaveValue("Nightly");
     expect(screen.queryByText("v3")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Run" }));
-    await waitFor(() => expect(spies.onOpenView).toHaveBeenCalledWith("wf-9"));
+    // Test run (plan 50 R7): the draft runs as a test and its run opens.
+    api.startWorkflowTestRun.mockResolvedValue("run-7");
+    fireEvent.click(screen.getByRole("button", { name: "Test run" }));
+    await waitFor(() => expect(spies.onOpenRun).toHaveBeenCalledWith("wf-9", "run-7"));
+    expect(api.startWorkflowTestRun).toHaveBeenCalledWith("u1", "wf-9", { inputs: {} });
 
     fireEvent.keyDown(screen.getByRole("button", { name: "More actions" }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: /Delete workflow/ }));
@@ -819,6 +827,7 @@ describe("a new workflow seeded from a starter template (plan 50 R1)", () => {
                     onSaved={spies.onSaved}
                     onCreated={vi.fn()}
                     onOpenView={spies.onOpenView}
+                    onOpenRun={spies.onOpenRun}
                     onDeleted={spies.onDeleted}
                     onExit={spies.onExit}
                   />

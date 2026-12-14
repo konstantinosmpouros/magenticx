@@ -12,6 +12,7 @@ import {
   LayoutGrid,
   PencilLine,
   Pin,
+  PinOff,
   Play,
   Plus,
   Power,
@@ -42,8 +43,9 @@ import { MAX_NOTES } from "./consts";
  * desktop's Radix context menu and the phone's long-press sheet. Pure, so the
  * rows per target are unit-tested.
  *
- * Items that need a later phase render disabled, without a "coming soon"
- * label: Pin output, Execute step and Run from here (R7: test runs and pins).
+ * Pin output / Unpin (P), Execute step and Run from here (test) are R7's
+ * test runs: Pin is off for a kind that picks a path (it can't be pinned);
+ * Execute and Run from here are off while a test is starting.
  * Turn off / Turn on (D, R6) turns the step — or every picked step whose kind
  * can be turned off — off, or back on when all of them already are; disabled
  * when none of them can be. Notes and Orientation are R3's: Add note
@@ -80,6 +82,12 @@ export type CanvasMenuActions = {
   setDirection: (direction: WorkflowLayoutDirection) => void;
   /** Turn the steps off, or back on (D). */
   toggleOff: (nodeIds: string[]) => void;
+  /** Pin the step's last output, or unpin it (P). */
+  togglePin: (nodeId: string) => void;
+  /** Execute the step alone (a test run, start = stop = step). */
+  execute: (nodeId: string) => void;
+  /** Continue the newest finished run from the step, on the draft (a test run). */
+  runFromHere: (nodeId: string) => void;
 };
 
 export type CanvasMenuContext = {
@@ -99,6 +107,10 @@ export type CanvasMenuContext = {
   mobile: boolean;
   /** Whether steps `ids` are off ("off": all of them), on, or can't be turned off (null). */
   offStateOf: (ids: string[]) => "on" | "off" | null;
+  /** Whether a step has a pinned output, has none, or can't have one (null: it picks a path). */
+  pinStateOf: (id: string) => "pinned" | "unpinned" | null;
+  /** A test run is starting: Execute step and Run from here wait. */
+  testing: boolean;
   actions: CanvasMenuActions;
 };
 
@@ -112,6 +124,19 @@ function turnOffItem(ctx: CanvasMenuContext, ids: string[]): WorkflowCanvasMenuS
     kbd: "D",
     disabled: state === null,
     onSelect: () => ctx.actions.toggleOff(ids),
+  };
+}
+
+/** The Pin output / Unpin row for step `id`. */
+function pinItem(ctx: CanvasMenuContext, id: string): WorkflowCanvasMenuSection["items"][number] {
+  const state = ctx.pinStateOf(id);
+  return {
+    id: "pin",
+    label: state === "pinned" ? "Unpin" : "Pin output",
+    icon: state === "pinned" ? PinOff : Pin,
+    kbd: "P",
+    disabled: state === null,
+    onSelect: () => ctx.actions.togglePin(id),
   };
 }
 
@@ -143,10 +168,16 @@ export function canvasMenuSections(ctx: CanvasMenuContext): WorkflowCanvasMenuSe
       },
       {
         items: [
-          { id: "pin", label: "Pin output", icon: Pin, kbd: "P", disabled: true },
+          pinItem(ctx, id),
           turnOffItem(ctx, [id]),
-          { id: "execute", label: "Execute step", icon: Play, disabled: true },
-          { id: "run-from-here", label: "Run from here (test)", icon: CirclePlay, disabled: true },
+          { id: "execute", label: "Execute step", icon: Play, disabled: ctx.testing, onSelect: () => actions.execute(id) },
+          {
+            id: "run-from-here",
+            label: "Run from here (test)",
+            icon: CirclePlay,
+            disabled: ctx.testing,
+            onSelect: () => actions.runFromHere(id),
+          },
         ],
       },
       {

@@ -12,8 +12,10 @@ import { cn } from "@/shared/lib/utils";
 import type { WorkflowRun } from "@/shared/lib/types";
 import { SECONDARY_BUTTON } from "@/features/workflows/lib/consts";
 import { formatRelativeTime, formatTrigger } from "@/features/workflows/lib/format";
+import { testRunWhat } from "@/features/workflows/lib/testRun";
 import { RUN_STATUS_META } from "@/features/workflows/lib/status";
 import { StatusIcon } from "./StatusChip";
+import { TestRunBadge } from "../workflow_parts/TestBadges";
 
 type RunPickerProps = {
   runs: WorkflowRun[];
@@ -28,7 +30,8 @@ type RunPickerProps = {
 /**
  * The header's run picker: the selected run on the button (status icon and
  * when), the runs newest first in the menu — status, time, trigger — and
- * "Load more" at the foot, which keeps the menu open.
+ * "Load more" at the foot, which keeps the menu open. A test run of the
+ * draft (plan 50 R7) carries a "Test" badge, on the button and in the list.
  */
 export function RunPicker({
   runs,
@@ -49,7 +52,7 @@ export function RunPicker({
         className={cn(SECONDARY_BUTTON, "min-w-0 max-w-[16rem] flex-shrink")}
         aria-label={
           selected
-            ? `Run from ${formatRelativeTime(selected.startedAt, now)}, change run`
+            ? `${selected.mode === "test" ? "Test run" : "Run"} from ${formatRelativeTime(selected.startedAt, now)}, change run`
             : "Choose a run"
         }
       >
@@ -61,6 +64,7 @@ export function RunPicker({
         <span className="min-w-0 truncate">
           {selected ? formatRelativeTime(selected.startedAt, now) : "Runs"}
         </span>
+        {selected?.mode === "test" ? <TestRunBadge /> : null}
         <ChevronDown className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" aria-hidden />
       </DropdownMenuTrigger>
       <DropdownMenuContent
@@ -86,10 +90,11 @@ export function RunPicker({
                   {formatRelativeTime(run.startedAt, now)}
                 </span>
                 <span className="block truncate text-[11px] text-muted-foreground">
-                  {meta.label} · {formatTrigger(run.triggerKind)}
+                  {meta.label} · {run.mode === "test" ? testRunWhat(run) : formatTrigger(run.triggerKind)}
                   {run.versionNo !== null ? ` · v${run.versionNo}` : ""}
                 </span>
               </span>
+              {run.mode === "test" ? <TestRunBadge /> : null}
             </DropdownMenuItem>
           );
         })}

@@ -217,7 +217,7 @@ describe("turning steps off", () => {
       useBuilderShortcuts(
         {
           save: noop, undo: noop, redo: noop, commandBar: noop, addStep: noop, addNote: noop, selectAll: noop,
-          copy: noop, paste: noop, duplicate: noop, rename: noop, fit: noop, zoom100: noop, toggleOff,
+          copy: noop, paste: noop, duplicate: noop, rename: noop, fit: noop, zoom100: noop, toggleOff, togglePin: noop,
         },
         false,
       ),

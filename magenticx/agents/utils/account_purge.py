@@ -28,6 +28,7 @@ from harness.filesystem import BranchScratchStore, layout
 from harness.memory import AgentMemoryStore, get_memory_pool
 from harness.skill_registry.store import SkillStore
 from harness.sources import ConversationSourceStore
+from harness.workflows.snapshots import WorkflowTestStore
 from harness.workflows.store import WorkflowStore
 from utils.agents import forget_user_agents
 
@@ -82,6 +83,8 @@ async def purge_user(user_id: str) -> dict[str, int]:
         counts.update(await AgentDefinitionStore(pool).purge_user(user_id))
         counts.update(await ConversationFileStore(pool).purge_user(user_id))
         counts.update(await ConversationSourceStore(pool).purge_user(user_id))
+        # Test snapshots and pins first: they hang off the definitions.
+        counts.update(await WorkflowTestStore(pool).purge_user(user_id))
         counts.update(await WorkflowStore(pool).purge_user(user_id))
         counts.update(await BranchScratchStore(pool).purge_user(user_id))
         # Background tasks (plan 41): their checkpoint threads, then their rows

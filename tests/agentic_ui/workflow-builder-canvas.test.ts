@@ -171,6 +171,9 @@ describe("canvas menu", () => {
     toggleNotes: vi.fn(),
     setDirection: vi.fn(),
     toggleOff: vi.fn(),
+    togglePin: vi.fn(),
+    execute: vi.fn(),
+    runFromHere: vi.fn(),
   });
   const menu = (target: WorkflowCanvasMenuTarget, extra: Partial<Parameters<typeof canvasMenuSections>[0]> = {}) => {
     const acts = actions();
@@ -186,6 +189,8 @@ describe("canvas menu", () => {
       notesCollapsed: false,
       mobile: false,
       offStateOf: () => "on",
+      pinStateOf: () => "unpinned",
+      testing: false,
       actions: acts,
       ...extra,
     });
@@ -194,7 +199,7 @@ describe("canvas menu", () => {
     return { acts, items, byId };
   };
 
-  it("a step: open, rename, duplicate, copy, turn off, delete; later phases' rows disabled", () => {
+  it("a step: open, rename, duplicate, copy, pin, turn off, execute, run from here, delete", () => {
     const { acts, items, byId } = menu({ type: "node", id: "fetch", label: "Fetch" });
     expect(items.map((item) => item.id)).toEqual([
       "open",
@@ -207,7 +212,14 @@ describe("canvas menu", () => {
       "run-from-here",
       "delete",
     ]);
-    for (const id of ["pin", "execute", "run-from-here"]) expect(byId(id)?.disabled).toBe(true);
+    for (const id of ["pin", "execute", "run-from-here"]) expect(byId(id)?.disabled).toBe(false);
+    expect(byId("pin")).toMatchObject({ label: "Pin output", kbd: "P" });
+    byId("pin")!.onSelect!();
+    expect(acts.togglePin).toHaveBeenCalledWith("fetch");
+    byId("execute")!.onSelect!();
+    expect(acts.execute).toHaveBeenCalledWith("fetch");
+    byId("run-from-here")!.onSelect!();
+    expect(acts.runFromHere).toHaveBeenCalledWith("fetch");
     expect(byId("turn-off")).toMatchObject({ label: "Turn off", kbd: "D", disabled: false });
     byId("turn-off")!.onSelect!();
     expect(acts.toggleOff).toHaveBeenCalledWith(["fetch"]);
@@ -216,6 +228,14 @@ describe("canvas menu", () => {
     byId("duplicate")!.onSelect!();
     expect(acts.duplicate).toHaveBeenCalledWith(["fetch"]);
     expect(canvasMenuTitle({ type: "node", id: "fetch", label: "Fetch" })).toBe("Fetch");
+  });
+
+  it("Pin reads Unpin on a pinned step, is off for a step that picks a path; a starting test holds Execute and Run from here", () => {
+    expect(menu({ type: "node", id: "fetch", label: "Fetch" }, { pinStateOf: () => "pinned" }).byId("pin")?.label).toBe("Unpin");
+    expect(menu({ type: "node", id: "check", label: "Check" }, { pinStateOf: () => null }).byId("pin")?.disabled).toBe(true);
+    const busy = menu({ type: "node", id: "fetch", label: "Fetch" }, { testing: true });
+    expect(busy.byId("execute")?.disabled).toBe(true);
+    expect(busy.byId("run-from-here")?.disabled).toBe(true);
   });
 
   it("Turn off reads Turn on when the steps are off, and is disabled when none can be turned off", () => {

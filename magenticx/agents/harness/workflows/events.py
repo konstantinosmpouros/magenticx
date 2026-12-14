@@ -101,13 +101,16 @@ class WorkflowEmitter(AGUIEmitter):
         return self.event(StateDeltaEvent(type=EventType.STATE_DELTA, delta=patch))
 
     # ---------- Node bracket ----------
-    def node_input(self, *, config: Any, iteration: int, skipped: bool = False) -> Event:
+    def node_input(self, *, config: Any, iteration: int, skipped: bool = False, pinned: bool = False) -> Event:
         """What the node is about to run with: its config with templates resolved
-        (``None`` when resolving failed, or when the step is turned off —
-        ``skipped: true``)."""
+        (``None`` when resolving failed, when the step is turned off —
+        ``skipped: true`` — or when a test run uses its pinned output —
+        ``pinned: true``)."""
         value: dict[str, Any] = {"config": config, "iteration": iteration}
         if skipped:
             value["skipped"] = True
+        if pinned:
+            value["pinned"] = True
         return self.custom(NODE_INPUT_EVENT, value)
 
     def node_retry(self, *, attempt: int, error: dict[str, str], delay_seconds: float) -> Event:
@@ -127,12 +130,15 @@ class WorkflowEmitter(AGUIEmitter):
         attempt: int | None = 1,
         skipped: bool = False,
         handled: str | None = None,
+        pinned: bool = False,
     ) -> Event:
         """What the node produced — or ``error`` ``{code, message}`` when it failed.
 
         ``attempt`` is the 1-based try that produced it (``None`` when the step
-        was turned off: ``skipped``); ``handled`` is ``continue`` /
-        ``error_path`` when the step's ``on_error`` kept the run going.
+        was turned off — ``skipped`` — or not run because a test run used its
+        pinned output — ``pinned``, the output then being the pin); ``handled``
+        is ``continue`` / ``error_path`` when the step's ``on_error`` kept the
+        run going.
         """
         return self.custom(
             NODE_OUTPUT_EVENT,
@@ -144,15 +150,39 @@ class WorkflowEmitter(AGUIEmitter):
                 "attempt": attempt,
                 "skipped": skipped,
                 "handled": handled,
+                "pinned": pinned,
             },
         )
 
     # ---------- Run level ----------
-    def run_info(self, *, workflow_id: str, version_no: int, resumed: bool) -> Event:
-        """Which workflow and pinned version this run executes (history shows "v7")."""
+    def run_info(
+        self,
+        *,
+        workflow_id: str,
+        version_no: int | None,
+        resumed: bool,
+        mode: str = "live",
+        snapshot_id: str | None = None,
+        start_at: str | None = None,
+        stop_at: str | None = None,
+    ) -> Event:
+        """Which workflow and pinned version this run executes (history shows "v7").
+
+        A test run (``mode: "test"``) runs a draft snapshot instead
+        (``versionNo: null``, ``snapshotId``), possibly entered at ``startAt``
+        and ended after ``stopAt``.
+        """
         return self.custom(
             RUN_INFO_EVENT,
-            {"workflowId": workflow_id, "versionNo": version_no, "resumed": resumed},
+            {
+                "workflowId": workflow_id,
+                "versionNo": version_no,
+                "resumed": resumed,
+                "mode": mode,
+                "snapshotId": snapshot_id,
+                "startAt": start_at,
+                "stopAt": stop_at,
+            },
         )
 
     def run_finished(self, thread_id: str, run_id: str, result: dict[str, Any]) -> Event:

@@ -7,6 +7,11 @@ strict-validates it into the live version), and opening a run — resolving the
 pinned (else the live) version, compiling it (cached) over the durable
 checkpointer and running the up-front checks.
 
+Test runs (plan 50 §3.4, R7): a test snapshot is an immutable copy of the
+draft; a ``mode="test"`` run executes one, with the workflow's pinned outputs,
+optionally entered at a step — from a forked run (Run from here) or from
+upstream data (Execute step) — see :mod:`harness.workflows.testrun`.
+
 Ownership is a filter, not a check after the fact: every query is scoped by
 ``owner_user_id``, so another user's workflow is simply "not found".
 """
@@ -19,7 +24,8 @@ from typing import Any
 from core.logging import get_logger
 from harness.checkpointer import get_checkpointer
 from harness.memory.pool import get_memory_pool
-from harness.workflows.compiler import forget_compiled, get_compiled
+from harness.workflows.compiler import forget_compiled, get_compiled, snapshot_ref
+from harness.workflows.nodes import node_class
 from harness.workflows.runner import (
     PreparedRun,
     ResumeDecision,
@@ -27,10 +33,28 @@ from harness.workflows.runner import (
     RunTrigger,
     prepare_run,
 )
-from harness.workflows.spec import MAX_SPEC_BYTES, canonical_json, normalize_spec, spec_size_bytes
+from harness.workflows.snapshots import MAX_PIN_BYTES, WorkflowTestStore, pin_size_bytes
+from harness.workflows.spec import (
+    MAX_SPEC_BYTES,
+    WorkflowSpec,
+    canonical_json,
+    normalize_spec,
+    spec_size_bytes,
+)
+from harness.workflows.state import coerce_inputs
 from harness.workflows.store import StaleDraft, WorkflowStore
 from harness.workflows.strict import validate_strict
-from harness.workflows.validator import ValidationIssue, validate_spec
+from harness.workflows.testrun import (
+    TestRunRefused,
+    changed_upstream,
+    check_steps,
+    fork_point_values,
+    label_of,
+    spec_hash,
+    thread_values,
+    upstream_state,
+)
+from harness.workflows.validator import ValidationIssue, build_node_instances, validate_spec
 from schema.workflows import MAX_INPUT_BYTES, WorkflowRunRequest
 
 logger = get_logger(__name__)
@@ -40,9 +64,31 @@ class WorkflowNotFound(LookupError):
     """No such workflow (or version) for this owner."""
 
 
+class PinRefused(ValueError):
+    """A pin that cannot be stored; ``code`` is the client's key."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+class DraftNotRunnable(ValueError):
+    """The draft fails validation, so it cannot be snapshotted for a test run."""
+
+    def __init__(self, issues: list[ValidationIssue]) -> None:
+        super().__init__("The draft is invalid.")
+        self.issues = issues
+
+
 def workflow_store() -> WorkflowStore:
     """The store over the process-wide ``agent_runtime`` pool."""
     return WorkflowStore(get_memory_pool())
+
+
+def workflow_test_store() -> WorkflowTestStore:
+    """Test snapshots and pins over the same pool."""
+    return WorkflowTestStore(get_memory_pool())
 
 
 def validate_workflow(raw: Any, *, strict: bool = False) -> tuple[dict[str, Any] | None, list[ValidationIssue]]:
@@ -209,6 +255,8 @@ async def open_workflow_run(req: WorkflowRunRequest) -> PreparedRun:
     """Resolve, compile and check a run. Raises ``WorkflowNotFound`` / ``RunRefused``."""
     if len(json.dumps(req.inputs, default=str).encode("utf-8")) > MAX_INPUT_BYTES:
         raise RunRefused(413, "The run inputs are larger than 64 KiB.")
+    if req.mode == "test":
+        return await _open_test_run(req)
     store = workflow_store()
     pinned = await store.get_version(req.owner_user_id, req.workflow_id, req.version_no)
     if pinned is None:
@@ -217,19 +265,7 @@ async def open_workflow_run(req: WorkflowRunRequest) -> PreparedRun:
             raise RunRefused(409, "This workflow has not been published yet.")
         raise WorkflowNotFound(req.workflow_id)
     version_no, raw_spec = pinned
-    # A stored version passed validation when it was saved; re-validating here
-    # guards against a version written by an older engine with looser rules.
-    spec, issues = validate_spec(raw_spec)
-    if spec is None:
-        logger.warning(
-            "workflow_version_invalid",
-            "A stored workflow version no longer validates",
-            workflow_id=req.workflow_id,
-            version_no=version_no,
-            issue_count=len(issues),
-        )
-        raise RunRefused(422, "This workflow version is no longer valid; save it again.",
-                         [issue.message for issue in issues])
+    spec = _runnable(raw_spec, req.workflow_id, version_no=version_no)
     compiled = get_compiled(req.workflow_id, version_no, spec, checkpointer=get_checkpointer())
     return await prepare_run(
         compiled,
@@ -245,6 +281,246 @@ async def open_workflow_run(req: WorkflowRunRequest) -> PreparedRun:
     )
 
 
+def _runnable(raw_spec: Any, workflow_id: str, *, version_no: int | None = None,
+              snapshot_id: str | None = None) -> WorkflowSpec:
+    """A stored spec, validated again (it may predate today's rules)."""
+    # A stored version passed validation when it was saved; re-validating here
+    # guards against a version written by an older engine with looser rules.
+    spec, issues = validate_spec(raw_spec)
+    if spec is None:
+        logger.warning(
+            "workflow_version_invalid",
+            "A stored workflow version no longer validates",
+            workflow_id=workflow_id,
+            version_no=version_no,
+            snapshot_id=snapshot_id,
+            issue_count=len(issues),
+        )
+        raise RunRefused(422, "This workflow version is no longer valid; save it again.",
+                         [issue.message for issue in issues])
+    return spec
+
+
+def _refused(exc: TestRunRefused) -> RunRefused:
+    return RunRefused(409, exc.message, code=exc.code, node_ids=exc.node_ids)
+
+
+async def _open_test_run(req: WorkflowRunRequest) -> PreparedRun:
+    """A test run of a draft snapshot (plan 50 §3.4): pins on, kept variables
+    read but never written, entered at ``start_at`` from a fork or from upstream data.
+
+    Refusals a client can act on are 409s with a ``code`` (``unknown_step``,
+    ``start_in_parallel_path``, ``step_not_reached``, ``upstream_changed``,
+    ``missing_upstream``) and the ``nodeIds`` they concern.
+    """
+    tests = workflow_test_store()
+    snapshot = await tests.get_snapshot(req.owner_user_id, req.workflow_id, str(req.snapshot_id))
+    if snapshot is None:
+        raise WorkflowNotFound(req.workflow_id)
+    spec = _runnable(snapshot["spec"], req.workflow_id, snapshot_id=snapshot["id"])
+    instances = build_node_instances(spec)
+    try:
+        plan = check_steps(spec, instances, req.start_at, req.stop_at)
+    except TestRunRefused as exc:
+        raise _refused(exc) from exc
+    checkpointer = get_checkpointer()
+    compiled = get_compiled(
+        req.workflow_id, snapshot_ref(snapshot["id"]), spec,
+        checkpointer=checkpointer, start_at=plan.start_at, stop_at=plan.stop_at,
+    )
+    pins = await tests.load_pins(req.owner_user_id, req.workflow_id)
+    store = workflow_store()
+    seed: dict[str, Any] | None = None
+    if req.resume is None and plan.start_at is not None:
+        seed = await _seed_state(req, spec, instances, plan.start_at, pins, store, checkpointer)
+    return await prepare_run(
+        compiled,
+        run_id=req.run_id,
+        thread_id=req.thread_id,
+        owner_user_id=req.owner_user_id,
+        workflow_id=req.workflow_id,
+        version_no=None,
+        inputs=req.inputs,
+        resume=ResumeDecision(req.resume.decision, req.resume.comment) if req.resume else None,
+        store=store,
+        trigger=RunTrigger(kind="manual", fired_at=_iso_utc(req.fired_at)),
+        mode="test",
+        pins=pins,
+        snapshot_id=snapshot["id"],
+        start_at=plan.start_at,
+        stop_at=plan.stop_at,
+        seed=seed,
+    )
+
+
+async def _seed_state(
+    req: WorkflowRunRequest,
+    spec: WorkflowSpec,
+    instances: dict[str, Any],
+    start_at: str,
+    pins: dict[str, Any],
+    store: WorkflowStore,
+    checkpointer: Any,
+) -> dict[str, Any]:
+    """The first state of a test run entered at ``start_at``: a forked
+    checkpoint (Run from here) or upstream data (Execute step)."""
+    if req.fork_from_thread_id is not None:
+        source_spec = await _source_spec(req)
+        changed = changed_upstream(source_spec, spec, start_at)
+        if changed:
+            names = ", ".join(f"'{label_of(spec, node)}'" for node in changed[:3])
+            raise RunRefused(
+                409,
+                f"Steps before this one changed since that run ({names}), so it can't continue from there. "
+                "Use Execute step, or run the whole test again.",
+                code="upstream_changed",
+                node_ids=changed,
+            )
+        source_ref: int | str = (
+            req.fork_from_version_no if req.fork_from_version_no is not None
+            else snapshot_ref(str(req.fork_from_snapshot_id))
+        )
+        source = get_compiled(req.workflow_id, source_ref, source_spec, checkpointer=checkpointer)
+        try:
+            seed = await fork_point_values(source, req.fork_from_thread_id, start_at)
+        except TestRunRefused as exc:
+            raise _refused(exc) from exc
+        logger.info("workflow_test_run_forked", "Test run forked from a finished run",
+                    workflow_id=req.workflow_id, start_at=start_at)
+        return seed
+    persisted: dict[str, Any] = {}
+    if spec.kept_variables():
+        persisted = await store.load_persisted(req.owner_user_id, req.workflow_id)
+    runs = await thread_values(checkpointer, req.upstream_thread_ids)
+    try:
+        state, raw_inputs = upstream_state(spec, instances, start_at, pins=pins, runs=runs, persisted=persisted)
+    except TestRunRefused as exc:
+        raise _refused(exc) from exc
+    values, errors = coerce_inputs(spec, {**raw_inputs, **req.inputs})
+    if errors:
+        raise RunRefused(422, "The run inputs are invalid.", errors)
+    return {**state, "input": values}
+
+
+async def _source_spec(req: WorkflowRunRequest) -> WorkflowSpec:
+    """The spec the forked run ran: its version, or its test snapshot (404 when not the owner's)."""
+    if req.fork_from_version_no is not None:
+        pinned = await workflow_store().get_version(req.owner_user_id, req.workflow_id, req.fork_from_version_no)
+        if pinned is None:
+            raise WorkflowNotFound(req.workflow_id)
+        return _runnable(pinned[1], req.workflow_id, version_no=pinned[0])
+    snapshot = await workflow_test_store().get_snapshot(
+        req.owner_user_id, req.workflow_id, str(req.fork_from_snapshot_id)
+    )
+    if snapshot is None:
+        raise WorkflowNotFound(req.workflow_id)
+    return _runnable(snapshot["spec"], req.workflow_id, snapshot_id=snapshot["id"])
+
+
+async def check_workflow_run(req: WorkflowRunRequest) -> None:
+    """Every up-front check of :func:`open_workflow_run`, nothing run: the
+    bridge calls it before it creates a test run, so a refusal (missing
+    upstream data, changed upstream steps…) reaches the owner as an answer,
+    not as a failed run. The thread it names stays untouched."""
+    await open_workflow_run(req)
+
+
+# -- test snapshots and pins (plan 50 §3.4, R7) -------------------------------------
+
+
+async def create_test_snapshot(owner_user_id: str, workflow_id: str, keep_ids: list[str]) -> dict[str, Any]:
+    """Snapshot the current draft for a test run (immutable), pruning stale snapshots.
+
+    The draft must validate (a test run compiles it); the strict, Publish-only
+    rules do not apply. Raises ``WorkflowNotFound`` / :class:`DraftNotRunnable`.
+    """
+    row = await workflow_store().get(owner_user_id, workflow_id)
+    if row is None:
+        raise WorkflowNotFound(workflow_id)
+    spec, issues = validate_spec(row["draft"])
+    if spec is None:
+        raise DraftNotRunnable(issues)
+    spec_json = spec.model_dump(mode="json")
+    created = await workflow_test_store().create_snapshot(
+        owner_user_id, workflow_id, spec_json, spec_hash(spec_json), keep_ids=keep_ids
+    )
+    if created is None:
+        raise WorkflowNotFound(workflow_id)
+    logger.info("workflow_test_snapshot_created", "Workflow draft snapshotted for a test run",
+                workflow_id=workflow_id, snapshot_id=created["id"], draft_rev=row["draft_rev"],
+                pruned=created["pruned"])
+    return {
+        "id": created["id"], "workflow_id": workflow_id, "spec": spec_json, "spec_hash": created["spec_hash"],
+        "created_at": created["created_at"], "draft_rev": row["draft_rev"],
+    }
+
+
+async def get_test_snapshot(owner_user_id: str, workflow_id: str, snapshot_id: str) -> dict[str, Any]:
+    """One test snapshot with its spec (what a test run ran), 404 when not the owner's."""
+    row = await workflow_test_store().get_snapshot(owner_user_id, workflow_id, snapshot_id)
+    if row is None:
+        raise WorkflowNotFound(workflow_id)
+    return {**row, "spec": normalize_spec(row["spec"])}
+
+
+async def list_pins(owner_user_id: str, workflow_id: str) -> list[dict[str, Any]]:
+    rows = await workflow_test_store().list_pins(owner_user_id, workflow_id)
+    if rows is None:
+        raise WorkflowNotFound(workflow_id)
+    return rows
+
+
+async def get_pin(owner_user_id: str, workflow_id: str, node_id: str) -> dict[str, Any] | None:
+    """One step's pin; ``None`` when the step has none. Raises ``WorkflowNotFound``."""
+    return next((row for row in await list_pins(owner_user_id, workflow_id) if row["node_id"] == node_id), None)
+
+
+def _draft_kind(draft: Any, node_id: str) -> str | None:
+    """The kind of step ``node_id`` in a (possibly invalid) draft, ``None`` when absent."""
+    nodes = draft.get("nodes") if isinstance(draft, dict) else None
+    for node in nodes if isinstance(nodes, list) else []:
+        if isinstance(node, dict) and node.get("id") == node_id:
+            kind = node.get("kind")
+            return kind if isinstance(kind, str) else ""
+    return None
+
+
+async def put_pin(
+    owner_user_id: str, workflow_id: str, node_id: str, output: Any, source_run_id: str | None
+) -> dict[str, Any]:
+    """Pin a step's output (typed or from a run). The step must be in the draft
+    and of a kind that takes a pin; the output is at most 64 KiB of JSON.
+    Raises ``WorkflowNotFound`` / :class:`PinRefused`."""
+    if pin_size_bytes(output) > MAX_PIN_BYTES:
+        raise PinRefused("pin_too_large", f"A pinned output can be at most {MAX_PIN_BYTES // 1024} KiB.")
+    row = await workflow_store().get(owner_user_id, workflow_id)
+    if row is None:
+        raise WorkflowNotFound(workflow_id)
+    kind = _draft_kind(row["draft"], node_id)
+    if kind is None:
+        raise PinRefused("unknown_step", "That step is not in this workflow.")
+    cls = node_class(kind)
+    if cls is None or not cls.pinnable():
+        raise PinRefused("pin_unsupported", "This kind of step can't have a pinned output (it chooses a branch).")
+    saved = await workflow_test_store().put_pin(
+        owner_user_id, workflow_id, node_id, output, source_run_id=source_run_id
+    )
+    if saved is None:
+        raise WorkflowNotFound(workflow_id)
+    logger.info("workflow_pin_saved", "Workflow step output pinned", workflow_id=workflow_id, node_id=node_id,
+                from_run=source_run_id is not None)
+    return saved
+
+
+async def delete_pin(owner_user_id: str, workflow_id: str, node_id: str) -> None:
+    """Unpin a step (idempotent). Raises ``WorkflowNotFound``."""
+    deleted = await workflow_test_store().delete_pin(owner_user_id, workflow_id, node_id)
+    if deleted is None:
+        raise WorkflowNotFound(workflow_id)
+    logger.info("workflow_pin_deleted", "Workflow step output unpinned", workflow_id=workflow_id,
+                node_id=node_id, existed=deleted)
+
+
 def _iso_utc(moment: datetime | None) -> str | None:
     """A request timestamp as ISO 8601 UTC with a ``Z`` (naive is read as UTC)."""
     if moment is None:
@@ -255,18 +531,28 @@ def _iso_utc(moment: datetime | None) -> str | None:
 
 
 __all__ = [
+    "DraftNotRunnable",
+    "PinRefused",
     "WorkflowNotFound",
+    "check_workflow_run",
+    "create_test_snapshot",
     "create_workflow",
+    "delete_pin",
     "delete_workflow",
+    "get_pin",
+    "get_test_snapshot",
     "get_workflow",
     "get_workflow_version",
+    "list_pins",
     "list_workflow_versions",
     "list_workflows",
     "open_workflow_run",
     "publish_workflow",
+    "put_pin",
     "restore_workflow_version",
     "save_workflow_draft",
     "set_workflow_notify",
     "validate_workflow",
     "workflow_store",
+    "workflow_test_store",
 ]

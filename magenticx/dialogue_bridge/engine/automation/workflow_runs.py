@@ -31,6 +31,18 @@ every persist batch re-checks that the row is still ``running`` in the same
 transaction. That is how a cancel or the watchdog — possibly on another replica
 — stops a leg: the leg's next write finds the row no longer running and stops.
 
+Test runs (plan 50 §3.4, R7) are runs too (``mode = 'test'``), started by
+:func:`start_workflow_test_run`: they execute an immutable **snapshot** of the
+draft (``test_snapshot_id``; ``version_no`` null) with the workflow's pinned
+outputs, may enter at / stop after a step (``start_at`` / ``stop_at``) or
+continue a finished run from a step (``forked_from_run_id``), and never write
+kept variables (the engine's rule). They hold their **own** one-in-flight slot
+per workflow — the unique index is on ``(user_id, workflow_id, mode)`` — so a
+test never blocks a scheduled fire or "Run now", and a live run never blocks a
+test; the per-user active cap counts both. Runs are pruned per workflow **and
+mode**, so test runs never push live history out. Only live runs are a
+workflow's ``lastRun``.
+
 The watchdog (:func:`run_workflow_watchdog`) fails a leg that has persisted
 nothing for ``WORKFLOW_RUN_STREAM_IDLE_TIMEOUT_SECONDS`` and expires a
 ``waiting`` run after ``WORKFLOW_APPROVAL_TTL_HOURS``.
@@ -67,6 +79,7 @@ from schema import (
     WorkflowRunDetail,
     WorkflowRunEventOut,
     WorkflowRunOut,
+    WorkflowRunMode,
     WorkflowRunPage,
     WorkflowTriggerKind,
 )
@@ -74,7 +87,14 @@ from engine.inference.event_log import RedisEventLog
 from utils.sse import parse_sse_bytes
 from engine.account import providers
 from engine.agents import model_availability
-from engine.automation.workflows import get_workflow, get_workflow_version, workflows_base_url
+from engine.automation.workflows import (
+    check_run_request,
+    create_test_snapshot,
+    get_test_snapshot,
+    get_workflow,
+    get_workflow_version,
+    workflows_base_url,
+)
 
 logger = get_logger(__name__)
 
@@ -146,8 +166,11 @@ def _decode_cursor(cursor: str) -> tuple[datetime, str]:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid cursor.") from exc
 
 
-async def list_runs(db: AsyncSession, user_id: str, workflow_id: str, cursor: str | None) -> WorkflowRunPage:
-    """One workflow's runs, newest first, keyset-paged on ``(created_at, id)``.
+async def list_runs(
+    db: AsyncSession, user_id: str, workflow_id: str, cursor: str | None, mode: WorkflowRunMode | None = None
+) -> WorkflowRunPage:
+    """One workflow's runs, newest first, keyset-paged on ``(created_at, id)``;
+    ``mode`` keeps only live or only test runs (``None``: both).
 
     A keyset rather than an offset: a page never shifts when new runs start
     while the user scrolls.
@@ -156,6 +179,8 @@ async def list_runs(db: AsyncSession, user_id: str, workflow_id: str, cursor: st
     query = select(WorkflowRunTable).where(
         WorkflowRunTable.user_id == user_id, WorkflowRunTable.workflow_id == workflow_id
     )
+    if mode is not None:
+        query = query.where(WorkflowRunTable.mode == mode)
     if cursor:
         created, after_id = _decode_cursor(cursor)
         query = query.where(
@@ -180,7 +205,8 @@ async def list_runs(db: AsyncSession, user_id: str, workflow_id: str, cursor: st
 
 
 def latest_runs_query(user_id: str, workflow_ids: list[str]) -> Select:
-    """The newest run of each of these workflows, any trigger — one statement.
+    """The newest **live** run of each of these workflows, any trigger — one
+    statement. Test runs (plan 50 R7) are the builder's and never count.
 
     A window function, not ``DISTINCT ON``: it means the same on Postgres and
     on the suite's SQLite. "Newest" is the run list's order, ``(created_at,
@@ -205,15 +231,20 @@ def latest_runs_query(user_id: str, workflow_ids: list[str]) -> Select:
             WorkflowRunTable.trigger_kind,
             newest_first.label("rank"),
         )
-        .where(WorkflowRunTable.user_id == user_id, WorkflowRunTable.workflow_id.in_(workflow_ids))
+        .where(
+            WorkflowRunTable.user_id == user_id,
+            WorkflowRunTable.workflow_id.in_(workflow_ids),
+            WorkflowRunTable.mode == "live",
+        )
         .subquery("ranked_runs")
     )
     return select(ranked).where(ranked.c.rank == 1)
 
 
 async def attach_last_runs(db: AsyncSession, user_id: str, workflows: list[WorkflowOut]) -> list[WorkflowOut]:
-    """Set each workflow's ``lastRun`` — its newest run of any trigger, ``None``
-    when it has never run — with one query for the whole list (no N+1)."""
+    """Set each workflow's ``lastRun`` — its newest live run of any trigger,
+    ``None`` when it has never run live — with one query for the whole list
+    (no N+1)."""
     if not workflows:
         return []
     rows = (await db.execute(latest_runs_query(user_id, [w.id for w in workflows]))).mappings().all()
@@ -375,6 +406,29 @@ async def _check_active_cap(db: AsyncSession, user_id: str) -> None:
 
 
 _LIVE_RUN_DETAIL = "This workflow already has a run in progress."
+#: 409 body of a test run asked while another test run of the workflow is in flight.
+TEST_RUN_IN_PROGRESS_DETAIL = {
+    "code": "test_run_in_progress",
+    "message": "A test run of this workflow is still going. Wait for it to finish or cancel it.",
+}
+#: Most finished runs whose outputs may feed a test run entered at a step.
+MAX_UPSTREAM_RUNS = 20
+#: Most snapshot ids sent as "still referenced" (the agents service's bound).
+MAX_KEEP_SNAPSHOTS = 2000
+
+
+async def _has_run_in_flight(db: AsyncSession, user_id: str, workflow_id: str, mode: WorkflowRunMode) -> bool:
+    """Whether the workflow holds a queued / running / waiting run of this mode."""
+    return (
+        await db.execute(
+            select(WorkflowRunTable.id).where(
+                WorkflowRunTable.user_id == user_id,
+                WorkflowRunTable.workflow_id == workflow_id,
+                WorkflowRunTable.mode == mode,
+                WorkflowRunTable.status.in_(LIVE_STATUSES),
+            ).limit(1)
+        )
+    ).first() is not None
 #: 409 body of a run asked of a workflow that was never published.
 NOT_LIVE_DETAIL = {"code": "not_live", "message": "This workflow isn't published yet. Publish it to run it."}
 
@@ -418,16 +472,7 @@ async def start_workflow_run(
             raise exc.to_http() from exc
 
     await _check_active_cap(db, user_id)
-    live = (
-        await db.execute(
-            select(WorkflowRunTable.id).where(
-                WorkflowRunTable.user_id == user_id,
-                WorkflowRunTable.workflow_id == workflow_id,
-                WorkflowRunTable.status.in_(LIVE_STATUSES),
-            )
-        )
-    ).first()
-    if live is not None:
+    if await _has_run_in_flight(db, user_id, workflow_id, "live"):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=_LIVE_RUN_DETAIL)
 
     now = _now()
@@ -456,7 +501,7 @@ async def start_workflow_run(
     await db.refresh(run)
 
     try:
-        await _prune_old_runs(db, user_id, workflow_id)
+        await _prune_old_runs(db, user_id, workflow_id, "live")
     except SQLAlchemyError:
         # Housekeeping only: the next start prunes again.
         await db.rollback()
@@ -464,6 +509,185 @@ async def start_workflow_run(
                        workflow_id=workflow_id, exc_info=True)
     logger.info("workflow_run_created", "Workflow run created", run_id=run.id, workflow_id=workflow_id,
                 version_no=run.version_no, trigger_kind=trigger_kind)
+    return run
+
+
+def _test_run_conflict(code: str, message: str) -> HTTPException:
+    return HTTPException(status_code=status.HTTP_409_CONFLICT, detail={"code": code, "message": message})
+
+
+def _fork_source_fields(source: WorkflowRunTable) -> dict[str, Any]:
+    """The engine's fork fields for "Run from here" off ``source``: its thread
+    and the spec it ran (a published version, or a test snapshot)."""
+    if source.mode == "test" and source.test_snapshot_id:
+        return {"fork_from_thread_id": source.thread_id, "fork_from_snapshot_id": source.test_snapshot_id}
+    if source.mode == "live" and source.version_no is not None:
+        return {"fork_from_thread_id": source.thread_id, "fork_from_version_no": source.version_no}
+    raise _test_run_conflict("run_not_forkable", "That run can't be continued from a step. Run the whole test instead.")
+
+
+async def _upstream_thread_ids(db: AsyncSession, user_id: str, workflow_id: str) -> list[str]:
+    """The threads of the workflow's newest finished runs (any mode), newest
+    first: where a run entered at a step finds its upstream steps' outputs."""
+    rows = await db.execute(
+        select(WorkflowRunTable.thread_id)
+        .where(
+            WorkflowRunTable.user_id == user_id,
+            WorkflowRunTable.workflow_id == workflow_id,
+            WorkflowRunTable.status.in_(TERMINAL_STATUSES),
+        )
+        .order_by(WorkflowRunTable.created_at.desc(), WorkflowRunTable.id.desc())
+        .limit(MAX_UPSTREAM_RUNS)
+    )
+    return list(rows.scalars())
+
+
+async def _kept_snapshot_ids(db: AsyncSession, user_id: str, workflow_id: str) -> list[str]:
+    """The test snapshots the workflow's remaining runs still reference — what
+    the agents service must not prune. Runs are capped per workflow and mode,
+    so this is bounded too."""
+    rows = await db.execute(
+        select(WorkflowRunTable.test_snapshot_id)
+        .where(
+            WorkflowRunTable.user_id == user_id,
+            WorkflowRunTable.workflow_id == workflow_id,
+            WorkflowRunTable.test_snapshot_id.is_not(None),
+        )
+        .distinct()
+        .limit(MAX_KEEP_SNAPSHOTS)
+    )
+    return [str(value) for value in rows.scalars()]
+
+
+async def _first_leg_test_fields(
+    db: AsyncSession, run: WorkflowRunTable, source: WorkflowRunTable | None
+) -> dict[str, Any]:
+    """What only a test run's **first** leg sends: the fork of ``source``, or —
+    entered at a step without a fork — the runs whose outputs feed it."""
+    if source is not None:
+        return _fork_source_fields(source)
+    if run.start_at is not None:
+        return {"upstream_thread_ids": await _upstream_thread_ids(db, run.user_id, run.workflow_id)}
+    return {}
+
+
+def _test_leg_fields(run: WorkflowRunTable) -> dict[str, Any]:
+    """What every leg of a test run sends (a resume compiles the same graph)."""
+    return {"mode": "test", "snapshot_id": run.test_snapshot_id, "start_at": run.start_at, "stop_at": run.stop_at}
+
+
+def _run_request_body(run: WorkflowRunTable, resume: dict[str, Any] | None) -> dict[str, Any]:
+    """The agents service's ``WorkflowRunRequest`` for one leg of ``run``."""
+    body: dict[str, Any] = {
+        "run_id": run.id,
+        "thread_id": run.thread_id,
+        "owner_user_id": run.user_id,
+        "workflow_id": run.workflow_id,
+        "version_no": run.version_no,
+        "inputs": run.inputs or {},
+        "resume": resume,
+        # How and when the run was started; the trigger node reports
+        # both (a resume re-runs no trigger, so they are inert there).
+        "trigger_kind": run.trigger_kind,
+        "fired_at": run.created_at.isoformat(),
+    }
+    if run.mode == "test":
+        body.update(_test_leg_fields(run))
+    return body
+
+
+async def start_workflow_test_run(
+    db: AsyncSession,
+    user_id: str,
+    workflow_id: str,
+    inputs: dict[str, Any],
+    *,
+    start_at: str | None = None,
+    stop_at: str | None = None,
+    fork_from_run_id: str | None = None,
+) -> WorkflowRunTable:
+    """Create a ``queued`` **test** run of the current draft; the caller launches it.
+
+    1. Database reads first (the run "Run from here" forks — the user's, of
+       this workflow, finished — the caps, the snapshots still referenced),
+       then the connection goes back to the pool before any upstream call.
+    2. The agents service snapshots the draft (404 not the user's; 422
+       ``draft_invalid``), the snapshot's LLM providers are checked (plan 47),
+       and the engine dry-runs the exact request (409 ``missing_upstream`` /
+       ``upstream_changed`` / ``step_not_reached`` …, forwarded with their
+       ``nodeIds``) — so a refusal is this request's answer, never a failed run.
+    3. The row is inserted (``mode='test'``, ``version_no`` null, trigger
+       ``manual``); the unique index keeps one test run in flight per
+       workflow (409 ``test_run_in_progress``). Old test runs are pruned.
+    """
+    source: WorkflowRunTable | None = None
+    if fork_from_run_id is not None:
+        source = await get_run_for_user(db, user_id, fork_from_run_id)
+        if source is None or source.workflow_id != workflow_id:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workflow run not found.")
+        if source.status not in TERMINAL_STATUSES:
+            raise _test_run_conflict(
+                "run_not_finished", "That run hasn't finished yet. Wait for it, then run from a step."
+            )
+    await _check_active_cap(db, user_id)
+    if await _has_run_in_flight(db, user_id, workflow_id, "test"):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=TEST_RUN_IN_PROGRESS_DETAIL)
+    keep_ids = await _kept_snapshot_ids(db, user_id, workflow_id)
+
+    now = _now()
+    run = WorkflowRunTable(
+        id=str(uuid4()),
+        user_id=user_id,
+        workflow_id=workflow_id,
+        trigger_kind="manual",
+        mode="test",
+        start_at=start_at,
+        stop_at=stop_at,
+        forked_from_run_id=source.id if source is not None else None,
+        status="queued",
+        inputs=inputs,
+        thread_id=str(uuid4()),
+        event_count=0,
+        started_at=now,
+        created_at=now,
+        updated_at=now,
+    )
+    first_leg = await _first_leg_test_fields(db, run, source)
+    # Give the connection back: nothing is held while the agents service works.
+    await db.commit()
+
+    snapshot = await create_test_snapshot(user_id, workflow_id, keep_ids)
+    run.test_snapshot_id = snapshot.id
+    run.workflow_name = str(snapshot.spec.get("name") or "Untitled workflow")[:200]
+    needed = model_availability.specs_providers(model_availability.workflow_specs(snapshot.spec))
+    if needed:
+        try:
+            await providers.require_active(db, user_id, needed)
+        except providers.ProviderAccessError as exc:
+            raise exc.to_http() from exc
+        await db.commit()
+    await check_run_request({**_run_request_body(run, None), **first_leg})
+
+    await _check_active_cap(db, user_id)
+    db.add(run)
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        # A racing test run won the unique partial index.
+        await db.rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=TEST_RUN_IN_PROGRESS_DETAIL) from exc
+    await db.refresh(run)
+
+    try:
+        await _prune_old_runs(db, user_id, workflow_id, "test")
+    except SQLAlchemyError:
+        # Housekeeping only: the next start prunes again.
+        await db.rollback()
+        logger.warning("workflow_run_prune_failed", "Could not prune old workflow runs",
+                       workflow_id=workflow_id, exc_info=True)
+    logger.info("workflow_test_run_created", "Workflow test run created", run_id=run.id, workflow_id=workflow_id,
+                snapshot_id=run.test_snapshot_id, start_at=start_at, stop_at=stop_at,
+                forked=source is not None)
     return run
 
 
@@ -477,13 +701,18 @@ async def _delete_runs(db: AsyncSession, run_ids: list[str]) -> int:
     return result.rowcount or 0
 
 
-async def _prune_old_runs(db: AsyncSession, user_id: str, workflow_id: str) -> None:
-    """Keep the newest ``WORKFLOW_MAX_RUNS_PER_WORKFLOW`` runs (the live one
-    counts); a live run is never pruned."""
+async def _prune_old_runs(db: AsyncSession, user_id: str, workflow_id: str, mode: WorkflowRunMode) -> None:
+    """Keep the newest ``WORKFLOW_MAX_RUNS_PER_WORKFLOW`` runs of this mode (the
+    one in flight counts); a run in flight is never pruned. Per mode, so a
+    burst of test runs never pushes live history out (and the reverse)."""
     beyond = (
         await db.execute(
             select(WorkflowRunTable.id, WorkflowRunTable.status)
-            .where(WorkflowRunTable.user_id == user_id, WorkflowRunTable.workflow_id == workflow_id)
+            .where(
+                WorkflowRunTable.user_id == user_id,
+                WorkflowRunTable.workflow_id == workflow_id,
+                WorkflowRunTable.mode == mode,
+            )
             .order_by(WorkflowRunTable.created_at.desc(), WorkflowRunTable.id.desc())
             .offset(settings.workflows.max_runs_per_workflow)
         )
@@ -633,19 +862,17 @@ class WorkflowRunManager:
                 elif run.status != "running":
                     return
                 leg = _Leg(run_id=run_id, next_seq=run.event_count + 1, persisted=run.event_count)
-                body = {
-                    "run_id": run.id,
-                    "thread_id": run.thread_id,
-                    "owner_user_id": run.user_id,
-                    "workflow_id": run.workflow_id,
-                    "version_no": run.version_no,
-                    "inputs": run.inputs or {},
-                    "resume": resume,
-                    # How and when the run was started; the trigger node reports
-                    # both (a resume re-runs no trigger, so they are inert there).
-                    "trigger_kind": run.trigger_kind,
-                    "fired_at": run.created_at.isoformat(),
-                }
+                body = _run_request_body(run, resume)
+                if run.mode == "test" and resume is None:
+                    source = (
+                        await db.get(WorkflowRunTable, run.forked_from_run_id)
+                        if run.forked_from_run_id else None
+                    )
+                    if run.forked_from_run_id and source is None:
+                        await _transition(run_id, expected=("running",), new_status="failed",
+                                          error="The run this test continues from no longer exists.")
+                        return
+                    body.update(await _first_leg_test_fields(db, run, source))
                 user_id = run.user_id
                 decision_workflow = await self._interrupt_block(db, run_id) if resume else None
 
@@ -667,7 +894,9 @@ class WorkflowRunManager:
                 })
 
             try:
-                provider_headers = await leg_provider_headers(user_id, body["workflow_id"], body["version_no"], run_id)
+                provider_headers = await leg_provider_headers(
+                    user_id, body["workflow_id"], body["version_no"], run_id, snapshot_id=body.get("snapshot_id")
+                )
             except providers.ProviderAccessError as exc:
                 await _transition(run_id, expected=("running",), new_status="failed", error=exc.message)
                 return
@@ -823,16 +1052,22 @@ def _upstream_failure_message(exc: BaseException) -> str:
     return "The workflow stream failed."
 
 
-async def leg_provider_headers(user_id: str, workflow_id: str, version_no: int, run_id: str) -> dict[str, str]:
+async def leg_provider_headers(
+    user_id: str, workflow_id: str, version_no: int | None, run_id: str, *, snapshot_id: str | None = None
+) -> dict[str, str]:
     """The provider headers for one leg of a workflow run (plan 47), or ``{}``.
 
     The providers are those of the LLM nodes of the **pinned** version (the one
-    that runs), read again for every leg — a resume included — and their keys
-    opened from the run's owner at send time, each checked active. A workflow
-    with no LLM node needs no key and sends none.
+    that runs) — or, for a test run, of its draft snapshot — read again for
+    every leg, a resume included, and their keys opened from the run's owner
+    at send time, each checked active. A workflow with no LLM node needs no key
+    and sends none.
     """
-    version = await get_workflow_version(user_id, workflow_id, version_no)
-    specs = model_availability.workflow_specs(version.spec)
+    if snapshot_id is not None:
+        spec = (await get_test_snapshot(user_id, workflow_id, snapshot_id)).spec
+    else:
+        spec = (await get_workflow_version(user_id, workflow_id, version_no)).spec
+    specs = model_availability.workflow_specs(spec)
     needed = model_availability.specs_providers(specs)
     if not needed:
         return {}
@@ -1121,6 +1356,7 @@ __all__ = [
     "run_out",
     "run_workflow_watchdog",
     "start_workflow_run",
+    "start_workflow_test_run",
     "stream_run_events",
     "workflow_event_log",
     "workflow_run_manager",

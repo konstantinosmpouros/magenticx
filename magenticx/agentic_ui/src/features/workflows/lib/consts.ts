@@ -149,8 +149,3 @@ export const HISTORY_ROW_BUTTON =
  */
 export const DESCRIBE_IT_ENABLED = false;
 
-/**
- * Run ▸ on a workflow never published (`liveVersionNo` null, the run's 409
- * `not_live`): nothing to run yet. Plan 50 D2 turns it into a test run (R7).
- */
-export const NOT_LIVE_MESSAGE = "Not live yet — publish first";

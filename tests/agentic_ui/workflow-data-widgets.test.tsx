@@ -16,6 +16,7 @@ import { contextPreview } from "@/features/workflows/lib/builder/stepData";
 import { checkSpec, kindFields } from "@/features/workflows/lib/builder/validate";
 import { WorkflowCatalogSchema } from "@/shared/lib/schemas";
 import type { WorkflowNodeDef, WorkflowNodeKindInfo, WorkflowSpec } from "@/shared/lib/types";
+import { stepTestFixture } from "./workflowFixture";
 
 /**
  * How data moves between steps in the builder: "Data from earlier steps"
@@ -377,6 +378,7 @@ describe("step editor: the id follows the name", () => {
           onConfig={vi.fn()}
           onSettings={vi.fn()}
           onKind={vi.fn()}
+          test={stepTestFixture()}
         />
       );
     };
@@ -432,6 +434,7 @@ describe("step editor: the id follows the name", () => {
           onConfig={vi.fn()}
           onSettings={vi.fn()}
           onKind={vi.fn()}
+          test={stepTestFixture()}
         />
       </TooltipProvider>,
     );

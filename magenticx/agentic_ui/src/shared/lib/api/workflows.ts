@@ -18,12 +18,16 @@ import type {
   WorkflowValidation,
   WorkflowNodeKindInfo,
   WorkflowToolCatalog,
+  WorkflowPin,
   WorkflowRun,
   WorkflowRunDetail,
+  WorkflowRunMode,
   WorkflowRunEvent,
   WorkflowRunPage,
   WorkflowRunStreamFrame,
   WorkflowSchedule,
+  WorkflowTestRunRequest,
+  WorkflowTestSnapshot,
   WorkflowVersionDetail,
   WorkflowVersionPage,
 } from "../types";
@@ -34,12 +38,15 @@ import {
   WorkflowDraftSavedSchema,
   WorkflowListSchema,
   WorkflowNotifySchema,
+  WorkflowPinListSchema,
+  WorkflowPinSchema,
   WorkflowRunDetailSchema,
   WorkflowRunPageSchema,
   WorkflowRunSchema,
   WorkflowRunStartedSchema,
   WorkflowSchema,
   WorkflowScheduleSchema,
+  WorkflowTestSnapshotSchema,
   WorkflowToolCatalogSchema,
   WorkflowValidationSchema,
   WorkflowVersionDetailSchema,
@@ -254,13 +261,21 @@ export async function validateWorkflow(
   });
 }
 
-/** One page of a workflow's runs, newest first; pass `nextCursor` back for the next. */
+/**
+ * One page of a workflow's runs, newest first; pass `nextCursor` back for the
+ * next. `mode` keeps live or test runs only (default: both).
+ */
 export async function listWorkflowRuns(
   userId: string,
   workflowId: string,
   cursor?: string | null,
+  mode?: WorkflowRunMode,
 ): Promise<WorkflowRunPage> {
-  const query = cursor ? `?cursor=${enc(cursor)}` : "";
+  const params = new URLSearchParams();
+  if (cursor) params.set("cursor", cursor);
+  if (mode) params.set("mode", mode);
+  const search = params.toString();
+  const query = search ? `?${search}` : "";
   return requestJson(`${workflowUrl(userId, workflowId)}/runs${query}`, {
     schema: WorkflowRunPageSchema,
     fallbackMessage: "The workflow's runs could not be loaded.",
@@ -312,6 +327,82 @@ export async function startWorkflowRun(
     fallbackMessage: "The run could not be started.",
   });
   return data.runId;
+}
+
+/**
+ * Start a **test run** of the current draft (plan 50 R7); resolves to its id.
+ * Nothing needs publishing. Refusals carry `detailObject.code`
+ * (`draft_invalid`, `missing_upstream`, `upstream_changed`, …): read them
+ * with `testRunErrorOf` (`features/workflows/lib/testRun`).
+ */
+export async function startWorkflowTestRun(
+  userId: string,
+  workflowId: string,
+  request: WorkflowTestRunRequest,
+): Promise<string> {
+  const body: Record<string, unknown> = { inputs: request.inputs };
+  if (request.startAt) body.startAt = request.startAt;
+  if (request.stopAt) body.stopAt = request.stopAt;
+  if (request.forkFromRunId) body.forkFromRunId = request.forkFromRunId;
+  const data = await requestJson(`${workflowUrl(userId, workflowId)}/test-runs`, {
+    method: "POST",
+    csrf: true,
+    body,
+    schema: WorkflowRunStartedSchema,
+    fallbackMessage: "The test run could not be started.",
+  });
+  return data.runId;
+}
+
+/** The draft a test run ran (its graph in the run view). */
+export async function getWorkflowTestSnapshot(
+  userId: string,
+  workflowId: string,
+  snapshotId: string,
+): Promise<WorkflowTestSnapshot> {
+  return requestJson(`${workflowUrl(userId, workflowId)}/test-snapshots/${enc(snapshotId)}`, {
+    schema: WorkflowTestSnapshotSchema,
+    fallbackMessage: "The tested draft could not be loaded.",
+  });
+}
+
+/** Every pinned output of a workflow. */
+export async function listWorkflowPins(userId: string, workflowId: string): Promise<WorkflowPin[]> {
+  return requestJson(`${workflowUrl(userId, workflowId)}/pins`, {
+    schema: WorkflowPinListSchema,
+    fallbackMessage: "The pinned outputs could not be loaded.",
+  });
+}
+
+/**
+ * Pin `output` on a step (any JSON ≤ 64 KiB; `sourceRunId` the run it came
+ * from, none for a typed pin). 422 `pin_unsupported` for a step that picks
+ * a path, `unknown_step` when the draft has no such step.
+ */
+export async function setWorkflowPin(
+  userId: string,
+  workflowId: string,
+  nodeId: string,
+  output: unknown,
+  sourceRunId?: string | null,
+): Promise<WorkflowPin> {
+  return requestJson(`${workflowUrl(userId, workflowId)}/pins/${enc(nodeId)}`, {
+    method: "PUT",
+    csrf: true,
+    // `output` is required and may be null: always sent.
+    body: { output: output === undefined ? null : output, ...(sourceRunId ? { sourceRunId } : {}) },
+    schema: WorkflowPinSchema,
+    fallbackMessage: "The output could not be pinned.",
+  });
+}
+
+/** Unpin a step (204, also when it had no pin). */
+export async function deleteWorkflowPin(userId: string, workflowId: string, nodeId: string): Promise<void> {
+  await requestVoid(`${workflowUrl(userId, workflowId)}/pins/${enc(nodeId)}`, {
+    method: "DELETE",
+    csrf: true,
+    fallbackMessage: "The pin could not be removed.",
+  });
 }
 
 /** Answer the approval a `waiting` run is paused on (409 when it is not waiting). */

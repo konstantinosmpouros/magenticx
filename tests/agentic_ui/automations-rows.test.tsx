@@ -348,7 +348,8 @@ describe("useWorkflowRunStrips", () => {
     );
     await act(async () => rerender({ workflows: ranAgain }));
     await waitFor(() => expect(api.listWorkflowRuns).toHaveBeenCalledTimes(RUN_STRIP_FETCH_CAP + 1));
-    expect(api.listWorkflowRuns).toHaveBeenLastCalledWith("u1", "wf-1");
+    // Live runs only, like `lastRun` (plan 50 R7: test runs never show on the row).
+    expect(api.listWorkflowRuns).toHaveBeenLastCalledWith("u1", "wf-1", null, "live");
   });
 
   it("keeps the newest run when a read fails, and reads nothing while signed out", async () => {

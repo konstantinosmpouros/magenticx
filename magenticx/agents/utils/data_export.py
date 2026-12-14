@@ -2,7 +2,8 @@
 
 The bridge builds the export archive, but a user's custom agents, skills and
 workflow definitions (each workflow with its draft, live pointer and notify
-preference, and every published version) live here, in ``agent_runtime``. This module streams them to the bridge as a
+preference, every published version, its test snapshots and its pinned
+outputs) live here, in ``agent_runtime``. This module streams them to the bridge as a
 framed NDJSON sequence the bridge copies straight into the zip — so the agents
 service decides the layout under ``agents/``, ``skills/`` and
 ``workflows/definitions/``, and neither side ever holds more than one small
@@ -35,6 +36,7 @@ from harness.agent_registry.store import AgentDefinitionStore
 from harness.memory.pool import get_memory_pool
 from harness.skill_registry.remote import get_source, upstream_url
 from harness.skill_registry.store import POOL_TYPE_REMOTE, SkillStore
+from harness.workflows.snapshots import WorkflowTestStore
 from harness.workflows.store import WorkflowStore
 
 logger = get_logger(__name__)
@@ -108,10 +110,12 @@ async def stream_user_export(user_id: str) -> AsyncIterator[bytes]:
     definitions = AgentDefinitionStore(pool)
     skills = SkillStore(pool)
     workflows = WorkflowStore(pool)
+    tests = WorkflowTestStore(pool)
     counts = {
         "agents": 0, "agent_files": 0, "agent_versions": 0,
         "skills": 0, "skill_files": 0, "assignments": 0,
         "workflows": 0, "workflow_versions": 0,
+        "workflow_test_snapshots": 0, "workflow_pins": 0,
     }
 
     # agents/agents.ndjson — the specs.
@@ -243,6 +247,38 @@ async def stream_user_export(user_id: str) -> AsyncIterator[bytes]:
         if len(page) < PAGE_ROWS:
             break
         after_workflow_version = (page[-1]["workflow_id"], page[-1]["version_no"])
+    yield _frame({"op": "close"})
+
+    # workflows/definitions/test_snapshots.ndjson — the drafts test runs ran.
+    yield _frame({"op": "open", "path": "workflows/definitions/test_snapshots.ndjson", "encoding": "utf-8"})
+    after_snapshot = ""
+    while True:
+        page = await tests.page_snapshots(user_id, after_snapshot, PAGE_ROWS)
+        for row in page:
+            counts["workflow_test_snapshots"] += 1
+            yield _record({
+                "id": row["id"], "workflow_id": row["workflow_id"], "spec_hash": row["spec_hash"],
+                "created_at": row["created_at"], "spec": row["spec"],
+            })
+        if len(page) < PAGE_ROWS:
+            break
+        after_snapshot = page[-1]["id"]
+    yield _frame({"op": "close"})
+
+    # workflows/definitions/pins.ndjson — each step's pinned output.
+    yield _frame({"op": "open", "path": "workflows/definitions/pins.ndjson", "encoding": "utf-8"})
+    after_pin: tuple[str, str] = ("", "")
+    while True:
+        page = await tests.page_pins(user_id, after_pin, PAGE_ROWS)
+        for row in page:
+            counts["workflow_pins"] += 1
+            yield _record({
+                "workflow_id": row["workflow_id"], "node_id": row["node_id"], "output": row["output"],
+                "source_run_id": row["source_run_id"], "updated_at": row["updated_at"],
+            })
+        if len(page) < PAGE_ROWS:
+            break
+        after_pin = (page[-1]["workflow_id"], page[-1]["node_id"])
     yield _frame({"op": "close"})
 
     yield _frame({"op": "end", "counts": counts})

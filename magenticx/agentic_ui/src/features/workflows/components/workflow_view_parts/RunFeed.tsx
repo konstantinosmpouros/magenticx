@@ -49,7 +49,9 @@ function FeedStep({
           ? "Waiting for approval"
           : execution.status === "skipped"
             ? "Turned off: passed its input on"
-            : outputSummary(execution.output, execution.text);
+            : execution.status === "pinned"
+              ? `Pinned output · ${outputSummary(execution.output, execution.text)}`
+              : outputSummary(execution.output, execution.text);
   // A retried step says which try it took (plan 50 R6).
   const attempt = (execution.attempt ?? 1) > 1 ? `attempt ${execution.attempt}` : null;
   const panelId = React.useId();

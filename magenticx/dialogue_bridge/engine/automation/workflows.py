@@ -20,6 +20,14 @@ issues). Only a publish changes what runs, so only a publish re-syncs the
 schedule (the router does that). Version history (list, one version, restore)
 is proxied the same way; a restore copies a version into the draft.
 
+Test runs (plan 50 §3.4, R7) are proxied the same way: a **test snapshot**
+(``POST …/test-snapshots``, an immutable copy of the draft a test run executes;
+422 ``draft_invalid`` with the issues), the **pinned outputs** (``…/pins``) and
+the engine's dry-run of a run request (``POST /workflows/runs/check``), which
+the bridge asks before it creates a test-run row so a refusal (a missing
+upstream output, a changed upstream) is the request's own answer, not a failed
+run.
+
 Run history is not here: see :mod:`engine.automation.workflow_runs`.
 """
 from typing import Any, NoReturn
@@ -37,6 +45,9 @@ from schema import (
     WorkflowDraftSaved,
     WorkflowNotify,
     WorkflowOut,
+    WorkflowPinList,
+    WorkflowPinOut,
+    WorkflowTestSnapshotOut,
     WorkflowValidation,
     WorkflowVersionDetailOut,
     WorkflowVersionPage,
@@ -54,6 +65,9 @@ _VERSION_PAGE = TypeAdapter(WorkflowVersionPage)
 _VERSION = TypeAdapter(WorkflowVersionDetailOut)
 _DRAFT_SAVED = TypeAdapter(WorkflowDraftSaved)
 _NOTIFY = TypeAdapter(WorkflowNotify)
+_SNAPSHOT = TypeAdapter(WorkflowTestSnapshotOut)
+_PIN = TypeAdapter(WorkflowPinOut)
+_PIN_LIST = TypeAdapter(WorkflowPinList)
 
 
 def stale_draft_detail(current_rev: int) -> dict[str, Any]:
@@ -292,3 +306,83 @@ async def restore_workflow_version(user_id: str, workflow_id: str, version_no: i
         operation="workflow_version_restore", public_detail=detail,
     )
     return _validated(_WORKFLOW, body, "workflow_version_restore", detail)
+
+
+# ---------------------------------------------------------------------------
+# Test runs: snapshots, pins and the run dry-run (plan 50 §3.4, R7)
+# ---------------------------------------------------------------------------
+async def create_test_snapshot(user_id: str, workflow_id: str, keep_ids: list[str]) -> WorkflowTestSnapshotOut:
+    """Copy the current draft into an immutable snapshot for one test run.
+
+    ``keep_ids`` are the snapshots the bridge's remaining runs of the workflow
+    still reference; the agents service prunes the workflow's others older than
+    14 days in the same call. 422 ``draft_invalid`` (with ``errors``) when the
+    draft does not validate.
+    """
+    detail = "The draft could not be prepared for a test run."
+    body = await _call(
+        "POST", f"{_owner_url(user_id, workflow_id)}/test-snapshots",
+        operation="workflow_test_snapshot", public_detail=detail, json_body={"keep_ids": keep_ids},
+    )
+    return _validated(_SNAPSHOT, body, "workflow_test_snapshot", detail)
+
+
+async def get_test_snapshot(user_id: str, workflow_id: str, snapshot_id: str) -> WorkflowTestSnapshotOut:
+    """One test snapshot with its spec (404 when it is not the caller's, or pruned)."""
+    detail = "The test run's workflow could not be loaded."
+    body = await _call(
+        "GET", f"{_owner_url(user_id, workflow_id)}/test-snapshots/{quote(snapshot_id, safe='')}",
+        operation="workflow_test_snapshot_get", public_detail=detail,
+    )
+    return _validated(_SNAPSHOT, body, "workflow_test_snapshot_get", detail)
+
+
+def _pin_url(user_id: str, workflow_id: str, node_id: str | None = None) -> str:
+    url = f"{_owner_url(user_id, workflow_id)}/pins"
+    return url if node_id is None else f"{url}/{quote(node_id, safe='')}"
+
+
+async def list_pins(user_id: str, workflow_id: str) -> WorkflowPinList:
+    """Every pinned output of the workflow."""
+    detail = "The pinned outputs could not be loaded."
+    body = await _call("GET", _pin_url(user_id, workflow_id), operation="workflow_pins_list", public_detail=detail)
+    return _validated(_PIN_LIST, body, "workflow_pins_list", detail)
+
+
+async def get_pin(user_id: str, workflow_id: str, node_id: str) -> WorkflowPinOut:
+    """One step's pinned output (404 when the step has none)."""
+    detail = "The pinned output could not be loaded."
+    body = await _call("GET", _pin_url(user_id, workflow_id, node_id), operation="workflow_pin_get", public_detail=detail)
+    return _validated(_PIN, body, "workflow_pin_get", detail)
+
+
+async def put_pin(
+    user_id: str, workflow_id: str, node_id: str, output: Any, source_run_id: str | None
+) -> WorkflowPinOut:
+    """Pin a step's output. 422 ``pin_too_large`` / ``unknown_step`` /
+    ``pin_unsupported`` from the agents service are forwarded as they are."""
+    detail = "The output could not be pinned."
+    body = await _call(
+        "PUT", _pin_url(user_id, workflow_id, node_id), operation="workflow_pin_put", public_detail=detail,
+        json_body={"output": output, "source_run_id": source_run_id},
+    )
+    return _validated(_PIN, body, "workflow_pin_put", detail)
+
+
+async def delete_pin(user_id: str, workflow_id: str, node_id: str) -> None:
+    """Unpin a step (idempotent upstream)."""
+    await _call(
+        "DELETE", _pin_url(user_id, workflow_id, node_id),
+        operation="workflow_pin_delete", public_detail="The output could not be unpinned.", expect_json=False,
+    )
+
+
+async def check_run_request(body: dict[str, Any]) -> None:
+    """Ask the engine whether this run request would start — every up-front
+    check of the run stream, nothing run. A refusal (404 / 409 with ``code``
+    and ``nodeIds`` / 413 / 422) is raised with the engine's ``detail``."""
+    await _call(
+        "POST", f"{workflows_base_url()}/runs/check",
+        operation="workflow_run_check", public_detail="The test run could not be checked.",
+        json_body=body, expect_json=False,
+    )

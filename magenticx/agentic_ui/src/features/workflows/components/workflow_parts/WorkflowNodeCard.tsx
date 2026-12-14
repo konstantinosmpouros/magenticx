@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
-import { AlertTriangle, CalendarClock, Pause, Plus, Power, Trash2 } from "lucide-react";
+import { AlertTriangle, CalendarClock, Pause, Pin, Plus, Power, Trash2 } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
 import { LiveBorder } from "@/shared/ui/live-border";
@@ -215,6 +215,16 @@ export function WorkflowNodeCard({ data, selected: flowSelected }: WorkflowNodeC
             >
               <Power className="h-3 w-3" aria-hidden />
               Off
+            </span>
+          ) : null}
+          {data.pinned ? (
+            <span
+              className="relative flex flex-shrink-0 items-center gap-1 rounded-full bg-primary/10 px-1.5 py-0.5 text-[11px] font-semibold text-primary"
+              title="Pinned: test runs use its pinned output (live runs never do)"
+              data-testid={`workflow-node-pinned-${data.nodeId}`}
+            >
+              <Pin className="h-3 w-3" aria-hidden />
+              Pinned
             </span>
           ) : null}
           {statusMeta ? <StatusChip meta={statusMeta} iconOnly className="relative" /> : null}

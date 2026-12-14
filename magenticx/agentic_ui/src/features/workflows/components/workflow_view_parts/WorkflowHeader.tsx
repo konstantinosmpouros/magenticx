@@ -29,6 +29,7 @@ import {
   scheduleNextLine,
 } from "@/shared/lib/workflowSchedule";
 import { ICON_BUTTON, PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/features/workflows/lib/consts";
+import { TestRunBadge } from "../workflow_parts/TestBadges";
 
 type WorkflowHeaderProps = {
   name: string;
@@ -42,6 +43,12 @@ type WorkflowHeaderProps = {
   runDisabled?: boolean;
   /** Why Run is off, as its tooltip (e.g. "Not live yet — publish first"). */
   runHint?: string;
+  /** Run's label (default "Run"; "Test run" before the first Publish, plan 50 D2). */
+  runLabel?: string;
+  /** A tooltip on an enabled Run (what it will run). */
+  runTip?: string;
+  /** The shown run is a test run of the draft: a "Test" badge by the name. */
+  testRun?: boolean;
   /** Open the builder (the ⋯ menu's "Edit"). */
   onEdit?: () => void;
   /** Open the version history (the ⋯ menu's "Version history"). */
@@ -76,6 +83,9 @@ export function WorkflowHeader({
   onRun,
   runDisabled = false,
   runHint,
+  runLabel = "Run",
+  runTip,
+  testRun = false,
   onEdit,
   onHistory,
   onDelete,
@@ -103,6 +113,7 @@ export function WorkflowHeader({
               <h1 className="min-w-0 truncate text-lg font-semibold tracking-tight text-foreground sm:text-xl">
                 {name}
               </h1>
+              {testRun ? <TestRunBadge /> : null}
             </div>
             {description ? (
               <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">{description}</p>
@@ -192,7 +203,7 @@ export function WorkflowHeader({
                 <span tabIndex={0} className="rounded-xl focus-ring" aria-label={`Run: ${runHint}`}>
                   <button type="button" disabled className={cn(PRIMARY_BUTTON, "pointer-events-none")} tabIndex={-1} aria-hidden>
                     <Play className="h-4 w-4" aria-hidden />
-                    Run
+                    {runLabel}
                   </button>
                 </span>
               </TooltipTrigger>
@@ -200,10 +211,22 @@ export function WorkflowHeader({
                 {runHint}
               </TooltipContent>
             </Tooltip>
+          ) : runTip ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button type="button" onClick={onRun} disabled={runDisabled} className={PRIMARY_BUTTON}>
+                  <Play className="h-4 w-4" aria-hidden />
+                  {runLabel}
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" className="text-xs">
+                {runTip}
+              </TooltipContent>
+            </Tooltip>
           ) : (
             <button type="button" onClick={onRun} disabled={runDisabled} className={PRIMARY_BUTTON}>
               <Play className="h-4 w-4" aria-hidden />
-              Run
+              {runLabel}
             </button>
           )}
           {onEdit || onHistory || onDelete ? (

@@ -284,7 +284,7 @@ def _providers_open(request, monkeypatch):
     async def all_active_credentials(user_id, *, run_id, needed=None):
         return provider_engine.ProviderKeys()
 
-    async def leg_provider_headers(user_id, workflow_id, version_no, run_id):
+    async def leg_provider_headers(user_id, workflow_id, version_no, run_id, *, snapshot_id=None):
         return {}
 
     monkeypatch.setattr(model_availability_engine, "resolve_run_models", resolve_run_models)

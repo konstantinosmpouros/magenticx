@@ -46,6 +46,15 @@ Step run settings (``NodeSpec.settings``, plan 50 §3.5) are applied here, aroun
   ``{config: null, skipped: true}`` → ``node_output`` ``{skipped: true}`` →
   ``STATE_DELTA []`` → ``STEP_FINISHED``, and its output is the input it
   received (:func:`~harness.workflows.context.received_input`).
+
+Pinned outputs (plan 50 §3.4, R7) are honoured **only in a test run**
+(``RunInfo.mode == "test"``): a step with a pin is not run — its bracket is
+``node_input`` ``{config: null, pinned: true}`` → ``node_output`` ``{output:
+<the pin>, pinned: true}`` → ``STATE_DELTA []`` → ``STEP_FINISHED`` and its
+record holds the pin as its output. A live run never loads pins, so it can
+never use one. Only kinds that do not branch take a pin (a pin is an output,
+not a branch choice: :meth:`WorkflowNode.pinnable`); a turned-off step stays
+turned off.
 """
 from __future__ import annotations
 
@@ -128,7 +137,9 @@ class RunInfo:
     ``trigger_kind`` is how the run was started (``manual`` — "Run now" — or
     ``schedule`` — a bridge scheduler fire) and ``fired_at`` when (ISO 8601,
     UTC); the trigger nodes report them. ``fired_at`` is ``None`` when the
-    caller did not say.
+    caller did not say. ``mode`` is ``live`` or ``test``; ``pins`` the test
+    run's pinned outputs (``{node_id: output}``), always empty in a live run —
+    the node wrapper also checks the mode, so a pin can never reach a live run.
     """
 
     run_id: str
@@ -138,10 +149,18 @@ class RunInfo:
     version_no: int | None
     trigger_kind: str = "manual"
     fired_at: str | None = None
+    mode: str = "live"
+    pins: Mapping[str, Any] = field(default_factory=dict)
+
+    @property
+    def is_test(self) -> bool:
+        return self.mode == "test"
 
     @classmethod
     def from_config(cls, config: RunnableConfig | None) -> RunInfo:
         configurable = (config or {}).get("configurable") or {}
+        mode = "test" if configurable.get("workflow_mode") == "test" else "live"
+        pins = configurable.get("workflow_pins") if mode == "test" else None
         return cls(
             run_id=str(configurable.get("workflow_run_id") or ""),
             thread_id=str(configurable.get("thread_id") or ""),
@@ -150,6 +169,8 @@ class RunInfo:
             version_no=configurable.get("version_no"),
             trigger_kind=str(configurable.get("trigger_kind") or "manual"),
             fired_at=configurable.get("fired_at") or None,
+            mode=mode,
+            pins=pins if isinstance(pins, Mapping) else {},
         )
 
 
@@ -337,6 +358,13 @@ class WorkflowNode(ABC):
         return True, None
 
     @classmethod
+    def pinnable(cls) -> bool:
+        """Whether a test run may use a pinned output instead of running the
+        step: only a kind that does not branch (a pin is an output, never a
+        branch choice)."""
+        return not cls.branches and not cls.dynamic_branches
+
+    @classmethod
     def config_schema(cls) -> dict[str, Any]:
         """The config's JSON Schema as the builder's form reads it.
 
@@ -363,6 +391,7 @@ class WorkflowNode(ABC):
             "configSchema": cls.config_schema(),
             "settings": cls.settings_support(),
             "errorBranch": ERROR_BRANCH,
+            "pinnable": cls.pinnable(),
         }
 
     @classmethod
@@ -453,6 +482,8 @@ class WorkflowNode(ABC):
         send(writer, emitter.step_started(self.id))
         if self.settings.disabled:
             return self._skip(state, emitter, writer, started, iteration, execution_id, loops)
+        if run.is_test and self.id in run.pins and self.pinnable():
+            return self._pinned(state, run.pins[self.id], emitter, writer, started, iteration, execution_id, loops)
         input_sent = False
         attempt = 1
         try:
@@ -596,6 +627,31 @@ class WorkflowNode(ABC):
         send(writer, emitter.step_finished(self.id))
         return self._record(state, NodeResult(output=passed), execution_id, iteration, loops, skipped=True)
 
+    def _pinned(
+        self,
+        state: Mapping[str, Any],
+        output: Any,
+        emitter: WorkflowEmitter,
+        writer: Any,
+        started: float,
+        iteration: int,
+        execution_id: str,
+        loops: list[str],
+    ) -> dict[str, Any]:
+        """A test run's pinned step: not run; its output is the pin."""
+        send(writer, emitter.node_input(config=None, iteration=iteration, pinned=True))
+        send(writer, emitter.node_output(
+            output=output,
+            branch=None,
+            duration_ms=_elapsed_ms(started),
+            error=None,
+            attempt=None,
+            pinned=True,
+        ))
+        send(writer, emitter.state_delta([]))
+        send(writer, emitter.step_finished(self.id))
+        return self._record(state, NodeResult(output=output), execution_id, iteration, loops, pinned=True)
+
     def _record(
         self,
         state: Mapping[str, Any],
@@ -606,8 +662,10 @@ class WorkflowNode(ABC):
         *,
         error: dict[str, str] | None = None,
         skipped: bool = False,
+        pinned: bool = False,
     ) -> dict[str, Any]:
-        """The state update of one finished execution (ran, handled a failure, or skipped)."""
+        """The state update of one finished execution (ran, handled a failure,
+        skipped, or a test run's pin)."""
         # Built from the current record: a step sits on one path only (the
         # validator keeps parallel paths disjoint), so nothing else writes this
         # node's record concurrently. ``.get(...) or`` because a checkpoint from
@@ -623,6 +681,8 @@ class WorkflowNode(ABC):
             "error": error,
             "skipped": skipped,
         }
+        if pinned:
+            record["pinned"] = True
         return {
             "nodes": {self.id: record},
             "iterations": {self.id: iteration},

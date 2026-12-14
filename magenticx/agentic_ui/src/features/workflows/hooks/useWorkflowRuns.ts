@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { listWorkflowRuns, startWorkflowRun } from "@/shared/lib/api";
+import { listWorkflowRuns, startWorkflowRun, startWorkflowTestRun } from "@/shared/lib/api";
 import { ApiError } from "@/shared/lib/http";
 import type { WorkflowRun } from "@/shared/lib/types";
 import { useWorkflowUserId } from "@/features/workflows/hooks/useWorkflowUserId";
 import { LIVE_RUN_MESSAGE, isLiveRunStatus } from "@/features/workflows/lib/runStatus";
+import { testRunErrorOf } from "@/features/workflows/lib/testRun";
 
 /** While a listed run is not over, the first page is re-read this often (status chips). */
 const LIVE_POLL_MS = 5000;
@@ -26,7 +27,9 @@ function mergeRuns(fresh: WorkflowRun[], known: WorkflowRun[]): WorkflowRun[] {
  *
  * `startRun` resolves to the new run's id (the list is refreshed behind it).
  * A 409 — the workflow already has a live run — and every other failure reject
- * with a plain `Error` whose message can be shown as is.
+ * with a plain `Error` whose message can be shown as is. `startTestRun` runs
+ * the draft as a test instead (plan 50 R7: Run on a never-published
+ * workflow, D2); a refusal rejects with the bridge's message.
  */
 export function useWorkflowRuns(workflowId: string): {
   runs: WorkflowRun[];
@@ -35,6 +38,7 @@ export function useWorkflowRuns(workflowId: string): {
   isLoading: boolean;
   refresh: () => void;
   startRun: (inputs: Record<string, unknown>) => Promise<string>;
+  startTestRun: (inputs: Record<string, unknown>) => Promise<string>;
 } {
   const userId = useWorkflowUserId();
   const [runs, setRuns] = useState<WorkflowRun[]>([]);
@@ -129,5 +133,20 @@ export function useWorkflowRuns(workflowId: string): {
     [userId, workflowId, refreshFirstPage],
   );
 
-  return { runs, hasMore: nextCursor !== null, loadMore, isLoading, refresh, startRun };
+  const startTestRun = useCallback(
+    async (inputs: Record<string, unknown>): Promise<string> => {
+      if (!userId) throw new Error("Sign in to run workflows.");
+      let runId: string;
+      try {
+        runId = await startWorkflowTestRun(userId, workflowId, { inputs });
+      } catch (err) {
+        throw new Error(testRunErrorOf(err).message);
+      }
+      void refreshFirstPage();
+      return runId;
+    },
+    [userId, workflowId, refreshFirstPage],
+  );
+
+  return { runs, hasMore: nextCursor !== null, loadMore, isLoading, refresh, startRun, startTestRun };
 }

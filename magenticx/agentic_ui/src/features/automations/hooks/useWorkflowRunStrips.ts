@@ -79,7 +79,8 @@ export function useWorkflowRunStrips(
       const next = queue.shift();
       if (!next) return;
       try {
-        const page = await listWorkflowRuns(userId, next.workflow.id);
+        // Live runs only, like `lastRun` (test runs never show on the row).
+        const page = await listWorkflowRuns(userId, next.workflow.id, null, "live");
         const runs = page.items
           .slice(0, RUN_STRIP_LENGTH)
           .map((run) => ({ id: run.id, status: run.status }));

@@ -140,6 +140,7 @@ function renderBuilder() {
                   onSaved={() => {}}
                   onCreated={() => {}}
                   onOpenView={() => {}}
+                  onOpenRun={() => {}}
                   onDeleted={() => {}}
                   onExit={() => {}}
                 />

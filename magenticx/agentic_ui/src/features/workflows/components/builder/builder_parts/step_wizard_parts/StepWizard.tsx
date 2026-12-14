@@ -5,6 +5,7 @@ import { PanelHeader, Wizard } from "@/shared/ui/panel";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 import type {
   StepWizardStepId,
+  StepWizardTest,
   WizardStep,
   WorkflowBuilderIssue,
   WorkflowCasesChange,
@@ -16,10 +17,13 @@ import type {
 import { humanizeKind } from "@/features/workflows/lib/kinds";
 import { kindInfoOf } from "@/features/workflows/lib/builder/graph";
 import { stepIndexOf, stepWizardSteps, stepsWithIssues } from "@/features/workflows/lib/builder/wizardSteps";
+import { useStepSample } from "@/features/workflows/hooks/useStepSample";
 import { FieldIssues } from "../FieldShell";
 import { NodeInspector } from "../NodeInspector";
 import { StepNameInput } from "./StepNameInput";
+import { StepPinEditor } from "./StepPinEditor";
 import { StepRunSettings } from "./StepRunSettings";
+import { StepSamples } from "./StepSamples";
 import { StepTestSection } from "./StepTestSection";
 import { TriggerStarts } from "./TriggerStarts";
 
@@ -39,6 +43,12 @@ export type StepWizardNav = { index: number; total: number; prev: () => void; ne
  * (`lib/builder/wizardSteps`): Setup → When it runs → Test → Output & input;
  * a trigger Starts → Schedule → Test; an End step Setup → Test. Every step
  * stays mounted, so what was typed survives Back and Next.
+ *
+ * Test and Output & input (plan 50 R7) share the step's sample
+ * (`useStepSample`): the run its Execute started, followed live, else its
+ * last output among the workflow's runs. Output & input adds the pinned
+ * output typed by hand (D7) for a kind that can be pinned. A trigger's and
+ * an End step's Test holds the output and input too.
  */
 export function StepWizard({
   node,
@@ -55,6 +65,7 @@ export function StepWizard({
   onConfig,
   onSettings,
   onKind,
+  test,
 }: {
   node: WorkflowNodeDef;
   info: WorkflowNodeKindInfo | null;
@@ -74,6 +85,8 @@ export function StepWizard({
   onSettings: (settings: WorkflowStepSettings) => void;
   /** A trigger's Starts: swap the trigger's kind. */
   onKind: (kind: string) => void;
+  /** Execute, pins (plan 50 R7). */
+  test: StepWizardTest;
 }) {
   const kindLabel = info?.label ?? kindInfoOf(catalog, node.kind)?.label ?? humanizeKind(node.kind);
   const taken = React.useMemo(
@@ -84,13 +97,33 @@ export function StepWizard({
   const labelIssues = issues.filter((issue) => issue.field === "label");
   // Opened at once and never moved by an edit (a kind swapped keeps the step it is on).
   const [initial] = React.useState(() => stepIndexOf(node.kind, start));
+  const { sample, loading, running, runError } = useStepSample({
+    workflowId: test.workflowId,
+    nodeId: node.id,
+    runId: test.execute.runId,
+  });
+  const busy = test.execute.starting || running;
+  const hasDataStep = stepWizardSteps(node.kind).some((step) => step.id === "data");
+  const samples = <StepSamples sample={sample} pin={test.pin} busy={busy} loading={loading} />;
 
   const section = (id: StepWizardStepId): React.ReactNode => {
     switch (id) {
       case "starts":
         return <TriggerStarts kind={node.kind} catalog={catalog} onKind={onKind} />;
       case "test":
-        return <StepTestSection />;
+        return (
+          <StepTestSection test={test} sample={sample} loading={loading} running={running} runError={runError}>
+            {hasDataStep ? null : samples}
+          </StepTestSection>
+        );
+      case "data":
+        return (
+          <>
+            {samples}
+            {test.pinnable ? <StepPinEditor nodeId={node.id} test={test} /> : null}
+            <NodeInspector node={node} info={info} spec={spec} issues={issues} section={id} onConfig={onConfig} />
+          </>
+        );
       case "runs":
         return <StepRunSettings node={node} info={info} issues={issues} onSettings={onSettings} />;
       default:

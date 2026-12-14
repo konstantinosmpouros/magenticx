@@ -19,6 +19,8 @@ type RunInputDialogProps = {
   inputs: WorkflowInputDef[];
   /** Starts the run; a rejection (a 409: one already running) shows inline. */
   onStart: (inputs: Record<string, unknown>) => Promise<void>;
+  /** A test run of the draft (plan 50 R7): "Test …" / "Start test run". */
+  test?: boolean;
 };
 
 const TYPE_HINT: Record<WorkflowInputDef["type"], string> = {
@@ -144,6 +146,7 @@ export function RunInputDialog({
   workflowName,
   inputs,
   onStart,
+  test = false,
 }: RunInputDialogProps) {
   const [draft, setDraft] = React.useState<WorkflowInputDraft>(() => initialInputDraft(inputs));
   const [errors, setErrors] = React.useState<WorkflowInputErrors>({});
@@ -206,7 +209,7 @@ export function RunInputDialog({
             </span>
             <div className="relative min-w-0 flex-1">
               <DialogPrimitive.Title className="truncate text-base font-semibold leading-tight text-foreground">
-                Run {workflowName}
+                {test ? "Test" : "Run"} {workflowName}
               </DialogPrimitive.Title>
               <p className="text-xs text-muted-foreground">
                 {inputs.length
@@ -267,7 +270,7 @@ export function RunInputDialog({
                   ) : (
                     <Play className="h-4 w-4" aria-hidden />
                   )}
-                  Start run
+                  {test ? "Start test run" : "Start run"}
                 </button>
               </div>
             </div>

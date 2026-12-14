@@ -12,7 +12,6 @@ import {
 import { SidebarTrigger } from "@/shared/ui/sidebar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 import { HEADER_HIT } from "@/features/workflows/lib/builder/consts";
-import { NOT_LIVE_MESSAGE } from "@/features/workflows/lib/consts";
 
 /** The header's small pill buttons (28px high; 44px touch targets by hit areas). */
 const PILL =
@@ -21,10 +20,10 @@ const PILL =
 /**
  * The builder's header (plan 50 §3.2): back · the workflow's tile and name
  * (edited in place, sized to its text) · save status (the draft saves
- * itself, R5) · issues pill · Run · **Publish vN+1** (disabled with issues
- * or nothing new; its tooltip says why) · ⋯ (Settings, Version history,
- * Delete). Run runs the live version; never published, it is off with
- * "Not live yet — publish first" (R7 makes it a test run, D2).
+ * itself, R5) · issues pill · **Test run** · **Publish vN+1** (disabled
+ * with issues or nothing new; its tooltip says why) · ⋯ (Settings, Version
+ * history, Delete). Test run (plan 50 R7) saves the pending edit and runs the
+ * draft as a test — published or not (D2) — then opens the run.
  */
 export function BuilderHeader({
   backLabel,
@@ -36,13 +35,13 @@ export function BuilderHeader({
   saveStatus,
   issues,
   saved,
-  live,
+  testing,
   publishLabel,
   publishEnabled,
   publishTip,
   publishing,
   onPublish,
-  onRun,
+  onTestRun,
   onSettings,
   settingsOpen,
   onHistory,
@@ -56,16 +55,16 @@ export function BuilderHeader({
   compact: boolean;
   saveStatus: React.ReactNode;
   issues: React.ReactNode;
-  /** The workflow exists on the server: Run, Version history and Delete apply. */
+  /** The workflow exists on the server: Version history and Delete apply. */
   saved: boolean;
-  /** It has a live (published) version: Run can run it. */
-  live: boolean;
+  /** A test run is starting (the draft saved first). */
+  testing: boolean;
   publishLabel: string;
   publishEnabled: boolean;
   publishTip: string;
   publishing: boolean;
   onPublish: () => void;
-  onRun: () => void;
+  onTestRun: () => void;
   onSettings: () => void;
   settingsOpen: boolean;
   onHistory: () => void;
@@ -107,33 +106,28 @@ export function BuilderHeader({
         {saveStatus}
         {issues}
       </div>
-      {saved ? (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            {/* A disabled button takes no pointer: the span carries the tooltip. */}
-            <span tabIndex={live ? -1 : 0} className="flex-shrink-0 rounded-full focus-ring">
-              <button
-                type="button"
-                onClick={onRun}
-                disabled={!live}
-                className={cn(
-                  HEADER_HIT,
-                  PILL,
-                  "border border-border/70 text-foreground hover:bg-[hsl(var(--hover-surface))] disabled:pointer-events-none",
-                  compact ? "w-7 justify-center px-0" : "px-2.5",
-                )}
-                aria-label={live ? "Run" : `Run: ${NOT_LIVE_MESSAGE}`}
-              >
-                <Play className="h-3 w-3" aria-hidden />
-                {compact ? null : <span aria-hidden>Run</span>}
-              </button>
-            </span>
-          </TooltipTrigger>
-          <TooltipContent side="bottom" className="text-xs">
-            {live ? "Open the workflow to run its live version" : NOT_LIVE_MESSAGE}
-          </TooltipContent>
-        </Tooltip>
-      ) : null}
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            onClick={onTestRun}
+            disabled={testing}
+            className={cn(
+              HEADER_HIT,
+              PILL,
+              "border border-border/70 text-foreground hover:bg-[hsl(var(--hover-surface))]",
+              compact ? "w-7 justify-center px-0" : "px-2.5",
+            )}
+            aria-label="Test run"
+          >
+            {testing ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden /> : <Play className="h-3 w-3" aria-hidden />}
+            {compact ? null : <span aria-hidden>Test run</span>}
+          </button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" className="text-xs">
+          Run the draft as a test (nothing is published)
+        </TooltipContent>
+      </Tooltip>
       <Tooltip>
         <TooltipTrigger asChild>
           <span tabIndex={publishEnabled ? -1 : 0} className="flex-shrink-0 rounded-full focus-ring">

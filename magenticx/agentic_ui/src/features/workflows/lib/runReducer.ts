@@ -24,6 +24,10 @@
  * turned-off step (status `skipped`, its input passed on) and `handled` for an
  * error its "On error" caught (still `failed`, but the run went on).
  *
+ * Plan 50 R7: in a test run a step with a pinned output does not run — its
+ * `node_input` / `node_output` carry `pinned: true` (the output is the pin)
+ * and it ends as status `pinned`.
+ *
  * An approval node instead stops after `HITL_INTERRUPT`; on resume the bridge
  * writes a `bridge.approval_decision` marker on the same execution and the
  * engine re-runs that execution from STEP_STARTED (same `executionId`) — so it
@@ -137,6 +141,7 @@ function newExecution(event: WorkflowRunEvent, executionId: string): WorkflowExe
     attempt: null,
     skipped: false,
     handled: null,
+    pinned: false,
     stateDelta: [],
     toolCalls: [],
     text: "",
@@ -246,7 +251,13 @@ export function applyEvents(
         execution.approval = null;
         break;
       case "STEP_FINISHED":
-        execution.status = execution.error ? "failed" : execution.skipped ? "skipped" : "succeeded";
+        execution.status = execution.error
+          ? "failed"
+          : execution.skipped
+            ? "skipped"
+            : execution.pinned
+              ? "pinned"
+              : "succeeded";
         execution.endSeq = event.seq;
         break;
       case "STATE_DELTA":
@@ -287,6 +298,7 @@ export function applyEvents(
         if (customName === NODE_INPUT_EVENT) {
           execution.input = value.config ?? null;
           if (value.skipped === true) execution.skipped = true;
+          if (value.pinned === true) execution.pinned = true;
         } else if (customName === NODE_RETRY_EVENT) {
           // A failed try it tries again: what it streamed starts over.
           const next = typeof value.nextAttempt === "number" ? value.nextAttempt : null;
@@ -300,6 +312,7 @@ export function applyEvents(
           execution.durationMs = typeof value.durationMs === "number" ? value.durationMs : null;
           if (typeof value.attempt === "number") execution.attempt = value.attempt;
           execution.skipped = value.skipped === true;
+          execution.pinned = value.pinned === true;
           execution.handled =
             value.handled === "continue" || value.handled === "error_path" ? value.handled : null;
           const error = asRecord(value.error);

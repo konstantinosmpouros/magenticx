@@ -121,6 +121,8 @@ export type BuilderCanvasProps = {
   catalog: readonly WorkflowNodeKindInfo[];
   issueCounts: ReadonlyMap<string, number>;
   errorNodes: ReadonlySet<string>;
+  /** Steps with a pinned output (plan 50 R7): a "Pinned" badge on their card. */
+  pinnedNodes?: ReadonlySet<string>;
   selection: WorkflowBuilderSelection;
   onSelectionChange: (selection: WorkflowBuilderSelection) => void;
   /** Steps let go after a move (drag, or a touch lift): their new top-left corners, snapped. */
@@ -191,6 +193,7 @@ function Canvas({
   catalog,
   issueCounts,
   errorNodes,
+  pinnedNodes,
   selection,
   onSelectionChange,
   onMove,
@@ -333,6 +336,7 @@ function Canvas({
         catalog,
         issueCounts,
         errorNodes,
+        pinnedNodes,
         selection,
         onDeleteNode: removeNode,
         onDeleteEdge: removeEdge,
@@ -353,6 +357,7 @@ function Canvas({
     catalog,
     issueCounts,
     errorNodes,
+    pinnedNodes,
     selection,
     removeNode,
     removeEdge,

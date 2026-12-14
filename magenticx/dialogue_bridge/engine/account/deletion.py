@@ -122,6 +122,8 @@ _AGENT_COUNT_KEYS = (
     "conversation_sources",
     # Workflow definitions (plan 38), when the agents service reports them.
     "workflows", "workflow_versions",
+    # Test-run draft snapshots and pinned outputs (plan 50 R7).
+    "workflow_test_snapshots", "workflow_pins",
 )
 
 

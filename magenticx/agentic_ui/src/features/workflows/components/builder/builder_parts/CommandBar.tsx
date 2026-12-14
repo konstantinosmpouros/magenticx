@@ -1,5 +1,5 @@
 import type * as React from "react";
-import { History, LayoutGrid, Play, Plus, Redo2, Rocket, Save, Scan, Settings2, StickyNote, Undo2 } from "lucide-react";
+import { FlaskConical, History, LayoutGrid, Play, Plus, Redo2, Rocket, Save, Scan, Settings2, StickyNote, Undo2 } from "lucide-react";
 
 import {
   Command,
@@ -31,6 +31,8 @@ export type CommandBarActions = {
   publish: (() => void) | null;
   /** Open the workflow to run it (a saved one only). */
   run: (() => void) | null;
+  /** Run the draft as a test (plan 50 R7). */
+  testRun: () => void;
   history: (() => void) | null;
   settings: () => void;
   goTo: (nodeId: string) => void;
@@ -66,7 +68,7 @@ function Row({
 /**
  * The builder's command bar (Ctrl/Cmd+K, plan 50 §3.2): the shadcn command
  * palette in a dialog. Build (add a step, add a note, tidy up, fit, undo / redo) · Run
- * (open to run, save, version history, settings) · Go to step (every step:
+ * (test run, open to run, save, version history, settings) · Go to step (every step:
  * picked, centred, its editor open). A row closes the bar, then runs.
  */
 export function CommandBar({
@@ -111,6 +113,7 @@ export function CommandBar({
             </CommandGroup>
             <CommandSeparator />
             <CommandGroup heading="Run">
+              <Row icon={<FlaskConical aria-hidden />} label="Test run" onPick={run(actions.testRun)} />
               {actions.run ? <Row icon={<Play aria-hidden />} label="Open to run" onPick={run(actions.run)} /> : null}
               <Row icon={<Save aria-hidden />} label="Save the draft" kbd="Ctrl S" onPick={run(actions.save)} />
               {actions.publish ? <Row icon={<Rocket aria-hidden />} label="Publish" onPick={run(actions.publish)} /> : null}

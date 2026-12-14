@@ -12,7 +12,7 @@ import json
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field, StrictBool, field_validator
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
 
 from core.settings import settings
 from schema.base import UTCDateTime
@@ -21,6 +21,15 @@ from schema.automation.scheduled_tasks import ScheduleKind
 WorkflowRunStatus = Literal["queued", "running", "waiting", "succeeded", "failed", "cancelled"]
 #: How a run was started: "Run now", or a ``workflow_schedules`` fire.
 WorkflowTriggerKind = Literal["manual", "schedule"]
+#: A live run executes the published version; a test run a draft snapshot (plan 50 §3.4, R7).
+WorkflowRunMode = Literal["live", "test"]
+
+#: A step id as the engine names nodes (the agents service's ``STEP_ID_PATTERN``).
+STEP_ID_PATTERN = r"^[A-Za-z][A-Za-z0-9_-]{0,63}$"
+#: A bridge run id (a UUID) as a body field.
+_UUID_PATTERN = r"^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$"
+#: Largest pinned output, serialised (the agents service's cap too).
+MAX_PIN_BYTES = 64 * 1024
 
 
 def _json_size(value: Any) -> int:
@@ -185,10 +194,11 @@ class WorkflowScheduleOut(BaseModel):
 
 
 class WorkflowLastRunOut(BaseModel):
-    """A workflow's newest run of any trigger, as its list row shows it.
+    """A workflow's newest **live** run of any trigger, as its list row shows it.
 
     Read from the ``workflow_runs`` row (newest by ``created_at``, as the run
-    list orders them). ``status`` is the run's raw status (``queued`` …
+    list orders them); test runs (plan 50 R7) are the builder's and never
+    count. ``status`` is the run's raw status (``queued`` …
     ``cancelled``); the UI maps it to its chip. ``trigger`` is the row's
     ``trigger_kind`` (``manual`` | ``schedule``).
     """
@@ -217,8 +227,8 @@ class WorkflowOut(BaseModel):
     ``schedule`` is the bridge's own: the workflow's schedule when its **live**
     start node is an enabled ``trigger.schedule``, else ``null`` (set by
     :mod:`engine.automation.workflow_schedules`, never by the upstream body).
-    ``lastRun`` is the bridge's own too: the newest run of any trigger (manual,
-    scheduled), ``null`` when the workflow has never run — set on the list and
+    ``lastRun`` is the bridge's own too: the newest live run of any trigger
+    (manual, scheduled; never a test run), ``null`` when it has never run — set on the list and
     the single GET by :func:`engine.automation.workflow_runs.attach_last_runs`.
     """
     model_config = ConfigDict(populate_by_name=True)
@@ -305,6 +315,35 @@ class WorkflowRunStart(BaseModel):
         return value
 
 
+class WorkflowTestRunStart(WorkflowRunStart):
+    """``POST …/test-runs``: run the current draft as a test (plan 50 §3.4, R7).
+
+    * nothing else — the whole draft, from the trigger, with ``inputs``;
+    * ``startAt`` = ``stopAt`` — **Execute step**: that step alone, fed from
+      its upstream steps' pins or their newest outputs;
+    * ``startAt`` (+ ``stopAt``) — enter at a step / end after one;
+    * ``forkFromRunId`` + ``startAt`` — **Run from here**: continue a finished
+      run of this workflow from that step on the current draft.
+    """
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
+
+    startAt: str | None = Field(
+        None, pattern=STEP_ID_PATTERN, validation_alias=AliasChoices("startAt", "start_at")
+    )
+    stopAt: str | None = Field(
+        None, pattern=STEP_ID_PATTERN, validation_alias=AliasChoices("stopAt", "stop_at")
+    )
+    forkFromRunId: str | None = Field(
+        None, pattern=_UUID_PATTERN, validation_alias=AliasChoices("forkFromRunId", "fork_from_run_id")
+    )
+
+    @model_validator(mode="after")
+    def _fork_needs_a_step(self) -> "WorkflowTestRunStart":
+        if self.forkFromRunId is not None and self.startAt is None:
+            raise ValueError("Run from here needs the step to start at (startAt).")
+        return self
+
+
 class WorkflowRunStarted(BaseModel):
     """The id of the run just started; its events follow on the event stream."""
     runId: str
@@ -327,7 +366,13 @@ class WorkflowRunResume(BaseModel):
 
 
 class WorkflowRunOut(BaseModel):
-    """One run's row. ``inputs`` is left out of list pages (see the run detail)."""
+    """One run's row. ``inputs`` is left out of list pages (see the run detail).
+
+    ``mode`` is ``live`` (the published ``versionNo``) or ``test`` (the draft
+    snapshot ``testSnapshotId``; ``versionNo`` null). A test run may carry
+    ``startAt`` / ``stopAt`` (the steps it entered at / ended after) and
+    ``forkedFromRunId`` (the run "Run from here" continued).
+    """
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
     id: str
@@ -335,6 +380,11 @@ class WorkflowRunOut(BaseModel):
     workflowName: str = Field(validation_alias="workflow_name")
     versionNo: int | None = Field(None, validation_alias="version_no")
     triggerKind: str = Field(validation_alias="trigger_kind")
+    mode: WorkflowRunMode = "live"
+    testSnapshotId: str | None = Field(None, validation_alias="test_snapshot_id")
+    startAt: str | None = Field(None, validation_alias="start_at")
+    stopAt: str | None = Field(None, validation_alias="stop_at")
+    forkedFromRunId: str | None = Field(None, validation_alias="forked_from_run_id")
     status: WorkflowRunStatus
     error: str | None = None
     eventCount: int = Field(0, validation_alias="event_count")
@@ -374,3 +424,50 @@ class WorkflowRunDetail(BaseModel):
     inputs: dict[str, Any] = Field(default_factory=dict)
     events: list[WorkflowRunEventOut]
     hasMoreEvents: bool = False
+
+
+# ---------------------------------------------------------------------------
+# Test runs: snapshots and pinned outputs (plan 50 §3.4, R7; proxied)
+# ---------------------------------------------------------------------------
+class WorkflowTestSnapshotOut(BaseModel):
+    """The immutable copy of a draft a test run executed (its graph)."""
+    model_config = ConfigDict(populate_by_name=True)
+
+    id: str
+    workflowId: str = Field(validation_alias=AliasChoices("workflowId", "workflow_id"))
+    spec: dict[str, Any]
+    specHash: str = Field(validation_alias=AliasChoices("specHash", "spec_hash"))
+    createdAt: UTCDateTime = Field(validation_alias=AliasChoices("createdAt", "created_at"))
+
+
+class WorkflowPinWrite(BaseModel):
+    """``PUT …/pins/{nodeId}``: the step's pinned output — any JSON value up to
+    64 KiB serialised — and the run it was taken from (``null``: typed by hand)."""
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
+
+    output: Any = Field(...)
+    sourceRunId: str | None = Field(
+        None, pattern=_UUID_PATTERN, validation_alias=AliasChoices("sourceRunId", "source_run_id")
+    )
+
+    @field_validator("output", mode="after")
+    @classmethod
+    def _bound_output(cls, value: Any) -> Any:
+        if _json_size(value) > MAX_PIN_BYTES:
+            raise ValueError("The pinned output is too large (64 KiB at most).")
+        return value
+
+
+class WorkflowPinOut(BaseModel):
+    """One step's pinned output; used only by test runs."""
+    model_config = ConfigDict(populate_by_name=True)
+
+    nodeId: str = Field(validation_alias=AliasChoices("nodeId", "node_id"))
+    output: Any = None
+    sourceRunId: str | None = Field(None, validation_alias=AliasChoices("sourceRunId", "source_run_id"))
+    updatedAt: UTCDateTime = Field(validation_alias=AliasChoices("updatedAt", "updated_at"))
+
+
+class WorkflowPinList(BaseModel):
+    """Every pinned output of a workflow."""
+    items: list[WorkflowPinOut]

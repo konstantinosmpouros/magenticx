@@ -13,9 +13,17 @@ target at once (parallel paths, one LangGraph superstep); the edges into a
 the service the process-wide durable ``AsyncPostgresSaver``, so an ``approval``
 pause survives a restart exactly like an agent's HITL pause.
 
-Compiled graphs are cached by ``(workflow_id, version_no)``: a version is
-immutable, so its graph is too. The cache is bounded (LRU) and keyed on the
-checkpointer it was compiled with, so a different saver recompiles.
+A **test run** (plan 50 §3.4) may enter and leave the graph at a step:
+``start_at`` replaces the trigger as ``START``'s target (Execute step, Run from
+here), and ``stop_at`` ends the run after that step — its outgoing edges are
+replaced by one edge to ``END`` (and it no longer counts towards a join's
+barrier). Everything else is wired exactly as for a full run.
+
+Compiled graphs are cached by ``(workflow_id, ref, start_at, stop_at)``: ``ref``
+is a version number (live) or ``"t:<snapshot id>"`` (a test snapshot), both
+immutable, so their graphs are too — and the two namespaces never collide. The
+cache is bounded (LRU) and keyed on the checkpointer it was compiled with, so a
+different saver recompiles.
 """
 from __future__ import annotations
 
@@ -94,24 +102,39 @@ def _error_router(node_id: str, error_target: str, plain: list[str]):
     return route
 
 
-def compile_workflow(spec: WorkflowSpec, *, checkpointer: Any) -> CompiledWorkflow:
+def compile_workflow(
+    spec: WorkflowSpec,
+    *,
+    checkpointer: Any,
+    start_at: str | None = None,
+    stop_at: str | None = None,
+) -> CompiledWorkflow:
     """Build and compile the graph. The spec is re-validated: compiling an
-    invalid spec is a bug upstream, and must not produce a half-wired graph."""
+    invalid spec is a bug upstream, and must not produce a half-wired graph.
+
+    ``start_at`` / ``stop_at`` (test runs only) enter the graph at that step
+    instead of the trigger, and end the run after that step.
+    """
     _, issues = validate_spec(spec.model_dump(mode="json"))
     if issues:
         raise WorkflowSpecInvalid("; ".join(issue.message for issue in issues))
     nodes = build_node_instances(spec)
+    for step in (start_at, stop_at):
+        if step is not None and step not in nodes:
+            raise WorkflowSpecInvalid(f"'{step}' is not a step of this workflow.")
     graph = StateGraph(WorkflowState)
     for node_id, instance in nodes.items():
         graph.add_node(node_id, _node_callable(instance))
 
     trigger = next(node_id for node_id, instance in nodes.items() if instance.is_trigger)
-    graph.add_edge(START, trigger)
+    graph.add_edge(START, start_at or trigger)
 
     branch_targets: dict[str, dict[str, str]] = {node_id: {} for node_id in nodes}
     plain_targets: dict[str, list[str]] = {node_id: [] for node_id in nodes}
     join_sources: dict[str, list[str]] = {node_id: [] for node_id, n in nodes.items() if isinstance(n, JoinNode)}
     for edge in spec.edges:
+        if edge.source == stop_at:
+            continue  # the run ends after the stop step (wired below)
         if edge.branch is not None:
             branch_targets[edge.source][edge.branch] = edge.target
         elif edge.target in join_sources:
@@ -119,6 +142,9 @@ def compile_workflow(spec: WorkflowSpec, *, checkpointer: Any) -> CompiledWorkfl
         else:
             plain_targets[edge.source].append(edge.target)
     for node_id, instance in nodes.items():
+        if node_id == stop_at:
+            graph.add_edge(node_id, END)
+            continue
         error_target = branch_targets[node_id].get(ERROR_BRANCH) if instance.error_branch() else None
         if error_target is not None and not instance.branch_names():
             # A step that does not branch, with an error path: its plain edges
@@ -143,7 +169,8 @@ def compile_workflow(spec: WorkflowSpec, *, checkpointer: Any) -> CompiledWorkfl
     # "Wait for all": one barrier edge from every path's last step, so the join
     # runs once, after the last of them (and again on a loop's next pass).
     for join_id, sources in join_sources.items():
-        graph.add_edge(sources, join_id)
+        if sources:  # all of them may be cut by ``stop_at``
+            graph.add_edge(sources, join_id)
 
     return CompiledWorkflow(
         graph=graph.compile(checkpointer=checkpointer),
@@ -153,17 +180,33 @@ def compile_workflow(spec: WorkflowSpec, *, checkpointer: Any) -> CompiledWorkfl
     )
 
 
-_CACHE: OrderedDict[tuple[str, int], tuple[int, CompiledWorkflow]] = OrderedDict()
+CacheKey = tuple[str, int | str, str | None, str | None]
+_CACHE: OrderedDict[CacheKey, tuple[int, CompiledWorkflow]] = OrderedDict()
 
 
-def get_compiled(workflow_id: str, version_no: int, spec: WorkflowSpec, *, checkpointer: Any) -> CompiledWorkflow:
-    """The compiled graph of one workflow version, from the LRU cache or fresh."""
-    key = (workflow_id, version_no)
+def snapshot_ref(snapshot_id: str) -> str:
+    """The cache ref of a test snapshot — never equal to a version number."""
+    return f"t:{snapshot_id}"
+
+
+def get_compiled(
+    workflow_id: str,
+    ref: int | str,
+    spec: WorkflowSpec,
+    *,
+    checkpointer: Any,
+    start_at: str | None = None,
+    stop_at: str | None = None,
+) -> CompiledWorkflow:
+    """The compiled graph of one workflow version (``ref`` = its number) or test
+    snapshot (``ref`` = :func:`snapshot_ref`), entered / left at ``start_at`` /
+    ``stop_at``, from the LRU cache or fresh."""
+    key: CacheKey = (workflow_id, ref, start_at, stop_at)
     cached = _CACHE.get(key)
     if cached is not None and cached[0] == id(checkpointer):
         _CACHE.move_to_end(key)
         return cached[1]
-    compiled = compile_workflow(spec, checkpointer=checkpointer)
+    compiled = compile_workflow(spec, checkpointer=checkpointer, start_at=start_at, stop_at=stop_at)
     _CACHE[key] = (id(checkpointer), compiled)
     _CACHE.move_to_end(key)
     while len(_CACHE) > COMPILE_CACHE_SIZE:
@@ -172,7 +215,7 @@ def get_compiled(workflow_id: str, version_no: int, spec: WorkflowSpec, *, check
 
 
 def forget_compiled(workflow_id: str) -> None:
-    """Drop every cached version of a workflow (it was deleted)."""
+    """Drop every cached version and snapshot of a workflow (it was deleted)."""
     for key in [k for k in _CACHE if k[0] == workflow_id]:
         _CACHE.pop(key, None)
 
@@ -183,4 +226,5 @@ __all__ = [
     "forget_compiled",
     "get_compiled",
     "recursion_limit_for",
+    "snapshot_ref",
 ]

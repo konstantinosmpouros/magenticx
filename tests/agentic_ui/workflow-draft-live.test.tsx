@@ -307,7 +307,7 @@ describe("a workflow not live yet, in the Automations rows", () => {
     expect(workflowRowMeta(live, now).map((part) => part.text)).toContain("v2");
   });
 
-  it("offers no Run until it is published; the tooltip says why", () => {
+  it("offers a Test run until it is published (plan 50 D2)", () => {
     const onRunNow = vi.fn(async () => undefined);
     render(
       <TooltipProvider>
@@ -325,10 +325,10 @@ describe("a workflow not live yet, in the Automations rows", () => {
         </ul>
       </TooltipProvider>,
     );
-    const run = screen.getByRole("button", { name: "Run: Not live yet — publish first" });
-    expect(run).toBeDisabled();
+    const run = screen.getByRole("button", { name: "Test run" });
+    expect(run).toBeEnabled();
     fireEvent.click(run);
-    expect(onRunNow).not.toHaveBeenCalled();
+    expect(onRunNow).toHaveBeenCalledWith("wf-1");
     expect(within(screen.getByRole("listitem")).getByText("Not live yet")).toBeInTheDocument();
   });
 });

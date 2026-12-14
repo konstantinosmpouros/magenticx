@@ -1,4 +1,4 @@
-import { Check, CircleDashed, CircleSlash, Loader2, Pause, Power, X, type LucideIcon } from "lucide-react";
+import { Check, CircleDashed, CircleSlash, Loader2, Pause, Pin, Power, X, type LucideIcon } from "lucide-react";
 
 import type { WorkflowExecutionStatus, WorkflowRunStatus } from "@/shared/lib/types";
 
@@ -74,6 +74,15 @@ export const EXECUTION_STATUS_META: Record<WorkflowExecutionStatus, WorkflowStat
     text: "text-muted-foreground",
     ring: "border-dashed border-border",
     dot: "bg-muted-foreground/40",
+  },
+  // A test run used the step's pinned output instead of running it (plan 50 R7).
+  pinned: {
+    label: "Pinned",
+    icon: Pin,
+    chip: "bg-primary/10 text-primary",
+    text: "text-primary",
+    ring: "border-primary/50",
+    dot: "bg-primary",
   },
 };
 

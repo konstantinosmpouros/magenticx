@@ -323,6 +323,8 @@ export type WorkflowBuilderPageProps = {
   onCreated: (workflowId: string) => void;
   /** Open the workflow's view (Run). */
   onOpenView: (workflowId: string) => void;
+  /** Open one run in the workflow's view (a test run the builder started, plan 50 R7). */
+  onOpenRun: (workflowId: string, runId: string) => void;
   /** The workflow was deleted. */
   onDeleted: () => void;
   /** Back / close the builder: to the workflow's view when there is one saved. */

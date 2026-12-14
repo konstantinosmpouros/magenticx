@@ -2,10 +2,10 @@
  * One workflow on the Automations page (its Workflows tab), in the shared row
  * anatomy (plan 50 R1): the workflow icon, its name over its one-line
  * description and "schedule · next · last run · version"; on the right its
- * run strip (the last runs, desktop), its newest run's status chip (Running /
- * Waiting / Succeeded / Failed / Not run …; a click opens that run), a quick
- * Run (desktop; off with "Not live yet — publish first" before the first
- * Publish) and a ⋯ menu (Run, Open, Edit in builder, Pause / Resume
+ * run strip (the last live runs, desktop), its newest live run's status chip
+ * (Running / Waiting / Succeeded / Failed / Not run …; a click opens that
+ * run), a quick Run (desktop; before the first Publish it runs a test of the
+ * draft, plan 50 D2) and a ⋯ menu (Run, Open, Edit in builder, Pause / Resume
  * schedule, Delete — a sheet on a phone). A click on the row opens it.
  */
 import * as React from "react";
@@ -27,7 +27,6 @@ import { RowStatusChip } from "@/features/automations/components/automations_par
 import { RunStrip } from "@/features/automations/components/automations_parts/RunStrip";
 import { automationKind } from "@/features/automations/lib/kinds";
 import { workflowRowMeta, workflowRunStatus } from "@/features/automations/lib/rows";
-import { NOT_LIVE_MESSAGE } from "@/features/workflows/lib/consts";
 
 export type WorkflowRowProps = {
   item: WorkflowAutomationItem;
@@ -75,7 +74,7 @@ export const WorkflowRow = React.forwardRef<HTMLLIElement, WorkflowRowProps>(fun
   const canToggle = Boolean(onSetSchedulePaused && schedule && schedule.status !== "finished");
   const status = workflowRunStatus(workflow);
   const lastRun = workflow.lastRun ?? null;
-  // Never published: nothing to run yet (plan 50 R5; R7 makes Run a test run, D2).
+  // Never published: Run runs a test of the draft (plan 50 D2).
   const live = workflow.liveVersionNo !== null;
 
   const runNow = async () => {
@@ -90,9 +89,9 @@ export const WorkflowRow = React.forwardRef<HTMLLIElement, WorkflowRowProps>(fun
   const actions: AutomationRowAction[] = [
     {
       id: "run",
-      label: live ? "Run" : "Run · not live yet",
+      label: live ? "Run" : "Test run",
       icon: Play,
-      disabled: starting || !live,
+      disabled: starting,
       onSelect: () => void runNow(),
     },
     { id: "open", label: "Open", icon: ArrowUpRight, onSelect: () => onOpen(workflow.id) },
@@ -143,11 +142,10 @@ export const WorkflowRow = React.forwardRef<HTMLLIElement, WorkflowRowProps>(fun
         )
       ) : null}
       <RowQuickAction
-        label="Run"
-        tooltip={live ? "Run now" : NOT_LIVE_MESSAGE}
+        label={live ? "Run" : "Test run"}
+        tooltip={live ? "Run now" : "Not live yet: runs a test of the draft"}
         icon={Play}
         busy={starting}
-        disabled={!live}
         onClick={() => void runNow()}
       />
       <RowMenu name={workflow.name} actions={actions} />

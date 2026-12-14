@@ -15,6 +15,13 @@ runs use. History (``…/{workflow_id}/versions``): the kept versions newest
 first, one version's spec, and restore — which copies a version into the
 draft (not live until Publish).
 
+Test runs (plan 50 §3.4, R7): ``POST …/test-snapshots`` copies the current
+draft into an immutable snapshot (422 ``draft_invalid`` when it does not
+validate); ``…/pins`` (list) and ``…/pins/{node_id}`` (get / put / delete)
+hold the pinned outputs; ``POST /workflows/runs/check`` runs every up-front
+check of a run without running it, so the bridge can refuse a test run (409
+with ``code`` + ``nodeIds``) before it records one.
+
 A refused write is a 422 whose ``detail`` is
 ``{message, errors: [{nodeId, path, message, severity}]}`` (publish adds
 ``code: "publish_invalid"``); a lost draft compare-and-set is a 409 with
@@ -37,6 +44,8 @@ from harness.workflows.store import StaleDraft
 from harness.workflows.validator import ValidationIssue
 from schema.workflows import (
     OWNER_ID_PATTERN,
+    SNAPSHOT_ID_PATTERN,
+    STEP_ID_PATTERN,
     WORKFLOW_ID_PATTERN,
     WorkflowCatalog,
     WorkflowCreate,
@@ -45,9 +54,14 @@ from schema.workflows import (
     WorkflowDraftWrite,
     WorkflowIssueOut,
     WorkflowNotify,
+    WorkflowPinList,
+    WorkflowPinOut,
+    WorkflowPinWrite,
     WorkflowPublish,
     WorkflowRunRequest,
     WorkflowSummary,
+    WorkflowTestSnapshotCreate,
+    WorkflowTestSnapshotOut,
     WorkflowTools,
     WorkflowValidation,
     WorkflowVersionDetail,
@@ -55,15 +69,24 @@ from schema.workflows import (
     WorkflowWrite,
 )
 from utils.workflows import (
+    DraftNotRunnable,
+    PinRefused,
     WorkflowNotFound,
+    check_workflow_run,
+    create_test_snapshot,
     create_workflow,
+    delete_pin,
     delete_workflow,
+    get_pin,
+    get_test_snapshot,
     get_workflow,
     get_workflow_version,
+    list_pins,
     list_workflow_versions,
     list_workflows,
     open_workflow_run,
     publish_workflow,
+    put_pin,
     restore_workflow_version,
     save_workflow_draft,
     set_workflow_notify,
@@ -77,6 +100,8 @@ router = APIRouter(dependencies=[Depends(require_internal_caller)])
 OwnerId = Path(pattern=OWNER_ID_PATTERN)
 WorkflowId = Path(pattern=WORKFLOW_ID_PATTERN)
 VersionNo = Path(ge=1, le=1_000_000)
+SnapshotId = Path(pattern=SNAPSHOT_ID_PATTERN)
+StepId = Path(pattern=STEP_ID_PATTERN)
 
 
 def _issues(issues: list[ValidationIssue]) -> list[WorkflowIssueOut]:
@@ -150,9 +175,26 @@ async def stream_workflow_run(req: WorkflowRunRequest):
     except WorkflowNotFound as exc:
         raise _not_found() from exc
     except RunRefused as exc:
-        return JSONResponse(status_code=exc.status, content={"detail": {"message": exc.message, "errors": exc.errors}})
+        return JSONResponse(status_code=exc.status, content={"detail": exc.detail()})
     # A keepalive while a step is silent, so the bridge never times out a working run.
     return StreamingResponse(with_keepalive(prepared.stream()), media_type="text/event-stream")
+
+
+@router.post("/workflows/runs/check", status_code=status.HTTP_204_NO_CONTENT)
+async def check_workflow_run_request(req: WorkflowRunRequest):
+    """Every check :func:`stream_workflow_run` makes before it streams, nothing
+    run — 204, or the same refusal (404 / 409 with ``code`` + ``nodeIds`` /
+    413 / 422 / 503)."""
+    set_context(user_id=req.owner_user_id, thread_id=req.thread_id)
+    if not has_checkpointer_initialized():
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Checkpointer is not ready.")
+    try:
+        await check_workflow_run(req)
+    except WorkflowNotFound as exc:
+        raise _not_found() from exc
+    except RunRefused as exc:
+        return JSONResponse(status_code=exc.status, content={"detail": exc.detail()})
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/workflows/{owner_user_id}", response_model=list[WorkflowSummary])
@@ -287,3 +329,95 @@ async def restore_owner_workflow_version(
         return WorkflowDetail(**await restore_workflow_version(owner_user_id, workflow_id, version_no))
     except WorkflowNotFound as exc:
         raise _not_found() from exc
+
+
+# -- test runs: snapshots and pins (plan 50 §3.4, R7) -------------------------------
+
+
+@router.post(
+    "/workflows/{owner_user_id}/{workflow_id}/test-snapshots",
+    response_model=WorkflowTestSnapshotOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_owner_test_snapshot(
+    payload: WorkflowTestSnapshotCreate, owner_user_id: str = OwnerId, workflow_id: str = WorkflowId
+):
+    """Copy the current draft into an immutable snapshot a test run executes.
+
+    422 ``{code: "draft_invalid", message, errors}`` when the draft does not
+    validate; the workflow's snapshots older than 14 days that ``keep_ids``
+    does not name are pruned.
+    """
+    try:
+        return WorkflowTestSnapshotOut(**await create_test_snapshot(owner_user_id, workflow_id, payload.keep_ids))
+    except WorkflowNotFound as exc:
+        raise _not_found() from exc
+    except DraftNotRunnable as exc:
+        return _invalid(exc.issues, "Fix these issues before a test run.", code="draft_invalid")
+
+
+@router.get(
+    "/workflows/{owner_user_id}/{workflow_id}/test-snapshots/{snapshot_id}",
+    response_model=WorkflowTestSnapshotOut,
+)
+async def get_owner_test_snapshot(
+    owner_user_id: str = OwnerId, workflow_id: str = WorkflowId, snapshot_id: str = SnapshotId
+) -> WorkflowTestSnapshotOut:
+    """One test snapshot with its spec (the graph a test run ran)."""
+    try:
+        return WorkflowTestSnapshotOut(**await get_test_snapshot(owner_user_id, workflow_id, snapshot_id))
+    except WorkflowNotFound as exc:
+        raise _not_found() from exc
+
+
+@router.get("/workflows/{owner_user_id}/{workflow_id}/pins", response_model=WorkflowPinList)
+async def list_owner_pins(owner_user_id: str = OwnerId, workflow_id: str = WorkflowId) -> WorkflowPinList:
+    """Every pinned output of the workflow."""
+    try:
+        return WorkflowPinList(items=[WorkflowPinOut(**row) for row in await list_pins(owner_user_id, workflow_id)])
+    except WorkflowNotFound as exc:
+        raise _not_found() from exc
+
+
+@router.get("/workflows/{owner_user_id}/{workflow_id}/pins/{node_id}", response_model=WorkflowPinOut)
+async def get_owner_pin(
+    owner_user_id: str = OwnerId, workflow_id: str = WorkflowId, node_id: str = StepId
+) -> WorkflowPinOut:
+    """One step's pinned output (404 when the step has none)."""
+    try:
+        row = await get_pin(owner_user_id, workflow_id, node_id)
+    except WorkflowNotFound as exc:
+        raise _not_found() from exc
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="This step has no pinned output.")
+    return WorkflowPinOut(**row)
+
+
+@router.put("/workflows/{owner_user_id}/{workflow_id}/pins/{node_id}", response_model=WorkflowPinOut)
+async def put_owner_pin(
+    payload: WorkflowPinWrite, owner_user_id: str = OwnerId, workflow_id: str = WorkflowId, node_id: str = StepId
+):
+    """Pin a step's output (typed, or taken from a run). 422 ``{code, message}``:
+    ``pin_too_large`` (> 64 KiB), ``unknown_step``, ``pin_unsupported`` (a branching kind)."""
+    try:
+        row = await put_pin(owner_user_id, workflow_id, node_id, payload.output, payload.source_run_id)
+    except WorkflowNotFound as exc:
+        raise _not_found() from exc
+    except PinRefused as exc:
+        return JSONResponse(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            content={"detail": {"code": exc.code, "message": exc.message}},
+        )
+    return WorkflowPinOut(**row)
+
+
+@router.delete("/workflows/{owner_user_id}/{workflow_id}/pins/{node_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_owner_pin(
+    owner_user_id: str = OwnerId, workflow_id: str = WorkflowId, node_id: str = StepId
+) -> Response:
+    """Unpin a step (204 whether or not it had a pin)."""
+    try:
+        await delete_pin(owner_user_id, workflow_id, node_id)
+    except WorkflowNotFound as exc:
+        raise _not_found() from exc
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

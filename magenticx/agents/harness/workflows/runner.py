@@ -30,6 +30,13 @@ variable named in the ``keep`` of an ``end`` step that ran in it is saved
 (union when several ran); the next fresh run starts with those values (see
 :func:`~harness.workflows.state.initial_state`). A failed or paused run saves
 nothing, so the previous values stay in place.
+
+Test runs (plan 50 §3.4, ``mode="test"``) run a draft snapshot: they read the
+kept variables like any run but **never save them**, and they carry the
+workflow's pinned outputs in their config (``workflow_pins``), which only the
+node wrapper of a test run honours. A test run entered at a step starts from a
+``seed`` state (a forked checkpoint, or upstream data — see
+:mod:`harness.workflows.testrun`) instead of the trigger's fresh one.
 """
 from __future__ import annotations
 
@@ -70,13 +77,32 @@ class PersistedStateStore(Protocol):
 
 
 class RunRefused(Exception):
-    """The run cannot start. ``status`` is the HTTP status the router answers."""
+    """The run cannot start. ``status`` is the HTTP status the router answers;
+    ``code`` (when set) the client's key and ``node_ids`` the steps it is about."""
 
-    def __init__(self, status: int, message: str, errors: list[str] | None = None) -> None:
+    def __init__(
+        self,
+        status: int,
+        message: str,
+        errors: list[str] | None = None,
+        *,
+        code: str | None = None,
+        node_ids: list[str] | None = None,
+    ) -> None:
         super().__init__(message)
         self.status = status
         self.message = message
         self.errors = errors or []
+        self.code = code
+        self.node_ids = node_ids or []
+
+    def detail(self) -> dict[str, Any]:
+        """The 4xx body's ``detail``."""
+        body: dict[str, Any] = {"message": self.message, "errors": self.errors}
+        if self.code is not None:
+            body["code"] = self.code
+            body["nodeIds"] = self.node_ids
+        return body
 
 
 @dataclass(frozen=True)
@@ -106,19 +132,26 @@ class PreparedRun:
     thread_id: str
     owner_user_id: str
     workflow_id: str
-    version_no: int
+    version_no: int | None
     stream_input: Any
     resumed: bool
     store: PersistedStateStore | None
     config: dict[str, Any] = field(default_factory=dict)
+    mode: str = "live"
+    snapshot_id: str | None = None
+    start_at: str | None = None
+    stop_at: str | None = None
 
     async def stream(self) -> AsyncIterator[bytes]:
         """Execute the graph and yield its AG-UI frames (see the module docstring)."""
         emitter = WorkflowEmitter(WorkflowEnvelope(run_id=self.run_id))
         graph = self.compiled.graph
         yield encode(emitter.run_start(self.thread_id, self.run_id))
-        yield encode(emitter.run_info(workflow_id=self.workflow_id, version_no=self.version_no, resumed=self.resumed))
-        log = logger.bind(workflow_id=self.workflow_id, version_no=self.version_no, run_id=self.run_id)
+        yield encode(emitter.run_info(
+            workflow_id=self.workflow_id, version_no=self.version_no, resumed=self.resumed, mode=self.mode,
+            snapshot_id=self.snapshot_id, start_at=self.start_at, stop_at=self.stop_at,
+        ))
+        log = logger.bind(workflow_id=self.workflow_id, version_no=self.version_no, run_id=self.run_id, mode=self.mode)
         log.info("workflow_run_started", "Workflow run started", resumed=self.resumed)
         queue: asyncio.Queue = asyncio.Queue(maxsize=256)
 
@@ -181,7 +214,10 @@ class PreparedRun:
                 await asyncio.wait({task}, timeout=_CANCEL_GRACE_SECONDS)
 
     async def _persist(self, values: Mapping[str, Any]) -> None:
-        """Save the variables the completed run's ``end`` step(s) keep."""
+        """Save the variables the completed run's ``end`` step(s) keep — never
+        for a test run, which must not change what the next live run starts with."""
+        if self.mode == "test":
+            return
         kept = kept_values(self.compiled.spec, values)
         if kept and self.store is not None:
             await self.store.save_persisted(self.owner_user_id, self.workflow_id, kept)
@@ -227,19 +263,32 @@ async def prepare_run(
     thread_id: str,
     owner_user_id: str,
     workflow_id: str,
-    version_no: int,
+    version_no: int | None,
     inputs: Mapping[str, Any] | None,
     resume: ResumeDecision | None,
     store: PersistedStateStore | None,
     trigger: RunTrigger | None = None,
+    mode: str = "live",
+    pins: Mapping[str, Any] | None = None,
+    snapshot_id: str | None = None,
+    start_at: str | None = None,
+    stop_at: str | None = None,
+    seed: Mapping[str, Any] | None = None,
 ) -> PreparedRun:
     """Check a run can start and build its graph input. Raises :class:`RunRefused`.
 
     A fresh run's inputs are the request's, validated against the declared
     inputs; any input the request leaves out takes its default. A scheduled
     fire sends none, so it runs on the defaults alone.
+
+    A test run (``mode="test"``) carries ``pins`` in its config; one entered
+    at a step passes its whole first state as ``seed`` (inputs included, built
+    and checked by the caller), which is written to the fresh thread as its
+    first checkpoint. ``pins`` are dropped for a live run whatever the caller
+    passed.
     """
     trigger = trigger or RunTrigger()
+    test = mode == "test"
     config: dict[str, Any] = {
         "configurable": {
             "thread_id": thread_id,
@@ -249,6 +298,9 @@ async def prepare_run(
             "version_no": version_no,
             "trigger_kind": trigger.kind,
             "fired_at": trigger.fired_at,
+            "workflow_mode": "test" if test else "live",
+            "workflow_pins": dict(pins or {}) if test else {},
+            "snapshot_id": snapshot_id,
         },
         "recursion_limit": compiled.recursion_limit,
     }
@@ -261,7 +313,7 @@ async def prepare_run(
         name="workflow",
         session_id=run_id,
         user_id=owner_user_id,
-        tags=(f"workflow:{workflow_id}", f"trigger:{trigger.kind}"),
+        tags=(f"workflow:{workflow_id}", f"trigger:{trigger.kind}", f"mode:{'test' if test else 'live'}"),
     ))
     if resume is not None:
         snapshot = await compiled.graph.aget_state(config)
@@ -279,6 +331,9 @@ async def prepare_run(
         existing = await compiled.graph.aget_state(config)
         if getattr(existing, "values", None) or getattr(existing, "next", None):
             raise RunRefused(409, "This thread already holds a run; start a new run on a new thread.")
+    if resume is None and seed is not None:
+        stream_input = dict(seed)
+    elif resume is None:
         values, errors = coerce_inputs(compiled.spec, inputs or {})
         if errors:
             raise RunRefused(422, "The run inputs are invalid.", errors)
@@ -297,6 +352,10 @@ async def prepare_run(
         resumed=resume is not None,
         store=store,
         config=config,
+        mode="test" if test else "live",
+        snapshot_id=snapshot_id,
+        start_at=start_at,
+        stop_at=stop_at,
     )
 
 

@@ -149,8 +149,9 @@ export function NodeInspector({
     );
     return (
       <>
-        <PanelSection label="Output">{form(output, reference)}</PanelSection>
-        <PanelSection label="Input">
+        {/* Above them the step's last output and input (plan 50 R7, `StepSamples`). */}
+        <PanelSection label="Output settings">{form(output, reference)}</PanelSection>
+        <PanelSection label="Input settings">
           {form(input) ?? (
             <p className="text-xs leading-5 text-muted-foreground">
               It reads earlier steps through the values in its setup (the {"{ }"} helper in a field).

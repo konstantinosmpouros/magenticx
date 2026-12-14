@@ -92,6 +92,21 @@ class FakeWorkflows:
         return sorted(rows, key=lambda v: (v["workflow_id"], v["version_no"]))[:limit]
 
 
+class FakeTests:
+    """``WorkflowTestStore``'s export pages: test snapshots and pins."""
+
+    def __init__(self, user_id, snapshots, pins):
+        self.user_id, self.snapshots, self.pins = user_id, snapshots, pins
+
+    async def page_snapshots(self, user_id, after_id, limit):
+        rows = [r for r in self.snapshots if user_id == self.user_id and r["id"] > after_id]
+        return sorted(rows, key=lambda r: r["id"])[:limit]
+
+    async def page_pins(self, user_id, after, limit):
+        rows = [r for r in self.pins if user_id == self.user_id and (r["workflow_id"], r["node_id"]) > after]
+        return sorted(rows, key=lambda r: (r["workflow_id"], r["node_id"]))[:limit]
+
+
 PNG = b"\x89PNG\r\n\x1a\n" + bytes(range(60))
 
 
@@ -133,6 +148,14 @@ def export(agents_service, monkeypatch):
         [{"workflow_id": "wf-0", "version_no": n, "spec": {"name": "Flow 0"}, "created_at": NOW} for n in (1, 2, 3)],
     )
     monkeypatch.setattr(mod, "WorkflowStore", lambda pool: workflows)
+    tests = FakeTests(
+        "u1",
+        [{"id": f"0000000{i}-0000-0000-0000-000000000000", "workflow_id": "wf-0", "spec": {"name": "Flow 0"},
+          "spec_hash": f"h{i}", "created_at": NOW} for i in range(3)],
+        [{"workflow_id": "wf-0", "node_id": node, "output": {"pinned": node}, "source_run_id": None,
+          "updated_at": NOW} for node in ("fetch", "llm", "set")],
+    )
+    monkeypatch.setattr(mod, "WorkflowTestStore", lambda pool: tests)
     monkeypatch.setattr(mod, "PAGE_ROWS", 2)            # force real paging
     monkeypatch.setattr(mod, "SLICE_CHARS", 8)          # force real slicing (multiple of 4)
     return mod
@@ -218,6 +241,7 @@ async def test_the_stream_ends_with_an_end_frame_and_counts(export):
         "agents": 5, "agent_files": 2, "agent_versions": 5,
         "skills": 2, "skill_files": 1, "assignments": 1,
         "workflows": 3, "workflow_versions": 3,
+        "workflow_test_snapshots": 3, "workflow_pins": 3,
     }
     # Every open is closed before the next opens.
     depth = 0
@@ -234,6 +258,8 @@ async def test_another_user_gets_an_empty_but_complete_stream(export):
     assert files["agents/versions.ndjson"] == b""
     assert files["workflows/definitions/workflows.ndjson"] == b""
     assert files["workflows/definitions/versions.ndjson"] == b""
+    assert files["workflows/definitions/test_snapshots.ndjson"] == b""
+    assert files["workflows/definitions/pins.ndjson"] == b""
     assert not [p for p in files if p.count("/") > 1 and not p.startswith("workflows/definitions/")]
 
 
@@ -258,3 +284,16 @@ async def test_workflow_definitions_and_versions_are_exported(export):
     assert workflows[2]["draft_rev"] == 2 and workflows[0]["origin"] == "user" and workflows[0]["status"] == "active"
     assert workflows[0]["notify"] == {"mode": "needs_me", "email": False}
     assert [(v["workflow_id"], v["version"]) for v in versions] == [("wf-0", 1), ("wf-0", 2), ("wf-0", 3)]
+
+
+@pytest.mark.asyncio
+async def test_workflow_test_snapshots_and_pins_are_exported(export):
+    files = _files(await _frames(export))
+    snapshots = [json.loads(line) for line in files["workflows/definitions/test_snapshots.ndjson"].decode().splitlines()]
+    pins = [json.loads(line) for line in files["workflows/definitions/pins.ndjson"].decode().splitlines()]
+    assert [s["spec_hash"] for s in snapshots] == ["h0", "h1", "h2"]
+    assert snapshots[0]["spec"] == {"name": "Flow 0"} and snapshots[0]["workflow_id"] == "wf-0"
+    assert [(p["node_id"], p["output"]) for p in pins] == [
+        ("fetch", {"pinned": "fetch"}), ("llm", {"pinned": "llm"}), ("set", {"pinned": "set"}),
+    ]
+    assert pins[0]["source_run_id"] is None

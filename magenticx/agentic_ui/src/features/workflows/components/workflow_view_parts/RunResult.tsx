@@ -178,7 +178,7 @@ export function RunResult({
   const failedRow = lastWith("failed");
   const waitingRow = [...rows].reverse().find((row) => row.execution.status === "waiting" && row.execution.approval) ?? null;
   const runningRow = lastWith("running");
-  const done = rows.filter((row) => row.execution.status === "succeeded").length;
+  const done = rows.filter((row) => row.execution.status === "succeeded" || row.execution.status === "pinned").length;
   const failedSteps = rows.filter((row) => row.execution.status === "failed").length;
 
   let body: React.ReactNode;

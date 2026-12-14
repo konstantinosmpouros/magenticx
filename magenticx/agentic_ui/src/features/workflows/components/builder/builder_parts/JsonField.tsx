@@ -16,7 +16,9 @@ const pretty = (value: unknown): string => {
  * The fallback editor for a config value whose shape the form has no widget
  * for: JSON in a monospace area, written only when it parses (and is of
  * `jsonType` when the schema names one); otherwise the field says why and
- * the last good value stands. Empty removes the value.
+ * the last good value stands. Empty removes the value — unless `required`
+ * (a typed pin, plan 50 D7: `null` must be typed). `check` adds a rule of the
+ * caller's (a size cap); `onValidity` hears whether the text now stands.
  */
 export function JsonField({
   id,
@@ -25,6 +27,12 @@ export function JsonField({
   jsonType,
   invalid,
   describedBy,
+  required = false,
+  check,
+  onValidity,
+  rows = 4,
+  placeholder,
+  label,
 }: {
   id?: string;
   value: unknown;
@@ -32,6 +40,12 @@ export function JsonField({
   jsonType?: string;
   invalid?: boolean;
   describedBy?: string;
+  required?: boolean;
+  check?: (value: unknown) => string | null;
+  onValidity?: (valid: boolean) => void;
+  rows?: number;
+  placeholder?: string;
+  label?: string;
 }) {
   const [text, setText] = React.useState(() => pretty(value));
   const [error, setError] = React.useState<string | null>(null);
@@ -44,10 +58,20 @@ export function JsonField({
     }
   }, [value]);
 
+  const fail = (message: string) => {
+    setError(message);
+    onValidity?.(false);
+  };
+
   const change = (next: string) => {
     setText(next);
     if (!next.trim()) {
+      if (required) {
+        fail("Type it as JSON (null is fine).");
+        return;
+      }
       setError(null);
+      onValidity?.(true);
       written.current = undefined;
       onChange(undefined);
       return;
@@ -56,7 +80,7 @@ export function JsonField({
     try {
       parsed = JSON.parse(next);
     } catch {
-      setError("Not valid JSON yet.");
+      fail("Not valid JSON yet.");
       return;
     }
     const fits =
@@ -67,10 +91,16 @@ export function JsonField({
       ((jsonType === "number" || jsonType === "integer") && typeof parsed === "number") ||
       (jsonType === "boolean" && typeof parsed === "boolean");
     if (!fits) {
-      setError(`This must be ${jsonType === "array" ? "a list" : `a JSON ${jsonType}`}.`);
+      fail(`This must be ${jsonType === "array" ? "a list" : `a JSON ${jsonType}`}.`);
+      return;
+    }
+    const refused = check?.(parsed) ?? null;
+    if (refused) {
+      fail(refused);
       return;
     }
     setError(null);
+    onValidity?.(true);
     written.current = parsed;
     onChange(parsed);
   };
@@ -81,12 +111,13 @@ export function JsonField({
         id={id}
         value={text}
         onChange={(event) => change(event.target.value)}
-        rows={4}
+        rows={rows}
         spellCheck={false}
+        aria-label={label}
         aria-invalid={invalid || Boolean(error) || undefined}
         aria-describedby={describedBy}
         className={cn(INPUT, "block resize-y font-mono text-xs leading-relaxed")}
-        placeholder={jsonType === "array" ? "[ … ]" : "{ … }"}
+        placeholder={placeholder ?? (jsonType === "array" ? "[ … ]" : "{ … }")}
       />
       {error ? (
         <p className="mt-1 text-xs text-destructive" role="status">

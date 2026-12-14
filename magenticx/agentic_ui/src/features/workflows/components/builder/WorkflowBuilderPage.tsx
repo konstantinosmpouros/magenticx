@@ -29,6 +29,7 @@ export function WorkflowBuilderPage({
   onSaved,
   onCreated,
   onOpenView,
+  onOpenRun,
   onDeleted,
   onExit,
   initialPanel = null,
@@ -85,6 +86,7 @@ export function WorkflowBuilderPage({
         onSaved={handleSaved}
         onCreated={onCreated}
         onOpenView={onOpenView}
+        onOpenRun={onOpenRun}
         onDeleted={onDeleted}
         initialPanel={editing ? initialPanel : null}
       />

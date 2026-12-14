@@ -5,6 +5,8 @@
 // (one per time a node ran, so loops show as `poll#1`, `poll#2`, …).
 // ------------------------------------------------------
 
+import type { WorkflowValidationIssue } from "./workflowBuilder";
+
 // ---------- Spec (as stored; the builder edits it in step 3) ----------
 
 /** The value types a run input may have. */
@@ -109,6 +111,12 @@ export type WorkflowNodeKindInfo = {
   settings?: WorkflowKindSettingsSupport;
   /** The branch an `error_path` step gets (absent: `error`). */
   errorBranch?: string;
+  /**
+   * Whether a step of this kind can have a pinned output (plan 50 R7): not a
+   * kind that picks a path (condition, router, loop, approval). Absent on an
+   * older catalogue: read from the kind (`lib/testRun.ts` `isPinnableKind`).
+   */
+  pinnable?: boolean;
 };
 
 /** The run settings a kind supports (catalogue `settings`). */
@@ -227,11 +235,23 @@ export type WorkflowVersionDetail = {
 
 export type WorkflowRunStatus = "queued" | "running" | "waiting" | "succeeded" | "failed" | "cancelled";
 
+/** A live run (the published version) or a test run (a snapshot of the draft, plan 50 R7). */
+export type WorkflowRunMode = "live" | "test";
+
 export type WorkflowRun = {
   id: string;
   workflowId: string;
   workflowName: string;
+  /** The live version it ran; always null for a test run. */
   versionNo: number | null;
+  mode: WorkflowRunMode;
+  /** A test run: the draft snapshot it ran (`GET …/test-snapshots/{id}`). */
+  testSnapshotId: string | null;
+  /** A test run from a step (Execute step, Run from here): where it entered, and where it stopped. */
+  startAt: string | null;
+  stopAt: string | null;
+  /** Run from here: the finished run it continued. */
+  forkedFromRunId: string | null;
   triggerKind: string;
   status: WorkflowRunStatus;
   error: string | null;
@@ -269,9 +289,104 @@ export type WorkflowRunStreamFrame =
 
 export type WorkflowApprovalDecision = "approve" | "reject";
 
+// ---------- Test runs and pinned outputs (plan 50 R7) ----------
+
+/**
+ * `POST …/test-runs`: run the current draft. Test the workflow `{inputs}`;
+ * Execute step `startAt = stopAt = step`; Run from here `startAt` +
+ * `forkFromRunId` (a finished run to continue).
+ */
+export type WorkflowTestRunRequest = {
+  inputs: Record<string, unknown>;
+  startAt?: string | null;
+  stopAt?: string | null;
+  forkFromRunId?: string | null;
+};
+
+/** The draft a test run ran (`GET …/test-snapshots/{id}`). */
+export type WorkflowTestSnapshot = {
+  id: string;
+  workflowId: string;
+  spec: WorkflowSpec;
+  specHash: string;
+  createdAt: string | null;
+};
+
+/** A step's pinned output: test runs use it instead of running the step; live runs never do. */
+export type WorkflowPin = {
+  nodeId: string;
+  output: unknown;
+  /** The run it was taken from; null for a typed pin. */
+  sourceRunId: string | null;
+  updatedAt: string | null;
+};
+
+/**
+ * Why a test run did not start, read from the refusal (`lib/testRun.ts`).
+ * `code` is the bridge's (`draft_invalid`, `missing_upstream`,
+ * `upstream_changed`, `test_run_in_progress`, …), `no_finished_run` when Run
+ * from here has nothing to continue, `unsaved` when the draft could not be
+ * saved first, `error` for anything else. `nodeIds` are the steps it names;
+ * `issues` a `draft_invalid`'s.
+ */
+export type WorkflowTestRunError = {
+  code: string;
+  message: string;
+  nodeIds: string[];
+  issues: WorkflowValidationIssue[];
+};
+
+export type WorkflowTestRunOutcome =
+  | { ok: true; runId: string }
+  | { ok: false; error: WorkflowTestRunError };
+
+/** One step's Execute in the builder: the test run it started, why it didn't, and whether it is starting. */
+export type WorkflowStepExecuteState = {
+  runId: string | null;
+  error: WorkflowTestRunError | null;
+  starting: boolean;
+};
+
+/**
+ * What the step editor's Test and Output & input steps need from the builder
+ * (plan 50 R7): the step's pin and Execute state, and the actions.
+ */
+export type StepWizardTest = {
+  /** The saved workflow (null until its first autosave): its runs hold the step's last output. */
+  workflowId: string | null;
+  pin: WorkflowPin | null;
+  /** Its kind can have a pinned output (not one that picks a path). */
+  pinnable: boolean;
+  /** A pin or unpin of this step is on its way. */
+  pinBusy: boolean;
+  execute: WorkflowStepExecuteState;
+  onExecute: () => void;
+  /** Pin `output` (from run `sourceRunId`, none for a typed pin): null when done, else why not. */
+  onPin: (output: unknown, sourceRunId: string | null) => Promise<string | null>;
+  onUnpin: () => Promise<string | null>;
+  /** Open another step's editor at its Test step (the step to run first). */
+  onOpenStep: (nodeId: string) => void;
+  /** A step's name, for the messages that name one. */
+  stepName: (nodeId: string) => string;
+};
+
+/** One step's run as the step editor shows it (its Test / Output & input steps). */
+export type WorkflowStepSample = {
+  run: WorkflowRun;
+  execution: WorkflowExecution;
+};
+
 // ---------- View model (derived from events by the run reducer) ----------
 
-export type WorkflowExecutionStatus = "running" | "waiting" | "succeeded" | "failed" | "cancelled" | "skipped";
+export type WorkflowExecutionStatus =
+  | "running"
+  | "waiting"
+  | "succeeded"
+  | "failed"
+  | "cancelled"
+  | "skipped"
+  /** A test run used the step's pinned output instead of running it (plan 50 R7). */
+  | "pinned";
 
 /** A tool call made inside one execution (from TOOL_CALL_* events). */
 export type WorkflowToolCall = {
@@ -315,6 +430,8 @@ export type WorkflowExecution = {
   skipped?: boolean;
   /** An error its "On error" handled: the run went on (`continue`) or took its error path. */
   handled?: "continue" | "error_path" | null;
+  /** A test run used its pinned output (it did not run). */
+  pinned?: boolean;
   /** JSON Patch ops from STATE_DELTA. */
   stateDelta: unknown[];
   toolCalls: WorkflowToolCall[];
@@ -476,6 +593,8 @@ export type WorkflowNodeCardData = {
   plainOut?: boolean;
   /** Edit mode: the step is turned off (drawn dimmed and dashed, "Off"). */
   off?: boolean;
+  /** Edit mode: test runs use its pinned output ("Pinned"). */
+  pinned?: boolean;
 };
 
 /**

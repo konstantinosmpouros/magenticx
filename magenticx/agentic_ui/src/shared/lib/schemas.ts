@@ -2083,6 +2083,8 @@ const toWorkflowNodeKind = (raw: Record<string, unknown>) => ({
   // Plan 50 R6: the run settings the kind takes; an older catalogue offers none.
   settings: readSettingsSupport(raw.settings),
   errorBranch: wfString(raw.errorBranch, ERROR_BRANCH) || ERROR_BRANCH,
+  // Plan 50 R7: whether its output can be pinned; an older catalogue sends none (read from the kind).
+  ...(typeof raw.pinnable === "boolean" ? { pinnable: raw.pinnable } : {}),
 });
 // The catalogue is passed through from the engine: a bare list of kinds, or an
 // object holding it under `kinds` / `nodes` — either is accepted.
@@ -2112,11 +2114,18 @@ export const WorkflowToolCatalogSchema = z.record(z.string(), z.unknown()).trans
     .filter((tool) => tool.name),
 }));
 
+const WORKFLOW_RUN_MODES = ["live", "test"] as const;
 const toWorkflowRun = (raw: Record<string, unknown>) => ({
   id: wfString(raw.id),
   workflowId: wfString(raw.workflowId),
   workflowName: wfString(raw.workflowName),
   versionNo: wfNullableInt(raw.versionNo),
+  // Plan 50 R7: a test run of the draft; an older bridge sends no mode (every run was live).
+  mode: wfOneOf(WORKFLOW_RUN_MODES, raw.mode, "live"),
+  testSnapshotId: wfNullableString(raw.testSnapshotId),
+  startAt: wfNullableString(raw.startAt),
+  stopAt: wfNullableString(raw.stopAt),
+  forkedFromRunId: wfNullableString(raw.forkedFromRunId),
   triggerKind: wfString(raw.triggerKind, "manual"),
   status: wfOneOf(WORKFLOW_RUN_STATUSES, raw.status, "failed"),
   error: wfNullableString(raw.error),
@@ -2163,6 +2172,32 @@ export const WorkflowRunDetailSchema = z.record(z.string(), z.unknown()).transfo
 export const WorkflowRunStartedSchema = z.record(z.string(), z.unknown()).transform((raw) => ({
   runId: wfString(raw.runId),
 }));
+
+/** `GET …/test-snapshots/{id}`: the draft a test run ran. */
+export const WorkflowTestSnapshotSchema = z.record(z.string(), z.unknown()).transform((raw) => ({
+  id: wfString(raw.id),
+  workflowId: wfString(raw.workflowId),
+  spec: toWorkflowSpec(raw.spec),
+  specHash: wfString(raw.specHash),
+  createdAt: wfNullableString(raw.createdAt),
+}));
+
+// A step's pinned output (plan 50 R7). `output` is any JSON (null included)
+// and passed through as is; rows without a step id are dropped.
+const toWorkflowPin = (raw: Record<string, unknown>) => ({
+  nodeId: wfString(raw.nodeId),
+  output: "output" in raw ? raw.output : null,
+  sourceRunId: wfNullableString(raw.sourceRunId),
+  updatedAt: wfNullableString(raw.updatedAt),
+});
+/** `PUT …/pins/{nodeId}` / `GET …/pins/{nodeId}`. */
+export const WorkflowPinSchema = z.record(z.string(), z.unknown()).transform(toWorkflowPin);
+/** `GET …/pins`: `{items}`. */
+export const WorkflowPinListSchema = z.record(z.string(), z.unknown()).transform((raw) =>
+  wfRecords(raw.items)
+    .map(toWorkflowPin)
+    .filter((pin) => pin.nodeId),
+);
 
 /**
  * A spec's issues, from `POST /v1/workflows/validate` or the `detail.errors`

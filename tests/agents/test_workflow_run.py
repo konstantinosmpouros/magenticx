@@ -135,7 +135,10 @@ async def test_example_runs_loops_pauses_and_resumes(wf, monkeypatch):
 
     # Run-level frames carry the envelope with null node fields.
     assert _label(events[0]) == "RUN_STARTED" and _label(events[1]) == "workflow.run"
-    assert events[1]["value"] == {"workflowId": "11111111-1111-1111-1111-111111111111", "versionNo": 3, "resumed": False}
+    assert events[1]["value"] == {
+        "workflowId": "11111111-1111-1111-1111-111111111111", "versionNo": 3, "resumed": False,
+        "mode": "live", "snapshotId": None, "startAt": None, "stopAt": None,
+    }
     for event in (events[0], events[1], events[-1]):
         assert event["workflow"] == {
             "runId": "run-1", "nodeId": None, "executionId": None, "parentExecutionId": None, "iteration": None,
