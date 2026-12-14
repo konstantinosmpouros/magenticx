@@ -5,7 +5,8 @@
  * workflow settings wizard's steps, and the order the editor's ‹ › walk the
  * workflow's steps in.
  *
- * Default: Setup → When it runs → Test → Output & input. A trigger: Starts →
+ * Default: Setup → When it runs (the run settings, plan 50 R6) → Test →
+ * Output & input. A trigger: Starts →
  * Schedule (a schedule trigger only) → Test. An End step: Setup → Test.
  */
 import type {
@@ -25,9 +26,6 @@ const TEST: WizardStepDef<StepWizardStepId> = { id: "test", label: "Test" };
 const DATA: WizardStepDef<StepWizardStepId> = { id: "data", label: "Output & input" };
 const STARTS: WizardStepDef<StepWizardStepId> = { id: "starts", label: "Starts" };
 const SCHEDULE: WizardStepDef<StepWizardStepId> = { id: "schedule", label: "Schedule" };
-
-/** Config keys on "When it runs": how long a step may take (R6 adds retry, on error, off). */
-const RUNS_KEYS: ReadonlySet<string> = new Set(["timeout_seconds"]);
 
 /**
  * Config keys on "Output & input": what the step answers with (text or JSON,
@@ -56,17 +54,20 @@ export function stepWizardSteps(kind: string): WizardStepDef<StepWizardStepId>[]
 export function wizardStepOfKey(kind: string, key: string): StepWizardStepId {
   if (isTrigger(kind)) return kind === SCHEDULE_TRIGGER_KIND && key ? "schedule" : "starts";
   if (kind === END_KIND) return "setup";
-  if (RUNS_KEYS.has(key)) return "runs";
   if (DATA_KEYS.has(key)) return "data";
   return "setup";
 }
 
 /**
  * The step an issue on a `kind` node belongs to: a `config.<key>…` issue the
- * step of its key; a schedule's whole-config issue its Schedule step;
- * anything else (label, id, edges) the first step.
+ * step of its key; a `settings.…` one (retry, on error, timeout, off — plan 50
+ * R6) "When it runs" where the kind has it; a schedule's whole-config issue
+ * its Schedule step; anything else (label, id, edges) the first step.
  */
 export function wizardStepOfIssue(kind: string, field: string): StepWizardStepId {
+  if ((field === "settings" || field.startsWith("settings.")) && stepWizardSteps(kind).some((step) => step.id === "runs")) {
+    return "runs";
+  }
   const match = /^config\.([^.[\]]+)/.exec(field);
   if (match) return wizardStepOfKey(kind, match[1]);
   if (field === "config" && kind === SCHEDULE_TRIGGER_KIND) return "schedule";

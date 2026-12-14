@@ -182,7 +182,7 @@ def test_parse_path_reads_output_or_outputs(wf):
     for bad in ("nodes.ask", "nodes.ask.branch", "nodes.ask.executionId"):
         with pytest.raises(wf.errors.TemplateError) as caught:
             parse(bad)
-        assert "nodes.<id>.output or nodes.<id>.outputs" in str(caught.value)
+        assert "nodes.<id>.output, nodes.<id>.outputs or nodes.<id>.error" in str(caught.value)
 
 
 def test_outputs_reference_an_unknown_node_is_refused(wf):
@@ -567,7 +567,7 @@ async def test_llm_output_messages_follow_the_cap(wf, monkeypatch):
                                                                    "context": {"mode": "none"}}})
     node = wf.nodes.NODE_KINDS["llm"](spec.node("ask"), spec)
     old = [{"role": "user" if i % 2 == 0 else "assistant", "content": str(i)} for i in range(100)]
-    ctx = SimpleNamespace(config=node.config, execution_id="ask#51", run=SimpleNamespace(run_id="r"))
+    ctx = SimpleNamespace(config=node.config, execution_id="ask#51", run=SimpleNamespace(run_id="r"), timeout_seconds=60.0)
     result = await node.run({"nodes": {}, "conversations": {"ask": old}}, ctx)
     messages = result.output["messages"]
     assert len(messages) == 100 and messages[0]["content"] == "2"
@@ -586,7 +586,7 @@ async def test_llm_runs_on_an_old_checkpoint(wf, monkeypatch):
     spec = _spec_model(wf, {"id": "ask", "kind": "llm", "config": {"prompt": "q", "output": "json",
                                                                    "json_schema": {"type": "object"}}})
     node = wf.nodes.NODE_KINDS["llm"](spec.node("ask"), spec)
-    ctx = SimpleNamespace(config=node.config, execution_id="ask#1", run=SimpleNamespace(run_id="r"))
+    ctx = SimpleNamespace(config=node.config, execution_id="ask#1", run=SimpleNamespace(run_id="r"), timeout_seconds=60.0)
     result = await node.run({"nodes": {"start": {"output": {}, "branch": None}}}, ctx)
     assert len(result.output["messages"]) == 2
     assert _turns(model.calls[0]) == [("HumanMessage", "q")]

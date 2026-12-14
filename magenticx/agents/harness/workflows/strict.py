@@ -9,8 +9,9 @@ live is fully parametrised.
 
 Each rule reports node-addressed :class:`ValidationIssue` rows like the base
 validator, so the builder pins them to the same nodes. Most are errors (they
-block Publish); a side-effecting step with no Approval before it is a
-``warning`` — the owner is told, the publish goes through.
+block Publish); a side-effecting step with no Approval before it, and a
+turned-off step, are ``warning`` rows — the owner is told, the publish goes
+through.
 
 The rules run only on a spec that already passed ``validate_spec`` (the node
 instances exist and the graph is well formed); see :func:`strict_issues`.
@@ -74,6 +75,7 @@ def strict_issues(spec: WorkflowSpec) -> list[ValidationIssue]:
         if isinstance(instance, ToolNode):
             issues += _tool_issues(node_id, base, name, instance)
         issues += _side_effect_issues(node_id, index_of[node_id], name, instance, ancestors.get(node_id, set()), instances)
+        issues += _disabled_issues(node_id, index_of[node_id], name, instance)
     return issues
 
 
@@ -269,6 +271,17 @@ def _side_effect_issues(
     return [ValidationIssue(
         node_id, f"nodes[{index}]",
         f"{name} can change things outside the workflow and no Approval step comes before it.",
+        severity="warning",
+    )]
+
+
+def _disabled_issues(node_id: str, index: int, name: str, instance: WorkflowNode) -> list[ValidationIssue]:
+    """A turned-off step goes live turned off: a warning, so it is a choice."""
+    if not instance.settings.disabled:
+        return []
+    return [ValidationIssue(
+        node_id, f"nodes[{index}].settings.disabled",
+        f"{name} is turned off: it will not run, and passes its input on.",
         severity="warning",
     )]
 

@@ -18,7 +18,7 @@ from typing import Any
 
 from pydantic import Field
 
-from harness.workflows.nodes.base import NodeConfig, NodeContext, NodeResult, WorkflowNode
+from harness.workflows.nodes.base import ALL_ON_ERROR, NodeConfig, NodeContext, NodeResult, WorkflowNode
 
 #: Must stay well below the bridge's 900 s idle watchdog (see the docstring).
 MAX_WAIT_SECONDS = 600
@@ -38,6 +38,8 @@ class WaitNode(WorkflowNode):
     group = "flow"
     description = "Pause the run for up to 10 minutes."
     Config = WaitConfig
+    on_error_modes = ALL_ON_ERROR
+    supports_disabled = True
 
     async def run(self, state: Mapping[str, Any], ctx: NodeContext) -> NodeResult:
         cfg: WaitConfig = ctx.config

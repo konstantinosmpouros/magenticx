@@ -48,6 +48,7 @@ import {
   PICKER_WIDTH,
 } from "@/features/workflows/lib/builder/consts";
 import { createNode, newNoteId, normalizeSpec, sameSpec, snap } from "@/features/workflows/lib/builder/draft";
+import { offState, settingsChange, toggleOffAction } from "@/features/workflows/lib/builder/stepSettings";
 import { publishState } from "@/features/workflows/lib/builder/draftState";
 import {
   layoutSpec,
@@ -58,7 +59,7 @@ import {
   specHandleTop,
 } from "@/features/workflows/lib/builder/flow";
 import { alignSelection, compactSpacing, distributeSelection, straightenBranches } from "@/features/workflows/lib/layout";
-import { NODE_CARD, nodeBranches } from "@/features/workflows/lib/nodeCard";
+import { NODE_CARD, nodeBranches, nodeHasPlainOut } from "@/features/workflows/lib/nodeCard";
 import { TOOL_KIND, canConnect, kindInfoOf } from "@/features/workflows/lib/builder/graph";
 import { fieldDomId, newEdgeId } from "@/features/workflows/lib/builder/ids";
 import { placeStep } from "@/features/workflows/lib/builder/placement";
@@ -443,9 +444,12 @@ export function WorkflowBuilderWorkspace({
       openPicker(null);
       return;
     }
-    const branches = nodeBranches(origin, kindInfoOf(catalog, origin.kind));
+    const info = kindInfoOf(catalog, origin.kind);
+    const branches = nodeBranches(origin, info);
     const wired = new Set(spec.edges.filter((edge) => edge.source === origin.id).map((edge) => edge.branch ?? ""));
-    const branch = branches.find((name) => !wired.has(name)) ?? null;
+    // A kind that does not branch adds after its plain output, even beside an `error` path.
+    const outs = nodeHasPlainOut(origin, info) ? ["", ...branches] : branches;
+    const branch = outs.find((name) => !wired.has(name)) || null;
     openPicker({ type: "after", source: origin.id, branch }, origin.id);
   }, [selectedNode, catalog, spec.edges, openPicker]);
 
@@ -604,7 +608,12 @@ export function WorkflowBuilderWorkspace({
           x: source.position.x + 32,
           y: source.position.y + NODE_CARD.headerHeight + 48,
         });
-        const node = { ...copy, label: source.label ?? null, config: structuredClone(source.config) };
+        const node = {
+          ...copy,
+          label: source.label ?? null,
+          config: structuredClone(source.config),
+          ...(source.settings ? { settings: structuredClone(source.settings) } : {}),
+        };
         added.push(node);
         draft = { ...draft, nodes: [...draft.nodes, node] };
       }
@@ -716,6 +725,16 @@ export function WorkflowBuilderWorkspace({
   });
   const pickerOrigin = picker?.originId ? (spec.nodes.find((node) => node.id === picker.originId) ?? null) : null;
 
+  // ---- turning steps off (plan 50 R6) ----------------------------------------------------
+  /** Turn the steps off — or back on when every one already is (one undo step). */
+  const toggleOff = React.useCallback(
+    (nodeIds: string[]) => {
+      const action = toggleOffAction(spec, catalog, nodeIds);
+      if (action) dispatch(action);
+    },
+    [spec, catalog, dispatch],
+  );
+
   // ---- the canvas menu ----------------------------------------------------------------
   const canvasMenu = useCanvasMenu({ selection, labelOf: nodeName, mobile });
   /** The menu's point on the canvas (flow px), for a step added or pasted there. */
@@ -736,7 +755,9 @@ export function WorkflowBuilderWorkspace({
     noteCount,
     notesCollapsed,
     mobile,
+    offStateOf: (ids) => offState(spec, catalog, ids),
     actions: {
+      toggleOff,
       addStep: () => {
         const at = menuPoint();
         openPicker(at ? { type: "canvas", at } : null);
@@ -895,6 +916,7 @@ export function WorkflowBuilderWorkspace({
       },
       paste: () => paste(null),
       duplicate: () => duplicateNodes(selection.nodes),
+      toggleOff: () => toggleOff(selection.nodes),
       rename: () => {
         if (selectedNode) renameNode(selectedNode.id);
       },
@@ -988,6 +1010,11 @@ export function WorkflowBuilderWorkspace({
           dispatch({ type: "update-node", id: editingNode.id, patch: { label } }, { coalesce: `label:${editingNode.id}` })
         }
         onConfig={updateSelected}
+        onSettings={(settings) =>
+          dispatch(settingsChange(editingNode, kindInfoOf(catalog, editingNode.kind), settings), {
+            coalesce: `settings:${editingNode.id}`,
+          })
+        }
         onKind={swapTriggerKind}
       />
     ) : editor?.target === "settings" ? (

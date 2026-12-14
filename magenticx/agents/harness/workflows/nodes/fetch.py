@@ -33,9 +33,10 @@ from pydantic import Field, field_validator
 
 from harness.workflows import ssrf
 from harness.workflows.errors import NodeExecutionError
-from harness.workflows.nodes.base import NodeConfig, NodeContext, NodeResult, WorkflowNode
+from harness.workflows.nodes.base import ALL_ON_ERROR, NodeConfig, NodeContext, NodeResult, WorkflowNode
 
 MAX_REDIRECTS = 3
+DEFAULT_TIMEOUT_SECONDS = 15.0
 MAX_TIMEOUT_SECONDS = 30.0
 MAX_RESPONSE_BYTES = 1024 * 1024
 REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
@@ -85,7 +86,6 @@ class FetchConfig(NodeConfig):
     headers: dict[str, str] = Field(default_factory=dict, max_length=32)
     query: dict[str, str | int | float | bool] = Field(default_factory=dict, max_length=32)
     body: Any = Field(default=None, description="JSON body (POST only)")
-    timeout_seconds: float = Field(default=15.0, gt=0, le=MAX_TIMEOUT_SECONDS)
     response_type: Literal["auto", "json", "text"] = "auto"
 
     @field_validator("headers")
@@ -165,6 +165,11 @@ class FetchNode(WorkflowNode):
     group = "data"
     description = "GET or POST a public http(s) URL (SSRF-guarded, ≤3 redirects, ≤30 s, ≤1 MiB)."
     Config = FetchConfig
+    supports_retry = True
+    on_error_modes = ALL_ON_ERROR
+    supports_disabled = True
+    default_timeout_seconds = DEFAULT_TIMEOUT_SECONDS
+    max_timeout_seconds = MAX_TIMEOUT_SECONDS
 
     def input_view(self, rendered: dict[str, Any]) -> dict[str, Any]:
         """Credentials masked: header and query values with a secret-looking
@@ -184,14 +189,14 @@ class FetchNode(WorkflowNode):
         if cfg.method == "GET" and cfg.body is not None:
             raise NodeExecutionError("A GET request cannot have a body.", code="fetch_config")
         try:
-            async with asyncio.timeout(cfg.timeout_seconds):
-                return await self._exchange(cfg)
+            async with asyncio.timeout(ctx.timeout_seconds):
+                return await self._exchange(cfg, ctx.timeout_seconds)
         except TimeoutError as exc:
             raise NodeExecutionError("The request timed out.", code="fetch_timeout") from exc
         except httpx.HTTPError as exc:
             raise NodeExecutionError(f"The request failed ({type(exc).__name__}).", code="fetch_failed") from exc
 
-    async def _exchange(self, cfg: FetchConfig) -> NodeResult:
+    async def _exchange(self, cfg: FetchConfig, timeout_seconds: float) -> NodeResult:
         """Send, following up to ``MAX_REDIRECTS`` redirects through the guard."""
         try:
             url = httpx.URL(cfg.url)
@@ -206,7 +211,7 @@ class FetchNode(WorkflowNode):
         # trim every value and drop the ones left empty.
         headers = {key: value.strip() for key, value in cfg.headers.items() if value.strip()}
         origin = None
-        async with make_client(cfg.timeout_seconds) as client:
+        async with make_client(timeout_seconds) as client:
             for hop in range(MAX_REDIRECTS + 1):
                 target = await ssrf.resolve_target(str(url))
                 if origin is None:

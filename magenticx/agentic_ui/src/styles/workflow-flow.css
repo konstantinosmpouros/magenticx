@@ -103,6 +103,18 @@
   filter: none;
 }
 
+/* Turned off (plan 50 R6): dashed, faded and grey; a run passes straight through it. */
+.workflow-node[data-off="true"] .workflow-node-card {
+  border-color: hsl(var(--muted-foreground) / 0.45);
+  background: hsl(var(--card) / 0.7);
+}
+
+.workflow-node[data-off="true"] .workflow-node-tile,
+.workflow-node[data-off="true"] .workflow-node-text {
+  opacity: 0.5;
+  filter: saturate(0);
+}
+
 /* Branch names beside their handles. */
 .workflow-node-branch {
   background: hsl(var(--muted) / 0.9);
@@ -114,6 +126,12 @@
   background: hsl(var(--primary) / 0.14);
   color: hsl(var(--primary));
   font-weight: 600;
+}
+
+/* A step's error path (plan 50 R6): the red "on error" way out. */
+.workflow-node-branch.is-error {
+  background: hsl(var(--destructive) / 0.1);
+  color: hsl(var(--destructive));
 }
 
 .workflow-node-count {
@@ -160,6 +178,10 @@
 .workflow-flow .workflow-node-handle.is-taken {
   border-color: hsl(var(--primary));
   background: hsl(var(--primary));
+}
+
+.workflow-flow .workflow-node-handle.is-error {
+  border-color: hsl(var(--destructive) / 0.75);
 }
 
 /* Read-only: the target end is the arrowhead's, so its dot stays out of sight. */
@@ -318,6 +340,16 @@
 
 .workflow-flow .workflow-edge.is-failed .workflow-edge-arrow {
   fill: hsl(var(--destructive) / 0.8);
+}
+
+/* A step's error path (plan 50 R6): red and dashed until it is taken or picked. */
+.workflow-flow .react-flow__edge.is-error-path:not(:hover) .workflow-edge.is-idle:not(.is-selected) .react-flow__edge-path {
+  stroke: hsl(var(--destructive) / 0.5);
+  stroke-dasharray: 5 4;
+}
+
+.workflow-flow .react-flow__edge.is-error-path:not(:hover) .workflow-edge.is-idle:not(.is-selected) .workflow-edge-arrow {
+  fill: hsl(var(--destructive) / 0.6);
 }
 
 .workflow-flow .workflow-edge.is-untaken {

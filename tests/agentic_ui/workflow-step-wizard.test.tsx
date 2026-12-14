@@ -64,6 +64,7 @@ function Harness({ initial, issues = [], onClose = vi.fn() }: {
       onRename={vi.fn()}
       onLabel={vi.fn()}
       onConfig={(config) => setCurrent((node) => ({ ...node, config }))}
+      onSettings={vi.fn()}
       onKind={vi.fn()}
     />
   );
@@ -120,7 +121,7 @@ describe("the step wizard's steps", () => {
   });
 
   it("puts a red dot on each step with an issue, as the issues pill lists them", () => {
-    const issues = [issue("ask", "config.prompt"), issue("ask", "config.timeout_seconds")];
+    const issues = [issue("ask", "config.prompt"), issue("ask", "settings.timeout_seconds")];
     expect([...stepsWithIssues("llm", issues)].sort()).toEqual(["runs", "setup"]);
     expect(wizardStepOfIssue("llm", "config.output")).toBe("data");
     expect(wizardStepOfIssue("llm", "edges")).toBe("setup");

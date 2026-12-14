@@ -35,6 +35,7 @@ import { z } from "zod";
 
 import { avatarPathFor } from "./api/paths";
 import { isCanvasDocumentPath } from "./canvasDocuments";
+import { ERROR_BRANCH, readSettingsSupport, readStepSettings } from "./workflowStepSettings";
 
 // ---------------------------------------------------------------------------
 // Loose gates — assert the container shape only. The camel-mapping for these
@@ -1923,7 +1924,10 @@ const toWorkflowSpec = (raw: unknown) => {
     // a spec stored before that still reads, without them.
     nodes: wfRecords(spec.nodes).map((node) => {
       const position = wfRecord(node.position);
-      const { assign: _assign, ...config } = wfRecord(node.config);
+      const { assign: _assign, ...rawConfig } = wfRecord(node.config);
+      // Plan 50 R6: run settings, defaulted; a legacy `config.timeout_seconds` moves into them.
+      const settings = readStepSettings(node.settings, rawConfig);
+      const { timeout_seconds: _timeout, ...config } = rawConfig;
       return {
         id: wfString(node.id),
         kind: wfString(node.kind),
@@ -1933,6 +1937,7 @@ const toWorkflowSpec = (raw: unknown) => {
           x: typeof position.x === "number" ? position.x : 0,
           y: typeof position.y === "number" ? position.y : 0,
         },
+        settings,
       };
     }),
     edges: wfRecords(spec.edges).map((edge) => ({
@@ -2075,6 +2080,9 @@ const toWorkflowNodeKind = (raw: Record<string, unknown>) => ({
   // Absent on an older catalogue: every kind it lists is runnable.
   available: raw.available !== false,
   unavailableReason: raw.available === false ? wfNullableString(raw.unavailableReason) : null,
+  // Plan 50 R6: the run settings the kind takes; an older catalogue offers none.
+  settings: readSettingsSupport(raw.settings),
+  errorBranch: wfString(raw.errorBranch, ERROR_BRANCH) || ERROR_BRANCH,
 });
 // The catalogue is passed through from the engine: a bare list of kinds, or an
 // object holding it under `kinds` / `nodes` — either is accepted.

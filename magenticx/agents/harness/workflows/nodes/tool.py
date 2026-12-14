@@ -38,6 +38,7 @@ from harness.agui.emitter import send
 from harness.tools.registry import NATIVE_TOOLS, NativeToolContext, resolve_native_tool
 from harness.workflows.errors import NodeExecutionError
 from harness.workflows.nodes.base import (
+    ALL_ON_ERROR,
     NodeConfig,
     NodeContext,
     NodeResult,
@@ -48,6 +49,7 @@ from utils.mcp_sessions import open_mcp_sessions
 
 #: Native tools a workflow may call (see the module docstring for why so few).
 WORKFLOW_NATIVE_TOOLS = frozenset({"search_past_conversations"})
+DEFAULT_TIMEOUT_SECONDS = 60.0
 MAX_TIMEOUT_SECONDS = 300.0
 MAX_RESULT_BYTES = 1024 * 1024
 
@@ -70,7 +72,6 @@ class ToolConfig(NodeConfig):
         description="Tool arguments; templates allowed",
         json_schema_extra={"x-widget": "tool_args"},
     )
-    timeout_seconds: float = Field(default=60.0, gt=0, le=MAX_TIMEOUT_SECONDS)
 
 
 def _jsonable(value: Any) -> Any:
@@ -102,6 +103,11 @@ class ToolNode(WorkflowNode):
     group = "tools"
     description = "Calls one MCP tool or allowed native tool with the given arguments."
     Config = ToolConfig
+    supports_retry = True
+    on_error_modes = ALL_ON_ERROR
+    supports_disabled = True
+    default_timeout_seconds = DEFAULT_TIMEOUT_SECONDS
+    max_timeout_seconds = MAX_TIMEOUT_SECONDS
 
     def validate_semantics(self) -> list[tuple[str, str]]:
         ref = self.config.tool
@@ -118,7 +124,7 @@ class ToolNode(WorkflowNode):
         call_id = f"{ctx.run.run_id}:{ctx.execution_id}"
         send(ctx.writer, [ctx.emitter.tool_call_start(call_id, name), ctx.emitter.tool_call_args(call_id, cfg.args)])
         try:
-            async with asyncio.timeout(cfg.timeout_seconds):
+            async with asyncio.timeout(ctx.timeout_seconds):
                 if cfg.tool.source == "native":
                     raw = await self._call_native(name, cfg.args, ctx)
                 else:

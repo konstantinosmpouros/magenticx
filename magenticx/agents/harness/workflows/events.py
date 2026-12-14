@@ -48,6 +48,8 @@ from harness.agui.emitter import AGUIEmitter, Event
 #: events; ``run`` identifies what is running (workflow id, pinned version).
 NODE_INPUT_EVENT = "workflow.node_input"
 NODE_OUTPUT_EVENT = "workflow.node_output"
+#: A failed try of a step that will be tried again (``settings.retry``).
+NODE_RETRY_EVENT = "workflow.node_retry"
 RUN_INFO_EVENT = "workflow.run"
 #: ``metadata.source`` on the ``HITL_INTERRUPT`` an ``approval`` node raises.
 APPROVAL_INTERRUPT_SOURCE = "workflow.approval"
@@ -99,10 +101,21 @@ class WorkflowEmitter(AGUIEmitter):
         return self.event(StateDeltaEvent(type=EventType.STATE_DELTA, delta=patch))
 
     # ---------- Node bracket ----------
-    def node_input(self, *, config: Any, iteration: int) -> Event:
+    def node_input(self, *, config: Any, iteration: int, skipped: bool = False) -> Event:
         """What the node is about to run with: its config with templates resolved
-        (``None`` when resolving failed)."""
-        return self.custom(NODE_INPUT_EVENT, {"config": config, "iteration": iteration})
+        (``None`` when resolving failed, or when the step is turned off —
+        ``skipped: true``)."""
+        value: dict[str, Any] = {"config": config, "iteration": iteration}
+        if skipped:
+            value["skipped"] = True
+        return self.custom(NODE_INPUT_EVENT, value)
+
+    def node_retry(self, *, attempt: int, error: dict[str, str], delay_seconds: float) -> Event:
+        """Try ``attempt`` failed with ``error``; the step runs again after ``delay_seconds``."""
+        return self.custom(
+            NODE_RETRY_EVENT,
+            {"attempt": attempt, "nextAttempt": attempt + 1, "error": error, "delaySeconds": delay_seconds},
+        )
 
     def node_output(
         self,
@@ -111,11 +124,27 @@ class WorkflowEmitter(AGUIEmitter):
         branch: str | None,
         duration_ms: int,
         error: dict[str, str] | None,
+        attempt: int | None = 1,
+        skipped: bool = False,
+        handled: str | None = None,
     ) -> Event:
-        """What the node produced — or ``error`` ``{code, message}`` when it failed."""
+        """What the node produced — or ``error`` ``{code, message}`` when it failed.
+
+        ``attempt`` is the 1-based try that produced it (``None`` when the step
+        was turned off: ``skipped``); ``handled`` is ``continue`` /
+        ``error_path`` when the step's ``on_error`` kept the run going.
+        """
         return self.custom(
             NODE_OUTPUT_EVENT,
-            {"output": output, "branch": branch, "durationMs": duration_ms, "error": error},
+            {
+                "output": output,
+                "branch": branch,
+                "durationMs": duration_ms,
+                "error": error,
+                "attempt": attempt,
+                "skipped": skipped,
+                "handled": handled,
+            },
         )
 
     # ---------- Run level ----------
@@ -140,6 +169,7 @@ __all__ = [
     "APPROVAL_INTERRUPT_SOURCE",
     "NODE_INPUT_EVENT",
     "NODE_OUTPUT_EVENT",
+    "NODE_RETRY_EVENT",
     "RUN_INFO_EVENT",
     "WorkflowEmitter",
     "WorkflowEnvelope",

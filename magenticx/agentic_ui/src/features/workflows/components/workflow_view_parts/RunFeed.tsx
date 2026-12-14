@@ -47,7 +47,11 @@ function FeedStep({
         ? "Running…"
         : execution.status === "waiting"
           ? "Waiting for approval"
-          : outputSummary(execution.output, execution.text);
+          : execution.status === "skipped"
+            ? "Turned off: passed its input on"
+            : outputSummary(execution.output, execution.text);
+  // A retried step says which try it took (plan 50 R6).
+  const attempt = (execution.attempt ?? 1) > 1 ? `attempt ${execution.attempt}` : null;
   const panelId = React.useId();
   const reduceMotion = useReducedMotion();
   return (
@@ -95,6 +99,11 @@ function FeedStep({
             </span>
           ) : null}
         </span>
+        {attempt ? (
+          <span className="flex-shrink-0 text-[11px] tabular-nums text-muted-foreground" data-testid="feed-attempt">
+            {attempt}
+          </span>
+        ) : null}
         {duration ? (
           <span className="flex-shrink-0 text-[11px] tabular-nums text-muted-foreground">{duration}</span>
         ) : null}

@@ -1,5 +1,6 @@
 """Path substitution for node configs — ``{{input.x}}``, ``{{state.x}}``,
-``{{nodes.<id>.output.<path>}}``, ``{{nodes.<id>.outputs.<n>.<path>}}``.
+``{{nodes.<id>.output.<path>}}``, ``{{nodes.<id>.outputs.<n>.<path>}}``,
+``{{nodes.<id>.error.message}}``.
 
 This is the only way data moves between nodes, and it is deliberately not a
 template language: no expressions, no filters, no Jinja, no ``eval``. A
@@ -22,7 +23,9 @@ Roots: ``input`` (run inputs), ``state`` (the workflow's variables — every
 name a ``set`` step writes; one not written yet is ``null``) and ``nodes``
 (``nodes.<id>.output…`` — each node's latest output; ``nodes.<id>.outputs…`` —
 the list of its outputs from every execution this run, oldest first, so a step
-after a loop can read each iteration of a step inside it).
+after a loop can read each iteration of a step inside it; ``nodes.<id>.error``
+— ``{code, message}`` of a failure the step's ``on_error`` handled, else
+``null``).
 """
 from __future__ import annotations
 
@@ -42,7 +45,7 @@ MAX_SEGMENTS = 16
 
 BASE_ROOTS = ("input", "state", "nodes")
 #: What a ``nodes.<id>`` path may read: the latest output, or every execution's.
-NODE_DATA_KEYS = ("output", "outputs")
+NODE_DATA_KEYS = ("output", "outputs", "error")
 
 
 @dataclass(frozen=True)
@@ -70,9 +73,10 @@ class Reference:
 def parse_path(expr: str, *, roots: Iterable[str] = BASE_ROOTS) -> Reference:
     """Parse a dotted path, refusing anything that is not one.
 
-    ``nodes`` paths must read a node's ``output`` (``nodes.<id>.output[.<path>]``)
-    or ``outputs`` (``nodes.<id>.outputs[.<n>[.<path>]]``) — the rest of a
-    node's record is engine bookkeeping, not data.
+    ``nodes`` paths must read a node's ``output`` (``nodes.<id>.output[.<path>]``),
+    ``outputs`` (``nodes.<id>.outputs[.<n>[.<path>]]``) or handled ``error``
+    (``nodes.<id>.error[.code|.message]``) — the rest of a node's record is
+    engine bookkeeping, not data.
     """
     allowed = tuple(roots)
     parts = expr.strip().split(".")
@@ -87,7 +91,8 @@ def parse_path(expr: str, *, roots: Iterable[str] = BASE_ROOTS) -> Reference:
         raise TemplateError(f"'{expr}' must name a field ({root}.<name>).", path=expr)
     if root == "nodes" and (len(segments) < 2 or segments[1] not in NODE_DATA_KEYS):
         raise TemplateError(
-            f"'{expr}' must read a node's output: nodes.<id>.output or nodes.<id>.outputs.", path=expr
+            f"'{expr}' must read a node's output: nodes.<id>.output, nodes.<id>.outputs or nodes.<id>.error.",
+            path=expr,
         )
     return Reference(root=root, segments=segments)
 

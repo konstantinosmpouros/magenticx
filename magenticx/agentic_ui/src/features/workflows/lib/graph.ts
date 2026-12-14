@@ -14,6 +14,8 @@ import { workflowScheduleSubtitle } from "@/shared/lib/workflowSchedule";
 import { SCHEDULE_TRIGGER_KIND, scheduleNodeSubtitle } from "./builder/schedule";
 import { TOOL_KIND } from "./builder/graph";
 import { toolNodeSubtitle } from "./builder/toolArgs";
+import { isTurnedOff } from "./builder/stepSettings";
+import { ERROR_BRANCH } from "@/shared/lib/workflowStepSettings";
 import { kindView, nodeLabel } from "./kinds";
 import {
   backEdgeFloor,
@@ -30,6 +32,7 @@ import {
   WORKFLOW_EDGE_TYPE,
   WORKFLOW_NODE_TYPE,
   nodeBranches,
+  nodeHasPlainOut,
   nodeCardHeight,
   sourceHandleId,
 } from "./nodeCard";
@@ -81,7 +84,9 @@ function edgeTaken(view: WorkflowRunView | null, edge: WorkflowSpec["edges"][num
     (execution) => execution.status !== "running" && execution.status !== "waiting",
   );
   const last = finished[finished.length - 1];
-  if (!last || last.status === "failed" || last.status === "cancelled") return false;
+  if (!last || last.status === "cancelled") return false;
+  // A failure its "On error" handled still leads on: plainly (carry on) or by `error`.
+  if (last.status === "failed" && !last.handled) return false;
   if (edge.branch) return last.branch === edge.branch;
   if (last.branch) return false;
   return nodeExecutions(view, edge.target).length > 0;
@@ -202,6 +207,8 @@ export function buildWorkflowFlow({
         kindInfo,
         mode: "view",
         branches,
+        ...(branches.length && nodeHasPlainOut(node, kindInfo) ? { plainOut: true } : {}),
+        ...(isTurnedOff(node, kindInfo) ? { off: true } : {}),
         isTrigger: isTrigger(node.id),
         status,
         executionCount: executions.length,
@@ -235,6 +242,7 @@ export function buildWorkflowFlow({
         animated: animate && running,
         className: [
           "workflow-flow-edge",
+          edge.branch === ERROR_BRANCH ? "is-error-path" : null,
           taken ? "is-taken" : null,
           running ? "is-running" : null,
           failed ? "is-failed" : null,

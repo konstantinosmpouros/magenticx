@@ -9,6 +9,8 @@ import { SCHEDULE_TRIGGER_KIND, defaultScheduleConfig } from "./schedule";
 import { defaultConfig } from "./schemaForm";
 import { dropStepIds, renameStepIds } from "./stepData";
 import { renameNodeReferences } from "./templates";
+import { defaultStepSettings } from "@/shared/lib/workflowStepSettings";
+import { settingsOf } from "./stepSettings";
 
 /**
  * The builder's draft is the spec itself (`WorkflowSpec`), changed only by
@@ -50,6 +52,7 @@ export function createNode(
     config:
       kind === SCHEDULE_TRIGGER_KIND ? defaultScheduleConfig() : info ? defaultConfig(info.configSchema) : {},
     position: snap(position),
+    settings: defaultStepSettings(),
   };
 }
 
@@ -80,6 +83,7 @@ export function draftReducer(spec: WorkflowSpec, action: WorkflowDraftAction): W
               ...node,
               ...("label" in action.patch ? { label: action.patch.label ?? null } : {}),
               ...(action.patch.config ? { config: action.patch.config } : {}),
+              ...(action.patch.settings ? { settings: action.patch.settings } : {}),
             }
           : node,
       );
@@ -209,7 +213,9 @@ export function normalizeSpec(spec: WorkflowSpec): WorkflowSpec {
     nodes: spec.nodes.map((node) => ({
       ...node,
       label: node.label?.trim() ? node.label.trim() : null,
-      config: withoutAssign(node.config),
+      // A legacy `config.timeout_seconds` lives in the settings now (plan 50 R6).
+      config: withoutTimeout(withoutAssign(node.config)),
+      settings: settingsOf(node),
     })),
     edges: spec.edges.map((edge) => ({ ...edge, branch: edge.branch || null })),
     notes: (spec.notes ?? []).map((note) => ({
@@ -228,6 +234,13 @@ export function newNoteId(spec: WorkflowSpec): string {
   let n = taken.size + 1;
   while (taken.has(`note-${n}`)) n += 1;
   return `note-${n}`;
+}
+
+/** A node config without the legacy `timeout_seconds` (the same object when it has none). */
+function withoutTimeout(config: Record<string, unknown>): Record<string, unknown> {
+  if (!("timeout_seconds" in config)) return config;
+  const { timeout_seconds: _timeout, ...rest } = config;
+  return rest;
 }
 
 /** A node config without the retired `assign` (the same object when it has none). */

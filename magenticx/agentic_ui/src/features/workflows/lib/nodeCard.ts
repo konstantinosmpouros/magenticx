@@ -4,6 +4,7 @@ import type {
   WorkflowNodeDef,
   WorkflowNodeKindInfo,
 } from "@/shared/lib/types";
+import { errorBranchOf } from "./builder/stepSettings";
 
 /**
  * The shared workflow node card's geometry and wiring — the pure half of
@@ -82,14 +83,23 @@ function configCaseNames(config: Record<string, unknown>): string[] {
     .filter((name): name is string => typeof name === "string" && name.trim().length > 0);
 }
 
+/** The kind's own branches: a router's case names, then the catalogue's fixed ones. */
+function ownBranches(node: Pick<WorkflowNodeDef, "config">, kindInfo: WorkflowNodeKindInfo | null): string[] {
+  const names: string[] = [];
+  if (kindInfo?.dynamicBranches) names.push(...configCaseNames(node.config ?? {}));
+  if (kindInfo) names.push(...kindInfo.branches);
+  return names;
+}
+
 /**
  * The branches a node shows a handle for, in order: a dynamic-branch kind's
  * case names (a router's `cases`) first, then the catalogue's fixed branches,
- * then any branch an edge leaves it by that neither lists — so every edge in
- * the spec always has a handle to start from, even while the catalogue loads.
+ * then its `error` branch when it takes its error path (plan 50 R6), then any
+ * branch an edge leaves it by that none of those lists — so every edge in the
+ * spec always has a handle to start from, even while the catalogue loads.
  */
 export function nodeBranches(
-  node: Pick<WorkflowNodeDef, "id" | "config">,
+  node: Pick<WorkflowNodeDef, "id" | "config" | "settings">,
   kindInfo: WorkflowNodeKindInfo | null,
   edges: ReadonlyArray<Pick<WorkflowEdgeDef, "source" | "branch">> = [],
 ): string[] {
@@ -97,11 +107,20 @@ export function nodeBranches(
   const add = (name: string | null | undefined) => {
     if (name && !names.includes(name)) names.push(name);
   };
-  if (kindInfo?.dynamicBranches) configCaseNames(node.config ?? {}).forEach(add);
-  kindInfo?.branches.forEach(add);
+  ownBranches(node, kindInfo).forEach(add);
+  add(errorBranchOf(node, kindInfo));
   edges.filter((edge) => edge.source === node.id).forEach((edge) => add(edge.branch));
   return names;
 }
+
+/**
+ * Whether a node leaves by plain (branch-less) connections: a kind that does
+ * not branch. With an error path it has both: its plain output and `error`.
+ */
+export const nodeHasPlainOut = (
+  node: Pick<WorkflowNodeDef, "config">,
+  kindInfo: WorkflowNodeKindInfo | null,
+): boolean => ownBranches(node, kindInfo).length === 0;
 
 /** An edge's tone from its overlay flags (the strongest wins). */
 export const edgeTone = (flags: {

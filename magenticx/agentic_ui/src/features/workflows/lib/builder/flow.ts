@@ -27,6 +27,7 @@ import {
   WORKFLOW_EDGE_TYPE,
   WORKFLOW_NODE_TYPE,
   nodeBranches,
+  nodeHasPlainOut,
   nodeCardHeight,
   sourceHandleId,
 } from "@/features/workflows/lib/nodeCard";
@@ -35,6 +36,8 @@ import { snap } from "./draft";
 import { NOTE_FLOW_PREFIX, NOTE_WIDTH } from "./consts";
 import { SCHEDULE_TRIGGER_KIND, scheduleNodeSubtitle } from "./schedule";
 import { toolNodeSubtitle } from "./toolArgs";
+import { isTurnedOff } from "./stepSettings";
+import { ERROR_BRANCH } from "@/shared/lib/workflowStepSettings";
 
 /**
  * The builder's spec ↔ React Flow. `specToFlow` draws the draft with the
@@ -155,6 +158,8 @@ export function specToFlow(
         kindInfo,
         mode: "edit",
         branches: branchesOf.get(node.id) ?? [],
+        ...((branchesOf.get(node.id) ?? []).length && nodeHasPlainOut(node, kindInfo) ? { plainOut: true } : {}),
+        ...(isTurnedOff(node, kindInfo) ? { off: true } : {}),
         isTrigger: isTrigger(node.id),
         issueCount,
         hasErrors: errorNodes.has(node.id),
@@ -183,7 +188,9 @@ export function specToFlow(
       sourceHandle: sourceHandleId(edge.branch) ?? null,
       type: WORKFLOW_EDGE_TYPE,
       selected: pickedEdges.has(edge.id),
-      className: ["workflow-flow-edge", isBack ? "is-back" : null].filter(Boolean).join(" "),
+      className: ["workflow-flow-edge", isBack ? "is-back" : null, edge.branch === ERROR_BRANCH ? "is-error-path" : null]
+        .filter(Boolean)
+        .join(" "),
       data: {
         mode: "edit",
         branch: edge.branch ?? null,

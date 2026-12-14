@@ -227,6 +227,7 @@ describe("canvas menu: notes and orientation", () => {
     removeNote: vi.fn(),
     toggleNotes: vi.fn(),
     setDirection: vi.fn(),
+    toggleOff: vi.fn(),
   });
   const menu = (target: Parameters<typeof canvasMenuSections>[0]["target"], extra: Partial<Parameters<typeof canvasMenuSections>[0]> = {}) => {
     const acts = actions();
@@ -241,6 +242,7 @@ describe("canvas menu: notes and orientation", () => {
       noteCount: 0,
       notesCollapsed: false,
       mobile: false,
+      offStateOf: () => "on",
       actions: acts,
       ...extra,
     });

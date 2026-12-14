@@ -16,7 +16,7 @@ from typing import Annotated, Any
 
 from pydantic import Field, StringConstraints
 
-from harness.workflows.nodes.base import NodeConfig, NodeContext, NodeResult, WorkflowNode
+from harness.workflows.nodes.base import ALL_ON_ERROR, NodeConfig, NodeContext, NodeResult, WorkflowNode
 from harness.workflows.spec import NAME_PATTERN, SET_KIND
 
 #: The most variables one ``set`` step writes.
@@ -45,6 +45,8 @@ class SetNode(WorkflowNode):
     group = "data"
     description = "Save values into variables; every step can read them."
     Config = SetConfig
+    on_error_modes = ALL_ON_ERROR
+    supports_disabled = True
 
     def writes(self) -> list[str]:
         """Its output plus every variable it sets."""

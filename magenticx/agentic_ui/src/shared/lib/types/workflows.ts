@@ -18,6 +18,23 @@ export type WorkflowInputDef = {
   description?: string;
 };
 
+/** What a step does when it still fails (plan 50 §3.5): fail the run, pass `null` on, or take its `error` branch. */
+export type WorkflowOnError = "stop" | "continue" | "error_path";
+
+/**
+ * A step's run settings ("When it runs", plan 50 §3.5), snake_case as the
+ * engine stores them. `retry.max_attempts` counts every try (1–5),
+ * `backoff_seconds` is the wait before each new try (1–60);
+ * `timeout_seconds` null is the kind's default; `disabled` turns the step
+ * off (a run passes straight through it).
+ */
+export type WorkflowStepSettings = {
+  retry: { enabled: boolean; max_attempts: number; backoff_seconds: number };
+  on_error: WorkflowOnError;
+  timeout_seconds: number | null;
+  disabled: boolean;
+};
+
 export type WorkflowNodeDef = {
   id: string;
   /** Catalogue kind, e.g. `trigger.manual`, `fetch`, `condition`, `loop`, `approval`. */
@@ -25,6 +42,8 @@ export type WorkflowNodeDef = {
   label?: string | null;
   config: Record<string, unknown>;
   position: { x: number; y: number };
+  /** Run settings; absent (a step built before them) reads as the defaults. */
+  settings?: WorkflowStepSettings;
 };
 
 export type WorkflowEdgeDef = {
@@ -86,6 +105,20 @@ export type WorkflowNodeKindInfo = {
   available: boolean;
   /** Why the kind is unavailable, for the tooltip, toast and check; null when available. */
   unavailableReason: string | null;
+  /** Which run settings the kind takes ("When it runs"); absent = none (an older catalogue). */
+  settings?: WorkflowKindSettingsSupport;
+  /** The branch an `error_path` step gets (absent: `error`). */
+  errorBranch?: string;
+};
+
+/** The run settings a kind supports (catalogue `settings`). */
+export type WorkflowKindSettingsSupport = {
+  retry: boolean;
+  /** The allowed `on_error` modes; `["stop"]` = no choice. */
+  onError: WorkflowOnError[];
+  /** Its time limit: default and cap (s); null = no timeout setting. */
+  timeout: { default: number; max: number } | null;
+  disabled: boolean;
 };
 
 // ---------- Definitions ----------
@@ -238,7 +271,7 @@ export type WorkflowApprovalDecision = "approve" | "reject";
 
 // ---------- View model (derived from events by the run reducer) ----------
 
-export type WorkflowExecutionStatus = "running" | "waiting" | "succeeded" | "failed" | "cancelled";
+export type WorkflowExecutionStatus = "running" | "waiting" | "succeeded" | "failed" | "cancelled" | "skipped";
 
 /** A tool call made inside one execution (from TOOL_CALL_* events). */
 export type WorkflowToolCall = {
@@ -276,6 +309,12 @@ export type WorkflowExecution = {
   /** Branch it took, if the node branches. */
   branch: string | null;
   error: { code: string; message: string } | null;
+  /** The try that produced the result (1-based; >1 after a retry); null before one ended or when skipped. */
+  attempt?: number | null;
+  /** A turned-off step: passed its input straight through. */
+  skipped?: boolean;
+  /** An error its "On error" handled: the run went on (`continue`) or took its error path. */
+  handled?: "continue" | "error_path" | null;
   /** JSON Patch ops from STATE_DELTA. */
   stateDelta: unknown[];
   toolCalls: WorkflowToolCall[];
@@ -430,6 +469,13 @@ export type WorkflowNodeCardData = {
   onAdd?: (nodeId: string, branch: string | null, rect: DOMRect) => void;
   /** A touch long-press lifted this step: it rides above the rest. */
   carried?: boolean;
+  /**
+   * The step also has its plain output beside `branches` (a kind that does not
+   * branch, with an `error` path): the plain handle stays.
+   */
+  plainOut?: boolean;
+  /** Edit mode: the step is turned off (drawn dimmed and dashed, "Off"). */
+  off?: boolean;
 };
 
 /**

@@ -43,8 +43,10 @@ import { MAX_NOTES } from "./consts";
  * rows per target are unit-tested.
  *
  * Items that need a later phase render disabled, without a "coming soon"
- * label: Pin output, Execute step and Run from here (R7: test runs and pins),
- * Turn off (R6: step run settings). Notes and Orientation are R3's: Add note
+ * label: Pin output, Execute step and Run from here (R7: test runs and pins).
+ * Turn off / Turn on (D, R6) turns the step — or every picked step whose kind
+ * can be turned off — off, or back on when all of them already are; disabled
+ * when none of them can be. Notes and Orientation are R3's: Add note
  * stops at the cap, Collapse notes shows once there are notes, and a phone
  * (always top to bottom, D3) cannot change the orientation; Straighten and
  * Compact are left to right only.
@@ -76,6 +78,8 @@ export type CanvasMenuActions = {
   removeNote: (noteId: string) => void;
   toggleNotes: () => void;
   setDirection: (direction: WorkflowLayoutDirection) => void;
+  /** Turn the steps off, or back on (D). */
+  toggleOff: (nodeIds: string[]) => void;
 };
 
 export type CanvasMenuContext = {
@@ -93,8 +97,23 @@ export type CanvasMenuContext = {
   notesCollapsed: boolean;
   /** A phone: the orientation is fixed (top to bottom) and notes are read only. */
   mobile: boolean;
+  /** Whether steps `ids` are off ("off": all of them), on, or can't be turned off (null). */
+  offStateOf: (ids: string[]) => "on" | "off" | null;
   actions: CanvasMenuActions;
 };
+
+/** The Turn off / Turn on row for steps `ids`. */
+function turnOffItem(ctx: CanvasMenuContext, ids: string[]): WorkflowCanvasMenuSection["items"][number] {
+  const state = ctx.offStateOf(ids);
+  return {
+    id: "turn-off",
+    label: state === "off" ? "Turn on" : "Turn off",
+    icon: Power,
+    kbd: "D",
+    disabled: state === null,
+    onSelect: () => ctx.actions.toggleOff(ids),
+  };
+}
 
 /** The menu's title (the phone sheet's heading). */
 export function canvasMenuTitle(target: WorkflowCanvasMenuTarget): string {
@@ -125,7 +144,7 @@ export function canvasMenuSections(ctx: CanvasMenuContext): WorkflowCanvasMenuSe
       {
         items: [
           { id: "pin", label: "Pin output", icon: Pin, kbd: "P", disabled: true },
-          { id: "turn-off", label: "Turn off", icon: Power, kbd: "D", disabled: true },
+          turnOffItem(ctx, [id]),
           { id: "execute", label: "Execute step", icon: Play, disabled: true },
           { id: "run-from-here", label: "Run from here (test)", icon: CirclePlay, disabled: true },
         ],
@@ -171,7 +190,7 @@ export function canvasMenuSections(ctx: CanvasMenuContext): WorkflowCanvasMenuSe
       {
         items: [
           { id: "duplicate", label: "Duplicate", icon: CopyPlus, kbd: "Ctrl D", disabled: !nodeIds.length, onSelect: () => actions.duplicate(nodeIds) },
-          { id: "turn-off", label: "Turn off", icon: Power, kbd: "D", disabled: true },
+          turnOffItem(ctx, nodeIds),
         ],
       },
       {

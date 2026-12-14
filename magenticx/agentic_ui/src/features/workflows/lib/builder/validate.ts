@@ -17,7 +17,8 @@ import {
   kindInfoOf,
   reachableFrom,
 } from "./graph";
-import { nodeBranches } from "@/features/workflows/lib/nodeCard";
+import { nodeBranches, nodeHasPlainOut } from "@/features/workflows/lib/nodeCard";
+import { settingsProblems } from "./stepSettings";
 import { FIELD_NAME_PATTERN, NODE_ID_PATTERN, RESERVED_NAMES } from "./ids";
 import { SCHEDULE_TRIGGER_KIND, scheduleConfigProblems } from "./schedule";
 import { CODE_CONTEXT_KEY } from "./consts";
@@ -155,6 +156,8 @@ export function checkSpec(
           ? scheduleConfigProblems(node.config, spec.inputs)
           : configProblems(kindFields(info), node.config);
       for (const problem of problems) add(node.id, problem.field, problem.message);
+      // "When it runs" (plan 50 R6): bounds, what the kind takes, a wired error path.
+      for (const problem of settingsProblems(node, info, spec.edges)) add(node.id, problem.field, problem.message);
       // A Set step's variable map (`"x-widget": "assign"`): each name is one a
       // template reads as `state.<name>`, so an identifier.
       for (const field of kindFields(info).filter((entry) => entry.widget === "assign")) {
@@ -273,7 +276,7 @@ export function checkSpec(
     const info = kindInfoOf(catalog, from.kind);
     const branches = nodeBranches(from, info);
     const branch = edge.branch ?? null;
-    if (info && branches.length && !branch) {
+    if (info && !nodeHasPlainOut(from, info) && !branch) {
       add(from.id, "edges", `Its connections need a branch: ${branches.join(", ")}.`);
     } else if (info && !branches.length && branch) {
       add(from.id, "edges", `'${from.id}' does not branch.`);

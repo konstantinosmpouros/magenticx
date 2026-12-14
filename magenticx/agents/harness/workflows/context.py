@@ -146,6 +146,32 @@ def gather_context(
     return entries
 
 
+def received_input(state: Mapping[str, Any], spec: WorkflowSpec, self_id: str) -> Any:
+    """The input a step received: the output of the step that led here.
+
+    That is the newest execution, in the run's history, among the steps with an
+    edge into ``self_id`` — the same step ``previous`` context picks, but never
+    a step on another path: with no such step run yet, ``None``. Precisely:
+
+    * one incoming edge — that step's latest output;
+    * several incoming edges from exclusive branches (a condition's two arms
+      meeting again) — the one that ran, i.e. the newest;
+    * a step after a ``join`` — the join's output (``{<path's last step>: <its
+      answer>}``, every parallel path's result);
+    * inside a loop — the newest of the loop head and the body's last step.
+
+    The raw output is passed (not the kind's ``context_value`` view), so a
+    turned-off step hands on exactly what it got.
+    """
+    records = state.get("nodes") or {}
+    predecessors = {edge.source for edge in spec.edges if edge.target == self_id}
+    for entry in reversed(state.get("history") or []):
+        node_id = entry.get("node") if isinstance(entry, Mapping) else None
+        if node_id in predecessors and node_id != self_id and node_id in records:
+            return (records.get(node_id) or {}).get("output")
+    return None
+
+
 def context_issues(ctx_spec: StepContext, spec: WorkflowSpec, self_id: str) -> list[tuple[str, str]]:
     """Validator issues for a context: every listed step must exist and not be the step itself.
 
@@ -185,4 +211,5 @@ __all__ = [
     "context_json",
     "context_reads",
     "gather_context",
+    "received_input",
 ]

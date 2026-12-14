@@ -103,7 +103,8 @@ def test_unknown_kind_and_bad_config_are_node_addressed(wf):
     _, issues = wf.validator.validate_spec(raw)
     by_node = {(i.node_id, i.path) for i in issues}
     assert ("x", "nodes[2].kind") in by_node
-    assert ("f", "nodes[3].config.timeout_seconds") in by_node
+    # A legacy config timeout is read as the step's setting, checked against the kind's cap.
+    assert ("f", "nodes[3].settings.timeout_seconds") in by_node
 
 
 def test_exactly_one_trigger(wf):
@@ -513,7 +514,8 @@ def test_catalog_lists_every_kind_with_a_json_schema(wf):
     assert catalog["router"]["dynamicBranches"] is True
     assert catalog["trigger.manual"]["isTrigger"] is True
     assert "while" in catalog["loop"]["configSchema"]["properties"]
-    assert catalog["fetch"]["configSchema"]["properties"]["timeout_seconds"]["maximum"] == 30
+    assert "timeout_seconds" not in catalog["fetch"]["configSchema"]["properties"]
+    assert catalog["fetch"]["settings"]["timeout"] == {"default": 15.0, "max": 30.0}
     for entry in catalog.values():
         assert entry["configSchema"]["additionalProperties"] is False
         assert "assign" not in entry["configSchema"].get("properties", {})

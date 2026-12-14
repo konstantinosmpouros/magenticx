@@ -36,8 +36,8 @@ output's ``messages`` is the thread as stored after this turn; the copy kept in
 ``nodes.<id>.outputs`` drops it, and a later step's context sees only the
 answer (``text`` or ``data``).
 
-Bounded by ``max_output_tokens`` and a ``timeout_seconds`` (≤ 120 s) around the
-whole call. No temperature is sent: newer reasoning models reject it.
+Bounded by ``max_output_tokens`` and the step's time limit (``settings.timeout_seconds``,
+default 60 s, ≤ 120 s) around the whole call. No temperature is sent: newer reasoning models reject it.
 
 Content is off in the logs: the prompt, the system text and the reply are never
 logged — only the model, the mode, the outcome code and the duration.
@@ -80,6 +80,7 @@ from harness.workflows.context import (
 )
 from harness.workflows.errors import NodeExecutionError
 from harness.workflows.nodes.base import (
+    ALL_ON_ERROR,
     NodeConfig,
     NodeContext,
     NodeResult,
@@ -92,6 +93,7 @@ logger = get_logger(__name__)
 MAX_SYSTEM_CHARS = 8000
 MAX_PROMPT_CHARS = 20000
 MAX_OUTPUT_TOKENS = 16000
+DEFAULT_TIMEOUT_SECONDS = 60.0
 MAX_TIMEOUT_SECONDS = 120.0
 MAX_SCHEMA_BYTES = 16 * 1024
 #: The name the structured-output API gives the schema. Fixed, because a
@@ -161,7 +163,6 @@ class LlmConfig(NodeConfig):
         json_schema_extra={"x-widget": "json"},
     )
     max_output_tokens: int = Field(default=2000, ge=1, le=MAX_OUTPUT_TOKENS)
-    timeout_seconds: float = Field(default=60.0, gt=0, le=MAX_TIMEOUT_SECONDS)
 
     @field_validator("json_schema", mode="after")
     @classmethod
@@ -225,6 +226,11 @@ class LlmNode(WorkflowNode):
     group = "ai"
     description = "Send a prompt to a model; get text back, or JSON that matches your schema."
     Config = LlmConfig
+    supports_retry = True
+    on_error_modes = ALL_ON_ERROR
+    supports_disabled = True
+    default_timeout_seconds = DEFAULT_TIMEOUT_SECONDS
+    max_timeout_seconds = MAX_TIMEOUT_SECONDS
     #: The schema is data, not a template: its descriptions may contain braces.
     #: ``context`` / ``memory`` / ``thread`` are settings, never templated.
     literal_fields = frozenset({"json_schema", "context", "memory", "thread"})
@@ -285,7 +291,7 @@ class LlmNode(WorkflowNode):
         started = time.monotonic()
         outcome = "ok"
         try:
-            async with asyncio.timeout(cfg.timeout_seconds):
+            async with asyncio.timeout(ctx.timeout_seconds):
                 if cfg.output == "json":
                     data = await self._call_json(cfg, messages)
                     answer: dict[str, Any] = {"data": data}
@@ -306,7 +312,7 @@ class LlmNode(WorkflowNode):
         except TimeoutError as exc:
             outcome = "llm_timeout"
             raise NodeExecutionError(
-                f"The model did not answer within {cfg.timeout_seconds:g} s.", code="llm_timeout"
+                f"The model did not answer within {ctx.timeout_seconds:g} s.", code="llm_timeout"
             ) from exc
         except NodeExecutionError as exc:
             outcome = exc.code

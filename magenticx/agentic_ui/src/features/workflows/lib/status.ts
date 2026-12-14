@@ -1,4 +1,4 @@
-import { Check, CircleDashed, CircleSlash, Loader2, Pause, X, type LucideIcon } from "lucide-react";
+import { Check, CircleDashed, CircleSlash, Loader2, Pause, Power, X, type LucideIcon } from "lucide-react";
 
 import type { WorkflowExecutionStatus, WorkflowRunStatus } from "@/shared/lib/types";
 
@@ -65,6 +65,15 @@ export const EXECUTION_STATUS_META: Record<WorkflowExecutionStatus, WorkflowStat
     text: "text-muted-foreground",
     ring: "border-border",
     dot: "bg-muted-foreground/60",
+  },
+  // A turned-off step (plan 50 R6): the run passed straight through it.
+  skipped: {
+    label: "Skipped",
+    icon: Power,
+    chip: "bg-muted text-muted-foreground",
+    text: "text-muted-foreground",
+    ring: "border-dashed border-border",
+    dot: "bg-muted-foreground/40",
   },
 };
 

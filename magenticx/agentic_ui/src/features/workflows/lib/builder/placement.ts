@@ -7,7 +7,7 @@ import type {
   WorkflowSpec,
 } from "@/shared/lib/types";
 import { LAYOUT_GAP, LAYOUT_GAP_TB } from "@/features/workflows/lib/layout";
-import { NODE_CARD, NODE_CARD_TB, nodeBranches } from "@/features/workflows/lib/nodeCard";
+import { NODE_CARD, NODE_CARD_TB, nodeBranches, nodeHasPlainOut } from "@/features/workflows/lib/nodeCard";
 import { draftReducer, snap } from "./draft";
 import { nextNodePosition } from "./flow";
 import { canConnect, kindInfoOf } from "./graph";
@@ -124,7 +124,7 @@ export function placeStep(
   }
   actions.push({ type: "add-node", node: placed }, { type: "remove", nodeIds: [], edgeIds: [edge.id] });
   const info = kindInfoOf(catalog, node.kind);
-  const outBranch = nodeBranches(node, info)[0] ?? null;
+  const outBranch = nodeHasPlainOut(node, info) ? null : (nodeBranches(node, info)[0] ?? null);
   const into = nextEdge(edge.source, placed.id, edge.branch ?? null);
   const out = nextEdge(placed.id, edge.target, outBranch);
   const rewired = draftReducer(spec, { type: "batch", actions });

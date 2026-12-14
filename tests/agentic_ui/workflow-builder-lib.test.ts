@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import catalogJson from "./fixtures/workflow-catalog.json";
 import type { WorkflowNodeKindInfo, WorkflowSpec } from "@/shared/lib/types";
+import { defaultStepSettings } from "@/shared/lib/workflowStepSettings";
 import { draftReducer, newWorkflowSpec, normalizeSpec, sameSpec } from "@/features/workflows/lib/builder/draft";
 import { flowToSpec, layoutSpec, specToFlow } from "@/features/workflows/lib/builder/flow";
 import { canConnect, findCycle } from "@/features/workflows/lib/builder/graph";
@@ -231,7 +232,7 @@ describe("client validation", () => {
     const spec = example();
     spec.nodes = spec.nodes.map((node) =>
       node.id === "poll"
-        ? { ...node, config: { url: "{{input.missing}}", timeout_seconds: 99 } }
+        ? { ...node, config: { url: "{{input.missing}}" }, settings: { ...defaultStepSettings(), timeout_seconds: 99 } }
         : node.id === "retry"
           ? { ...node, config: { max_iterations: 50 } }
           : node.id === "ok"
@@ -240,7 +241,7 @@ describe("client validation", () => {
     );
     const found = errors(spec);
     const on = (nodeId: string | null, field: string) => found.filter((i) => i.nodeId === nodeId && i.field === field);
-    expect(on("poll", "config.timeout_seconds")[0]?.message).toBe("Timeout seconds is at most 30.");
+    expect(on("poll", "settings.timeout_seconds")[0]?.message).toBe("The time limit is more than 0 and at most 30 seconds.");
     expect(on("poll", "config.url")[0]?.message).toMatch(/undeclared input 'missing'/);
     expect(on("retry", "config.max_iterations")[0]?.message).toBe("Max iterations is at most 20.");
     expect(on("ok", "config.message")[0]?.message).toBe("'nope' is not a variable: no Set step writes it.");
@@ -308,14 +309,13 @@ describe("schema → form, per step-1 kind", () => {
 
   it("reads every kind's fields with the right widgets (no `assign` anywhere)", () => {
     expect(widgets("trigger.manual")).toEqual({});
-    expect(widgets("tool")).toEqual({ tool: "tool", args: "tool_args", timeout_seconds: "number" });
+    expect(widgets("tool")).toEqual({ tool: "tool", args: "tool_args" });
     expect(widgets("fetch")).toEqual({
       method: "enum",
       url: "text",
       headers: "map",
       query: "map",
       body: "json",
-      timeout_seconds: "number",
       response_type: "enum",
     });
     expect(widgets("condition")).toEqual({ mode: "enum", rules: "rules" });
@@ -333,8 +333,9 @@ describe("schema → form, per step-1 kind", () => {
     expect(url).toMatchObject({ required: true, maxLength: 2048, templated: true });
     expect(fetchFields.find((field) => field.key === "headers")?.valueKind).toBe("string");
     expect(fetchFields.find((field) => field.key === "query")?.valueKind).toBe("scalar");
-    const timeout = fetchFields.find((field) => field.key === "timeout_seconds")!;
-    expect(timeout).toMatchObject({ default: 15, maximum: 30, exclusiveMinimum: 0 });
+    // The timeout is a run setting now (plan 50 R6), not a config field.
+    expect(fetchFields.find((field) => field.key === "timeout_seconds")).toBeUndefined();
+    expect(kind("fetch").settings?.timeout).toEqual({ default: 15, max: 30 });
     const tool = fieldsFromSchema(kind("tool").configSchema).find((field) => field.key === "tool")!;
     expect(tool).toMatchObject({ widget: "tool", required: true, templated: false });
     const loop = fieldsFromSchema(kind("loop").configSchema).find((field) => field.key === "max_iterations")!;

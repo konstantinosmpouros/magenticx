@@ -565,6 +565,29 @@ describe("workflow node card", () => {
     expect(screen.getByText("Trigger manual")).toBeInTheDocument();
   });
 
+  it("keeps a step's plain output beside its error path, and marks a turned-off step Off (plan 50 R6)", () => {
+    renderCard(
+      cardData({
+        nodeId: "ask",
+        kind: "llm",
+        label: "Ask",
+        kindInfo: fullCatalog.find((entry) => entry.kind === "llm") ?? null,
+        mode: "edit",
+        branches: ["error"],
+        plainOut: true,
+        off: true,
+      }),
+    );
+    expect(handles()).toEqual([
+      { type: "target", id: "", position: "left" },
+      { type: "source", id: "", position: "right" },
+      { type: "source", id: "error", position: "right" },
+    ]);
+    expect(screen.getByText("error")).toHaveClass("is-error");
+    expect(screen.getByTestId("workflow-node-off-ask")).toHaveTextContent("Off");
+    expect(screen.getByTestId("workflow-node-ask")).toHaveAttribute("data-off", "true");
+  });
+
   it.each([
     ["running", "Running"],
     ["waiting", "Waiting"],

@@ -40,6 +40,7 @@ import base64
 import binascii
 import hashlib
 import json
+import math
 import re
 from collections.abc import Mapping
 from typing import Any, Literal
@@ -55,6 +56,7 @@ from harness.workflows import nodes as node_catalog
 from harness.workflows.context import StepContext, context_issues, context_reads, gather_context
 from harness.workflows.errors import NodeExecutionError
 from harness.workflows.nodes.base import (
+    ALL_ON_ERROR,
     NodeConfig,
     NodeContext,
     NodeResult,
@@ -67,6 +69,7 @@ EXEC_PATH = "/v1/exec"
 MAX_CODE_CHARS = 16000
 MAX_INPUT_KEYS = 32
 MAX_INPUT_BYTES = 64 * 1024
+DEFAULT_TIMEOUT_SECONDS = 30
 MAX_TIMEOUT_SECONDS = 120
 #: Ceiling on each stream kept in the output (it is checkpointed and streamed).
 MAX_STREAM_CHARS = 64 * 1024
@@ -119,7 +122,6 @@ class CodeConfig(NodeConfig):
         description='Data from earlier steps, passed to the script as "steps" in input.json.',
         json_schema_extra={"x-widget": "context"},
     )
-    timeout_seconds: int = Field(default=30, ge=1, le=MAX_TIMEOUT_SECONDS)
 
 
 class _ReturnedFile(BaseModel):
@@ -198,6 +200,14 @@ class CodeNode(WorkflowNode):
     group = "developer"
     description = "Run a Python script in the sandbox (no network); read inputs, return JSON."
     Config = CodeConfig
+    supports_retry = True
+    on_error_modes = ALL_ON_ERROR
+    supports_disabled = True
+    default_timeout_seconds = DEFAULT_TIMEOUT_SECONDS
+    max_timeout_seconds = MAX_TIMEOUT_SECONDS
+    #: The runner kills the script at the limit and answers; give that answer
+    #: (and its clearer error) time to arrive before the engine's hard cap.
+    timeout_grace_seconds = READ_TIMEOUT_MARGIN_SECONDS + 1.0
     #: ``context`` is a setting, never templated.
     literal_fields = frozenset({"code", "context"})
 
@@ -236,12 +246,14 @@ class CodeNode(WorkflowNode):
         inputs_json = json.dumps(
             {**cfg.inputs, STEPS_KEY: entries}, ensure_ascii=False, default=str
         ).encode("utf-8")
+        # The runner takes whole seconds; a legacy fractional limit rounds up.
+        script_timeout = math.ceil(ctx.timeout_seconds or DEFAULT_TIMEOUT_SECONDS)
         payload = {
             "user_id": user_id,
             "agent_slug": AGENT_SLUG,
             "conversation_id": run_id,
             "command": COMMAND,
-            "timeout_seconds": cfg.timeout_seconds,
+            "timeout_seconds": script_timeout,
             "workdir": "output",
             "files": [
                 {"path": "input/main.py", "content_b64": _b64(cfg.code.encode("utf-8"))},
@@ -249,7 +261,7 @@ class CodeNode(WorkflowNode):
             ],
         }
         timeout = httpx.Timeout(
-            cfg.timeout_seconds + READ_TIMEOUT_MARGIN_SECONDS, connect=fs.sandbox_runner_connect_timeout_seconds
+            script_timeout + READ_TIMEOUT_MARGIN_SECONDS, connect=fs.sandbox_runner_connect_timeout_seconds
         )
         url = f"{fs.sandbox_runner_url.rstrip('/')}{EXEC_PATH}"
         outcome = "ok"

@@ -18,6 +18,12 @@
  *   STEP_STARTED → CUSTOM workflow.node_input → (TOOL_CALL_* / TEXT_MESSAGE_*)
  *   → CUSTOM workflow.node_output → STATE_DELTA → STEP_FINISHED
  *
+ * Plan 50 R6: a failed try the step will retry sends `workflow.node_retry`
+ * (same execution: its text and tool calls start over, `attempt` moves on);
+ * `node_output` carries the try that produced it (`attempt`), `skipped` for a
+ * turned-off step (status `skipped`, its input passed on) and `handled` for an
+ * error its "On error" caught (still `failed`, but the run went on).
+ *
  * An approval node instead stops after `HITL_INTERRUPT`; on resume the bridge
  * writes a `bridge.approval_decision` marker on the same execution and the
  * engine re-runs that execution from STEP_STARTED (same `executionId`) — so it
@@ -36,6 +42,7 @@ import type {
 /** Custom event names the reducer reads (engine + bridge). */
 export const NODE_INPUT_EVENT = "workflow.node_input";
 export const NODE_OUTPUT_EVENT = "workflow.node_output";
+export const NODE_RETRY_EVENT = "workflow.node_retry";
 export const HITL_INTERRUPT_EVENT = "HITL_INTERRUPT";
 export const APPROVAL_DECISION_EVENT = "bridge.approval_decision";
 
@@ -127,6 +134,9 @@ function newExecution(event: WorkflowRunEvent, executionId: string): WorkflowExe
     output: null,
     branch: null,
     error: null,
+    attempt: null,
+    skipped: false,
+    handled: null,
     stateDelta: [],
     toolCalls: [],
     text: "",
@@ -236,7 +246,7 @@ export function applyEvents(
         execution.approval = null;
         break;
       case "STEP_FINISHED":
-        execution.status = execution.error ? "failed" : "succeeded";
+        execution.status = execution.error ? "failed" : execution.skipped ? "skipped" : "succeeded";
         execution.endSeq = event.seq;
         break;
       case "STATE_DELTA":
@@ -276,10 +286,22 @@ export function applyEvents(
         const value = asRecord(payload.value);
         if (customName === NODE_INPUT_EVENT) {
           execution.input = value.config ?? null;
+          if (value.skipped === true) execution.skipped = true;
+        } else if (customName === NODE_RETRY_EVENT) {
+          // A failed try it tries again: what it streamed starts over.
+          const next = typeof value.nextAttempt === "number" ? value.nextAttempt : null;
+          const failed = typeof value.attempt === "number" ? value.attempt : null;
+          execution.attempt = next ?? (failed !== null ? failed + 1 : (execution.attempt ?? 1) + 1);
+          execution.text = "";
+          execution.toolCalls = [];
         } else if (customName === NODE_OUTPUT_EVENT) {
           execution.output = value.output ?? null;
           execution.branch = asString(value.branch);
           execution.durationMs = typeof value.durationMs === "number" ? value.durationMs : null;
+          if (typeof value.attempt === "number") execution.attempt = value.attempt;
+          execution.skipped = value.skipped === true;
+          execution.handled =
+            value.handled === "continue" || value.handled === "error_path" ? value.handled : null;
           const error = asRecord(value.error);
           if (value.error && typeof value.error === "object") {
             execution.error = {

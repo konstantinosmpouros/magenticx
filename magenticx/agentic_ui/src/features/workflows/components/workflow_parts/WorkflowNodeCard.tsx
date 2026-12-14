@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
-import { AlertTriangle, CalendarClock, Pause, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, CalendarClock, Pause, Plus, Power, Trash2 } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
 import { LiveBorder } from "@/shared/ui/live-border";
@@ -15,6 +15,7 @@ import {
   sourceHandleId,
 } from "@/features/workflows/lib/nodeCard";
 import { EXECUTION_STATUS_META } from "@/features/workflows/lib/status";
+import { ERROR_BRANCH } from "@/shared/lib/workflowStepSettings";
 import { TOOL_KIND } from "@/features/workflows/lib/builder/graph";
 import { StatusChip } from "../workflow_view_parts/StatusChip";
 import { NodeModelStatus } from "./NodeModelStatus";
@@ -107,17 +108,28 @@ export function WorkflowNodeCard({ data, selected: flowSelected }: WorkflowNodeC
   const direction = tb ? "TB" : "LR";
   const headerHeight = tb ? NODE_CARD_TB.headerHeight : NODE_CARD.headerHeight;
   const sourcePosition = tb ? Position.Bottom : Position.Right;
+  // A step with its plain output beside branches (an `error` path on a kind
+  // that does not branch, plan 50 R6) keeps the plain handle: on a phone it
+  // takes the first slot along the bottom.
+  const plainOut = Boolean(data.plainOut) && data.branches.length > 0;
+  const slots = data.branches.length + (plainOut ? 1 : 0);
+  const slotOffset = plainOut ? 1 : 0;
   // Where a source handle sits: a branch row's middle (LR), or along the bottom (TB).
   const branchSpot = (index: number): React.CSSProperties =>
     tb
-      ? { left: `${branchHandleLeft(index, data.branches.length) * 100}%` }
+      ? { left: `${branchHandleLeft(index + slotOffset, slots) * 100}%` }
       : { top: branchHandleTop(index) };
-  const plainSpot: React.CSSProperties = tb ? {} : { top: HEADER_HANDLE_TOP };
+  const plainSpot: React.CSSProperties = tb
+    ? plainOut
+      ? { left: `${branchHandleLeft(0, slots) * 100}%` }
+      : {}
+    : { top: HEADER_HANDLE_TOP };
+  const targetSpot: React.CSSProperties = tb ? {} : { top: HEADER_HANDLE_TOP };
+  const off = Boolean(data.off);
   // "+" past each source handle that leads nowhere yet (an end step has none).
+  const outs = data.branches.length ? (plainOut ? ["", ...data.branches] : data.branches) : [""];
   const dangling =
-    editable && data.onAdd && data.kind !== "end"
-      ? (data.branches.length ? data.branches : [""]).filter((branch) => !(data.wired ?? []).includes(branch))
-      : [];
+    editable && data.onAdd && data.kind !== "end" ? outs.filter((branch) => !(data.wired ?? []).includes(branch)) : [];
 
   return (
     <div
@@ -135,9 +147,16 @@ export function WorkflowNodeCard({ data, selected: flowSelected }: WorkflowNodeC
       data-errors={data.hasErrors ? "true" : "false"}
       data-direction={direction}
       data-carried={data.carried ? "true" : undefined}
+      data-off={off ? "true" : undefined}
     >
       {status === "running" ? <LiveBorder /> : null}
-      <div className="workflow-node-card agent-map-flow-card relative flex h-full flex-col overflow-hidden rounded-[1.1rem] border border-border/70 bg-card">
+      <div
+        className={cn(
+          "workflow-node-card agent-map-flow-card relative flex h-full flex-col overflow-hidden rounded-[1.1rem] border border-border/70 bg-card",
+          // Turned off: dashed and faded; a run passes straight through it.
+          off && "border-dashed",
+        )}
+      >
         <span className="pointer-events-none absolute inset-x-0 top-0 h-8 bg-gradient-to-b from-primary/[0.06] to-transparent" />
         {status === "running" ? (
           <span className="workflow-node-sweep pointer-events-none absolute inset-0" aria-hidden />
@@ -150,7 +169,7 @@ export function WorkflowNodeCard({ data, selected: flowSelected }: WorkflowNodeC
           <span className="workflow-node-tile relative flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl">
             <Glyph className="h-[17px] w-[17px]" aria-hidden />
           </span>
-          <span className="relative min-w-0 flex-1">
+          <span className="workflow-node-text relative min-w-0 flex-1">
             <span
               className={cn(
                 "workflow-node-kind block truncate text-[10px] font-semibold uppercase tracking-[0.16em]",
@@ -188,6 +207,16 @@ export function WorkflowNodeCard({ data, selected: flowSelected }: WorkflowNodeC
               <NodeModelStatus nodeId={data.nodeId} spec={data.modelSpec} />
             ) : null}
           </span>
+          {off ? (
+            <span
+              className="relative flex flex-shrink-0 items-center gap-1 rounded-full bg-muted px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground"
+              title="Turned off: runs pass straight through it"
+              data-testid={`workflow-node-off-${data.nodeId}`}
+            >
+              <Power className="h-3 w-3" aria-hidden />
+              Off
+            </span>
+          ) : null}
           {statusMeta ? <StatusChip meta={statusMeta} iconOnly className="relative" /> : null}
           {issues > 0 ? (
             <span
@@ -213,6 +242,8 @@ export function WorkflowNodeCard({ data, selected: flowSelected }: WorkflowNodeC
             style={{ height: NODE_CARD_TB.branchRowHeight }}
             aria-label="Branches"
           >
+            {/* The plain output's slot: each name sits over its own handle. */}
+            {plainOut ? <li aria-hidden className="flex-1" /> : null}
             {data.branches.map((branch) => {
               const taken = data.mode === "view" && data.takenBranch === branch;
               return (
@@ -226,6 +257,7 @@ export function WorkflowNodeCard({ data, selected: flowSelected }: WorkflowNodeC
                     className={cn(
                       "workflow-node-branch truncate rounded-full px-1.5 py-px text-[10.5px] font-medium",
                       taken && "is-taken",
+                      branch === ERROR_BRANCH && "is-error",
                     )}
                     title={branch}
                   >
@@ -255,6 +287,7 @@ export function WorkflowNodeCard({ data, selected: flowSelected }: WorkflowNodeC
                     className={cn(
                       "workflow-node-branch max-w-[75%] truncate rounded-full px-2 py-px text-[11px] font-medium",
                       taken && "is-taken",
+                      branch === ERROR_BRANCH && "is-error",
                     )}
                     title={branch}
                   >
@@ -300,25 +333,11 @@ export function WorkflowNodeCard({ data, selected: flowSelected }: WorkflowNodeC
           position={tb ? Position.Top : Position.Left}
           isConnectable={editable}
           className={cn(handleClass, "is-target")}
-          style={plainSpot}
+          style={targetSpot}
         />
       )}
-      {data.branches.length ? (
-        data.branches.map((branch, index) => (
-          <Handle
-            key={branch}
-            id={sourceHandleId(branch)}
-            type="source"
-            position={sourcePosition}
-            isConnectable={editable}
-            className={cn(
-              handleClass,
-              data.mode === "view" && data.takenBranch === branch && "is-taken",
-            )}
-            style={branchSpot(index)}
-          />
-        ))
-      ) : (
+      {/* The plain output first: an edge with no branch leaves by the first id-less source handle. */}
+      {!data.branches.length || plainOut ? (
         <Handle
           type="source"
           position={sourcePosition}
@@ -326,11 +345,30 @@ export function WorkflowNodeCard({ data, selected: flowSelected }: WorkflowNodeC
           className={handleClass}
           style={plainSpot}
         />
-      )}
+      ) : null}
+      {data.branches.map((branch, index) => (
+        <Handle
+          key={branch}
+          id={sourceHandleId(branch)}
+          type="source"
+          position={sourcePosition}
+          isConnectable={editable}
+          className={cn(
+            handleClass,
+            data.mode === "view" && data.takenBranch === branch && "is-taken",
+            branch === ERROR_BRANCH && "is-error",
+          )}
+          style={branchSpot(index)}
+        />
+      ))}
 
       {dangling.map((branch) => {
         const index = data.branches.indexOf(branch);
-        const spot = branch ? branchSpot(index) : tb ? { left: "50%" } : { top: HEADER_HANDLE_TOP };
+        const spot = branch
+          ? branchSpot(index)
+          : tb
+            ? { left: plainOut ? `${branchHandleLeft(0, slots) * 100}%` : "50%" }
+            : { top: HEADER_HANDLE_TOP };
         return (
           <AddAfterButton
             key={branch || "out"}

@@ -129,6 +129,7 @@ async def _run_fetch(wf, config):
     ctx = wf.base.NodeContext(
         node_id="f", execution_id="f#1", iteration=1, parent_execution_id=None,
         run=wf.base.RunInfo("r", "t", "u", "w", 1), config=node.config, scope={}, emitter=None, writer=None,
+        timeout_seconds=node.effective_timeout(),
     )
     return await node.run({}, ctx)
 

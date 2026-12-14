@@ -42,6 +42,18 @@ EDGE_ID_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
 NOTE_ID_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$"
 #: Branch names a node can produce (router cases included).
 BRANCH_PATTERN = r"^[a-z][a-z0-9_]{0,31}$"
+#: The branch a step with ``on_error: error_path`` takes when it fails.
+ERROR_BRANCH = "error"
+
+#: Step run settings (``NodeSettings``): retry bounds, and the largest time
+#: limit any kind allows (each kind's own cap is lower or equal; the validator
+#: checks it).
+DEFAULT_MAX_ATTEMPTS = 3
+MAX_ATTEMPTS = 5
+DEFAULT_BACKOFF_SECONDS = 5
+MAX_BACKOFF_SECONDS = 60
+MAX_STEP_TIMEOUT_SECONDS = 300
+OnError = Literal["stop", "continue", "error_path"]
 
 #: State keys the engine itself uses (and the template roots); a node id may not
 #: take one — LangGraph refuses a node named like a state channel.
@@ -79,14 +91,60 @@ class Position(_Strict):
     y: float = 0.0
 
 
+class RetrySettings(_Strict):
+    """Try a failed step again: ``max_attempts`` tries in all (the first one
+    included), waiting ``backoff_seconds`` before each new try."""
+
+    enabled: bool = False
+    max_attempts: int = Field(default=DEFAULT_MAX_ATTEMPTS, ge=1, le=MAX_ATTEMPTS)
+    backoff_seconds: int = Field(default=DEFAULT_BACKOFF_SECONDS, ge=1, le=MAX_BACKOFF_SECONDS)
+
+
+class NodeSettings(_Strict):
+    """How a step runs ("When it runs", plan 50 §3.5), apart from what it does.
+
+    ``timeout_seconds`` is the **single source of truth** for a step's time
+    limit: ``None`` means the kind's default, and a number is at most the
+    kind's cap (the validator checks it against the kind). A spec saved before
+    settings existed kept the limit in ``config.timeout_seconds``; reading it
+    moves the value here (:meth:`NodeSpec._move_legacy_timeout`). Which kinds
+    take which setting is the kind's business (``WorkflowNode.supports_*``);
+    the validator refuses a setting the kind does not take.
+    """
+
+    retry: RetrySettings = Field(default_factory=RetrySettings)
+    on_error: OnError = "stop"
+    timeout_seconds: float | None = Field(default=None, gt=0, le=MAX_STEP_TIMEOUT_SECONDS)
+    disabled: bool = False
+
+
 class NodeSpec(_Strict):
-    """One node: its id, its kind from the catalogue and the kind's config."""
+    """One node: its id, its kind from the catalogue, the kind's config and its
+    run settings."""
 
     id: str = Field(pattern=NODE_ID_PATTERN)
     kind: str = Field(min_length=1, max_length=64)
     label: str | None = Field(default=None, max_length=120)
     config: dict[str, Any] = Field(default_factory=dict)
     position: Position = Field(default_factory=Position)
+    settings: NodeSettings = Field(default_factory=NodeSettings)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _move_legacy_timeout(cls, data: Any) -> Any:
+        """Read a node saved before settings: its ``config.timeout_seconds``
+        becomes ``settings.timeout_seconds`` (unless settings already set one),
+        so the limit lives in one place. Normalisation only — the kinds' configs
+        no longer accept the key."""
+        if not isinstance(data, dict) or not isinstance(data.get("config"), dict) or "timeout_seconds" not in data["config"]:
+            return data
+        config = dict(data["config"])
+        legacy = config.pop("timeout_seconds")
+        settings = data.get("settings")
+        settings = dict(settings) if isinstance(settings, dict) else {}
+        if settings.get("timeout_seconds") is None and legacy is not None:
+            settings["timeout_seconds"] = legacy
+        return {**data, "config": config, "settings": settings}
 
 
 class EdgeSpec(_Strict):
@@ -227,8 +285,10 @@ def _upgrade_legacy_node(node: Any, persisted: list[str]) -> Any:
 
 def normalize_spec(raw: Any) -> Any:
     """A stored spec as the API returns it: parsed and dumped, so a legacy one
-    comes back without ``state`` or ``assign``, and with ``notes: []`` and
-    ``layout: {direction: "LR"}`` when it was saved before either existed.
+    comes back without ``state`` or ``assign``, and with ``notes: []``,
+    ``layout: {direction: "LR"}`` and every node's default ``settings`` when it
+    was saved before they existed (a legacy ``config.timeout_seconds`` moved
+    into ``settings``).
 
     Stored specs were dumped from this same model when saved, so a current one
     keeps its exact shape. A document that no longer parses at all is returned
@@ -270,7 +330,13 @@ def canonical_json(raw: Any) -> str:
 
 __all__ = [
     "BRANCH_PATTERN",
+    "DEFAULT_BACKOFF_SECONDS",
+    "DEFAULT_MAX_ATTEMPTS",
     "END_KIND",
+    "ERROR_BRANCH",
+    "MAX_ATTEMPTS",
+    "MAX_BACKOFF_SECONDS",
+    "MAX_STEP_TIMEOUT_SECONDS",
     "MAX_EDGES",
     "MAX_INPUTS",
     "MAX_NODES",
@@ -285,9 +351,12 @@ __all__ = [
     "EdgeSpec",
     "InputSpec",
     "LayoutSpec",
+    "NodeSettings",
     "NodeSpec",
     "NoteSpec",
+    "OnError",
     "Position",
+    "RetrySettings",
     "WorkflowSpec",
     "canonical_json",
     "normalize_spec",

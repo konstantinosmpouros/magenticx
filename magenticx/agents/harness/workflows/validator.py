@@ -14,10 +14,13 @@ something to check):
    channels and nodes share a namespace); input defaults that match their types.
 4. Nodes: a known kind this deployment can run (``availability()`` — e.g.
    ``code`` needs the sandbox runner), a valid ``config`` for it, the kind's
-   own checks.
+   own checks, and run ``settings`` the kind takes, within its bounds
+   (``WorkflowNode.settings_issues``).
 5. Graph: exactly one trigger (``trigger.manual`` or ``trigger.schedule``); edges between existing nodes; nothing into the
    trigger; nothing out of an ``end``; a branch label exactly when the source
-   branches, one of its branches, at most one edge per (source, branch);
+   branches, one of its branches, at most one edge per (source, branch); a
+   step with an error path (``on_error: error_path``) has its ``error`` edge
+   wired — besides its plain success edges when its kind does not branch;
    several plain edges from one node start parallel paths, which must meet at
    one ``join`` (``_parallel_issues``); every node reachable from the trigger;
    no cycle except through a ``loop`` node's ``continue`` edge.
@@ -40,6 +43,7 @@ from harness.workflows.nodes.end import EndNode
 from harness.workflows.nodes.join import JoinNode
 from harness.workflows.nodes.loop import LoopNode
 from harness.workflows.spec import (
+    ERROR_BRANCH,
     MAX_NODES,
     MAX_SPEC_BYTES,
     RESERVED_NAMES,
@@ -192,6 +196,8 @@ def _build_nodes(
             continue
         for path, message in instance.validate_semantics():
             issues.append(ValidationIssue(node.id, f"nodes[{index}].config.{path}", message))
+        for path, message in instance.settings_issues():
+            issues.append(ValidationIssue(node.id, f"nodes[{index}].settings.{path}", message))
         instances.setdefault(node.id, instance)
     return instances, issues
 
@@ -234,16 +240,25 @@ def _graph_issues(spec: WorkflowSpec, instances: dict[str, WorkflowNode]) -> lis
             continue  # its own issue is already reported
         if isinstance(source, EndNode):
             issues.append(ValidationIssue(edge.source, path, "An end node has no outgoing edges."))
+        # A kind's own branches, plus ``error`` with an error path. A kind that
+        # does not branch keeps plain (success) edges beside its error edge.
         branches = source.branch_names()
+        outgoing = source.outgoing_branches()
         if branches and edge.branch is None:
             issues.append(
-                ValidationIssue(edge.source, f"{path}.branch", f"Edges from '{edge.source}' need a branch: {', '.join(branches)}.")
+                ValidationIssue(edge.source, f"{path}.branch", f"Edges from '{edge.source}' need a branch: {', '.join(outgoing)}.")
             )
-        elif not branches and edge.branch is not None:
+        elif edge.branch == ERROR_BRANCH and ERROR_BRANCH not in outgoing:
+            issues.append(ValidationIssue(
+                edge.source,
+                f"{path}.branch",
+                f"'{edge.source}' has no error path: set its 'On error' to 'Error path' to use this connection.",
+            ))
+        elif not outgoing and edge.branch is not None:
             issues.append(ValidationIssue(edge.source, f"{path}.branch", f"'{edge.source}' does not branch."))
-        elif edge.branch is not None and edge.branch not in branches:
+        elif edge.branch is not None and edge.branch not in outgoing:
             issues.append(
-                ValidationIssue(edge.source, f"{path}.branch", f"Unknown branch '{edge.branch}' (expected: {', '.join(branches)}).")
+                ValidationIssue(edge.source, f"{path}.branch", f"Unknown branch '{edge.branch}' (expected: {', '.join(outgoing)}).")
             )
         # A branch leads to one step. Plain edges may be several: they start
         # parallel paths (checked by ``_parallel_issues``), but never the same
@@ -259,9 +274,18 @@ def _graph_issues(spec: WorkflowSpec, instances: dict[str, WorkflowNode]) -> lis
         if edge.branch is None:
             plain_pairs.add((edge.source, edge.target))
 
+    index_of = {n.id: i for i, n in enumerate(spec.nodes)}
     for node_id, instance in instances.items():
         if isinstance(instance, LoopNode) and (node_id, "continue") not in used:
             issues.append(ValidationIssue(node_id, "edges", "A loop needs a 'continue' edge."))
+        if instance.error_branch() and (node_id, ERROR_BRANCH) not in used:
+            issues.append(
+                ValidationIssue(
+                    node_id,
+                    f"nodes[{index_of[node_id]}].settings.on_error",
+                    "Connect the error path: lead this step's 'error' branch to the step that handles a failure.",
+                )
+            )
 
     if len(triggers) == 1:
         reachable = _reachable(triggers[0], adjacency)
@@ -294,7 +318,7 @@ def _parallel_issues(spec: WorkflowSpec) -> list[ValidationIssue]:
 
     * a path is a straight chain — each step on it is reached only from the
       path, has one plain outgoing edge, does not branch (no condition, router,
-      loop or approval) and is not an end;
+      loop or approval, and no error path) and is not an end;
     * no fork inside a path (nested parallel paths are not supported yet);
     * every path of a fork ends at the same join, which nothing else leads into;
     * a join closes exactly one fork's paths.
@@ -304,6 +328,7 @@ def _parallel_issues(spec: WorkflowSpec) -> list[ValidationIssue]:
     """
     issues: list[ValidationIssue] = []
     kinds = {n.id: NODE_KINDS.get(n.kind) for n in spec.nodes}
+    error_paths = {n.id for n in spec.nodes if n.settings.on_error == "error_path"}
     plain_out: dict[str, list[str]] = defaultdict(list)
     incoming: dict[str, list[str]] = defaultdict(list)
     for edge in spec.edges:
@@ -327,6 +352,11 @@ def _parallel_issues(spec: WorkflowSpec) -> list[ValidationIssue]:
             )
         if cls is EndNode:
             return "Parallel paths must meet at a 'Wait for all' step before the end."
+        if node_id in error_paths:
+            return (
+                "A step on a parallel path can't have an error path (its path would never reach "
+                "'Wait for all'). Use 'Stop' or 'Continue', or move the step out of the paths."
+            )
         if len(incoming[node_id]) != 1:
             return "A step on a parallel path can only be reached from that path."
         if len(plain_out[node_id]) > 1:

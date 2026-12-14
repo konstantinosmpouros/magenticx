@@ -362,9 +362,9 @@ async def test_keep_alive_comments_flow_while_a_node_is_busy(wf, monkeypatch):
     monkeypatch.setattr(wf.runner, "KEEPALIVE_SECONDS", 0.02)
     original = wf.fetch.FetchNode._exchange
 
-    async def slow(self, cfg):
+    async def slow(self, cfg, timeout_seconds):
         await asyncio.sleep(0.15)
-        return await original(self, cfg)
+        return await original(self, cfg, timeout_seconds)
 
     monkeypatch.setattr(wf.fetch.FetchNode, "_exchange", slow)
     prepared = await wf.runner.prepare_run(
@@ -381,7 +381,7 @@ async def test_closing_the_stream_stops_the_graph(wf, monkeypatch):
     _mock_job(wf, monkeypatch, ["failed"])
     started, finished = asyncio.Event(), asyncio.Event()
 
-    async def hang(self, cfg):
+    async def hang(self, cfg, timeout_seconds):
         started.set()
         try:
             await asyncio.sleep(30)

@@ -4,7 +4,10 @@ One graph node per spec node — the node instance's wrapper
 (``WorkflowNode.__call__``) is what runs. ``START`` leads to the trigger. A
 branching node gets a conditional edge that reads the branch it recorded in
 ``state["nodes"][id]["branch"]``; a branch with no edge, or a node with no
-outgoing edge, ends the run. A node with several plain edges starts every
+outgoing edge, ends the run. A step with an error path (``on_error:
+error_path``) records the ``error`` branch when it fails; a kind that does not
+otherwise branch gets a conditional edge too — ``error`` to its error target,
+anything else to its plain (success) targets. A node with several plain edges starts every
 target at once (parallel paths, one LangGraph superstep); the edges into a
 ``join`` become one barrier edge, so it runs once, after every path arrived. The graph is compiled against a checkpointer — in
 the service the process-wide durable ``AsyncPostgresSaver``, so an ``approval``
@@ -27,7 +30,7 @@ from harness.workflows.errors import WorkflowSpecInvalid
 from harness.workflows.nodes import WorkflowNode
 from harness.workflows.nodes.join import JoinNode
 from harness.workflows.nodes.loop import LoopNode
-from harness.workflows.spec import WorkflowSpec
+from harness.workflows.spec import ERROR_BRANCH, WorkflowSpec
 from harness.workflows.state import WorkflowState
 from harness.workflows.validator import build_node_instances, validate_spec
 
@@ -76,6 +79,21 @@ def _router(node_id: str, targets: dict[str, str]):
     return route
 
 
+def _error_router(node_id: str, error_target: str, plain: list[str]):
+    """The conditional edge of a step that does not branch but has an error
+    path: its ``error`` branch → the error target; otherwise (success, no
+    branch recorded) every plain target, in parallel as plain edges would be —
+    or the end when it has none."""
+
+    def route(state: dict) -> str | list[str]:
+        branch = ((state.get("nodes") or {}).get(node_id) or {}).get("branch")
+        if branch == ERROR_BRANCH:
+            return error_target
+        return list(plain) if plain else END
+
+    return route
+
+
 def compile_workflow(spec: WorkflowSpec, *, checkpointer: Any) -> CompiledWorkflow:
     """Build and compile the graph. The spec is re-validated: compiling an
     invalid spec is a bug upstream, and must not produce a half-wired graph."""
@@ -101,6 +119,15 @@ def compile_workflow(spec: WorkflowSpec, *, checkpointer: Any) -> CompiledWorkfl
         else:
             plain_targets[edge.source].append(edge.target)
     for node_id, instance in nodes.items():
+        error_target = branch_targets[node_id].get(ERROR_BRANCH) if instance.error_branch() else None
+        if error_target is not None and not instance.branch_names():
+            # A step that does not branch, with an error path: its plain edges
+            # stay its success path. The validator keeps such a step off
+            # parallel paths, so none of its plain targets is a join.
+            plain = plain_targets[node_id]
+            destinations = sorted({error_target, *plain, END})
+            graph.add_conditional_edges(node_id, _error_router(node_id, error_target, plain), destinations)
+            continue
         if instance.branch_names():
             targets = branch_targets[node_id]
             destinations = [*sorted(set(targets.values())), END]

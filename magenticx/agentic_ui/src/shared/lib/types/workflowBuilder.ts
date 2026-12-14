@@ -14,6 +14,7 @@ import type {
   WorkflowNodeDef,
   WorkflowNoteDef,
   WorkflowSpec,
+  WorkflowStepSettings,
 } from "./workflows";
 
 // ---------- Validate (wire) ----------
@@ -235,6 +236,8 @@ export type WorkflowTemplateRefLabel = { source: string; label: string; valid: b
 export type WorkflowNodePatch = {
   label?: string | null;
   config?: Record<string, unknown>;
+  /** "When it runs" (plan 50 R6): the whole settings object. */
+  settings?: WorkflowStepSettings;
 };
 
 export type WorkflowDraftAction =

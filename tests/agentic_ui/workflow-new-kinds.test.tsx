@@ -233,10 +233,9 @@ describe("x-widget forms", () => {
       output: "enum",
       json_schema: "json",
       max_output_tokens: "number",
-      timeout_seconds: "number",
     });
     expect(widgets("llm")).not.toHaveProperty("assign");
-    expect(widgets("code")).toMatchObject({ code: "code", inputs: "map", timeout_seconds: "number" });
+    expect(widgets("code")).toMatchObject({ code: "code", inputs: "map" });
     expect(widgets("set")).toMatchObject({ values: "assign" });
     // A hint only inside the anyOf branch counts too.
     const [nested] = fieldsFromSchema({

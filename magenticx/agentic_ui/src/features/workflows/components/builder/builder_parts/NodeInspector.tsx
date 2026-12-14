@@ -68,7 +68,7 @@ function HeaderChoice({
  * the panel pattern's sections, groups and rows. `setup` is what the step
  * does: the kind's own fields from its JSON Schema (`SchemaForm`), the model
  * or method as the first row, rarely used ones under "More options", and the
- * issues of the step as a whole. `runs` is how long it may take; `data` is
+ * issues of the step as a whole ("When it runs" is `StepRunSettings`); `data` is
  * what it answers with and what it is handed (and the name later steps read
  * it by); `schedule` is a schedule trigger's own editor. Which field goes
  * where is `lib/builder/wizardSteps`. The step's name is the wizard's header.
@@ -86,7 +86,7 @@ export function NodeInspector({
   spec: WorkflowSpec;
   /** This node's issues. */
   issues: readonly WorkflowBuilderIssue[];
-  section: "setup" | "runs" | "data" | "schedule";
+  section: "setup" | "data" | "schedule";
   onConfig: (config: Record<string, unknown>, cases?: WorkflowCasesChange) => void;
 }) {
   const fields = React.useMemo(() => (info ? kindFields(info) : []), [info]);
@@ -133,19 +133,6 @@ export function NodeInspector({
     );
   }
 
-  if (section === "runs") {
-    return (
-      <PanelSection label="When it runs" description="How long this step may take before the run stops it.">
-        {form(all) ?? (
-          <p className="text-xs leading-5 text-muted-foreground">This step has no time limit to set.</p>
-        )}
-        <p className="mt-3 text-xs leading-5 text-muted-foreground">
-          Retrying a failed step, what to do after an error and turning a step off come in a later update.
-        </p>
-      </PanelSection>
-    );
-  }
-
   if (section === "data") {
     const output = all.filter((field) => OUTPUT_KEYS.has(field.key));
     const input = all.filter((field) => !OUTPUT_KEYS.has(field.key));
@@ -177,7 +164,8 @@ export function NodeInspector({
   // ---- setup ----
   const general = issues
     .filter((issue) => !issueIsOn(issue, "config") || issue.field === "config")
-    .filter((issue) => issue.field !== "label");
+    // The name's are the header's; the run settings' are "When it runs"'s.
+    .filter((issue) => issue.field !== "label" && !issueIsOn(issue, "settings"));
   const headerField = layout.header;
   const headerIssues = headerField ? issues.filter((issue) => issueIsOn(issue, `config.${headerField.key}`)) : [];
   const headerValue = headerField

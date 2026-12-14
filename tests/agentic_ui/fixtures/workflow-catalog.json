@@ -15,7 +15,16 @@
       "type": "object"
     },
     "available": true,
-    "unavailableReason": null
+    "unavailableReason": null,
+    "settings": {
+      "retry": false,
+      "onError": [
+        "stop"
+      ],
+      "timeout": null,
+      "disabled": false
+    },
+    "errorBranch": "error"
   },
   {
     "kind": "tool",
@@ -66,13 +75,6 @@
           "title": "Args",
           "type": "object",
           "x-widget": "tool_args"
-        },
-        "timeout_seconds": {
-          "default": 60.0,
-          "exclusiveMinimum": 0,
-          "maximum": 300.0,
-          "title": "Timeout Seconds",
-          "type": "number"
         }
       },
       "required": [
@@ -82,7 +84,21 @@
       "type": "object"
     },
     "available": true,
-    "unavailableReason": null
+    "unavailableReason": null,
+    "settings": {
+      "retry": true,
+      "onError": [
+        "stop",
+        "continue",
+        "error_path"
+      ],
+      "timeout": {
+        "default": 60,
+        "max": 300
+      },
+      "disabled": true
+    },
+    "errorBranch": "error"
   },
   {
     "kind": "fetch",
@@ -146,13 +162,6 @@
           "description": "JSON body (POST only)",
           "title": "Body"
         },
-        "timeout_seconds": {
-          "default": 15.0,
-          "exclusiveMinimum": 0,
-          "maximum": 30.0,
-          "title": "Timeout Seconds",
-          "type": "number"
-        },
         "response_type": {
           "default": "auto",
           "enum": [
@@ -171,7 +180,21 @@
       "type": "object"
     },
     "available": true,
-    "unavailableReason": null
+    "unavailableReason": null,
+    "settings": {
+      "retry": true,
+      "onError": [
+        "stop",
+        "continue",
+        "error_path"
+      ],
+      "timeout": {
+        "default": 15,
+        "max": 30
+      },
+      "disabled": true
+    },
+    "errorBranch": "error"
   },
   {
     "kind": "condition",
@@ -255,7 +278,17 @@
       "type": "object"
     },
     "available": true,
-    "unavailableReason": null
+    "unavailableReason": null,
+    "settings": {
+      "retry": false,
+      "onError": [
+        "stop",
+        "error_path"
+      ],
+      "timeout": null,
+      "disabled": false
+    },
+    "errorBranch": "error"
   },
   {
     "kind": "router",
@@ -364,7 +397,17 @@
       "type": "object"
     },
     "available": true,
-    "unavailableReason": null
+    "unavailableReason": null,
+    "settings": {
+      "retry": false,
+      "onError": [
+        "stop",
+        "error_path"
+      ],
+      "timeout": null,
+      "disabled": false
+    },
+    "errorBranch": "error"
   },
   {
     "kind": "loop",
@@ -451,7 +494,16 @@
       "type": "object"
     },
     "available": true,
-    "unavailableReason": null
+    "unavailableReason": null,
+    "settings": {
+      "retry": false,
+      "onError": [
+        "stop"
+      ],
+      "timeout": null,
+      "disabled": false
+    },
+    "errorBranch": "error"
   },
   {
     "kind": "approval",
@@ -488,7 +540,16 @@
       "type": "object"
     },
     "available": true,
-    "unavailableReason": null
+    "unavailableReason": null,
+    "settings": {
+      "retry": false,
+      "onError": [
+        "stop"
+      ],
+      "timeout": null,
+      "disabled": false
+    },
+    "errorBranch": "error"
   },
   {
     "kind": "end",
@@ -524,7 +585,16 @@
       "type": "object"
     },
     "available": true,
-    "unavailableReason": null
+    "unavailableReason": null,
+    "settings": {
+      "retry": false,
+      "onError": [
+        "stop"
+      ],
+      "timeout": null,
+      "disabled": false
+    },
+    "errorBranch": "error"
   },
   {
     "kind": "llm",
@@ -536,6 +606,20 @@
     "isTrigger": false,
     "available": true,
     "unavailableReason": null,
+    "settings": {
+      "retry": true,
+      "onError": [
+        "stop",
+        "continue",
+        "error_path"
+      ],
+      "timeout": {
+        "default": 60,
+        "max": 120
+      },
+      "disabled": true
+    },
+    "errorBranch": "error",
     "configSchema": {
       "additionalProperties": false,
       "description": "One model call.",
@@ -626,13 +710,6 @@
           "minimum": 1,
           "title": "Max Output Tokens",
           "type": "integer"
-        },
-        "timeout_seconds": {
-          "default": 60.0,
-          "exclusiveMinimum": 0,
-          "maximum": 120.0,
-          "title": "Timeout Seconds",
-          "type": "number"
         }
       },
       "required": [
@@ -692,6 +769,17 @@
     "isTrigger": false,
     "available": true,
     "unavailableReason": null,
+    "settings": {
+      "retry": false,
+      "onError": [
+        "stop",
+        "continue",
+        "error_path"
+      ],
+      "timeout": null,
+      "disabled": true
+    },
+    "errorBranch": "error",
     "configSchema": {
       "additionalProperties": false,
       "description": "The variable writes.",
@@ -723,6 +811,17 @@
     "isTrigger": false,
     "available": true,
     "unavailableReason": null,
+    "settings": {
+      "retry": false,
+      "onError": [
+        "stop",
+        "continue",
+        "error_path"
+      ],
+      "timeout": null,
+      "disabled": true
+    },
+    "errorBranch": "error",
     "configSchema": {
       "additionalProperties": false,
       "description": "A pause.",
@@ -751,6 +850,15 @@
     "isTrigger": false,
     "available": true,
     "unavailableReason": null,
+    "settings": {
+      "retry": false,
+      "onError": [
+        "stop"
+      ],
+      "timeout": null,
+      "disabled": false
+    },
+    "errorBranch": "error",
     "configSchema": {
       "additionalProperties": false,
       "description": "Fields every node kind's config has.",
@@ -769,6 +877,20 @@
     "isTrigger": false,
     "available": true,
     "unavailableReason": null,
+    "settings": {
+      "retry": true,
+      "onError": [
+        "stop",
+        "continue",
+        "error_path"
+      ],
+      "timeout": {
+        "default": 30,
+        "max": 120
+      },
+      "disabled": true
+    },
+    "errorBranch": "error",
     "configSchema": {
       "additionalProperties": false,
       "description": "A sandboxed snippet.",
@@ -792,13 +914,6 @@
           "$ref": "#/$defs/StepContext",
           "description": "Data from earlier steps, passed to the script as \"steps\" in input.json.",
           "x-widget": "context"
-        },
-        "timeout_seconds": {
-          "default": 30,
-          "maximum": 120,
-          "minimum": 1,
-          "title": "Timeout Seconds",
-          "type": "integer"
         }
       },
       "required": [

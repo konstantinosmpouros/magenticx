@@ -11,6 +11,7 @@ import type {
   WorkflowNodeDef,
   WorkflowNodeKindInfo,
   WorkflowSpec,
+  WorkflowStepSettings,
 } from "@/shared/lib/types";
 import { humanizeKind } from "@/features/workflows/lib/kinds";
 import { kindInfoOf } from "@/features/workflows/lib/builder/graph";
@@ -18,6 +19,7 @@ import { stepIndexOf, stepWizardSteps, stepsWithIssues } from "@/features/workfl
 import { FieldIssues } from "../FieldShell";
 import { NodeInspector } from "../NodeInspector";
 import { StepNameInput } from "./StepNameInput";
+import { StepRunSettings } from "./StepRunSettings";
 import { StepTestSection } from "./StepTestSection";
 import { TriggerStarts } from "./TriggerStarts";
 
@@ -51,6 +53,7 @@ export function StepWizard({
   onRename,
   onLabel,
   onConfig,
+  onSettings,
   onKind,
 }: {
   node: WorkflowNodeDef;
@@ -67,6 +70,8 @@ export function StepWizard({
   onRename: (to: string) => void;
   onLabel: (label: string) => void;
   onConfig: (config: Record<string, unknown>, cases?: WorkflowCasesChange) => void;
+  /** "When it runs": the step's whole run settings. */
+  onSettings: (settings: WorkflowStepSettings) => void;
   /** A trigger's Starts: swap the trigger's kind. */
   onKind: (kind: string) => void;
 }) {
@@ -86,6 +91,8 @@ export function StepWizard({
         return <TriggerStarts kind={node.kind} catalog={catalog} onKind={onKind} />;
       case "test":
         return <StepTestSection />;
+      case "runs":
+        return <StepRunSettings node={node} info={info} issues={issues} onSettings={onSettings} />;
       default:
         return <NodeInspector node={node} info={info} spec={spec} issues={issues} section={id} onConfig={onConfig} />;
     }

@@ -12,7 +12,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from harness.workflows.nodes.base import NodeConfig, NodeContext, NodeResult, WorkflowNode
+from harness.workflows.nodes.base import BRANCHING_ON_ERROR, NodeConfig, NodeContext, NodeResult, WorkflowNode
 from harness.workflows.rules import MAX_RULES, MatchMode, Rule, evaluate_rules
 from harness.workflows.spec import BRANCH_PATTERN
 
@@ -44,6 +44,7 @@ class RouterNode(WorkflowNode):
     group = "flow"
     description = "Takes the branch of the first case whose rules hold, else 'default'."
     Config = RouterConfig
+    on_error_modes = BRANCHING_ON_ERROR
     branches = (DEFAULT_BRANCH,)
     dynamic_branches = True
 

@@ -375,6 +375,7 @@ describe("step editor: the id follows the name", () => {
           onRename={onRename}
           onLabel={onLabel}
           onConfig={vi.fn()}
+          onSettings={vi.fn()}
           onKind={vi.fn()}
         />
       );
@@ -429,6 +430,7 @@ describe("step editor: the id follows the name", () => {
           onRename={onRename}
           onLabel={vi.fn()}
           onConfig={vi.fn()}
+          onSettings={vi.fn()}
           onKind={vi.fn()}
         />
       </TooltipProvider>,

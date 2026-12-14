@@ -8,6 +8,15 @@
   "isTrigger": true,
   "available": true,
   "unavailableReason": null,
+  "settings": {
+    "retry": false,
+    "onError": [
+      "stop"
+    ],
+    "timeout": null,
+    "disabled": false
+  },
+  "errorBranch": "error",
   "configSchema": {
     "$defs": {
       "ScheduleSpec": {

@@ -21,12 +21,10 @@ type KindLayout = {
 const KIND_LAYOUTS: Readonly<Record<string, KindLayout>> = {
   fetch: {
     header: "method",
-    more: ["headers", "query", "response_type", "timeout_seconds"],
+    more: ["headers", "query", "response_type"],
     showWhen: { body: (config) => config.method === "POST" },
   },
-  llm: { header: "model", more: ["max_output_tokens", "timeout_seconds"] },
-  tool: { more: ["timeout_seconds"] },
-  code: { more: ["timeout_seconds"] },
+  llm: { header: "model", more: ["max_output_tokens"] },
 };
 
 /** What a map's add action says, by field: "Add header" rather than "Add entry". */

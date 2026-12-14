@@ -170,6 +170,7 @@ describe("canvas menu", () => {
     removeNote: vi.fn(),
     toggleNotes: vi.fn(),
     setDirection: vi.fn(),
+    toggleOff: vi.fn(),
   });
   const menu = (target: WorkflowCanvasMenuTarget, extra: Partial<Parameters<typeof canvasMenuSections>[0]> = {}) => {
     const acts = actions();
@@ -184,6 +185,7 @@ describe("canvas menu", () => {
       noteCount: 0,
       notesCollapsed: false,
       mobile: false,
+      offStateOf: () => "on",
       actions: acts,
       ...extra,
     });
@@ -192,7 +194,7 @@ describe("canvas menu", () => {
     return { acts, items, byId };
   };
 
-  it("a step: open, rename, duplicate, copy, delete; later phases' rows disabled", () => {
+  it("a step: open, rename, duplicate, copy, turn off, delete; later phases' rows disabled", () => {
     const { acts, items, byId } = menu({ type: "node", id: "fetch", label: "Fetch" });
     expect(items.map((item) => item.id)).toEqual([
       "open",
@@ -205,12 +207,23 @@ describe("canvas menu", () => {
       "run-from-here",
       "delete",
     ]);
-    for (const id of ["pin", "turn-off", "execute", "run-from-here"]) expect(byId(id)?.disabled).toBe(true);
+    for (const id of ["pin", "execute", "run-from-here"]) expect(byId(id)?.disabled).toBe(true);
+    expect(byId("turn-off")).toMatchObject({ label: "Turn off", kbd: "D", disabled: false });
+    byId("turn-off")!.onSelect!();
+    expect(acts.toggleOff).toHaveBeenCalledWith(["fetch"]);
     byId("delete")!.onSelect!();
     expect(acts.remove).toHaveBeenCalledWith(["fetch"], []);
     byId("duplicate")!.onSelect!();
     expect(acts.duplicate).toHaveBeenCalledWith(["fetch"]);
     expect(canvasMenuTitle({ type: "node", id: "fetch", label: "Fetch" })).toBe("Fetch");
+  });
+
+  it("Turn off reads Turn on when the steps are off, and is disabled when none can be turned off", () => {
+    expect(menu({ type: "node", id: "fetch", label: "Fetch" }, { offStateOf: () => "off" }).byId("turn-off")?.label).toBe("Turn on");
+    expect(menu({ type: "node", id: "start", label: "Start" }, { offStateOf: () => null }).byId("turn-off")?.disabled).toBe(true);
+    const picked = menu({ type: "selection", nodeIds: ["a", "b"], edgeIds: [] });
+    picked.byId("turn-off")!.onSelect!();
+    expect(picked.acts.toggleOff).toHaveBeenCalledWith(["a", "b"]);
   });
 
   it("a connection: insert a step here, delete it", () => {

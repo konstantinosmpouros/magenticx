@@ -271,7 +271,7 @@ describe("data from earlier steps in a field", () => {
     spec: WorkflowSpec,
     nodeId: string,
     onConfig = vi.fn(),
-    section: "setup" | "runs" | "data" = "setup",
+    section: "setup" | "data" = "setup",
   ) => {
     const target = spec.nodes.find((entry) => entry.id === nodeId)!;
     // An LLM step's model picker reads the user's models (plan 47) through a query.
@@ -325,16 +325,13 @@ describe("data from earlier steps in a field", () => {
     expect(screen.queryByText(/Save to a variable/)).toBeNull();
   });
 
-  it("folds an HTTP step's rarely used settings under More options, its method first, its timeout on When it runs", () => {
+  it("folds an HTTP step's rarely used settings under More options, its method first (its timeout is a run setting)", () => {
     renderInspector(linear(), "fetch");
     expect(screen.getByRole("combobox", { name: "Method" })).toBeInTheDocument();
     expect(screen.queryByText("Headers")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /^More options/ }));
     expect(screen.getByText("Headers")).toBeInTheDocument();
     expect(screen.queryByText("Timeout")).toBeNull();
-    cleanup();
-    renderInspector(linear(), "fetch", vi.fn(), "runs");
-    expect(screen.getByText("Timeout")).toBeInTheDocument();
   });
 
   it("has no More options on an end step", () => {

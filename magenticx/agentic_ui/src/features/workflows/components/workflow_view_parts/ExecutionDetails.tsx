@@ -123,6 +123,14 @@ export function ExecutionDetails({
                 </span>
               ) : null}
               <StatusChip meta={meta} />
+              {(execution.attempt ?? 1) > 1 ? (
+                <span
+                  className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground"
+                  data-testid="execution-attempt"
+                >
+                  Attempt {execution.attempt}
+                </span>
+              ) : null}
             </div>
             <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs tabular-nums text-muted-foreground">
               {kindLabel ? <span className="font-medium text-foreground/70">{kindLabel}</span> : null}

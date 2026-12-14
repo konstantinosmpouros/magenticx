@@ -24,9 +24,32 @@ written) — and then fails the run with :class:`WorkflowNodeError`. A node that
 pauses on a LangGraph ``interrupt`` (``approval``) emits ``HITL_INTERRUPT`` and
 leaves its step open; on resume the same execution (same ``executionId``) is
 re-run from the top, as LangGraph re-runs an interrupted node.
+
+Step run settings (``NodeSpec.settings``, plan 50 §3.5) are applied here, around
+:meth:`run`, so no kind implements them itself:
+
+* **timeout** — ``run()`` is cancelled after the step's limit (plus the kind's
+  :attr:`timeout_grace_seconds`, so a kind that enforces the limit itself
+  reports its own error first) and fails with code ``timeout``.
+* **retry** — a failed ``run()`` is tried again, up to ``max_attempts`` tries,
+  ``backoff_seconds`` apart; each failed try that will be retried streams
+  ``workflow.node_retry``, and ``node_output`` carries the ``attempt`` that
+  produced it. Rendering and config errors are not retried (they would fail
+  the same way), nor is LangGraph control flow (an interrupt is never a
+  failure).
+* **on_error** — ``stop`` fails the run (above); ``continue`` records the error,
+  passes ``null`` on and the run goes on; ``error_path`` records the error and
+  takes the step's extra ``error`` branch. Either way the node's record carries
+  ``error`` (``{{nodes.<id>.error.message}}``) and ``node_output`` says
+  ``handled``.
+* **disabled** — the step is not run: its bracket is ``node_input``
+  ``{config: null, skipped: true}`` → ``node_output`` ``{skipped: true}`` →
+  ``STATE_DELTA []`` → ``STEP_FINISHED``, and its output is the input it
+  received (:func:`~harness.workflows.context.received_input`).
 """
 from __future__ import annotations
 
+import asyncio
 import time
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
@@ -40,9 +63,10 @@ from pydantic import BaseModel, ConfigDict, ValidationError, model_validator
 
 from core.logging import get_logger
 from harness.agui.emitter import send
+from harness.workflows.context import received_input
 from harness.workflows.errors import NodeExecutionError, TemplateError, WorkflowNodeError
 from harness.workflows.events import APPROVAL_INTERRUPT_SOURCE, WorkflowEmitter, WorkflowEnvelope
-from harness.workflows.spec import NodeSpec, WorkflowSpec
+from harness.workflows.spec import ERROR_BRANCH, NodeSettings, NodeSpec, WorkflowSpec
 from harness.workflows.state import variable_values, variables_patch
 from harness.workflows.templating import BASE_ROOTS, Reference, find_references, render
 
@@ -51,6 +75,13 @@ logger = get_logger(__name__)
 #: Engine-owned state keys a node may write through ``NodeResult.engine_update``.
 #: Variables go through ``vars_update``; nothing else is writable.
 ENGINE_UPDATE_KEYS = frozenset({"conversations"})
+
+#: ``on_error`` choices by kind family: a step that does not branch may also
+#: ``continue``; a branching one may not (with no branch taken, its path would
+#: silently end).
+ALL_ON_ERROR: tuple[str, ...] = ("stop", "continue", "error_path")
+BRANCHING_ON_ERROR: tuple[str, ...] = ("stop", "error_path")
+STOP_ONLY: tuple[str, ...] = ("stop",)
 
 
 class NodeConfig(BaseModel):
@@ -135,6 +166,12 @@ class NodeContext:
     scope: Mapping[str, Any]
     emitter: WorkflowEmitter
     writer: Any
+    #: The step's effective time limit (its setting, else the kind's default);
+    #: ``None`` for a kind without one. A kind whose transport needs a limit of
+    #: its own (an HTTP client, the sandbox) uses this one.
+    timeout_seconds: float | None = None
+    #: 1-based try of this execution (``retry``).
+    attempt: int = 1
 
 
 class WorkflowNode(ABC):
@@ -161,6 +198,24 @@ class WorkflowNode(ABC):
     #: check. ``code``'s script is one: ``{{`` is legitimate Python.
     literal_fields: ClassVar[frozenset[str]] = frozenset()
 
+    # Run settings the kind takes (plan 50 §3.5). The validator refuses any
+    # other: a trigger, an ``end``, an ``approval`` (an interrupt must never be
+    # retried or cut short), a ``loop`` and a ``join`` take none.
+    #: Whether a failed ``run()`` may be tried again.
+    supports_retry: ClassVar[bool] = False
+    #: The ``on_error`` values the kind accepts.
+    on_error_modes: ClassVar[tuple[str, ...]] = STOP_ONLY
+    #: Whether the step may be turned off (pass-through). Only kinds that do
+    #: not branch: a turned-off step takes no branch.
+    supports_disabled: ClassVar[bool] = False
+    #: The kind's time limit: default and cap in seconds (``None``: the kind
+    #: has no time-limit setting).
+    default_timeout_seconds: ClassVar[float | None] = None
+    max_timeout_seconds: ClassVar[float | None] = None
+    #: Slack over the limit before the engine's hard cap cancels ``run()``, so
+    #: a kind enforcing the limit itself reports its own, clearer error first.
+    timeout_grace_seconds: ClassVar[float] = 1.0
+
     def __init__(self, node: NodeSpec, spec: WorkflowSpec) -> None:
         """Bind the kind to one node. Raises ``ValidationError`` on a bad config."""
         self.node = node
@@ -177,6 +232,62 @@ class WorkflowNode(ABC):
     def branch_names(self) -> tuple[str, ...]:
         """The branches this node can take. ``router`` derives them from its cases."""
         return self.branches
+
+    @property
+    def settings(self) -> NodeSettings:
+        """The step's run settings (``NodeSpec.settings``)."""
+        return self.node.settings
+
+    def effective_timeout(self) -> float | None:
+        """The time limit a run applies: the step's setting, else the kind's default."""
+        if self.default_timeout_seconds is None:
+            return None
+        return self.settings.timeout_seconds or self.default_timeout_seconds
+
+    def max_attempts(self) -> int:
+        """Tries per execution: the retry setting when the kind takes it, else one."""
+        retry = self.settings.retry
+        return retry.max_attempts if self.supports_retry and retry.enabled else 1
+
+    def handled_error_mode(self) -> str | None:
+        """``continue`` / ``error_path`` when a failure does not stop the run."""
+        mode = self.settings.on_error
+        return mode if mode != "stop" and mode in self.on_error_modes else None
+
+    def error_branch(self) -> str | None:
+        """``error`` when the step has an error path, else ``None``."""
+        return ERROR_BRANCH if self.handled_error_mode() == "error_path" else None
+
+    def outgoing_branches(self) -> tuple[str, ...]:
+        """Every branch an edge out of this step may carry: the kind's own plus
+        ``error`` (a step that does not otherwise branch keeps its plain edges
+        for success)."""
+        error = self.error_branch()
+        return (*self.branch_names(), error) if error else self.branch_names()
+
+    def settings_issues(self) -> list[tuple[str, str]]:
+        """Settings the kind does not take, or out of its bounds: ``(settings path, message)``."""
+        settings = self.settings
+        name = self.label
+        issues: list[tuple[str, str]] = []
+        if settings.retry.enabled and not self.supports_retry:
+            issues.append(("retry", f"{name} steps can't retry."))
+        if settings.on_error not in self.on_error_modes:
+            if self.on_error_modes == STOP_ONLY:
+                issues.append(("on_error", f"A failing {name} step always stops the run."))
+            else:
+                allowed = " or ".join(mode.replace("_", " ") for mode in self.on_error_modes)
+                issues.append(("on_error", f"On error, a {name} step can only: {allowed}."))
+        elif settings.on_error == "error_path" and ERROR_BRANCH in self.branch_names():
+            issues.append(("on_error", f"A branch is already named '{ERROR_BRANCH}'; rename it to use an error path."))
+        if settings.timeout_seconds is not None:
+            if self.max_timeout_seconds is None:
+                issues.append(("timeout_seconds", f"{name} steps have no time limit."))
+            elif settings.timeout_seconds > self.max_timeout_seconds:
+                issues.append(("timeout_seconds", f"Timeout is at most {self.max_timeout_seconds:g} s for {name} steps."))
+        if settings.disabled and not self.supports_disabled:
+            issues.append(("disabled", f"{name} steps can't be turned off."))
+        return issues
 
     def config_template(self) -> dict[str, Any]:
         """The config as rendered before :meth:`run` — everything but the kind's
@@ -250,6 +361,23 @@ class WorkflowNode(ABC):
             "available": available,
             "unavailableReason": None if available else reason,
             "configSchema": cls.config_schema(),
+            "settings": cls.settings_support(),
+            "errorBranch": ERROR_BRANCH,
+        }
+
+    @classmethod
+    def settings_support(cls) -> dict[str, Any]:
+        """Which run settings the kind takes, as the builder's "When it runs" reads it."""
+        timeout = (
+            {"default": cls.default_timeout_seconds, "max": cls.max_timeout_seconds}
+            if cls.default_timeout_seconds is not None
+            else None
+        )
+        return {
+            "retry": cls.supports_retry,
+            "onError": list(cls.on_error_modes),
+            "timeout": timeout,
+            "disabled": cls.supports_disabled,
         }
 
     # ------------------------------------------------------------------
@@ -303,7 +431,8 @@ class WorkflowNode(ABC):
         }
 
     async def __call__(self, state: Mapping[str, Any], config: RunnableConfig) -> dict[str, Any]:
-        """The LangGraph node: run once, stream the bracket, return the state update."""
+        """The LangGraph node: run once (with the step's settings), stream the
+        bracket, return the state update."""
         writer = get_stream_writer()
         run = RunInfo.from_config(config)
         iteration = int((state.get("iterations") or {}).get(self.id, 0)) + 1
@@ -321,8 +450,11 @@ class WorkflowNode(ABC):
             )
         )
         started = time.monotonic()
-        input_sent = False
         send(writer, emitter.step_started(self.id))
+        if self.settings.disabled:
+            return self._skip(state, emitter, writer, started, iteration, execution_id, loops)
+        input_sent = False
+        attempt = 1
         try:
             scope = self.scope_of(state)
             template = self.config_template()
@@ -331,18 +463,43 @@ class WorkflowNode(ABC):
             send(writer, emitter.node_input(config=self.input_view(rendered), iteration=iteration))
             input_sent = True
             typed = self.Config.model_validate(rendered)
-            ctx = NodeContext(
-                node_id=self.id,
-                execution_id=execution_id,
-                iteration=iteration,
-                parent_execution_id=parent,
-                run=run,
-                config=typed,
-                scope=scope,
-                emitter=emitter,
-                writer=writer,
-            )
-            result = await self.run(state, ctx)
+            while True:
+                ctx = NodeContext(
+                    node_id=self.id,
+                    execution_id=execution_id,
+                    iteration=iteration,
+                    parent_execution_id=parent,
+                    run=run,
+                    config=typed,
+                    scope=scope,
+                    emitter=emitter,
+                    writer=writer,
+                    timeout_seconds=self.effective_timeout(),
+                    attempt=attempt,
+                )
+                try:
+                    result = await self._run_capped(state, ctx)
+                    break
+                except GraphBubbleUp:
+                    raise
+                except Exception as exc:
+                    if attempt >= self.max_attempts():
+                        raise
+                    error = _describe(exc)
+                    delay = self.settings.retry.backoff_seconds
+                    send(writer, emitter.node_retry(attempt=attempt, error=error, delay_seconds=delay))
+                    logger.info(
+                        "workflow_node_retry",
+                        "Workflow node failed; trying again",
+                        workflow_id=run.workflow_id,
+                        node_id=self.id,
+                        node_kind=self.kind,
+                        execution_id=execution_id,
+                        attempt=attempt,
+                        error_code=error["code"],
+                    )
+                    await asyncio.sleep(delay)
+                    attempt += 1
             if not set(result.engine_update) <= ENGINE_UPDATE_KEYS:
                 raise NodeExecutionError("Wrote an engine key it may not write.", code="internal")
             if self.branch_names() and result.branch not in self.branch_names():
@@ -354,6 +511,7 @@ class WorkflowNode(ABC):
                 branch=result.branch,
                 duration_ms=_elapsed_ms(started),
                 error=None,
+                attempt=attempt,
             ))
             send(writer, emitter.state_delta(variables_patch(result.vars_update)))
             send(writer, emitter.step_finished(self.id))
@@ -365,13 +523,16 @@ class WorkflowNode(ABC):
             raise
         except Exception as exc:
             error = _describe(exc)
+            handled = self.handled_error_mode()
             if not input_sent:
                 send(writer, emitter.node_input(config=None, iteration=iteration))
             send(writer, emitter.node_output(
                 output=None,
-                branch=None,
+                branch=ERROR_BRANCH if handled == "error_path" else None,
                 duration_ms=_elapsed_ms(started),
                 error=error,
+                attempt=attempt,
+                handled=handled,
             ))
             send(writer, emitter.step_finished(self.id))
             # Ids and the error code only — never the config or any data.
@@ -384,9 +545,69 @@ class WorkflowNode(ABC):
                 execution_id=execution_id,
                 error_code=error["code"],
                 exception_type=type(exc).__name__,
+                attempt=attempt,
+                handled=handled,
             )
-            raise WorkflowNodeError(self.id, error["message"], code=error["code"]) from exc
+            if handled is None:
+                raise WorkflowNodeError(self.id, error["message"], code=error["code"]) from exc
+            # Handled: the run goes on — with ``null`` (continue) or down the
+            # ``error`` branch (error path); the error stays in the record.
+            failed = NodeResult(output=None, branch=ERROR_BRANCH if handled == "error_path" else None)
+            return self._record(state, failed, execution_id, iteration, loops, error=error)
 
+        return self._record(state, result, execution_id, iteration, loops)
+
+    async def _run_capped(self, state: Mapping[str, Any], ctx: NodeContext) -> NodeResult:
+        """:meth:`run` under the step's hard time cap (when the kind has one)."""
+        limit = ctx.timeout_seconds
+        if limit is None:
+            return await self.run(state, ctx)
+        cap = asyncio.timeout(limit + self.timeout_grace_seconds)
+        try:
+            async with cap:
+                return await self.run(state, ctx)
+        except TimeoutError as exc:
+            if not cap.expired():
+                raise  # the kind's own timeout, already described by it
+            raise NodeExecutionError(f"The step did not finish within {limit:g} s.", code="timeout") from exc
+
+    def _skip(
+        self,
+        state: Mapping[str, Any],
+        emitter: WorkflowEmitter,
+        writer: Any,
+        started: float,
+        iteration: int,
+        execution_id: str,
+        loops: list[str],
+    ) -> dict[str, Any]:
+        """A turned-off step: not run; its output is the input it received."""
+        passed = received_input(state, self.spec, self.id)
+        send(writer, emitter.node_input(config=None, iteration=iteration, skipped=True))
+        send(writer, emitter.node_output(
+            output=passed,
+            branch=None,
+            duration_ms=_elapsed_ms(started),
+            error=None,
+            attempt=None,
+            skipped=True,
+        ))
+        send(writer, emitter.state_delta([]))
+        send(writer, emitter.step_finished(self.id))
+        return self._record(state, NodeResult(output=passed), execution_id, iteration, loops, skipped=True)
+
+    def _record(
+        self,
+        state: Mapping[str, Any],
+        result: NodeResult,
+        execution_id: str,
+        iteration: int,
+        loops: list[str],
+        *,
+        error: dict[str, str] | None = None,
+        skipped: bool = False,
+    ) -> dict[str, Any]:
+        """The state update of one finished execution (ran, handled a failure, or skipped)."""
         # Built from the current record: a step sits on one path only (the
         # validator keeps parallel paths disjoint), so nothing else writes this
         # node's record concurrently. ``.get(...) or`` because a checkpoint from
@@ -394,15 +615,16 @@ class WorkflowNode(ABC):
         # loop runs a step again, and its iteration cap bounds how often.
         previous = (state.get("nodes") or {}).get(self.id) or {}
         outputs = [*(previous.get("outputs") or []), self.history_entry(result.output)]
+        record: dict[str, Any] = {
+            "output": result.output,
+            "outputs": outputs,
+            "branch": result.branch,
+            "executionId": execution_id,
+            "error": error,
+            "skipped": skipped,
+        }
         return {
-            "nodes": {
-                self.id: {
-                    "output": result.output,
-                    "outputs": outputs,
-                    "branch": result.branch,
-                    "executionId": execution_id,
-                }
-            },
+            "nodes": {self.id: record},
             "iterations": {self.id: iteration},
             "trace": {"loops": self.next_loops(loops, result, execution_id), "last": execution_id},
             "history": [{"node": self.id, "executionId": execution_id}],
@@ -452,7 +674,10 @@ def _describe(exc: Exception) -> dict[str, str]:
 
 
 __all__ = [
+    "ALL_ON_ERROR",
+    "BRANCHING_ON_ERROR",
     "ENGINE_UPDATE_KEYS",
+    "STOP_ONLY",
     "NodeConfig",
     "NodeContext",
     "NodeResult",

@@ -4,7 +4,7 @@ import type {
   WorkflowNodeKindInfo,
   WorkflowSpec,
 } from "@/shared/lib/types";
-import { nodeBranches } from "@/features/workflows/lib/nodeCard";
+import { nodeBranches, nodeHasPlainOut } from "@/features/workflows/lib/nodeCard";
 
 /**
  * The graph rules the builder needs at once — which branches a node has,
@@ -171,8 +171,11 @@ export function canConnect(
   if (source === target) return { ok: false, reason: "A step can't lead to itself." };
   if (isTriggerKind(catalog, to.kind)) return { ok: false, reason: "Nothing may lead into the trigger." };
   if (from.kind === END_KIND) return { ok: false, reason: "An end step has no way out." };
-  const branches = nodeBranches(from, kindInfoOf(catalog, from.kind));
-  if (branches.length && !branch) {
+  const info = kindInfoOf(catalog, from.kind);
+  const branches = nodeBranches(from, info);
+  // A kind that does not branch leaves by plain connections, also beside its `error` path.
+  const plain = nodeHasPlainOut(from, info);
+  if (!plain && !branch) {
     return { ok: false, reason: `Drag from one of its branches: ${branches.join(", ")}.` };
   }
   if (!branches.length && branch) return { ok: false, reason: "This step does not branch." };

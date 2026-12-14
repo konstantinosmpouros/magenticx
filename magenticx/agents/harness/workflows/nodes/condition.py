@@ -10,7 +10,7 @@ from typing import Any
 
 from pydantic import Field
 
-from harness.workflows.nodes.base import NodeConfig, NodeContext, NodeResult, WorkflowNode
+from harness.workflows.nodes.base import BRANCHING_ON_ERROR, NodeConfig, NodeContext, NodeResult, WorkflowNode
 from harness.workflows.rules import MAX_RULES, MatchMode, Rule, evaluate_rules
 
 
@@ -29,6 +29,7 @@ class ConditionNode(WorkflowNode):
     group = "flow"
     description = "Takes the 'true' or 'false' branch depending on rules over the run's data."
     Config = ConditionConfig
+    on_error_modes = BRANCHING_ON_ERROR
     branches = ("true", "false")
 
     def rule_paths(self) -> list[str]:
