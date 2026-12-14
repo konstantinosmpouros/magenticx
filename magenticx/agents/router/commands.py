@@ -3,14 +3,18 @@
 Thin: the commands, their availability and the checks live in
 ``harness.commands``. Internal-caller only — the bridge proxies it, adding the
 user's preference flags (which decide whether the memory commands can run).
+An ``agent`` command is listed with the agent that answers it; when that agent
+is not registered here (disabled), the command is listed as unavailable.
 """
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from core.logging import set_context
 from core.security.internal_trust import require_internal_caller
-from harness.commands import AgentFacts, list_commands
+from harness.commands import AgentFacts, CommandSpec, list_commands
 from schema import CommandListResponse, CommandOut
-from utils.agents import resolve_agent_definition
+from utils.agents import AGENT_REGISTRY, resolve_agent_definition
+
+_AGENT_GONE = "This command is unavailable right now."
 
 router = APIRouter()
 
@@ -38,17 +42,28 @@ async def get_commands(
     )
     return CommandListResponse(
         agentSlug=agent_slug,
-        commands=[
-            CommandOut(
-                name=spec.name,
-                kind=spec.kind,
-                description=spec.description,
-                argumentHint=spec.argument_hint,
-                readOnly=spec.read_only,
-                source=spec.source,
-                available=reason is None,
-                unavailableReason=reason,
-            )
-            for spec, reason in list_commands(facts)
-        ],
+        commands=[_command_out(spec, reason) for spec, reason in list_commands(facts)],
+    )
+
+
+def _command_out(spec: CommandSpec, reason: str | None) -> CommandOut:
+    """One catalog row; an agent command carries its agent, or is unavailable without it."""
+    agent_name = None
+    if spec.kind == "agent":
+        target = AGENT_REGISTRY.get(spec.agent)
+        if target is None:
+            reason = reason or _AGENT_GONE
+        else:
+            agent_name = str(target.manifest.get("name") or spec.agent)
+    return CommandOut(
+        name=spec.name,
+        kind=spec.kind,
+        description=spec.description,
+        argumentHint=spec.argument_hint,
+        readOnly=spec.read_only,
+        source=spec.source,
+        available=reason is None,
+        unavailableReason=reason,
+        agent=spec.agent or None,
+        agentName=agent_name,
     )

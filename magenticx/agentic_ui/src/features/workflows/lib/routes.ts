@@ -8,6 +8,7 @@
  *   /workflows/new?template=<id>            …the builder seeded from a starter template
  *   /workflows/:workflowId/edit             the builder, editing one
  *   /workflows/:workflowId/edit?panel=history   …with its History panel open
+ *   /workflows/:workflowId/edit?from=chat       …a Workflow builder draft opened from its chat tile
  *
  * There is no "/workflows" index: workflows are listed (and created) on the
  * Automations page's Workflows area (`/automations?view=workflows`), with a
@@ -43,7 +44,7 @@ export const workflowPath = (workflowId: string): string =>
 export const workflowRunPath = (workflowId: string, runId: string): string =>
   `${workflowPath(workflowId)}/runs/${encodeURIComponent(runId)}`;
 
-/** The new-workflow start page: Blank, the templates (and, from R10, Describe it). */
+/** The new-workflow start page: Blank, Describe it (R10) and the templates. */
 export const newWorkflowPath = (): string => `${WORKFLOWS_PATH}/${NEW_SEGMENT}`;
 
 /** `/workflows/new`'s query: `?blank=1` opens the empty builder, `?template=<id>` a seeded one. */
@@ -78,3 +79,11 @@ export const HISTORY_PANEL_PARAM = "history";
 /** The builder for an existing workflow, its History panel open. */
 export const workflowHistoryPath = (workflowId: string): string =>
   `${workflowEditPath(workflowId)}?panel=${HISTORY_PANEL_PARAM}`;
+
+/** The builder's `?from=` value for a draft opened from its chat tile (plan 50 R10). */
+export const FROM_PARAM = "from";
+export const FROM_CHAT = "chat";
+
+/** A Workflow builder draft in the builder, opened from its chat tile: the "Draft from chat" banner leads back. */
+export const workflowFromChatPath = (workflowId: string): string =>
+  `${workflowEditPath(workflowId)}?${FROM_PARAM}=${FROM_CHAT}`;

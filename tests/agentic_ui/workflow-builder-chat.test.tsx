@@ -1,0 +1,487 @@
+// @vitest-environment happy-dom
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+/**
+ * `/workflow` and the Workflow builder in the chat (plan 50 R10, UI).
+ *
+ * Pinned:
+ * - the reducer: one card per build, its stage / progress / every log line /
+ *   the last graph, a malformed event dropped, the draft turning it into the
+ *   tile, a follow-up's new build a card of its own; replayed the same;
+ * - the card's view rules: phase from the draft and the run, the last log
+ *   lines, issue counts;
+ * - the conversation rules: a follow-up (no command, the builder's agent),
+ *   its target answer `updating` then `updated`, builder mode's target;
+ * - the slash command (`kind: "agent"`) and the send shapes: `/workflow
+ *   <text>`, `/workflow` alone, a follow-up to the builder, a command again;
+ * - the start errors (429 with retry-after, 400 follow-up rule);
+ * - the card / tile: building, the tile's name / steps / issues /
+ *   assumptions, Open draft, Discard (asks first), "Updating…", stopped;
+ * - the builder's "Draft from chat" banner: Save / Discard / Back to chat.
+ */
+vi.mock("@/shared/lib/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shared/lib/api")>()),
+  discardAgentWorkflow: vi.fn(async () => undefined),
+}));
+
+import { discardAgentWorkflow } from "@/shared/lib/api";
+import { createTimeline, finalizeTimeline, reduceTimelineEvents } from "@/features/inference/timeline";
+import { createInferenceHandlers, getInferenceStartErrorCopy } from "@/features/inference";
+import { SlashCommandListSchema } from "@/shared/lib/schemas";
+import { findCommand, offeredCommands, takesText } from "@/features/chat/lib/slashCommands";
+import {
+  buildCardPhase,
+  issueCounts,
+  issuesLabel,
+  recentLog,
+} from "@/features/chat/lib/workflowBuildView";
+import {
+  lastBuildBlock,
+  messageBuild,
+  workflowBuildTurns,
+  workflowFollowUpTarget,
+} from "@/features/chat/lib/workflowBuilds";
+import { WorkflowBuildsContext, type WorkflowBuildsContextValue } from "@/features/chat/lib/workflowBuildContext";
+import { WorkflowBuildCard } from "@/features/chat/components/message_parts/WorkflowBuildCard";
+import { BuilderBanners } from "@/features/workflows/components/builder/builder_parts/BuilderBanners";
+import { workflowFromChatPath } from "@/features/workflows/lib/routes";
+import { composeDraftOf, composeDraftState, WORKFLOW_COMPOSE_DRAFT } from "@/features/chat/lib/composeDraft";
+import { ApiError } from "@/shared/lib/http";
+import type { InferenceStartResponse, MessageOut, WorkflowBuildBlock } from "@/shared/lib/types";
+
+// ---------------------------------------------------------------------------
+// Events
+// ---------------------------------------------------------------------------
+const build = (value: Record<string, unknown>) => ({ type: "CUSTOM", name: "WORKFLOW_BUILD", value });
+const draftEvent = (value: Record<string, unknown>) => ({ type: "CUSTOM", name: "WORKFLOW_DRAFT", value });
+const text = (delta: string) => ({ type: "TEXT_MESSAGE_CHUNK", delta });
+
+const G1 = { nodes: [{ id: "start", kind: "trigger.schedule", label: "Every day 9:00" }], edges: [] };
+const G3 = {
+  nodes: [
+    { id: "start", kind: "trigger.schedule", label: "Every day 9:00" },
+    { id: "search", kind: "tool", label: "Search" },
+    { id: "post", kind: "tool", label: "Post" },
+  ],
+  edges: [
+    { source: "start", target: "search" },
+    { source: "search", target: "post", branch: null },
+  ],
+};
+const DRAFT = {
+  buildId: "b1",
+  workflowId: "wf_1",
+  name: "Daily ops digest",
+  steps: 3,
+  issues: [],
+  assumptions: ["Runs at 09:00 in your timezone", "Posts to #ops"],
+  summary: "Searches and posts every morning.",
+  status: "done",
+};
+
+const FIRST_BUILD = [
+  build({ buildId: "b1", stage: "asking", progress: 0.1, log: { ts: 1, text: "Asked 2 questions" } }),
+  build({ buildId: "b1", stage: "planning", progress: 0.2, log: { ts: 2, text: "Planned 3 steps" } }),
+  build({ buildId: "b1", workflowId: "wf_1", stage: "building", progress: 0.4, log: { ts: 3, text: "Added Schedule" }, graph: G1 }),
+  build({ buildId: "b1", workflowId: "wf_1", stage: "building", progress: 0.6, log: { ts: 4, text: "Added Search, Post" }, graph: G3 }),
+  build({ buildId: "b1", workflowId: "wf_1", stage: "checking", progress: 0.9, log: { ts: 5, text: "No issues" } }),
+];
+
+const blockOf = (events: Record<string, unknown>[]) =>
+  lastBuildBlock(reduceTimelineEvents(createTimeline(), events))!;
+
+describe("the reducer", () => {
+  it("folds a build into ONE card: last stage and progress, every log line, the last graph", () => {
+    const state = reduceTimelineEvents(createTimeline(), [text("On it."), ...FIRST_BUILD]);
+    const cards = state.blocks.filter((b) => b.kind === "workflow_build") as WorkflowBuildBlock[];
+    expect(cards).toHaveLength(1);
+    const [card] = cards;
+    expect(card).toMatchObject({ buildId: "b1", workflowId: "wf_1", stage: "checking", progress: 0.9, draft: null });
+    expect(card!.log.map((l) => [l.text, l.stage])).toEqual([
+      ["Asked 2 questions", "asking"],
+      ["Planned 3 steps", "planning"],
+      ["Added Schedule", "building"],
+      ["Added Search, Post", "building"],
+      ["No issues", "checking"],
+    ]);
+    // The graph grew; an event without one keeps the last seen.
+    expect(card!.graph?.nodes.map((n) => n.id)).toEqual(["start", "search", "post"]);
+    expect(card!.graph?.edges).toEqual([
+      { source: "start", target: "search" },
+      { source: "search", target: "post" },
+    ]);
+    // The text before it stays above it, at its log position.
+    expect(state.blocks[0]!.kind).toBe("content");
+  });
+
+  it("grows the graph event by event (each frame its own fold, like the live stream)", () => {
+    let state = createTimeline();
+    const sizes: number[] = [];
+    for (const event of FIRST_BUILD) {
+      state = reduceTimelineEvents(state, [event]);
+      sizes.push(lastBuildBlock(state)!.graph?.nodes.length ?? 0);
+    }
+    expect(sizes).toEqual([0, 0, 1, 3, 3]);
+  });
+
+  it("turns the card into its tile when the draft comes, and drops a malformed event", () => {
+    const card = blockOf([
+      ...FIRST_BUILD,
+      build({ buildId: "", stage: "building", progress: 2 }),
+      draftEvent({ buildId: "b1", workflowId: "wf_1" }),
+      draftEvent({ ...DRAFT, issues: [{ nodeId: "post", message: "Pick a channel.", severity: "error" }, { message: "Asks no one", severity: "warning" }] }),
+    ]);
+    expect(card.stage).toBe("done");
+    expect(card.progress).toBe(1);
+    expect(card.draft).toMatchObject({ name: "Daily ops digest", steps: 3, status: "done" });
+    expect(card.draft!.issues).toEqual([
+      { nodeId: "post", message: "Pick a channel.", severity: "error" },
+      { message: "Asks no one", severity: "warning" },
+    ]);
+    expect(issueCounts(card)).toEqual({ errors: 1, warnings: 1 });
+  });
+
+  it("opens a new card for a follow-up's build, and replays a stored answer the same", () => {
+    const state = reduceTimelineEvents(createTimeline(), [
+      ...FIRST_BUILD,
+      draftEvent(DRAFT),
+      build({ buildId: "b2", workflowId: "wf_1", stage: "building", progress: 0.5, log: { ts: 9, text: "Changed the schedule" } }),
+    ]);
+    expect(state.blocks.filter((b) => b.kind === "workflow_build")).toHaveLength(2);
+    const stored = { id: "a1", sender: "ai", rawEvents: [...FIRST_BUILD, draftEvent(DRAFT)] } as unknown as MessageOut;
+    expect(messageBuild(stored)).toMatchObject({ buildId: "b1", draft: { name: "Daily ops digest" } });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The card's rules
+// ---------------------------------------------------------------------------
+describe("the card's view rules", () => {
+  it("is the card while the run goes, the tile with a draft, stopped or failed without one", () => {
+    const running = blockOf(FIRST_BUILD);
+    const done = blockOf([...FIRST_BUILD, draftEvent(DRAFT)]);
+    const failed = blockOf([...FIRST_BUILD, build({ buildId: "b1", stage: "failed", progress: 0.9 })]);
+    expect(buildCardPhase(running, "live")).toBe("building");
+    expect(buildCardPhase(done, "completed")).toBe("tile");
+    expect(buildCardPhase(done, "live")).toBe("tile");
+    expect(buildCardPhase(running, "cancelled")).toBe("stopped");
+    expect(buildCardPhase(running, "failed")).toBe("failed");
+    expect(buildCardPhase(failed, "live")).toBe("failed");
+  });
+
+  it("shows the last three log lines, the newest pulsing while it runs", () => {
+    const card = blockOf(FIRST_BUILD);
+    const live = recentLog(card, true);
+    expect(live.map((l) => l.text)).toEqual(["Added Schedule", "Added Search, Post", "No issues"]);
+    expect(live.map((l) => l.finished)).toEqual([true, true, false]);
+    expect(recentLog(card, false).every((l) => l.finished)).toBe(true);
+    expect(issuesLabel(0)).toBeNull();
+    expect(issuesLabel(1)).toBe("1 issue to fix");
+    expect(issuesLabel(3)).toBe("3 issues to fix");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The conversation: follow-ups and builder mode
+// ---------------------------------------------------------------------------
+const msg = (id: string, sender: "user" | "ai", extra: Partial<MessageOut> = {}) =>
+  ({ id, sender, content: "", attachments: [], created_at: "2026-12-14T09:00:00Z", ...extra }) as unknown as MessageOut;
+
+describe("the conversation rules", () => {
+  const tile = blockOf([...FIRST_BUILD, draftEvent(DRAFT)]);
+  const followUp = blockOf([build({ buildId: "b2", workflowId: "wf_1", stage: "building", progress: 0.5 })]);
+  const messages = [
+    msg("u1", "user", { command: { name: "workflow" } }),
+    msg("a1", "ai", { agentId: "builder-1", agentName: "Workflow builder" }),
+    msg("u2", "user", { content: "also post to #ops" }),
+    msg("a2", "ai", { agentId: "builder-1", agentName: "Workflow builder" }),
+  ];
+
+  it("marks a follow-up, and its target `updating` while it runs, then `updated`", () => {
+    const builds = [null, tile, null, followUp];
+    const live = workflowBuildTurns(messages, builds, "a2");
+    expect(live.get("a1")).toEqual({ followUp: false, previousDraftName: null, supersededBy: "updating" });
+    expect(live.get("a2")).toEqual({ followUp: true, previousDraftName: "Daily ops digest", supersededBy: null });
+    expect(workflowBuildTurns(messages, builds, null).get("a1")?.supersededBy).toBe("updated");
+  });
+
+  it("is no follow-up when the user sent /workflow again, or another agent answered", () => {
+    const again = messages.map((m) => (m.id === "u2" ? { ...m, command: { name: "workflow" } } : m));
+    expect(workflowBuildTurns(again, [null, tile, null, followUp], null).get("a2")?.followUp).toBe(false);
+    const other = messages.map((m) => (m.id === "a2" ? { ...m, agentId: "omni" } : m));
+    expect(workflowBuildTurns(other, [null, tile, null, null], null).get("a1")?.supersededBy).toBeNull();
+  });
+
+  it("follows up the last answer when it is the builder's, until the user leaves", () => {
+    const two = messages.slice(0, 2);
+    const builds = [null, tile];
+    expect(workflowFollowUpTarget(two, builds, { busy: false, leftFor: null })).toEqual({
+      messageId: "a1",
+      agentId: "builder-1",
+      agentName: "Workflow builder",
+      draftName: "Daily ops digest",
+    });
+    expect(workflowFollowUpTarget(two, builds, { busy: true, leftFor: null })).toBeNull();
+    expect(workflowFollowUpTarget(two, builds, { busy: false, leftFor: "a1" })).toBeNull();
+    expect(workflowFollowUpTarget(two, [null, null], { busy: false, leftFor: null })).toBeNull();
+    const withReply = [...two, msg("u3", "user"), msg("a3", "ai", { agentId: "omni" })];
+    expect(workflowFollowUpTarget(withReply, [null, tile, null, null], { busy: false, leftFor: null })).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The slash command and the send shapes
+// ---------------------------------------------------------------------------
+const WORKFLOW_ROW = {
+  name: "workflow",
+  kind: "agent",
+  description: "Build a workflow from a description",
+  argumentHint: "[what the workflow should do]",
+  readOnly: false,
+  source: "builtin",
+  available: true,
+  unavailableReason: null,
+  agent: "workflow-builder-v1",
+  agentName: "Workflow builder",
+};
+
+describe("the /workflow command", () => {
+  it("reads kind agent with the agent that answers, and lives in the text like a prompt", () => {
+    const [command] = SlashCommandListSchema.parse({ commands: [WORKFLOW_ROW] });
+    expect(command).toMatchObject({ name: "workflow", kind: "agent", agent: "workflow-builder-v1", agentName: "Workflow builder" });
+    expect(offeredCommands([command!])).toHaveLength(1);
+    expect(takesText(command!)).toBe(true);
+    expect(findCommand("/workflow a daily digest of #ops", [command!])?.command.name).toBe("workflow");
+    expect(findCommand("/workflow", [command!])?.command.name).toBe("workflow");
+  });
+
+  const startResponse = { runId: "r1" } as unknown as InferenceStartResponse;
+  const conversation = {
+    id: "c1",
+    agent: { id: "omni", name: "Omni" },
+    messages: [msg("u1", "user"), msg("a1", "ai", { agentId: "builder-1" })],
+  };
+  const makeCtx = (overrides: Record<string, unknown> = {}) => ({
+    userId: "u", selectedAgent: "omni", isPrivateMode: false,
+    messages: conversation.messages, attachments: [] as File[], agents: [{ id: "omni", name: "Omni" }],
+    currentConversation: conversation,
+    currentMessage: "/workflow a daily digest of #ops", pendingCommand: { name: "workflow" }, isSendingMessage: false,
+    setMessages: vi.fn(), setCurrentMessage: vi.fn(), setPendingCommand: vi.fn(), setAttachments: vi.fn(),
+    setIsSendingMessage: vi.fn(), setCurrentConversation: vi.fn(), setConversations: vi.fn(), toast: vi.fn(),
+    setThinkingState: vi.fn(), setShowAiTransition: vi.fn(), streamAbortRef: { current: null },
+    beginInferenceRun: vi.fn(async () => startResponse), stopActiveInferenceRun: vi.fn(), persistUIState: vi.fn(),
+    ...overrides,
+  });
+  const sent = (ctx: ReturnType<typeof makeCtx>) => (ctx.beginInferenceRun.mock.calls[0] as unknown[])[0] as Record<string, any>;
+
+  it("sends /workflow <text> on the conversation's agent, the command beside the text", async () => {
+    const ctx = makeCtx();
+    await createInferenceHandlers(ctx as never).handleSendMessage();
+    expect(sent(ctx)).toMatchObject({
+      mode: "send",
+      agentId: "omni",
+      parentMessageId: "a1",
+      message: { content: "a daily digest of #ops", command: { name: "workflow" } },
+    });
+  });
+
+  it("sends /workflow alone (From this chat) with no text", async () => {
+    const ctx = makeCtx({ currentMessage: "/workflow " });
+    await createInferenceHandlers(ctx as never).handleSendMessage();
+    expect(sent(ctx).message).toMatchObject({ content: undefined, command: { name: "workflow" } });
+  });
+
+  it("starts a new chat (Describe it) on the user's agent", async () => {
+    const ctx = makeCtx({ messages: [], currentConversation: null });
+    await createInferenceHandlers(ctx as never).handleSendMessage();
+    expect(sent(ctx)).toMatchObject({ mode: "new", agentId: "omni", message: { command: { name: "workflow" } } });
+  });
+
+  it("sends a follow-up to the builder, under its answer, with no command", async () => {
+    const ctx = makeCtx({ currentMessage: "also post to #ops", pendingCommand: null, followUpAgentId: "builder-1" });
+    await createInferenceHandlers(ctx as never).handleSendMessage();
+    expect(sent(ctx)).toMatchObject({ mode: "send", agentId: "builder-1", parentMessageId: "a1" });
+    expect(sent(ctx).message.command).toBeUndefined();
+  });
+
+  it("runs a command on the conversation's agent even in builder mode", async () => {
+    const ctx = makeCtx({ followUpAgentId: "builder-1" });
+    await createInferenceHandlers(ctx as never).handleSendMessage();
+    expect(sent(ctx).agentId).toBe("omni");
+  });
+
+  it("explains the build limit (with when to retry) and the follow-up rule", () => {
+    const fallback = { title: "Error", description: "Failed" };
+    const limited = new ApiError("Too many builds", {
+      status: 429,
+      retryAfterSeconds: 700,
+      detailObject: { code: "build_rate_limited", retryAfter: 600, message: "Too many builds" },
+    });
+    expect(getInferenceStartErrorCopy(limited, fallback)).toEqual({
+      title: "Workflow build limit reached",
+      description: "You can start up to 10 workflow builds an hour. Try again in 10 minutes.",
+    });
+    const wrongAgent = new ApiError("Unknown or inactive agent.", { status: 400, detail: "Unknown or inactive agent." });
+    expect(getInferenceStartErrorCopy(wrongAgent, fallback).title).toBe("The Workflow builder can't answer here");
+    const plain429 = new ApiError("slow down", { status: 429 });
+    expect(getInferenceStartErrorCopy(plain429, fallback).title).toBe("Agent run limit reached");
+  });
+
+  it("carries the Describe it draft in the route state only", () => {
+    expect(composeDraftOf(composeDraftState(WORKFLOW_COMPOSE_DRAFT))).toBe("/workflow ");
+    expect(composeDraftOf(null)).toBeNull();
+    expect(composeDraftOf({ composeDraft: 3 })).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The card and the tile
+// ---------------------------------------------------------------------------
+function Where() {
+  const location = useLocation();
+  return <p data-testid="where">{location.pathname + location.search}</p>;
+}
+
+const renderCard = (
+  block: WorkflowBuildBlock,
+  run: "live" | "completed" | "cancelled" | "failed",
+  context: Partial<WorkflowBuildsContextValue> = {},
+) => {
+  const value: WorkflowBuildsContextValue = { userId: "u", turnOf: () => null, onStop: vi.fn(), ...context };
+  render(
+    <MemoryRouter initialEntries={["/c/c1"]}>
+      <WorkflowBuildsContext.Provider value={value}>
+        <Routes>
+          <Route path="*" element={<><WorkflowBuildCard block={block} run={run} messageId="a1" /><Where /></>} />
+        </Routes>
+      </WorkflowBuildsContext.Provider>
+    </MemoryRouter>,
+  );
+  return value;
+};
+
+describe("the build card", () => {
+  beforeEach(() => vi.mocked(discardAgentWorkflow).mockClear());
+
+  it("shows the stage, the progress, the graph and the log while building, with Stop", () => {
+    const ctx = renderCard(blockOf(FIRST_BUILD), "live");
+    const card = screen.getByTestId("workflow-build-card");
+    expect(within(card).getByTestId("workflow-build-status")).toHaveTextContent("Building workflow · Checking it…");
+    expect(within(card).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "90");
+    expect(within(card).getByTestId("workflow-build-graph")).toBeInTheDocument();
+    expect(within(card).getByText("No issues")).toBeInTheDocument();
+    fireEvent.click(within(card).getByRole("button", { name: "Stop building" }));
+    expect(ctx.onStop).toHaveBeenCalledTimes(1);
+  });
+
+  it("says Updating for a follow-up's build", () => {
+    renderCard(blockOf(FIRST_BUILD), "live", {
+      turnOf: () => ({ followUp: true, previousDraftName: "Daily ops digest", supersededBy: null }),
+    });
+    expect(screen.getByTestId("workflow-build-status")).toHaveTextContent("Updating · Checking it…");
+    expect(screen.getByText("Daily ops digest")).toBeInTheDocument();
+  });
+
+  it("becomes the tile: name, steps, issues, assumptions, Open draft", () => {
+    renderCard(
+      blockOf([...FIRST_BUILD, draftEvent({ ...DRAFT, issues: [{ message: "Pick a channel.", severity: "error" }, { message: "x", severity: "error" }] })]),
+      "completed",
+    );
+    const tile = screen.getByTestId("workflow-draft-tile");
+    expect(within(tile).getByText("Daily ops digest")).toBeInTheDocument();
+    expect(within(tile).getByText("Workflow draft · 3 steps")).toBeInTheDocument();
+    expect(within(tile).getByTestId("workflow-draft-issues")).toHaveTextContent("2 issues to fix");
+    expect(within(tile).getByText("Runs at 09:00 in your timezone")).toBeInTheDocument();
+    fireEvent.click(within(tile).getByRole("button", { name: "Open draft" }));
+    expect(screen.getByTestId("where")).toHaveTextContent(workflowFromChatPath("wf_1"));
+  });
+
+  it("says Ready to review with no issues, and Discard asks first", async () => {
+    renderCard(blockOf([...FIRST_BUILD, draftEvent(DRAFT)]), "completed");
+    expect(screen.getByText("Ready to review")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+    expect(discardAgentWorkflow).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Discard" }));
+    await waitFor(() => expect(discardAgentWorkflow).toHaveBeenCalledWith("u", "wf_1"));
+    expect(await screen.findByTestId("workflow-draft-gone")).toHaveTextContent("Discarded “Daily ops digest”.");
+  });
+
+  it("shows Updating… on the tile a follow-up is changing, then steps back", () => {
+    const done = blockOf([...FIRST_BUILD, draftEvent({ ...DRAFT, workflowId: "wf_2", buildId: "b1" })]);
+    renderCard(done, "completed", {
+      turnOf: () => ({ followUp: false, previousDraftName: null, supersededBy: "updating" }),
+    });
+    expect(screen.getByTestId("workflow-draft-tile")).toHaveAttribute("data-state", "updating");
+    expect(screen.getByText("Updating…")).toBeInTheDocument();
+  });
+
+  it("steps back to one line once a follow-up below replaced it", () => {
+    renderCard(blockOf([...FIRST_BUILD, draftEvent({ ...DRAFT, workflowId: "wf_3" })]), "completed", {
+      turnOf: () => ({ followUp: false, previousDraftName: null, supersededBy: "updated" }),
+    });
+    expect(screen.getByTestId("workflow-draft-superseded")).toHaveTextContent("updated below");
+  });
+
+  it("says stopped when the user stopped it before a draft", () => {
+    renderCard(blockOf(FIRST_BUILD), "cancelled");
+    expect(screen.getByTestId("workflow-build-ended")).toHaveAttribute("data-phase", "stopped");
+    expect(screen.getByText("Stopped. The draft keeps what was built so far.")).toBeInTheDocument();
+  });
+
+  it("replays from a finalized timeline (reload) as the tile", () => {
+    const events = [...FIRST_BUILD, draftEvent({ ...DRAFT, workflowId: "wf_4" })];
+    const timeline = finalizeTimeline(reduceTimelineEvents(createTimeline(), events), "completed");
+    renderCard(lastBuildBlock(timeline)!, "completed");
+    expect(screen.getByTestId("workflow-draft-tile")).toBeInTheDocument();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The builder's banner
+// ---------------------------------------------------------------------------
+describe("the Draft from chat banner", () => {
+  const renderBanner = (chatDraft: Parameters<typeof BuilderBanners>[0]["chatDraft"]) =>
+    render(
+      <BuilderBanners
+        chatDraft={chatDraft}
+        draftNotice="from a template"
+        onDismissDraftNotice={vi.fn()}
+        preview={null}
+        mobile={false}
+        restoring={null}
+        onRestorePreview={vi.fn()}
+        onOpenHistory={vi.fn()}
+        onClosePreview={vi.fn()}
+      />,
+    );
+
+  it("offers Save, Discard and Back to chat (and hides the template banner)", () => {
+    const chatDraft = { saving: false, onSave: vi.fn(), onDiscard: vi.fn(), onBackToChat: vi.fn() };
+    renderBanner(chatDraft);
+    const banner = screen.getByTestId("workflow-chat-draft-banner");
+    expect(banner).toHaveTextContent("Draft from chat");
+    expect(screen.queryByTestId("workflow-draft-banner")).toBeNull();
+    fireEvent.click(within(banner).getByRole("button", { name: "Save" }));
+    fireEvent.click(within(banner).getByRole("button", { name: "Discard" }));
+    fireEvent.click(within(banner).getByRole("button", { name: "Back to chat" }));
+    expect(chatDraft.onSave).toHaveBeenCalledTimes(1);
+    expect(chatDraft.onDiscard).toHaveBeenCalledTimes(1);
+    expect(chatDraft.onBackToChat).toHaveBeenCalledTimes(1);
+  });
+
+  it("has no Back to chat when not opened from the chat, and none of it once saved", () => {
+    renderBanner({ saving: true, onSave: vi.fn(), onDiscard: vi.fn(), onBackToChat: null });
+    const banner = screen.getByTestId("workflow-chat-draft-banner");
+    expect(within(banner).queryByRole("button", { name: "Back to chat" })).toBeNull();
+    expect(within(banner).getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
+  it("shows nothing for a saved draft", () => {
+    renderBanner(null);
+    expect(screen.queryByTestId("workflow-chat-draft-banner")).toBeNull();
+    expect(screen.getByTestId("workflow-draft-banner")).toBeInTheDocument();
+  });
+});

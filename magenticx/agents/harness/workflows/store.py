@@ -223,11 +223,17 @@ class WorkflowStore:
 
     # -- definitions -------------------------------------------------------
     async def list(self, owner_user_id: str, *, limit: int, offset: int) -> list[dict[str, Any]]:
-        """One page of the owner's workflows, most recently changed first."""
+        """One page of the owner's workflows, most recently changed first.
+
+        An unsaved agent draft (``origin='agent'``, ``status='draft'``: the
+        Workflow builder made it and the user has not kept it yet) is not
+        listed; it is opened from its chat card by id.
+        """
         async with self._pool.connection() as conn:
             cur = await conn.execute(
                 f"SELECT {_SUMMARY_COLUMNS} FROM workflow_definitions "  # nosec B608
-                "WHERE owner_user_id = %s ORDER BY updated_at DESC, id LIMIT %s OFFSET %s",
+                "WHERE owner_user_id = %s AND NOT (origin = 'agent' AND status = 'draft') "
+                "ORDER BY updated_at DESC, id LIMIT %s OFFSET %s",
                 (owner_user_id, min(limit, MAX_LIST_LIMIT), offset),
             )
             rows = await cur.fetchall()
@@ -379,6 +385,58 @@ class WorkflowStore:
                 (Jsonb(notify), workflow_id, owner_user_id),
             )
         return cur.rowcount > 0
+
+    async def keep(self, owner_user_id: str, workflow_id: str) -> bool:
+        """Save a draft workflow (``status = 'active'``): it is listed from now on.
+
+        Nothing is published and the draft is untouched; keeping one already
+        kept is a no-op. ``False`` when it is not the owner's.
+        """
+        async with self._pool.connection() as conn:
+            cur = await conn.execute(
+                "UPDATE workflow_definitions SET status = 'active', updated_at = CASE WHEN status = 'active' "
+                "THEN updated_at ELSE now() END WHERE id = %s AND owner_user_id = %s",
+                (workflow_id, owner_user_id),
+            )
+        return cur.rowcount > 0
+
+    async def discard(self, owner_user_id: str, workflow_id: str) -> str:
+        """Delete an unsaved, never-published draft made for the owner (an agent's or a template's).
+
+        One conditional ``DELETE``: only ``origin`` agent or template, ``status``
+        draft, nothing ever live. Returns ``deleted``, ``not_found`` (not the
+        owner's, or gone) or ``not_discardable`` (the owner's, but kept,
+        published or their own).
+        """
+        async with self._pool.connection() as conn:
+            cur = await conn.execute(
+                "DELETE FROM workflow_definitions WHERE id = %s AND owner_user_id = %s "
+                "AND origin IN ('agent', 'template') AND status = 'draft' AND live_version_no IS NULL",
+                (workflow_id, owner_user_id),
+            )
+            if cur.rowcount > 0:
+                return "deleted"
+            cur = await conn.execute(
+                "SELECT 1 FROM workflow_definitions WHERE id = %s AND owner_user_id = %s",
+                (workflow_id, owner_user_id),
+            )
+            exists = await cur.fetchone()
+        return "not_discardable" if exists is not None else "not_found"
+
+    async def sweep_agent_drafts(self, *, older_than_days: int) -> list[tuple[str, str]]:
+        """Delete agent drafts nobody kept for ``older_than_days`` (never-published, still ``draft``).
+
+        Returns ``(owner_user_id, workflow_id)`` of each one deleted.
+        """
+        async with self._pool.connection() as conn:
+            cur = await conn.execute(
+                "DELETE FROM workflow_definitions WHERE origin = 'agent' AND status = 'draft' "
+                "AND live_version_no IS NULL AND updated_at < now() - make_interval(days => %s) "
+                "RETURNING owner_user_id, id",
+                (older_than_days,),
+            )
+            rows = await cur.fetchall()
+        return [(row["owner_user_id"], str(row["id"])) for row in rows]
 
     async def delete(self, owner_user_id: str, workflow_id: str) -> bool:
         """Delete a workflow; versions and persisted state go with it (cascade)."""

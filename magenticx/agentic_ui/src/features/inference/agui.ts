@@ -25,6 +25,9 @@ export const TOKEN_USAGE_EVENT_TYPE = "TOKEN_USAGE" as const;
 export const PRESENT_ARTIFACT_EVENT_TYPE = "PRESENT_ARTIFACT" as const;
 export const RENDER_CHART_EVENT_TYPE = "RENDER_CHART" as const;
 export const CONTEXT_COMPACTION_EVENT_TYPE = "CONTEXT_COMPACTION" as const;
+// The Workflow builder's card (plan 50 §3.8.5): its progress, then its draft tile.
+export const WORKFLOW_BUILD_EVENT_TYPE = "WORKFLOW_BUILD" as const;
+export const WORKFLOW_DRAFT_EVENT_TYPE = "WORKFLOW_DRAFT" as const;
 // Async sub-agents (plan 41 §14.4), inside a run's own stream.
 export const TASK_LAUNCHED_EVENT_TYPE = "TASK_LAUNCHED" as const;
 export const TASK_SETTLED_INLINE_EVENT_TYPE = "TASK_SETTLED_INLINE" as const;
@@ -253,4 +256,50 @@ export const RenderChartPayloadSchema = z.object({
   stacked: z.boolean().nullish(),
   horizontal: z.boolean().nullish(),
   show_values: z.boolean().nullish(),
+});
+
+// ------------------------------------------------------
+// Workflow builder card (plan 50 §3.8.5)
+// ------------------------------------------------------
+// Card events are camelCase with nulls dropped (the agents service's
+// `card_value`), so absent fields are optional; nullish still accepts a null.
+export const WORKFLOW_BUILD_STAGES = ["asking", "planning", "building", "checking", "done", "failed"] as const;
+
+export const WorkflowBuildGraphSchema = z.object({
+  nodes: z
+    .array(z.object({ id: z.string(), kind: z.string(), label: z.string().nullish() }))
+    .max(200),
+  edges: z
+    .array(z.object({ source: z.string(), target: z.string(), branch: z.string().nullish() }))
+    .max(400),
+});
+
+export const WorkflowBuildPayloadSchema = z.object({
+  buildId: z.string().min(1),
+  workflowId: z.string().nullish(),
+  stage: z.enum(WORKFLOW_BUILD_STAGES),
+  log: z.object({ ts: z.number(), text: z.string().max(300) }).nullish(),
+  graph: WorkflowBuildGraphSchema.nullish(),
+  progress: z.number().min(0).max(1),
+});
+
+export const WorkflowDraftPayloadSchema = z.object({
+  buildId: z.string().min(1),
+  workflowId: z.string().min(1),
+  name: z.string().max(120),
+  steps: z.number().int().min(0),
+  issues: z
+    .array(
+      z.object({
+        nodeId: z.string().nullish(),
+        path: z.string().nullish(),
+        message: z.string(),
+        severity: z.enum(["error", "warning"]).nullish(),
+      }),
+    )
+    .max(50)
+    .nullish(),
+  assumptions: z.array(z.string()).max(10).nullish(),
+  summary: z.string().nullish(),
+  status: z.enum(["done", "finished_with_issues", "stopped"]),
 });

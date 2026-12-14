@@ -5,7 +5,7 @@ import type {
   WorkflowSpec,
   WorkflowTimelineRow,
 } from "@/shared/lib/types";
-import { kindView, nodeLabel } from "./kinds";
+import { kindView, nodeLabel } from "@/shared/lib/workflowKinds";
 
 /**
  * The execution timeline as rows: one per execution, in the order they

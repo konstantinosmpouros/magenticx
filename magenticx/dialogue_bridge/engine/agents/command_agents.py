@@ -1,0 +1,230 @@
+"""Agent commands in the bridge (plan 50 R10): who answers a ``/workflow`` turn, and how often.
+
+An ``agent`` command (``/workflow``) hands **one turn** to the platform agent the
+agents service's command catalog names for it (the Workflow builder) — the slug
+comes from the catalog row (:class:`schema.CommandOut.agent`), never from the
+client and never hardcoded here. Such an agent is ``hidden``: never in the
+picker, never the conversation's agent (``records.create_inference_run_record``
+leaves ``conversation.agent`` alone), and it runs only:
+
+* on a turn whose message carries its command (``messages.command``), or
+* on a **follow-up** — a turn whose user message replies to one of that
+  agent's own answers. The client asks for it by sending the hidden agent's id
+  as ``agentId``; anything else (a new branch elsewhere, the first turn) is a
+  400 like an unknown agent. The client leaves "builder mode" by sending the
+  conversation's own agent again. A retry re-runs its prompt's command, or is
+  a follow-up when its prompt was.
+
+Every run on a hidden agent counts against its user's **build limit**
+(:data:`BUILDS_PER_HOUR`, a fixed hourly window in Redis): past it the start is
+a 429 with ``Retry-After``, before anything is written. Redis unreachable is a
+503 — the limit fails closed.
+
+What such a run gets in its context (:func:`command_agent_context`): the result
+its answer continues (``command_target``: the draft of the answer the user
+replied to, read from that answer's card events — the agents service checks it
+is really that conversation's agent draft) and the owner's agents and models
+(``owner_catalog``) — the bridge owns both lists, so the agent's tools read
+them from the run, never from the model.
+"""
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import time
+from typing import Any, Iterable
+
+from fastapi import HTTPException, status
+from redis import asyncio as aioredis
+from redis.exceptions import RedisError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from core.cache import create_redis_client
+from core.database import AgentTable, MessageTable
+from core.logging import get_logger, hash_identifier
+from engine.agents import model_availability
+from engine.agents.catalog import (
+    get_cached_agents,
+    get_platform_agent_by_slug,
+    is_hidden_agent,
+    list_user_agents,
+)
+from schema import CommandOut
+
+logger = get_logger(__name__)
+
+#: Builds (runs on a hidden command agent) one user may start per hour.
+BUILDS_PER_HOUR = 10
+_WINDOW_SECONDS = 3600
+#: Most agents / models one run's ``owner_catalog`` lists.
+MAX_CATALOG_AGENTS = 50
+MAX_CATALOG_MODELS = 60
+_MAX_DESCRIPTION = 500
+#: Card events whose ``value`` names the result a follow-up continues (event → key).
+RESULT_EVENTS = {"WORKFLOW_DRAFT": "workflowId", "WORKFLOW_BUILD": "workflowId"}
+
+_UNAVAILABLE = "This command is unavailable right now."
+_LIMIT_UNAVAILABLE = "Builds can't be started right now. Try again in a moment."
+
+
+class BuildLimiter:
+    """Fixed hourly windows per user on builds (``agentcmd:builds:<user hash>:<hour>``).
+
+    A holder with a lazily opened client, so tests point it at their in-process
+    Redis (``tests/dialogue_bridge/conftest.py`` ``_REDIS_HOLDERS``).
+    """
+
+    _PREFIX = "agentcmd:builds:"
+
+    def __init__(self) -> None:
+        self._client: aioredis.Redis | None = None
+        self._lock = asyncio.Lock()
+
+    async def _get_client(self) -> aioredis.Redis:
+        if self._client is not None:
+            return self._client
+        async with self._lock:
+            if self._client is None:
+                self._client = create_redis_client()
+        return self._client
+
+    async def hit(self, user_id: str) -> None:
+        """Count one build; 429 (``Retry-After``) past the limit, 503 without Redis."""
+        now = time.time()
+        window = int(now // _WINDOW_SECONDS)
+        user_key = hashlib.sha256(user_id.encode("utf-8")).hexdigest()[:24]
+        key = f"{self._PREFIX}{user_key}:{window}"
+        try:
+            client = await self._get_client()
+            pipe = client.pipeline(transaction=False)
+            pipe.incr(key)
+            pipe.expire(key, _WINDOW_SECONDS + 60)
+            count = int((await pipe.execute())[0])
+        except RedisError as exc:
+            logger.warning("agent_command_limit_unavailable", "Could not count a build; refusing it",
+                           error_type=type(exc).__name__)
+            raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_LIMIT_UNAVAILABLE) from exc
+        if count > BUILDS_PER_HOUR:
+            retry_after = max(1, int((window + 1) * _WINDOW_SECONDS - now))
+            logger.info("agent_command_rate_limited", "A build was refused by its hourly limit",
+                        user_ref=hash_identifier(user_id), retry_after=retry_after)
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail={"code": "build_rate_limited", "retryAfter": retry_after,
+                        "message": f"You can start {BUILDS_PER_HOUR} builds an hour. Try again later."},
+                headers={"Retry-After": str(retry_after)},
+            )
+
+
+build_limiter = BuildLimiter()
+
+
+async def command_agent(command: CommandOut) -> AgentTable:
+    """The platform agent an ``agent`` command's catalog row names; 503 when it is not there."""
+    agent = await get_platform_agent_by_slug(command.agent) if command.agent else None
+    if agent is None:
+        logger.warning("agent_command_agent_missing", "An agent command's agent is not registered",
+                       command=command.name)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_UNAVAILABLE)
+    return agent
+
+
+def _replied_answer(messages: Iterable[MessageTable], user_message_id: str) -> MessageTable | None:
+    """The AI answer ``user_message_id`` replies to (its parent), or ``None``."""
+    by_id = {m.id: m for m in messages}
+    user_message = by_id.get(user_message_id)
+    parent = by_id.get(user_message.parent_message_id) if user_message is not None else None
+    return parent if parent is not None and parent.sender == "ai" else None
+
+
+def is_follow_up(messages: Iterable[MessageTable], user_message_id: str, agent_id: str) -> bool:
+    """Whether the turn's user message replies to an answer ``agent_id`` gave."""
+    answer = _replied_answer(messages, user_message_id)
+    return answer is not None and answer.agent_id == agent_id
+
+
+async def route_turn(
+    agent: AgentTable,
+    command: CommandOut | None,
+    *,
+    messages: Iterable[MessageTable],
+    user_message_id: str,
+) -> AgentTable:
+    """The agent that answers this turn.
+
+    An ``agent`` command's own agent; else ``agent`` — refused (400, like an
+    unknown agent) when it is hidden and the turn is not a follow-up to one of
+    its answers.
+    """
+    if command is not None and command.kind == "agent":
+        return await command_agent(command)
+    if is_hidden_agent(agent) and not is_follow_up(messages, user_message_id, agent.id):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Unknown or inactive agent.")
+    return agent
+
+
+async def check_build_start(db: AsyncSession, user_id: str, agent: AgentTable) -> None:
+    """Before a run on a hidden agent is created: its models (the usual provider
+    refusal), then one build counted against the hourly limit."""
+    await model_availability.require_run_models(db, user_id, agent)
+    await build_limiter.hit(user_id)
+
+
+def _result_id(answer: MessageTable | None) -> str | None:
+    """The newest result id an answer's card events name (``RESULT_EVENTS``), or ``None``."""
+    events = answer.raw_events if answer is not None and isinstance(answer.raw_events, list) else []
+    for event in reversed(events):
+        if not isinstance(event, dict) or event.get("type") != "CUSTOM":
+            continue
+        key = RESULT_EVENTS.get(str(event.get("name")))
+        value = event.get("value") if isinstance(event.get("value"), dict) else {}
+        found = value.get(key) if key else None
+        if isinstance(found, str) and found:
+            return found[:128]
+    return None
+
+
+async def _owner_agents(db: AsyncSession, user_id: str) -> list[dict[str, Any]]:
+    rows = [*get_cached_agents(), *await list_user_agents(db, user_id)]
+    return [
+        {"id": a.id, "name": a.name, "description": (a.description or "")[:_MAX_DESCRIPTION],
+         "kind": "custom" if a.owner_user_id else "platform"}
+        for a in rows if not is_hidden_agent(a)
+    ][:MAX_CATALOG_AGENTS]
+
+
+async def _owner_models(db: AsyncSession, user_id: str) -> list[dict[str, Any]]:
+    try:
+        choices = await model_availability.builder_model_choices(db, user_id)
+    except HTTPException:
+        return []  # the catalogue is down: the agent offers the default model only
+    return [{"spec": c["id"], "name": c["label"], "provider": c["provider"]} for c in choices][:MAX_CATALOG_MODELS]
+
+
+async def command_agent_context(
+    db: AsyncSession, user_id: str, agent: Any, *, messages: Iterable[MessageTable], user_message_id: str | None
+) -> dict[str, Any]:
+    """The run context a hidden (command) agent's run adds; ``{}`` for any other agent."""
+    if not is_hidden_agent(agent):
+        return {}
+    context: dict[str, Any] = {
+        "owner_catalog": {"agents": await _owner_agents(db, user_id), "models": await _owner_models(db, user_id)},
+    }
+    answer = _replied_answer(messages, user_message_id) if user_message_id else None
+    if answer is not None and answer.agent_id == agent.id:
+        result_id = _result_id(answer)
+        if result_id is not None:
+            context["command_target"] = {"result_id": result_id}
+    return context
+
+
+__all__ = [
+    "BUILDS_PER_HOUR",
+    "BuildLimiter",
+    "build_limiter",
+    "check_build_start",
+    "command_agent",
+    "command_agent_context",
+    "is_follow_up",
+    "route_turn",
+]

@@ -9,13 +9,16 @@
   can never add a capability.
 
 An ``action`` (``/compact``, ``/new`` …) runs in the app and never reaches a
-run; a ``prompt`` command rewrites that one turn and nothing after it.
+run; a ``prompt`` command rewrites that one turn and nothing after it; an
+``agent`` command (``/workflow``) does the same on the agent it names, which
+the bridge runs for that turn only.
 """
 from harness.commands.policy import command_permissions
 from harness.commands.registry import (
     AgentFacts,
     CommandInvocation,
     CommandRefused,
+    agent_command_for,
     builtin_commands,
     list_commands,
     lookup_command,
@@ -30,6 +33,7 @@ __all__ = [
     "CommandInvocation",
     "CommandRefused",
     "CommandSpec",
+    "agent_command_for",
     "apply_command",
     "builtin_commands",
     "command_permissions",

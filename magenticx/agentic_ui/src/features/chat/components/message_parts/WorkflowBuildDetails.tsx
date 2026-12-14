@@ -1,0 +1,155 @@
+/**
+ * "Open details" of a Workflow builder card (plan 50 R10, the preview's
+ * `DetailsPanel`): the build's full activity log as a timeline, the steps so
+ * far, and — once drafted — the issues left, the assumptions it made and its
+ * summary. A side sheet on a wide screen, a bottom sheet on a phone: the
+ * shared shadcn `Sheet` (one Radix dialog: focus trap, Escape, the scrim
+ * closes it).
+ */
+import type { CSSProperties } from "react";
+import { X } from "lucide-react";
+
+import type { WorkflowBuildBlock } from "@/shared/lib/types";
+import { cn } from "@/shared/lib/utils";
+import { humanizeKind, kindMeta, WORKFLOW_KIND_TILE } from "@/shared/lib/workflowKinds";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/shared/ui/sheet";
+import { stageLabel } from "@/features/chat/lib/workflowBuildView";
+
+const SECTION_TITLE = "mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground";
+
+const timeOf = (ts: number): string =>
+  new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
+export function WorkflowBuildDetails({
+  open,
+  onOpenChange,
+  compact,
+  block,
+  title,
+  running,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  compact: boolean;
+  block: WorkflowBuildBlock;
+  title: string;
+  running: boolean;
+}) {
+  const draft = block.draft;
+  const nodes = block.graph?.nodes ?? [];
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent
+        side={compact ? "bottom" : "right"}
+        hideClose
+        className={cn(
+          "flex flex-col gap-0 border-border bg-card p-0",
+          compact ? "h-[78dvh] rounded-t-[1.6rem]" : "w-[24rem] max-w-[calc(100vw-2rem)] sm:max-w-[24rem]",
+        )}
+      >
+        {compact ? <span className="mx-auto mt-2 block h-1 w-10 rounded-full bg-border" aria-hidden /> : null}
+        <header className="flex items-start gap-3 px-4 pb-3 pt-4">
+          <div className="min-w-0 flex-1">
+            <SheetDescription className="text-[10px] font-semibold uppercase tracking-[0.16em] text-primary/80">
+              {running ? "Building workflow" : "Workflow build"}
+            </SheetDescription>
+            <SheetTitle className="truncate text-[16px] font-semibold">{title}</SheetTitle>
+          </div>
+          <button
+            type="button"
+            onClick={() => onOpenChange(false)}
+            className="flex h-9 w-9 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring"
+            aria-label="Close details"
+          >
+            <X className="h-4 w-4" aria-hidden />
+          </button>
+        </header>
+        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-4 pb-8">
+          <section>
+            <p className={SECTION_TITLE}>Activity</p>
+            {block.log.length ? (
+              <ol className="relative space-y-3 border-l border-border pl-4" aria-label="Build activity">
+                {block.log.map((line, index) => {
+                  const now = running && index === block.log.length - 1;
+                  return (
+                    <li key={`${index}:${line.ts}`} className="relative">
+                      <span
+                        className={cn(
+                          "absolute -left-[1.32rem] top-1 flex h-3 w-3 items-center justify-center rounded-full border-2 bg-card",
+                          now ? "border-primary" : line.stage === "failed" ? "border-destructive" : "border-success",
+                        )}
+                        aria-hidden
+                      />
+                      <p className="text-[13px] font-medium text-foreground">
+                        {stageLabel(line.stage)}
+                        {now ? <span className="ml-1 shimmer-text motion-safe:animate-shimmer-text">· now</span> : null}
+                        <span className="ml-2 text-[11px] font-normal tabular-nums text-muted-foreground">{timeOf(line.ts)}</span>
+                      </p>
+                      <p className="text-[12.5px] leading-5 text-muted-foreground">{line.text}</p>
+                    </li>
+                  );
+                })}
+              </ol>
+            ) : (
+              <p className="text-[12.5px] text-muted-foreground">Nothing yet.</p>
+            )}
+          </section>
+          {nodes.length ? (
+            <section>
+              <p className={SECTION_TITLE}>{draft ? "Steps" : "Steps so far"}</p>
+              <ul className="flex flex-wrap gap-1.5">
+                {nodes.map((node) => {
+                  const meta = kindMeta(node.kind);
+                  const Icon = meta.icon;
+                  return (
+                    <li key={node.id} className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2 py-0.5 text-[12px] text-foreground">
+                      <span
+                        className={cn(WORKFLOW_KIND_TILE, "h-4 w-4 rounded-[5px] [&_svg]:h-2.5 [&_svg]:w-2.5")}
+                        style={{ "--wf-accent": meta.accent } as CSSProperties}
+                      >
+                        <Icon aria-hidden />
+                      </span>
+                      {node.label || humanizeKind(node.kind)}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ) : null}
+          {draft?.issues.length ? (
+            <section>
+              <p className={SECTION_TITLE}>Left to fix</p>
+              <ul className="space-y-1.5">
+                {draft.issues.map((issue, index) => (
+                  <li key={index} className="flex gap-2 text-[12.5px] leading-5">
+                    <span
+                      className={cn("mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full", issue.severity === "error" ? "bg-destructive" : "bg-warning")}
+                      aria-hidden
+                    />
+                    <span className="min-w-0 text-foreground">{issue.message}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+          {draft?.assumptions.length ? (
+            <section>
+              <p className={SECTION_TITLE}>Assumptions</p>
+              <ul className="space-y-1.5 text-[12.5px] leading-5 text-muted-foreground">
+                {draft.assumptions.map((assumption, index) => (
+                  <li key={index}>· {assumption}</li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+          {draft?.summary ? (
+            <section>
+              <p className={SECTION_TITLE}>Summary</p>
+              <p className="whitespace-pre-line text-[13px] leading-6 text-foreground">{draft.summary}</p>
+            </section>
+          ) : null}
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}

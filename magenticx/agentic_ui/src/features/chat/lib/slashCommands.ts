@@ -18,15 +18,24 @@ export type ClientAction = (typeof CLIENT_ACTIONS)[number];
 export const isClientAction = (name: string): name is ClientAction =>
   (CLIENT_ACTIONS as readonly string[]).includes(name);
 
-/** The commands the composer can offer: every prompt command, and the actions it can run. */
+/**
+ * A command whose turn another agent answers (plan 50 R10, `kind: "agent"`):
+ * `/workflow` → the Workflow builder. In the composer it behaves exactly like
+ * a prompt command — it stays in the text and travels as `message.command`.
+ */
+export const isAgentCommand = (command: SlashCommand): boolean => command.kind === "agent";
+
+/** The commands the composer can offer: every prompt and agent command, and the actions it can run. */
 export function offeredCommands(catalog: SlashCommand[]): SlashCommand[] {
-  return catalog.filter((command) => command.kind === "prompt" || isClientAction(command.name));
+  return catalog.filter(
+    (command) => command.kind === "prompt" || isAgentCommand(command) || isClientAction(command.name),
+  );
 }
 
-/** A command that lives in the text and runs with it: every prompt command,
- *  and an action that takes an argument (`/rename [title]`). */
+/** A command that lives in the text and runs with it: every prompt and agent
+ *  command, and an action that takes an argument (`/rename [title]`). */
 export const takesText = (command: SlashCommand): boolean =>
-  command.kind === "prompt" || Boolean(command.argumentHint);
+  command.kind === "prompt" || isAgentCommand(command) || Boolean(command.argumentHint);
 
 /** A `/word` being typed at the caret: where it sits in the draft, and the word. */
 export type CaretToken = { start: number; end: number; query: string };

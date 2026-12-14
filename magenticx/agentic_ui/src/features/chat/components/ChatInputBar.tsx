@@ -39,6 +39,8 @@ export type ChatInputBarProps = {
   /** Replace "top-1/2 -translate-y-1/2" with anything you want */
   positionClass?: string;
   mode?: ChatInputMode;
+  /** Who the next message goes to when it is not `currentAgent` (the Workflow builder in builder mode): names the placeholder. */
+  answeringAgentName?: string | null;
   /**
    * Gate the voice-bar mount even when mode === "voice". Used by the empty-conversation
    * sequencing so the persona is fully animated in before the voice-bar slides up at
@@ -177,6 +179,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
   const {
     positionClass = "top-1/2 -translate-y-1/2",
     mode = "chat",
+    answeringAgentName = null,
     voiceBarVisible = true,
     chatBarVisible = true,
     isMessagesEmpty = false,
@@ -272,9 +275,11 @@ export function ChatInputBar(props: ChatInputBarProps) {
   }, [currentAgent?.name]);
 
   // No agent selected → keep the placeholder vague rather than naming one.
-  const messagePlaceholder = agentDisplayName
-    ? `Message ${agentDisplayName}...`
-    : "Type a message...";
+  const messagePlaceholder = answeringAgentName
+    ? `Ask the ${answeringAgentName} for changes...`
+    : agentDisplayName
+      ? `Message ${agentDisplayName}...`
+      : "Type a message...";
   const hasDraft = Boolean(currentMessage.trim() || attachments.length > 0);
   // A draft typed while the run streams is queued, not refused (plan 41).
   const queueOnSend = Boolean(isStreaming && canQueueWhileStreaming && hasDraft);

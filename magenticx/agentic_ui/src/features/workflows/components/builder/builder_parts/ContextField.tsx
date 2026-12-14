@@ -3,7 +3,7 @@ import { ArrowDownRight, Minus, Plus } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
 import { Checkbox } from "@/shared/ui/checkbox";
 import type { WorkflowContextConfig, WorkflowSpec, WorkflowStepOption } from "@/shared/lib/types";
-import { kindMeta } from "@/features/workflows/lib/kinds";
+import { kindMeta } from "@/shared/lib/workflowKinds";
 import {
   CODE_CONTEXT_KEY,
   CONTEXT_COUNT_MAX,

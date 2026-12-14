@@ -1,15 +1,17 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Eye, History, Loader2, RotateCcw, X } from "lucide-react";
+import { ArrowLeft, Eye, History, Loader2, MessageSquareText, RotateCcw, Save, Trash2, X } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
 import { BAR_PRIMARY, BAR_SECONDARY } from "@/features/workflows/lib/builder/consts";
 
 /**
- * The builder's banners under its header: a draft from a template not yet
- * reviewed ("nothing runs until you publish", plan 50 R5), and a kept
- * version previewed read-only.
+ * The builder's banners under its header: a draft the Workflow builder made
+ * in a chat, not saved yet ("Draft from chat": Save / Discard, plan 50 R10),
+ * a draft from a template not yet reviewed ("nothing runs until you
+ * publish", plan 50 R5), and a kept version previewed read-only.
  */
 export function BuilderBanners({
+  chatDraft,
   draftNotice,
   onDismissDraftNotice,
   preview,
@@ -19,6 +21,17 @@ export function BuilderBanners({
   onOpenHistory,
   onClosePreview,
 }: {
+  /**
+   * A Workflow builder draft not saved yet: Save makes it a normal draft
+   * (listed with the workflows), Discard deletes it, Back to chat (when it
+   * was opened from its chat tile) returns to the conversation.
+   */
+  chatDraft?: {
+    saving: boolean;
+    onSave: () => void;
+    onDiscard: () => void;
+    onBackToChat: (() => void) | null;
+  } | null;
   /** Where the unreviewed draft came from ("from a template"), or null for no banner. */
   draftNotice: string | null;
   onDismissDraftNotice: () => void;
@@ -33,7 +46,69 @@ export function BuilderBanners({
   return (
     <>
       <AnimatePresence initial={false}>
-        {draftNotice && preview === null ? (
+        {chatDraft && preview === null ? (
+          <motion.div
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: reduceMotion ? 0 : 0.2, ease: "easeOut" }}
+            className="flex-shrink-0 border-b border-primary/20 bg-primary/[0.06]"
+            role="status"
+            data-testid="workflow-chat-draft-banner"
+          >
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2">
+              {/* A phone puts the buttons on their own row, so the text keeps the width. */}
+              <div className={cn("flex min-w-0 flex-1 items-center gap-3", mobile && "basis-full")}>
+                <MessageSquareText className="h-4 w-4 flex-shrink-0 text-primary" aria-hidden />
+                <p className="min-w-0 flex-1 text-[13px] text-foreground">
+                  <span className="font-semibold">Draft from chat</span>
+                  <span className="text-muted-foreground">
+                    {" "}
+                    · review it; nothing runs until you save and publish it.
+                  </span>
+                </p>
+              </div>
+              <div className={cn("flex items-center gap-2", mobile && "ml-auto")}>
+                {chatDraft.onBackToChat ? (
+                  <button
+                    type="button"
+                    className={cn(BAR_SECONDARY, "px-3 py-1 text-xs")}
+                    onClick={chatDraft.onBackToChat}
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
+                    {mobile ? "Chat" : "Back to chat"}
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  className={cn(BAR_SECONDARY, "px-3 py-1 text-xs")}
+                  onClick={chatDraft.onDiscard}
+                  disabled={chatDraft.saving}
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                  Discard
+                </button>
+                <button
+                  type="button"
+                  className={cn(BAR_PRIMARY, "px-3 py-1 text-xs")}
+                  onClick={chatDraft.onSave}
+                  disabled={chatDraft.saving}
+                >
+                  {chatDraft.saving ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                  ) : (
+                    <Save className="h-3.5 w-3.5" aria-hidden />
+                  )}
+                  Save
+                </button>
+              </div>
+            </div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+
+      <AnimatePresence initial={false}>
+        {draftNotice && !chatDraft && preview === null ? (
           <motion.div
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}

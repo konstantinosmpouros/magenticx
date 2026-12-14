@@ -7,7 +7,7 @@ import type {
   WorkflowSpec,
 } from "@/shared/lib/types";
 import type { WorkflowFlowEdge, WorkflowFlowNode, WorkflowNoteFlowNode } from "@/features/workflows/lib/graph";
-import { nodeLabel } from "@/features/workflows/lib/kinds";
+import { nodeLabel } from "@/shared/lib/workflowKinds";
 import {
   backEdgeFloor,
   backEdgeSide,

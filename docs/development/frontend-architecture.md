@@ -383,6 +383,11 @@ src/
 - **Code views** (`shared/ui/code-view.tsx`: `CodeView`, a read-only tokenized
   block with line numbers; `shared/ui/copy-button.tsx`) moved out of the agent
   builder once the Plugins page's `mcp.json` view used them too (plan 46).
+- **Workflow mini graph** (`shared/ui/workflow-mini-graph.tsx`: `WorkflowMiniGraph`,
+  layout `shared/lib/workflowMiniGraph.ts`, step-kind icons and tile
+  `shared/lib/workflowKinds.ts`) moved out of `features/workflows` once the chat's
+  Workflow builder card and draft tile drew it too (plan 50 R10). `grow` adds the
+  tiles one at a time while a build runs.
 - **Sign-in popups** (`shared/hooks/useStepUp.ts`, `shared/lib/popupAuth.ts`):
   the fresh Microsoft sign-in before a secret write and an MCP server's OAuth
   connect; shared with plan 47's provider keys.

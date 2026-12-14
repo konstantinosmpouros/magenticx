@@ -11,6 +11,7 @@ import { ChatDisclaimer } from "@/features/chat/components/ChatDisclaimer";
 import { HitlInputTakeover } from "@/features/chat/components/HitlInputTakeover";
 import { ComposerTaskNotices } from "@/features/chat/components/ComposerTaskNotices";
 import { AskUserTakeover } from "@/features/chat/components/AskUserTakeover";
+import { WorkflowBuilderModeNotice } from "@/features/chat/components/WorkflowBuilderModeNotice";
 import { isAskUserInterrupt } from "@/features/inference";
 import { AgentMapButton } from "@/features/chat/components/agent_map/AgentMapButton";
 import { PlanButton } from "@/features/chat/components/plan/PlanButton";
@@ -128,6 +129,7 @@ export default function ChatView() {
     providerGate,
     runBlockedReason,
     speechOffReason,
+    workflowBuilder,
   } = useChatWorkspaceContext();
 
   // Read straight from the store rather than through the workspace bundle.
@@ -147,6 +149,11 @@ export default function ChatView() {
   const activeHitlIsQuestion = activeHitlInterrupt
     ? isAskUserInterrupt(activeHitlInterrupt.content)
     : false;
+  // Who asks: the answer's own agent — the Workflow builder for a /workflow
+  // turn (plan 50 R10) — else the agent the composer sends to.
+  const askingAgentName =
+    currentConversation?.messages?.find((m) => m.id === activeConversationRun?.assistantMessageId)?.agentName ??
+    inputBarAgent?.name;
 
   // Slash commands (plan 35): the agent the next message goes to decides the
   // menu; each action calls what its button calls.
@@ -407,6 +414,11 @@ export default function ChatView() {
                     chooseModelLabel="Agent's model"
                   />
                 ) : null}
+                <WorkflowBuilderModeNotice
+                  target={workflowBuilder.target}
+                  conversationAgentName={inputBarAgent?.name ?? currentConversation?.agent?.name}
+                  onLeave={workflowBuilder.leave}
+                />
                 <ComposerTaskNotices
                   queuedMessages={queuedMessages}
                   onCancelQueued={(messageId) => void handleCancelQueuedMessage(messageId)}
@@ -444,6 +456,7 @@ export default function ChatView() {
             TooltipContent={TooltipContent}
             toast={toast}
             currentAgent={inputBarAgent ?? undefined}
+            answeringAgentName={workflowBuilder.target?.agentName ?? null}
             Textarea={Textarea}
             hitlTakeover={
               activeHitlInterrupt && activeConversationRun && activeHitlIsQuestion ? (
@@ -456,7 +469,7 @@ export default function ChatView() {
                     threadId: activeHitlInterrupt.threadId,
                     content: activeHitlInterrupt.content,
                   }}
-                  agentName={inputBarAgent?.name}
+                  agentName={askingAgentName}
                   onResolve={(resolution) =>
                     resumeInferenceRunHandler(activeConversationRun.id, {
                       interruptId: activeHitlInterrupt.id,

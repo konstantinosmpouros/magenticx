@@ -5,7 +5,7 @@ import { cn } from "@/shared/lib/utils";
 import { DockedPanel, PanelHeader } from "@/shared/ui/panel";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 import type { WorkflowNodeKindInfo } from "@/shared/lib/types";
-import { kindBlurb } from "@/features/workflows/lib/kinds";
+import { kindBlurb } from "@/shared/lib/workflowKinds";
 import { SMALL_BUTTON } from "@/features/workflows/lib/builder/consts";
 import { paletteGroups, suggestedKinds } from "@/features/workflows/lib/builder/palette";
 import { KindTile } from "../../workflow_parts/KindTile";

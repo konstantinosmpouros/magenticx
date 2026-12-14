@@ -14,7 +14,7 @@ import type {
   WorkflowSpec,
   WorkflowStepSettings,
 } from "@/shared/lib/types";
-import { humanizeKind } from "@/features/workflows/lib/kinds";
+import { humanizeKind } from "@/shared/lib/workflowKinds";
 import { kindInfoOf } from "@/features/workflows/lib/builder/graph";
 import { stepIndexOf, stepWizardSteps, stepsWithIssues } from "@/features/workflows/lib/builder/wizardSteps";
 import { useStepSample } from "@/features/workflows/hooks/useStepSample";

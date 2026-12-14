@@ -1,6 +1,6 @@
 import type { WorkflowRun, WorkflowRunView, WorkflowSpec } from "@/shared/lib/types";
 import type { RunCameraFocus } from "./runCamera";
-import { nodeLabel } from "./kinds";
+import { nodeLabel } from "@/shared/lib/workflowKinds";
 import { isLiveRunStatus } from "./runStatus";
 
 /**

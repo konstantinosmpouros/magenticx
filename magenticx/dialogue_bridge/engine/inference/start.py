@@ -12,6 +12,7 @@ from core.database import AgentTable, AttachmentTable, ConversationTable, Messag
 from core.settings import settings
 from schema import (
     CommandInvocation,
+    CommandOut,
     ConversationDetail,
     ConversationSource,
     ConversationSummary,
@@ -21,7 +22,8 @@ from schema import (
     MessageOut,
 )
 from engine.agents import model_availability
-from engine.agents.catalog import get_agent_by_id
+from engine.agents.catalog import get_agent_by_id, is_hidden_agent
+from engine.agents.command_agents import check_build_start, route_turn
 from engine.conversations.sources import insert_conversation_sources
 from engine.conversations.file_branches import resolve_file_branch
 from engine.documents.canvas_edit import check_canvas_edit, refuse_without_conversation
@@ -107,7 +109,7 @@ async def _resolve_rerun_agent(
 
 async def _check_stored_command(
     db: AsyncSession, user_id: str, agent: AgentTable, prompt: MessageTable
-) -> None:
+) -> CommandOut | None:
     """Refuse (422) a retry whose prompt's slash command the run's agent does not offer.
 
     A retry re-runs the command its user message holds. That was checked
@@ -116,7 +118,7 @@ async def _check_stored_command(
     fails here with a clear detail instead of running as something else.
     """
     if prompt.command is None:
-        return
+        return None
     try:
         invocation = CommandInvocation.model_validate(prompt.command)
     except ValidationError as exc:
@@ -124,7 +126,7 @@ async def _check_stored_command(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="The retried message's command can't be run.",
         ) from exc
-    await check_invocation(db, user_id, agent, invocation)
+    return await check_invocation(db, user_id, agent, invocation)
 
 
 async def start_inference_flow(
@@ -146,6 +148,9 @@ async def start_inference_flow(
         refuse_without_conversation(payload.message)
     # A new conversation's generated title, written once the start commits.
     schedule_title: Callable[[], None] | None = None
+    # The turn's slash command as the catalog lists it (an agent command
+    # hands the turn to its own agent, below).
+    command: CommandOut | None = None
     if mode == "new":
         conversation, parent_message_id, agent, schedule_title = await _create_new_conversation_start(
             db, user, payload
@@ -155,7 +160,7 @@ async def start_inference_flow(
     elif mode == "edit":
         conversation, parent_message_id, agent = await _create_edit_branch_start(db, user_id, payload)
     elif mode == "retry":
-        conversation, parent_message_id, agent, retry_effort = await _create_retry_start(db, user_id, payload)
+        conversation, parent_message_id, agent, retry_effort, command = await _create_retry_start(db, user_id, payload)
     elif mode == "shared_continue":
         conversation, parent_message_id, agent, shared_sources = await _create_shared_continue_start(
             db, user, payload
@@ -168,7 +173,19 @@ async def start_inference_flow(
     # holds, checked in _create_retry_start only when the retry goes to another
     # agent than the one it was sent to. The agents service checks again.
     if mode != "retry" and payload.message is not None and payload.message.command is not None:
-        await check_invocation(db, user_id, agent, payload.message.command)
+        command = await check_invocation(db, user_id, agent, payload.message.command)
+    # Plan 50 R10: an agent command (/workflow) runs this one turn on its own
+    # agent, and a hidden agent answers only that command or a reply to one of
+    # its answers (engine/agents/command_agents.py). Its runs are counted
+    # against the hourly build limit, after its models are checked — so a user
+    # without a provider gets the usual message and nothing is written.
+    run_agent = await route_turn(
+        agent, command, messages=conversation.messages, user_message_id=parent_message_id
+    )
+    switched = run_agent.id != agent.id
+    agent = run_agent
+    if is_hidden_agent(agent):
+        await check_build_start(db, user_id, agent)
     # A canvas edit (plan 44 4.3) must name a version of one of THIS
     # conversation's documents — checked with the agents service now, the
     # conversation's ownership already established above. Retry re-runs the
@@ -204,7 +221,7 @@ async def start_inference_flow(
         mode=mode,
         scheduled_task_id=scheduled_task_id,
         before_commit=carry_into_retry if retried_answer_id else None,
-        models_checked=mode == "new",
+        models_checked=(mode == "new" and not switched) or is_hidden_agent(agent),
     )
     if schedule_title is not None:
         schedule_title()
@@ -403,8 +420,9 @@ async def _create_retry_start(
     db: AsyncSession,
     user_id: str,
     payload: InferenceStartPayload,
-) -> tuple[ConversationTable, str, AgentTable, str | None]:
-    """Resolve a retry: its conversation, the prompt it re-answers, its agent, its effort.
+) -> tuple[ConversationTable, str, AgentTable, str | None, CommandOut | None]:
+    """Resolve a retry: its conversation, the prompt it re-answers, its agent, its effort,
+    and the prompt's command when it had to be checked again.
 
     The effort is the one stored on the new answer row (``None`` = the
     prompt's own). A retry on the retried answer's agent keeps whatever that
@@ -426,11 +444,14 @@ async def _create_retry_start(
     agent = await _resolve_rerun_agent(
         payload.agentId, original_id=target.agent_id, conversation_agent_id=conversation.agent_id
     )
-    if agent.id == target.agent_id:
+    if agent.id == target.agent_id and not is_hidden_agent(agent):
         # Same agent: the command was checked when it was sent.
-        return conversation, parent_message_id, agent, payload.effort or target.effort
-    await _check_stored_command(db, user_id, agent, prompt)
-    return conversation, parent_message_id, agent, payload.effort
+        return conversation, parent_message_id, agent, payload.effort or target.effort, None
+    # Another agent, or a hidden one (an agent command's): the stored command
+    # decides again, so a retried /workflow goes back to its own agent.
+    command = await _check_stored_command(db, user_id, agent, prompt)
+    effort = (payload.effort or target.effort) if agent.id == target.agent_id else payload.effort
+    return conversation, parent_message_id, agent, effort, command
 
 
 async def _create_shared_continue_start(

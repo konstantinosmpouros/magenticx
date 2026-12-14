@@ -3,7 +3,7 @@ import { Check } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
 import { Group, PanelSection } from "@/shared/ui/panel";
 import type { WorkflowNodeKindInfo } from "@/shared/lib/types";
-import { kindMeta } from "@/features/workflows/lib/kinds";
+import { kindMeta } from "@/shared/lib/workflowKinds";
 import { MANUAL_TRIGGER_KIND } from "@/features/workflows/lib/builder/schedule";
 
 /**

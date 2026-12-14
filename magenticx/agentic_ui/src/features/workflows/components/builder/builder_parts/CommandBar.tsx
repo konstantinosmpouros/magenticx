@@ -13,7 +13,7 @@ import {
 } from "@/shared/ui/command";
 import { Dialog, DialogContent, DialogTitle } from "@/shared/ui/dialog";
 import type { WorkflowNodeDef, WorkflowNodeKindInfo } from "@/shared/lib/types";
-import { humanizeKind, nodeLabel } from "@/features/workflows/lib/kinds";
+import { humanizeKind, nodeLabel } from "@/shared/lib/workflowKinds";
 import { kindInfoOf } from "@/features/workflows/lib/builder/graph";
 import { KindTile } from "../../workflow_parts/KindTile";
 

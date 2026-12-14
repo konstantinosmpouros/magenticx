@@ -6,7 +6,7 @@ import type {
   WorkflowVersionSummary,
 } from "@/shared/lib/types";
 import type { GraphVersion } from "@/shared/lib/versionHistory";
-import { humanizeKind, nodeLabel } from "@/features/workflows/lib/kinds";
+import { humanizeKind, nodeLabel } from "@/shared/lib/workflowKinds";
 
 /**
  * A workflow's History panel, as data: how each kept version came to be, its

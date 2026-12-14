@@ -5,6 +5,8 @@ import WorkflowBuilderPage from "@/features/workflows/components/builder/Workflo
 import WorkflowStartPage from "@/features/workflows/pages/WorkflowStartPage";
 import { automationsAreaPath } from "@/features/automations/lib/routes";
 import {
+  FROM_CHAT,
+  FROM_PARAM,
   HISTORY_PANEL_PARAM,
   blankWorkflowPath,
   workflowEditPath,
@@ -18,6 +20,7 @@ import {
   workflowTemplateSpec,
 } from "@/features/workflows/lib/starterTemplates";
 
+import { composeDraftState, WORKFLOW_COMPOSE_DRAFT } from "@/features/chat/lib/composeDraft";
 import { useChatWorkspaceContext } from "@/app/workspaceContext";
 import { usePageEntrance } from "@/shared/hooks/usePageEntrance";
 
@@ -51,7 +54,8 @@ const localTimeZone = (): string | null => {
  *
  * "/workflows/new" alone is the start page (plan 50 R1): Blank opens
  * `?blank=1` (the empty builder), a template `?template=<id>` (the builder
- * seeded from it); an unknown template id shows the start page again. Each
+ * seeded from it), "Build it with the agent" a new chat with `/workflow `
+ * in its composer (R10); an unknown template id shows the start page again. Each
  * start replaces the start page in history, so Back from the builder goes
  * where the start page was opened from.
  *
@@ -64,7 +68,8 @@ const localTimeZone = (): string | null => {
  * page's Workflows area, where workflows are listed and created. Leaving a
  * saved workflow opens its view (the back button is labelled with its name).
  * `?panel=history` (the workflow view's History link) opens the builder with
- * its History panel showing.
+ * its History panel showing. `?from=chat` is a Workflow builder draft opened
+ * from its chat tile: Back to chat and Discard return to that conversation.
  */
 export default function WorkflowBuilderView() {
   const { reduceMotion, workflows } = useChatWorkspaceContext();
@@ -72,6 +77,7 @@ export default function WorkflowBuilderView() {
   const { workflowId } = useParams();
   const [searchParams] = useSearchParams();
   const initialPanel = searchParams.get("panel") === HISTORY_PANEL_PARAM ? "history" : null;
+  const fromChat = searchParams.get(FROM_PARAM) === FROM_CHAT;
   const requested = workflowId ? null : workflowNewStart(searchParams);
   const template =
     requested?.kind === "template" ? findWorkflowTemplate(requested.templateId) : null;
@@ -93,6 +99,8 @@ export default function WorkflowBuilderView() {
           onBack={() => navigate(automationsAreaPath("workflows"))}
           onBlank={() => navigate(blankWorkflowPath(), { replace: true })}
           onTemplate={(id) => navigate(workflowTemplatePath(id), { replace: true })}
+          // "Build it with the agent" (plan 50 R10): a new chat, the composer pre-set to `/workflow `.
+          onDescribe={() => navigate("/", { state: composeDraftState(WORKFLOW_COMPOSE_DRAFT) })}
         />
       ) : (
         <WorkflowBuilderPage
@@ -107,6 +115,11 @@ export default function WorkflowBuilderView() {
           // Read once by the builder (its first render), so a create that
           // moves to the edit route keeps the same builder.
           seedSpec={template ? workflowTemplateSpec(template, localTimeZone()) : null}
+          fromChat={fromChat}
+          // A Workflow builder draft's Back to chat, and where Discard lands.
+          onBackToChat={(conversationId) =>
+            conversationId ? navigate(`/c/${encodeURIComponent(conversationId)}`) : navigate(-1)
+          }
         />
       )}
     </motion.div>

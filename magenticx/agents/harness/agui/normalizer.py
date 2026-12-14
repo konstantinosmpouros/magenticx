@@ -8,7 +8,9 @@ A deep agent streams ``["messages", "updates", "custom"]``:
   interrupts, token usage, pulled task notifications, and the user's messages
   read mid-run (steering).
 * ``custom``   - what a tool wrote to the stream writer: a running ``execute``
-  call's output (TOOL_OUTPUT_DELTA, live only).
+  call's output (TOOL_OUTPUT_DELTA, live only), and an agent command's card
+  events (``harness.agui.cards``: WORKFLOW_BUILD, WORKFLOW_DRAFT), whose
+  tools get no tool card.
 
 Nothing runs nested in the graph: every sub-agent is a background task (plan
 41) streaming on its own thread through a normalizer of its own, so one
@@ -26,6 +28,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from core.logging import get_logger
+from harness.agui.cards import is_card_tool, read_card_event
 from harness.agui.emitter import AGUIEmitter, Event, encode
 from harness.agui.previews import image_previews
 from harness.conversation_files.paths import (
@@ -407,9 +410,13 @@ class AGUIStreamNormalizer:
     def _on_custom(self, payload: Any) -> list[Event]:
         """What a tool wrote to the stream writer: a running ``execute`` call's
         output (``harness.middlewares.execute_stream``), already coalesced and
-        capped by the backend, as TOOL_OUTPUT_DELTA on its open card. Anything
-        else written there is not ours and is dropped, as before this mode
-        was streamed."""
+        capped by the backend, as TOOL_OUTPUT_DELTA on its open card; or a card
+        event (``harness.agui.cards``), validated against its registered model,
+        as its CUSTOM event. Anything else written there is not ours and is
+        dropped, as before this mode was streamed."""
+        card = read_card_event(payload)
+        if card is not None:
+            return [self.emitter.custom(card[0], card[1])]
         piece = payload.get(TOOL_OUTPUT_KEY) if isinstance(payload, Mapping) else None
         if not isinstance(piece, Mapping):
             return []
@@ -568,7 +575,7 @@ class AGUIStreamNormalizer:
             if not call.started:
                 if call.id is None or call.name is None:
                     continue  # the fragments wait in ``pending`` until the card can open
-                if call.name in self._special_tools or call.id in self._started_tools:
+                if call.name in self._special_tools or is_card_tool(call.name) or call.id in self._started_tools:
                     call.skipped = True
                     continue
                 self._open_streamed_card(out, call)
@@ -640,6 +647,8 @@ class AGUIStreamNormalizer:
         if special is not None:
             special(out, call)
             self._silent_tools.add(call.id)
+        elif is_card_tool(call.name):
+            self._silent_tools.add(call.id)  # its card speaks for it
         elif call.id not in self._started_tools:
             self._tool_card_open(out, call.id, call.name, tc["args"])
             self._open_tools.add(call.id)

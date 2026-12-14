@@ -174,3 +174,11 @@ export const nodeLabel = (
   node: Pick<WorkflowNodeDef, "id" | "label"> | undefined,
   fallback = "",
 ): string => node?.label?.trim() || node?.id || fallback;
+
+/**
+ * A kind's icon tile (the step picker, the drag ghost, the mini graphs): its
+ * accent comes from `--wf-accent` (set per item from `kindMeta`), a theme
+ * token, so it follows light and dark.
+ */
+export const WORKFLOW_KIND_TILE =
+  "flex flex-shrink-0 items-center justify-center rounded-[0.65rem] bg-[hsl(var(--wf-accent)/0.12)] text-[hsl(var(--wf-accent))] shadow-[inset_0_0_0_1px_hsl(var(--wf-accent)/0.16)] transition-[background-color,box-shadow,transform] duration-200";

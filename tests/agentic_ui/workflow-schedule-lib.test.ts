@@ -16,7 +16,7 @@ import {
 } from "@/features/workflows/lib/builder/schedule";
 import { checkSpec, issueCountByNode } from "@/features/workflows/lib/builder/validate";
 import { buildWorkflowFlow } from "@/features/workflows/lib/graph";
-import { kindMeta } from "@/features/workflows/lib/kinds";
+import { kindMeta } from "@/shared/lib/workflowKinds";
 import { browserTimezone, formatNextRunShort } from "@/shared/lib/schedule";
 import {
   optimisticSchedule,

@@ -15,6 +15,13 @@ runs use. History (``…/{workflow_id}/versions``): the kept versions newest
 first, one version's spec, and restore — which copies a version into the
 draft (not live until Publish).
 
+Agent drafts (plan 50 R10): the Workflow builder agent's draft is a row with
+``origin='agent'``, ``status='draft'``, hidden from the list. ``POST …/save``
+keeps it (``status`` active, listed; nothing published); ``POST …/discard``
+deletes an unsaved, never-published agent or template draft (409
+``not_discardable`` for anything else). Unkept agent drafts are swept after
+30 days.
+
 Test runs (plan 50 §3.4, R7): ``POST …/test-snapshots`` copies the current
 draft into an immutable snapshot (422 ``draft_invalid`` when it does not
 validate); ``…/pins`` (list) and ``…/pins/{node_id}`` (get / put / delete)
@@ -70,6 +77,7 @@ from schema.workflows import (
     WorkflowWrite,
 )
 from utils.workflows import (
+    DraftNotDiscardable,
     DraftNotRunnable,
     PinRefused,
     WorkflowNotFound,
@@ -78,10 +86,12 @@ from utils.workflows import (
     create_workflow,
     delete_pin,
     delete_workflow,
+    discard_workflow,
     get_pin,
     get_test_snapshot,
     get_workflow,
     get_workflow_version,
+    keep_workflow,
     list_pins,
     list_workflow_versions,
     list_workflows,
@@ -282,6 +292,30 @@ async def set_owner_workflow_notify(
         return WorkflowNotify(**await set_workflow_notify(owner_user_id, workflow_id, payload.model_dump()))
     except WorkflowNotFound as exc:
         raise _not_found() from exc
+
+
+@router.post("/workflows/{owner_user_id}/{workflow_id}/save", response_model=WorkflowDetail)
+async def keep_owner_workflow(owner_user_id: str = OwnerId, workflow_id: str = WorkflowId) -> WorkflowDetail:
+    """Save a draft workflow (``status`` active): it is listed from now on; nothing is published."""
+    try:
+        return WorkflowDetail(**await keep_workflow(owner_user_id, workflow_id))
+    except WorkflowNotFound as exc:
+        raise _not_found() from exc
+
+
+@router.post("/workflows/{owner_user_id}/{workflow_id}/discard", status_code=status.HTTP_204_NO_CONTENT)
+async def discard_owner_workflow(owner_user_id: str = OwnerId, workflow_id: str = WorkflowId) -> Response:
+    """Delete an unsaved, never-published agent or template draft (409 ``not_discardable`` otherwise)."""
+    try:
+        await discard_workflow(owner_user_id, workflow_id)
+    except WorkflowNotFound as exc:
+        raise _not_found() from exc
+    except DraftNotDiscardable as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail={
+            "code": "not_discardable",
+            "message": "Only an unsaved draft that was never published can be discarded.",
+        }) from exc
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.delete("/workflows/{owner_user_id}/{workflow_id}", status_code=status.HTTP_204_NO_CONTENT)

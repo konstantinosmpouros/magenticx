@@ -235,9 +235,12 @@ async def create_inference_run_record(
     conversation.active_assistant_message_id = assistant_message.id
     conversation.last_message_at = now
     # The conversation's agent is a last-used pointer (per-message agent is on
-    # the message rows), so reflect the agent that produced this run.
-    conversation.agent_id = agent.id
-    conversation.agent_name = agent.name
+    # the message rows), so reflect the agent that produced this run — unless
+    # it is a hidden agent (plan 50 R10: an agent command's, e.g. /workflow's),
+    # which answers that one turn only and never becomes the conversation's.
+    if not getattr(agent, "hidden", False):
+        conversation.agent_id = agent.id
+        conversation.agent_name = agent.name
     return assistant_message
 
 

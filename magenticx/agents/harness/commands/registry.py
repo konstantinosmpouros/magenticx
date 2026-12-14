@@ -6,6 +6,10 @@ cannot run — ``/remember`` with memory off, ``/compact`` on a LangGraph agent 
 carries the reason, so the menu can say why instead of hiding it. The same
 check refuses it at run time: the bridge validates an invocation first, but this
 service never trusts that alone.
+
+An ``agent`` command (``/workflow``) runs only on the agent its file names: the
+bridge routes the turn there, and this service refuses it on any other agent,
+so a client can never use a command to give an agent another one's turn.
 """
 from __future__ import annotations
 
@@ -90,9 +94,12 @@ def list_commands(facts: AgentFacts) -> list[tuple[CommandSpec, str | None]]:
     return [(spec, unavailable_reason(spec, facts)) for _, spec in sorted(builtin_commands().items())]
 
 
-def resolve_invocation(raw: Any, facts: AgentFacts) -> CommandInvocation | None:
+def resolve_invocation(raw: Any, facts: AgentFacts, *, agent_slug: str | None = None) -> CommandInvocation | None:
     """Check the run context's ``command`` — ``{name, args}`` — and return it, or
-    ``None`` when the turn carries no command. Raises :class:`CommandRefused`."""
+    ``None`` when the turn carries no command. Raises :class:`CommandRefused`.
+
+    ``agent_slug`` is the agent the turn runs on: an ``agent`` command is
+    accepted only there (the agent its file names)."""
     if raw is None:
         return None
     if not isinstance(raw, Mapping):
@@ -103,10 +110,14 @@ def resolve_invocation(raw: Any, facts: AgentFacts) -> CommandInvocation | None:
     spec = builtin_commands().get(name)
     if spec is None:
         raise CommandRefused(f"/{name} isn't a command.")
-    if spec.kind != "prompt":
+    if spec.kind == "action":
         # An action is the app's to run (compact, open a panel); it never
         # reaches an agent turn.
         raise CommandRefused(f"/{name} runs in the app, not as a message.")
+    if spec.kind == "agent" and agent_slug != spec.agent:
+        # The bridge hands an agent command's turn to its own agent; anywhere
+        # else it is refused rather than run as a plain prompt.
+        raise CommandRefused(f"/{name} runs on its own agent.")
     reason = unavailable_reason(spec, facts)
     if reason:
         raise CommandRefused(reason)
@@ -115,10 +126,18 @@ def resolve_invocation(raw: Any, facts: AgentFacts) -> CommandInvocation | None:
     return CommandInvocation(spec=spec, args=args)
 
 
+def agent_command_for(agent_slug: str) -> CommandSpec | None:
+    """The ``agent`` command whose turn ``agent_slug`` answers, or ``None``."""
+    return next(
+        (spec for spec in builtin_commands().values() if spec.kind == "agent" and spec.agent == agent_slug),
+        None,
+    )
+
+
 def lookup_command(raw: Any) -> CommandSpec | None:
     """The spec a run context names, without re-checking it — for the agent build,
     after the stream route has already resolved the invocation."""
     if isinstance(raw, Mapping) and isinstance(raw.get("name"), str):
         spec = builtin_commands().get(raw["name"])
-        return spec if spec is not None and spec.kind == "prompt" else None
+        return spec if spec is not None and spec.kind in ("prompt", "agent") else None
     return None

@@ -378,6 +378,20 @@ def effective_specs(slots: list[dict[str, Any]], overrides: dict[str, str]) -> d
     return {s["slot"]: overrides.get(s["slot"]) or s.get("default_spec") for s in slots}
 
 
+async def default_chat_model(db: AsyncSession, user_id: str) -> str | None:
+    """The user's default chat model: the first model of their first active provider (the picker's
+    preselected one), or ``None`` when they have none."""
+    for group in (await picker(db, user_id)).providers:
+        for model in group.models:
+            return model.spec
+    return None
+
+
+def _unfilled(slots: list[dict[str, Any]], overrides: dict[str, str]) -> list[str]:
+    """Slots that take the user's default model (plan 50 D4): an empty default, no override."""
+    return [s["slot"] for s in slots if s.get("default_spec") == "" and not overrides.get(s["slot"])]
+
+
 @dataclass(frozen=True)
 class RunModels:
     """The models a run uses: the providers it needs and the overrides it sends (never keys)."""
@@ -400,6 +414,18 @@ async def resolve_run_models(
         slots, overrides = definition_slots(definition), {}
     else:
         slots, overrides = await slots_with_overrides(db, user_id, getattr(agent, "slug", None) or "")
+    unfilled = _unfilled(slots, overrides)
+    if unfilled:
+        # A slot with no default of its own (the Workflow builder's, plan 50 D4)
+        # runs on the user's default chat model, sent as an override; no model
+        # at all is the usual "set up a provider" refusal.
+        default = await default_chat_model(db, user_id)
+        if default is None:
+            exc = providers.ProviderAccessError(providers.CODE_MISSING, agent_id=getattr(agent, "id", None))
+            logger.info("provider_run_blocked", "A run was blocked: no default model to run on",
+                        code=exc.code, user_ref=hash_identifier(user_id))
+            raise exc
+        overrides = {**overrides, **{slot: default for slot in unfilled}}
     effective = effective_specs(slots, overrides)
     needed = specs_providers(effective.values())
     try:
@@ -467,6 +493,13 @@ async def _choice(db: AsyncSession, user_id: str, agent: Any) -> AgentModelChoic
     """The route's answer: each slot with its default, the user's choice and whether it can run,
     plus the composer's effort fields for the effective main model."""
     slots, overrides = await slots_with_overrides(db, user_id, agent.slug)
+    if _unfilled(slots, overrides):
+        # A slot that runs on the user's default model shows that model as its default.
+        try:
+            default = await default_chat_model(db, user_id)
+        except HTTPException:
+            default = None
+        slots = [{**s, "default_spec": default} if s.get("default_spec") == "" else s for s in slots]
     states = await providers.provider_states(db, user_id)
     try:
         offered: set[str] | None = await offered_specs(db, user_id)
@@ -570,6 +603,7 @@ __all__ = [
     "check_definition_models",
     "check_specs_offered",
     "check_workflow_models",
+    "default_chat_model",
     "definition_slots",
     "definition_specs",
     "effective_specs",

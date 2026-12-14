@@ -18,7 +18,7 @@ import {
   findWorkflowTemplate,
   workflowTemplateSpec,
 } from "@/features/workflows/lib/starterTemplates";
-import { miniGraph } from "@/features/workflows/lib/miniGraph";
+import { miniGraph } from "@/shared/lib/workflowMiniGraph";
 import { checkSpec } from "@/features/workflows/lib/builder/validate";
 import { DESCRIBE_IT_ENABLED } from "@/features/workflows/lib/consts";
 import type { WorkflowNodeKindInfo } from "@/shared/lib/types";
@@ -26,9 +26,9 @@ import type { WorkflowNodeKindInfo } from "@/shared/lib/types";
 /**
  * The new-workflow start page (plan 50 R1, `/workflows/new`).
  *
- * Pinned: Blank and every starter template are offered, "Build it with the
- * agent" stays hidden until R10 flips `DESCRIBE_IT_ENABLED` (or a caller asks
- * for it), each choice calls its handler; the route scheme (`?blank=1`,
+ * Pinned: Blank, "Build it with the agent" (on since R10 flipped
+ * `DESCRIBE_IT_ENABLED`; never without a handler) and every starter template
+ * are offered, each choice calls its handler; the route scheme (`?blank=1`,
  * `?template=<id>`) parses both ways; every template is a graph the
  * builder's checks accept apart from the tool the user picks, and its cron
  * schedule is read in the user's zone.
@@ -46,12 +46,13 @@ const renderPage = (props: Partial<Parameters<typeof WorkflowStartPage>[0]> = {}
 };
 
 describe("the start page", () => {
-  it("offers Blank and every template, and hides Describe it until R10", () => {
-    renderPage({ onDescribe: vi.fn() });
-    expect(DESCRIBE_IT_ENABLED).toBe(false);
+  it("offers Blank, Describe it and every template", () => {
+    const h = renderPage({ onDescribe: vi.fn() });
+    expect(DESCRIBE_IT_ENABLED).toBe(true);
     expect(screen.getByRole("heading", { name: "How do you want to start?" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Blank workflow/ })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Build it with the agent/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Build it with the agent/ }));
+    expect(h.onDescribe).toHaveBeenCalledTimes(1);
     const cards = screen.getAllByTestId("workflow-template");
     expect(cards).toHaveLength(WORKFLOW_TEMPLATES.length);
     for (const template of WORKFLOW_TEMPLATES) {
@@ -61,10 +62,14 @@ describe("the start page", () => {
     expect(within(cards[0]!).getByTestId("template-mini-graph")).toBeInTheDocument();
   });
 
-  it("shows Describe it when switched on with a handler", () => {
-    const h = renderPage({ showDescribe: true, onDescribe: vi.fn() });
-    fireEvent.click(screen.getByRole("button", { name: /Build it with the agent/ }));
-    expect(h.onDescribe).toHaveBeenCalledTimes(1);
+  it("hides Describe it without a handler", () => {
+    renderPage();
+    expect(screen.queryByRole("button", { name: /Build it with the agent/ })).toBeNull();
+  });
+
+  it("hides Describe it when switched off", () => {
+    renderPage({ showDescribe: false, onDescribe: vi.fn() });
+    expect(screen.queryByRole("button", { name: /Build it with the agent/ })).toBeNull();
   });
 
   it("calls Blank, a template and Back", () => {

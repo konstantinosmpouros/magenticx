@@ -139,7 +139,7 @@ import { workflowEditPath, workflowPath } from "@/features/workflows/lib/routes"
 import { findWorkflowTemplate, workflowTemplateSpec } from "@/features/workflows/lib/starterTemplates";
 import { ApiError } from "@/shared/lib/http";
 import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
-import { kindBlurb, kindMeta } from "@/features/workflows/lib/kinds";
+import { kindBlurb, kindMeta } from "@/shared/lib/workflowKinds";
 import { SidebarProvider, useSidebar } from "@/shared/ui/sidebar";
 import { TooltipProvider } from "@/shared/ui/tooltip";
 import type { Workflow, WorkflowSpec } from "@/shared/lib/types";

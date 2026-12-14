@@ -30,6 +30,7 @@ from core.logging import get_context, get_logger
 from engine.agents.service_urls import build_agent_resume_url, build_agent_stream_url
 from engine.agents.catalog import get_agent_by_id
 from engine.documents.canvas_edit import canvas_edit_context
+from engine.agents.command_agents import command_agent_context
 from engine.agents.commands import command_context
 from engine.inference.effort import effort_context
 from engine.inference.local_time import local_time_context
@@ -535,6 +536,11 @@ class InferenceRunManager:
                 # value the agent re-reads before every step — written now, so it
                 # matches the run that is working.
                 approval_mode = await run_mode(db, conversation, run.scheduled_task_id)
+                # Plan 50 R10: a hidden (command) agent's run gets the owner's
+                # agents and models, and the result its answer continues.
+                agent_command = await command_agent_context(
+                    db, str(user_id), agent, messages=conversation.messages, user_message_id=run.parent_message_id
+                )
                 await live_policy.publish(str(run.conversation_id), approval_mode,
                                           tool_config.get("approvals") or {})
 
@@ -602,6 +608,9 @@ class InferenceRunManager:
                         # user message carries one. Same shared block, so the
                         # resume legs and a retry keep it.
                         **canvas_edit_context(parent_user_message),
+                        # An agent command's agent (plan 50 R10): the owner's
+                        # catalogue and the draft a follow-up continues.
+                        **agent_command,
                     },
                 }
                 if fork_from is not None:

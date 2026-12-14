@@ -6,9 +6,14 @@ with the user's preference flags that decide the memory commands, and:
 
 * serves that catalog to the composer's ``/`` menu (:func:`list_agent_commands`);
 * refuses a message whose command the catalog does not list as a runnable
-  *prompt* command (:func:`check_invocation`) before any row is committed. The
-  agents service checks again at run time — two independent checks, as for
-  everything else that crosses the trust boundary.
+  *prompt* or *agent* command (:func:`check_invocation`) before any row is
+  committed. The agents service checks again at run time — two independent
+  checks, as for everything else that crosses the trust boundary.
+
+An ``agent`` command (plan 50 R10: ``/workflow``) names the platform agent that
+answers its turn; the start flow runs that one turn on it
+(``engine.agents.command_agents``) — the slug comes from the catalog, never
+from the client and never hardcoded here.
 
 An ``action`` (``/compact``, ``/new`` …) never reaches here as a message: the UI
 calls that action's own endpoint.
@@ -95,13 +100,16 @@ async def list_agent_commands(db: AsyncSession, user_id: str, agent_id: str) -> 
     return CommandListResponse(commands=await _fetch_catalog(db, user_id, agent))
 
 
-async def check_invocation(db: AsyncSession, user_id: str, agent: AgentTable, invocation: CommandInvocation) -> None:
-    """Refuse (422) a command this agent does not offer this user as a runnable prompt."""
+async def check_invocation(
+    db: AsyncSession, user_id: str, agent: AgentTable, invocation: CommandInvocation
+) -> CommandOut:
+    """The catalog row of a command this agent offers this user as a runnable
+    prompt or agent command; 422 otherwise."""
     catalog = {command.name: command for command in await _fetch_catalog(db, user_id, agent)}
     command = catalog.get(invocation.name)
     if command is None:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=f"/{invocation.name} isn't a command.")
-    if command.kind != "prompt":
+    if command.kind not in ("prompt", "agent"):
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=f"/{invocation.name} runs in the app, not as a message.",
@@ -111,3 +119,4 @@ async def check_invocation(db: AsyncSession, user_id: str, agent: AgentTable, in
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=command.unavailableReason or f"/{invocation.name} isn't available for this agent.",
         )
+    return command

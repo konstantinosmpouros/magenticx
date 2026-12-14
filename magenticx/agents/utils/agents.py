@@ -29,6 +29,7 @@ import yaml
 import langgraph_agents
 import deep_agents
 from harness.abstractions import AgentSpec, DeepAgent, LangGraphAgent, YamlDeepAgent
+from harness.agent_registry import lookup as agent_lookup
 from harness.agent_registry.store import AgentDefinitionStore
 from harness.memory import get_memory_pool
 from harness.models.spec import provider_of
@@ -373,3 +374,8 @@ async def definition_candidates(
             continue
         files = {path: content for path, (content, _enc) in (version.get("files") or {}).items()}
         yield _user_definition(spec, owner_user_id, files)
+
+
+# Code this module loads (the workflow engine, the task runner) looks agents up
+# through the seam, never by importing this module (an import cycle).
+agent_lookup.install(resolve_agent_definition, definition_candidates)

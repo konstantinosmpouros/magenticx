@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { motion } from "framer-motion";
-import { Lock, Zap } from "lucide-react";
+import { Lock, Workflow, Zap } from "lucide-react";
 
 import { useSpaceAbove } from "@/features/chat/hooks/useSpaceAbove";
 import type { SlashComposer } from "@/features/chat/hooks/useSlashCommands";
@@ -17,7 +17,9 @@ import { usePanelMotion } from "@/shared/lib/motion/panels";
  * controlled `value`; the mouse selects through `onSelect`. A command the agent
  * cannot run stays listed, dimmed, with its reason. Its height adjusts to the
  * room between the composer and the chat header, so it never reaches the
- * header — whether the composer sits mid-screen or at the bottom.
+ * header — whether the composer sits mid-screen or at the bottom. A command
+ * another agent answers (`kind: "agent"`, plan 50 R10) names that agent
+ * ("Workflow builder") beside its description.
  */
 export function SlashCommandMenu({ slash }: { slash: SlashComposer }) {
   // Opens and closes with the shared popover motion, from the composer below it.
@@ -82,6 +84,15 @@ export function SlashCommandMenu({ slash }: { slash: SlashComposer }) {
                 </span>
                 {command.argumentHint && command.available ? (
                   <span className="mt-0.5 shrink-0 text-xs text-muted-foreground/80">{command.argumentHint}</span>
+                ) : null}
+                {command.kind === "agent" && command.available ? (
+                  <span
+                    className="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-full bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium text-primary"
+                    title={`Runs on ${command.agentName ?? "another agent"}`}
+                  >
+                    <Workflow className="h-3 w-3" aria-hidden />
+                    {command.agentName ?? "Agent"}
+                  </span>
                 ) : null}
                 {command.kind === "action" ? (
                   <Zap className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-label="Runs in the app" />

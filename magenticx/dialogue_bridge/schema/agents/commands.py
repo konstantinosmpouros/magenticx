@@ -19,16 +19,23 @@ class CommandInvocation(BaseModel):
 
 
 class CommandOut(BaseModel):
-    """One command for one agent; ``available`` false keeps it listed, with the reason."""
+    """One command for one agent; ``available`` false keeps it listed, with the reason.
+
+    An ``agent`` command (plan 50 R10: ``/workflow``) hands its turn to another
+    platform agent: ``agent`` is its slug and ``agentName`` the name the
+    composer shows ("Workflow builder").
+    """
 
     name: str
-    kind: Literal["action", "prompt"]
+    kind: Literal["action", "prompt", "agent"]
     description: str
     argumentHint: str = ""
     readOnly: bool = False
     source: str = "builtin"
     available: bool = True
     unavailableReason: Optional[str] = None
+    agent: Optional[str] = None
+    agentName: Optional[str] = None
 
 
 class CommandListResponse(BaseModel):

@@ -1857,7 +1857,8 @@ export type AccountDeletionStatus = z.infer<typeof AccountDeletionStatusSchema>;
 // unavailable — the server refuses an unavailable command anyway.
 const SlashCommandSchema = z.record(z.string(), z.unknown()).transform((raw) => {
   const name = typeof raw.name === "string" && /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(raw.name) ? raw.name : null;
-  const kind = raw.kind === "action" || raw.kind === "prompt" ? raw.kind : null;
+  // `agent` (plan 50 R10): the turn is answered by another agent (`/workflow` → the Workflow builder).
+  const kind = raw.kind === "action" || raw.kind === "prompt" || raw.kind === "agent" ? raw.kind : null;
   if (!name || !kind) return null;
   return {
     name,
@@ -1868,6 +1869,9 @@ const SlashCommandSchema = z.record(z.string(), z.unknown()).transform((raw) => 
     source: typeof raw.source === "string" ? raw.source : "builtin",
     available: raw.available === true,
     unavailableReason: typeof raw.unavailableReason === "string" ? raw.unavailableReason : null,
+    // `kind: "agent"` only: the slug of the agent that answers, and its name for the menu.
+    agent: typeof raw.agent === "string" ? raw.agent : null,
+    agentName: typeof raw.agentName === "string" && raw.agentName.trim() ? raw.agentName.trim() : null,
   };
 });
 export type SlashCommand = NonNullable<z.infer<typeof SlashCommandSchema>>;
@@ -2004,6 +2008,7 @@ const toWorkflowLastRun = (raw: unknown) => {
 };
 
 const WORKFLOW_ORIGINS = ["user", "template", "agent"] as const;
+const WORKFLOW_ROW_STATUSES = ["draft", "active", "archived"] as const;
 const WORKFLOW_NOTIFY_MODES = ["never", "needs_me", "every_run"] as const;
 const isSpecObject = (value: unknown) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 /** "Notify me" (`WorkflowNotify`): unknown values read as never / no email. */
@@ -2026,6 +2031,9 @@ const toWorkflow = (raw: Record<string, unknown>) => ({
   liveVersionNo: "liveVersionNo" in raw ? wfNullableInt(raw.liveVersionNo) : wfNullableInt(raw.latestVersionNo),
   unpublishedChanges: typeof raw.unpublishedChanges === "boolean" ? raw.unpublishedChanges : null,
   origin: wfOneOf(WORKFLOW_ORIGINS, raw.origin, "user"),
+  // Plan 50 R10: an agent's draft stays `draft` (out of every list) until Saved.
+  status: wfOneOf(WORKFLOW_ROW_STATUSES, raw.status, "active"),
+  sourceConversationId: wfNullableString(raw.sourceConversationId ?? raw.source_conversation_id),
   notify: toWorkflowNotify(raw.notify),
   createdAt: wfNullableString(raw.createdAt),
   updatedAt: wfNullableString(raw.updatedAt),

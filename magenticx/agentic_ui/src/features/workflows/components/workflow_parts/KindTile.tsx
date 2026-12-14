@@ -2,7 +2,7 @@ import type * as React from "react";
 
 import { cn } from "@/shared/lib/utils";
 import type { WorkflowExecutionStatus } from "@/shared/lib/types";
-import { kindMeta } from "@/features/workflows/lib/kinds";
+import { kindMeta } from "@/shared/lib/workflowKinds";
 import { EXECUTION_STATUS_META } from "@/features/workflows/lib/status";
 import { PALETTE_TILE } from "@/features/workflows/lib/builder/consts";
 

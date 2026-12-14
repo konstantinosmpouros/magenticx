@@ -1,5 +1,6 @@
 import { CalendarDays, Repeat, Timer, type LucideIcon } from "lucide-react";
 
+import { WORKFLOW_KIND_TILE } from "@/shared/lib/workflowKinds";
 import type { ScheduleKind, WorkflowContextConfig, WorkflowContextMode, WorkflowMemoryMode, WorkflowSchemaFieldType, WorkflowSchemaItemType } from "@/shared/lib/types";
 
 /**
@@ -48,8 +49,7 @@ export const BAR_SECONDARY =
  * `--wf-accent` (set per item from `kindMeta`), a theme token, so it follows
  * light and dark.
  */
-export const PALETTE_TILE =
-  "flex flex-shrink-0 items-center justify-center rounded-[0.65rem] bg-[hsl(var(--wf-accent)/0.12)] text-[hsl(var(--wf-accent))] shadow-[inset_0_0_0_1px_hsl(var(--wf-accent)/0.16)] transition-[background-color,box-shadow,transform] duration-200";
+export const PALETTE_TILE = WORKFLOW_KIND_TILE;
 
 /** The step picker's motion (a group folding). */
 export const PALETTE_MOTION = {

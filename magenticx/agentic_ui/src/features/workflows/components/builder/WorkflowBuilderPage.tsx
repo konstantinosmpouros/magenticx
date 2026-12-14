@@ -21,6 +21,10 @@ import { WorkflowBuilderWorkspace } from "./WorkflowBuilderWorkspace";
  * to its edit route without remounting the builder: the workflow it just
  * made is kept here, so the edit route does not load it again.
  *
+ * A draft the Workflow builder made in a chat (`origin` agent, `status`
+ * draft, plan 50 R10) opens with the "Draft from chat" banner: Save /
+ * Discard, and Back to chat when it came from its chat tile (`fromChat`).
+ *
  * Focus mode: while the builder is open the app sidebar is collapsed, so the
  * canvas gets the width (still toggleable; restored on leave).
  */
@@ -34,6 +38,8 @@ export function WorkflowBuilderPage({
   onExit,
   initialPanel = null,
   seedSpec = null,
+  fromChat = false,
+  onBackToChat,
 }: WorkflowBuilderPageProps) {
   useSidebarFocusMode();
   const catalog = useWorkflowCatalog();
@@ -53,7 +59,9 @@ export function WorkflowBuilderPage({
   );
 
   if (workflowId && !continuing) {
-    if (error && !workflow) return <WorkflowLoadError message={error} />;
+    // A chat tile's draft that was discarded, or swept after 30 days unsaved.
+    if (error && !workflow)
+      return <WorkflowLoadError message={fromChat ? "This draft is gone. It was discarded, or deleted after 30 days unsaved." : error} />;
     if (isLoading || !workflow) return <PageLoading />;
   }
 
@@ -89,6 +97,13 @@ export function WorkflowBuilderPage({
         onOpenRun={onOpenRun}
         onDeleted={onDeleted}
         initialPanel={editing ? initialPanel : null}
+        // A Workflow builder draft not saved yet: the "Draft from chat" banner (plan 50 R10).
+        chatDraft={
+          editing && editing.origin === "agent" && editing.status === "draft"
+            ? { conversationId: fromChat ? (editing.sourceConversationId ?? null) : null }
+            : null
+        }
+        onBackToChat={onBackToChat}
       />
     </TooltipProvider>
   );

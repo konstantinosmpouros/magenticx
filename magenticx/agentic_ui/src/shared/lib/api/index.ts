@@ -217,6 +217,8 @@ export {
   createWorkflow,
   saveWorkflowDraft,
   publishWorkflow,
+  saveAgentWorkflow,
+  discardAgentWorkflow,
   setWorkflowNotify,
   deleteWorkflow,
   pauseWorkflowSchedule,

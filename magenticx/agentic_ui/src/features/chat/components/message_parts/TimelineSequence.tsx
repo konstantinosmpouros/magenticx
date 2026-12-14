@@ -196,6 +196,7 @@ export function TimelineSequence({
           : !isLastBlock
             ? "completed"
             : undefined,
+      runStatus: runLive ? "live" : timeline.terminal ? timeline.terminalStatus : undefined,
       fallbackDurationSeconds: isLast ? fallbackThinkingSeconds : null,
       open,
       onOpenChange: togglerFor(expandKey),

@@ -107,6 +107,10 @@ class BaseAgent:
     type: AgentType = "langgraph agent"
     description: Optional[str] = None
     icon: Optional[str] = None
+    # Not offered in the agent picker: an agent only a slash command's turn
+    # reaches (plan 50 §3.8, ``/workflow`` → the workflow builder). The bridge
+    # stores the flag and refuses a run on it that no command routed there.
+    hidden: bool = False
 
 
     def __init__(self, *, config: Optional[Mapping[str, Any]] = None) -> None:
@@ -194,6 +198,7 @@ class BaseAgent:
             "type": cls.type,
             "description": cls.description or "",
             "icon": cls.icon or "",
+            "hidden": bool(cls.hidden),
         }
 
 

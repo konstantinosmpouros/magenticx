@@ -141,6 +141,7 @@ from engine.conversations.favicons import favicon_cache
 from engine.account.step_up import step_up_store
 from engine.account.user_secrets import open_limiter as secrets_open_limiter
 from engine.agents.mcp_oauth import state_store as mcp_oauth_state_store
+from engine.agents.command_agents import build_limiter
 import engine.account.providers as provider_engine
 import engine.account.user_secrets as user_secrets_engine
 import engine.agents.model_availability as model_availability_engine
@@ -154,7 +155,7 @@ import engine.automation.workflow_runs as workflow_runs_engine
 _REDIS_HOLDERS = (
     logout_denylist, session_revocation, refresh_guard, parked_sessions, compaction_locks, run_event_log, trial_drafts,
     workflow_event_log, conversation_channel, task_streams, favicon_cache, steer_doorbell, live_policy,
-    step_up_store, secrets_open_limiter, mcp_oauth_state_store,
+    step_up_store, secrets_open_limiter, mcp_oauth_state_store, build_limiter,
 )
 # Holders with a second pool for blocking stream reads.
 _REDIS_READERS = (run_event_log, workflow_event_log, conversation_channel, task_streams)

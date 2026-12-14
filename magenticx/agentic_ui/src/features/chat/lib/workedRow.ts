@@ -24,11 +24,12 @@ const STEP_KINDS: ReadonlySet<TimelineBlock["kind"]> = new Set([
 ]);
 
 /**
- * What the run made for the user (a presented file, a chart). Never folded
- * away, even when the agent went on working after presenting it: hidden in a
- * collapsed row, a deliverable would look missing.
+ * What the run made for the user (a presented file, a chart, a Workflow
+ * builder card). Never folded away, even when the agent went on working
+ * after presenting it: hidden in a collapsed row, a deliverable would look
+ * missing.
  */
-const DELIVERABLE_KINDS: ReadonlySet<TimelineBlock["kind"]> = new Set(["artifact", "chart"]);
+const DELIVERABLE_KINDS: ReadonlySet<TimelineBlock["kind"]> = new Set(["artifact", "chart", "workflow_build"]);
 
 type SplitBlock = Pick<TimelineBlock, "kind"> & { items?: readonly unknown[] };
 

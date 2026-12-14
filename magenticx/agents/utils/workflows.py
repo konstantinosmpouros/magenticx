@@ -17,9 +17,13 @@ Ownership is a filter, not a check after the fact: every query is scoped by
 """
 from __future__ import annotations
 
+import asyncio
 import json
+import random
 from datetime import UTC, datetime
 from typing import Any
+
+import psycopg
 
 from core.logging import get_logger
 from harness.checkpointer import get_checkpointer
@@ -71,6 +75,14 @@ class PinRefused(ValueError):
         super().__init__(message)
         self.code = code
         self.message = message
+
+
+class DraftNotDiscardable(ValueError):
+    """The workflow is the owner's but cannot be discarded: kept, published, or their own."""
+
+
+#: An agent draft nobody kept is deleted after this many days (plan 50 R10).
+AGENT_DRAFT_TTL_DAYS = 30
 
 
 class DraftNotRunnable(ValueError):
@@ -242,6 +254,64 @@ async def restore_workflow_version(owner_user_id: str, workflow_id: str, version
     logger.info("workflow_version_restored", "Workflow version copied into the draft",
                 workflow_id=workflow_id, restored_from=version_no, draft_rev=draft_rev)
     return await get_workflow(owner_user_id, workflow_id)
+
+
+async def keep_workflow(owner_user_id: str, workflow_id: str) -> dict[str, Any]:
+    """Save a draft workflow (an agent's or a template's): it is listed from now on.
+
+    Nothing is published; keeping a workflow already kept changes nothing.
+    Raises ``WorkflowNotFound``.
+    """
+    if not await workflow_store().keep(owner_user_id, workflow_id):
+        raise WorkflowNotFound(workflow_id)
+    logger.info("workflow_kept", "Draft workflow kept", workflow_id=workflow_id)
+    return await get_workflow(owner_user_id, workflow_id)
+
+
+async def discard_workflow(owner_user_id: str, workflow_id: str) -> None:
+    """Delete an unsaved, never-published agent or template draft.
+
+    Raises ``WorkflowNotFound`` (not the owner's) or ``DraftNotDiscardable``.
+    """
+    outcome = await workflow_store().discard(owner_user_id, workflow_id)
+    if outcome == "not_found":
+        raise WorkflowNotFound(workflow_id)
+    if outcome == "not_discardable":
+        raise DraftNotDiscardable(workflow_id)
+    forget_compiled(workflow_id)
+    logger.info("workflow_discarded", "Draft workflow discarded", workflow_id=workflow_id)
+
+
+async def sweep_agent_drafts() -> int:
+    """Delete agent drafts nobody kept for ``AGENT_DRAFT_TTL_DAYS``; returns how many."""
+    swept = await workflow_store().sweep_agent_drafts(older_than_days=AGENT_DRAFT_TTL_DAYS)
+    for _owner, workflow_id in swept:
+        forget_compiled(workflow_id)
+    if swept:
+        logger.info("workflow_agent_drafts_swept", "Unsaved agent drafts swept", count=len(swept))
+    return len(swept)
+
+
+#: The sweep runs this long after boot, then about daily (± 10 %).
+_SWEEP_FIRST_DELAY_SECONDS = 600
+_SWEEP_INTERVAL_SECONDS = 24 * 3600
+
+
+async def run_agent_draft_sweep_loop() -> None:
+    """The lifespan task: sweep unkept agent drafts shortly after boot, then daily.
+
+    A database failure is logged and retried on the next round; nothing else stops it.
+    """
+    await asyncio.sleep(_SWEEP_FIRST_DELAY_SECONDS)
+    while True:
+        try:
+            await sweep_agent_drafts()
+        except asyncio.CancelledError:
+            raise
+        except (psycopg.Error, OSError, RuntimeError) as exc:
+            logger.error("workflow_agent_draft_sweep_failed", "Agent draft sweep failed; will retry",
+                         exc_info=True, error_type=type(exc).__name__)
+        await asyncio.sleep(_SWEEP_INTERVAL_SECONDS * random.uniform(0.9, 1.1))  # nosec B311
 
 
 async def delete_workflow(owner_user_id: str, workflow_id: str) -> None:

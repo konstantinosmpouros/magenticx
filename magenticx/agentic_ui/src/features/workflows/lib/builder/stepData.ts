@@ -5,7 +5,7 @@ import type {
   WorkflowSpec,
   WorkflowStepOption,
 } from "@/shared/lib/types";
-import { nodeLabel } from "@/features/workflows/lib/kinds";
+import { nodeLabel } from "@/shared/lib/workflowKinds";
 import { CONTEXT_COUNT_MAX, CONTEXT_COUNT_MIN, CONTEXT_MODES, DEFAULT_CONTEXT } from "./consts";
 import { LLM_KIND, upstreamOf } from "./graph";
 

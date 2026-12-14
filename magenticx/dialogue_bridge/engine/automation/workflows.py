@@ -264,6 +264,27 @@ async def publish_workflow(user_id: str, workflow_id: str, draft_rev: int) -> Wo
     return _validated(_WORKFLOW, body, "workflow_publish", detail)
 
 
+async def keep_workflow(user_id: str, workflow_id: str) -> WorkflowOut:
+    """Keep an agent-built draft: the agents service sets its status to active,
+    so the list shows it. Nothing is published (plan 50 R10)."""
+    detail = "The workflow could not be saved."
+    body = await _call(
+        "POST", f"{_owner_url(user_id, workflow_id)}/save",
+        operation="workflow_keep", public_detail=detail,
+    )
+    return _validated(_WORKFLOW, body, "workflow_keep", detail)
+
+
+async def discard_workflow(user_id: str, workflow_id: str) -> None:
+    """Discard an unsaved, never-published agent or template draft upstream
+    (404 when missing; 409 ``not_discardable`` for anything else). Its run
+    history and schedule are the caller's to delete, as for a delete."""
+    await _call(
+        "POST", f"{_owner_url(user_id, workflow_id)}/discard",
+        operation="workflow_discard", public_detail="The draft could not be discarded.", expect_json=False,
+    )
+
+
 async def set_workflow_notify(user_id: str, workflow_id: str, notify: WorkflowNotify) -> WorkflowNotify:
     """Store the workflow's "Notify me" preference."""
     detail = "The notification setting could not be saved."

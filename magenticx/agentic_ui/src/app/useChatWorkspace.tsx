@@ -64,6 +64,9 @@ import {
 import { useActiveRunBranchSnap } from "@/features/chat/hooks/useActiveRunBranchSnap";
 import { useTaskBusySidebar } from "@/features/chat/hooks/useTaskBusySidebar";
 import { useConversationSources } from "@/features/chat/hooks/useConversationSources";
+import { useWorkflowBuilder } from "@/features/chat/hooks/useWorkflowBuilder";
+import { WorkflowBuildsContext } from "@/features/chat/lib/workflowBuildContext";
+import { composeDraftOf } from "@/features/chat/lib/composeDraft";
 import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
 
 // Handlers, imported from the feature that owns each one.
@@ -868,6 +871,20 @@ export function useChatWorkspace({
   const voiceSendRef = useRef<(text: string) => Promise<void>>(async () => undefined);
   const voiceStopRef = useRef<() => void>(() => undefined);
   const sendVoiceTurn = useCallback((text: string) => voiceSendRef.current(text), []);
+
+  // The Workflow builder in this conversation (plan 50 R10): its cards' turn
+  // state, and builder mode — while its answer is the last message, a send
+  // without a command follows it up on the builder. Stop on a build card is
+  // the composer's Stop (built further down; reached through the voice ref).
+  const stopActiveRun = useCallback(() => voiceStopRef.current(), []);
+  const workflowBuilder = useWorkflowBuilder({
+    userId,
+    messages: activeMessages,
+    liveTimeline: activeConversationRun?.timeline ?? null,
+    liveMessageId: activeConversationRun?.assistantMessageId ?? null,
+    busy: isCurrentConversationBusy,
+    onStop: stopActiveRun,
+  });
   const stopVoiceRun = useCallback(() => voiceStopRef.current(), []);
   const { voiceSession, handleVoiceMode } = useChatVoiceMode({
     toast: toastWrapper,
@@ -1111,6 +1128,19 @@ export function useChatWorkspace({
     toast: toastWrapper,
   });
 
+  // A new chat opened with its composer pre-set (plan 50 R10, the workflow
+  // start page's "Build it with the agent": `/workflow `): the route state
+  // carries the draft once; it is taken out of the history entry at once so
+  // Back / a reload does not fill the composer again. After the routing
+  // effect above, which clears the composer on entering "/".
+  const composeDraft = location.pathname === "/" ? composeDraftOf(location.state) : null;
+  const { applyDraft } = composer;
+  useEffect(() => {
+    if (!composeDraft) return;
+    applyDraft(composeDraft);
+    navigate("/", { replace: true, state: null });
+  }, [composeDraft, applyDraft, navigate]);
+
   // Auth rehydration effect
   useAuthRehydrateEffect({
     setIsLoggedIn,
@@ -1253,6 +1283,7 @@ export function useChatWorkspace({
     // Read when the send runs: the shell holds no copy of the draft (plan 45).
     currentMessage: getCurrentMessage,
     pendingCommand: composer.pendingCommand,
+    followUpAgentId: workflowBuilder.target?.agentId ?? null,
     effort: agentEffort.choice,
     // While a run streams, a send is queued rather than blocked (plan 41) — so
     // only a send already in flight blocks another.
@@ -1648,6 +1679,7 @@ export function useChatWorkspace({
     }
 
     return (
+      <WorkflowBuildsContext.Provider value={workflowBuilder.context}>
       <ChatBody
         messages={activeMessages}
         showMessageTokenUsage={resolvedPreferences.showMessageTokenUsage === true}
@@ -1701,6 +1733,7 @@ export function useChatWorkspace({
         scrollResetKey={currentConversation?.id ?? null}
         compactingMessageId={conversationCompaction?.compactingMessageId ?? null}
       />
+      </WorkflowBuildsContext.Provider>
     );
   };
 
@@ -1808,6 +1841,8 @@ export function useChatWorkspace({
     providerGate,
     runBlockedReason,
     speechOffReason,
+    // builder mode (plan 50 R10): the composer's notice and its "leave"
+    workflowBuilder,
     agentEffort,
     approvalMode,
     settledVoiceActive,

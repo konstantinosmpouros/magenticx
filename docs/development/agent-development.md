@@ -978,6 +978,8 @@ flowchart TD
 
 **User-authored agents** are never in `AGENT_REGISTRY`: `resolve_agent_definition(slug, owner_user_id)` reads them from `agent_runtime` per request (memoised by `(user_id, slug)` and `updated_at`), so a user's slug can never shadow a platform agent.
 
+**Hidden agents** (plan 50 R10) — `hidden = True` on the class puts `hidden: true` in the manifest. The bridge never lists such an agent; it runs only through the slash command that names it (`kind: agent`, `agent: <slug>` in `COMMAND.md`) or on a reply to one of its answers. The Workflow builder (`deep_agents/workflow_builder/`) is the first: a `DeepAgent` subclass whose `register_agent()` calls langchain's `create_agent` directly (no `build_deep_agent`, so no sub-agents, filesystem or `execute`) with native tools registered `auto_attach=False` and `BuildBudgetMiddleware`. Code under `harness/` that needs an agent lookup imports `harness/agent_registry/lookup.py`, never `utils.agents` (that would be an import cycle once `deep_agents` imports it).
+
 **Disabling agents** — set `DISABLED_AGENT_SLUGS=my-agent,other-agent` in the environment. Slugs are case-insensitive. Disabled agents do not appear in `GET /agents` and return `404` from the stream endpoint.
 
 **Duplicate slugs** — if two classes have the same `name`, the one discovered last wins (`deep_agents` is scanned after `langgraph_agents`, attributes in `dir()` order) and nothing is logged. A YAML agent with a Python agent's slug replaces it, with an INFO `agent_yaml_overrides_python`. Slugs must be unique across both packages.

@@ -2,10 +2,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  discardAgentWorkflow,
   getWorkflowCatalog,
   getWorkflowRunDetail,
   listWorkflows,
   resumeWorkflowRun,
+  saveAgentWorkflow,
   startWorkflowRun,
   streamWorkflowRunEvents,
 } from "@/shared/lib/api";
@@ -99,11 +101,33 @@ describe("workflows API", () => {
         liveVersionNo: null,
         unpublishedChanges: null,
         origin: "user",
+        // Plan 50 R10: an older bridge sends no status (active) and no source chat.
+        status: "active",
+        sourceConversationId: null,
         notify: { mode: "never", email: false },
         createdAt: null,
         updatedAt: null,
       },
     ]);
+  });
+
+  it("saves and discards a Workflow builder draft (plan 50 R10), with CSRF", async () => {
+    fetchMock.mockResolvedValueOnce(
+      json({ id: "wf-9", name: "Digest", origin: "agent", status: "active", sourceConversationId: "c-1" }),
+    );
+    const saved = await saveAgentWorkflow("u1", "wf-9");
+    expect(calledUrl(0)).toBe("/api/v1/workflows/u1/wf-9/save");
+    expect(calledInit(0).method).toBe("POST");
+    expect(new Headers(calledInit(0).headers).get("X-CSRF-Token")).toBe("tok");
+    expect(saved).toMatchObject({ id: "wf-9", origin: "agent", status: "active", sourceConversationId: "c-1" });
+
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await discardAgentWorkflow("u1", "wf-9");
+    expect(calledUrl(1)).toBe("/api/v1/workflows/u1/wf-9/discard");
+    expect(calledInit(1).method).toBe("POST");
+
+    fetchMock.mockResolvedValueOnce(json({ detail: { code: "not_discardable", message: "Saved workflows are deleted instead." } }, 409));
+    await expect(discardAgentWorkflow("u1", "wf-1")).rejects.toMatchObject({ status: 409 });
   });
 
   it("reads the catalogue as a bare list", async () => {

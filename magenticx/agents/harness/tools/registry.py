@@ -81,6 +81,10 @@ class NativeToolContext:
     # agent instance owns it (one per run), so every context it builds — the
     # builtins and any `{native: …}` reference — counts against the same cap.
     comment_writes: Optional[CommentWriteBudget] = None
+    # The Workflow builder's build session (plan 50 R10), or None. Only that
+    # agent sets it, so the builder's tools (``harness.tools.workflow_builder``,
+    # which registers them) exist for no other run.
+    workflow_build: Any = None
 
     @property
     def comments_available(self) -> bool:

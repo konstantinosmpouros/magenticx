@@ -50,6 +50,7 @@ from core.cache import create_redis_client
 from core.database import ConversationTable, MessageTable
 from core.logging import get_logger
 from core.settings import settings
+from engine.agents.catalog import get_agent_by_id, is_hidden_agent
 from engine.inference.channel import publish_queue
 from engine.inference.runs.state import ACTIVE_RUN_STATUSES
 from schema import (
@@ -136,12 +137,17 @@ async def steerable(db: AsyncSession, run_id: str, *, agent_id: str, has_command
     """Whether a message queued behind ``run_id`` may be read by that run.
 
     Plain text only (a slash command is a turn of its own), and only for the
-    agent that runs: a message for another agent waits for the run end.
+    agent that runs: a message for another agent waits for the run end. A
+    hidden agent's run (an agent command's) is never steered.
     """
     if has_command:
         return False
     run_agent = await db.scalar(select(MessageTable.agent_id).where(MessageTable.id == run_id))
-    return run_agent is not None and run_agent == agent_id
+    if run_agent is None or run_agent != agent_id:
+        return False
+    # A hidden agent's run (plan 50 R10: an agent command's build) reads no
+    # interjections: the message waits and becomes the next turn.
+    return not is_hidden_agent(await get_agent_by_id(run_agent))
 
 
 async def claim_interjection(

@@ -151,7 +151,7 @@ export const HISTORY_ROW_BUTTON =
 
 /**
  * Whether the new-workflow start page offers "Build it with the agent"
- * (plan 50): off until the Workflow builder agent ships (R10), which flips it.
+ * (plan 50): on since the Workflow builder agent shipped (R10).
  */
-export const DESCRIBE_IT_ENABLED = false;
+export const DESCRIBE_IT_ENABLED = true;
 

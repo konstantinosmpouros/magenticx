@@ -346,6 +346,64 @@ export type UserInterjectionBlock = {
   text: string;
 };
 
+/** Where a Workflow builder build is (plan 50 §3.8.5, `WORKFLOW_BUILD.stage`). */
+export type WorkflowBuildStage = "asking" | "planning" | "building" | "checking" | "done" | "failed";
+
+/** The draft's shape as the build card draws it: kinds and links, no config. */
+export type WorkflowBuildGraph = {
+  nodes: { id: string; kind: string; label?: string }[];
+  edges: { source: string; target: string; branch?: string }[];
+};
+
+/** One line of the build's activity log, with the stage it was written in. */
+export type WorkflowBuildLogLine = { ts: number; text: string; stage: WorkflowBuildStage };
+
+/** A strict-validation issue left on the draft (the builder's issues pill reads the same). */
+export type WorkflowDraftIssue = {
+  nodeId?: string;
+  path?: string;
+  message: string;
+  severity: "error" | "warning";
+};
+
+/** What the build made (`WORKFLOW_DRAFT`): the draft tile. */
+export type WorkflowBuildDraft = {
+  workflowId: string;
+  name: string;
+  steps: number;
+  issues: WorkflowDraftIssue[];
+  assumptions: string[];
+  summary: string;
+  /** `stopped`: a hard limit ended the build; the draft is kept as it was. */
+  status: "done" | "finished_with_issues" | "stopped";
+};
+
+/**
+ * One `/workflow` build in an answer (plan 50 §3.8): ONE card, not a stream of
+ * turns. Opened at the first `WORKFLOW_BUILD` of its `buildId` and updated in
+ * place by the rest — the last stage and progress, every log line in order,
+ * the last graph seen — then given its draft by `WORKFLOW_DRAFT`, when the
+ * card becomes the draft tile. Replayed from the answer's raw events.
+ */
+export type WorkflowBuildBlock = {
+  kind: "workflow_build";
+  id: string;
+  buildId: string;
+  workflowId?: string;
+  stage: WorkflowBuildStage;
+  progress: number;
+  log: WorkflowBuildLogLine[];
+  graph: WorkflowBuildGraph | null;
+  draft: WorkflowBuildDraft | null;
+};
+
+/**
+ * The chat's draft tile: `updating` while a follow-up changes the draft,
+ * `discarded` once the user discarded it, `gone` when the server no longer
+ * has it (swept after 30 days unsaved).
+ */
+export type WorkflowDraftTileState = "ready" | "updating" | "discarded" | "gone";
+
 export type TimelineBlock =
   | ThinkingBlock
   | ContentBlock
@@ -356,7 +414,8 @@ export type TimelineBlock =
   | TaskRefBlock
   | TaskSettledBlock
   | TaskInputBlock
-  | UserInterjectionBlock;
+  | UserInterjectionBlock
+  | WorkflowBuildBlock;
 
 export type TimelineTerminalStatus = "completed" | "cancelled" | "failed";
 

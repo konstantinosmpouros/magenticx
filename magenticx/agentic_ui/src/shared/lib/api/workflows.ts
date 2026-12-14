@@ -148,6 +148,33 @@ export async function publishWorkflow(userId: string, workflowId: string, draftR
   });
 }
 
+/**
+ * Save a draft the Workflow builder made in a chat (plan 50 R10): it becomes
+ * a normal draft (`status: "active"`), listed in the Workflows area and the
+ * sidebar. Nothing is published. Idempotent.
+ */
+export async function saveAgentWorkflow(userId: string, workflowId: string): Promise<Workflow> {
+  return requestJson(`${workflowUrl(userId, workflowId)}/save`, {
+    method: "POST",
+    csrf: true,
+    schema: WorkflowSchema,
+    fallbackMessage: "The draft could not be saved.",
+  });
+}
+
+/**
+ * Discard an unsaved draft the Workflow builder made (plan 50 R10): it, its
+ * test runs, schedule and trigger are gone (204). 409 `not_discardable` for a
+ * saved or published workflow (those are deleted instead); 404 when gone.
+ */
+export async function discardAgentWorkflow(userId: string, workflowId: string): Promise<void> {
+  await requestVoid(`${workflowUrl(userId, workflowId)}/discard`, {
+    method: "POST",
+    csrf: true,
+    fallbackMessage: "The draft could not be discarded.",
+  });
+}
+
 /** "Notify me": stored only (plan 50 D6). */
 export async function setWorkflowNotify(
   userId: string,

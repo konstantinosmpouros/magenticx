@@ -5,6 +5,7 @@ import { Command as CommandIcon, Loader2, Pencil, Plus, Settings2, StickyNote, U
 
 import { cn } from "@/shared/lib/utils";
 import { toastError } from "@/shared/lib/toast";
+import { discardAgentWorkflow, saveAgentWorkflow } from "@/shared/lib/api";
 import { useToast } from "@/shared/hooks/use-toast";
 import { useIsMobile } from "@/shared/hooks/use-mobile";
 import { useLeaveGuard } from "@/shared/hooks/useLeaveGuard";
@@ -44,7 +45,7 @@ import { useWorkflowUserId } from "@/features/workflows/hooks/useWorkflowUserId"
 import { useWorkflowMutations } from "@/features/workflows/hooks/useWorkflowMutations";
 import { useWorkflowValidation } from "@/features/workflows/hooks/useWorkflowValidation";
 import { useWorkflowTools } from "@/features/workflows/hooks/useWorkflowTools";
-import { nodeLabel } from "@/features/workflows/lib/kinds";
+import { nodeLabel } from "@/shared/lib/workflowKinds";
 import {
   BAR_SECONDARY,
   FLOAT_PILL,
@@ -171,6 +172,8 @@ export function WorkflowBuilderWorkspace({
   onOpenRun,
   onDeleted,
   initialPanel = null,
+  chatDraft = null,
+  onBackToChat,
 }: {
   /** The saved workflow; null until the first autosave creates it. */
   workflowId: string | null;
@@ -204,6 +207,14 @@ export function WorkflowBuilderWorkspace({
   onDeleted: () => void;
   /** Open with the History panel showing (the workflow view's History link). */
   initialPanel?: "history" | null;
+  /**
+   * A Workflow builder draft not saved yet (plan 50 R10: `origin` agent,
+   * `status` draft): the "Draft from chat" banner. `conversationId` is the
+   * chat it was made in, when it was opened from there (`?from=chat`).
+   */
+  chatDraft?: { conversationId: string | null } | null;
+  /** Back to the chat the draft came from (Back to chat, and after Discard). */
+  onBackToChat?: (conversationId: string | null) => void;
 }) {
   const { toast } = useToast();
   const mobile = useIsMobile();
@@ -220,6 +231,10 @@ export function WorkflowBuilderWorkspace({
   const [draftNotice, setDraftNotice] = React.useState<string | null>(
     origin === "template" && liveVersionNo === null ? "from a template" : null,
   );
+  // A Workflow builder draft not saved yet: Save / Discard (plan 50 R10).
+  const [chatDraftState, setChatDraftState] = React.useState(chatDraft);
+  const [savingChatDraft, setSavingChatDraft] = React.useState(false);
+  const [confirmDiscardChat, setConfirmDiscardChat] = React.useState(false);
   const [conflictOpen, setConflictOpen] = React.useState(false);
   // The schedule as the bridge last synced it: every publish answers with it.
   const [savedSchedule, setSavedSchedule] = React.useState<WorkflowSchedule | null>(initialSchedule);
@@ -1072,6 +1087,39 @@ export function WorkflowBuilderWorkspace({
     onDeleted();
   };
 
+  // ---- a draft from chat: Save (a normal draft, listed) / Discard (gone) -----
+  const saveChatDraft = async () => {
+    if (!userId || !savedId || savingChatDraft) return;
+    setSavingChatDraft(true);
+    try {
+      // The edits made here go first, so what is saved is what is on screen.
+      await autosave.flush();
+      const saved = await saveAgentWorkflow(userId, savedId);
+      setChatDraftState(null);
+      onSaved(saved);
+      toast({ title: "Draft saved", description: "It's with your workflows now. Publish it to make it run." });
+    } catch (error) {
+      toastError(toast, "The draft wasn't saved", error);
+    } finally {
+      setSavingChatDraft(false);
+    }
+  };
+  const discardChatDraft = async () => {
+    if (!userId || !savedId) return;
+    // Nothing more is saved into a draft on its way out.
+    autosave.stop();
+    try {
+      await discardAgentWorkflow(userId, savedId);
+    } catch (error) {
+      toastError(toast, "The draft wasn't discarded", error);
+      throw error;
+    }
+    markSaved(spec);
+    toast({ title: "Draft discarded" });
+    if (onBackToChat) onBackToChat(chatDraftState?.conversationId ?? null);
+    else onDeleted();
+  };
+
   // ---- the step editor and the settings wizard -------------------------------------
   const updateSelected = (config: Record<string, unknown>, cases?: WorkflowCasesChange) => {
     if (!selectedNode) return;
@@ -1223,6 +1271,19 @@ export function WorkflowBuilderWorkspace({
       />
 
       <BuilderBanners
+        chatDraft={
+          chatDraftState && live.versionNo === null
+            ? {
+                saving: savingChatDraft,
+                onSave: () => void saveChatDraft(),
+                onDiscard: () => setConfirmDiscardChat(true),
+                onBackToChat:
+                  chatDraftState.conversationId && onBackToChat
+                    ? () => leaveTo(() => onBackToChat(chatDraftState.conversationId))
+                    : null,
+              }
+            : null
+        }
         draftNotice={draftNotice}
         onDismissDraftNotice={() => setDraftNotice(null)}
         preview={preview}
@@ -1576,6 +1637,15 @@ export function WorkflowBuilderWorkspace({
         description="Its versions and its whole run history go with it. Live runs are cancelled. This can't be undone."
         confirmLabel="Delete workflow"
         onConfirm={deleteWorkflow}
+      />
+
+      <ConfirmDialog
+        open={confirmDiscardChat}
+        onOpenChange={setConfirmDiscardChat}
+        title="Discard this draft?"
+        description="The draft from the chat, its test runs and its trigger are deleted. This can't be undone."
+        confirmLabel="Discard"
+        onConfirm={discardChatDraft}
       />
 
       <ConfirmDialog

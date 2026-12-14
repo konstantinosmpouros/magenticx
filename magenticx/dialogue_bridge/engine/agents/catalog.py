@@ -50,6 +50,37 @@ def get_cached_agents() -> List[AgentTable]:
     return list(_AGENT_CACHE.values())
 
 
+def is_hidden_agent(agent: Any) -> bool:
+    """Whether an agent is one the user never picks (it runs only through its agent command)."""
+    return getattr(agent, "hidden", False) is True
+
+
+async def get_platform_agent_by_slug(slug: str) -> AgentTable | None:
+    """The active **platform** agent with this slug (an agent command's agent), or ``None``.
+
+    Never a user's agent: a user cannot shadow a platform agent by its slug.
+    """
+    cached = next(
+        (a for a in _AGENT_CACHE.values() if a.slug == slug and getattr(a, "is_active", True)), None
+    )
+    if cached is not None:
+        return cached
+    try:
+        async with SessionLocal() as db:
+            result = await db.execute(
+                select(AgentTable).where(
+                    AgentTable.slug == slug,
+                    AgentTable.owner_user_id.is_(None),
+                    AgentTable.is_active == True,
+                )
+            )
+            return result.scalar_one_or_none()
+    except SQLAlchemyError:
+        logger.warning("agent_slug_lookup_db_failed", "Platform agent lookup by slug failed; treating as unknown",
+                       exc_info=True, agent_slug=slug)
+        return None
+
+
 async def list_user_agents(db: AsyncSession, user_id: str) -> List[AgentTable]:
     """The active agents this user authored. Never cached (see
     :func:`prime_agent_cache`)."""
@@ -150,6 +181,7 @@ async def sync_agents_with_service(db: AsyncSession) -> List[AgentTable]:
         manifest_ids.add(str(agent_id))
 
         agent_type = manifest.get("type") or "langgraph agent"
+        hidden = manifest.get("hidden") is True
 
         # Upsert each manifest to keep DB rows aligned with the remote service.
         stmt = (
@@ -162,6 +194,7 @@ async def sync_agents_with_service(db: AsyncSession) -> List[AgentTable]:
                 icon=manifest.get("icon") or "",
                 version=manifest.get("version"),
                 type=agent_type,
+                hidden=hidden,
                 is_active=True,
             )
             .on_conflict_do_update(
@@ -173,6 +206,7 @@ async def sync_agents_with_service(db: AsyncSession) -> List[AgentTable]:
                     "icon": manifest.get("icon") or "",
                     "version": manifest.get("version"),
                     "type": agent_type,
+                    "hidden": hidden,
                     "is_active": True,
                     "updated_at": func.now(),  # type: ignore[name-defined]
                 },

@@ -79,11 +79,11 @@ from harness.async_tasks.store import (
     AsyncTaskStore,
     now,
 )
+from harness.agent_registry.lookup import definition_candidates
 from harness.async_tasks.token import InheritedContext, LaunchClaims
 from harness.models.credentials import ProviderCredentials, bind_credentials
 from schema import AgentResumeRequest
 from schema.inference import ResumeItem
-from utils.agents import definition_candidates
 from utils.checkpointer import release_checkpoint_unless_paused
 from utils.hitl_resume import build_resume_command
 from utils.mcp_access import fetch_background_mcp_access, fetch_background_provider_credentials

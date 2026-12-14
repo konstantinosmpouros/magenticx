@@ -29,6 +29,10 @@ import {
   TokenUsagePayloadSchema,
   USER_INTERJECTION_EVENT_TYPE,
   UserInterjectionPayloadSchema,
+  WORKFLOW_BUILD_EVENT_TYPE,
+  WORKFLOW_DRAFT_EVENT_TYPE,
+  WorkflowBuildPayloadSchema,
+  WorkflowDraftPayloadSchema,
 } from "./agui";
 import { askUserAnswers, askUserQuestions, isAskUserInterrupt, parseHitlInterrupt } from "./hitl";
 import { advancePlanTimings, planSnapshotTime } from "./planTiming";
@@ -56,6 +60,7 @@ import type {
   TimelineTerminalStatus,
   TimelineThought,
   TimelineToolExecution,
+  WorkflowBuildBlock,
 } from "@/shared/lib/types";
 import type { AsyncTaskStatus, CitationSource, SubagentItem } from "@/shared/lib/types";
 import { ASYNC_TASK_STATUSES, parseToolResultImages, toCitationSources } from "@/shared/lib/schemas";
@@ -390,6 +395,96 @@ function pushArtifactBlock(
   };
   session.state.blocks.push(block);
   session.clonedBlocks.add(session.state.blocks.length - 1);
+}
+
+/** A build card keeps at most this many log lines ("Open details" shows them all). */
+const MAX_BUILD_LOG = 200;
+
+/**
+ * The build card of `buildId` (plan 50 §3.8.5), opened at the log position of
+ * its first event exactly as a chart or an artifact is — both open blocks
+ * closed, so text after it starts below it — and found again by every later
+ * event of the same build, which updates it in place: one card per build.
+ */
+function workflowBuildBlockForWrite(session: Session, buildId: string, ts?: number): WorkflowBuildBlock {
+  const index = session.state.blocks.findIndex(
+    (block) => block.kind === "workflow_build" && block.buildId === buildId,
+  );
+  if (index >= 0) {
+    const block = blockForWrite<WorkflowBuildBlock>(session, index);
+    block.log = [...block.log];
+    return block;
+  }
+  const fold = session.state.fold;
+  closeThinking(session, ts);
+  fold.openContentIndex = null;
+  const block: WorkflowBuildBlock = {
+    kind: "workflow_build",
+    id: nextBlockId(session),
+    buildId,
+    stage: "planning",
+    progress: 0,
+    log: [],
+    graph: null,
+    draft: null,
+  };
+  session.state.blocks.push(block);
+  session.clonedBlocks.add(session.state.blocks.length - 1);
+  return block;
+}
+
+/** `WORKFLOW_BUILD`: the card's stage, progress, a log line and the graph when it changed. */
+function foldWorkflowBuild(session: Session, event: RawEvent): void {
+  const parsed = WorkflowBuildPayloadSchema.safeParse(event.value);
+  if (!parsed.success) return;
+  const data = parsed.data;
+  const block = workflowBuildBlockForWrite(session, data.buildId, eventTimestamp(event));
+  block.stage = data.stage;
+  block.progress = data.progress;
+  if (data.workflowId) block.workflowId = data.workflowId;
+  if (data.log) {
+    block.log.push({ ts: data.log.ts, text: data.log.text, stage: data.stage });
+    if (block.log.length > MAX_BUILD_LOG) block.log.splice(0, block.log.length - MAX_BUILD_LOG);
+  }
+  if (data.graph) {
+    block.graph = {
+      nodes: data.graph.nodes.map((node) => ({
+        id: node.id,
+        kind: node.kind,
+        ...(node.label ? { label: node.label } : {}),
+      })),
+      edges: data.graph.edges.map((edge) => ({
+        source: edge.source,
+        target: edge.target,
+        ...(edge.branch ? { branch: edge.branch } : {}),
+      })),
+    };
+  }
+}
+
+/** `WORKFLOW_DRAFT`: the build's draft — the card becomes its tile. */
+function foldWorkflowDraft(session: Session, event: RawEvent): void {
+  const parsed = WorkflowDraftPayloadSchema.safeParse(event.value);
+  if (!parsed.success) return;
+  const data = parsed.data;
+  const block = workflowBuildBlockForWrite(session, data.buildId, eventTimestamp(event));
+  block.workflowId = data.workflowId;
+  block.stage = "done";
+  block.progress = 1;
+  block.draft = {
+    workflowId: data.workflowId,
+    name: data.name,
+    steps: data.steps,
+    issues: (data.issues ?? []).map((issue) => ({
+      message: issue.message,
+      severity: issue.severity ?? "error",
+      ...(issue.nodeId ? { nodeId: issue.nodeId } : {}),
+      ...(issue.path ? { path: issue.path } : {}),
+    })),
+    assumptions: data.assumptions ?? [],
+    summary: data.summary ?? "",
+    status: data.status,
+  };
 }
 
 function pushChartBlock(
@@ -1247,7 +1342,8 @@ function applyNestedTask(block: SubagentBlock, fold: TimelineFoldIndexes, key: s
  * The remaining asymmetry is deliberate, not drift:
  *   - `RAW_SSE_EVENT` is sub-only: nested envelopes only arrive inside a
  *     sub-agent stream.
- *   - `SUBAGENT_EVENT`, `PRESENT_ARTIFACT`, `RENDER_CHART` and `TOKEN_USAGE`
+ *   - `SUBAGENT_EVENT`, `PRESENT_ARTIFACT`, `RENDER_CHART`, `TOKEN_USAGE` and
+ *     the Workflow builder's `WORKFLOW_BUILD` / `WORKFLOW_DRAFT` cards
  *     are orchestrator-only: they describe the run as a whole, and the
  *     orchestrator is the only emitter (usage is accounted per run).
  *   - `TASK_SUBAGENT` differs on purpose: a sub-agent that delegates in turn
@@ -1562,6 +1658,16 @@ function applyEvent(session: Session, event: RawEvent): void {
       const parsed = RenderChartPayloadSchema.safeParse(event.value);
       if (!parsed.success) return;
       pushChartBlock(session, parsed.data, eventTimestamp(event));
+      return;
+    }
+
+    if (name === WORKFLOW_BUILD_EVENT_TYPE) {
+      foldWorkflowBuild(session, event);
+      return;
+    }
+
+    if (name === WORKFLOW_DRAFT_EVENT_TYPE) {
+      foldWorkflowDraft(session, event);
       return;
     }
 

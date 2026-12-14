@@ -5,7 +5,7 @@ import { AlertTriangle, CalendarClock, Pause, Pin, Plus, Power, RotateCcw, Trash
 import { cn } from "@/shared/lib/utils";
 import { LiveBorder } from "@/shared/ui/live-border";
 import type { WorkflowNodeCardData } from "@/shared/lib/types";
-import { humanizeKind, kindMeta } from "@/features/workflows/lib/kinds";
+import { humanizeKind, kindMeta } from "@/shared/lib/workflowKinds";
 import {
   HEADER_HANDLE_TOP,
   NODE_CARD,

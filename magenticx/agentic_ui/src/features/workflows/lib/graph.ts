@@ -17,7 +17,7 @@ import { TOOL_KIND } from "./builder/graph";
 import { toolNodeSubtitle } from "./builder/toolArgs";
 import { isTurnedOff } from "./builder/stepSettings";
 import { ERROR_BRANCH } from "@/shared/lib/workflowStepSettings";
-import { kindView, nodeLabel } from "./kinds";
+import { kindView, nodeLabel } from "@/shared/lib/workflowKinds";
 import {
   backEdgeFloor,
   backEdgeSide,

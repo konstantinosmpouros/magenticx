@@ -8,8 +8,8 @@ import { WorkflowTemplateCard } from "@/features/workflows/components/workflow_s
 /**
  * `/workflows/new` (plan 50 R1, the preview's `StartScreen`): how to start a
  * workflow. On top the big choices — **Blank workflow** (the builder's empty
- * canvas) and, once the Workflow builder agent ships (R10, behind
- * `DESCRIBE_IT_ENABLED`), **Build it with the agent** — then the starter
+ * canvas) and **Build it with the agent** (R10: a new chat with the Workflow
+ * builder, `DESCRIBE_IT_ENABLED`) — then the starter
  * templates, each opening the builder seeded from it. Nothing is saved here:
  * the builder saves.
  */

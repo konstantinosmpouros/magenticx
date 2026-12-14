@@ -144,7 +144,10 @@ async def stream_agent(
         # message only.
         try:
             invocation = resolve_invocation(
-                context_data.get("command"), AgentFacts.for_run(definition.manifest.get("type"), context_data)
+                context_data.get("command"), AgentFacts.for_run(definition.manifest.get("type"), context_data),
+                # An agent command runs only on the platform agent it names,
+                # never on a user's agent that happens to share the slug.
+                agent_slug=None if context_data.get("agent_owner_id") else definition.slug,
             )
         except CommandRefused as exc:
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc

@@ -7,6 +7,7 @@ from schema import AgentPublic, BuiltinToolInfo, ModelChoice
 from engine.agents.catalog import (
     fetch_builtin_tools_from_agents_service,
     get_cached_agents,
+    is_hidden_agent,
     get_usable_agent,
     list_user_agents,
     sync_agents_with_service,
@@ -36,6 +37,8 @@ async def get_available_agents(user: AuthUser = Depends(require_current_user), d
     scoped to the caller — they are deliberately absent from the cache, which is
     process-global and would otherwise expose one user's agents to everyone.
     Each item carries ``kind`` ("platform" / "custom", from ``owner_user_id``).
+    A hidden platform agent (the Workflow builder, plan 50 R10) is left out: it
+    runs only through its agent command, never from the picker.
     """
     agents = get_cached_agents()
     if agents:
@@ -47,7 +50,7 @@ async def get_available_agents(user: AuthUser = Depends(require_current_user), d
     owned = await list_user_agents(db, user.id)
     if owned:
         logger.info("user_agents_listed", "Included user-authored agents", count=len(owned))
-    return [AgentPublic.model_validate(a) for a in [*agents, *owned]]
+    return [AgentPublic.model_validate(a) for a in [*agents, *owned] if not is_hidden_agent(a)]
 
 
 @router.get("/models", response_model=list[ModelChoice], status_code=status.HTTP_200_OK)

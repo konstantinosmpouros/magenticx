@@ -1,15 +1,22 @@
 /**
- * A workflow spec drawn in miniature for the start page's template cards
- * (plan 50 R1, the preview's `MiniGraph`): each step a kind tile, columns by
+ * A workflow spec drawn in miniature — the start page's template cards
+ * (plan 50 R1, the preview's `MiniGraph`) and the chat's build card and
+ * draft tile (R10): each step a kind tile, columns by
  * longest path from the trigger, the tiles of one column spread round the
  * middle. Pure: positions as fractions of the box, so the card scales it.
  */
-import type { WorkflowMiniGraph, WorkflowSpec } from "@/shared/lib/types";
+import type { WorkflowMiniGraph } from "@/shared/lib/types";
+
+/** What a mini graph needs of a spec: its steps' ids and kinds, and the links. */
+export type MiniGraphSpec = {
+  nodes: ReadonlyArray<{ id: string; kind: string }>;
+  edges: ReadonlyArray<{ source: string; target: string }>;
+};
 
 /** How far apart two tiles of one column sit, as a fraction of the box's height. */
 const ROW_GAP = 0.42;
 
-export function miniGraph(spec: Pick<WorkflowSpec, "nodes" | "edges">): WorkflowMiniGraph {
+export function miniGraph(spec: MiniGraphSpec): WorkflowMiniGraph {
   const index = new Map(spec.nodes.map((node, i) => [node.id, i]));
   const links = spec.edges
     .map((edge) => ({ from: index.get(edge.source), to: index.get(edge.target) }))

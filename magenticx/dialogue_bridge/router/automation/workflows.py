@@ -109,12 +109,14 @@ from engine.automation.workflows import (
     create_workflow,
     delete_pin,
     delete_workflow,
+    discard_workflow,
     get_pin,
     get_test_snapshot,
     get_workflow,
     get_workflow_catalog,
     get_workflow_tools,
     get_workflow_version,
+    keep_workflow,
     list_workflow_versions,
     list_pins,
     list_workflows,
@@ -310,6 +312,51 @@ async def set_my_workflow_notify(
     spec, so not versioned and not behind Publish; delivery is plan 04's."""
     set_context(user_id=user_id)
     return await set_workflow_notify(current_user.id, workflow_id, payload)
+
+
+@router.post("/{user_id}/{workflow_id}/save", response_model=WorkflowOut, status_code=status.HTTP_200_OK)
+async def keep_my_workflow(
+    user_id: str,
+    workflow_id: str = WorkflowId,
+    current_user: AuthUser = Depends(validate_userId),
+    _: None = Depends(require_csrf_protection),
+    __: None = Depends(workflow_mutate_rate_limit),
+    db: AsyncSession = Depends(get_db),
+) -> WorkflowOut:
+    """Keep a workflow the Workflow builder agent drafted (plan 50 R10): its
+    status becomes active, so the list and sidebar show it. Nothing is
+    published; the draft keeps its revision. Idempotent for a kept workflow;
+    404 for a workflow that is not the caller's."""
+    set_context(user_id=user_id)
+    workflow = await keep_workflow(current_user.id, workflow_id)
+    logger.info("workflow_kept", "Agent draft kept", workflow_id=workflow_id)
+    return (await attach_last_runs(db, current_user.id, [workflow]))[0]
+
+
+@router.post("/{user_id}/{workflow_id}/discard", status_code=status.HTTP_204_NO_CONTENT)
+async def discard_my_workflow(
+    user_id: str,
+    workflow_id: str = WorkflowId,
+    current_user: AuthUser = Depends(validate_userId),
+    _: None = Depends(require_csrf_protection),
+    __: None = Depends(workflow_mutate_rate_limit),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    """Discard an unsaved draft the agent or a template made (plan 50 R10).
+
+    Only ``origin`` agent/template, ``status`` draft and never published — the
+    agents service checks that atomically and answers 409
+    ``not_discardable`` otherwise (use DELETE for a real workflow); 404 for a
+    workflow that is not the caller's. Its test runs, schedule and trigger
+    are then removed here, as for a delete.
+    """
+    set_context(user_id=user_id)
+    await discard_workflow(current_user.id, workflow_id)
+    await delete_workflow_schedule(db, current_user.id, workflow_id)
+    await delete_workflow_trigger(db, current_user.id, workflow_id)
+    removed = await delete_runs_for_workflow(db, current_user.id, workflow_id)
+    logger.info("workflow_discarded", "Agent draft discarded", workflow_id=workflow_id, runs_deleted=removed)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.delete("/{user_id}/{workflow_id}", status_code=status.HTTP_204_NO_CONTENT)

@@ -15,6 +15,7 @@ import type {
   TimelineBlock,
   TimelineTerminalStatus,
   UserInterjectionBlock,
+  WorkflowBuildBlock,
 } from "@/shared/lib/types";
 import { ArtifactCard } from "./ArtifactCard";
 import { CompactionMarker } from "./ConversationMarkers";
@@ -26,6 +27,7 @@ import { TaskRefBlockView } from "./TaskRefBlockView";
 import { TaskSettledMarker } from "./TaskSettledMarker";
 import { UserInterjectionBlockView } from "./UserInterjectionBlockView";
 import { LazyChartCard } from "./LazyChartCard";
+import { WorkflowBuildCard } from "./WorkflowBuildCard";
 
 // Cross-block state the sequencer computes and threads to each object. The
 // data model deliberately doesn't carry these — they depend on a block's
@@ -51,6 +53,8 @@ export type BlockRenderContext = {
   // transcript), from its "Delegated to" row.
   onOpenDelegation?: (taskId: string) => void;
   doneStatus?: TimelineTerminalStatus;
+  /** The whole run: still going, or how it ended (a Workflow builder card reads it). */
+  runStatus?: "live" | TimelineTerminalStatus;
   fallbackDurationSeconds?: number | null;
   open: boolean;
   onOpenChange: () => void;
@@ -80,6 +84,10 @@ export const BLOCK_REGISTRY: Record<
     />
   ),
   chart: (block) => <LazyChartCard block={block as ChartBlock} />,
+  // The Workflow builder's one card per build (plan 50 R10): live, then its draft tile.
+  workflow_build: (block, ctx) => (
+    <WorkflowBuildCard block={block as WorkflowBuildBlock} run={ctx.runStatus} messageId={ctx.message?.id} />
+  ),
   compaction: (block, ctx) => {
     const compaction = block as CompactionBlock;
     // A compaction still "running" when the run is no longer live never

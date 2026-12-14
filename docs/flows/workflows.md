@@ -519,7 +519,7 @@ The agents service sits on the internal network next to Postgres, Redis, the bri
 
 ## Phase 9 — The Visual Builder (agentic_ui, Step 3)
 
-`/workflows/new` and `/workflows/:workflowId/edit` (route view `pages/WorkflowBuilderView.tsx`, page `features/workflows/components/builder/`). **`/workflows/new` is a start page first** (`features/workflows/pages/WorkflowStartPage.tsx`, parts in `workflow_start_parts/`): "How do you want to start?" with **Blank workflow** (→ `/workflows/new?blank=1`, the empty builder) and **Or start from a template** — cards of starter templates (`lib/starterTemplates.ts`: triage, digest, page watch, approve-before-posting, sheet report), each a mini graph of its real step kinds (`TemplateMiniGraph`, `lib/miniGraph.ts`) → `/workflows/new?template=<id>`, the builder seeded with a copy of the template's spec (`seedSpec`; a schedule trigger gets the browser's timezone; tools are left for the user to pick, so the checks say "Pick a tool."). Nothing is stored until the first edit (or Publish): the first autosave creates the workflow as a draft (`origin: template` for a template), and an untouched blank one leaves no row. A template's draft carries a banner, "Draft from a template · review it; nothing runs until you publish." (dismiss only, gone after the first Publish). The query is read by `workflowNewStart` (`lib/routes.ts`: a template wins over blank; an unknown template shows the start page); Blank and a template replace the history entry. **Build it with the agent** is hidden behind `DESCRIBE_IT_ENABLED` (`lib/consts.ts`, `false` until R10). A header over a full-bleed canvas with floating chrome (plan 50 R2), the step picker sliding over it, a step's editor a central wizard. **Focus mode:** while the builder is open the app sidebar is collapsed (`useSidebarFocusMode`; still toggleable, restored on leave if it was open). Entry points: **New workflow** (header) and **Edit in builder** (a row's ⋯ menu) in the Automations page's Workflows area (`/automations?view=workflows`), and **Edit** in the workflow view's header. Leaving a workflow never saved, or deleting one, returns to the Workflows area; leaving a saved one opens its view (`pages/WorkflowBuilderView.tsx`).
+`/workflows/new` and `/workflows/:workflowId/edit` (route view `pages/WorkflowBuilderView.tsx`, page `features/workflows/components/builder/`). **`/workflows/new` is a start page first** (`features/workflows/pages/WorkflowStartPage.tsx`, parts in `workflow_start_parts/`): "How do you want to start?" with **Blank workflow** (→ `/workflows/new?blank=1`, the empty builder) and **Or start from a template** — cards of starter templates (`lib/starterTemplates.ts`: triage, digest, page watch, approve-before-posting, sheet report), each a mini graph of its real step kinds (`WorkflowMiniGraph` in `shared/ui/workflow-mini-graph.tsx`, layout in `shared/lib/workflowMiniGraph.ts` — shared with the chat's draft tile) → `/workflows/new?template=<id>`, the builder seeded with a copy of the template's spec (`seedSpec`; a schedule trigger gets the browser's timezone; tools are left for the user to pick, so the checks say "Pick a tool."). Nothing is stored until the first edit (or Publish): the first autosave creates the workflow as a draft (`origin: template` for a template), and an untouched blank one leaves no row. A template's draft carries a banner, "Draft from a template · review it; nothing runs until you publish." (dismiss only, gone after the first Publish). The query is read by `workflowNewStart` (`lib/routes.ts`: a template wins over blank; an unknown template shows the start page); Blank and a template replace the history entry. **Build it with the agent** (`DESCRIBE_IT_ENABLED`, on since R10) opens a new chat with `/workflow ` already in the composer (route state `composeDraft`, read once by `useChatWorkspace` and cleared). A header over a full-bleed canvas with floating chrome (plan 50 R2), the step picker sliding over it, a step's editor a central wizard. **Focus mode:** while the builder is open the app sidebar is collapsed (`useSidebarFocusMode`; still toggleable, restored on leave if it was open). Entry points: **New workflow** (header) and **Edit in builder** (a row's ⋯ menu) in the Automations page's Workflows area (`/automations?view=workflows`), and **Edit** in the workflow view's header. Leaving a workflow never saved, or deleting one, returns to the Workflows area; leaving a saved one opens its view (`pages/WorkflowBuilderView.tsx`).
 
 | Part | Behaviour |
 | --- | --- |
@@ -682,6 +682,61 @@ Fires are best-effort and at most once: a bridge that stops between a source fin
 
 ---
 
+## The Workflow builder agent (plan 50 R10)
+
+`/workflow <what it should do>` in a chat (or `/workflow` alone: build from this chat) hands **one turn** to a hidden platform agent, `WorkflowBuilderAgent` (`workflow-builder-v1`, "Workflow builder") — the routing, the follow-up rule, the 10-builds-an-hour limit and the provider check are in [slash-commands § An Agent Command](slash-commands.md#an-agent-command--workflow). It writes a **draft** workflow; nothing runs until the user saves and publishes it.
+
+```mermaid
+sequenceDiagram
+    participant U as chat
+    participant B as dialogue_bridge
+    participant A as agents (builder)
+    participant S as workflow store
+    U->>B: send {message.command: workflow}
+    B->>B: route to the builder · models (D4) · build limit
+    B->>A: /stream (owner_catalog, command_target?)
+    A->>A: workflow_catalog · workflow_node_schema · workflow_tools/agents/models
+    opt unclear
+        A-->>U: ask_user (≤ 2 rounds) → interrupt → resume
+    end
+    A->>S: draft_patch → create (origin agent, status draft) / patch the draft + server layout
+    A-->>U: CUSTOM WORKFLOW_BUILD (stage, log, graph, progress)
+    A->>A: draft_validate (strict) → fix (≤ 6 rounds)
+    A->>S: draft_finish
+    A-->>U: CUSTOM WORKFLOW_DRAFT (name, steps, issues, assumptions, summary, status)
+    U->>B: POST …/save (keep) or …/discard
+```
+
+| Piece | What it does |
+| --- | --- |
+| The agent | Plain `create_agent` loop (no deep agent): **no sub-agents, no filesystem, no `execute`, no web tools, no memory**; its only tools are the nine below and `ask_user`. One model slot, `main` ("Workflow builder"), with **no default** (D4): the bridge fills it with the user's default chat model unless they picked one. Middleware: `ToolErrorMiddleware`, `BuildBudgetMiddleware` |
+| Read tools | `workflow_catalog` (kinds + one-line uses), `workflow_node_schema(kind)` (config JSON Schema + a valid example + wiring rules), `workflow_tools(query)` (native + the owner's MCP tools, from the run's MCP listing), `workflow_agents` / `workflow_models` (the owner's, from the run context's `owner_catalog` — never from the model) |
+| `draft_get` / `draft_patch` | The draft as it is; typed ops (`add_node`, `update_node`, `remove_node`, `connect`, `disconnect`, `set_inputs`, `set_meta`, `add_note`; ≤ 40 per call) applied **atomically** (one bad op refuses all, with its index) and re-laid-out on the server (`harness/workflows/layout.py`); every agent, model, tool and `trigger.workflow` id must be the owner's. The first patch creates the row (`origin=agent`, `status=draft`, `source_conversation_id`); later patches compare-and-set on `draft_rev` (one retry on a stale rev) |
+| `draft_validate` | Strict check (the publish rules); a check that finds errors spends one **fix round** (≤ 6) |
+| `draft_finish` | `{summary, assumptions[]}`; refused while strict errors remain, unless the fix rounds or the budget are spent → `finished_with_issues` |
+| One draft per build | Keyed by the run id (`WorkflowBuildSession`); a **follow-up** (a reply to a builder answer) patches the draft that answer named (`command_target.result_id`) — adopted only if it is the same owner's, `origin=agent` and from the same conversation; otherwise a new draft |
+| Budget | 60 tool calls · 2 ask rounds · 4 minutes · 40k output tokens. Past a soft limit only `draft_finish` runs; a hard stop (5 calls more, 1.25× the time, or the token cap) ends the run — the draft is kept and closed as `stopped`. The clock pauses while `ask_user` waits |
+| Card events | `WORKFLOW_BUILD` and `WORKFLOW_DRAFT` (CUSTOM, [agui-protocol § Card events](../development/agui-protocol.md#card-events-plan-50-r10)); the nine tools draw no tool cards. Persisted in `messages.raw_events` like every event and replayed with the answer |
+| Save / discard | `POST …/save` keeps the draft (`status` active, listed; nothing published); `POST …/discard` deletes it (only `origin` agent/template, `status` draft, never published; 409 `not_discardable` otherwise) and its test runs, schedule and trigger |
+| List | Agent drafts (`origin=agent`, `status=draft`) are left out of the list and the sidebar until saved |
+| Sweep | Unsaved agent drafts are deleted after **30 days** (`run_agent_draft_sweep_loop`: first pass 10 min after boot, then daily) |
+
+### In the chat (agentic_ui)
+
+| Piece | What it does |
+| --- | --- |
+| Reducer | `features/inference/timeline.ts` folds `WORKFLOW_BUILD` / `WORKFLOW_DRAFT` (Zod in `features/inference/agui.ts`; a malformed event is dropped) into one `workflow_build` block per `buildId`: stage, progress, every log line (≤ 200), the last graph, then the draft. Live and on reload the same fold runs over `raw_events`, so a stored answer replays to the same card. The block is a deliverable (`workedRow.ts`): never folded into "Worked for" |
+| Build card | `message_parts/WorkflowBuildCard.tsx`, while the run goes: "Building workflow · <stage>" (shimmer), Stop, a progress bar, the graph growing one step at a time (`WorkflowMiniGraph grow`), the last three log lines, **Open details** (`WorkflowBuildDetails`: a Sheet with the whole activity, steps, issues, assumptions, summary). A run that ended with no draft shows "Stopped before the draft was ready" or "The build failed" instead |
+| Draft tile | `WorkflowDraftTile.tsx`, once `WORKFLOW_DRAFT` lands (the card morphs into it, `layoutId`): mini graph, name, "Workflow draft · N steps", "N issues to fix" (or "Ready to review"), warnings, the first two assumptions (+N more), **Open draft** (→ `/workflows/<id>/edit?from=chat`) and **Discard** (asks first; `POST …/discard`; 404 → "This draft is gone") |
+| Follow-ups | A message under a builder answer with no command, answered by the same builder (or naming the same workflow), is a follow-up (`workflowBuildTurns`): the earlier tile says "Updating…" while it runs, then folds to one line ("Earlier version of “X” · updated below"); the new card says "Updating · <stage>" |
+| Builder mode | See [slash-commands § An Agent Command](slash-commands.md#an-agent-command--workflow): the notice above the composer, Back to <agent>, the send shape |
+| Questions | The builder's `ask_user` is the usual interrupt → `AskUserTakeover` over the composer, named after the answering agent ("Workflow builder") |
+| "Draft from chat" | The builder on an `origin: agent`, `status: draft` workflow shows "Draft from chat · review it; nothing runs until you save and publish it." with **Save** (`POST …/save`, flushes autosave first), **Discard** (asks; `POST …/discard`, then back to the chat) and, with `?from=chat`, **Back to chat** (`/c/<sourceConversationId>`). Gone once saved or published |
+
+Logs carry ids, kinds, counts and durations only — never the prompt, the draft or the summary.
+
+---
+
 ## Model providers (plan 47)
 
 An `llm` node may only name a model of the user's **active** providers (plan 47's picker rule): publishing a workflow that names another is refused with `422 {code: "model_provider_inactive", specs, providers}` before it reaches the agents service. Starting a run — manual or scheduled — checks every LLM node's provider before the run row exists (`409 provider_inactive` / `provider_key_invalid`, `428 provider_key_missing`); a scheduled fire that is blocked records `failed` with the code. Each run leg (the first and every resume) reads the pinned version's LLM nodes and `agent` steps again (`leg_inputs`: the agents' effective models — the owner's overrides, else the defaults — join the LLM nodes' models) and sends the owner's keys for exactly those providers in `X-Provider-Credentials`, with the resolved `agent_steps` in the body; a workflow with no model sends none. Starting a run checks the agents' providers too. A run error event carrying `code: "provider_key_invalid"` and `provider` marks that provider `broken`. The Tool node's credentials call (`POST /v1/internal/credentials`) also returns `{"providers": {…}}` for the run's LLM nodes. See [keys-and-providers](keys-and-providers.md).
@@ -717,6 +772,7 @@ An `llm` node may only name a model of the user's **active** providers (plan 47'
 | Pinned output / test snapshot TTL / upstream runs read | 64 KiB / 14 days unless referenced / 20 | `snapshots.py` (`MAX_PIN_BYTES`, `SNAPSHOT_TTL_DAYS`), `MAX_UPSTREAM_RUNS` |
 | Events per run / bytes per event | 20000 / 64 KiB | `WORKFLOW_RUN_MAX_EVENTS`, `WORKFLOW_RUN_MAX_EVENT_BYTES` |
 | Rate limits (per user, per 60 s) | read 60 · mutate 20 · builder 120 · run 6 | `WORKFLOW_*_RATE_LIMIT_*` |
+| Workflow builder agent | 10 builds / user / hour; 60 tool calls, 6 fix rounds, 2 ask rounds, 4 min, 40k output tokens per build; ≤ 40 ops per patch; unsaved agent drafts kept 30 days | `command_agents.BUILDS_PER_HOUR`, `WORKFLOW_BUILD_LIMITS`, `MAX_FIX_ROUNDS`, `MAX_OPS`, `AGENT_DRAFT_TTL_DAYS` |
 
 ---
 
@@ -729,7 +785,9 @@ Public (bridge, behind `/api` on nginx). Every `{user_id}` route runs `validate_
 | GET | `/v1/workflows/catalog` | builder | Node kinds + config JSON Schemas |
 | GET | `/v1/workflows/tools` | builder | The tools a Tool step may call (allowed native + the built-in MCP servers' tools), each with its input JSON Schema; `mcpAvailable` false when the built-in servers can't be read |
 | POST | `/v1/workflows/validate?strict=` | builder | Dry run → `{ok, errors[]}` (each with `severity`); `strict=true` applies the publish rules |
-| GET / POST | `/v1/workflows/{user_id}` | read / mutate | List; create `{spec, origin?}` → 201, a draft only (no version, no schedule). Each item carries `schedule` and `lastRun` (its newest **live** run of any trigger, or `null`) |
+| GET / POST | `/v1/workflows/{user_id}` | read / mutate | List (unsaved agent drafts left out); create `{spec, origin?}` → 201, a draft only (no version, no schedule). Each item carries `schedule` and `lastRun` (its newest **live** run of any trigger, or `null`) |
+| POST | `/v1/workflows/{user_id}/{workflow_id}/save` | mutate | Keep an agent draft → `WorkflowOut` (`status` active, listed; nothing published) |
+| POST | `/v1/workflows/{user_id}/{workflow_id}/discard` | mutate | 204; deletes an unsaved, never-published agent/template draft and its test runs, schedule and trigger; 409 `not_discardable` otherwise |
 | GET / DELETE | `/v1/workflows/{user_id}/{workflow_id}` | read / mutate | Get (draft + live, with `schedule` and `lastRun`); delete (upstream first, then the schedule and the run history) |
 | PUT | `/v1/workflows/{user_id}/{workflow_id}/draft` | builder | Autosave `{spec, draftRev}` → `{draftRev, updatedAt, issues[]}`; 409 `stale_draft` (with the current `draftRev`); no version, no schedule change |
 | POST | `/v1/workflows/{user_id}/{workflow_id}/publish` | mutate | `{draftRev}` → `WorkflowOut`; strict-validates, writes a version, makes it live, re-syncs the schedule; 409 `stale_draft`, 422 `publish_invalid` / `model_provider_inactive` |
@@ -772,6 +830,8 @@ Internal (agents, `require_internal_caller`): `GET /workflows/catalog`, `GET /wo
 
 | Concept | File | What to look for |
 | --- | --- | --- |
+| Workflow builder in the chat (R10 UI) | [message_parts/WorkflowBuildCard.tsx](../../magenticx/agentic_ui/src/features/chat/components/message_parts/WorkflowBuildCard.tsx), [WorkflowDraftTile.tsx](../../magenticx/agentic_ui/src/features/chat/components/message_parts/WorkflowDraftTile.tsx), [WorkflowBuildDetails.tsx](../../magenticx/agentic_ui/src/features/chat/components/message_parts/WorkflowBuildDetails.tsx), [lib/workflowBuilds.ts](../../magenticx/agentic_ui/src/features/chat/lib/workflowBuilds.ts), [lib/workflowBuildView.ts](../../magenticx/agentic_ui/src/features/chat/lib/workflowBuildView.ts), [hooks/useWorkflowBuilder.ts](../../magenticx/agentic_ui/src/features/chat/hooks/useWorkflowBuilder.ts), [builder_parts/BuilderBanners.tsx](../../magenticx/agentic_ui/src/features/workflows/components/builder/builder_parts/BuilderBanners.tsx) | `foldWorkflowBuild`, `buildCardPhase`, `workflowBuildTurns`, `workflowFollowUpTarget`; tests [workflow-builder-chat.test.tsx](../../tests/agentic_ui/workflow-builder-chat.test.tsx) |
+| Workflow builder agent (R10) | [deep_agents/workflow_builder/](../../magenticx/agents/deep_agents/workflow_builder/), [harness/tools/workflow_builder/](../../magenticx/agents/harness/tools/workflow_builder/), [harness/middlewares/build_budget.py](../../magenticx/agents/harness/middlewares/build_budget.py), [harness/workflows/layout.py](../../magenticx/agents/harness/workflows/layout.py), bridge [engine/agents/command_agents.py](../../magenticx/dialogue_bridge/engine/agents/command_agents.py) | `WorkflowBuilderAgent`, `WorkflowBuildSession`, `apply_ops`, `BuildBudgetMiddleware`, `layout_draft`, `route_turn` |
 | Spec shape + caps | [magenticx/agents/harness/workflows/spec.py](../../magenticx/agents/harness/workflows/spec.py) | `WorkflowSpec` (`variables`, `kept_variables`, the legacy upgrade), `normalize_spec`, `MAX_*`, `RESERVED_NAMES` |
 | State, variables + reducers | [magenticx/agents/harness/workflows/state.py](../../magenticx/agents/harness/workflows/state.py) | `WorkflowState`, `initial_state`, `variable_values`, `append_history`, `append_conversations`, `coerce_inputs`, `variables_patch` |
 | Context | [magenticx/agents/harness/workflows/context.py](../../magenticx/agents/harness/workflows/context.py) | `StepContext`, `gather_context`, `context_issues` |

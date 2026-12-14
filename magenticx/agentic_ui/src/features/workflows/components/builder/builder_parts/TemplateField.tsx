@@ -4,7 +4,7 @@ import { Braces, Search, TextCursorInput, Variable } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 import type { WorkflowTemplatePath, WorkflowTemplateSource } from "@/shared/lib/types";
-import { kindMeta } from "@/features/workflows/lib/kinds";
+import { kindMeta } from "@/shared/lib/workflowKinds";
 import { INPUT, INPUT_SM } from "@/features/workflows/lib/builder/consts";
 import {
   groupTemplatePaths,

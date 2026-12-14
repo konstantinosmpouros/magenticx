@@ -34,7 +34,7 @@ def test_every_builtin_loads_and_is_named_after_its_folder():
     assert {"compact", "new", "files", "explain", "code-review", "remember", "create-skill"} <= set(builtins)
     for name, spec in builtins.items():
         assert spec.name == name and spec.description
-        assert bool(spec.instruction) == (spec.kind == "prompt")
+        assert bool(spec.instruction) == (spec.kind in ("prompt", "agent"))
     assert builtins["code-review"].read_only is True
     assert not any(spec.read_only for name, spec in builtins.items() if name != "code-review")
 

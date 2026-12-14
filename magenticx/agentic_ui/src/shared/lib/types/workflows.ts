@@ -134,6 +134,9 @@ export type WorkflowKindSettingsSupport = {
 /** Where a workflow came from: the Blank start, a template, or the builder agent. */
 export type WorkflowOrigin = "user" | "template" | "agent";
 
+/** The row's own status (plan 50 R10): an agent's draft is `draft` until the user Saves it. */
+export type WorkflowRowStatus = "draft" | "active" | "archived";
+
 /** "Notify me" (plan 50 D6: stored only; delivery is plan 04's). */
 export type WorkflowNotifyMode = "never" | "needs_me" | "every_run";
 export type WorkflowNotify = { mode: WorkflowNotifyMode; email: boolean };
@@ -158,6 +161,10 @@ export type Workflow = {
   /** The draft differs from live; single-workflow answers only (null on list rows). */
   unpublishedChanges: boolean | null;
   origin: WorkflowOrigin;
+  /** Absent from an older bridge (then `active`). */
+  status?: WorkflowRowStatus;
+  /** The conversation the Workflow builder made it in (`origin: "agent"`); null otherwise. */
+  sourceConversationId?: string | null;
   notify: WorkflowNotify;
   createdAt: string | null;
   updatedAt: string | null;

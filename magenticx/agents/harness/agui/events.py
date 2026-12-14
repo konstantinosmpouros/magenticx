@@ -26,6 +26,11 @@ TASK_INPUT_EVENT_TYPE = "TASK_INPUT"
 USER_INTERJECTION_EVENT_TYPE = "USER_INTERJECTION"
 #: A piece of a running ``execute`` call's output — live only, never stored.
 TOOL_OUTPUT_DELTA_EVENT_TYPE = "TOOL_OUTPUT_DELTA"
+#: Card events (plan 50 §3.8): what an agent command's agent shows as one live
+#: card in its answer, written by its tools (``harness.agui.cards``). Stored and
+#: replayed like every other CUSTOM event.
+WORKFLOW_BUILD_EVENT_TYPE = "WORKFLOW_BUILD"
+WORKFLOW_DRAFT_EVENT_TYPE = "WORKFLOW_DRAFT"
 
 
 # ------------------------------------------------------------------
@@ -301,3 +306,93 @@ class RenderChartEvent(BaseModel):
     stacked: bool = False
     horizontal: bool = False
     show_values: bool = False
+
+
+# ------------------------------------------------------------------
+# Card events: the Workflow builder's build card (plan 50 R10)
+# ------------------------------------------------------------------
+#: The most log lines, graph nodes/edges, issues and assumptions one event carries.
+MAX_CARD_LOG_CHARS = 300
+MAX_CARD_ISSUES = 50
+MAX_CARD_ASSUMPTIONS = 10
+MAX_CARD_ASSUMPTION_CHARS = 300
+
+
+class _CardModel(BaseModel):
+    """camelCase on the wire like the AG-UI events; unknown fields refused."""
+
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
+
+
+class BuildLogLine(_CardModel):
+    """One line of the build's log: when (epoch ms) and what happened, in plain words."""
+
+    ts: int
+    text: str = Field(min_length=1, max_length=MAX_CARD_LOG_CHARS)
+
+
+class BuildGraphNode(_CardModel):
+    """A step of the draft as the card's mini graph draws it."""
+
+    id: str = Field(max_length=64)
+    kind: str = Field(max_length=64)
+    label: str = Field(default="", max_length=120)
+
+
+class BuildGraphEdge(_CardModel):
+    """A connection of the mini graph (``branch`` names a branch handle)."""
+
+    source: str = Field(max_length=64)
+    target: str = Field(max_length=64)
+    branch: Optional[str] = Field(default=None, max_length=32)
+
+
+class BuildGraph(_CardModel):
+    """The draft's shape: steps and connections only, never their config."""
+
+    nodes: List[BuildGraphNode] = Field(default_factory=list, max_length=50)
+    edges: List[BuildGraphEdge] = Field(default_factory=list, max_length=200)
+
+
+class WorkflowBuildEvent(_CardModel):
+    """The build card's progress (``WORKFLOW_BUILD``).
+
+    Sent at every step of a build: the stage, the newest log line, the draft's
+    shape when it changed (``graph`` absent = unchanged) and a 0-1 progress.
+    ``workflowId`` is null until the draft row exists (the first patch).
+    """
+
+    build_id: str = Field(alias="buildId", max_length=64)
+    workflow_id: Optional[str] = Field(default=None, alias="workflowId", max_length=64)
+    stage: Literal["asking", "planning", "building", "checking", "done", "failed"]
+    log: Optional[BuildLogLine] = None
+    graph: Optional[BuildGraph] = None
+    progress: float = Field(ge=0.0, le=1.0)
+
+
+class WorkflowIssue(_CardModel):
+    """One strict-validation issue of the draft (the shape the builder's issues pill reads)."""
+
+    node_id: Optional[str] = Field(default=None, alias="nodeId", max_length=64)
+    path: str = Field(default="", max_length=300)
+    message: str = Field(max_length=500)
+    severity: Literal["error", "warning"] = "error"
+
+
+class WorkflowDraftEvent(_CardModel):
+    """The build's outcome (``WORKFLOW_DRAFT``): the draft the card's tile opens.
+
+    ``status`` is ``done`` (no strict errors), ``finished_with_issues`` (the
+    fix budget ran out with errors left) or ``stopped`` (a hard limit ended
+    the build). A build the user stopped sends none: the UI reads that from
+    the run's own status.
+    """
+
+    build_id: str = Field(alias="buildId", max_length=64)
+    workflow_id: str = Field(alias="workflowId", max_length=64)
+    name: str = Field(max_length=120)
+    steps: int = Field(ge=0)
+    issues: List[WorkflowIssue] = Field(default_factory=list, max_length=MAX_CARD_ISSUES)
+    assumptions: List[str] = Field(default_factory=list, max_length=MAX_CARD_ASSUMPTIONS)
+    summary: str = Field(default="", max_length=2000)
+    status: Literal["done", "finished_with_issues", "stopped"]

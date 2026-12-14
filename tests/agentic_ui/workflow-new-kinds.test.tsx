@@ -6,7 +6,7 @@ import catalogJson from "./fixtures/workflow-catalog.json";
 import { StepPicker } from "@/features/workflows/components/builder/builder_parts/StepPicker";
 import { SchemaForm } from "@/features/workflows/components/builder/builder_parts/SchemaForm";
 import { ExecutionDetails } from "@/features/workflows/components/workflow_view_parts/ExecutionDetails";
-import { kindBlurb, kindCategory, kindMeta } from "@/features/workflows/lib/kinds";
+import { kindBlurb, kindCategory, kindMeta } from "@/shared/lib/workflowKinds";
 import { defaultConfig, fieldsFromSchema } from "@/features/workflows/lib/builder/schemaForm";
 import { checkSpec, kindFields } from "@/features/workflows/lib/builder/validate";
 import { templatePaths } from "@/features/workflows/lib/builder/templates";

@@ -18,6 +18,8 @@ class AgentManifest(BaseModel):
     type: str
     description: str
     icon: str
+    # Reached only through a slash command's turn, never the agent picker (plan 50 §3.8).
+    hidden: bool = False
 
 
 class CatalogPrice(BaseModel):

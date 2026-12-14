@@ -68,6 +68,7 @@ from langgraph.types import Command, interrupt
 from pydantic import Field
 
 from core.logging import get_logger
+from harness.agent_registry.lookup import resolve_agent_definition
 from harness.agui.emitter import encode
 from harness.async_tasks.runner import parse_sse_frames
 from harness.models.credentials import current_credentials
@@ -90,7 +91,6 @@ from harness.workflows.nodes.base import (
     RunInfo,
     WorkflowNode,
 )
-from utils.agents import resolve_agent_definition
 from utils.checkpointer import release_checkpoint_unless_paused
 from utils.hitl_resume import resume_value
 from utils.mcp_access import fetch_background_mcp_access

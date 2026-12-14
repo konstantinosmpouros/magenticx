@@ -10,7 +10,7 @@ import { motion, useReducedMotion } from "framer-motion";
 
 import type { WorkflowStarterTemplate } from "@/shared/lib/types";
 import { EASE_ENTER } from "@/shared/lib/motion/panels";
-import { TemplateMiniGraph } from "./TemplateMiniGraph";
+import { WorkflowMiniGraph } from "@/shared/ui/workflow-mini-graph";
 
 export function WorkflowTemplateCard({
   template,
@@ -38,7 +38,7 @@ export function WorkflowTemplateCard({
       className="group/tpl flex flex-col overflow-hidden rounded-[1.3rem] border border-border bg-card text-left transition-[border-color,box-shadow,transform] duration-200 focus-ring [@media(hover:hover)]:hover:-translate-y-0.5 [@media(hover:hover)]:hover:border-primary/40 [@media(hover:hover)]:hover:shadow-[0_16px_36px_-24px_hsl(var(--foreground)/0.5)]"
     >
       <div className="relative border-b border-border/70 bg-background/50 px-3 py-4">
-        <TemplateMiniGraph spec={template.spec} lit={lit} />
+        <WorkflowMiniGraph spec={template.spec} lit={lit} />
       </div>
       <div className="flex flex-1 flex-col gap-1 px-4 py-3">
         <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">

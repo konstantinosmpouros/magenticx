@@ -20,6 +20,7 @@ from harness.checkpointer import init_durable_checkpointer
 from harness.models.catalog import CatalogStore, load_catalog, run_model_catalog_refresh_loop, set_catalog_store
 from harness.observability import init_langfuse, shutdown_langfuse
 from utils.mcp_sessions import close_mcp_pool
+from utils.workflows import run_agent_draft_sweep_loop
 from core.settings import settings
 from core.logging import (
     RequestLoggingMiddleware,
@@ -101,6 +102,7 @@ async def _lifespan(app: FastAPI):
     pool = None
     remote_sync_task: asyncio.Task | None = None
     catalog_task: asyncio.Task | None = None
+    draft_sweep_task: asyncio.Task | None = None
     task_runner: TaskRunner | None = None
     try:
         logger.info("service_startup", "Agents service startup initiated")
@@ -134,12 +136,14 @@ async def _lifespan(app: FastAPI):
         remote_sync_task = asyncio.create_task(
             run_remote_skill_sync_loop(), name="remote-skill-sync"
         )
+        # Plan 50 R10: the Workflow builder's drafts nobody kept go after 30 days.
+        draft_sweep_task = asyncio.create_task(run_agent_draft_sweep_loop(), name="workflow-agent-draft-sweep")
         yield
     finally:
         if task_runner is not None:
             set_task_runner(None)
             await task_runner.shutdown()
-        for background in (catalog_task, remote_sync_task):
+        for background in (catalog_task, remote_sync_task, draft_sweep_task):
             if background is None:
                 continue
             background.cancel()

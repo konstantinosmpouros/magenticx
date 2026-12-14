@@ -5,6 +5,12 @@ skill's ``SKILL.md``, so one format serves built-in commands and (later) skills
 that opt in. For a ``prompt`` command the body is the instruction the model
 receives; an ``action`` runs in the app and has no body.
 
+An ``agent`` command (plan 50 §3.8) hands that one turn to another agent,
+named in ``agent:`` (``/workflow`` → ``workflow-builder-v1``); its body is the
+turn's instruction, exactly as for a prompt command. It is the one kind that
+changes who answers, and only to the agent its own file names — the turn still
+cannot gain a capability that agent does not have.
+
 ```markdown
 ---
 name: code-review
@@ -25,7 +31,7 @@ from typing import Literal
 
 import yaml
 
-CommandKind = Literal["action", "prompt"]
+CommandKind = Literal["action", "prompt", "agent"]
 
 #: What a command may require of the agent it runs on. Each maps to a fact the
 #: catalog can check: a deep agent (a filesystem and the platform tools), the
@@ -41,6 +47,10 @@ _MAX_DESCRIPTION = 160
 _MAX_HINT = 60
 _MAX_BODY = 8_000
 
+#: The agent an ``agent`` command hands its turn to: a platform agent's slug.
+AGENT_SLUG_PATTERN = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")
+_MAX_AGENT_SLUG = 64
+
 _FRONTMATTER = re.compile(r"\A---\s*\n(.*?)\n---\s*\n?(.*)\Z", re.DOTALL)
 
 
@@ -54,7 +64,8 @@ class CommandSpec:
 
     ``read_only`` makes the turn unable to write files (a deny rule over the
     whole filesystem, added to the agent's own) — a command can only ever take
-    capabilities away, never add any.
+    capabilities away, never add any. ``agent`` is set only on an ``agent``
+    command: the slug of the platform agent that answers its turn.
     """
 
     name: str
@@ -65,6 +76,7 @@ class CommandSpec:
     requires: frozenset[Requirement] = field(default_factory=frozenset)
     read_only: bool = False
     source: str = "builtin"
+    agent: str = ""
 
 
 def _text(meta: dict, key: str, limit: int, *, required: bool = False) -> str:
@@ -93,7 +105,7 @@ def parse_command_md(text: str, *, source: str = "builtin") -> CommandSpec:
         raise CommandFileError(f"Invalid frontmatter: {exc}") from exc
     if not isinstance(meta, dict):
         raise CommandFileError("The frontmatter must be a mapping.")
-    unknown = set(meta) - {"name", "description", "kind", "argument-hint", "requires", "read-only"}
+    unknown = set(meta) - {"name", "description", "kind", "argument-hint", "requires", "read-only", "agent"}
     if unknown:
         raise CommandFileError(f"Unknown keys: {', '.join(sorted(unknown))}.")
 
@@ -101,8 +113,8 @@ def parse_command_md(text: str, *, source: str = "builtin") -> CommandSpec:
     if not NAME_PATTERN.match(name):
         raise CommandFileError(f"'{name}' is not a command name (lowercase words joined by hyphens).")
     kind = meta.get("kind")
-    if kind not in ("action", "prompt"):
-        raise CommandFileError("'kind' must be 'action' or 'prompt'.")
+    if kind not in ("action", "prompt", "agent"):
+        raise CommandFileError("'kind' must be 'action', 'prompt' or 'agent'.")
     requires = meta.get("requires") or []
     if not isinstance(requires, list) or not set(requires) <= _REQUIREMENTS:
         raise CommandFileError(f"'requires' may only list: {', '.join(sorted(_REQUIREMENTS))}.")
@@ -110,9 +122,21 @@ def parse_command_md(text: str, *, source: str = "builtin") -> CommandSpec:
     if not isinstance(read_only, bool):
         raise CommandFileError("'read-only' must be true or false.")
 
+    agent = meta.get("agent", "")
+    if kind == "agent":
+        # The one kind that changes who answers: it must name exactly one
+        # platform agent, and it takes nothing away or adds nothing on top of
+        # that agent's own tools (no 'requires', no 'read-only').
+        if not isinstance(agent, str) or not AGENT_SLUG_PATTERN.match(agent) or len(agent) > _MAX_AGENT_SLUG:
+            raise CommandFileError("An agent command names its agent's slug in 'agent'.")
+        if requires or read_only:
+            raise CommandFileError("An agent command takes no 'requires' and no 'read-only'.")
+    elif agent:
+        raise CommandFileError("Only an agent command names an 'agent'.")
+
     instruction = match.group(2).strip()
-    if kind == "prompt" and not instruction:
-        raise CommandFileError("A prompt command needs its instruction as the body.")
+    if kind in ("prompt", "agent") and not instruction:
+        raise CommandFileError(f"A{'n' if kind == 'agent' else ''} {kind} command needs its instruction as the body.")
     if kind == "action" and (instruction or read_only):
         raise CommandFileError("An action runs in the app: no body, no 'read-only'.")
     if len(instruction) > _MAX_BODY:
@@ -127,4 +151,5 @@ def parse_command_md(text: str, *, source: str = "builtin") -> CommandSpec:
         requires=frozenset(requires),
         read_only=read_only,
         source=source,
+        agent=agent if kind == "agent" else "",
     )

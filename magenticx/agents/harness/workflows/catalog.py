@@ -83,17 +83,24 @@ def _bounded_schema(schema: Any) -> dict[str, Any]:
     return schema
 
 
+def mcp_listing_entry(tool: Any, *, server_id: str | None, description: Any, schema: Any) -> dict[str, Any]:
+    """One MCP tool as the picker (and the Workflow builder agent) lists it:
+    the server's description and schema bounded, never trusted."""
+    return {
+        "source": "mcp",
+        "name": tool.name,
+        "server": server_id,
+        "description": " ".join(str(description or "").split())[:MAX_DESCRIPTION_CHARS],
+        "inputSchema": _bounded_schema(schema),
+        "category": category_of(tool.name, tool).value,
+    }
+
+
 def _mcp_entry(entry: McpBoundTool) -> dict[str, Any]:
     """One of the owner's MCP tools as the picker lists it (server text bounded, never trusted)."""
     description = entry.definition.description or getattr(entry.tool, "description", "") or ""
-    return {
-        "source": "mcp",
-        "name": entry.name,
-        "server": entry.server_id,
-        "description": " ".join(str(description).split())[:MAX_DESCRIPTION_CHARS],
-        "inputSchema": _bounded_schema(entry.definition.inputSchema),
-        "category": category_of(entry.name, entry.tool).value,
-    }
+    return mcp_listing_entry(entry.tool, server_id=entry.server_id, description=description,
+                             schema=entry.definition.inputSchema)
 
 
 def tool_catalog() -> dict[str, Any]:
@@ -120,4 +127,4 @@ async def owner_tool_catalog(owner_user_id: str, bundle: McpAccessBundle | None)
     return {"mcpAvailable": available, "tools": native + listed, "servers": servers}
 
 
-__all__ = ["node_catalog", "owner_tool_catalog", "tool_catalog"]
+__all__ = ["mcp_listing_entry", "node_catalog", "owner_tool_catalog", "tool_catalog"]

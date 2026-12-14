@@ -48,6 +48,13 @@ type InferenceCtx = {
   currentMessage: string | (() => string);
   /** The slash command picked for this send (plan 35), if any. */
   pendingCommand: CommandRef | null;
+  /**
+   * Plan 50 R10, builder mode: the Workflow builder's agent id while its
+   * draft tile is the conversation's last answer. A send without a command
+   * then goes to the builder (a follow-up that patches the same draft) rather
+   * than to the picker's agent; null for a normal turn.
+   */
+  followUpAgentId?: string | null;
   /** The composer's effort pick; sent only when the run goes to the agent it is for. */
   effort?: AgentEffortChoice | null;
   isSendingMessage?: boolean;
@@ -442,19 +449,24 @@ export function createInferenceHandlers(ctx: InferenceCtx) {
         if (!lastPersistedMessageId) {
           throw new Error("Unable to determine parent message for the new entry.");
         }
+        // Per-message agent: this turn goes to the currently-selected agent
+        // (falling back to the conversation's last-used agent) — or, in
+        // builder mode, to the Workflow builder, under its answer (the last
+        // message): a follow-up that patches its draft. A command always
+        // runs on the conversation's agent (`/workflow` again starts afresh).
+        const sendAgentId =
+          (!command && ctx.followUpAgentId) || currentAgent?.id || currentConversation.agent.id;
         const messagePayload: MessageIn = buildUserMessage({
           parentMessageId: lastPersistedMessageId,
           content: promptText || undefined,
           attachments: apiAttachments,
           command,
-          effort: effortFor(currentAgent?.id ?? currentConversation.agent.id),
+          effort: effortFor(sendAgentId),
         });
 
         await beginInferenceRun({
           mode: "send",
-          // Per-message agent: this turn goes to the currently-selected agent
-          // (falling back to the conversation's last-used agent).
-          agentId: currentAgent?.id ?? currentConversation.agent.id,
+          agentId: sendAgentId,
           conversationId: currentConversation.id,
           parentMessageId: lastPersistedMessageId,
           messagePath: buildPathToMessage(
