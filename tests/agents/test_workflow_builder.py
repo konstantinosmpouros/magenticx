@@ -388,6 +388,32 @@ async def test_a_follow_up_patches_its_own_draft_only(m, fake_store):
         assert created["workflowId"] != target
 
 
+async def test_a_follow_up_that_changes_nothing_writes_no_card(m, fake_store):
+    mine = fake_store.seed(OWNER)
+    # Read-only (draft_get, a look-up, a validate) and settled: no card events at all.
+    session, events = _session(m, fake_store, target=mine)
+    tools = _tools(m, session)
+    await _call(tools, "draft_get")
+    await _call(tools, "workflow_catalog")
+    await _call(tools, "draft_validate")
+    await session.settle()
+    assert events == [] and not session.changed
+    # A finish without a change is quiet too.
+    session, events = _session(m, fake_store, target=mine)
+    await _call(_tools(m, session), "draft_finish", summary="Nothing changed.")
+    assert _card_events(events, "WORKFLOW_DRAFT") == [] and _card_events(events, "WORKFLOW_BUILD") == []
+
+    # The first write starts the card: building, then the outcome.
+    session, events = _session(m, fake_store, target=mine)
+    tools = _tools(m, session)
+    await _call(tools, "workflow_catalog")
+    assert events == []
+    await _call(tools, "draft_patch", ops=GOOD_OPS)
+    assert session.changed and _card_events(events, "WORKFLOW_BUILD")[0]["stage"] == "building"
+    await session.settle()
+    assert _card_events(events, "WORKFLOW_DRAFT")[0]["workflowId"] == mine
+
+
 async def test_the_lookups_read_the_run_context_never_the_model(m, fake_store):
     session, _ = _session(m, fake_store)
     tools = _tools(m, session)

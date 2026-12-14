@@ -137,6 +137,33 @@ def _replied_answer(messages: Iterable[MessageTable], user_message_id: str) -> M
     return parent if parent is not None and parent.sender == "ai" else None
 
 
+#: How far back a follow-up looks for its result through answers that changed nothing.
+MAX_CHAIN_ANSWERS = 20
+
+
+def _chain_result_id(messages: list[MessageTable], answer: MessageTable, agent_id: str) -> str | None:
+    """The newest result id along ``answer``'s run of answers by ``agent_id``.
+
+    A follow-up that only read or chatted carries no card events, so the turn
+    after it keeps patching the draft an earlier answer of the same run made:
+    up the parents (answer → user → answer …), while the answers are this
+    agent's, at most :data:`MAX_CHAIN_ANSWERS` of them.
+    """
+    by_id = {m.id: m for m in messages}
+    current: MessageTable | None = answer
+    for _ in range(MAX_CHAIN_ANSWERS):
+        if current is None or current.sender != "ai" or current.agent_id != agent_id:
+            return None
+        found = _result_id(current)
+        if found is not None:
+            return found
+        user = by_id.get(current.parent_message_id) if current.parent_message_id else None
+        if user is None or user.sender != "user":
+            return None
+        current = by_id.get(user.parent_message_id) if user.parent_message_id else None
+    return None
+
+
 def is_follow_up(messages: Iterable[MessageTable], user_message_id: str, agent_id: str) -> bool:
     """Whether the turn's user message replies to an answer ``agent_id`` gave."""
     answer = _replied_answer(messages, user_message_id)
@@ -210,9 +237,10 @@ async def command_agent_context(
     context: dict[str, Any] = {
         "owner_catalog": {"agents": await _owner_agents(db, user_id), "models": await _owner_models(db, user_id)},
     }
+    messages = list(messages)
     answer = _replied_answer(messages, user_message_id) if user_message_id else None
     if answer is not None and answer.agent_id == agent.id:
-        result_id = _result_id(answer)
+        result_id = _chain_result_id(messages, answer, agent.id)
         if result_id is not None:
             context["command_target"] = {"result_id": result_id}
     return context

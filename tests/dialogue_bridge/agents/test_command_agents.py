@@ -221,6 +221,19 @@ def test_is_follow_up_reads_the_replied_answer():
     assert not is_follow_up([answer, reply, stray], "s", "b")
 
 
+def test_a_follow_up_after_a_chat_only_answer_keeps_the_same_draft():
+    card = [{"type": "CUSTOM", "name": "WORKFLOW_DRAFT", "value": {"workflowId": "wf-1"}}]
+    built = MessageTable(id="a1", sender="ai", agent_id="b", raw_events=card)
+    u2 = MessageTable(id="u2", sender="user", parent_message_id="a1")
+    chat = MessageTable(id="a2", sender="ai", agent_id="b", parent_message_id="u2", raw_events=[])
+    u3 = MessageTable(id="u3", sender="user", parent_message_id="a2")
+    messages = [built, u2, chat, u3]
+    assert command_agents._chain_result_id(messages, chat, "b") == "wf-1"
+    # Another agent's answer breaks the run: no target.
+    other = MessageTable(id="a2", sender="ai", agent_id="omni", parent_message_id="u2", raw_events=[])
+    assert command_agents._chain_result_id([built, u2, other, u3], other, "b") is None
+
+
 async def test_hidden_agents_are_not_in_the_agent_list(monkeypatch, session_factory, seeded_user, seeded_agent, builder):
     monkeypatch.setattr(agents_catalog_router, "get_cached_agents", lambda: [seeded_agent, builder])
     async with session_factory() as db:

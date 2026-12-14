@@ -54,8 +54,9 @@ export type WorkflowBuilderMode = {
  * going), a message without a command goes to the builder and patches its
  * draft. The composer shows it as a chip ("Workflow builder ✕"); the ✕ sends
  * the next message to the conversation's agent again, and a new builder
- * answer turns the mode back on. No chip while a run goes: a message typed
- * then is queued for the conversation's agent, not the builder.
+ * answer turns the mode back on. The mode holds while a builder turn runs
+ * (the chip never flickers away mid-run); a message typed then is queued for
+ * the builder. A follow-up that only read or chatted (no card) keeps it on.
  *
  * The composer's "+" menu switches the same mode (one state, so its check
  * and the chip always agree). Switched on with no builder answer to follow

@@ -311,6 +311,7 @@ def build_workflow_builder_tools(session: WorkflowBuildSession) -> list[Structur
                         continue  # the user edited it meanwhile: apply the ops to their version
                     return _dump({"ok": False, "error": "The draft keeps changing; call draft_get and patch again.", "changed": False})
                 break
+            session.changed = True
         _, issues = validate_strict(laid)
         session.emit_build("building", "; ".join(log)[:300], draft=laid)
         errors = [i for i in issues if i.severity == "error"]

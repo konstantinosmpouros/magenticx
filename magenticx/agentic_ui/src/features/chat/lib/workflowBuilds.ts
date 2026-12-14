@@ -72,86 +72,129 @@ export type WorkflowBuildTurn = {
 
 type Build = WorkflowBuildBlock | null;
 
-const isBuilderAnswer = (message: MessageOut | undefined, build: Build): boolean =>
-  Boolean(message) && message!.sender !== "user" && build !== null;
+const isAnswer = (message: MessageOut | undefined): boolean => Boolean(message) && message!.sender !== "user";
 
 /**
- * Whether `answer` (an AI message at `index`) follows up the builder answer
+ * Per message: whether it is a **builder turn** — an answer with a build
+ * card, or an answer that follows one up (or follows up such a turn) without
+ * changing the draft: a follow-up that only read the draft or chatted has no
+ * card (the agents service writes card events only once a follow-up changes
+ * the draft), yet the chat stays in builder mode after it.
+ */
+function builderTurns(messages: MessageOut[], builds: Build[]): boolean[] {
+  const turns: boolean[] = [];
+  messages.forEach((message, index) => {
+    turns[index] = isAnswer(message) && (builds[index] != null || followsUp(messages, builds, turns, index));
+  });
+  return turns;
+}
+
+/**
+ * Whether `answer` (an AI message at `index`) follows up the builder turn
  * two rows above it: the user turn between them has no `/workflow` command,
  * and the answer ran on the same agent (the builder), or — still live with
  * no agent known — it builds the same workflow.
  */
-function followsUp(
-  messages: MessageOut[],
-  builds: Build[],
-  index: number,
-): boolean {
+function followsUp(messages: MessageOut[], builds: Build[], turns: boolean[], index: number): boolean {
   const answer = messages[index];
   const user = messages[index - 1];
   const previous = messages[index - 2];
   if (!answer || answer.sender === "user" || !user || user.sender !== "user") return false;
   if (user.command?.name === WORKFLOW_COMMAND) return false;
-  if (!isBuilderAnswer(previous, builds[index - 2] ?? null)) return false;
-  if (answer.agentId && previous!.agentId) return answer.agentId === previous!.agentId;
+  if (!previous || !turns[index - 2]) return false;
+  if (answer.agentId && previous.agentId) return answer.agentId === previous.agentId;
   const mine = builds[index]?.workflowId;
-  const theirs = builds[index - 2]?.workflowId;
+  const theirs = chainBuild(builds, turns, index - 2)?.workflowId;
   return Boolean(mine && theirs && mine === theirs);
+}
+
+/** The newest build card at or before builder turn `index`, back along its follow-ups. */
+function chainBuild(builds: Build[], turns: boolean[], index: number): Build {
+  for (let i = index; i >= 0 && turns[i]; i -= 2) {
+    if (builds[i]) return builds[i]!;
+  }
+  return null;
 }
 
 /**
  * Every builder answer's turn state on the branch on screen, by message id.
- * `liveMessageId` is the answer streaming now (its follow-up target shows
- * "Updating…" until it ends).
+ * `liveMessageId` is the answer streaming now: the card it follows up shows
+ * "Updating…" only once that answer has changed the draft (has a card of its
+ * own); a follow-up that only reads or chats leaves the earlier card as it was.
  */
 export function workflowBuildTurns(
   messages: MessageOut[],
   builds: Build[],
   liveMessageId: string | null,
 ): Map<string, WorkflowBuildTurn> {
-  const turns = new Map<string, WorkflowBuildTurn>();
+  const turns = builderTurns(messages, builds);
+  const result = new Map<string, WorkflowBuildTurn>();
   messages.forEach((message, index) => {
+    if (!turns[index]) return;
     const build = builds[index] ?? null;
-    const followUp = followsUp(messages, builds, index);
-    if (!build && !followUp) return;
-    const previous = followUp ? builds[index - 2] : null;
-    const nextIndex = index + 2;
-    const supersededBy =
-      build && followsUp(messages, builds, nextIndex)
-        ? messages[nextIndex]!.id === liveMessageId
-          ? "updating"
-          : "updated"
-        : null;
-    turns.set(message.id, {
+    const followUp = followsUp(messages, builds, turns, index);
+    const previous = followUp ? chainBuild(builds, turns, index - 2) : null;
+    let supersededBy: WorkflowBuildTurn["supersededBy"] = null;
+    if (build) {
+      for (let next = index + 2; next < messages.length && followsUp(messages, builds, turns, next); next += 2) {
+        if (!builds[next]) continue;
+        supersededBy = messages[next]!.id === liveMessageId ? "updating" : "updated";
+        break;
+      }
+    }
+    result.set(message.id, {
       followUp,
       previousDraftName: previous?.draft?.name ?? null,
       supersededBy,
     });
   });
-  return turns;
+  return result;
 }
 
+const targetOf = (message: MessageOut, build: Build): WorkflowFollowUpTarget => ({
+  messageId: message.id,
+  agentId: message.agentId!,
+  agentName: message.agentName?.trim() || "Workflow builder",
+  draftName: build?.draft?.name ?? null,
+});
+
 /**
- * The builder answer that builder mode follows up: the branch's last message,
- * a stored (not optimistic, not streaming) answer with a build card and a
- * known agent. Null otherwise — and when the user left builder mode for it.
+ * The builder turn that builder mode follows up — null when there is none,
+ * and when the user left builder mode for it.
+ *
+ * - At rest: the branch's last message, a stored (not optimistic) builder
+ *   turn with a known agent.
+ * - While a run goes (`busy`): the mode holds through the run. A follow-up
+ *   running keeps the turn it follows up (the user message without a command
+ *   right after a builder turn); a `/workflow` build running counts once its
+ *   answer's agent is known.
  */
 export function workflowFollowUpTarget(
   messages: MessageOut[],
   builds: Build[],
   opts: { busy: boolean; leftFor: string | null },
 ): WorkflowFollowUpTarget | null {
-  if (opts.busy || !messages.length) return null;
+  if (!messages.length) return null;
+  const turns = builderTurns(messages, builds);
+  if (opts.busy) {
+    let u = messages.length - 1;
+    if (messages[u]!.sender !== "user") u -= 1;
+    const user = messages[u];
+    if (!user || user.sender !== "user") return null;
+    if (user.command?.name === WORKFLOW_COMMAND) {
+      const live = messages[u + 1];
+      if (!live || !live.agentId || live.id === opts.leftFor) return null;
+      return targetOf(live, builds[u + 1] ?? null);
+    }
+    const previous = messages[u - 1];
+    if (!previous || !turns[u - 1] || !previous.agentId || previous.id === opts.leftFor) return null;
+    return targetOf(previous, chainBuild(builds, turns, u - 1));
+  }
   const index = messages.length - 1;
   const last = messages[index]!;
-  const build = builds[index] ?? null;
-  if (!isBuilderAnswer(last, build) || !last.agentId) return null;
+  if (!turns[index] || !last.agentId) return null;
   if (last.id.startsWith("temp-") || last.id === opts.leftFor) return null;
-  return {
-    messageId: last.id,
-    agentId: last.agentId,
-    agentName: last.agentName?.trim() || "Workflow builder",
-    draftName: build!.draft?.name ?? null,
-  };
+  return targetOf(last, chainBuild(builds, turns, index));
 }
 
 // Drafts discarded (or found gone) in this tab: a tile mounted again later

@@ -26,6 +26,11 @@ store was down
 a hard limit                 ``failed``: "reached its limit"
 ==========================  ===============================================
 
+A **follow-up** (a target draft) that changes nothing — it only read the
+draft, chatted or asked — writes no card events at all: its answer is text
+only and the earlier card stays as it was. Its card events start with its
+first successful write (``changed``).
+
 A first answer with nothing built and nothing asked is not allowed to end
 the build: the budget middleware turns it into :meth:`opening_questions`
 (see ``harness.middlewares.build_budget``).
@@ -183,6 +188,8 @@ class WorkflowBuildSession(BudgetedBuild):
     mcp_tools: list[dict[str, Any]] = field(default_factory=list)
     #: The build's tools, built once per session (``workflow_builder_tool``).
     bound_tools: dict[str, Any] = field(default_factory=dict)
+    #: This build wrote the draft (a successful ``draft_patch``): a follow-up shows a card only then.
+    changed: bool = False
     _last_graph: str | None = None
     _target_checked: bool = False
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
@@ -232,9 +239,16 @@ class WorkflowBuildSession(BudgetedBuild):
             base = 0.3 + 0.45 * share
         return round(min(1.0, base), 3)
 
+    @property
+    def quiet(self) -> bool:
+        """A follow-up that has not changed the draft (yet): no card events."""
+        return self.target_workflow_id is not None and not self.changed
+
     def emit_build(self, stage: str, text: str | None = None, *, draft: Mapping[str, Any] | None = None) -> None:
         """A ``WORKFLOW_BUILD`` event: the stage, one log line, and the graph when it changed."""
         self.stage = stage
+        if self.quiet:
+            return
         value: dict[str, Any] = {
             "buildId": self.build_id, "workflowId": self.workflow_id, "stage": stage, "progress": self.progress(),
         }
@@ -250,7 +264,7 @@ class WorkflowBuildSession(BudgetedBuild):
 
     def emit_draft(self, row_draft: Mapping[str, Any], issues: list[ValidationIssue], status: str, summary: str) -> None:
         """The ``WORKFLOW_DRAFT`` event: the outcome the card's tile opens."""
-        if self.workflow_id is None:
+        if self.workflow_id is None or self.quiet:
             return
         name = row_draft.get("name") if isinstance(row_draft.get("name"), str) else UNTITLED
         write_card_event(self.writer, WORKFLOW_DRAFT_EVENT_TYPE, {

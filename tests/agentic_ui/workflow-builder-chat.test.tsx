@@ -292,11 +292,47 @@ describe("the conversation rules", () => {
       agentName: "Workflow builder",
       draftName: "Daily ops digest",
     });
-    expect(workflowFollowUpTarget(two, builds, { busy: true, leftFor: null })).toBeNull();
+    // A /workflow build running: the mode holds once its answer's agent is known.
+    expect(workflowFollowUpTarget(two, builds, { busy: true, leftFor: null })?.messageId).toBe("a1");
     expect(workflowFollowUpTarget(two, builds, { busy: false, leftFor: "a1" })).toBeNull();
     expect(workflowFollowUpTarget(two, [null, null], { busy: false, leftFor: null })).toBeNull();
     const withReply = [...two, msg("u3", "user"), msg("a3", "ai", { agentId: "omni" })];
     expect(workflowFollowUpTarget(withReply, [null, tile, null, null], { busy: false, leftFor: null })).toBeNull();
+  });
+
+  it("keeps builder mode through a running follow-up (the chip never drops mid-run)", () => {
+    const sent = messages.slice(0, 3);
+    expect(workflowFollowUpTarget(sent, [null, tile, null], { busy: true, leftFor: null })?.messageId).toBe("a1");
+    expect(workflowFollowUpTarget(messages, [null, tile, null, null], { busy: true, leftFor: null })).toMatchObject({
+      messageId: "a1",
+      agentId: "builder-1",
+      draftName: "Daily ops digest",
+    });
+    expect(workflowFollowUpTarget(messages, [null, tile, null, null], { busy: true, leftFor: "a1" })).toBeNull();
+    const toOmni = [...messages.slice(0, 2).map((m) => m), msg("u2", "user")];
+    expect(workflowFollowUpTarget(toOmni, [null, null, null], { busy: true, leftFor: null })).toBeNull();
+  });
+
+  it("a follow-up that changed nothing shows no card and leaves the earlier card as it was", () => {
+    const chatOnly = [null, tile, null, null];
+    const live = workflowBuildTurns(messages, chatOnly, "a2");
+    expect(live.get("a1")?.supersededBy).toBeNull();
+    expect(workflowBuildTurns(messages, chatOnly, null).get("a1")?.supersededBy).toBeNull();
+    expect(workflowBuildTurns(messages, chatOnly, null).get("a2")).toEqual({
+      followUp: true,
+      previousDraftName: "Daily ops digest",
+      supersededBy: null,
+    });
+    // Builder mode stays on after it, still on the same draft.
+    expect(workflowFollowUpTarget(messages, chatOnly, { busy: false, leftFor: null })).toMatchObject({
+      messageId: "a2",
+      draftName: "Daily ops digest",
+    });
+    // A later follow-up that does change it supersedes the card across the chat-only turn.
+    const later = [...messages, msg("u3", "user"), msg("a3", "ai", { agentId: "builder-1" })];
+    const turns = workflowBuildTurns(later, [null, tile, null, null, null, followUp], "a3");
+    expect(turns.get("a1")?.supersededBy).toBe("updating");
+    expect(turns.get("a3")?.previousDraftName).toBe("Daily ops digest");
   });
 });
 
