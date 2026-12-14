@@ -277,8 +277,23 @@ async def open_workflow_run(req: WorkflowRunRequest) -> PreparedRun:
         inputs=req.inputs,
         resume=ResumeDecision(req.resume.decision, req.resume.comment) if req.resume else None,
         store=store,
-        trigger=RunTrigger(kind=req.trigger_kind, fired_at=_iso_utc(req.fired_at)),
+        trigger=RunTrigger(kind=req.trigger_kind, fired_at=_iso_utc(req.fired_at), source=_trigger_source(req)),
+        agent_steps=_agent_steps(req),
     )
+
+
+def _agent_steps(req: WorkflowRunRequest) -> dict[str, Any]:
+    """The bridge's resolution of the run's agent steps, as the node config carries it."""
+    return {agent_id: step.model_dump() for agent_id, step in req.agent_steps.items()}
+
+
+def _trigger_source(req: WorkflowRunRequest) -> dict[str, Any] | None:
+    """A ``trigger.workflow`` fire's source run, camelCase as the trigger node outputs it."""
+    if req.trigger_kind != "workflow" or req.trigger_source is None:
+        return None
+    source = req.trigger_source
+    return {"workflowId": source.workflow_id, "runId": source.run_id, "status": source.status,
+            "output": source.output}
 
 
 def _runnable(raw_spec: Any, workflow_id: str, *, version_no: int | None = None,
@@ -346,6 +361,7 @@ async def _open_test_run(req: WorkflowRunRequest) -> PreparedRun:
         trigger=RunTrigger(kind="manual", fired_at=_iso_utc(req.fired_at)),
         mode="test",
         pins=pins,
+        agent_steps=_agent_steps(req),
         snapshot_id=snapshot["id"],
         start_at=plan.start_at,
         stop_at=plan.stop_at,

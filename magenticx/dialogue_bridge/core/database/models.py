@@ -1065,6 +1065,16 @@ class WorkflowRunTable(Base):
             postgresql_where=text(WORKFLOW_RUN_LIVE_STATUSES_SQL),
             sqlite_where=text(WORKFLOW_RUN_LIVE_STATUSES_SQL),
         ),
+        # A ``trigger.workflow`` fire (plan 50 R9): one run per dependent
+        # workflow and source run, so a fire retried or raced is a no-op.
+        Index(
+            "uq_workflow_runs_triggered_by",
+            "workflow_id",
+            "triggered_by_run_id",
+            unique=True,
+            postgresql_where=text("triggered_by_run_id IS NOT NULL"),
+            sqlite_where=text("triggered_by_run_id IS NOT NULL"),
+        ),
         # The watchdog's scan: only the few live rows are indexed.
         Index(
             "ix_workflow_runs_live_status",
@@ -1081,9 +1091,13 @@ class WorkflowRunTable(Base):
     workflow_id = Column(String, nullable=False)
     workflow_name = Column(String, nullable=False)
     version_no = Column(Integer, nullable=True)
-    # 'manual' ("Run now") or 'schedule' (a workflow_schedules fire); event
-    # triggers come later (plan 38).
+    # 'manual' ("Run now"), 'schedule' (a workflow_schedules fire) or
+    # 'workflow' (another workflow of the same owner finished; plan 50 R9).
     trigger_kind = Column(String, nullable=False, server_default="manual")
+    # A 'workflow' fire: the source run that finished. Not a foreign key (the
+    # source may be pruned first); unique per workflow, which makes a fire
+    # idempotent, and the chain guard walks it.
+    triggered_by_run_id = Column(String, nullable=True)
     # 'live' (a published version) or 'test' (a draft snapshot).
     mode = Column(String, nullable=False, server_default="live")
     # The agents service's immutable draft snapshot a test run executes.
@@ -1157,6 +1171,7 @@ class WorkflowScheduleTable(Base):
     """
     __tablename__ = "workflow_schedules"
     __table_args__ = (
+        CheckConstraint("missed IN ('skip', 'once')", name="ck_workflow_schedules_missed"),
         Index(
             "ix_workflow_schedules_due",
             "next_run_at",
@@ -1189,6 +1204,40 @@ class WorkflowScheduleTable(Base):
     # else 'started' — the run itself then carries the real status.
     last_run_status = Column(String, nullable=True)
     run_count = Column(Integer, nullable=False, server_default="0")
+    # Slots missed while the scheduler was down (plan 50 R9): 'once' fires one
+    # catch-up run; 'skip' fires nothing and waits for the next slot.
+    missed = Column(String, nullable=False, server_default="once")
+    created_at = Column(DateTime, server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
+class WorkflowTriggerTable(Base):
+    """A workflow started when another workflow of the same owner finishes (plan 50 R9).
+
+    Materialised from the dependent workflow's ``trigger.workflow`` start node
+    in its **live** spec (the agents service's), synced at every Publish and
+    deleted with the workflow — exactly like ``workflow_schedules``. One row
+    per dependent workflow (its PK): ``source_workflow_id`` is the workflow it
+    waits for and ``on`` the outcome that fires it (``succeeded`` | ``failed``
+    | ``either``). Publish refuses a cycle (A → B → A, any length) and more
+    than ``WORKFLOW_TRIGGER_MAX_DEPENDENTS`` dependents per source.
+    """
+    __tablename__ = "workflow_triggers"
+    __table_args__ = (
+        CheckConstraint("\"on\" IN ('succeeded', 'failed', 'either')", name="ck_workflow_triggers_on"),
+        # A finished run's lookup: the enabled dependents of one source.
+        Index("ix_workflow_triggers_user_source", "user_id", "source_workflow_id"),
+    )
+
+    # The dependent workflow (an agents-service UUID). Not a foreign key — the
+    # definition lives in another database.
+    workflow_id = Column(String, primary_key=True)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    # The spec node it was read from (the workflow's trigger).
+    node_id = Column(String, nullable=False)
+    source_workflow_id = Column(String, nullable=False)
+    on = Column(String, nullable=False, server_default="succeeded")
+    enabled = Column(Boolean, nullable=False, server_default="true")
     created_at = Column(DateTime, server_default=func.now(), nullable=False)
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now(), nullable=False)
 

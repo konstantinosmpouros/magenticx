@@ -21,6 +21,7 @@ import { nodeBranches, nodeHasPlainOut } from "@/features/workflows/lib/nodeCard
 import { settingsProblems } from "./stepSettings";
 import { FIELD_NAME_PATTERN, NODE_ID_PATTERN, RESERVED_NAMES } from "./ids";
 import { SCHEDULE_TRIGGER_KIND, scheduleConfigProblems } from "./schedule";
+import { WORKFLOW_TRIGGER_KIND, workflowTriggerProblems } from "./workflowTrigger";
 import { CODE_CONTEXT_KEY } from "./consts";
 import { configProblems, fieldsFromSchema } from "./schemaForm";
 import { asContext } from "./stepData";
@@ -155,6 +156,8 @@ export function checkSpec(
         node.kind === SCHEDULE_TRIGGER_KIND
           ? scheduleConfigProblems(node.config, spec.inputs)
           : configProblems(kindFields(info), node.config);
+      // After a workflow (plan 50 R9): its runs, like a schedule's, fill no inputs.
+      if (node.kind === WORKFLOW_TRIGGER_KIND) problems.push(...workflowTriggerProblems(node.config, spec.inputs));
       for (const problem of problems) add(node.id, problem.field, problem.message);
       // "When it runs" (plan 50 R6): bounds, what the kind takes, a wired error path.
       for (const problem of settingsProblems(node, info, spec.edges)) add(node.id, problem.field, problem.message);

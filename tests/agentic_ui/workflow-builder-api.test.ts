@@ -173,8 +173,38 @@ describe("workflow builder API", () => {
     expect(result).toEqual({
       mcpAvailable: false,
       tools: [
-        { source: "native", name: "search_past_conversations", server: null, description: "Search.", inputSchema: { type: "object" } },
+        {
+          source: "native",
+          name: "search_past_conversations",
+          server: null,
+          description: "Search.",
+          inputSchema: { type: "object" },
+          category: null,
+        },
       ],
+      servers: [],
     });
+  });
+
+  it("reads the caller's MCP tools with their category and each server's outcome (plan 50 R9)", async () => {
+    fetchMock.mockResolvedValueOnce(
+      json({
+        mcpAvailable: true,
+        tools: [
+          { source: "mcp", name: "github__create_issue", server: "github", description: "Open an issue.", inputSchema: {}, category: "change" },
+          { source: "mcp", name: "github__search", server: "github", description: "", inputSchema: {}, category: "weird" },
+        ],
+        servers: [{ id: "github", status: "ok" }, { id: "r-crm", status: "timeout" }, { status: "ok" }],
+      }),
+    );
+    const result = await getWorkflowTools();
+    expect(result.tools.map((tool) => [tool.name, tool.server, tool.category])).toEqual([
+      ["github__create_issue", "github", "change"],
+      ["github__search", "github", null],
+    ]);
+    expect(result.servers).toEqual([
+      { id: "github", status: "ok" },
+      { id: "r-crm", status: "timeout" },
+    ]);
   });
 });

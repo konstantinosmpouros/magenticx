@@ -20,6 +20,7 @@ import { stepIndexOf, stepWizardSteps, stepsWithIssues } from "@/features/workfl
 import { useStepSample } from "@/features/workflows/hooks/useStepSample";
 import { FieldIssues } from "../FieldShell";
 import { NodeInspector } from "../NodeInspector";
+import { WorkflowTriggerEditor } from "../WorkflowTriggerEditor";
 import { StepNameInput } from "./StepNameInput";
 import { StepPinEditor } from "./StepPinEditor";
 import { StepRunSettings } from "./StepRunSettings";
@@ -41,7 +42,8 @@ export type StepWizardNav = { index: number; total: number; prev: () => void; ne
  * close; under it the stepper, a red dot on each step with an issue (the
  * same issues the header's issues pill lists). The steps follow the kind
  * (`lib/builder/wizardSteps`): Setup → When it runs → Test → Output & input;
- * a trigger Starts → Schedule → Test; an End step Setup → Test. Every step
+ * a trigger Starts → Schedule (a schedule) or Workflow (after a workflow,
+ * `WorkflowTriggerEditor`) → Test; an End step Setup → Test. Every step
  * stays mounted, so what was typed survives Back and Next.
  *
  * Test and Output & input (plan 50 R7) share the step's sample
@@ -126,6 +128,16 @@ export function StepWizard({
         );
       case "runs":
         return <StepRunSettings node={node} info={info} issues={issues} onSettings={onSettings} />;
+      case "workflow":
+        return (
+          <WorkflowTriggerEditor
+            nodeId={node.id}
+            selfId={test.workflowId}
+            config={node.config}
+            issues={issues}
+            onChange={(config) => onConfig(config)}
+          />
+        );
       default:
         return <NodeInspector node={node} info={info} spec={spec} issues={issues} section={id} onConfig={onConfig} />;
     }

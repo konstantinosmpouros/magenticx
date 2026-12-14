@@ -12,6 +12,7 @@ import type {
 } from "@/shared/lib/types";
 import { workflowScheduleSubtitle } from "@/shared/lib/workflowSchedule";
 import { SCHEDULE_TRIGGER_KIND, scheduleNodeSubtitle } from "./builder/schedule";
+import { WORKFLOW_TRIGGER_KIND, workflowTriggerSubtitle } from "./builder/workflowTrigger";
 import { TOOL_KIND } from "./builder/graph";
 import { toolNodeSubtitle } from "./builder/toolArgs";
 import { isTurnedOff } from "./builder/stepSettings";
@@ -207,7 +208,9 @@ export function buildWorkflowFlow({
         ? schedule
           ? workflowScheduleSubtitle(schedule, now)
           : scheduleNodeSubtitle(node.config, now)
-        : toolName
+        : node.kind === WORKFLOW_TRIGGER_KIND
+          ? workflowTriggerSubtitle(node.config)
+          : toolName
           ? { text: toolName, paused: false }
           : null;
     return {

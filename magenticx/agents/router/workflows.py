@@ -38,7 +38,7 @@ from core.security.internal_trust import require_internal_caller
 from harness.agui.keepalive import with_keepalive
 from harness.checkpointer import has_checkpointer_initialized
 from harness.models.credentials import bind_request_credentials
-from harness.workflows.catalog import node_catalog, tool_catalog
+from harness.workflows.catalog import node_catalog, owner_tool_catalog, tool_catalog
 from harness.workflows.runner import RunRefused
 from harness.workflows.store import StaleDraft
 from harness.workflows.validator import ValidationIssue
@@ -63,6 +63,7 @@ from schema.workflows import (
     WorkflowTestSnapshotCreate,
     WorkflowTestSnapshotOut,
     WorkflowTools,
+    WorkflowToolsRequest,
     WorkflowValidation,
     WorkflowVersionDetail,
     WorkflowVersionPage,
@@ -144,8 +145,21 @@ async def workflow_catalog() -> WorkflowCatalog:
 
 @router.get("/workflows/tools", response_model=WorkflowTools)
 async def workflow_tools() -> WorkflowTools:
-    """The tools a Tool step may call, each with its input JSON Schema."""
+    """The native tools a Tool step may call, each with its input JSON Schema."""
     return WorkflowTools.model_validate(tool_catalog())
+
+
+@router.post("/workflows/tools", response_model=WorkflowTools)
+async def owner_workflow_tools(req: WorkflowToolsRequest) -> WorkflowTools:
+    """The tools a Tool step of ``owner_user_id`` may call: the native ones and
+    the tools of the owner's MCP servers (``mcp_access``, from the bridge; never
+    logged or stored). A server that is down only costs its own tools."""
+    set_context(user_id=req.owner_user_id)
+    catalog = await owner_tool_catalog(req.owner_user_id, req.mcp_access)
+    logger.info("workflow_tools_listed", "Listed a Tool step's tools",
+                tool_count=len(catalog["tools"]), mcp_available=catalog["mcpAvailable"],
+                servers=len(catalog["servers"]))
+    return WorkflowTools.model_validate(catalog)
 
 
 @router.post("/workflows/validate", response_model=WorkflowValidation)

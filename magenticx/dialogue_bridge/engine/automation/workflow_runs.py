@@ -46,6 +46,15 @@ workflow's ``lastRun``.
 The watchdog (:func:`run_workflow_watchdog`) fails a leg that has persisted
 nothing for ``WORKFLOW_RUN_STREAM_IDLE_TIMEOUT_SECONDS`` and expires a
 ``waiting`` run after ``WORKFLOW_APPROVAL_TTL_HOURS``.
+
+Plan 50 R9. Every leg sends the spec's ``agent`` steps resolved for the
+owner (``agent_steps``, :mod:`engine.automation.workflow_agents`), and their
+models' providers join the leg's keys. A **live** run that ends
+``succeeded`` or ``failed`` hands its id to
+:func:`engine.automation.workflow_triggers.schedule_dependents`, which starts
+the workflows waiting on it (``trigger_kind = 'workflow'``,
+``triggered_by_run_id``); such a run's first leg carries the source run as
+``trigger_source``. Test and cancelled runs fire nothing.
 """
 from __future__ import annotations
 
@@ -87,6 +96,10 @@ from engine.inference.event_log import RedisEventLog
 from utils.sse import parse_sse_bytes
 from engine.account import providers
 from engine.agents import model_availability
+# Module object, not names: workflow_triggers starts runs through this module,
+# so a ``from`` import in either direction would be circular.
+import engine.automation.workflow_triggers as workflow_triggers
+from engine.automation.workflow_agents import resolve_agent_steps
 from engine.automation.workflows import (
     check_run_request,
     create_test_snapshot,
@@ -326,6 +339,8 @@ async def _transition(
         await _announce(run)
         logger.info("workflow_run_status", "Workflow run changed status",
                     run_id=run_id, status=new_status, workflow_id=run.workflow_id)
+        if run.mode == "live" and new_status in workflow_triggers.FIRING_STATUSES:
+            workflow_triggers.schedule_dependents(run.id)
     return run
 
 
@@ -441,6 +456,7 @@ async def start_workflow_run(
     *,
     trigger_kind: WorkflowTriggerKind = "manual",
     workflow: WorkflowOut | None = None,
+    triggered_by_run_id: str | None = None,
 ) -> WorkflowRunTable:
     """Create a ``queued`` run of one of the user's workflows; the caller launches it.
 
@@ -452,9 +468,12 @@ async def start_workflow_run(
     has just read the workflow itself (the scheduler) passes it as
     ``workflow`` instead of reading it twice.
 
-    ``trigger_kind`` is ``manual`` ("Run now") or ``schedule`` (a scheduler
-    fire, which passes no ``inputs``: the engine fills the spec's defaults); the engine is
-    told, and its trigger node reports it.
+    ``trigger_kind`` is ``manual`` ("Run now"), ``schedule`` (a scheduler
+    fire, which passes no ``inputs``: the engine fills the spec's defaults) or
+    ``workflow`` (another workflow's run ``triggered_by_run_id`` finished; the
+    unique ``(workflow_id, triggered_by_run_id)`` index answers a second fire
+    of the same source run with 409); the engine is told, and its trigger node
+    reports it.
     """
     if workflow is None:
         workflow = await get_workflow(user_id, workflow_id)
@@ -462,14 +481,10 @@ async def start_workflow_run(
         # Plan 50: a draft never runs; the UI offers a test run instead (R7).
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=NOT_LIVE_DETAIL)
 
-    # Plan 47: every LLM node's provider must be active — refused before the
-    # run row exists (409 provider_inactive / provider_key_invalid, 428).
-    needed = model_availability.specs_providers(model_availability.workflow_specs(workflow.spec))
-    if needed:
-        try:
-            await providers.require_active(db, user_id, needed)
-        except providers.ProviderAccessError as exc:
-            raise exc.to_http() from exc
+    # Plan 47: every LLM node's and agent step's provider must be active —
+    # refused before the run row exists (409 provider_inactive /
+    # provider_key_invalid, 428).
+    await _require_spec_providers(db, user_id, workflow.spec)
 
     await _check_active_cap(db, user_id)
     if await _has_run_in_flight(db, user_id, workflow_id, "live"):
@@ -483,6 +498,7 @@ async def start_workflow_run(
         workflow_name=workflow.name,
         version_no=workflow.liveVersionNo,
         trigger_kind=trigger_kind,
+        triggered_by_run_id=triggered_by_run_id,
         status="queued",
         inputs=inputs,
         thread_id=str(uuid4()),
@@ -510,6 +526,20 @@ async def start_workflow_run(
     logger.info("workflow_run_created", "Workflow run created", run_id=run.id, workflow_id=workflow_id,
                 version_no=run.version_no, trigger_kind=trigger_kind)
     return run
+
+
+async def _require_spec_providers(db: AsyncSession, user_id: str, spec: dict[str, Any] | None) -> bool:
+    """Refuse (409 / 428) unless every provider the spec's LLM nodes and agent
+    steps need is active; ``True`` when something was checked."""
+    agents = await resolve_agent_steps(db, user_id, spec)
+    needed = model_availability.specs_providers([*model_availability.workflow_specs(spec), *agents.specs])
+    if not needed:
+        return False
+    try:
+        await providers.require_active(db, user_id, needed)
+    except providers.ProviderAccessError as exc:
+        raise exc.to_http() from exc
+    return True
 
 
 def _test_run_conflict(code: str, message: str) -> HTTPException:
@@ -659,12 +689,7 @@ async def start_workflow_test_run(
     snapshot = await create_test_snapshot(user_id, workflow_id, keep_ids)
     run.test_snapshot_id = snapshot.id
     run.workflow_name = str(snapshot.spec.get("name") or "Untitled workflow")[:200]
-    needed = model_availability.specs_providers(model_availability.workflow_specs(snapshot.spec))
-    if needed:
-        try:
-            await providers.require_active(db, user_id, needed)
-        except providers.ProviderAccessError as exc:
-            raise exc.to_http() from exc
+    if await _require_spec_providers(db, user_id, snapshot.spec):
         await db.commit()
     await check_run_request({**_run_request_body(run, None), **first_leg})
 
@@ -873,6 +898,10 @@ class WorkflowRunManager:
                                           error="The run this test continues from no longer exists.")
                         return
                     body.update(await _first_leg_test_fields(db, run, source))
+                if resume is None and run.trigger_kind == "workflow" and run.triggered_by_run_id:
+                    trigger_source = await workflow_triggers.trigger_source(db, run.triggered_by_run_id)
+                    if trigger_source is not None:
+                        body["trigger_source"] = trigger_source
                 user_id = run.user_id
                 decision_workflow = await self._interrupt_block(db, run_id) if resume else None
 
@@ -894,7 +923,7 @@ class WorkflowRunManager:
                 })
 
             try:
-                provider_headers = await leg_provider_headers(
+                leg_setup = await leg_inputs(
                     user_id, body["workflow_id"], body["version_no"], run_id, snapshot_id=body.get("snapshot_id")
                 )
             except providers.ProviderAccessError as exc:
@@ -904,7 +933,9 @@ class WorkflowRunManager:
                 await _transition(run_id, expected=("running",), new_status="failed",
                                   error="The workflow's models could not be checked. Try again.")
                 return
-            reader = asyncio.create_task(_read_stream(body, user_id, queue, provider_headers))
+            if leg_setup.agent_steps:
+                body["agent_steps"] = leg_setup.agent_steps
+            reader = asyncio.create_task(_read_stream(body, user_id, queue, leg_setup.headers))
             outcome = await self._consume(leg, queue)
             if outcome == "cancelled":
                 return
@@ -1052,26 +1083,45 @@ def _upstream_failure_message(exc: BaseException) -> str:
     return "The workflow stream failed."
 
 
-async def leg_provider_headers(
-    user_id: str, workflow_id: str, version_no: int | None, run_id: str, *, snapshot_id: str | None = None
-) -> dict[str, str]:
-    """The provider headers for one leg of a workflow run (plan 47), or ``{}``.
+@dataclass(frozen=True)
+class LegInputs:
+    """What one leg sends besides the run row: provider headers and agent steps."""
+    headers: dict[str, str] = field(default_factory=dict)
+    agent_steps: dict[str, dict[str, Any]] = field(default_factory=dict)
 
-    The providers are those of the LLM nodes of the **pinned** version (the one
-    that runs) — or, for a test run, of its draft snapshot — read again for
-    every leg, a resume included, and their keys opened from the run's owner
-    at send time, each checked active. A workflow with no LLM node needs no key
-    and sends none.
+
+async def leg_inputs(
+    user_id: str, workflow_id: str, version_no: int | None, run_id: str, *, snapshot_id: str | None = None
+) -> LegInputs:
+    """The provider headers and the resolved agent steps for one leg (plan 47, plan 50 R9).
+
+    The spec is the **pinned** version (the one that runs) — or, for a test
+    run, its draft snapshot — read again for every leg, a resume included.
+    Its ``agent`` steps are resolved for the owner (an agent they can no
+    longer use is left out: its step fails closed). The providers are those
+    of its LLM nodes and of the agents' effective models, their keys opened
+    from the run's owner at send time, each checked active. A workflow that
+    needs no model sends no key.
     """
     if snapshot_id is not None:
         spec = (await get_test_snapshot(user_id, workflow_id, snapshot_id)).spec
     else:
         spec = (await get_workflow_version(user_id, workflow_id, version_no)).spec
-    specs = model_availability.workflow_specs(spec)
+    async with SessionLocal() as db:
+        agents = await resolve_agent_steps(db, user_id, spec)
+    specs = list(dict.fromkeys([*model_availability.workflow_specs(spec), *agents.specs]))
     needed = model_availability.specs_providers(specs)
     if not needed:
-        return {}
-    return await providers.provider_headers(user_id, needed, run_id=run_id, kind="workflow_run", specs=specs)
+        return LegInputs(agent_steps=agents.targets)
+    headers = await providers.provider_headers(user_id, needed, run_id=run_id, kind="workflow_run", specs=specs)
+    return LegInputs(headers=headers, agent_steps=agents.targets)
+
+
+async def leg_provider_headers(
+    user_id: str, workflow_id: str, version_no: int | None, run_id: str, *, snapshot_id: str | None = None
+) -> dict[str, str]:
+    """The provider headers for one leg of a workflow run (:func:`leg_inputs`), or ``{}``."""
+    return (await leg_inputs(user_id, workflow_id, version_no, run_id, snapshot_id=snapshot_id)).headers
 
 
 async def _read_stream(

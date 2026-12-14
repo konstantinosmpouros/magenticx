@@ -19,7 +19,9 @@ import { asContext } from "./stepData";
  * `json`, `assign` — a Set step's variable → template map —, `keep` — an End
  * step's variables for the next run —, `context`, `thread`, `tool` — a tool
  * step's tool, picked from the tool list —, `tool_args` — that tool's own
- * arguments —; on the property or inside an optional's `anyOf` branch) picks
+ * arguments —, `agent` — an agent step's agent, picked from the owner's
+ * agents —, `workflow` — a `trigger.workflow`'s source, one of the owner's
+ * workflows —; on the property or inside an optional's `anyOf` branch) picks
  * its editor outright.
  * Pure: no React.
  */
@@ -111,7 +113,18 @@ function mapValueKind(additional: unknown): WorkflowMapValueKind {
 }
 
 /** The `"x-widget"` hints a catalogue schema may carry on a property. */
-const X_WIDGETS = new Set(["code", "json", "assign", "keep", "context", "thread", "tool", "tool_args"]);
+const X_WIDGETS = new Set([
+  "code",
+  "json",
+  "assign",
+  "keep",
+  "context",
+  "thread",
+  "tool",
+  "tool_args",
+  "agent",
+  "workflow",
+]);
 
 /**
  * An optional property (`x: T | None`) as Pydantic writes it — `anyOf: [T,
@@ -197,6 +210,10 @@ function fieldFor(key: string, raw: unknown, root: Schema, required: boolean): W
     if (hint === "tool") {
       // Picked from the tool list, never typed or templated.
       return { ...base, widget: "tool", templated: false };
+    }
+    if (hint === "agent" || hint === "workflow") {
+      // An id picked from a list (the owner's agents / workflows), never typed or templated.
+      return { ...base, widget: hint as "agent" | "workflow", templated: false, pattern: str(schema.pattern) || undefined };
     }
     if (hint === "tool_args") {
       // The picked tool's own arguments; their values may be placeholders.
@@ -311,6 +328,8 @@ function initialValue(field: WorkflowFormField): unknown {
   if (field.widget === "keep") return [];
   // No tool until one is picked (the checks ask for it); its arguments follow the pick.
   if (field.widget === "tool" || field.widget === "tool_args") return undefined;
+  // Nothing picked until it is (the checks ask for it).
+  if (field.widget === "agent" || field.widget === "workflow") return undefined;
   if (field.hasDefault && field.default !== null) return field.default;
   switch (field.widget) {
     case "thread":
@@ -403,6 +422,16 @@ function fieldProblems(field: WorkflowFormField, value: unknown, where: string):
     const name = isRecord(value) ? str(value.name).trim() : "";
     if (!name) {
       if (field.required || !isEmptyValue(value)) problems.push({ field: where, message: "Pick a tool." });
+    }
+    return problems;
+  }
+  if (field.widget === "agent" || field.widget === "workflow") {
+    const id = typeof value === "string" ? value.trim() : "";
+    const what = field.widget === "agent" ? "an agent" : "a workflow";
+    if (!id) {
+      if (field.required || !isEmptyValue(value)) problems.push({ field: where, message: `Pick ${what}.` });
+    } else if (field.pattern && !new RegExp(field.pattern).test(id)) {
+      problems.push({ field: where, message: `That isn't ${what} of yours. Pick another.` });
     }
     return problems;
   }

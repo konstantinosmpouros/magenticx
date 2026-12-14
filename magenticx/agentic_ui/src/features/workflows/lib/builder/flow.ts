@@ -36,6 +36,7 @@ import { LLM_KIND, TOOL_KIND, isTriggerKind, kindInfoOf } from "./graph";
 import { snap } from "./draft";
 import { NOTE_FLOW_PREFIX, NOTE_WIDTH } from "./consts";
 import { SCHEDULE_TRIGGER_KIND, scheduleNodeSubtitle } from "./schedule";
+import { WORKFLOW_TRIGGER_KIND, workflowTriggerSubtitle } from "./workflowTrigger";
 import { toolNodeSubtitle } from "./toolArgs";
 import { isTurnedOff } from "./stepSettings";
 import { ERROR_BRANCH } from "@/shared/lib/workflowStepSettings";
@@ -138,7 +139,9 @@ export function specToFlow(
     const subtitle =
       node.kind === SCHEDULE_TRIGGER_KIND
         ? scheduleNodeSubtitle(node.config, now, savedSchedule)
-        : toolName
+        : node.kind === WORKFLOW_TRIGGER_KIND
+          ? workflowTriggerSubtitle(node.config)
+          : toolName
           ? { text: toolName, paused: false }
           : null;
     return {

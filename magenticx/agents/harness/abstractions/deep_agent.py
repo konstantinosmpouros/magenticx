@@ -964,6 +964,13 @@ class DeepAgent(BaseAgent, ABC):
         chat, task and compaction run has them.
         """
         ctx = self.context or {}
+        if ctx.get("workflow_run_id"):
+            # A workflow's agent step (plan 50 R9): its "conversation" only
+            # names the workflow run, so a task would have no chat to report
+            # back to. The step runs the agent without sub-agents.
+            logger.info("async_tasks_workflow_step", "An agent run inside a workflow; built without sub-agents",
+                        agent_slug=self.name)
+            return False
         if ctx.get("user_id") and ctx.get("conversation_id") and self._branch_thread_id():
             return True
         logger.warning(

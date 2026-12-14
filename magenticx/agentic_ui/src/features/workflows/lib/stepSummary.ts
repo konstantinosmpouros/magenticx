@@ -107,6 +107,12 @@ export function outputTree(kind: string, output: unknown): { title: string; valu
       return { title: "Run inputs", value: output };
     case "trigger.schedule":
       return { title: "Run inputs", value: record.inputs };
+    case "trigger.workflow":
+      // Plan 50 R9: the run that started it (null on a run by hand), then the inputs.
+      return record.source ? { title: "Started by", value: record.source } : { title: "Run inputs", value: record.inputs };
+    case "agent":
+      // The answer is rendered above; the agent's id and name are in the raw JSON.
+      return { title: "Answer", value: undefined };
     case "end":
       return { title: "Result", value: output };
     default:

@@ -40,6 +40,8 @@ import {
   WorkflowViewSkeleton,
 } from "./workflow_view_parts/ViewStates";
 import { WorkflowHeader } from "./workflow_view_parts/WorkflowHeader";
+import { useAfterSourceName } from "@/features/workflows/hooks/useAfterSourceName";
+import { afterSourceIdOfSpec } from "@/features/workflows/lib/builder/workflowTrigger";
 
 // The graph brings React Flow along: its own chunk, fetched when a workflow first opens.
 const loadWorkflowGraph = () => import("./workflow_view_parts/WorkflowGraph");
@@ -142,6 +144,8 @@ export function WorkflowViewPage({
   const notLive = workflow?.liveVersionNo === null;
   // A test run's own graph; else the live spec (the draft before a first Publish).
   const spec = runSpec ?? workflow?.spec ?? (notLive ? workflow?.draft : null) ?? null;
+  // "After a workflow" (plan 50 R9): the source's name for the run picker's "After <source>".
+  const afterSourceName = useAfterSourceName(afterSourceIdOfSpec(workflow?.spec ?? workflow?.draft ?? null));
   const runnable = (notLive ? workflow?.draft : workflow?.spec) ?? null;
   const rows = React.useMemo(() => buildTimelineRows(view, spec, catalog), [view, spec, catalog]);
   const pickedId = pick && pick.runId === shownRunId ? pick.executionId : null;
@@ -288,6 +292,7 @@ export function WorkflowViewPage({
                 onLoadMore={loadMore}
                 now={now}
                 compact={isMobile}
+                sourceName={afterSourceName}
               />
             ) : null
           }

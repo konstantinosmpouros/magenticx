@@ -4,6 +4,7 @@ import type {
   WorkflowInputDef,
   WorkflowSchedule,
   WorkflowScheduleConfig,
+  WorkflowScheduleMissed,
   WorkflowScheduleSpec,
 } from "@/shared/lib/types";
 import {
@@ -26,7 +27,7 @@ import type { ConfigProblem } from "./schemaForm";
 /**
  * The schedule trigger (`trigger.schedule`) in the builder: its config read
  * and written with the engine's field names (`schedule_kind`,
- * `schedule_spec`, `timezone`, `enabled`), the checks the engine
+ * `schedule_spec`, `timezone`, `enabled`, `missed`), the checks the engine
  * runs on it (`agents/harness/workflows/nodes/trigger_schedule.py`, mirrored
  * so a bad value shows on the node as it is typed), the switch between a
  * manual and a scheduled start, and the card's compact subtitle. The
@@ -74,8 +75,16 @@ export function readScheduleConfig(config: Record<string, unknown>): WorkflowSch
     schedule_spec: spec,
     timezone: typeof config.timezone === "string" && config.timezone ? config.timezone : null,
     enabled: config.enabled !== false,
+    // Plan 50 R9: absent (an older spec) reads as the engine's default, one catch-up run.
+    missed: config.missed === "skip" ? "skip" : "once",
   };
 }
+
+/** "If a run was missed": skip it, or run once when back (the default). */
+export const SCHEDULE_MISSED_OPTIONS: ReadonlyArray<{ id: WorkflowScheduleMissed; label: string }> = [
+  { id: "skip", label: "Skip it" },
+  { id: "once", label: "Run once" },
+];
 
 /** A kind's starting spec: a one-off an hour from now (to the minute), a daily repeat, 08:00 daily. */
 export function defaultScheduleSpec(
@@ -206,6 +215,10 @@ export function scheduleConfigProblems(
 
   const enabled = config.enabled ?? true;
   if (typeof enabled !== "boolean") add("enabled", "Enabled must be on or off.");
+
+  if (config.missed !== undefined && config.missed !== "skip" && config.missed !== "once") {
+    add("missed", "Pick what happens to a missed run: skip it, or run once.");
+  }
 
   if (enabled !== false) {
     for (const input of declared) {

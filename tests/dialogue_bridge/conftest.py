@@ -287,6 +287,9 @@ def _providers_open(request, monkeypatch):
     async def leg_provider_headers(user_id, workflow_id, version_no, run_id, *, snapshot_id=None):
         return {}
 
+    async def leg_inputs(user_id, workflow_id, version_no, run_id, *, snapshot_id=None):
+        return workflow_runs_engine.LegInputs()
+
     monkeypatch.setattr(model_availability_engine, "resolve_run_models", resolve_run_models)
     monkeypatch.setattr(model_availability_engine, "main_model_spec", main_model_spec)
     monkeypatch.setattr(model_availability_engine, "side_call_model", side_call_model)
@@ -296,6 +299,7 @@ def _providers_open(request, monkeypatch):
     monkeypatch.setattr(provider_engine, "side_call_credentials", side_call_credentials)
     monkeypatch.setattr(provider_engine, "all_active_credentials", all_active_credentials)
     monkeypatch.setattr(workflow_runs_engine, "leg_provider_headers", leg_provider_headers)
+    monkeypatch.setattr(workflow_runs_engine, "leg_inputs", leg_inputs)
     yield
 
 

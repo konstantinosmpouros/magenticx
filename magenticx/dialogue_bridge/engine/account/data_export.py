@@ -94,6 +94,7 @@ from core.database import (
     WorkflowRunEventTable,
     WorkflowRunTable,
     WorkflowScheduleTable,
+    WorkflowTriggerTable,
 )
 from core.logging import get_context, get_logger
 from core.security.internal_trust import internal_service_headers
@@ -260,6 +261,7 @@ _WORKFLOW_RUNS = (
     WorkflowRunTable.version_no, WorkflowRunTable.trigger_kind, WorkflowRunTable.status,
     WorkflowRunTable.inputs, WorkflowRunTable.error, WorkflowRunTable.event_count,
     WorkflowRunTable.started_at, WorkflowRunTable.finished_at, WorkflowRunTable.created_at,
+    WorkflowRunTable.triggered_by_run_id,
 )
 # Workflow schedules (plan 38 §3.9): the bridge's copy of each workflow's
 # trigger.schedule node, with its run state.
@@ -269,8 +271,15 @@ _WORKFLOW_SCHEDULES = (
     WorkflowScheduleTable.timezone, WorkflowScheduleTable.inputs, WorkflowScheduleTable.status,
     WorkflowScheduleTable.next_run_at, WorkflowScheduleTable.last_run_at,
     WorkflowScheduleTable.last_run_id, WorkflowScheduleTable.last_run_status,
-    WorkflowScheduleTable.run_count, WorkflowScheduleTable.created_at,
+    WorkflowScheduleTable.run_count, WorkflowScheduleTable.missed, WorkflowScheduleTable.created_at,
     WorkflowScheduleTable.updated_at,
+)
+# Workflow triggers (plan 50 R9): the bridge's copy of each workflow's
+# trigger.workflow node.
+_WORKFLOW_TRIGGERS = (
+    WorkflowTriggerTable.workflow_id, WorkflowTriggerTable.node_id, WorkflowTriggerTable.source_workflow_id,
+    WorkflowTriggerTable.on, WorkflowTriggerTable.enabled, WorkflowTriggerTable.created_at,
+    WorkflowTriggerTable.updated_at,
 )
 _WORKFLOW_RUN_EVENTS = (
     WorkflowRunEventTable.run_id, WorkflowRunEventTable.seq, WorkflowRunEventTable.type,
@@ -758,6 +767,11 @@ def _workflow_schedule_rows(user_id: str) -> AsyncIterator[dict]:
     return _pages(_by_id(base, WorkflowScheduleTable.workflow_id), lambda r: (r["workflow_id"],))
 
 
+def _workflow_trigger_rows(user_id: str) -> AsyncIterator[dict]:
+    base = select(*_WORKFLOW_TRIGGERS).where(WorkflowTriggerTable.user_id == user_id)
+    return _pages(_by_id(base, WorkflowTriggerTable.workflow_id), lambda r: (r["workflow_id"],))
+
+
 def _workflow_run_rows(user_id: str) -> AsyncIterator[dict]:
     base = select(*_WORKFLOW_RUNS).where(WorkflowRunTable.user_id == user_id)
     return _pages(_by_id(base, WorkflowRunTable.id), lambda r: (r["id"],))
@@ -1026,6 +1040,7 @@ async def stream_export(user_id: str, *, include_attachments: bool, claim: Expor
                                   ScheduledTaskTable.id), lambda r: (r["id"],))),
             _ndjson(zs, em, "schedule_fires.ndjson", _schedule_fire_rows(user_id)),
             _ndjson(zs, em, "workflows/schedules.ndjson", _workflow_schedule_rows(user_id)),
+            _ndjson(zs, em, "workflows/triggers.ndjson", _workflow_trigger_rows(user_id)),
             _ndjson(zs, em, "workflows/runs.ndjson", _workflow_run_rows(user_id)),
             _ndjson(zs, em, "workflows/run_events.ndjson", _all_workflow_run_events(user_id)),
         ]

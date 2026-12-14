@@ -28,12 +28,21 @@
  * `node_input` / `node_output` carry `pinned: true` (the output is the pin)
  * and it ends as status `pinned`.
  *
+ * Plan 50 R9: an agent step's agent streams its own events inside the step,
+ * with `executionId` `<step>#<n>/agent` and `parentExecutionId` the step's
+ * execution (plus `workflow.agent: {agentId, name}`). They are folded into
+ * that execution's `agent` — its text and tool calls — never into an
+ * execution of their own. The step pauses on the agent's tool calls with a
+ * `workflow.agent_approval` interrupt, read like an Approval step's.
+ *
  * An approval node instead stops after `HITL_INTERRUPT`; on resume the bridge
  * writes a `bridge.approval_decision` marker on the same execution and the
  * engine re-runs that execution from STEP_STARTED (same `executionId`) — so it
  * stays ONE execution here, reset to running, with the new events appended.
  */
 import type {
+  WorkflowAgentAction,
+  WorkflowAgentActivity,
   WorkflowApprovalDecision,
   WorkflowExecution,
   WorkflowExecutionStatus,
@@ -49,6 +58,11 @@ export const NODE_OUTPUT_EVENT = "workflow.node_output";
 export const NODE_RETRY_EVENT = "workflow.node_retry";
 export const HITL_INTERRUPT_EVENT = "HITL_INTERRUPT";
 export const APPROVAL_DECISION_EVENT = "bridge.approval_decision";
+
+/** The `executionId` suffix of an agent step's own (nested) events. */
+export const AGENT_EXECUTION_SUFFIX = "/agent";
+/** `value.type` of the interrupt an agent step pauses on. */
+export const AGENT_APPROVAL_TYPE = "workflow.agent_approval";
 
 const DECISIONS: readonly WorkflowApprovalDecision[] = ["approve", "reject"];
 /** Execution states that are not settled yet. */
@@ -116,12 +130,48 @@ function approvalOf(value: unknown): WorkflowPendingApproval {
         DECISIONS.includes(d as WorkflowApprovalDecision),
       )
     : [];
+  const type = asString(inner.type);
+  const payload = asRecord(inner.payload);
+  const actions: WorkflowAgentAction[] =
+    type === AGENT_APPROVAL_TYPE && Array.isArray(payload.actions)
+      ? payload.actions.map((raw) => {
+          const action = asRecord(raw);
+          return {
+            name: asString(action.name) ?? "",
+            args: action.args ?? null,
+            description: asString(action.description),
+          };
+        })
+      : [];
   return {
+    type,
     message: asString(inner.message) ?? "",
     payload: inner.payload ?? null,
     allowedDecisions: allowed.length > 0 ? allowed : [...DECISIONS],
+    agent: type === AGENT_APPROVAL_TYPE ? asString(payload.agent) : null,
+    actions,
   };
 }
+
+/**
+ * The step execution a nested agent event belongs to: its `parentExecutionId`,
+ * else its own id without the `/agent` suffix; null for a step's own event.
+ */
+function agentParentOf(event: WorkflowRunEvent, executionId: string): string | null {
+  const envelope = asRecord(event.payload.workflow);
+  const nested =
+    executionId.endsWith(AGENT_EXECUTION_SUFFIX) ||
+    ("agent" in envelope && Boolean(event.parentExecutionId) && event.parentExecutionId !== executionId);
+  if (!nested) return null;
+  return (
+    event.parentExecutionId ??
+    asString(envelope.parentExecutionId) ??
+    (executionId.endsWith(AGENT_EXECUTION_SUFFIX) ? executionId.slice(0, -AGENT_EXECUTION_SUFFIX.length) : null)
+  );
+}
+
+/** An agent's activity before any of its events. */
+const emptyAgent = (): WorkflowAgentActivity => ({ agentId: null, name: null, text: "", toolCalls: [] });
 
 function newExecution(event: WorkflowRunEvent, executionId: string): WorkflowExecution {
   return {
@@ -188,24 +238,71 @@ export function applyEvents(
         stateDelta: current.stateDelta.slice(),
         toolCalls: current.toolCalls.slice(),
         events: current.events.slice(),
+        ...(current.agent ? { agent: { ...current.agent, toolCalls: current.agent.toolCalls.slice() } } : {}),
       };
       touched.add(index);
     }
     return executions[index];
   };
 
+  /** Patch a tool call in `calls` (a batch copy), adding it when it is new. */
   const updateToolCall = (
-    execution: WorkflowExecution,
+    calls: WorkflowToolCall[],
     toolCallId: string,
     patch: (call: WorkflowToolCall) => WorkflowToolCall,
   ) => {
-    let index = execution.toolCalls.findIndex((call) => call.toolCallId === toolCallId);
+    let index = calls.findIndex((call) => call.toolCallId === toolCallId);
     if (index === -1) {
-      index =
-        execution.toolCalls.push({ toolCallId, name: "", args: null, result: null, error: false }) -
-        1;
+      index = calls.push({ toolCallId, name: "", args: null, result: null, error: false }) - 1;
     }
-    execution.toolCalls[index] = patch(execution.toolCalls[index]);
+    calls[index] = patch(calls[index]);
+  };
+
+  /**
+   * A tool-call or text event into `calls` / `text` (a step's own, or its
+   * agent's): returns the new text. `events` are the ones the arguments are
+   * gathered from.
+   */
+  const foldStream = (
+    event: WorkflowRunEvent,
+    calls: WorkflowToolCall[],
+    text: string,
+    events: readonly WorkflowRunEvent[],
+  ): string => {
+    const payload = event.payload;
+    switch (event.type) {
+      case "TEXT_MESSAGE_CONTENT":
+      case "TEXT_MESSAGE_CHUNK":
+        return text + (asString(payload.delta) ?? "");
+      case "TOOL_CALL_START": {
+        const toolCallId = asString(payload.toolCallId);
+        if (toolCallId) {
+          const name = asString(payload.toolCallName) ?? "";
+          updateToolCall(calls, toolCallId, (call) => ({ ...call, name: name || call.name }));
+        }
+        return text;
+      }
+      case "TOOL_CALL_ARGS": {
+        const toolCallId = asString(payload.toolCallId);
+        if (toolCallId) {
+          const args = toolArgs(events as WorkflowRunEvent[], toolCallId);
+          updateToolCall(calls, toolCallId, (call) => ({ ...call, args }));
+        }
+        return text;
+      }
+      case "TOOL_CALL_RESULT": {
+        const toolCallId = asString(payload.toolCallId);
+        if (toolCallId) {
+          const content = payload.content;
+          const result = typeof content === "string" ? parseMaybeJson(content) : (content ?? null);
+          const error = payload.error === true;
+          updateToolCall(calls, toolCallId, (call) => ({ ...call, result, error }));
+        }
+        return text;
+      }
+      default:
+        return text;
+    }
   };
 
   for (const event of fresh) {
@@ -239,6 +336,20 @@ export function applyEvents(
         : null);
     if (!executionId) continue;
 
+    // An agent step's agent (plan 50 R9): folded under the step, never an execution of its own.
+    const agentParent = customName === HITL_INTERRUPT_EVENT ? null : agentParentOf(event, executionId);
+    if (agentParent) {
+      const step = take(event, agentParent);
+      step.events.push(event);
+      const agent = step.agent ?? emptyAgent();
+      const info = asRecord(asRecord(payload.workflow).agent);
+      agent.agentId = asString(info.agentId) ?? agent.agentId;
+      agent.name = asString(info.name) ?? agent.name;
+      agent.text = foldStream(event, agent.toolCalls, agent.text, step.events);
+      step.agent = agent;
+      continue;
+    }
+
     const execution = take(event, executionId);
     execution.events.push(event);
 
@@ -265,34 +376,11 @@ export function applyEvents(
         break;
       case "TEXT_MESSAGE_CONTENT":
       case "TEXT_MESSAGE_CHUNK":
-        execution.text += asString(payload.delta) ?? "";
+      case "TOOL_CALL_START":
+      case "TOOL_CALL_ARGS":
+      case "TOOL_CALL_RESULT":
+        execution.text = foldStream(event, execution.toolCalls, execution.text, execution.events);
         break;
-      case "TOOL_CALL_START": {
-        const toolCallId = asString(payload.toolCallId);
-        if (toolCallId) {
-          const name = asString(payload.toolCallName) ?? "";
-          updateToolCall(execution, toolCallId, (call) => ({ ...call, name: name || call.name }));
-        }
-        break;
-      }
-      case "TOOL_CALL_ARGS": {
-        const toolCallId = asString(payload.toolCallId);
-        if (toolCallId) {
-          const args = toolArgs(execution.events, toolCallId);
-          updateToolCall(execution, toolCallId, (call) => ({ ...call, args }));
-        }
-        break;
-      }
-      case "TOOL_CALL_RESULT": {
-        const toolCallId = asString(payload.toolCallId);
-        if (toolCallId) {
-          const content = payload.content;
-          const result = typeof content === "string" ? parseMaybeJson(content) : (content ?? null);
-          const error = payload.error === true;
-          updateToolCall(execution, toolCallId, (call) => ({ ...call, result, error }));
-        }
-        break;
-      }
       case "CUSTOM": {
         const value = asRecord(payload.value);
         if (customName === NODE_INPUT_EVENT) {
@@ -306,6 +394,7 @@ export function applyEvents(
           execution.attempt = next ?? (failed !== null ? failed + 1 : (execution.attempt ?? 1) + 1);
           execution.text = "";
           execution.toolCalls = [];
+          if (execution.agent) execution.agent = emptyAgent();
         } else if (customName === NODE_OUTPUT_EVENT) {
           execution.output = value.output ?? null;
           execution.branch = asString(value.branch);

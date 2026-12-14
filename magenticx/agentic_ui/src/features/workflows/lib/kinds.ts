@@ -15,6 +15,7 @@ import {
   Sparkles,
   Split,
   Timer,
+  Workflow,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
@@ -33,6 +34,7 @@ import type { WorkflowNodeDef, WorkflowNodeKindInfo } from "@/shared/lib/types";
 export type WorkflowKindCategory =
   | "trigger"
   | "schedule"
+  | "after"
   | "fetch"
   | "tool"
   | "agent"
@@ -66,6 +68,8 @@ export const KIND_META: Record<WorkflowKindCategory, Omit<WorkflowKindMeta, "cat
   // The schedule trigger: a calendar clock in the info accent, so a workflow
   // that runs on its own reads apart from a manual start at a glance.
   schedule: { icon: CalendarClock, accent: "var(--info)" },
+  // After a workflow (plan 50 R9): started by another workflow's run.
+  after: { icon: Workflow, accent: "var(--primary)" },
   fetch: { icon: Globe, accent: "var(--info)" },
   tool: { icon: Wrench, accent: "var(--primary-glow)" },
   agent: { icon: Bot, accent: "var(--primary)" },
@@ -89,6 +93,7 @@ export const KIND_META: Record<WorkflowKindCategory, Omit<WorkflowKindMeta, "cat
 /** First match wins: `[test on the kind id, family]`. */
 const KIND_MATCHERS: Array<[RegExp, WorkflowKindCategory]> = [
   [/^trigger\.schedule|cron|schedule/, "schedule"],
+  [/^trigger\.workflow/, "after"],
   [/^trigger\./, "trigger"],
   [/approval|approve|human/, "approval"],
   [/condition|if$|^if\./, "condition"],
@@ -127,6 +132,8 @@ export const kindIcon = (kind: string): LucideIcon => kindMeta(kind).icon;
 const KIND_BLURBS: Record<string, string> = {
   "trigger.manual": "Starts when you run it",
   "trigger.schedule": "Starts on a schedule",
+  "trigger.workflow": "Starts after another workflow",
+  agent: "One of your agents, with its tools",
   fetch: "Call an HTTP endpoint",
   tool: "Run an MCP or native tool",
   condition: "Branch on true / false",

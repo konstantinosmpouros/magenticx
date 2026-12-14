@@ -151,6 +151,12 @@ class RunInfo:
     fired_at: str | None = None
     mode: str = "live"
     pins: Mapping[str, Any] = field(default_factory=dict)
+    #: The bridge's resolution of the spec's ``agent`` steps for this owner
+    #: (``{agent_id: {slug, kind, name, tool_config, model_overrides}}``).
+    agent_steps: Mapping[str, Any] = field(default_factory=dict)
+    #: A ``trigger.workflow`` fire's source run (``{workflowId, runId, status,
+    #: output}``); ``None`` for every other start.
+    trigger_source: Mapping[str, Any] | None = None
 
     @property
     def is_test(self) -> bool:
@@ -161,6 +167,8 @@ class RunInfo:
         configurable = (config or {}).get("configurable") or {}
         mode = "test" if configurable.get("workflow_mode") == "test" else "live"
         pins = configurable.get("workflow_pins") if mode == "test" else None
+        agent_steps = configurable.get("workflow_agent_steps")
+        source = configurable.get("workflow_trigger_source")
         return cls(
             run_id=str(configurable.get("workflow_run_id") or ""),
             thread_id=str(configurable.get("thread_id") or ""),
@@ -171,6 +179,8 @@ class RunInfo:
             fired_at=configurable.get("fired_at") or None,
             mode=mode,
             pins=pins if isinstance(pins, Mapping) else {},
+            agent_steps=agent_steps if isinstance(agent_steps, Mapping) else {},
+            trigger_source=source if isinstance(source, Mapping) else None,
         )
 
 

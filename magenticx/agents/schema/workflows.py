@@ -7,10 +7,13 @@ of FastAPI's generic 422.
 """
 from __future__ import annotations
 
+import json
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
+
+from schema.mcp_access import McpAccessBundle
 
 #: Owner ids come from the bridge (the user's id); refused if they could ever
 #: be anything but one opaque segment.
@@ -183,22 +186,46 @@ class WorkflowCatalog(BaseModel):
 
 
 class WorkflowTool(BaseModel):
-    """One tool a ``tool`` step may call, with its input JSON Schema."""
+    """One tool a ``tool`` step may call, with its input JSON Schema.
+
+    An MCP tool's ``description`` and ``inputSchema`` are its server's (untrusted
+    data, size-bounded); ``category`` is ``read`` / ``change`` / ``destructive``
+    (an MCP tool's from its server's hints, none = destructive).
+    """
 
     source: Literal["native", "mcp"]
     name: str
     server: str | None = None
     description: str = ""
     inputSchema: dict[str, Any]
+    category: str | None = None
+
+
+class WorkflowToolServer(BaseModel):
+    """How one of the owner's MCP servers answered: ``ok``, ``failed``, ``timeout`` …"""
+
+    id: str
+    status: str
 
 
 class WorkflowTools(BaseModel):
-    """``GET /workflows/tools``: the Tool step's picker — the native tools.
-    ``mcpAvailable`` is always false: MCP tools come from the owner's own
-    servers and are resolved when the step runs, never listed here."""
+    """The Tool step's picker: the native allowlist and the owner's MCP tools
+    (``POST /workflows/tools``; ``GET`` lists the native ones only).
+    ``mcpAvailable`` is true when at least one of the owner's servers answered."""
 
     mcpAvailable: bool
     tools: list[WorkflowTool]
+    servers: list[WorkflowToolServer] = Field(default_factory=list)
+
+
+class WorkflowToolsRequest(BaseModel):
+    """``POST /workflows/tools``: whose tools, with the owner's MCP access bundle
+    (built by the bridge from the owner's registry; held for this request only)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    owner_user_id: str = Field(pattern=OWNER_ID_PATTERN)
+    mcp_access: McpAccessBundle | None = Field(default=None, repr=False)
 
 
 class WorkflowResume(_Strict):
@@ -208,6 +235,39 @@ class WorkflowResume(_Strict):
     comment: str | None = Field(default=None, max_length=2000)
 
 
+#: Most agent steps (distinct agents) one run request may resolve.
+MAX_AGENT_STEPS = 50
+#: Largest source-run output a ``trigger.workflow`` fire passes on.
+MAX_SOURCE_OUTPUT_BYTES = 64 * 1024
+
+
+class AgentStepTarget(_Strict):
+    """What the bridge resolved for one ``agent`` step's ``agent_id``, for this
+    run's owner: which agent (slug + platform/custom), its display name, and
+    the owner's per-agent tool choices and model overrides — never a key."""
+
+    slug: str = Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$")
+    kind: Literal["platform", "custom"]
+    name: str = Field(default="", max_length=200)
+    tool_config: dict[str, Any] = Field(default_factory=dict)
+    model_overrides: dict[str, str] = Field(default_factory=dict)
+
+
+class WorkflowTriggerSource(_Strict):
+    """The run whose end fired a ``trigger.workflow`` (``trigger_kind = "workflow"``)."""
+
+    workflow_id: str = Field(pattern=WORKFLOW_ID_PATTERN)
+    run_id: str = Field(pattern=RUN_ID_PATTERN)
+    status: Literal["succeeded", "failed"]
+    output: Any = None
+
+    @model_validator(mode="after")
+    def _bound_output(self) -> WorkflowTriggerSource:
+        if len(json.dumps(self.output, default=str).encode("utf-8")) > MAX_SOURCE_OUTPUT_BYTES:
+            self.output = None
+        return self
+
+
 class WorkflowRunRequest(_Strict):
     """``POST /workflows/runs/stream`` — start a run, or resume a paused one.
 
@@ -215,7 +275,10 @@ class WorkflowRunRequest(_Strict):
     was never published: a draft never runs). A resume names the same
     ``thread_id`` as the paused run; its ``inputs`` are ignored.
     ``trigger_kind`` / ``fired_at`` say how and when the run was started (a
-    bridge scheduler fire is ``schedule``); the trigger node reports them.
+    bridge scheduler fire is ``schedule``; another workflow's finished run is
+    ``workflow``, with that run as ``trigger_source``); the trigger node
+    reports them. ``agent_steps`` is the bridge's resolution of the spec's
+    ``agent`` steps for this owner (sent on every leg, a resume included).
 
     A **test run** (``mode="test"``, plan 50 §3.4) runs the draft snapshot
     ``snapshot_id`` instead of a version, with the workflow's pinned outputs,
@@ -240,7 +303,11 @@ class WorkflowRunRequest(_Strict):
     version_no: int | None = Field(default=None, ge=1)
     inputs: dict[str, Any] = Field(default_factory=dict)
     resume: WorkflowResume | None = None
-    trigger_kind: Literal["manual", "schedule"] = "manual"
+    trigger_kind: Literal["manual", "schedule", "workflow"] = "manual"
+    trigger_source: WorkflowTriggerSource | None = None
+    agent_steps: dict[Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,128}$")], AgentStepTarget] = Field(
+        default_factory=dict, max_length=MAX_AGENT_STEPS
+    )
     fired_at: datetime | None = None
     mode: Literal["live", "test"] = "live"
     snapshot_id: str | None = Field(default=None, pattern=SNAPSHOT_ID_PATTERN)
@@ -259,6 +326,8 @@ class WorkflowRunRequest(_Strict):
             self.snapshot_id, self.start_at, self.stop_at, self.fork_from_thread_id,
             self.fork_from_version_no, self.fork_from_snapshot_id,
         )
+        if self.trigger_source is not None and self.trigger_kind != "workflow":
+            raise ValueError("trigger_source is only for a run started by another workflow.")
         if self.mode == "live":
             if any(value is not None for value in test_only) or self.upstream_thread_ids:
                 raise ValueError("Snapshots, start/stop steps, forks and upstream runs are for test runs only.")

@@ -1,11 +1,18 @@
 import * as React from "react";
-import { Check, ChevronsUpDown, Loader2, RotateCw, Search } from "lucide-react";
+import { Check, ChevronsUpDown, Loader2, RotateCw, Search, Wrench } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
+import { McpServerTile } from "@/shared/ui/McpServerTile";
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 import type { WorkflowToolInfo, WorkflowToolRef, WorkflowToolsState } from "@/shared/lib/types";
 import { INPUT, INPUT_SM, SMALL_BUTTON } from "@/features/workflows/lib/builder/consts";
-import { findTool, groupTools, toolGroupLabel } from "@/features/workflows/lib/builder/toolArgs";
+import {
+  TOOL_CATEGORY_LABEL,
+  findTool,
+  groupTools,
+  serverStatusText,
+  toolGroupLabel,
+} from "@/features/workflows/lib/builder/toolArgs";
 
 const ROW =
   "flex w-full min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-[hsl(var(--hover-surface))] focus-visible:bg-[hsl(var(--hover-surface))] focus-visible:outline-none";
@@ -25,8 +32,10 @@ function moveFocus(list: HTMLElement | null, from: Element | null, step: 1 | -1)
 
 /**
  * A tool step's tool: a searchable list of the tools the step may call
- * (`GET /v1/workflows/tools`), grouped "Built-in" then by server, each row its
- * name and a one-line description; the picked tool's description sits under
+ * (`GET /v1/workflows/tools`), grouped "Built-in" then by the user's own MCP
+ * servers (plan 50 R9) — a server that did not answer says why, its group
+ * empty — each row its name, a one-line description (an MCP server's own
+ * text: plain text only) and whether it changes things; the picked tool's description sits under
  * the trigger. While the list loads the field says so; if it can't be loaded
  * (or no longer lists the picked tool) the current tool is shown as is, so
  * nothing is lost.
@@ -86,7 +95,7 @@ export function ToolField({
 
   const catalog = tools.data;
   const picked = findTool(catalog.tools, current);
-  const groups = groupTools(catalog.tools, query);
+  const groups = groupTools(catalog.tools, query, catalog.servers);
   const pick = (tool: WorkflowToolInfo) => {
     setOpen(false);
     setQuery("");
@@ -178,11 +187,22 @@ export function ToolField({
             }}
           >
             {groups.length ? (
-              groups.map((group) => (
+              groups.map((group) => {
+                const trouble = serverStatusText(group.status);
+                return (
                 <div key={group.key} role="group" aria-label={group.label} className="py-1">
-                  <p className="truncate px-2 pb-0.5 pt-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                    {group.label}
+                  <p className="flex min-w-0 items-center gap-1.5 px-2 pb-0.5 pt-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                    <span className="truncate">{group.server ? `${group.label} · MCP` : group.label}</span>
+                    {trouble ? (
+                      <span className="flex min-w-0 items-center gap-1 normal-case tracking-normal text-[hsl(var(--warning))]">
+                        <span className="h-1.5 w-1.5 flex-shrink-0 rounded-full bg-[hsl(var(--warning))]" aria-hidden />
+                        <span className="truncate font-medium">{trouble}</span>
+                      </span>
+                    ) : null}
                   </p>
+                  {!group.tools.length ? (
+                    <p className="px-2 pb-1 text-xs text-muted-foreground">Its tools can&apos;t be listed right now.</p>
+                  ) : null}
                   {group.tools.map((tool) => {
                     const selected = tool === picked;
                     const blurb = firstLine(tool.description);
@@ -197,16 +217,29 @@ export function ToolField({
                         onClick={() => pick(tool)}
                         className={ROW}
                       >
+                        {group.server ? (
+                          <McpServerTile name={group.label} size="sm" className="self-start mt-0.5" />
+                        ) : (
+                          <span className="mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center self-start rounded-md bg-muted text-muted-foreground" aria-hidden>
+                            <Wrench className="h-3 w-3" />
+                          </span>
+                        )}
                         <span className="flex min-w-0 flex-1 flex-col">
                           <span className="truncate text-[13px] font-medium text-foreground">{tool.name}</span>
                           {blurb ? <span className="truncate text-xs text-muted-foreground">{blurb}</span> : null}
                         </span>
+                        {tool.category && tool.category !== "read" ? (
+                          <span className="flex-shrink-0 text-[11px] font-medium text-[hsl(var(--warning))]">
+                            {TOOL_CATEGORY_LABEL[tool.category]}
+                          </span>
+                        ) : null}
                         {selected ? <Check className="h-3.5 w-3.5 flex-shrink-0 text-primary" aria-hidden /> : null}
                       </button>
                     );
                   })}
                 </div>
-              ))
+                );
+              })
             ) : (
               <p className="px-2 py-3 text-xs text-muted-foreground">
                 {catalog.tools.length ? "No tools match." : "No tools are available."}

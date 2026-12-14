@@ -196,6 +196,9 @@ export const TEMPLATE_CHIP_SEP = "flex-shrink-0 text-primary/40";
 /** How long the tool step's tool list (`GET /v1/workflows/tools`) is reused before it is asked for again (ms). */
 export const WORKFLOW_TOOLS_STALE_MS = 5 * 60 * 1000;
 
+/** How long the user's workflow list for "After a workflow" and "After <source>" is reused (ms). */
+export const WORKFLOW_LIST_STALE_MS = 60 * 1000;
+
 /** The tool picker's group for the agents' own tools. */
 export const TOOL_GROUP_BUILTIN = "Built-in";
 

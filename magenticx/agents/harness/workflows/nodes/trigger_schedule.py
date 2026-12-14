@@ -29,6 +29,12 @@ A scheduled workflow can still be run by hand, with the run request's inputs.
 The node reports how the run started: ``{trigger: "schedule"|"manual",
 firedAt, inputs}``.
 
+``missed`` (plan 50 R9) is what the bridge's scheduler does with a slot it
+finds overdue (the service was down or busy at that time): ``once`` (default)
+fires once on catch-up, however many slots were missed; ``skip`` drops the
+overdue slot and waits for the next one. A slot is overdue once it is older
+than the scheduler's grace (``SCHEDULER_MISSED_GRACE_SECONDS``).
+
 A one-off moment in the past is not an error here: the stored spec is
 re-validated at every run start, so refusing it would break "Run now" once the
 one-off has fired. The bridge simply schedules nothing for it.
@@ -119,6 +125,11 @@ class ScheduleTriggerConfig(NodeConfig):
         description="IANA timezone a cron expression is read in (default UTC). Ignored by the other kinds.",
     )
     enabled: bool = Field(default=True, description="Off: the workflow keeps its schedule but never fires on it.")
+    missed: Literal["skip", "once"] = Field(
+        default="once",
+        description="If a run was missed (the service was down at that time): once — run it once when "
+        "back, however many were missed; skip — wait for the next time.",
+    )
 
     @model_validator(mode="before")
     @classmethod

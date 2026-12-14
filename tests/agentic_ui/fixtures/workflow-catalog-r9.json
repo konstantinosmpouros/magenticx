@@ -1,0 +1,303 @@
+[
+  {
+    "kind": "trigger.schedule",
+    "label": "Schedule",
+    "group": "trigger",
+    "description": "Starts the workflow on a schedule; it can still be run by hand. Scheduled runs use each input's default.",
+    "branches": [],
+    "dynamicBranches": false,
+    "isTrigger": true,
+    "available": true,
+    "unavailableReason": null,
+    "configSchema": {
+      "$defs": {
+        "ScheduleSpec": {
+          "additionalProperties": false,
+          "description": "The kind's parameters — exactly the bridge's ``scheduled_tasks.schedule_spec``.",
+          "properties": {
+            "run_at": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "one_off: when to run (ISO 8601; without an offset it is UTC).",
+              "title": "Run At"
+            },
+            "interval_seconds": {
+              "anyOf": [
+                {
+                  "maximum": 31622400,
+                  "minimum": 300,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "interval: seconds between runs (at least 300).",
+              "title": "Interval Seconds"
+            },
+            "cron_expr": {
+              "anyOf": [
+                {
+                  "maxLength": 120,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "cron: a standard 5-field cron expression, read in `timezone`.",
+              "title": "Cron Expr"
+            }
+          },
+          "title": "ScheduleSpec",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "description": "When the workflow runs on its own.",
+      "properties": {
+        "schedule_kind": {
+          "description": "one_off, interval or cron.",
+          "enum": [
+            "one_off",
+            "interval",
+            "cron"
+          ],
+          "title": "Schedule Kind",
+          "type": "string"
+        },
+        "schedule_spec": {
+          "$ref": "#/$defs/ScheduleSpec",
+          "description": "The kind's one parameter (see each field)."
+        },
+        "timezone": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "IANA timezone a cron expression is read in (default UTC). Ignored by the other kinds.",
+          "title": "Timezone"
+        },
+        "enabled": {
+          "default": true,
+          "description": "Off: the workflow keeps its schedule but never fires on it.",
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "missed": {
+          "default": "once",
+          "description": "If a run was missed (the service was down at that time): once — run it once when back, however many were missed; skip — wait for the next time.",
+          "enum": [
+            "skip",
+            "once"
+          ],
+          "title": "Missed",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schedule_kind",
+        "schedule_spec"
+      ],
+      "title": "ScheduleTriggerConfig",
+      "type": "object"
+    },
+    "settings": {
+      "retry": false,
+      "onError": [
+        "stop"
+      ],
+      "timeout": null,
+      "disabled": false
+    },
+    "errorBranch": "error",
+    "pinnable": true
+  },
+  {
+    "kind": "trigger.workflow",
+    "label": "After a workflow",
+    "group": "trigger",
+    "description": "Starts the workflow when a run of another of your workflows finishes. Such runs use each input's default.",
+    "branches": [],
+    "dynamicBranches": false,
+    "isTrigger": true,
+    "available": true,
+    "unavailableReason": null,
+    "configSchema": {
+      "additionalProperties": false,
+      "description": "Which workflow, and on which outcome.",
+      "properties": {
+        "workflow_id": {
+          "description": "The workflow whose runs start this one (one of yours).",
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]{1,128}$",
+          "title": "Workflow Id",
+          "type": "string",
+          "x-widget": "workflow"
+        },
+        "on": {
+          "default": "succeeded",
+          "description": "Start when a run of that workflow succeeds, fails, or either.",
+          "enum": [
+            "succeeded",
+            "failed",
+            "either"
+          ],
+          "title": "On",
+          "type": "string"
+        },
+        "enabled": {
+          "default": true,
+          "description": "Off: the workflow keeps the trigger but never starts on it.",
+          "title": "Enabled",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "workflow_id"
+      ],
+      "title": "WorkflowTriggerConfig",
+      "type": "object"
+    },
+    "settings": {
+      "retry": false,
+      "onError": [
+        "stop"
+      ],
+      "timeout": null,
+      "disabled": false
+    },
+    "errorBranch": "error",
+    "pinnable": true
+  },
+  {
+    "kind": "agent",
+    "label": "Agent",
+    "group": "ai",
+    "description": "Runs one of your agents on a prompt, with its own tools, model and approval mode.",
+    "branches": [],
+    "dynamicBranches": false,
+    "isTrigger": false,
+    "available": true,
+    "unavailableReason": null,
+    "configSchema": {
+      "$defs": {
+        "StepContext": {
+          "additionalProperties": false,
+          "description": "Which earlier steps' outputs a step receives.",
+          "properties": {
+            "mode": {
+              "default": "previous",
+              "description": "previous: the step that ran just before. last: the last `count` steps. steps: the steps listed. none: no data from earlier steps.",
+              "enum": [
+                "previous",
+                "last",
+                "steps",
+                "none"
+              ],
+              "title": "Mode",
+              "type": "string"
+            },
+            "count": {
+              "default": 3,
+              "description": "How many steps, for mode last.",
+              "maximum": 10,
+              "minimum": 1,
+              "title": "Count",
+              "type": "integer"
+            },
+            "steps": {
+              "description": "Step ids, for mode steps.",
+              "items": {
+                "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$",
+                "type": "string"
+              },
+              "maxItems": 20,
+              "title": "Steps",
+              "type": "array"
+            }
+          },
+          "title": "StepContext",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Which agent, and what it is asked.",
+      "properties": {
+        "agent_id": {
+          "description": "The agent to run: one of yours or a platform agent (its id).",
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]{1,128}$",
+          "title": "Agent Id",
+          "type": "string",
+          "x-widget": "agent"
+        },
+        "prompt": {
+          "description": "What the agent is asked; templates allowed.",
+          "maxLength": 20000,
+          "minLength": 1,
+          "title": "Prompt",
+          "type": "string"
+        },
+        "context": {
+          "$ref": "#/$defs/StepContext",
+          "description": "Data from earlier steps appended to the message as JSON.",
+          "x-widget": "context"
+        },
+        "approval_mode": {
+          "default": "ask_changes",
+          "description": "Which of the agent's tool calls pause the run for your approval: every call, calls that change something, only the tools you selected, or none.",
+          "enum": [
+            "always_ask",
+            "ask_changes",
+            "ask_selected",
+            "autopilot"
+          ],
+          "title": "Approval Mode",
+          "type": "string"
+        }
+      },
+      "required": [
+        "agent_id",
+        "prompt"
+      ],
+      "title": "AgentStepConfig",
+      "type": "object"
+    },
+    "settings": {
+      "retry": false,
+      "onError": [
+        "stop",
+        "continue",
+        "error_path"
+      ],
+      "timeout": {
+        "default": 300.0,
+        "max": 900.0
+      },
+      "disabled": true
+    },
+    "errorBranch": "error",
+    "pinnable": true
+  }
+]

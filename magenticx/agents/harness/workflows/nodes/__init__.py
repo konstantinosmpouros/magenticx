@@ -6,6 +6,7 @@ a node class.
 """
 from __future__ import annotations
 
+from harness.workflows.nodes.agent_step import AgentNode
 from harness.workflows.nodes.approval import ApprovalNode
 from harness.workflows.nodes.base import (
     NodeConfig,
@@ -26,6 +27,7 @@ from harness.workflows.nodes.set_state import SetNode
 from harness.workflows.nodes.tool import ToolNode
 from harness.workflows.nodes.trigger_manual import ManualTriggerNode
 from harness.workflows.nodes.trigger_schedule import ScheduleTriggerNode
+from harness.workflows.nodes.trigger_workflow import WorkflowTriggerNode
 from harness.workflows.nodes.wait import WaitNode
 
 #: kind -> class, in catalogue order (triggers, then work, then flow, then output).
@@ -34,7 +36,9 @@ NODE_KINDS: dict[str, type[WorkflowNode]] = {
     for cls in (
         ManualTriggerNode,
         ScheduleTriggerNode,
+        WorkflowTriggerNode,
         LlmNode,
+        AgentNode,
         ToolNode,
         CodeNode,
         FetchNode,

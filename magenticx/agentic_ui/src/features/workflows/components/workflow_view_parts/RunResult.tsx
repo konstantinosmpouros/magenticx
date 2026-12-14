@@ -10,6 +10,8 @@ import type {
   WorkflowTimelineRow,
 } from "@/shared/lib/types";
 import { formatDuration, formatTrigger, hasContent, runDurationMs } from "@/features/workflows/lib/format";
+import { afterSourceIdOfRun } from "@/features/workflows/lib/builder/workflowTrigger";
+import { useAfterSourceName } from "@/features/workflows/hooks/useAfterSourceName";
 import { RUN_STATUS_META } from "@/features/workflows/lib/status";
 import { VIEW_MOTION } from "@/features/workflows/lib/consts";
 import { formatNumber, humanizeKey, valueShape } from "@/features/workflows/lib/valueView";
@@ -171,6 +173,10 @@ export function RunResult({
 }) {
   const meta = RUN_STATUS_META[run.status];
   const duration = formatDuration(runDurationMs(run, now));
+  // Started by another workflow (plan 50 R9): its name, from the start step's source.
+  const sourceName = useAfterSourceName(
+    run.triggerKind === "workflow" ? afterSourceIdOfRun(rows.map((row) => row.execution)) : null,
+  );
   const output = view?.output;
   const runError = view?.runError ?? (run.status === "failed" && run.error ? { message: run.error, code: null } : null);
   const lastWith = (status: string) =>
@@ -267,7 +273,7 @@ export function RunResult({
     <section aria-label="Run result" className="min-w-0 space-y-5">
       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5 text-xs tabular-nums text-muted-foreground">
         <StatusChip meta={meta} />
-        <span>{formatTrigger(run.triggerKind)}</span>
+        <span>{formatTrigger(run.triggerKind, sourceName)}</span>
         {duration ? (
           <>
             <span aria-hidden className="text-muted-foreground/40">·</span>

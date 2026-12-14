@@ -1,6 +1,7 @@
 import * as React from "react";
 import {
   ArrowRightLeft,
+  Bot,
   Check,
   CircleCheck,
   CircleX,
@@ -143,6 +144,35 @@ function LlmSummary({ text, output }: { text: string; output: Record<string, unk
   );
 }
 
+/** agent (plan 50 R9): which agent answered, how many tools it used, and its answer rendered. */
+function AgentSummary({ execution, output }: { execution: WorkflowExecution; output: Record<string, unknown> }) {
+  const name = asText(output.agent) || execution.agent?.name || "";
+  const calls = execution.agent?.toolCalls.length ?? 0;
+  const text = asText(output.text);
+  return (
+    <div className="space-y-2.5">
+      {name ? (
+        <p className={META}>
+          <span className="inline-flex min-w-0 items-center gap-1 rounded-full bg-primary/[0.08] px-2 py-0.5 font-medium text-primary">
+            <Bot className="h-3 w-3 flex-shrink-0" aria-hidden />
+            <span className="truncate">{name}</span>
+          </span>
+          <Dot />
+          <span>{calls === 1 ? "1 tool call" : `${calls} tool calls`}</span>
+        </p>
+      ) : null}
+      {text ? (
+        <section aria-label="Answer" className="min-w-0">
+          <div className="mb-2 flex min-h-[1.75rem] items-center">
+            <PanelHeading>Answer</PanelHeading>
+          </div>
+          <MarkdownBlock text={text} />
+        </section>
+      ) : null}
+    </div>
+  );
+}
+
 function Stream({ title, text, tone }: { title: string; text: string; tone?: "error" }) {
   const lines = lineCount(text);
   return (
@@ -243,6 +273,7 @@ export function StepSummary({ kind, execution }: { kind: string; execution: Work
   const input = asRecord(execution.input);
   const text = execution.text || (kind === "llm" ? asText(output.text) : "");
 
+  if (kind === "agent") return hasContent(execution.output) ? <AgentSummary execution={execution} output={output} /> : null;
   if (kind === "llm" || text) return <LlmSummary text={text} output={output} />;
   if (!hasContent(execution.output)) return null;
 

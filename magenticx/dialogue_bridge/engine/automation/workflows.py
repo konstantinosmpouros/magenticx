@@ -171,15 +171,29 @@ async def get_workflow_catalog() -> dict[str, Any] | list[Any]:
     return body
 
 
-async def get_workflow_tools() -> dict[str, Any]:
+async def get_workflow_tools(user_id: str | None = None, mcp_access: dict[str, Any] | None = None) -> dict[str, Any]:
     """The tools a Tool step may call, each with its input JSON Schema.
 
-    Passed through as JSON (the schemas belong to the tools); only the
-    envelope's shape is checked here.
+    With ``user_id`` (plan 50 R9) the list adds that owner's MCP servers'
+    tools: the access bundle (``mcp_access``, plaintext headers — request body
+    only, never logged) goes to ``POST /workflows/tools``, which opens the
+    servers and lists their tools (``source: "mcp"``, descriptions untrusted)
+    and each server's outcome (``servers``). Without it, only the native
+    allowlist. Passed through as JSON (the schemas belong to the tools); only
+    the envelope's shape is checked here.
     """
     detail = "The tool list is unavailable."
-    body = await _call("GET", f"{workflows_base_url()}/tools", operation="workflow_tools", public_detail=detail)
-    if not (isinstance(body, dict) and isinstance(body.get("tools"), list) and isinstance(body.get("mcpAvailable"), bool)):
+    if user_id is None:
+        body = await _call("GET", f"{workflows_base_url()}/tools", operation="workflow_tools", public_detail=detail)
+    else:
+        body = await _call(
+            "POST", f"{workflows_base_url()}/tools", operation="workflow_tools", public_detail=detail,
+            json_body={"owner_user_id": user_id, "mcp_access": mcp_access},
+        )
+    if not (
+        isinstance(body, dict) and isinstance(body.get("tools"), list) and isinstance(body.get("mcpAvailable"), bool)
+        and isinstance(body.get("servers", []), list)
+    ):
         _invalid(None, "workflow_tools", detail)
     return body
 

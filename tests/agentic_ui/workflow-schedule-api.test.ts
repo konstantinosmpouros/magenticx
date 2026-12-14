@@ -62,6 +62,8 @@ describe("schedule pause / resume API", () => {
       nextRunAt: "2026-11-04T11:00:00Z",
       lastRunAt: "2026-11-04T10:00:00Z",
       lastRunStatus: "succeeded",
+      // Plan 50 R9: an older bridge sends no `missed` — one catch-up run.
+      missed: "once",
     });
   });
 

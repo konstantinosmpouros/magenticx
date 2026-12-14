@@ -6,6 +6,7 @@ import type {
   WorkflowStateWrite,
   WorkflowToolCall,
 } from "@/shared/lib/types";
+import { afterWorkflowLabel } from "./builder/workflowTrigger";
 
 /**
  * Formatting for the workflow view: durations, times, triggers, error text,
@@ -70,8 +71,10 @@ export function runDurationMs(
   return Math.max(0, end - start);
 }
 
-/** `manual` → "Manual", `schedule` → "Schedule", `api` → "API". */
-export function formatTrigger(kind: string): string {
+/** `manual` → "Manual", `schedule` → "Schedule", `api` → "API", `workflow` → "After <source>". */
+export function formatTrigger(kind: string, sourceName?: string | null): string {
+  // Plan 50 R9: started by another workflow's run — "After <source>" when it is known.
+  if (kind === "workflow" || kind === "trigger.workflow") return afterWorkflowLabel(sourceName);
   const value = kind
     .replace(/^trigger\./, "")
     .replace(/[._-]+/g, " ")

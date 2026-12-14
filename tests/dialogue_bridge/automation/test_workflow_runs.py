@@ -572,10 +572,13 @@ async def test_definition_proxy_validates_and_maps(client, app, agents_service, 
     assert resp.status_code == 422
     assert (await client.get("/v1/workflows/catalog")).json() == {"nodes": [{"kind": "agent"}]}
 
-    tools = {"mcpAvailable": False, "tools": [{"source": "native", "name": "x", "inputSchema": {}}]}
-    agents_service.on("GET", "/workflows/tools", httpx.Response(200, json=tools))
+    tools = {"mcpAvailable": False, "tools": [{"source": "native", "name": "x", "inputSchema": {}}], "servers": []}
+    agents_service.on("POST", "/workflows/tools", httpx.Response(200, json=tools))
     assert (await client.get("/v1/workflows/tools")).json() == tools
-    agents_service.on("GET", "/workflows/tools", httpx.Response(200, json={"tools": "nope"}))
+    # The caller's own MCP servers are listed: the owner and their bundle go in the body.
+    sent = json.loads(agents_service.called("POST", "/workflows/tools")[0].content)
+    assert sent["owner_user_id"] == seeded_user.id and "mcp_access" in sent
+    agents_service.on("POST", "/workflows/tools", httpx.Response(200, json={"tools": "nope"}))
     assert (await client.get("/v1/workflows/tools")).status_code == 502
 
 

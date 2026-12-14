@@ -6,10 +6,24 @@ import type { WorkflowNodeKindInfo } from "@/shared/lib/types";
 import { kindMeta } from "@/features/workflows/lib/kinds";
 import { MANUAL_TRIGGER_KIND } from "@/features/workflows/lib/builder/schedule";
 
-/** Ways a workflow will start that the engine does not have yet (shown, not offered). */
-const LATER: ReadonlyArray<{ id: string; label: string; blurb: string }> = [
-  { id: "workflow", label: "After a workflow", blurb: "When another of your workflows finishes. Comes in a later update." },
-  { id: "webhook", label: "Webhook", blurb: "When another app calls this workflow's address. Not available yet." },
+/**
+ * Ways a workflow will start that the engine does not have yet (shown, not
+ * offered) — each only while the catalogue does not list its kind: an older
+ * server without "After a workflow" (plan 50 R9) still shows it as coming.
+ */
+const LATER: ReadonlyArray<{ id: string; kind: string; label: string; blurb: string }> = [
+  {
+    id: "workflow",
+    kind: "trigger.workflow",
+    label: "After a workflow",
+    blurb: "When another of your workflows finishes. Comes in a later update.",
+  },
+  {
+    id: "webhook",
+    kind: "trigger.webhook",
+    label: "Webhook",
+    blurb: "When another app calls this workflow's address. Not available yet.",
+  },
 ];
 
 const ROW =
@@ -17,7 +31,7 @@ const ROW =
 
 /**
  * A trigger's Starts step: how the workflow starts, one of the catalogue's
- * trigger kinds (by hand, on a schedule). Picking another swaps the trigger's
+ * trigger kinds (by hand, on a schedule, after another workflow). Picking another swaps the trigger's
  * kind in place (its connections stay). Starts the engine cannot do yet are
  * listed, disabled, so the choice reads complete without pretending.
  */
@@ -61,7 +75,7 @@ export function TriggerStarts({
                 </button>
               );
             })}
-            {LATER.map((entry) => (
+            {LATER.filter((entry) => !triggers.some((trigger) => trigger.kind === entry.kind)).map((entry) => (
               <button
                 key={entry.id}
                 type="button"

@@ -25,8 +25,11 @@ import {
 } from "@/features/workflows/lib/builder/inspectorLayout";
 import { asCases, asRules } from "@/features/workflows/lib/builder/schemaForm";
 import { asToolRef, findTool, pruneArgs } from "@/features/workflows/lib/builder/toolArgs";
+import { hasUpstreamApproval, readApprovalMode } from "@/features/workflows/lib/builder/agentStep";
 import { issueIsOn } from "@/features/workflows/lib/builder/validate";
 import { variableNames } from "@/features/workflows/lib/builder/variables";
+import { AgentApprovalField } from "./AgentApprovalField";
+import { AgentField } from "./AgentField";
 import { CasesEditor } from "./CasesEditor";
 import { CodeField } from "./CodeField";
 import { ContextField } from "./ContextField";
@@ -41,6 +44,7 @@ import { SchemaBuilderField } from "./SchemaBuilderField";
 import { TemplateField } from "./TemplateField";
 import { ToolArgsField } from "./ToolArgsField";
 import { ToolField } from "./ToolField";
+import { WorkflowPickerField } from "./WorkflowPickerField";
 
 /** A number typed as text: committed when it parses, removed when emptied (the default applies). */
 function NumberInput({
@@ -107,8 +111,9 @@ const rangeHint = (field: WorkflowFormField): string | null => {
  * a Set step's variables (name → template), an End step's variables to
  * keep for the next run, rule lists and router cases, source code (a
  * monospace editor, never templated), a tool step's tool (a searchable
- * picker over `GET /v1/workflows/tools`) and that tool's own arguments, and
- * a JSON editor for anything else.
+ * picker over `GET /v1/workflows/tools`) and that tool's own arguments, an
+ * agent step's agent and approval mode, a workflow picked from the user's
+ * own (plan 50 R9), and a JSON editor for anything else.
  * Templated text gets the `{ }` helper; issues sit under the field they name.
  * `rows` lays the fields out as the panel pattern's rows in one group (the
  * step wizard); without it they stack as a compact form.
@@ -154,6 +159,8 @@ export function SchemaForm({
   const hasConversation = fields.some((field) => field.widget === "thread");
   // A tool step: its tool is picked from the tool list, and its arguments follow the picked tool's schema.
   const toolField = fields.find((field) => field.widget === "tool");
+  // An agent step (plan 50 R9): its approval mode gets the chat's names.
+  const agentField = fields.find((field) => field.widget === "agent");
   const argsField = fields.find((field) => field.widget === "tool_args");
   const tools = useWorkflowTools(Boolean(toolField));
   const toolRef = toolField ? asToolRef(config[toolField.key]) : null;
@@ -306,6 +313,27 @@ export function SchemaForm({
             );
           case "enum": {
             if (field === memoryField && hasConversation) return null;
+            if (agentField && field.key === "approval_mode") {
+              // An agent step's approval mode: the chat's four modes by name, the rule of the picked one.
+              return (
+                <Field
+                  key={field.key}
+                  label="Approvals"
+                  htmlFor={id}
+                  issues={direct}
+                  issuesId={issuesId}
+                >
+                  <AgentApprovalField
+                    id={id}
+                    value={readApprovalMode(value ?? field.default)}
+                    onChange={(next) => set(field.key, next)}
+                    guarded={spec ? hasUpstreamApproval(spec, nodeId) : false}
+                    invalid={invalid}
+                    describedBy={direct.length ? issuesId : undefined}
+                  />
+                </Field>
+              );
+            }
             const current =
               typeof value === "string"
                 ? value
@@ -524,6 +552,46 @@ export function SchemaForm({
               </Field>
             );
           }
+          case "agent":
+            return (
+              <Field
+                key={field.key}
+                label="Agent"
+                htmlFor={id}
+                required={field.required}
+                hint="It works with its own tools, model and skills, as in a chat. Later steps read its answer as output.text."
+                issues={own}
+                issuesId={issuesId}
+              >
+                <AgentField
+                  id={id}
+                  value={typeof value === "string" ? value : ""}
+                  onChange={(next) => set(field.key, next)}
+                  invalid={own.some((issue) => issue.severity === "error")}
+                  describedBy={own.length ? issuesId : undefined}
+                />
+              </Field>
+            );
+          case "workflow":
+            return (
+              <Field
+                key={field.key}
+                label="Workflow"
+                htmlFor={id}
+                required={field.required}
+                issues={own}
+                issuesId={issuesId}
+              >
+                <WorkflowPickerField
+                  id={id}
+                  value={typeof value === "string" ? value : ""}
+                  selfId={null}
+                  onChange={(next) => set(field.key, next)}
+                  invalid={own.some((issue) => issue.severity === "error")}
+                  describedBy={own.length ? issuesId : undefined}
+                />
+              </Field>
+            );
           case "tool":
             return (
               <Field
@@ -531,6 +599,7 @@ export function SchemaForm({
                 label={field.label}
                 htmlFor={id}
                 required={field.required}
+                hint="Built-in tools and the tools of your own MCP servers (Plugins › MCP servers)."
                 issues={own}
                 issuesId={issuesId}
               >

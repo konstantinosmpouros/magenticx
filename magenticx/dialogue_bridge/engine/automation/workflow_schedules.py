@@ -30,6 +30,12 @@ materialisation its scheduler polls:
   re-synced) or ``failed``. The run's own outcome stays on ``workflow_runs`` —
   a run may wait days on an approval. "Run now" is a manual run
   (``trigger_kind = 'manual'``) and never touches the ledger.
+* **Missed slots** (plan 50 R9, the trigger's ``missed``): a claim always
+  collapses every slot that passed while the scheduler was down into the next
+  one from now. With ``once`` (the default) the claim fires one catch-up run;
+  with ``skip`` a slot later than ``SCHEDULER_MISSED_GRACE_SECONDS`` fires
+  nothing — the row is advanced, recorded ``skipped`` and waits for its next
+  slot.
 
 Kept out of ``scheduled_tasks`` on purpose: the Automations → Schedules list
 (agent + prompt schedules) never mixes the two, and a workflow schedule is
@@ -108,6 +114,7 @@ class DesiredSchedule:
     kind: str
     spec: dict[str, Any]
     timezone: str | None
+    missed: str = "once"
 
     def same_cadence(self, row: WorkflowScheduleTable) -> bool:
         """Whether the row already runs on this cadence."""
@@ -186,6 +193,7 @@ def desired_schedule(spec: dict[str, Any] | None) -> DesiredSchedule | None:
         kind=trigger.schedule_kind,
         spec=schedule,
         timezone=timezone_value,
+        missed=trigger.missed,
     )
 
 
@@ -222,6 +230,7 @@ async def _apply(
             schedule_spec=desired.spec,
             timezone=desired.timezone,
             inputs={},  # kept column; a fire passes no inputs
+            missed=desired.missed,
             status="active" if next_run is not None else "finished",
             next_run_at=next_run,
             run_count=0,
@@ -229,6 +238,7 @@ async def _apply(
         return
     row.node_id = desired.node_id
     row.inputs = {}  # clears what an older row stored
+    row.missed = desired.missed  # a policy change never moves the clock
     if desired.same_cadence(row):
         return  # keep next_run_at and status: a re-save does not reset the clock
     row.schedule_kind = desired.kind
@@ -278,6 +288,7 @@ async def delete_workflow_schedule(db: AsyncSession, user_id: str, workflow_id: 
 def _schedule_out(row: WorkflowScheduleTable, run_status: str | None) -> WorkflowScheduleOut:
     """The row as the API shows it; a started fire reports its run's status."""
     out = WorkflowScheduleOut.model_validate(row)
+    out.missed = row.missed or "once"
     if row.last_run_status == STARTED:
         out.lastRunStatus = run_status
     return out
@@ -353,9 +364,11 @@ async def claim_due_workflow_schedules(db: AsyncSession, limit: int) -> list[Fir
     the lock is never held across the upstream call. A user awaiting account
     deletion is frozen: their rows are skipped, not modified. Each claimed slot
     gets its firing-ledger row in the same transaction; a slot that already
-    has one is advanced but not fired again.
+    has one is advanced but not fired again. A ``missed: skip`` row whose slot
+    is later than the grace is advanced and recorded ``skipped`` instead.
     """
     now = _now()
+    grace = settings.scheduler.missed_grace_seconds
     rows = list(
         (
             await db.execute(
@@ -374,6 +387,16 @@ async def claim_due_workflow_schedules(db: AsyncSession, limit: int) -> list[Fir
     )
     claims: list[FireClaim] = []
     for row in rows:
+        if row.missed == "skip" and (now - row.next_run_at).total_seconds() > grace:
+            row.last_run_status = "skipped"
+            row.next_run_at = scheduled_tasks.compute_next_run_at(
+                row.schedule_kind, row.schedule_spec or {}, row.timezone, after=now
+            )
+            if row.next_run_at is None:
+                row.status = "finished"
+            logger.info("workflow_schedule_missed_skipped", "A missed workflow slot was skipped",
+                        workflow_id=row.workflow_id)
+            continue
         claim = await insert_claimed_fire(
             db, kind=KIND_WORKFLOW, schedule_id=row.workflow_id, user_id=row.user_id,
             scheduled_for=row.next_run_at, now=now,

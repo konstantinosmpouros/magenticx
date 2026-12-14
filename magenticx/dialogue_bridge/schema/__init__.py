@@ -282,6 +282,9 @@ from schema.inference.voice import (
 
 from schema.automation.workflows import (
     SCHEDULE_TRIGGER_KIND,
+    WORKFLOW_TRIGGER_KIND,
+    WorkflowAfterTrigger,
+    WorkflowTriggerOn,
     WorkflowCreate,
     WorkflowDraftSaved,
     WorkflowDraftWrite,
@@ -379,6 +382,9 @@ __all__ = [
     "queued_message_from_item",
     "queued_messages_from_column",
     "SCHEDULE_TRIGGER_KIND",
+    "WORKFLOW_TRIGGER_KIND",
+    "WorkflowAfterTrigger",
+    "WorkflowTriggerOn",
     "CanvasEditIn",
     "CanvasEditOut",
     "CanvasEditPreset",

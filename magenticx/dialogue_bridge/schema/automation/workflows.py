@@ -19,8 +19,9 @@ from schema.base import UTCDateTime
 from schema.automation.scheduled_tasks import ScheduleKind
 
 WorkflowRunStatus = Literal["queued", "running", "waiting", "succeeded", "failed", "cancelled"]
-#: How a run was started: "Run now", or a ``workflow_schedules`` fire.
-WorkflowTriggerKind = Literal["manual", "schedule"]
+#: How a run was started: "Run now", a ``workflow_schedules`` fire, or another
+#: workflow of the same owner finishing (``workflow_triggers``, plan 50 R9).
+WorkflowTriggerKind = Literal["manual", "schedule", "workflow"]
 #: A live run executes the published version; a test run a draft snapshot (plan 50 §3.4, R7).
 WorkflowRunMode = Literal["live", "test"]
 
@@ -163,6 +164,25 @@ class WorkflowScheduleTrigger(BaseModel):
     schedule_spec: WorkflowScheduleSpec
     timezone: str | None = Field(None, max_length=64)
     enabled: bool = True
+    # Slots missed while the scheduler was down: one catch-up fire, or none.
+    missed: Literal["skip", "once"] = "once"
+
+
+#: The start-node kind that runs a workflow after another one (plan 50 R9).
+WORKFLOW_TRIGGER_KIND = "trigger.workflow"
+#: Which outcome of the source workflow's run fires the dependent.
+WorkflowTriggerOn = Literal["succeeded", "failed", "either"]
+
+
+class WorkflowAfterTrigger(BaseModel):
+    """The config of a saved ``trigger.workflow`` node, read back from the
+    agents service at Publish (output validation of an upstream body: strict
+    types, unknown keys ignored)."""
+    model_config = ConfigDict(extra="ignore")
+
+    workflow_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,128}$")
+    on: WorkflowTriggerOn = "succeeded"
+    enabled: bool = True
 
 
 class WorkflowScheduleOut(BaseModel):
@@ -186,6 +206,8 @@ class WorkflowScheduleOut(BaseModel):
     lastRunStatus: str | None = Field(
         None, validation_alias=AliasChoices("lastRunStatus", "last_run_status")
     )
+    # ``once`` | ``skip``: what the scheduler does with slots it missed.
+    missed: str = "once"
 
     @field_validator("spec", mode="before")
     @classmethod

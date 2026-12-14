@@ -27,6 +27,8 @@ type RunPickerProps = {
   now: number;
   /** The phone's header: a small 36px pill (status, when, a flask for a test run). */
   compact?: boolean;
+  /** "After a workflow": its source's name, for the runs it started (plan 50 R9). */
+  sourceName?: string | null;
 };
 
 /**
@@ -45,6 +47,7 @@ export function RunPicker({
   onLoadMore,
   now,
   compact = false,
+  sourceName = null,
 }: RunPickerProps) {
   const selected = runs.find((run) => run.id === selectedRunId) ?? null;
   const selectedMeta = selected ? RUN_STATUS_META[selected.status] : null;
@@ -104,7 +107,7 @@ export function RunPicker({
                   {formatRelativeTime(run.startedAt, now)}
                 </span>
                 <span className="block truncate text-[11px] text-muted-foreground">
-                  {meta.label} · {run.mode === "test" ? testRunWhat(run) : formatTrigger(run.triggerKind)}
+                  {meta.label} · {run.mode === "test" ? testRunWhat(run) : formatTrigger(run.triggerKind, sourceName)}
                   {run.versionNo !== null ? ` · v${run.versionNo}` : ""}
                 </span>
               </span>

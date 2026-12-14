@@ -238,7 +238,8 @@ A workflow run ([workflows](../flows/workflows.md)) streams ordinary AG-UI frame
 | --- | --- |
 | `executionId` | `<nodeId>#<n>`, `n` = 1-based count of that node's executions in the run |
 | `iteration` | That same `n` |
-| `parentExecutionId` | The innermost active `loop` execution; `null` outside loops |
+| `parentExecutionId` | The innermost active `loop` execution; `null` outside loops. Inside an `agent` step (plan 50 R9): the step's own execution |
+| `agent` | Only on an `agent` step's forwarded events: `{agentId, name}` — their `executionId` is `<step>#<n>/agent` and `parentExecutionId` `<step>#<n>`. Forwarded: `TEXT_MESSAGE_*`, `THINKING_*`, `TOOL_CALL_*`, `CUSTOM` `TOKEN_USAGE` / `TOOL_USAGE` / `SOURCES` / `PLAN_SNAPSHOT`; never the agent's `RUN_*` or HITL frames |
 | Run-level frames | `RUN_STARTED`, `workflow.run`, `CHECKPOINT_COMMITTED`, `RUN_FINISHED`, `RUN_ERROR`: `nodeId` and the rest `null` |
 
 | Stream part | Frames |
@@ -246,7 +247,7 @@ A workflow run ([workflows](../flows/workflows.md)) streams ordinary AG-UI frame
 | Leg start | `RUN_STARTED` → `CUSTOM workflow.run` |
 | Each node | `STEP_STARTED` → `workflow.node_input` → own events (`TOOL_CALL_*`) → `workflow.node_output` → `STATE_DELTA` → `STEP_FINISHED`. A failure closes the bracket with `node_output.error` and no `STATE_DELTA`; a retried try adds `workflow.node_retry` before the next try's events; a turned-off step is `node_input {skipped}` → `node_output {skipped}` → `STATE_DELTA []` → `STEP_FINISHED`; a pinned step (test runs only) the same with `pinned` instead of `skipped` |
 | Completed | `CHECKPOINT_COMMITTED` → `RUN_FINISHED {result: {status: "completed", output}}` |
-| Paused | `CUSTOM HITL_INTERRUPT` (`metadata.source = "workflow.approval"`, `nodeId`, `executionId`; `interrupt.value.type = "workflow.approval"`) → `CHECKPOINT_COMMITTED`; no `RUN_FINISHED`, the step stays open |
+| Paused | `CUSTOM HITL_INTERRUPT` (`metadata.source = "workflow.approval"`, `nodeId`, `executionId`; `interrupt.value.type = "workflow.approval"`, or `"workflow.agent_approval"` when an `agent` step's agent asks to use a tool — `{message, payload: {agent, actions[{name, args, description}]}, allowedDecisions, agentInterruptIds}`, answered by the same resume) → `CHECKPOINT_COMMITTED`; no `RUN_FINISHED`, the step stays open |
 | Failed | `RUN_ERROR {message, code}` — `node_failed`, `step_limit`, `run_failed` |
 
 The bridge does **not** coalesce workflow events: each is stored as-is in `workflow_run_events` with a bridge-assigned `seq` and the envelope ids lifted into columns (past `WORKFLOW_RUN_MAX_EVENT_BYTES` the payload becomes a truncation marker). The two `bridge.*` events in the custom table are the only ones it writes itself.

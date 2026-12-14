@@ -1070,6 +1070,12 @@ class WorkflowSettings(BaseSettings):
     runs_page_size: int = Field(20, ge=1, le=100, validation_alias="WORKFLOW_RUNS_PAGE_SIZE")
     # Keep-alive comment on an idle live event stream, so proxies do not cut it.
     stream_heartbeat_seconds: int = Field(15, ge=1, le=120, validation_alias="WORKFLOW_RUN_STREAM_HEARTBEAT_SECONDS")
+    # Plan 50 R9: workflows one source workflow may start when it finishes
+    # (``trigger.workflow``), refused at Publish past it.
+    trigger_max_dependents: int = Field(5, ge=1, le=50, validation_alias="WORKFLOW_TRIGGER_MAX_DEPENDENTS")
+    # Defense in depth behind Publish's cycle check: a fire whose chain of
+    # source runs is this long, or already holds the dependent, is refused.
+    trigger_max_chain: int = Field(10, ge=1, le=100, validation_alias="WORKFLOW_TRIGGER_MAX_CHAIN")
 
 
 class ShareSettings(BaseSettings):
@@ -1678,6 +1684,11 @@ class SchedulerSettings(BaseSettings):
     max_tasks_per_user: int = Field(50, validation_alias="SCHEDULER_MAX_TASKS_PER_USER")
     # Floor on recurring cadence so a task can't hammer the agents service.
     min_interval_seconds: int = Field(300, validation_alias="SCHEDULER_MIN_INTERVAL_SECONDS")
+    # A workflow schedule with ``missed: skip`` (plan 50 R9) fires a slot only
+    # while it is at most this late; a slot missed by more (the scheduler was
+    # down) is skipped and the schedule waits for its next one. Above the poll
+    # interval, so a slot an ordinary tick picks up is never "missed".
+    missed_grace_seconds: int = Field(300, ge=30, le=86400, validation_alias="SCHEDULER_MISSED_GRACE_SECONDS")
     # The firing ledger's sweeper (schedule_fires): a claim still not started
     # this long after it was handed out is re-fired. Well above one tick's
     # firing time and the drain, so a fire still on its way is never re-fired.

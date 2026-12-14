@@ -1,9 +1,11 @@
 import type {
   WorkflowToolArg,
   WorkflowToolArgType,
+  WorkflowToolCategory,
   WorkflowToolGroup,
   WorkflowToolInfo,
   WorkflowToolRef,
+  WorkflowToolServer,
 } from "@/shared/lib/types";
 import { TOOL_GROUP_BUILTIN, TOOL_GROUP_MCP } from "./consts";
 import { humanize, resolveRef } from "./schemaForm";
@@ -44,9 +46,36 @@ export function findTool(tools: readonly WorkflowToolInfo[], ref: WorkflowToolRe
   return tools.find((tool) => tool.source === ref.source && tool.name === ref.name) ?? null;
 }
 
+/**
+ * A server's heading: its id (a catalogue id such as `github`, or a remote
+ * server's `r-<slug>`, shown without the `r-`).
+ */
+export const mcpServerLabel = (server: string): string => server.replace(/^r-(?=.)/, "");
+
 /** The picker's group label for a tool: "Built-in" for a native one, else its server. */
 export const toolGroupLabel = (tool: Pick<WorkflowToolInfo, "source" | "server">): string =>
-  tool.source === "native" ? TOOL_GROUP_BUILTIN : tool.server || TOOL_GROUP_MCP;
+  tool.source === "native" ? TOOL_GROUP_BUILTIN : tool.server ? mcpServerLabel(tool.server) : TOOL_GROUP_MCP;
+
+/** A tool that does more than read, as its picker row says it. */
+export const TOOL_CATEGORY_LABEL: Record<WorkflowToolCategory, string> = {
+  read: "Reads",
+  change: "Changes",
+  destructive: "Can delete",
+};
+
+/** Why a server listed no tools, in words (null: it answered). */
+const SERVER_STATUS_WORDS: Record<string, string> = {
+  failed: "Not answering",
+  timeout: "Timed out",
+  refused: "Refused the connection",
+  changed: "Its tools changed: review them in Plugins",
+  too_many_tools: "Has too many tools",
+  over_run_cap: "Over the server limit",
+};
+
+/** A server's outcome as the picker says it: null when it answered (`ok`). */
+export const serverStatusText = (status: string | null): string | null =>
+  !status || status === "ok" ? null : (SERVER_STATUS_WORDS[status] ?? "Not available right now");
 
 /** Whether a tool matches a search: every word in its name, server or description. */
 export function toolMatches(tool: WorkflowToolInfo, query: string): boolean {
@@ -56,22 +85,51 @@ export function toolMatches(tool: WorkflowToolInfo, query: string): boolean {
   return words.every((word) => haystack.includes(word));
 }
 
-/** The tools matching `query`, grouped: "Built-in" first, then each server in the list's order. */
-export function groupTools(tools: readonly WorkflowToolInfo[], query = ""): WorkflowToolGroup[] {
+/**
+ * The tools matching `query`, grouped: "Built-in" first, then each MCP
+ * server — in `servers`' order when the list gives one (plan 50 R9), each
+ * with its outcome; a server that listed nothing (down, timed out) still
+ * gets its group, empty, so the picker can say why — unless a search is on.
+ */
+export function groupTools(
+  tools: readonly WorkflowToolInfo[],
+  query = "",
+  servers: readonly WorkflowToolServer[] = [],
+): WorkflowToolGroup[] {
+  const status = new Map(servers.map((server) => [server.id, server.status]));
   const groups = new Map<string, WorkflowToolGroup>();
+  const groupOf = (key: string, label: string, server: string | null) => {
+    let group = groups.get(key);
+    if (!group) {
+      group = { key, label, tools: [], server, status: server ? (status.get(server) ?? null) : null };
+      groups.set(key, group);
+    }
+    return group;
+  };
   for (const tool of tools) {
     if (!toolMatches(tool, query)) continue;
     const label = toolGroupLabel(tool);
-    const key = `${tool.source}:${label}`;
-    let group = groups.get(key);
-    if (!group) {
-      group = { key, label, tools: [] };
-      groups.set(key, group);
+    const server = tool.source === "mcp" ? tool.server : null;
+    groupOf(`${tool.source}:${server ?? label}`, label, server).tools.push(tool);
+  }
+  if (!query.trim()) {
+    for (const server of servers) {
+      if (server.status !== "ok") groupOf(`mcp:${server.id}`, mcpServerLabel(server.id), server.id);
     }
-    group.tools.push(tool);
   }
   const all = [...groups.values()];
-  return [...all.filter((group) => group.key.startsWith("native:")), ...all.filter((group) => !group.key.startsWith("native:"))];
+  const order = new Map(servers.map((server, index) => [server.id, index]));
+  const native = all.filter((group) => group.key.startsWith("native:"));
+  const mcp = all
+    .filter((group) => !group.key.startsWith("native:"))
+    .map((group, index) => ({ group, index }))
+    .sort(
+      (a, b) =>
+        (order.get(a.group.server ?? "") ?? servers.length + a.index) -
+        (order.get(b.group.server ?? "") ?? servers.length + b.index),
+    )
+    .map((entry) => entry.group);
+  return [...native, ...mcp];
 }
 
 /** The one non-null branch of an `anyOf` / `oneOf` (an optional value), or null. */

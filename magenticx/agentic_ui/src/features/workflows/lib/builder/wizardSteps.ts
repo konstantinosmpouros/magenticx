@@ -7,7 +7,8 @@
  *
  * Default: Setup → When it runs (the run settings, plan 50 R6) → Test →
  * Output & input. A trigger: Starts →
- * Schedule (a schedule trigger only) → Test. An End step: Setup → Test.
+ * Schedule (a schedule trigger) or Workflow (after a workflow, plan 50 R9)
+ * → Test. An End step: Setup → Test.
  */
 import type {
   SettingsWizardStepId,
@@ -19,6 +20,7 @@ import type {
 } from "@/shared/lib/types";
 import { END_KIND } from "./graph";
 import { SCHEDULE_TRIGGER_KIND } from "./schedule";
+import { WORKFLOW_TRIGGER_KIND } from "./workflowTrigger";
 
 const SETUP: WizardStepDef<StepWizardStepId> = { id: "setup", label: "Setup" };
 const RUNS: WizardStepDef<StepWizardStepId> = { id: "runs", label: "When it runs" };
@@ -26,6 +28,7 @@ const TEST: WizardStepDef<StepWizardStepId> = { id: "test", label: "Test" };
 const DATA: WizardStepDef<StepWizardStepId> = { id: "data", label: "Output & input" };
 const STARTS: WizardStepDef<StepWizardStepId> = { id: "starts", label: "Starts" };
 const SCHEDULE: WizardStepDef<StepWizardStepId> = { id: "schedule", label: "Schedule" };
+const WORKFLOW: WizardStepDef<StepWizardStepId> = { id: "workflow", label: "Workflow" };
 
 /**
  * Config keys on "Output & input": what the step answers with (text or JSON,
@@ -43,16 +46,29 @@ const DATA_KEYS: ReadonlySet<string> = new Set([
 
 const isTrigger = (kind: string) => kind.startsWith("trigger.");
 
+/** A trigger's own step after Starts (its config), if it has one: a schedule's Schedule, an after-a-workflow's Workflow. */
+function triggerDetail(kind: string): WizardStepDef<StepWizardStepId> | null {
+  if (kind === SCHEDULE_TRIGGER_KIND) return SCHEDULE;
+  if (kind === WORKFLOW_TRIGGER_KIND) return WORKFLOW;
+  return null;
+}
+
 /** The editor's steps for a node of `kind`, in order. */
 export function stepWizardSteps(kind: string): WizardStepDef<StepWizardStepId>[] {
-  if (isTrigger(kind)) return kind === SCHEDULE_TRIGGER_KIND ? [STARTS, SCHEDULE, TEST] : [STARTS, TEST];
+  if (isTrigger(kind)) {
+    const detail = triggerDetail(kind);
+    return detail ? [STARTS, detail, TEST] : [STARTS, TEST];
+  }
   if (kind === END_KIND) return [SETUP, TEST];
   return [SETUP, RUNS, TEST, DATA];
 }
 
 /** The step that holds config field `key` of a `kind` node (`""`: the node itself — its name, its edges). */
 export function wizardStepOfKey(kind: string, key: string): StepWizardStepId {
-  if (isTrigger(kind)) return kind === SCHEDULE_TRIGGER_KIND && key ? "schedule" : "starts";
+  if (isTrigger(kind)) {
+    const detail = triggerDetail(kind);
+    return detail && key ? detail.id : "starts";
+  }
   if (kind === END_KIND) return "setup";
   if (DATA_KEYS.has(key)) return "data";
   return "setup";
@@ -70,7 +86,10 @@ export function wizardStepOfIssue(kind: string, field: string): StepWizardStepId
   }
   const match = /^config\.([^.[\]]+)/.exec(field);
   if (match) return wizardStepOfKey(kind, match[1]);
-  if (field === "config" && kind === SCHEDULE_TRIGGER_KIND) return "schedule";
+  if (field === "config") {
+    const detail = isTrigger(kind) ? triggerDetail(kind) : null;
+    if (detail) return detail.id;
+  }
   return wizardStepOfKey(kind, "");
 }
 

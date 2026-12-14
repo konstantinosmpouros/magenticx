@@ -10,6 +10,7 @@ import type {
 import { DETAIL_TABS, VIEW_MOTION } from "@/features/workflows/lib/consts";
 import { executionStateWrites, formatClock, formatDuration } from "@/features/workflows/lib/format";
 import { EXECUTION_STATUS_META } from "@/features/workflows/lib/status";
+import { AgentActivity } from "./AgentActivity";
 import { ApprovalCard } from "./ApprovalCard";
 import { KindTile } from "../workflow_parts/KindTile";
 import { StatusChip } from "./StatusChip";
@@ -82,7 +83,8 @@ function StateTab({ execution }: { execution: WorkflowExecution }) {
 /**
  * One execution's details, on the panel pattern's sections: its header (step, Run N when it ran more than once,
  * status, timing, branch), its
- * error, the approval it waits on, and its **Data** behind a segmented switch
+ * error, the approval it waits on, an agent step's agent and its tool calls
+ * (plan 50 R9), and its **Data** behind a segmented switch
  * (plan 50 R8) — Output (a summary of what it did per kind, then the rest as a
  * folding tree or raw JSON — `StepOutput`), Input (the resolved config it
  * ran with), Saved (what it saved: its result, an llm turn, variables), Tool
@@ -192,6 +194,8 @@ export function ExecutionDetails({
           onResolve={onResume}
         />
       ) : null}
+
+      {kind === "agent" || execution.agent ? <AgentActivity execution={execution} /> : null}
 
       {extra}
 

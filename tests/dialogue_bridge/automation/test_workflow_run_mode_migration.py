@@ -5,7 +5,7 @@ Runs only when ``BRIDGE_PG_TEST_DSN`` names a Postgres maintenance database
 otherwise. A throwaway database is created, then alembic runs as a subprocess
 (as the bridge's lifespan does) with ``DATABASE_URL`` pointed at it:
 
-* ``upgrade head`` adds ``mode`` (default ``live``, CHECK ``live | test``),
+* ``upgrade 0079_workflow_run_mode`` adds ``mode`` (default ``live``, CHECK ``live | test``),
   ``test_snapshot_id`` / ``forked_from_run_id`` (uuid), ``start_at`` /
   ``stop_at``, the mode index, and makes the one-run index per mode — a live
   and a test run of one workflow may both be in flight, two of one mode not;
@@ -87,7 +87,7 @@ def _insert_run(cur, user_id: str, *, mode: str | None, status: str = "running",
 
 def test_0079_up_down_up_and_in_step_with_the_orm(database):
     sync_dsn, url = database
-    done = _alembic(url, "upgrade", "head")
+    done = _alembic(url, "upgrade", "0079_workflow_run_mode")
     assert done.returncode == 0, done.stderr[-4000:]
 
     conn = psycopg2.connect(sync_dsn)

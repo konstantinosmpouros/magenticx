@@ -65,6 +65,7 @@ from core.database import (
     WorkflowRunEventTable,
     WorkflowRunTable,
     WorkflowScheduleTable,
+    WorkflowTriggerTable,
 )
 from core.logging import get_logger, hash_identifier
 from core.security.internal_trust import internal_service_headers
@@ -682,6 +683,7 @@ async def _step_user(user_id: str, deletion_id: str, counts: dict[str, Any]) -> 
             # Workflow schedules (plan 38 §3.9) cascade with the user too;
             # deleted explicitly like every other table here.
             (WorkflowScheduleTable, WorkflowScheduleTable.user_id),
+            (WorkflowTriggerTable, WorkflowTriggerTable.user_id),
             (ConversationReportTable, ConversationReportTable.user_id),
             (ConversationShareTable, ConversationShareTable.owner_user_id),
             # Usage rollups (plan 33; the tool rollup, plan 41) outlive deleted conversations by design —

@@ -52,7 +52,7 @@ DEFAULT_MAX_ATTEMPTS = 3
 MAX_ATTEMPTS = 5
 DEFAULT_BACKOFF_SECONDS = 5
 MAX_BACKOFF_SECONDS = 60
-MAX_STEP_TIMEOUT_SECONDS = 300
+MAX_STEP_TIMEOUT_SECONDS = 900
 OnError = Literal["stop", "continue", "error_path"]
 
 #: State keys the engine itself uses (and the template roots); a node id may not

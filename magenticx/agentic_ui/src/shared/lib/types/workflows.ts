@@ -196,6 +196,8 @@ export type WorkflowSchedule = {
   nextRunAt: string | null;
   lastRunAt: string | null;
   lastRunStatus: string | null;
+  /** What it does with a run it missed (`once` | `skip`); `once` from an older bridge. */
+  missed?: string;
 };
 
 // ---------- History (kept versions) ----------
@@ -399,9 +401,30 @@ export type WorkflowToolCall = {
 
 /** The approval an execution is paused on (from the HITL_INTERRUPT event). */
 export type WorkflowPendingApproval = {
+  /** `workflow.approval` (an Approval step) or `workflow.agent_approval` (an agent step's tool calls); null when absent. */
+  type?: string | null;
   message: string;
   payload: unknown;
   allowedDecisions: WorkflowApprovalDecision[];
+  /** An agent step's: the agent asking (its name), and the tool calls it wants to make. */
+  agent?: string | null;
+  actions?: WorkflowAgentAction[];
+};
+
+/** One tool call an agent step asks to make (`workflow.agent_approval` → `payload.actions`). */
+export type WorkflowAgentAction = { name: string; args: unknown; description: string | null };
+
+/**
+ * What the agent of an agent step did inside the step (plan 50 R9): its own
+ * events, forwarded with `executionId` `<step>#<n>/agent` and folded here
+ * under the step's execution — its text and its tool calls.
+ */
+export type WorkflowAgentActivity = {
+  agentId: string | null;
+  /** The agent's display name. */
+  name: string | null;
+  text: string;
+  toolCalls: WorkflowToolCall[];
 };
 
 /** One run of one node. Ordered by `startSeq` it is the timeline. */
@@ -438,6 +461,8 @@ export type WorkflowExecution = {
   /** Streamed text from the node (TEXT_MESSAGE_*), joined. */
   text: string;
   approval: WorkflowPendingApproval | null;
+  /** An agent step: its agent's own text and tool calls; null for every other kind. */
+  agent?: WorkflowAgentActivity | null;
   /** Every raw event of this execution, for the "raw events" tab. */
   events: WorkflowRunEvent[];
 };

@@ -77,6 +77,14 @@ from schema import (
 )
 from utils.validators import validate_userId
 from engine.agents import model_availability
+from engine.agents.mcp_access import build_bundle
+from engine.automation.workflow_agents import agent_issues, resolve_agent_steps
+from engine.automation.workflow_triggers import (
+    delete_workflow_trigger,
+    publish_invalid,
+    publish_issues,
+    sync_workflow_trigger,
+)
 from engine.automation.workflow_runs import (
     attach_last_runs,
     cancel_workflow_run,
@@ -151,11 +159,18 @@ async def workflow_catalog(
 
 @router.get("/tools", response_model=dict[str, Any], status_code=status.HTTP_200_OK)
 async def workflow_tools(
-    _: AuthUser = Depends(require_current_user),
+    current_user: AuthUser = Depends(require_current_user),
     __: None = Depends(workflow_builder_rate_limit),
+    db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
-    """The tools a Tool step may call, each with its input JSON Schema."""
-    return await get_workflow_tools()
+    """The tools a Tool step may call, each with its input JSON Schema: the
+    native allowlist and the caller's own MCP servers' tools (plan 50 R9)."""
+    bundle = await build_bundle(db, current_user.id)
+    await db.commit()  # a refreshed OAuth token is saved; no connection held upstream
+    tools = await get_workflow_tools(current_user.id, bundle.wire() if bundle is not None else None)
+    logger.info("workflow_tools_listed", "Workflow tool list served",
+                tools=len(tools.get("tools") or []), servers=len(tools.get("servers") or []))
+    return tools
 
 
 @router.post(
@@ -255,18 +270,29 @@ async def publish_my_workflow(
     schedule from the live spec — the only place a schedule changes.
 
     The draft is read first so its models can be checked against the user's
-    active providers (plan 47); the agents service then publishes it only if
-    it is still at ``draftRev`` — exactly the draft that was checked. 409
-    ``stale_draft`` / 422 ``publish_invalid`` (with every issue) otherwise.
+    active providers (plan 47), its agent steps against the agents the user
+    may use, and its ``trigger.workflow`` against the user's other workflows
+    (no loop, at most ``WORKFLOW_TRIGGER_MAX_DEPENDENTS`` per source; plan 50
+    R9) — 422 ``publish_invalid`` with the nodes' paths. The agents service
+    then publishes it only if it is still at ``draftRev`` — exactly the draft
+    that was checked. 409 ``stale_draft`` / 422 ``publish_invalid`` (with
+    every issue) otherwise. The schedule and the workflow trigger are then
+    re-synced from the live spec.
     """
     set_context(user_id=user_id)
     current = await get_workflow(current_user.id, workflow_id)
     if current.draftRev != payload.draftRev:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=stale_draft_detail(current.draftRev))
     await model_availability.check_workflow_models(db, current_user.id, current.draft)
+    agents = await resolve_agent_steps(db, current_user.id, current.draft)
+    errors = agent_issues(current.draft, agents.missing)
+    errors += await publish_issues(db, current_user.id, workflow_id, current.draft)
+    if errors:
+        raise publish_invalid(errors)
     workflow = await publish_workflow(current_user.id, workflow_id, payload.draftRev)
     logger.info("workflow_published", "Workflow published", workflow_id=workflow_id,
                 live_version_no=workflow.liveVersionNo)
+    await sync_workflow_trigger(db, current_user.id, workflow)
     workflow = await sync_workflow_schedule(db, current_user.id, workflow)
     return (await attach_last_runs(db, current_user.id, [workflow]))[0]
 
@@ -302,6 +328,7 @@ async def delete_my_workflow(
     set_context(user_id=user_id)
     await delete_workflow(current_user.id, workflow_id)
     await delete_workflow_schedule(db, current_user.id, workflow_id)
+    await delete_workflow_trigger(db, current_user.id, workflow_id)
     removed = await delete_runs_for_workflow(db, current_user.id, workflow_id)
     logger.info("workflow_deleted", "Workflow deleted", workflow_id=workflow_id, runs_deleted=removed)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

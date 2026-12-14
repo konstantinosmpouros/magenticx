@@ -33,6 +33,8 @@ export function paletteGroups(catalog: readonly WorkflowNodeKindInfo[], query = 
 const FOLLOWERS: Record<string, readonly string[]> = {
   "trigger.manual": ["fetch", "llm", "tool"],
   "trigger.schedule": ["fetch", "llm", "tool"],
+  "trigger.workflow": ["llm", "agent", "tool"],
+  agent: ["condition", "approval", "end"],
   fetch: ["llm", "condition", "set"],
   llm: ["condition", "router", "tool"],
   tool: ["llm", "condition", "end"],

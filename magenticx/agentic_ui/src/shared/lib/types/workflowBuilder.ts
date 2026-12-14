@@ -85,7 +85,11 @@ export type WorkflowFormWidget =
   /** A tool step's tool (`"x-widget": "tool"`): picked from `GET /v1/workflows/tools`. */
   | "tool"
   /** A tool step's arguments (`"x-widget": "tool_args"`): fields from the picked tool's input schema. */
-  | "tool_args";
+  | "tool_args"
+  /** An agent step's agent (`"x-widget": "agent"`): one of the owner's agents, by id (plan 50 R9). */
+  | "agent"
+  /** A `trigger.workflow`'s source (`"x-widget": "workflow"`): another of the owner's workflows (plan 50 R9). */
+  | "workflow";
 
 /** What a map's values may be: templated text, a scalar (string/number/bool), or any JSON. */
 export type WorkflowMapValueKind = "string" | "scalar" | "any";
@@ -285,7 +289,18 @@ export type WorkflowScheduleConfig = {
   schedule_spec: WorkflowScheduleSpec;
   timezone: string | null;
   enabled: boolean;
+  /** A slot missed while the platform was down: one catch-up run (`once`, the default) or none (`skip`). */
+  missed: WorkflowScheduleMissed;
 };
+
+/** What a schedule does with a run it missed (plan 50 R9). */
+export type WorkflowScheduleMissed = "once" | "skip";
+
+/** Which outcome of the source workflow's run starts a `trigger.workflow` (plan 50 R9). */
+export type WorkflowTriggerOn = "succeeded" | "failed" | "either";
+
+/** A `trigger.workflow`'s config, read leniently: the source workflow, on which outcome, on / off. */
+export type WorkflowAfterTriggerConfig = { workflow_id: string; on: WorkflowTriggerOn; enabled: boolean };
 
 /** What is picked on the canvas: nodes and edges (multi-select), or nothing (the workflow's settings). */
 export type WorkflowBuilderSelection = { nodes: string[]; edges: string[] };
@@ -294,9 +309,9 @@ export type WorkflowBuilderSelection = { nodes: string[]; edges: string[] };
 
 /**
  * A step of the step editor: Setup, When it runs, Test, Output & input; a
- * trigger's Starts and Schedule.
+ * trigger's Starts and Schedule (a schedule) or Workflow (after a workflow).
  */
-export type StepWizardStepId = "setup" | "runs" | "test" | "data" | "starts" | "schedule";
+export type StepWizardStepId = "setup" | "runs" | "test" | "data" | "starts" | "schedule" | "workflow";
 
 /** A step of the workflow settings wizard. */
 export type SettingsWizardStepId = "general" | "notify" | "inputs" | "vars";
@@ -437,10 +452,22 @@ export type WorkflowToolInfo = {
   server: string | null;
   description: string;
   inputSchema: Record<string, unknown>;
+  /** What calling it does (`read` / `change` / `destructive`); null from an older list. */
+  category: WorkflowToolCategory | null;
 };
 
-/** `GET /v1/workflows/tools`: `mcpAvailable` false = the gateway could not be read (native tools are still listed). */
-export type WorkflowToolCatalog = { mcpAvailable: boolean; tools: WorkflowToolInfo[] };
+/** What a tool does, from its hints (an MCP tool with none is `destructive`). */
+export type WorkflowToolCategory = "read" | "change" | "destructive";
+
+/** One of the owner's MCP servers as the tool list saw it: `ok`, or why it listed nothing (`failed`, `timeout`, …). */
+export type WorkflowToolServer = { id: string; status: string };
+
+/**
+ * `GET /v1/workflows/tools`: the native tools and the owner's MCP tools.
+ * `mcpAvailable` false = none of their servers answered (native tools are
+ * still listed); `servers` each server's outcome (plan 50 R9).
+ */
+export type WorkflowToolCatalog = { mcpAvailable: boolean; tools: WorkflowToolInfo[]; servers: WorkflowToolServer[] };
 
 /** What an argument's control edits. */
 export type WorkflowToolArgType = "string" | "number" | "integer" | "boolean" | "object" | "array" | "unknown";
@@ -458,8 +485,18 @@ export type WorkflowToolArg = {
   default?: unknown;
 };
 
-/** The tool picker's groups: "Built-in" first, then one per server. */
-export type WorkflowToolGroup = { key: string; label: string; tools: WorkflowToolInfo[] };
+/**
+ * The tool picker's groups: "Built-in" first, then one per MCP server —
+ * `server` its id, `status` its outcome (a server that answered nothing is a
+ * group with no tools).
+ */
+export type WorkflowToolGroup = {
+  key: string;
+  label: string;
+  tools: WorkflowToolInfo[];
+  server: string | null;
+  status: string | null;
+};
 
 /** The tool list as the builder holds it (`useWorkflowTools`): shared by the picker, the arguments and the checks. */
 export type WorkflowToolsState = {

@@ -28,6 +28,7 @@ import {
 import { fieldDomId } from "@/features/workflows/lib/builder/ids";
 import {
   DEFAULT_INTERVAL_SECONDS,
+  SCHEDULE_MISSED_OPTIONS,
   readScheduleConfig,
   scheduleConfigPreview,
   withScheduleKind,
@@ -126,7 +127,8 @@ function IntervalField({
  * generic form and in the Schedules form's visual language: an on / off
  * switch; the kind as tabs — Once (a date and time), Every… (an amount and a
  * unit, 5 minutes at least), Cron (an expression with one-click presets and
- * its timezone); and a live summary with the next runs. It has no inputs of
+ * its timezone); a live summary with the next runs; and what a run missed
+ * while the platform was down does (skip it, or run once — plan 50 R9). It has no inputs of
  * its own: a scheduled run uses each declared input's default (Settings), and
  * the `inputs` older specs carried are dropped on the first change. Every change is written straight into the
  * node's config with the engine's field names; the checks live in
@@ -304,6 +306,25 @@ export function ScheduleTriggerEditor({
             </p>
           )}
         </SchedulePreview>
+
+        <Field
+          label="If a run was missed"
+          issues={on(issues, "config.missed")}
+          hint={
+            read.missed === "once"
+              ? "When the platform was down at run time: one run when it is back, however many were missed, then the usual times."
+              : "When the platform was down at run time: nothing runs for it; the schedule waits for its next time."
+          }
+        >
+          <Segmented
+            idPrefix={fieldDomId(nodeId, "config.missed")}
+            size="sm"
+            ariaLabel="If a run was missed"
+            value={read.missed}
+            options={[...SCHEDULE_MISSED_OPTIONS]}
+            onChange={(missed) => set({ missed })}
+          />
+        </Field>
       </section>
 
     </div>

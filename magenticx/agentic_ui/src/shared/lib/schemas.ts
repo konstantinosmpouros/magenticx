@@ -1966,6 +1966,7 @@ const toWorkflowSpec = (raw: unknown) => {
 };
 
 const WORKFLOW_SCHEDULE_STATUSES = ["active", "paused", "finished"] as const;
+const WORKFLOW_SCHEDULE_MISSED = ["once", "skip"] as const;
 
 // A workflow's schedule, from its `trigger.schedule` start node — absent (or
 // null) for a workflow that is only started by hand. Read leniently: an older
@@ -1978,6 +1979,8 @@ const readWorkflowSchedule = (schedule: Record<string, unknown>) => ({
   nextRunAt: wfNullableString(schedule.nextRunAt),
   lastRunAt: wfNullableString(schedule.lastRunAt),
   lastRunStatus: wfNullableString(schedule.lastRunStatus),
+  // Plan 50 R9: what a missed slot does; an older bridge sends none (one catch-up run).
+  missed: wfOneOf(WORKFLOW_SCHEDULE_MISSED, schedule.missed, "once"),
 });
 const toWorkflowSchedule = (raw: unknown) =>
   raw && typeof raw === "object" && !Array.isArray(raw) ? readWorkflowSchedule(wfRecord(raw)) : null;
@@ -2095,23 +2098,33 @@ export const WorkflowCatalogSchema = z
     return wfRecords(rows).map(toWorkflowNodeKind).filter((kind) => kind.kind);
   });
 
-// `GET /v1/workflows/tools`: the tools a tool step may call. A tool's
-// `inputSchema` is the MCP server's own JSON Schema: kept as a record and read
-// defensively where it is used (`lib/builder/toolArgs`); rows without a name
-// are dropped.
+// `GET /v1/workflows/tools`: the tools a tool step may call — the native ones
+// and (plan 50 R9) the caller's own MCP servers' tools, with each server's
+// outcome. A tool's `inputSchema` is the MCP server's own JSON Schema: kept as
+// a record and read defensively where it is used (`lib/builder/toolArgs`); an
+// MCP description is the server's own, untrusted text (shown as plain text
+// only); rows without a name are dropped.
 const WORKFLOW_TOOL_SOURCES = ["native", "mcp"] as const;
+const WORKFLOW_TOOL_CATEGORIES = ["read", "change", "destructive"] as const;
 const toWorkflowTool = (raw: Record<string, unknown>) => ({
   source: wfOneOf(WORKFLOW_TOOL_SOURCES, raw.source, "mcp"),
   name: wfString(raw.name),
   server: wfNullableString(raw.server),
   description: wfString(raw.description),
   inputSchema: wfRecord(raw.inputSchema),
+  category: WORKFLOW_TOOL_CATEGORIES.includes(raw.category as (typeof WORKFLOW_TOOL_CATEGORIES)[number])
+    ? (raw.category as (typeof WORKFLOW_TOOL_CATEGORIES)[number])
+    : null,
 });
 export const WorkflowToolCatalogSchema = z.record(z.string(), z.unknown()).transform((raw) => ({
   mcpAvailable: raw.mcpAvailable !== false,
   tools: wfRecords(raw.tools)
     .map(toWorkflowTool)
     .filter((tool) => tool.name),
+  // An older bridge sends no `servers`.
+  servers: wfRecords(raw.servers)
+    .map((server) => ({ id: wfString(server.id), status: wfString(server.status, "ok") }))
+    .filter((server) => server.id),
 }));
 
 const WORKFLOW_RUN_MODES = ["live", "test"] as const;

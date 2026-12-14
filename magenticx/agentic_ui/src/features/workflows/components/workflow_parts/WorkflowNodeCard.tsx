@@ -17,6 +17,7 @@ import {
 import { EXECUTION_STATUS_META } from "@/features/workflows/lib/status";
 import { ERROR_BRANCH } from "@/shared/lib/workflowStepSettings";
 import { TOOL_KIND } from "@/features/workflows/lib/builder/graph";
+import { WORKFLOW_TRIGGER_KIND } from "@/features/workflows/lib/builder/workflowTrigger";
 import { StatusChip } from "../workflow_view_parts/StatusChip";
 import { NodeModelStatus } from "./NodeModelStatus";
 
@@ -197,7 +198,7 @@ export function WorkflowNodeCard({ data, selected: flowSelected }: WorkflowNodeC
               >
                 {data.subtitlePaused ? (
                   <Pause className="h-2.5 w-2.5 flex-shrink-0" aria-hidden />
-                ) : data.kind === TOOL_KIND ? null : (
+                ) : data.kind === TOOL_KIND || data.kind === WORKFLOW_TRIGGER_KIND ? null : (
                   <CalendarClock
                     className="workflow-node-kind h-2.5 w-2.5 flex-shrink-0"
                     aria-hidden

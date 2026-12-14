@@ -160,6 +160,10 @@ The management page shows two layers, both built on the durable tag:
 
 ---
 
+## Workflow schedules: missed slots (plan 50 R9)
+
+A claim always collapses the slots a stopped scheduler missed into the next one from now. Workflow schedules choose what happens to the late slot itself with their trigger's `missed` (`workflow_schedules.missed`, migration `0080`): `once` (default) fires it as one catch-up run; `skip` fires nothing when it is more than `SCHEDULER_MISSED_GRACE_SECONDS` (300, ≥ 30) late — the row is advanced, `last_run_status = skipped`, no ledger row (`workflow_schedule_missed_skipped`). Agent + prompt schedules keep `once`. See [workflows § Schedules](workflows.md#schedules--triggerschedule).
+
 ## Model providers (plan 47)
 
 A task inherits its agent's models, with the owner's per-slot `model_overrides`; its form has no model picker. A fire runs through the normal start pipeline, whose `model_availability.require_run_models` checks that every provider the agent tree needs is **active** for the task's owner. When one is not, the fire is **failed** (not skipped like a busy conversation; `providers.block_code` tells the two apart): `last_run_status = "failed"`, `last_error = "provider_inactive: OpenAI is off. Turn it on or pick another model."` (or `provider_key_invalid` / `provider_key_missing`), the fire ledger records the same reason, and `provider_fire_blocked` (INFO) is logged. The run itself, when it starts, carries the owner's keys in `X-Provider-Credentials` on every leg. See [keys-and-providers](keys-and-providers.md).
@@ -205,6 +209,7 @@ Tasks are fetched fresh (not cached in the IndexedDB UI snapshot), so no snapsho
 | `SCHEDULER_RUN_TIMEOUT_SECONDS` | `600` | Watchdog: cancel a fire streaming longer than this |
 | `SCHEDULER_MAX_TASKS_PER_USER` | `50` | Per-user task cap |
 | `SCHEDULER_MIN_INTERVAL_SECONDS` | `300` | Floor on recurring cadence |
+| `SCHEDULER_MISSED_GRACE_SECONDS` | `300` (30–86400) | Workflow schedules with `missed: skip`: a slot later than this fires nothing |
 | `SCHEDULER_FIRE_CLAIM_TIMEOUT_SECONDS` | `120` (≥ 30) | Sweeper: a claim not started this long after it was handed out is re-fired |
 | `SCHEDULER_FIRE_MAX_ATTEMPTS` | `3` (1–10) | Attempts per claim (the claim counts as the first) before `abandoned` |
 | `SCHEDULER_DRAIN_TIMEOUT_SECONDS` | `20` (1–120) | Shutdown drain: how long `stop()` waits for the claimed fires; keep it well under the service's `stop_grace_period` |

@@ -54,6 +54,7 @@ from harness.observability import trace_run_config
 from harness.workflows.compiler import CompiledWorkflow
 from harness.workflows.errors import WorkflowNodeError
 from harness.workflows.events import WorkflowEmitter, WorkflowEnvelope
+from harness.workflows.nodes.agent_step import AGENT_APPROVAL_INTERRUPT_TYPE
 from harness.workflows.nodes.approval import APPROVAL_INTERRUPT_TYPE
 from harness.workflows.spec import END_KIND, WorkflowSpec
 from harness.workflows.state import coerce_inputs, initial_state
@@ -107,12 +108,15 @@ class RunRefused(Exception):
 
 @dataclass(frozen=True)
 class RunTrigger:
-    """How a run was started: ``manual`` ("Run now") or ``schedule`` (a bridge
-    scheduler fire), and when (ISO 8601, UTC; ``None`` = not stated). The
-    trigger node reports both in its output."""
+    """How a run was started: ``manual`` ("Run now"), ``schedule`` (a bridge
+    scheduler fire) or ``workflow`` (another workflow's run finished, plan 50
+    R9 — ``source`` is that run: ``{workflowId, runId, status, output}``), and
+    when (ISO 8601, UTC; ``None`` = not stated). The trigger node reports them
+    in its output."""
 
     kind: str = "manual"
     fired_at: str | None = None
+    source: Mapping[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -247,13 +251,33 @@ def _final_output(values: Mapping[str, Any]) -> Any:
     return ((values.get("nodes") or {}).get(node_id) or {}).get("output")
 
 
+#: Interrupt types a resume answers: an Approval step, and an agent step
+#: waiting on its agent's approval gate.
+_APPROVAL_TYPES = frozenset({APPROVAL_INTERRUPT_TYPE, AGENT_APPROVAL_INTERRUPT_TYPE})
+
+
 def _pending_approval(snapshot: Any) -> Any | None:
     """The approval interrupt the thread is paused on, if any."""
     for item in list(getattr(snapshot, "interrupts", None) or []):
         value = getattr(item, "value", None)
-        if isinstance(value, dict) and value.get("type") == APPROVAL_INTERRUPT_TYPE:
+        if isinstance(value, dict) and value.get("type") in _APPROVAL_TYPES:
             return item
     return None
+
+
+def _answer(resume: ResumeDecision, pending: Any) -> dict[str, Any]:
+    """The value the paused node's ``interrupt`` returns.
+
+    An agent step's answer also names the agent interrupts it answers (from
+    the pause it was given for), so the step — re-run from the top on resume —
+    can tell this answer from the earlier ones LangGraph replays to it.
+    """
+    answer: dict[str, Any] = {"decision": resume.decision, "comment": resume.comment}
+    value = getattr(pending, "value", None)
+    if isinstance(value, dict) and value.get("type") == AGENT_APPROVAL_INTERRUPT_TYPE:
+        ids = value.get("agentInterruptIds")
+        answer["agentInterruptIds"] = [str(item) for item in ids] if isinstance(ids, list) else []
+    return answer
 
 
 async def prepare_run(
@@ -270,6 +294,7 @@ async def prepare_run(
     trigger: RunTrigger | None = None,
     mode: str = "live",
     pins: Mapping[str, Any] | None = None,
+    agent_steps: Mapping[str, Any] | None = None,
     snapshot_id: str | None = None,
     start_at: str | None = None,
     stop_at: str | None = None,
@@ -301,6 +326,9 @@ async def prepare_run(
             "workflow_mode": "test" if test else "live",
             "workflow_pins": dict(pins or {}) if test else {},
             "snapshot_id": snapshot_id,
+            # The bridge's resolution of the agent steps for this owner (no keys).
+            "workflow_agent_steps": dict(agent_steps or {}),
+            "workflow_trigger_source": dict(trigger.source) if trigger.source is not None else None,
         },
         "recursion_limit": compiled.recursion_limit,
     }
@@ -320,7 +348,7 @@ async def prepare_run(
         pending = _pending_approval(snapshot)
         if pending is None:
             raise RunRefused(409, "The run is not waiting for an approval.")
-        answer = {"decision": resume.decision, "comment": resume.comment}
+        answer = _answer(resume, pending)
         interrupt_id = getattr(pending, "id", None)
         # Keyed by interrupt id, so the answer can only ever reach this pause.
         command = Command(resume={interrupt_id: answer} if interrupt_id else answer)

@@ -1,10 +1,12 @@
 import * as React from "react";
-import { Check, Loader2, ShieldAlert, X } from "lucide-react";
+import { Check, Loader2, ShieldAlert, Wrench, X } from "lucide-react";
 
 import { Button } from "@/shared/ui/button";
 import { cn } from "@/shared/lib/utils";
 import type { WorkflowApprovalDecision, WorkflowPendingApproval } from "@/shared/lib/types";
+import { toolTitle } from "@/features/chat/lib/toolPresentation";
 import { errorText, hasContent } from "@/features/workflows/lib/format";
+import { AGENT_APPROVAL_TYPE } from "@/features/workflows/lib/runReducer";
 import { JsonView } from "./JsonView";
 
 /*
@@ -13,7 +15,9 @@ import { JsonView } from "./JsonView";
  * chat's HitlInterruptCard chrome (amber border, shield, one solid
  * affirmative and one quiet deny) — not that component itself, which reads a
  * chat interrupt's tool-call action requests; a workflow approval carries a
- * message and a free payload instead.
+ * message and a free payload instead. An agent step's approval (plan 50 R9,
+ * `workflow.agent_approval`) lists the tool calls its agent wants to make,
+ * each by the chat's tool title with its arguments; one answer covers all.
  */
 
 type ApprovalCardProps = {
@@ -27,6 +31,9 @@ export function ApprovalCard({ approval, onResolve, className }: ApprovalCardPro
   const [comment, setComment] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
   const commentId = React.useId();
+  // An agent step's tool calls (plan 50 R9): listed one by one, in the chat's tool titles.
+  const actions = approval.actions ?? [];
+  const agentAsks = approval.type === AGENT_APPROVAL_TYPE && actions.length > 0;
   const allowed = approval.allowedDecisions.length
     ? approval.allowedDecisions
     : (["approve", "reject"] as WorkflowApprovalDecision[]);
@@ -57,8 +64,14 @@ export function ApprovalCard({ approval, onResolve, className }: ApprovalCardPro
           <ShieldAlert className="h-3.5 w-3.5" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
-          <h4 className="truncate text-[13px] font-semibold text-foreground">Approval required</h4>
-          <p className="text-xs text-muted-foreground">The run is paused until you decide.</p>
+          <h4 className="truncate text-[13px] font-semibold text-foreground">
+            {agentAsks ? `${approval.agent ?? "The agent"} asks first` : "Approval required"}
+          </h4>
+          <p className="text-xs text-muted-foreground">
+            {agentAsks && actions.length > 1
+              ? "The run is paused until you decide. One answer covers every call."
+              : "The run is paused until you decide."}
+          </p>
         </div>
       </div>
 
@@ -68,7 +81,28 @@ export function ApprovalCard({ approval, onResolve, className }: ApprovalCardPro
         </p>
       ) : null}
 
-      {hasContent(approval.payload) ? (
+      {agentAsks ? (
+        <ul className="relative mb-3 space-y-2" aria-label="Tool calls it wants to make" data-testid="agent-approval-actions">
+          {actions.map((action, index) => (
+            <li key={`${action.name}-${index}`} className="min-w-0">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-primary/[0.1] text-primary">
+                  <Wrench className="h-3 w-3" aria-hidden />
+                </span>
+                <span className="min-w-0 truncate text-[13px] font-medium text-foreground">
+                  {toolTitle(action.name, action.args)}
+                </span>
+              </div>
+              {action.description ? (
+                <p className="ml-8 mt-0.5 text-xs leading-5 text-muted-foreground">{action.description}</p>
+              ) : null}
+              {hasContent(action.args) ? (
+                <JsonView value={action.args} title="Arguments" className="ml-8 mt-1.5" />
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : hasContent(approval.payload) ? (
         <JsonView value={approval.payload} title="Details" className="relative mb-3" />
       ) : null}
 

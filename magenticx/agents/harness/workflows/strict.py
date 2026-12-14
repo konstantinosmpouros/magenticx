@@ -28,6 +28,7 @@ from pydantic import BaseModel
 from harness.workflows.catalog import tool_catalog
 from harness.workflows.errors import TemplateError
 from harness.workflows.nodes import NODE_KINDS, WorkflowNode
+from harness.workflows.nodes.agent_step import AgentNode
 from harness.workflows.nodes.approval import ApprovalNode
 from harness.workflows.nodes.fetch import FetchNode
 from harness.workflows.nodes.llm import LlmNode
@@ -261,18 +262,24 @@ def _side_effect_issues(
     instances: dict[str, WorkflowNode],
 ) -> list[ValidationIssue]:
     """A step that may change something outside the workflow — a POST fetch,
-    an MCP tool — with no Approval step before it is a warning, not an error:
-    workflows run headless, so nobody is asked unless an Approval step asks."""
-    side_effect = (isinstance(instance, FetchNode) and instance.config.method != "GET") or (
-        isinstance(instance, ToolNode) and instance.config.tool.source == "mcp"
+    an MCP tool, an agent whose approval mode lets its tools act unasked
+    (``ask_selected`` / ``autopilot``) — with no Approval step before it is a
+    warning, not an error: workflows run headless, so nobody is asked unless an
+    Approval step (or the agent's own mode) asks."""
+    agent = isinstance(instance, AgentNode)
+    side_effect = (
+        (isinstance(instance, FetchNode) and instance.config.method != "GET")
+        or (isinstance(instance, ToolNode) and instance.config.tool.source == "mcp")
+        or (agent and not instance.side_effects_covered())
     )
     if not side_effect or any(isinstance(instances.get(n), ApprovalNode) for n in upstream):
         return []
-    return [ValidationIssue(
-        node_id, f"nodes[{index}]",
-        f"{name} can change things outside the workflow and no Approval step comes before it.",
-        severity="warning",
-    )]
+    message = (
+        f"{name} runs an agent whose approval mode lets it change things without asking, "
+        "and no Approval step comes before it."
+        if agent else f"{name} can change things outside the workflow and no Approval step comes before it."
+    )
+    return [ValidationIssue(node_id, f"nodes[{index}]", message, severity="warning")]
 
 
 def _disabled_issues(node_id: str, index: int, name: str, instance: WorkflowNode) -> list[ValidationIssue]:

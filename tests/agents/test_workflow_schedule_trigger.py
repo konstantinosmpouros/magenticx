@@ -146,8 +146,10 @@ def test_catalog_exposes_the_schedule_trigger(wf):
     assert entry["isTrigger"] is True and entry["group"] == "trigger" and entry["branches"] == []
     schema = entry["configSchema"]
     assert set(schema["properties"]) == {
-        "schedule_kind", "schedule_spec", "timezone", "enabled",
+        "schedule_kind", "schedule_spec", "timezone", "enabled", "missed",
     }
+    assert schema["properties"]["missed"]["enum"] == ["skip", "once"]
+    assert schema["properties"]["missed"]["default"] == "once"
     assert schema["properties"]["schedule_kind"]["enum"] == ["one_off", "interval", "cron"]
     assert set(schema["required"]) == {"schedule_kind", "schedule_spec"}
     spec_schema = schema["$defs"]["ScheduleSpec"]
