@@ -63,6 +63,7 @@ src/
       components/  #   ChatBody, ChatMessage, ChatInputBar (+ GreetingPet: the new chat's pet, § The pet's scenes;
                    #   private_pet_parts/*: a private chat's persona disguises, § The private personas), ChatHeader, ChatSidebar,
                    #   AgentRunTimeline, ApprovalCard, HitlInputTakeover, ComposerTaskNotices,
+                   #   ComposerPlusMenu (the composer's "+" menu; its rows are data, lib/composerMenu.ts),
                    #   message_parts/* (incl. the async-task parts: TaskTreeCards,
                    #   TaskRefBlockView, TaskSettledMarker, TaskNoticeRow, MessageTaskTree,
                    #   TaskStopButton; TaskSidePanel in RunSidePanels; AnswerSourcesPanel),

@@ -28,7 +28,7 @@ export function ComposerModeChip({
     <AnimatePresence initial={false}>
       {mode ? (
         <motion.span
-          key={`${mode.command}:${mode.agentId}`}
+          key={`${mode.command}:${mode.agentId ?? "armed"}`}
           initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.92 }}
           animate={{ opacity: 1, scale: 1 }}
           exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.92 }}
@@ -36,7 +36,7 @@ export function ComposerModeChip({
           className="inline-flex h-8 min-w-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary/10 pl-2.5 pr-1 text-[13px] font-medium leading-none text-primary"
           data-testid="composer-mode-chip"
           data-command={mode.command}
-          data-agent-id={mode.agentId}
+          data-agent-id={mode.agentId ?? undefined}
         >
           <mode.icon className="h-3.5 w-3.5 flex-shrink-0" aria-hidden />
           {/* A narrow phone row truncates the name; the ✕ always stays in view. */}

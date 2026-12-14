@@ -1,5 +1,5 @@
 import React from "react";
-import { Mic, MicOff, PhoneOff, Plus, FileText, Check, Sparkles, X } from "lucide-react";
+import { Mic, MicOff, PhoneOff, FileText, Check, Sparkles, X } from "lucide-react";
 import { HiArrowUp } from "react-icons/hi";
 import { VscMicFilled } from "react-icons/vsc";
 import { FaStop } from "react-icons/fa6";
@@ -17,8 +17,11 @@ import StarBorder from "@/shared/ui/react_bits/star_border";
 import { useVoiceVisualizer, VoiceVisualizer } from "react-voice-visualizer";
 import { Loader } from "@/shared/ui/shadcn-io/loader";
 
-import type { ComposerAgentMode, DictationStatus } from "@/shared/lib/types";
+import type { ComposerAgentMode, ComposerModeToggle, DictationStatus } from "@/shared/lib/types";
 import { ComposerModeChip } from "@/shared/ui/composer-mode-chip";
+import { ComposerPlusMenu } from "@/features/chat/components/ComposerPlusMenu";
+import { composerMenuItems } from "@/features/chat/lib/composerMenu";
+import { detectShortcutPlatform } from "@/shared/lib/shortcuts";
 import { DraftHighlight } from "@/features/chat/components/DraftHighlight";
 import { SlashCommandMenu } from "@/features/chat/components/SlashCommandMenu";
 import { GreetingPet } from "@/features/chat/components/GreetingPet";
@@ -46,6 +49,11 @@ export type ChatInputBarProps = {
    * Backspace in an empty composer leaves it.
    */
   agentMode?: ComposerAgentMode | null;
+  /**
+   * The "+" menu's Workflow row: switches the Workflow builder's mode — the
+   * same state as `agentMode`'s chip (useWorkflowBuilder). No row when absent.
+   */
+  workflowMode?: ComposerModeToggle | null;
   /**
    * Gate the voice-bar mount even when mode === "voice". Used by the empty-conversation
    * sequencing so the persona is fully animated in before the voice-bar slides up at
@@ -185,6 +193,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
     positionClass = "top-1/2 -translate-y-1/2",
     mode = "chat",
     agentMode = null,
+    workflowMode = null,
     voiceBarVisible = true,
     chatBarVisible = true,
     isMessagesEmpty = false,
@@ -339,6 +348,25 @@ export function ChatInputBar(props: ChatInputBarProps) {
   }, [textareaRef, currentMessage, attachments.length, textareaMaxHeight, isMessagesEmpty]);
 
   const draftCommand = slash?.found ?? null;
+
+  // The "+" menu's rows (Upload, Workflow, Commands), rebuilt only when what
+  // they show changes — not on every keystroke.
+  const shortcutPlatform = React.useMemo(() => detectShortcutPlatform(), []);
+  const slashCommands = slash ? slash.commands : null;
+  // `openMenu` changes with the draft; read it when the row is chosen.
+  const slashRef = React.useRef(slash);
+  slashRef.current = slash;
+  const plusMenuItems = React.useMemo(
+    () =>
+      composerMenuItems({
+        platform: shortcutPlatform,
+        onUpload: () => fileInputRef.current?.click(),
+        workflow: workflowMode,
+        commands: slashCommands,
+        onCommands: () => slashRef.current?.openMenu(),
+      }),
+    [shortcutPlatform, fileInputRef, workflowMode, slashCommands],
+  );
   const draftMirrorRef = React.useRef<HTMLDivElement>(null);
   const [draftScrollbarWidth, setDraftScrollbarWidth] = React.useState(0);
   const syncDraftMirror = React.useCallback(() => {
@@ -1131,25 +1159,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                           keeps their focus rings and press scale inside the scroll box. */}
                       <div className="flex items-center justify-between gap-2 sm:gap-3 [&>*:not(:first-child)]:shrink-0">
                         <div className="scrollbar-none -m-1 flex min-w-0 items-center gap-1 overflow-x-auto overflow-y-hidden p-1">
-                          <Tooltip delayDuration={0}>
-                            <TooltipTrigger asChild>
-                              <button
-                                type="button"
-                                className="w-10 h-10 shrink-0 rounded-full hover:bg-[hsl(var(--hover-surface))] transition-smooth cursor-pointer flex items-center justify-center active:bg-[hsl(var(--hover-surface-strong))] active:scale-110 focus-visible:bg-[hsl(var(--hover-surface-strong))] focus-ring"
-                                onClick={() => fileInputRef.current?.click()}
-                                aria-label="Attach files"
-                              >
-                                <Plus
-                                  // A plus is two thin strokes: 24px gives it the weight of the 20px icons beside it.
-                                  size={24}
-                                  className="text-muted-foreground active:text-foreground"
-                                />
-                              </button>
-                            </TooltipTrigger>
-                            <TooltipContent side="top" align="center">
-                              <p>Attach files & photos</p>
-                            </TooltipContent>
-                          </Tooltip>
+                          <ComposerPlusMenu items={plusMenuItems} composerRef={textareaRef} />
                           <ComposerModeChip
                             mode={agentMode}
                             onExited={() => textareaRef.current?.focus()}

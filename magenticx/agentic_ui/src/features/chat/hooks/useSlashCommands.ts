@@ -22,6 +22,14 @@ const catalogCache = new Map<string, { at: number; commands: SlashCommand[] }>()
 export type SlashComposer = {
   /** The menu is showing. */
   open: boolean;
+  /** Every command the composer offers for this agent (the catalog, filtered). */
+  commands: SlashCommand[];
+  /**
+   * Opens the menu as typing "/" does (the "+" menu's Commands): a `/` goes
+   * in at the caret — set apart from the words around it — and the caret
+   * lands after it, in the textarea.
+   */
+  openMenu: () => void;
   items: SlashCommand[];
   activeIndex: number;
   setActiveIndex: (index: number) => void;
@@ -175,6 +183,28 @@ export function useSlashCommands({
     [activeIndex, items, open, select, tokenKey],
   );
 
+  const openMenu = useCallback(() => {
+    const textarea = textareaRef.current;
+    // The textarea keeps its selection while the "+" menu has focus.
+    const at = Math.min(textarea ? textarea.selectionStart ?? draft.length : caret, draft.length);
+    const before = draft.slice(0, at);
+    const after = draft.slice(at);
+    const token = tokenAtCaret(draft, at);
+    let next = draft;
+    let position = at;
+    // Already on a `/word`: the menu only has to come back.
+    if (!token) {
+      const lead = before && !/\s$/.test(before) ? " " : "";
+      const trail = after && !/^\s/.test(after) ? " " : "";
+      next = `${before}${lead}/${trail}${after}`;
+      position = before.length + lead.length + 1;
+    }
+    setDismissedFor(null);
+    setDraft(next);
+    setCaret(position);
+    placeCaret(position);
+  }, [caret, draft, placeCaret, setDraft, textareaRef]);
+
   const submitAction = useCallback((): boolean => {
     if (!found || found.command.kind !== "action") return false;
     runAction(found.command.name, textWithout(draft, found));
@@ -184,6 +214,8 @@ export function useSlashCommands({
 
   return {
     open,
+    commands,
+    openMenu,
     items,
     activeIndex,
     setActiveIndex,

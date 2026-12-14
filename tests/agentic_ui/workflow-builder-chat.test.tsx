@@ -18,24 +18,28 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * - the slash command (`kind: "agent"`) and the send shapes: `/workflow
  *   <text>`, `/workflow` alone, a follow-up to the builder, a command again;
  * - the start errors (429 with retry-after, 400 follow-up rule);
- * - the card / tile: building, the tile's name / steps / issues /
- *   assumptions, Open draft, Discard (asks first), "Updating…", stopped,
- *   waiting for the answers (beside the ask-user questions), answered in
- *   chat (a neutral line), a real failure;
+ * - the card / tile: one bordered surface (graph strip, body, footer) in
+ *   every state; building, the tile's name / steps / status badge / issues /
+ *   assumptions, Open draft + Discard in the footer, Discard (asks first),
+ *   "Updating…", "Saved" once saved (no footer, actions in ⋯), the card's
+ *   width within 360-600px, stopped, waiting for the answers (beside the ask-user
+ *   questions), answered in chat (a neutral line), a real failure;
  * - the builder's "Draft from chat" banner: Save / Discard / Back to chat.
  */
 vi.mock("@/shared/lib/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/shared/lib/api")>()),
   discardAgentWorkflow: vi.fn(async () => undefined),
+  getWorkflow: vi.fn(async () => ({ origin: "agent", status: "draft" })),
 }));
 
-import { discardAgentWorkflow } from "@/shared/lib/api";
+import { discardAgentWorkflow, getWorkflow } from "@/shared/lib/api";
 import { createTimeline, finalizeTimeline, reduceTimelineEvents } from "@/features/inference/timeline";
 import { createInferenceHandlers, getInferenceStartErrorCopy } from "@/features/inference";
 import { SlashCommandListSchema } from "@/shared/lib/schemas";
 import { findCommand, offeredCommands, takesText } from "@/features/chat/lib/slashCommands";
 import {
   buildCardPhase,
+  cardStatusLabel,
   issueCounts,
   issuesLabel,
   recentLog,
@@ -236,6 +240,16 @@ describe("the card's view rules", () => {
     expect(issuesLabel(1)).toBe("1 issue to fix");
     expect(issuesLabel(3)).toBe("3 issues to fix");
   });
+
+  it("names every status the card's badge can show", () => {
+    expect(cardStatusLabel("building")).toBe("Building…");
+    expect(cardStatusLabel("updating")).toBe("Updating…");
+    expect(cardStatusLabel("waiting")).toBe("Waiting for your answers");
+    expect(cardStatusLabel("ready")).toBe("Ready to review");
+    expect(cardStatusLabel("issues", 2)).toBe("2 issues to fix");
+    expect(cardStatusLabel("failed")).toBe("Failed");
+    expect(cardStatusLabel("stopped")).toBe("Stopped");
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -423,9 +437,12 @@ describe("the build card", () => {
   it("shows the stage, the progress, the graph and the log while building, with Stop", () => {
     const ctx = renderCard(blockOf(FIRST_BUILD), "live");
     const card = screen.getByTestId("workflow-build-card");
-    expect(within(card).getByTestId("workflow-build-status")).toHaveTextContent("Building workflow · Checking it…");
+    expect(within(card).getByTestId("workflow-build-status")).toHaveTextContent("Building…");
+    expect(within(card).getByTestId("workflow-build-stage")).toHaveTextContent("Workflow draft · Checking it");
     expect(within(card).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "90");
-    expect(within(card).getByTestId("workflow-build-graph")).toBeInTheDocument();
+    // One surface: the graph strip on top, Open details in the footer.
+    expect(within(within(card).getByTestId("workflow-card-header")).getByTestId("workflow-build-graph")).toBeInTheDocument();
+    expect(within(within(card).getByTestId("workflow-card-footer")).getByRole("button", { name: "Open details" })).toBeInTheDocument();
     expect(within(card).getByText("No issues")).toBeInTheDocument();
     fireEvent.click(within(card).getByRole("button", { name: "Stop building" }));
     expect(ctx.onStop).toHaveBeenCalledTimes(1);
@@ -435,7 +452,8 @@ describe("the build card", () => {
     renderCard(blockOf(FIRST_BUILD), "live", {
       turnOf: () => ({ followUp: true, previousDraftName: "Daily ops digest", supersededBy: null }),
     });
-    expect(screen.getByTestId("workflow-build-status")).toHaveTextContent("Updating · Checking it…");
+    expect(screen.getByTestId("workflow-build-status")).toHaveTextContent("Updating…");
+    expect(screen.getByTestId("workflow-build-stage")).toHaveTextContent("Workflow draft · Checking it");
     expect(screen.getByText("Daily ops digest")).toBeInTheDocument();
   });
 
@@ -445,17 +463,29 @@ describe("the build card", () => {
       "completed",
     );
     const tile = screen.getByTestId("workflow-draft-tile");
-    expect(within(tile).getByText("Daily ops digest")).toBeInTheDocument();
+    expect(tile.tagName).toBe("SECTION");
+    // Header strip, then the body, then the footer: all inside the one surface.
+    expect(within(within(tile).getByTestId("workflow-card-header")).getByTestId("workflow-draft-graph")).toBeInTheDocument();
+    expect(within(tile).getByRole("heading", { name: "Daily ops digest" })).toBeInTheDocument();
     expect(within(tile).getByText("Workflow draft · 3 steps")).toBeInTheDocument();
-    expect(within(tile).getByTestId("workflow-draft-issues")).toHaveTextContent("2 issues to fix");
+    const badge = within(tile).getByTestId("workflow-draft-issues");
+    expect(badge).toHaveTextContent("2 issues to fix");
+    expect(badge).toHaveAttribute("data-status", "issues");
+    // The badge sits on the caption's line.
+    expect(badge.parentElement).toBe(within(tile).getByText("Workflow draft · 3 steps").parentElement);
     expect(within(tile).getByText("Runs at 09:00 in your timezone")).toBeInTheDocument();
-    fireEvent.click(within(tile).getByRole("button", { name: "Open draft" }));
+    const footer = within(tile).getByTestId("workflow-card-footer");
+    expect(within(footer).getByRole("button", { name: "Discard" })).toBeInTheDocument();
+    expect(within(footer).getByText("Nothing runs until you save it.")).toBeInTheDocument();
+    fireEvent.click(within(footer).getByRole("button", { name: "Open draft" }));
     expect(screen.getByTestId("where")).toHaveTextContent(workflowFromChatPath("wf_1"));
   });
 
   it("says Ready to review with no issues, and Discard asks first", async () => {
     renderCard(blockOf([...FIRST_BUILD, draftEvent(DRAFT)]), "completed");
+    expect(screen.getByTestId("workflow-draft-status")).toHaveAttribute("data-status", "ready");
     expect(screen.getByText("Ready to review")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Draft actions" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Discard" }));
     expect(discardAgentWorkflow).not.toHaveBeenCalled();
     const dialog = await screen.findByRole("dialog");
@@ -464,13 +494,38 @@ describe("the build card", () => {
     expect(await screen.findByTestId("workflow-draft-gone")).toHaveTextContent("Discarded “Daily ops digest”.");
   });
 
+  it("says Saved once the draft was saved: no footer, its actions in the ⋯ menu", async () => {
+    vi.mocked(getWorkflow).mockResolvedValueOnce({ origin: "agent", status: "active" } as never);
+    renderCard(blockOf([...FIRST_BUILD, draftEvent({ ...DRAFT, workflowId: "wf_saved" })]), "completed");
+    await waitFor(() => expect(screen.getByTestId("workflow-draft-tile")).toHaveAttribute("data-state", "saved"));
+    expect(screen.getByTestId("workflow-draft-status")).toHaveTextContent("Saved");
+    expect(screen.queryByTestId("workflow-card-footer")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Open draft" })).toBeNull();
+    expect(screen.queryByText("Nothing runs until you save it.")).toBeNull();
+    expect(screen.getByRole("button", { name: "Workflow actions" })).toBeInTheDocument();
+  });
+
+  it("sizes the card to its graph, within 360-600px", () => {
+    const wide = {
+      nodes: Array.from({ length: 14 }, (_, i) => ({ id: `n${i}`, kind: i ? "tool" : "trigger.schedule", label: `${i}` })),
+      edges: Array.from({ length: 13 }, (_, i) => ({ source: `n${i}`, target: `n${i + 1}` })),
+    };
+    renderCard(blockOf([...FIRST_BUILD, build({ buildId: "b1", stage: "checking", progress: 0.9, graph: wide }), draftEvent({ ...DRAFT, workflowId: "wf_wide" })]), "completed");
+    const width = parseInt(screen.getByTestId("workflow-draft-tile").style.getPropertyValue("--wf-card-w"), 10);
+    expect(width).toBe(600);
+  });
+
   it("shows Updating… on the tile a follow-up is changing, then steps back", () => {
     const done = blockOf([...FIRST_BUILD, draftEvent({ ...DRAFT, workflowId: "wf_2", buildId: "b1" })]);
     renderCard(done, "completed", {
       turnOf: () => ({ followUp: false, previousDraftName: null, supersededBy: "updating" }),
     });
     expect(screen.getByTestId("workflow-draft-tile")).toHaveAttribute("data-state", "updating");
+    expect(screen.getByTestId("workflow-draft-status")).toHaveAttribute("data-status", "updating");
     expect(screen.getByText("Updating…")).toBeInTheDocument();
+    // Nothing can be discarded while a follow-up changes it.
+    expect(screen.queryByRole("button", { name: "Discard" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Draft actions" })).toBeNull();
   });
 
   it("steps back to one line once a follow-up below replaced it", () => {
@@ -482,8 +537,14 @@ describe("the build card", () => {
 
   it("says stopped when the user stopped it before a draft", () => {
     renderCard(blockOf(FIRST_BUILD), "cancelled");
-    expect(screen.getByTestId("workflow-build-ended")).toHaveAttribute("data-phase", "stopped");
+    const card = screen.getByTestId("workflow-build-ended");
+    expect(card).toHaveAttribute("data-phase", "stopped");
+    expect(within(card).getByText("Stopped")).toBeInTheDocument();
+    expect(within(card).getByText("Workflow draft · 3 steps")).toBeInTheDocument();
     expect(screen.getByText("Stopped. The draft keeps what was built so far.")).toBeInTheDocument();
+    const footer = within(card).getByTestId("workflow-card-footer");
+    expect(within(footer).getByRole("button", { name: "Open draft" })).toBeInTheDocument();
+    expect(within(footer).getByRole("button", { name: "Details" })).toBeInTheDocument();
   });
 
   it("waits calmly for the answers while the questions are asked", () => {
@@ -492,7 +553,8 @@ describe("the build card", () => {
     expect(card).toHaveAttribute("data-waiting", "true");
     expect(card).toHaveAttribute("aria-busy", "false");
     expect(within(card).getByTestId("workflow-build-status")).toHaveTextContent("Waiting for your answers");
-    expect(within(card).getByTestId("workflow-build-status").className).not.toContain("shimmer");
+    expect(within(card).getByTestId("workflow-build-status")).toHaveAttribute("data-status", "waiting");
+    expect(card.innerHTML).not.toContain("animate-spin");
     expect(screen.queryByText(/failed/i)).toBeNull();
   });
 
@@ -507,8 +569,12 @@ describe("the build card", () => {
 
   it("still says failed for a real error", () => {
     renderCard(blockOf([...FIRST_BUILD.slice(0, 2), build({ buildId: "b1", stage: "failed", progress: 1 })]), "completed");
-    expect(screen.getByTestId("workflow-build-ended")).toHaveAttribute("data-phase", "failed");
+    const card = screen.getByTestId("workflow-build-ended");
+    expect(card).toHaveAttribute("data-phase", "failed");
+    expect(within(card).getByText("Failed")).toBeInTheDocument();
     expect(screen.getByText("The build failed. Nothing was built.")).toBeInTheDocument();
+    expect(within(card).queryByRole("button", { name: "Open draft" })).toBeNull();
+    expect(within(card).getByRole("button", { name: "Details" })).toBeInTheDocument();
   });
 
   it("replays from a finalized timeline (reload) as the tile", () => {

@@ -52,6 +52,7 @@ const SECTIONS: SectionName[] = ["Workspace", "Composer"];
 const NOTES: Partial<Record<ShortcutId, string>> = {
   "sidebar.toggle": "In Firefox, Alt+B also opens the bookmarks menu.",
   "private.toggle": "Private chat works only while its toggle is showing.",
+  "attachments.open": "Ctrl+U (Cmd+U on a Mac) attaches files only while the message box is showing; elsewhere it is the browser's.",
 };
 
 const ESCAPE_HELP =

@@ -557,6 +557,11 @@
   min-height: 0;
 }
 
+/* A radio row keeps room on the left for its selected dot (absolute, left 0.5rem). */
+.wf-dense-menu [role="menuitemradio"] {
+  padding-left: 1.75rem;
+}
+
 .wf-dense-menu [role="menuitem"] > svg {
   height: 14px;
   width: 14px;

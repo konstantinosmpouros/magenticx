@@ -135,3 +135,36 @@ export const edgeTone = (flags: {
   if (flags.untaken) return "untaken";
   return "idle";
 };
+
+/** Px the text must gain back before a card shows more of it again (no flicker at the edge). */
+export const ICON_ONLY_HYSTERESIS_PX = 4;
+
+/** How much of its text a card shows: kind + title, the title alone, or none (icon-only). */
+export type CardTextFit = "full" | "title" | "icon";
+
+const FIT_RANK: Record<CardTextFit, number> = { full: 0, title: 1, icon: 2 };
+
+/**
+ * A card's stepped text fallback — never a half-truncated "SE…": the kind
+ * label and the title when both fit (`kind`, `title`: their full widths) in
+ * the text column (`available`), else the title alone, else icon-only. A
+ * level showing more than the current one (`was`) needs `hysteresis` px to
+ * spare, so a card at the edge does not flicker. `kind` 0: no kind line. No
+ * layout yet (all 0, e.g. jsdom): full.
+ */
+export function cardTextFit(
+  was: CardTextFit,
+  { available, kind, title }: { available: number; kind: number; title: number },
+  hysteresis: number = ICON_ONLY_HYSTERESIS_PX,
+): CardTextFit {
+  if (kind <= 0 && title <= 0) return "full";
+  const levels: Array<[CardTextFit, number]> = [
+    ["full", Math.max(kind, title)],
+    ["title", title],
+  ];
+  for (const [level, needed] of levels) {
+    const slack = FIT_RANK[level] < FIT_RANK[was] ? hysteresis : 0;
+    if (needed <= available - slack) return level;
+  }
+  return "icon";
+}

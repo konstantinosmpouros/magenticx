@@ -69,6 +69,10 @@ function isShortcutEnabled(
     return context.canTogglePrivateMode;
   }
 
+  if (definition.id === "attachments.open") {
+    return context.canOpenAttachments?.() ?? true;
+  }
+
   return true;
 }
 
@@ -148,8 +152,9 @@ export function useChatKeyboardShortcuts(
   const context = useMemo<ShortcutRuntimeContext>(
     () => ({
       canTogglePrivateMode: options?.canTogglePrivateMode ?? false,
+      canOpenAttachments: options?.canOpenAttachments,
     }),
-    [options?.canTogglePrivateMode],
+    [options?.canTogglePrivateMode, options?.canOpenAttachments],
   );
 
   const actions = useMemo<ShortcutActionMap>(() => {

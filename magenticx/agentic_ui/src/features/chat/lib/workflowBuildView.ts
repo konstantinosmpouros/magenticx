@@ -56,6 +56,37 @@ export const ANSWERED_LABEL = "No workflow built yet · answered in chat";
 /** The waiting card's status: the questions are in the chat. */
 export const WAITING_LABEL = "Waiting for your answers";
 
+/**
+ * The small badge beside "Workflow draft · N steps" on every card shape: the
+ * build card (building, updating, waiting), the draft tile (ready, issues,
+ * updating, saved) and a build that ended without one (failed, stopped).
+ */
+export type WorkflowCardStatus =
+  | "building"
+  | "updating"
+  | "waiting"
+  | "ready"
+  | "saved"
+  | "issues"
+  | "failed"
+  | "stopped";
+
+const CARD_STATUS_LABELS: Record<Exclude<WorkflowCardStatus, "issues">, string> = {
+  building: "Building…",
+  updating: "Updating…",
+  waiting: WAITING_LABEL,
+  ready: "Ready to review",
+  saved: "Saved",
+  failed: "Failed",
+  stopped: "Stopped",
+};
+
+/** The badge's words; "issues" says its count ("2 issues to fix"). */
+export function cardStatusLabel(status: WorkflowCardStatus, errors = 0): string {
+  if (status === "issues") return issuesLabel(errors) ?? CARD_STATUS_LABELS.ready;
+  return CARD_STATUS_LABELS[status];
+}
+
 const STAGE_LABELS: Record<WorkflowBuildStage, string> = {
   asking: "Asking what it needs",
   planning: "Choosing steps",

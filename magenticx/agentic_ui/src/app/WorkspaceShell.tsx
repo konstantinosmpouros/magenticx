@@ -364,6 +364,7 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
           openSearch: handleOpenSearch,
           focusComposer: composer.focusComposer,
           openAttachments: composer.openAttachments,
+          canOpenAttachments: composer.canOpenAttachments,
           startDictation: composer.startDictation,
           triggerVoiceMode,
           openAgentPicker,

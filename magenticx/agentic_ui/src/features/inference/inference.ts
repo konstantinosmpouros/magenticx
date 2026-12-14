@@ -55,6 +55,12 @@ type InferenceCtx = {
    * than to the picker's agent; null for a normal turn.
    */
   followUpAgentId?: string | null;
+  /**
+   * Plan 50 R10: the command a composer mode adds when the draft has none —
+   * `/workflow` while builder mode is armed from the "+" menu. Never put back
+   * into `pendingCommand` (which mirrors the draft's own `/name`).
+   */
+  modeCommand?: CommandRef | null;
   /** The composer's effort pick; sent only when the run goes to the agent it is for. */
   effort?: AgentEffortChoice | null;
   isSendingMessage?: boolean;
@@ -266,7 +272,9 @@ export function createInferenceHandlers(ctx: InferenceCtx) {
         ? ctx.currentMessage()
         : ctx.currentMessage;
     // A slash command lasts this one send; it may run with no text (`/summarize`).
-    const command = fromVoice ? undefined : (ctx.pendingCommand ?? undefined);
+    const draftCommand = fromVoice ? undefined : (ctx.pendingCommand ?? undefined);
+    // The draft's own `/name` wins; else the composer mode's (armed `/workflow`).
+    const command = draftCommand ?? (fromVoice ? undefined : (ctx.modeCommand ?? undefined));
     // A spoken turn carries no attachments: the composer's stay where they are.
     const sendAttachments = fromVoice ? [] : attachments;
     // A spoken turn runs with reasoning off ("none"; a model without it runs
@@ -276,7 +284,8 @@ export function createInferenceHandlers(ctx: InferenceCtx) {
     // The `/name` in the draft is the composer's highlight, nothing more: the
     // command travels as `message.command`, and the prompt is the text without
     // it. The draft itself stays whole, so a failed send restores it as typed.
-    const promptText = command ? withoutCommandWord(currentMessage, command.name) : currentMessage;
+    // A mode's command is not in the text: there is nothing to take out.
+    const promptText = draftCommand ? withoutCommandWord(currentMessage, draftCommand.name) : currentMessage;
 
     // Ignore empty sends and duplicate submissions while another send is still in flight.
     if (!currentMessage && sendAttachments.length === 0 && !command) return;
@@ -356,7 +365,7 @@ export function createInferenceHandlers(ctx: InferenceCtx) {
       } catch (error) {
         if (!fromVoice) {
           setCurrentMessage(currentMessage);
-          ctx.setPendingCommand(command ?? null);
+          ctx.setPendingCommand(draftCommand ?? null);
           setAttachments(attachments);
         }
         toastStartError(toast, error, {
@@ -486,7 +495,7 @@ export function createInferenceHandlers(ctx: InferenceCtx) {
       setCurrentConversation((prev) => (prev && !prev.id ? null : prev));
       if (!fromVoice) {
         setCurrentMessage(currentMessage);
-        ctx.setPendingCommand(command ?? null);
+        ctx.setPendingCommand(draftCommand ?? null);
         setAttachments(attachments);
       }
       if (setShowAiTransition) setShowAiTransition(false);

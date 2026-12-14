@@ -1,32 +1,40 @@
 /**
- * The Workflow builder's finished draft in the chat (plan 50 R10, the
- * preview's `DraftTile`, option B): the draft's graph in miniature on a
- * paper-like tile, its name and "Workflow draft · 4 steps", then what to know
- * before opening it — the issues left to fix (or "Ready to review"), the
- * assumptions the builder made — and two actions: **Open draft** (the builder,
- * with the "Draft from chat" banner) and **Discard** (asks first; the draft,
- * its test runs and trigger are gone). Nothing runs until the user Saves and
- * Publishes in the builder.
+ * The Workflow builder's finished draft in the chat (plan 50 R10): one card
+ * (`WorkflowCard`) — the draft's graph as a strip across the top; its name,
+ * "Workflow draft · 4 steps" and the status badge ("Ready to review", or the
+ * issues left to fix); the assumptions the builder made (the first two, then
+ * "+N more"); and in the footer **Open draft** (the builder, with the "Draft
+ * from chat" banner) and **Discard** (asks first; the draft, its test runs
+ * and trigger are gone), with "Nothing runs until you save it." beside or
+ * under them. Nothing runs until the user Saves and Publishes in the builder.
  *
  * States on top of that: "Updating…" while a follow-up changes this draft
- * (the graph pulses), "Stopped early" when a hard limit ended the build, and
- * "Discarded" / "This draft is gone" once it no longer exists.
+ * (the badge says so, the graph pulses, nothing can be discarded), "Stopped
+ * early" when a hard limit ended the build, and "Discarded" / "This draft is
+ * gone" once it no longer exists. The ⋯ menu holds Build details and Discard.
+ * Once the user saved it in the builder it is one of their workflows: the
+ * badge reads "Saved", the footer goes, and the ⋯ menu holds Open workflow
+ * and Build details (nothing to discard any more).
  *
- * The tile chrome is ours (like the artifact tile beside it, no shadcn
- * component is a file tile); the menu, dialog and buttons are the shared
- * Radix-based ones.
+ * The card chrome is the shared workflow card's; the menu, dialog and buttons
+ * are the shared Radix-based ones.
  */
 import { useState } from "react";
-import { motion, useReducedMotion } from "framer-motion";
-import { AlertTriangle, CheckCircle2, MoreHorizontal, PanelRightOpen, Trash2, Workflow as WorkflowIcon } from "lucide-react";
+import { ExternalLink, MoreHorizontal, PanelRightOpen, Trash2, Workflow as WorkflowIcon } from "lucide-react";
 
 import type { WorkflowBuildDraft, WorkflowBuildGraph, WorkflowDraftTileState } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
-import { EASE_ENTER } from "@/shared/lib/motion/panels";
-import { WorkflowMiniGraph } from "@/shared/ui/workflow-mini-graph";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
-import { issuesLabel, stepsLabel } from "@/features/chat/lib/workflowBuildView";
+import { stepsLabel } from "@/features/chat/lib/workflowBuildView";
+import {
+  WorkflowCardButton,
+  WorkflowCardFooter,
+  WorkflowCardHeading,
+  WorkflowCardSurface,
+  WorkflowGraphStrip,
+  WorkflowStatusBadge,
+} from "./WorkflowCard";
 
 /** How many assumptions the tile lists before "+N more" (all are in the details). */
 const SHOWN_ASSUMPTIONS = 2;
@@ -50,16 +58,20 @@ export function WorkflowDraftTile({
   onDiscard?: () => Promise<void>;
   onDetails: () => void;
 }) {
-  const reduce = useReducedMotion() ?? false;
   const [confirming, setConfirming] = useState(false);
   const errors = draft.issues.filter((issue) => issue.severity === "error").length;
   const warnings = draft.issues.length - errors;
-  const issues = issuesLabel(errors);
   const gone = state === "discarded" || state === "gone";
   const updating = state === "updating";
   const shownAssumptions = draft.assumptions.slice(0, SHOWN_ASSUMPTIONS);
   const moreAssumptions = draft.assumptions.length - shownAssumptions.length;
-  const caption = `Workflow draft${version && version > 1 ? ` v${version}` : ""} · ${stepsLabel(draft.steps)}`;
+  const caption = `${state === "saved" ? "Workflow" : "Workflow draft"}${version && version > 1 ? ` v${version}` : ""} · ${stepsLabel(draft.steps)}`;
+  const notes = [
+    draft.status === "stopped" ? "Stopped early" : null,
+    warnings > 0 ? `${warnings} ${warnings === 1 ? "warning" : "warnings"}` : null,
+  ].filter(Boolean);
+  const saved = state === "saved";
+  const canDiscard = Boolean(onDiscard) && !updating && !saved;
 
   if (gone) {
     return (
@@ -70,138 +82,107 @@ export function WorkflowDraftTile({
     );
   }
 
-  return (
-    <motion.section
-      layout={reduce ? false : "position"}
-      initial={reduce ? false : { opacity: 0, y: 4 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3, ease: EASE_ENTER }}
-      aria-label={`Workflow draft ${draft.name}`}
-      data-testid="workflow-draft-tile"
-      data-state={state}
-      className="flex w-full max-w-[34rem] flex-col gap-3 sm:flex-row sm:items-start sm:gap-4"
-    >
-      <div className="group/tile relative w-[170px] shrink-0">
+  const menu = canDiscard || saved ? (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
         <button
           type="button"
-          onClick={onOpen}
-          title="Open in the builder · nothing runs until you save and publish it"
-          aria-label={`${draft.name}, ${caption}: open in the builder`}
-          className="block w-full rounded-xl text-left focus-ring"
+          className="touch-hit relative flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring data-[state=open]:bg-[hsl(var(--hover-surface))] data-[state=open]:text-foreground"
+          aria-label={saved ? "Workflow actions" : "Draft actions"}
         >
-          <span
-            className={cn(
-              "relative flex h-24 w-full items-center overflow-hidden rounded-xl border border-border/60 bg-muted/40 px-2 transition-transform duration-200 [@media(hover:hover)]:group-hover/tile:scale-[1.02]",
-              updating && "border-primary/40",
-            )}
-          >
-            <span className="w-full">
-              {graph && graph.nodes.length ? (
-                <WorkflowMiniGraph
-                  spec={graph}
-                  pulseId={updating ? graph.nodes[0]?.id : undefined}
-                  testId="workflow-draft-graph"
-                />
-              ) : (
-                <WorkflowIcon className="mx-auto h-6 w-6 text-muted-foreground" aria-hidden />
-              )}
-            </span>
-          </span>
-          <span className="mt-1.5 block truncate px-0.5 text-[13px] font-medium leading-snug text-foreground">
-            {draft.name}
-          </span>
-          <span className="block truncate px-0.5 text-[11px] tabular-nums text-muted-foreground">{caption}</span>
-          {updating ? (
-            <span className="block truncate px-0.5 text-[11px] font-medium shimmer-text motion-safe:animate-shimmer-text" aria-live="polite">
-              Updating…
-            </span>
-          ) : null}
+          <MoreHorizontal className="h-4 w-4" aria-hidden />
         </button>
-        {onDiscard && !updating ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                className="touch-hit absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full border border-border/50 bg-background/90 text-muted-foreground shadow-sm backdrop-blur-sm transition-[opacity,color] hover:text-foreground focus-ring [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/tile:opacity-100 [@media(hover:hover)]:focus-visible:opacity-100 [@media(hover:hover)]:data-[state=open]:opacity-100"
-                aria-label="Draft actions"
-              >
-                <MoreHorizontal className="h-4 w-4" aria-hidden />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={onDetails}>
-                <PanelRightOpen className="mr-2 h-4 w-4" aria-hidden />
-                Build details
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                className="text-destructive focus:text-destructive"
-                onSelect={() => setConfirming(true)}
-              >
-                <Trash2 className="mr-2 h-4 w-4" aria-hidden />
-                Discard draft
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {saved ? (
+          <DropdownMenuItem onSelect={onOpen}>
+            <ExternalLink className="mr-2 h-4 w-4" aria-hidden />
+            Open workflow
+          </DropdownMenuItem>
         ) : null}
-      </div>
+        <DropdownMenuItem onSelect={onDetails}>
+          <PanelRightOpen className="mr-2 h-4 w-4" aria-hidden />
+          Build details
+        </DropdownMenuItem>
+        {canDiscard ? (
+          <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => setConfirming(true)}>
+            <Trash2 className="mr-2 h-4 w-4" aria-hidden />
+            Discard draft
+          </DropdownMenuItem>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  ) : null;
 
-      <div className="min-w-0 flex-1 space-y-2 sm:pt-1">
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px]">
-          {issues ? (
-            <span className="inline-flex items-center gap-1.5 font-medium text-warning" data-testid="workflow-draft-issues">
-              <AlertTriangle className="h-3.5 w-3.5" aria-hidden />
-              {issues}
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 font-medium text-success">
-              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
-              Ready to review
-            </span>
-          )}
-          {warnings > 0 ? (
-            <span className="text-muted-foreground">
-              {warnings} {warnings === 1 ? "warning" : "warnings"}
-            </span>
-          ) : null}
-          {draft.status === "stopped" ? <span className="text-muted-foreground">Stopped early</span> : null}
-        </p>
+  return (
+    <WorkflowCardSurface
+      entrance
+      graph={graph}
+      aria-label={`${saved ? "Workflow" : "Workflow draft"} ${draft.name}`}
+      data-testid="workflow-draft-tile"
+      data-state={state}
+      className={cn(updating && "border-primary/40")}
+    >
+      <WorkflowGraphStrip
+        graph={graph}
+        pulseId={updating ? graph?.nodes[0]?.id : undefined}
+        testId="workflow-draft-graph"
+        onOpen={onOpen}
+      />
+      <div className={cn("px-4 pt-3", saved ? "pb-4" : "pb-3.5")}>
+        <WorkflowCardHeading
+          title={draft.name}
+          caption={caption}
+          action={menu}
+          status={
+            updating ? (
+              <WorkflowStatusBadge status="updating" testId="workflow-draft-status" />
+            ) : saved ? (
+              <WorkflowStatusBadge status="saved" testId="workflow-draft-status" />
+            ) : errors > 0 ? (
+              <WorkflowStatusBadge status="issues" errors={errors} testId="workflow-draft-issues" />
+            ) : (
+              <WorkflowStatusBadge status="ready" testId="workflow-draft-status" />
+            )
+          }
+        />
+        {notes.length ? (
+          <p className="mt-1.5 text-[12px] text-muted-foreground" data-testid="workflow-draft-notes">
+            {notes.join(" · ")}
+          </p>
+        ) : null}
         {shownAssumptions.length ? (
-          <ul className="space-y-0.5 text-[12.5px] leading-5 text-muted-foreground" aria-label="Assumptions">
+          <ul className="mt-2.5 space-y-1 text-[12.5px] leading-5 text-muted-foreground" aria-label="Assumptions">
             {shownAssumptions.map((assumption, index) => (
-              <li key={index} className="line-clamp-2">
-                <span aria-hidden>· </span>
-                {assumption}
+              <li key={index} className="flex gap-2">
+                <span className="mt-[9px] h-1 w-1 shrink-0 rounded-full bg-muted-foreground/60" aria-hidden />
+                <span className="line-clamp-2 min-w-0">{assumption}</span>
               </li>
             ))}
             {moreAssumptions > 0 ? (
-              <li>
-                <button type="button" onClick={onDetails} className="touch-hit relative text-primary hover:underline focus-ring">
+              <li className="pl-3">
+                <button
+                  type="button"
+                  onClick={onDetails}
+                  className="touch-hit relative font-medium text-primary hover:underline focus-ring"
+                >
                   +{moreAssumptions} more
                 </button>
               </li>
             ) : null}
           </ul>
         ) : null}
-        <div className="flex flex-wrap items-center gap-2 pt-0.5">
-          <button
-            type="button"
-            onClick={onOpen}
-            className="touch-hit relative inline-flex h-8 items-center rounded-full bg-primary px-3.5 text-[12.5px] font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-ring"
-          >
-            Open draft
-          </button>
-          {onDiscard && !updating ? (
-            <button
-              type="button"
-              onClick={() => setConfirming(true)}
-              className="touch-hit relative inline-flex h-8 items-center rounded-full px-3 text-[12.5px] font-medium text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring"
-            >
-              Discard
-            </button>
-          ) : null}
-          <span className="text-[11.5px] text-muted-foreground max-sm:hidden">Nothing runs until you save it.</span>
-        </div>
       </div>
+      {saved ? null : (
+        <WorkflowCardFooter note="Nothing runs until you save it.">
+          <WorkflowCardButton onClick={onOpen}>Open draft</WorkflowCardButton>
+          {canDiscard ? (
+            <WorkflowCardButton quiet onClick={() => setConfirming(true)}>
+              Discard
+            </WorkflowCardButton>
+          ) : null}
+        </WorkflowCardFooter>
+      )}
 
       {onDiscard ? (
         <ConfirmDialog
@@ -213,6 +194,6 @@ export function WorkflowDraftTile({
           onConfirm={onDiscard}
         />
       ) : null}
-    </motion.section>
+    </WorkflowCardSurface>
   );
 }

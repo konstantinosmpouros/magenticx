@@ -103,7 +103,7 @@ describe("the builder-mode chip", () => {
     expect(shown).toHaveAttribute("data-command", "workflow");
     expect(shown).toHaveAttribute("data-agent-id", "builder-1");
     // In the bottom row, straight after the + button.
-    const plus = screen.getByRole("button", { name: "Attach files" });
+    const plus = screen.getByRole("button", { name: "Add files and more" });
     expect(plus.nextElementSibling).toBe(shown);
     expect(screen.getByPlaceholderText("Ask the Workflow builder for changes...")).toBeInTheDocument();
     expect(screen.getByTestId("next-agent")).toHaveTextContent("builder-1");

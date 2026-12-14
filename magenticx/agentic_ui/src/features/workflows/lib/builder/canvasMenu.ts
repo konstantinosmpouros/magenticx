@@ -1,6 +1,7 @@
 import {
   AlignHorizontalJustifyStart,
   ArrowRightLeft,
+  ClipboardCopy,
   ClipboardPaste,
   CirclePlay,
   Copy,
@@ -29,6 +30,7 @@ import {
   Unlink,
   Wand2,
   ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 
 import type {
@@ -52,6 +54,11 @@ import { MAX_NOTES } from "./consts";
  * stops at the cap, Collapse notes shows once there are notes, and a phone
  * (always top to bottom, D3) cannot change the orientation; Straighten and
  * Compact are left to right only.
+ *
+ * The run view passes `mode: "view"` (`CanvasViewMenuContext`): the same
+ * list, filtered to read-only rows — fit, zoom, a view-only orientation,
+ * Open in editor, Copy run ID, Run again; on a step, Open step details and
+ * Copy step output.
  */
 
 export type CanvasMenuActions = {
@@ -91,6 +98,8 @@ export type CanvasMenuActions = {
 };
 
 export type CanvasMenuContext = {
+  /** The builder's canvas (the default); the run view passes `CanvasViewMenuContext`. */
+  mode?: "edit";
   target: WorkflowCanvasMenuTarget;
   canUndo: boolean;
   canRedo: boolean;
@@ -113,6 +122,113 @@ export type CanvasMenuContext = {
   testing: boolean;
   actions: CanvasMenuActions;
 };
+
+/** What the run view's read-only menu can do (plan 50: right-click in the run view). */
+export type CanvasViewMenuActions = {
+  fit: () => void;
+  zoomIn: () => void;
+  zoomOut: () => void;
+  zoom100: () => void;
+  /** The view's own orientation (not saved to the spec). */
+  setDirection: (direction: WorkflowLayoutDirection) => void;
+  openEditor: () => void;
+  copyRunId: () => void;
+  /** The header's Run ▸ (its dialog): a test of the draft when the workflow is not live. */
+  runAgain: () => void;
+  openStep: (nodeId: string) => void;
+  copyOutput: (nodeId: string) => void;
+};
+
+/**
+ * The run view's menu context: the same list, read only — only the view's
+ * own rows (fit, zoom, orientation, open, copy, run again), never an edit.
+ */
+export type CanvasViewMenuContext = {
+  mode: "view";
+  target: WorkflowCanvasMenuTarget;
+  isEmpty: boolean;
+  direction: WorkflowLayoutDirection;
+  /** A phone: the orientation is fixed (top to bottom). */
+  mobile: boolean;
+  /** A run is shown (Copy run ID). */
+  hasRun: boolean;
+  /** The view can open the builder. */
+  canEdit: boolean;
+  /** There is something to run (the live spec, or the draft before a first Publish). */
+  canRun: boolean;
+  /** Never published: Run ▸ runs a test of the draft. */
+  notLive: boolean;
+  /** Whether the step ran in the shown run, and whether that run has an output for it. */
+  stepStateOf: (nodeId: string) => { ran: boolean; hasOutput: boolean };
+  actions: CanvasViewMenuActions;
+};
+
+type MenuItem = WorkflowCanvasMenuSection["items"][number];
+
+/** Fit to view: shared by the builder's and the run view's menu. */
+const fitItem = (isEmpty: boolean, fit: () => void): MenuItem => ({
+  id: "fit", label: "Fit to view", icon: Scan, kbd: "1", disabled: isEmpty, onSelect: fit,
+});
+
+/** Zoom to 100%: shared by both menus. */
+const zoom100Item = (zoom100: () => void): MenuItem => ({
+  id: "zoom-100", label: "Zoom to 100%", icon: ZoomIn, kbd: "0", onSelect: zoom100,
+});
+
+/** Orientation (a radio submenu): shared by both menus; a phone is always top to bottom. */
+const orientationItem = (
+  direction: WorkflowLayoutDirection,
+  mobile: boolean,
+  setDirection: (direction: WorkflowLayoutDirection) => void,
+): MenuItem => ({
+  id: "orientation",
+  label: "Orientation",
+  icon: ArrowRightLeft,
+  disabled: mobile,
+  sub: {
+    value: direction,
+    onChange: (value) => setDirection(value === "TB" ? "TB" : "LR"),
+    options: [
+      { id: "LR", label: "Left → right" },
+      { id: "TB", label: "Top → bottom" },
+    ],
+  },
+});
+
+/** The run view's read-only rows: a step's own, else the canvas's (an edge reads as the canvas). */
+function viewSections(ctx: CanvasViewMenuContext): WorkflowCanvasMenuSection[] {
+  const { target, actions } = ctx;
+  if (target.type === "node") {
+    const id = target.id;
+    const step = ctx.stepStateOf(id);
+    return [
+      {
+        items: [
+          { id: "open-step", label: "Open step details", icon: SquareArrowOutUpRight, kbd: "↵", disabled: !step.ran, onSelect: () => actions.openStep(id) },
+          { id: "copy-output", label: "Copy step output", icon: ClipboardCopy, disabled: !step.hasOutput, onSelect: () => actions.copyOutput(id) },
+        ],
+      },
+    ];
+  }
+  return [
+    {
+      items: [
+        fitItem(ctx.isEmpty, actions.fit),
+        { id: "zoom-in", label: "Zoom in", icon: ZoomIn, kbd: "+", onSelect: actions.zoomIn },
+        { id: "zoom-out", label: "Zoom out", icon: ZoomOut, kbd: "−", onSelect: actions.zoomOut },
+        zoom100Item(actions.zoom100),
+      ],
+    },
+    { label: "Layout", items: [orientationItem(ctx.direction, ctx.mobile, actions.setDirection)] },
+    {
+      items: [
+        { id: "open-editor", label: "Open in editor", icon: PencilLine, disabled: !ctx.canEdit, onSelect: actions.openEditor },
+        { id: "copy-run-id", label: "Copy run ID", icon: Copy, disabled: !ctx.hasRun, onSelect: actions.copyRunId },
+        { id: "run-again", label: ctx.notLive ? "Test run" : "Run again", icon: Play, disabled: !ctx.canRun, onSelect: actions.runAgain },
+      ],
+    },
+  ];
+}
 
 /** The Turn off / Turn on row for steps `ids`. */
 function turnOffItem(ctx: CanvasMenuContext, ids: string[]): WorkflowCanvasMenuSection["items"][number] {
@@ -149,7 +265,8 @@ export function canvasMenuTitle(target: WorkflowCanvasMenuTarget): string {
   return "Canvas";
 }
 
-export function canvasMenuSections(ctx: CanvasMenuContext): WorkflowCanvasMenuSection[] {
+export function canvasMenuSections(ctx: CanvasMenuContext | CanvasViewMenuContext): WorkflowCanvasMenuSection[] {
+  if (ctx.mode === "view") return viewSections(ctx);
   const { target, actions } = ctx;
   if (target.type === "node") {
     const id = target.id;
@@ -251,20 +368,7 @@ export function canvasMenuSections(ctx: CanvasMenuContext): WorkflowCanvasMenuSe
       label: "Layout",
       items: [
         { id: "tidy", label: "Tidy up (auto-arrange)", icon: LayoutGrid, disabled: ctx.isEmpty, onSelect: actions.tidy },
-        {
-          id: "orientation",
-          label: "Orientation",
-          icon: ArrowRightLeft,
-          disabled: ctx.mobile,
-          sub: {
-            value: ctx.direction,
-            onChange: (value) => actions.setDirection(value === "TB" ? "TB" : "LR"),
-            options: [
-              { id: "LR", label: "Left → right" },
-              { id: "TB", label: "Top → bottom" },
-            ],
-          },
-        },
+        orientationItem(ctx.direction, ctx.mobile, actions.setDirection),
         {
           id: "restructure",
           label: "Restructure",
@@ -291,8 +395,8 @@ export function canvasMenuSections(ctx: CanvasMenuContext): WorkflowCanvasMenuSe
     },
     {
       items: [
-        { id: "fit", label: "Fit to view", icon: Scan, kbd: "1", disabled: ctx.isEmpty, onSelect: actions.fit },
-        { id: "zoom-100", label: "Zoom to 100%", icon: ZoomIn, kbd: "0", onSelect: actions.zoom100 },
+        fitItem(ctx.isEmpty, actions.fit),
+        zoom100Item(actions.zoom100),
         { id: "zoom-selection", label: "Zoom to selection", icon: Focus, disabled: !picked.length, onSelect: actions.zoomToSelection },
       ],
     },

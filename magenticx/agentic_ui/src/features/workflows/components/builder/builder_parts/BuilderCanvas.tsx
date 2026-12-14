@@ -42,6 +42,7 @@ import { SNAP_GRID, snap } from "@/features/workflows/lib/builder/draft";
 import { noteIdOf, notesToFlow, reuseUnchangedFlow, specToFlow } from "@/features/workflows/lib/builder/flow";
 import { canConnect } from "@/features/workflows/lib/builder/graph";
 import { useLongPress } from "@/features/workflows/hooks/useLongPress";
+import { useTouchKey } from "@/features/workflows/hooks/useTouchKey";
 import { WorkflowEdge } from "../../workflow_parts/WorkflowEdge";
 import { WorkflowNodeCard } from "../../workflow_parts/WorkflowNodeCard";
 import { CanvasContextMenu } from "./CanvasContextMenu";
@@ -716,6 +717,8 @@ function Canvas({
     },
     [screenToFlowPosition],
   );
+  // d3-zoom binds touch only at mount: a desktop → phone switch remounts the canvas (hooks/useTouchKey).
+  const touchKey = useTouchKey();
   const longPress = useLongPress({
     onLongPress: (start) => {
       longPressed.current = true;
@@ -775,6 +778,7 @@ function Canvas({
         }}
       >
         <ReactFlow<CanvasNode, WorkflowFlowEdge>
+          key={touchKey}
           className="agent-map-flow workflow-flow workflow-builder-flow"
           aria-label="Workflow canvas"
           nodes={nodes}

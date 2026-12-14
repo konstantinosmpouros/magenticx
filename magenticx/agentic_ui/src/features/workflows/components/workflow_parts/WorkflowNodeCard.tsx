@@ -20,7 +20,13 @@ import { ERROR_BRANCH } from "@/shared/lib/workflowStepSettings";
 import { TOOL_KIND } from "@/features/workflows/lib/builder/graph";
 import { WORKFLOW_TRIGGER_KIND } from "@/features/workflows/lib/builder/workflowTrigger";
 import { StatusChip } from "../workflow_view_parts/StatusChip";
+import { useCardTextFit } from "@/features/workflows/hooks/useCardTextFit";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/shared/ui/tooltip";
 import { NodeModelStatus } from "./NodeModelStatus";
+
+/** A hidden full-width copy of a text line, drawn from its `data-label`. */
+const MEASURE_CLASS =
+  "invisible pointer-events-none absolute left-0 top-0 whitespace-nowrap before:content-[attr(data-label)]";
 
 type WorkflowNodeCardProps = NodeProps<Node<WorkflowNodeCardData>>;
 
@@ -96,6 +102,11 @@ function AddAfterButton({
  * schedule trigger's cadence and next run, or "Paused"; a tool step's tool) sits under the label
  * in either mode. Motion stops under
  * reduced motion (styles/workflow-flow.css).
+ *
+ * Too narrow for its kind and title in full (a crowded phone row), the card
+ * steps down — never a half-truncated "SE…": the title alone, then icon-only
+ * (the tile and its badges centred, no text; branch names stay), the full name
+ * then its aria-label and the tile's tooltip (hooks/useCardTextFit).
  */
 export function WorkflowNodeCard({ data, selected: flowSelected }: WorkflowNodeCardProps) {
   const meta = kindMeta(data.kind);
@@ -138,6 +149,18 @@ export function WorkflowNodeCard({ data, selected: flowSelected }: WorkflowNodeC
   const outs = data.branches.length ? (plainOut ? ["", ...data.branches] : data.branches) : [""];
   const dangling =
     editable && data.onAdd && data.kind !== "end" ? outs.filter((branch) => !(data.wired ?? []).includes(branch)) : [];
+  const shownLabel = label || data.nodeId || "Untitled step";
+  const fullName = sameAsKind || !label ? shownLabel : `${kindLabel}: ${shownLabel}`;
+  const headerRef = React.useRef<HTMLDivElement>(null);
+  const fit = useCardTextFit(headerRef, [kindLabel, shownLabel, sameAsKind, direction]);
+  const iconOnly = fit === "icon";
+  const kindClass = "text-[10px] font-semibold uppercase tracking-[0.16em]";
+  const titleClass = cn("text-sm font-semibold tracking-tight", !label && "font-medium italic");
+  const tile = (
+    <span className="workflow-node-tile relative flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl">
+      <Glyph className="h-[17px] w-[17px]" aria-hidden />
+    </span>
+  );
 
   return (
     <div
@@ -156,6 +179,10 @@ export function WorkflowNodeCard({ data, selected: flowSelected }: WorkflowNodeC
       data-direction={direction}
       data-carried={data.carried ? "true" : undefined}
       data-off={off ? "true" : undefined}
+      data-text-fit={fit}
+      data-icon-only={iconOnly ? "true" : undefined}
+      role={iconOnly ? "group" : undefined}
+      aria-label={iconOnly ? fullName : undefined}
     >
       {status === "running" ? <LiveBorder /> : null}
       <div
@@ -171,28 +198,57 @@ export function WorkflowNodeCard({ data, selected: flowSelected }: WorkflowNodeC
         ) : null}
 
         <div
-          className={cn("relative flex flex-shrink-0 items-center", tb ? "gap-2.5 px-2.5" : "gap-3 px-3")}
+          ref={headerRef}
+          className={cn(
+            "relative flex flex-shrink-0 items-center",
+            tb ? "gap-2.5 px-2.5" : "gap-3 px-3",
+            iconOnly && "justify-center",
+          )}
           style={{ height: headerHeight }}
         >
-          <span className="workflow-node-tile relative flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl">
-            <Glyph className="h-[17px] w-[17px]" aria-hidden />
-          </span>
-          <span className="workflow-node-text relative min-w-0 flex-1">
+          {/* The kind and the title at full width, hidden (CSS content, out of the DOM text): what hooks/useCardTextFit measures. */}
+          <span
+            aria-hidden
+            data-measure="kind"
+            data-label={sameAsKind ? "" : kindLabel}
+            className={cn(MEASURE_CLASS, kindClass)}
+          />
+          <span
+            aria-hidden
+            data-measure="title"
+            data-label={shownLabel}
+            className={cn(MEASURE_CLASS, titleClass)}
+          />
+          {iconOnly ? (
+            <TooltipProvider delayDuration={300}>
+              <Tooltip>
+                <TooltipTrigger asChild>{tile}</TooltipTrigger>
+                <TooltipContent side="top" data-testid={`workflow-node-tooltip-${data.nodeId}`}>
+                  {fullName}
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          ) : (
+            tile
+          )}
+          <span
+            data-text=""
+            className={cn("workflow-node-text relative min-w-0 flex-1", iconOnly && "hidden")}
+            aria-hidden={iconOnly || undefined}
+          >
             <span
               className={cn(
-                "workflow-node-kind block truncate text-[10px] font-semibold uppercase tracking-[0.16em]",
-                sameAsKind && "sr-only",
+                "workflow-node-kind block truncate",
+                kindClass,
+                (sameAsKind || fit !== "full") && "sr-only",
               )}
             >
               {kindLabel}
             </span>
             <span
-              className={cn(
-                "block truncate text-sm font-semibold tracking-tight",
-                label ? "text-foreground" : "font-medium italic text-muted-foreground",
-              )}
+              className={cn("block truncate", titleClass, label ? "text-foreground" : "text-muted-foreground")}
             >
-              {label || data.nodeId || "Untitled step"}
+              {shownLabel}
             </span>
             {data.subtitle ? (
               <span

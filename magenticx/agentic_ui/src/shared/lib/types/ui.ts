@@ -36,6 +36,8 @@ export type ChatKeyboardShortcutOptions = {
   openSearch: () => void;
   focusComposer: () => void;
   openAttachments: () => void;
+  /** Whether the composer can take files right now (Ctrl/Cmd+U is left to the browser when not). */
+  canOpenAttachments?: () => boolean;
   startDictation: () => void;
   triggerVoiceMode: () => void;
   openAgentPicker: () => void;

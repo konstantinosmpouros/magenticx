@@ -488,6 +488,27 @@ export type WorkflowRunView = {
 
 // ---------- Workflow view (UI-only shapes) ----------
 
+/**
+ * The run view's read-only canvas menu (right-click; a long press on a
+ * phone): what the graph's menu can do beyond its own fit / zoom.
+ */
+export type WorkflowGraphMenu = {
+  /** A phone: a long press opens the menu as a sheet; the orientation is fixed. */
+  mobile: boolean;
+  hasRun: boolean;
+  canEdit: boolean;
+  canRun: boolean;
+  /** Never published: Run ▸ is a test of the draft. */
+  notLive: boolean;
+  stepStateOf: (nodeId: string) => { ran: boolean; hasOutput: boolean };
+  onDirection: (direction: WorkflowLayoutDirection) => void;
+  onOpenEditor: () => void;
+  onCopyRunId: () => void;
+  onRunAgain: () => void;
+  onOpenStep: (nodeId: string) => void;
+  onCopyOutput: (nodeId: string) => void;
+};
+
 /** Props of the workflow view that fills the chat body (`features/workflows`). */
 export type WorkflowViewPageProps = {
   workflowId: string;

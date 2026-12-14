@@ -58,6 +58,13 @@ export type ShortcutDefinition = {
 
 export type ShortcutRuntimeContext = {
   canTogglePrivateMode: boolean;
+  /**
+   * Whether the chat composer can take files now (its file input is mounted
+   * and no dialog sits over it). Read at the key press: when it says no, the
+   * file-picker keys are left alone — Ctrl+U then does what the browser does
+   * (view source). Absent: always.
+   */
+  canOpenAttachments?: () => boolean;
 };
 
 export type ShortcutActionMap = Partial<Record<ShortcutId, () => void>>;
@@ -184,15 +191,26 @@ export const SHORTCUTS: ShortcutDefinition[] = [
     implementation: "global",
     allowInEditable: true,
     combos: {
-      // "A" for Attach. Moved off "U" because Alt+U is swallowed before the page
-      // sees it on some setups (OS/app hotkey or keyboard-layout quirk).
-      mac: [{ key: "a", code: "KeyA", alt: true }],
-      win: [{ key: "a", code: "KeyA", alt: true }],
+      // Ctrl/Cmd+U first, as in Claude and the "+" menu's Upload hint. The
+      // browser's own Ctrl+U (view source) is overridden only while the
+      // composer can take files (`canOpenAttachments`); anywhere else the key
+      // is not ours. Alt/Option+A ("A" for Attach) stays: Alt+U is swallowed
+      // before the page sees it on some setups (an OS/app hotkey or a
+      // keyboard-layout quirk), which is why it moved off "U".
+      mac: [
+        { key: "u", code: "KeyU", meta: true },
+        { key: "a", code: "KeyA", alt: true },
+      ],
+      win: [
+        { key: "u", code: "KeyU", ctrl: true },
+        { key: "a", code: "KeyA", alt: true },
+      ],
     },
     labels: {
-      mac: "Option+A",
-      win: "Alt+A",
+      mac: "Cmd+U or Option+A",
+      win: "Ctrl+U or Alt+A",
     },
+    availabilityNote: "Only while the chat's message box is on screen; elsewhere Ctrl+U is the browser's.",
   },
   {
     id: "dictation.start",
@@ -356,6 +374,19 @@ export function getShortcutLabel(
   platform: ShortcutPlatform,
 ): string {
   return definition.labels[platform];
+}
+
+/** The first of a shortcut's keys ("Ctrl+U" of "Ctrl+U or Alt+A"), for a menu row's hint. */
+export function getPrimaryShortcutLabel(
+  definition: ShortcutDefinition,
+  platform: ShortcutPlatform,
+): string {
+  return definition.labels[platform].split(" or ")[0]!;
+}
+
+/** A shortcut's definition by id. */
+export function getShortcut(id: ShortcutId): ShortcutDefinition | undefined {
+  return SHORTCUTS.find((shortcut) => shortcut.id === id);
 }
 
 export function getGlobalShortcuts(): ShortcutDefinition[] {

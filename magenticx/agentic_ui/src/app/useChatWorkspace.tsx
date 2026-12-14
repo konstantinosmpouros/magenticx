@@ -879,6 +879,7 @@ export function useChatWorkspace({
   const stopActiveRun = useCallback(() => voiceStopRef.current(), []);
   const workflowBuilder = useWorkflowBuilder({
     userId,
+    conversationId: currentConversation?.id ?? null,
     messages: activeMessages,
     liveTimeline: activeConversationRun?.timeline ?? null,
     liveMessageId: activeConversationRun?.assistantMessageId ?? null,
@@ -1284,6 +1285,8 @@ export function useChatWorkspace({
     currentMessage: getCurrentMessage,
     pendingCommand: composer.pendingCommand,
     followUpAgentId: workflowBuilder.target?.agentId ?? null,
+    // Builder mode armed from the "+" menu sends this message as `/workflow`.
+    modeCommand: workflowBuilder.command,
     effort: agentEffort.choice,
     // While a run streams, a send is queued rather than blocked (plan 41) — so
     // only a send already in flight blocks another.

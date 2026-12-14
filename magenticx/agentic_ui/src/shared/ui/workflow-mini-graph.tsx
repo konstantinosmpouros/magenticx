@@ -8,6 +8,12 @@
  * component draws a workflow thumbnail; the tiles wear the step picker's
  * accent tile look. Motion is transform / opacity and the SVG path's length;
  * reduced motion draws it at once.
+ *
+ * `fit` is the chat card's header (fitView-style): the box is cropped to the
+ * rows in use and is as wide as the graph's columns need (`miniGraphWidth`),
+ * then drawn as large as its container allows (a `container-type: size`
+ * parent) — a long or branching graph scales down to fit, a short chain is
+ * capped at 1.25× so it never balloons; the whole graph is always visible.
  */
 import * as React from "react";
 import { motion, useReducedMotion } from "framer-motion";
@@ -15,12 +21,15 @@ import { motion, useReducedMotion } from "framer-motion";
 import { cn } from "@/shared/lib/utils";
 import { EASE_ENTER } from "@/shared/lib/motion/panels";
 import { kindMeta, WORKFLOW_KIND_TILE } from "@/shared/lib/workflowKinds";
-import { miniGraph, type MiniGraphSpec } from "@/shared/lib/workflowMiniGraph";
+import { miniGraph, miniGraphWidth, MINI_GRAPH_TILE, type MiniGraphSpec } from "@/shared/lib/workflowMiniGraph";
 
 /** The drawing's box (SVG units) and tile size; the card scales it to its width. */
 const W = 300;
 const H = 92;
-const TILE = 26;
+const TILE = MINI_GRAPH_TILE;
+
+/** The breathing room a fitted box keeps above and below its tiles (SVG units). */
+const FIT_PAD = 4;
 
 /** How long a growing graph waits between two new tiles (ms). */
 const GROW_STEP_MS = 250;
@@ -50,6 +59,7 @@ export function WorkflowMiniGraph({
   lit = false,
   grow = false,
   pulseId,
+  fit = false,
   testId = "template-mini-graph",
 }: {
   spec: MiniGraphSpec;
@@ -58,24 +68,43 @@ export function WorkflowMiniGraph({
   grow?: boolean;
   /** A step that pulses softly (the one being changed). */
   pulseId?: string;
+  /** Fit the whole graph into a `container-type: size` parent (the chat card's strip). */
+  fit?: boolean;
   testId?: string;
 }) {
   const reduce = useReducedMotion() ?? false;
   const graph = React.useMemo(() => miniGraph(spec), [spec]);
   const shown = useGrowingCount(graph.tiles.length, grow, reduce);
+  // The box's top edge and height in SVG units: the whole drawing, or (fit)
+  // just the band between the highest and lowest tile.
+  const [top, height] = React.useMemo(() => {
+    if (!fit || !graph.tiles.length) return [0, H];
+    const ys = graph.tiles.map((tile) => (H - TILE) * tile.y);
+    const first = Math.max(0, Math.min(...ys) - FIT_PAD);
+    return [first, Math.min(H, Math.max(...ys) + TILE + FIT_PAD) - first];
+  }, [fit, graph]);
+  // The drawing's width: fixed for the template cards, the columns' own for a fitted graph.
+  const w = fit ? miniGraphWidth(graph) : W;
   const at = (i: number) => {
     const tile = graph.tiles[i]!;
-    return { x: (W - TILE) * tile.x, y: (H - TILE) * tile.y };
+    return { x: (w - TILE) * tile.x, y: (H - TILE) * tile.y };
   };
   return (
     <div
       aria-hidden
       data-testid={testId}
       data-shown={shown}
-      className="relative mx-auto w-full"
-      style={{ maxWidth: W, aspectRatio: `${W} / ${H}` }}
+      className={cn("relative mx-auto", !fit && "w-full")}
+      style={
+        fit
+          ? {
+              width: `min(100cqw, calc(100cqh * ${w / height}), ${Math.round(w * 1.25)}px)`,
+              aspectRatio: `${w} / ${height}`,
+            }
+          : { maxWidth: W, aspectRatio: `${W} / ${height}` }
+      }
     >
-      <svg viewBox={`0 0 ${W} ${H}`} className="absolute inset-0 h-full w-full overflow-visible">
+      <svg viewBox={`0 ${top} ${w} ${height}`} className="absolute inset-0 h-full w-full overflow-visible">
         {graph.links.map(({ from, to }, k) => {
           if (from >= shown || to >= shown) return null;
           const p = at(from);
@@ -123,9 +152,9 @@ export function WorkflowMiniGraph({
             )}
             style={
               {
-                left: `${(pos.x / W) * 100}%`,
-                top: `${(pos.y / H) * 100}%`,
-                width: `${(TILE / W) * 100}%`,
+                left: `${(pos.x / w) * 100}%`,
+                top: `${((pos.y - top) / height) * 100}%`,
+                width: `${(TILE / w) * 100}%`,
                 "--wf-accent": meta.accent,
               } as React.CSSProperties
             }

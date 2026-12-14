@@ -402,7 +402,8 @@ export type WorkflowBuildBlock = {
  * `discarded` once the user discarded it, `gone` when the server no longer
  * has it (swept after 30 days unsaved).
  */
-export type WorkflowDraftTileState = "ready" | "updating" | "discarded" | "gone";
+/** `saved`: the user saved it in the builder; it is one of their workflows now. */
+export type WorkflowDraftTileState = "ready" | "saved" | "updating" | "discarded" | "gone";
 
 export type TimelineBlock =
   | ThinkingBlock

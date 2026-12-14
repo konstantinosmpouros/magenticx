@@ -17,7 +17,7 @@ import {
 } from "@/features/workflows/lib/builder/flow";
 import { kindInfoOf } from "@/features/workflows/lib/builder/graph";
 import { placeStep } from "@/features/workflows/lib/builder/placement";
-import { canvasMenuSections, canvasMenuTitle, type CanvasMenuActions } from "@/features/workflows/lib/builder/canvasMenu";
+import { canvasMenuSections, canvasMenuTitle, type CanvasMenuActions, type CanvasMenuContext } from "@/features/workflows/lib/builder/canvasMenu";
 import { canvasTargetAt } from "@/features/workflows/lib/builder/canvasTargets";
 import { MAX_NOTES } from "@/features/workflows/lib/builder/consts";
 import { NOTE_NODE_TYPE } from "@/features/workflows/lib/nodeCard";
@@ -232,7 +232,7 @@ describe("canvas menu: notes and orientation", () => {
     execute: vi.fn(),
     runFromHere: vi.fn(),
   });
-  const menu = (target: Parameters<typeof canvasMenuSections>[0]["target"], extra: Partial<Parameters<typeof canvasMenuSections>[0]> = {}) => {
+  const menu = (target: Parameters<typeof canvasMenuSections>[0]["target"], extra: Partial<CanvasMenuContext> = {}) => {
     const acts = actions();
     const sections = canvasMenuSections({
       target,

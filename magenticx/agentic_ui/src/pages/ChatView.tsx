@@ -451,6 +451,7 @@ export default function ChatView() {
             toast={toast}
             currentAgent={inputBarAgent ?? undefined}
             agentMode={workflowBuilder.composerMode}
+            workflowMode={workflowBuilder.toggle}
             Textarea={Textarea}
             hitlTakeover={
               activeHitlInterrupt && activeConversationRun && activeHitlIsQuestion ? (

@@ -6,7 +6,7 @@ import { createNode, draftReducer, snap } from "@/features/workflows/lib/builder
 import { layoutSpecTB, specBoxes, specHandleTop } from "@/features/workflows/lib/builder/flow";
 import { kindInfoOf } from "@/features/workflows/lib/builder/graph";
 import { placeStep } from "@/features/workflows/lib/builder/placement";
-import { canvasMenuSections, canvasMenuTitle, type CanvasMenuActions } from "@/features/workflows/lib/builder/canvasMenu";
+import { canvasMenuSections, canvasMenuTitle, type CanvasMenuActions, type CanvasMenuContext } from "@/features/workflows/lib/builder/canvasMenu";
 import {
   COMPACT_GAP,
   LAYOUT_GAP_TB,
@@ -175,7 +175,7 @@ describe("canvas menu", () => {
     execute: vi.fn(),
     runFromHere: vi.fn(),
   });
-  const menu = (target: WorkflowCanvasMenuTarget, extra: Partial<Parameters<typeof canvasMenuSections>[0]> = {}) => {
+  const menu = (target: WorkflowCanvasMenuTarget, extra: Partial<CanvasMenuContext> = {}) => {
     const acts = actions();
     const sections = canvasMenuSections({
       target,

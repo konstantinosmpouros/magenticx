@@ -17,7 +17,7 @@ import {
   layoutIsClean,
   type LayoutBox,
 } from "@/features/workflows/lib/layout";
-import { HEADER_HANDLE_TOP, branchHandleTop, nodeBranches } from "@/features/workflows/lib/nodeCard";
+import { HEADER_HANDLE_TOP, branchHandleTop, cardTextFit, nodeBranches } from "@/features/workflows/lib/nodeCard";
 import fetchLoopApproval from "../agents/fixtures/workflows/fetch_loop_approval.json";
 import { buildRunInputs, initialInputDraft } from "@/features/workflows/lib/inputs";
 import { buildTimelineRows, newestExecution } from "@/features/workflows/lib/timeline";
@@ -537,6 +537,61 @@ describe("workflow node card", () => {
       id: handle.dataset.handleId,
       position: handle.dataset.position,
     }));
+
+  it("steps down kind + title → title → icon-only, with hysteresis", () => {
+    expect(cardTextFit("full", { available: 0, kind: 0, title: 0 })).toBe("full");
+    expect(cardTextFit("full", { available: 120, kind: 100, title: 120 })).toBe("full");
+    expect(cardTextFit("full", { available: 120, kind: 140, title: 60 })).toBe("title");
+    expect(cardTextFit("full", { available: 50, kind: 140, title: 60 })).toBe("icon");
+    // Showing more again needs the hysteresis to spare.
+    expect(cardTextFit("icon", { available: 62, kind: 140, title: 60 }, 4)).toBe("icon");
+    expect(cardTextFit("icon", { available: 64, kind: 140, title: 60 }, 4)).toBe("title");
+    expect(cardTextFit("title", { available: 142, kind: 140, title: 60 }, 4)).toBe("title");
+    expect(cardTextFit("title", { available: 144, kind: 140, title: 60 }, 4)).toBe("full");
+  });
+
+  const withWidths = (widths: { kind: number; title: number; header: number }, run: () => void) => {
+    const scroll = vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function (this: HTMLElement) {
+      const name = this.getAttribute("data-measure");
+      return name === "kind" ? widths.kind : name === "title" ? widths.title : 0;
+    });
+    const client = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(widths.header);
+    try {
+      run();
+    } finally {
+      scroll.mockRestore();
+      client.mockRestore();
+    }
+  };
+
+  it("drops the kind label when only the title fits", () => {
+    withWidths({ kind: 160, title: 40, header: 100 }, () => {
+      renderCard(cardData({ nodeId: "watch", kind: "set", label: "Watch", branches: [], kindInfo: null }));
+      const card = screen.getByTestId("workflow-node-watch");
+      expect(card).toHaveAttribute("data-text-fit", "title");
+      expect(card).not.toHaveAttribute("aria-label");
+      expect(card.querySelector(".workflow-node-kind")).toHaveClass("sr-only");
+      expect(card.querySelector(".workflow-node-text")).not.toHaveClass("hidden");
+    });
+  });
+
+  it("is icon-only, named by its aria-label, when not even its title fits", () => {
+    withWidths({ kind: 160, title: 160, header: 24 }, () => {
+      renderCard(cardData({ nodeId: "http1", kind: "fetch", label: "HTTP Request 4", branches: [], status: "succeeded", kindInfo: null }));
+      const card = screen.getByTestId("workflow-node-http1");
+      expect(card).toHaveAttribute("data-icon-only", "true");
+      expect(card).toHaveAttribute("aria-label", "Fetch: HTTP Request 4");
+      expect(card.querySelector(".workflow-node-text")).toHaveClass("hidden");
+    });
+  });
+
+  it("shows its text when it fits", () => {
+    renderCard(cardData());
+    const card = screen.getByTestId("workflow-node-check");
+    expect(card).toHaveAttribute("data-text-fit", "full");
+    expect(card).not.toHaveAttribute("aria-label");
+    expect(card.querySelector(".workflow-node-kind")).not.toHaveClass("sr-only");
+  });
 
   it("has a target on the left and one source handle per branch on the right", () => {
     renderCard(cardData());

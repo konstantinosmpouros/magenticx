@@ -81,6 +81,20 @@ export function useComposer({
     fileInputRef.current?.click();
   }, []);
 
+  /**
+   * The composer can take files: its file input is mounted (the chat bar is
+   * showing — not voice mode, an approval takeover or another page) and no
+   * dialog or menu sits over it. Ctrl/Cmd+U asks this at the key press, so
+   * the browser keeps its own Ctrl+U (view source) everywhere else.
+   */
+  const canOpenAttachments = useCallback(() => {
+    if (!fileInputRef.current) return false;
+    if (typeof document === "undefined") return true;
+    return !document.querySelector(
+      '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], [aria-modal="true"], [role="menu"][data-state="open"]',
+    );
+  }, []);
+
   const startDictation = useCallback(() => {
     if (isBusy || dictationStatus !== "idle") {
       return;
@@ -179,6 +193,7 @@ export function useComposer({
     // input affordances
     focusComposer,
     openAttachments,
+    canOpenAttachments,
     handleFileUpload,
     handlePaste,
     removeAttachment,

@@ -16,6 +16,8 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { LocateFixed } from "lucide-react";
 
 import type {
+  WorkflowBuilderSelection,
+  WorkflowGraphMenu,
   WorkflowNodeKindInfo,
   WorkflowRunView,
   WorkflowSchedule,
@@ -30,10 +32,16 @@ import {
 import { WORKFLOW_EDGE_TYPE, WORKFLOW_NODE_TYPE } from "@/features/workflows/lib/nodeCard";
 import { topFrameTB, type CameraBox } from "@/features/workflows/lib/runCamera";
 import { useRunCamera, type RunCameraFocus } from "@/features/workflows/hooks/useRunCamera";
+import { useCanvasMenu } from "@/features/workflows/hooks/useCanvasMenu";
+import { useLongPress } from "@/features/workflows/hooks/useLongPress";
+import { useTouchKey } from "@/features/workflows/hooks/useTouchKey";
+import { canvasMenuSections, canvasMenuTitle } from "@/features/workflows/lib/builder/canvasMenu";
 import { TooltipProvider } from "@/shared/ui/tooltip";
 import { WorkflowEdge } from "../workflow_parts/WorkflowEdge";
 import { WorkflowNodeCard } from "../workflow_parts/WorkflowNodeCard";
 import { ZoomPill } from "../builder/builder_parts/ZoomPill";
+import { CanvasContextMenu } from "../builder/builder_parts/CanvasContextMenu";
+import { CanvasMenuSheet } from "../builder/builder_parts/CanvasMenuSheet";
 
 // The workflow view's graph: the spec drawn read-only with React Flow (lazy:
 // this module, the library and its stylesheets load the first time a workflow
@@ -53,9 +61,19 @@ import { ZoomPill } from "../builder/builder_parts/ZoomPill";
 // phone (`direction` TB) the graph reads top → bottom, fitted to the width,
 // and the camera moves vertically only, clear of the run sheet
 // (`bottomInset`). Zoom is the builder's pill (+ / − / fit).
+//
+// With `menu` (the run view) a right-click opens the builder's canvas menu,
+// read only (lib/builder/canvasMenu, `mode: "view"`); on a phone a long press
+// opens it as the same sheet. The React Flow canvas is keyed on the device's
+// touch input (hooks/useTouchKey): d3-zoom binds its touch listeners only at
+// mount, so a desktop → phone switch (DevTools' device toolbar) remounts it
+// or a touch pan would do nothing.
 
 const NODE_TYPES: NodeTypes = { [WORKFLOW_NODE_TYPE]: WorkflowNodeCard };
 const EDGE_TYPES: EdgeTypes = { [WORKFLOW_EDGE_TYPE]: WorkflowEdge };
+
+/** The run view picks nothing: the menu's target is a step or the canvas. */
+const NO_SELECTION: WorkflowBuilderSelection = { nodes: [], edges: [] };
 
 const ARIA_LABELS = {
   "node.a11yDescription.default": "Press Enter to show this node's latest execution.",
@@ -88,6 +106,8 @@ export type WorkflowGraphProps = {
   runKey?: string | null;
   /** "Follow" was pressed (the view also follows the newest step in its panel again). */
   onFollow?: () => void;
+  /** The run view's read-only canvas menu (absent: no menu, the browser's own). */
+  menu?: WorkflowGraphMenu;
 };
 
 function GraphCanvas({
@@ -104,6 +124,7 @@ function GraphCanvas({
   bottomInset = 0,
   runKey = null,
   onFollow,
+  menu,
 }: WorkflowGraphProps) {
   const reduceMotion = useReducedMotion() ?? false;
   const flow = useReactFlow();
@@ -195,6 +216,59 @@ function GraphCanvas({
   }, [count, direction, frameAll]);
 
   const showFollow = Boolean(focus) && live && !camera.following;
+  const touchKey = useTouchKey();
+
+  // The read-only canvas menu (right-click; a long press on a phone).
+  const labelOf = React.useCallback(
+    (nodeId: string) => spec.nodes.find((node) => node.id === nodeId)?.label || nodeId,
+    [spec],
+  );
+  const canvasMenu = useCanvasMenu({ selection: NO_SELECTION, labelOf, mobile: menu?.mobile ?? false });
+  const longPressed = React.useRef(false);
+  const longPress = useLongPress({
+    onLongPress: (start) => {
+      longPressed.current = true;
+      canvasMenu.press(start.target, start.x, start.y);
+    },
+  });
+  const menuSections = menu
+    ? canvasMenuSections({
+        mode: "view",
+        target: canvasMenu.menu.target,
+        isEmpty: nodes.length === 0,
+        direction,
+        mobile: menu.mobile,
+        hasRun: menu.hasRun,
+        canEdit: menu.canEdit,
+        canRun: menu.canRun,
+        notLive: menu.notLive,
+        stepStateOf: menu.stepStateOf,
+        actions: {
+          fit: () => {
+            camera.stop();
+            frameAll(true);
+          },
+          zoomIn: () => {
+            camera.stop();
+            void flow.zoomIn({ duration });
+          },
+          zoomOut: () => {
+            camera.stop();
+            void flow.zoomOut({ duration });
+          },
+          zoom100: () => {
+            camera.stop();
+            void flow.zoomTo(1, { duration });
+          },
+          setDirection: menu.onDirection,
+          openEditor: menu.onOpenEditor,
+          copyRunId: menu.onCopyRunId,
+          runAgain: menu.onRunAgain,
+          openStep: menu.onOpenStep,
+          copyOutput: menu.onCopyOutput,
+        },
+      })
+    : [];
 
   const nodeIdFromEvent = (event: React.SyntheticEvent): string | null => {
     const target = event.target as HTMLElement;
@@ -202,10 +276,15 @@ function GraphCanvas({
     return target.getAttribute("data-id");
   };
 
-  return (
+  const canvas = (
     <div
       ref={wrapRef}
       className="relative h-full w-full"
+      onPointerDown={(event) => {
+        longPressed.current = false;
+        if (!menu || event.pointerType === "mouse") return;
+        longPress.start(event.nativeEvent);
+      }}
       onKeyDown={(event) => {
         if (event.key !== "Enter" && event.key !== " ") return;
         const id = nodeIdFromEvent(event);
@@ -215,12 +294,17 @@ function GraphCanvas({
       }}
     >
       <ReactFlow<WorkflowFlowNode, WorkflowFlowEdge>
+        key={touchKey}
         className="agent-map-flow workflow-flow"
         nodes={nodes}
         edges={edges}
         nodeTypes={NODE_TYPES}
         edgeTypes={EDGE_TYPES}
-        onNodeClick={(_, node) => onSelectNode(node.id)}
+        onNodeClick={(_, node) => {
+          // A long press opened the menu: its lift is not a tap.
+          if (longPressed.current) return;
+          onSelectNode(node.id);
+        }}
         fitView={!tb}
         fitViewOptions={fitOptions}
         onInit={() => {
@@ -287,6 +371,20 @@ function GraphCanvas({
         ) : null}
       </AnimatePresence>
     </div>
+  );
+  if (!menu) return canvas;
+  return (
+    <>
+      <CanvasContextMenu sections={menuSections} onTarget={canvasMenu.aim} disabled={menu.mobile}>
+        {canvas}
+      </CanvasContextMenu>
+      <CanvasMenuSheet
+        open={canvasMenu.sheetOpen}
+        title={canvasMenuTitle(canvasMenu.menu.target)}
+        sections={menuSections}
+        onClose={canvasMenu.closeSheet}
+      />
+    </>
   );
 }
 

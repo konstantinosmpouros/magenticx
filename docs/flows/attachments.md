@@ -84,6 +84,8 @@ Attachments and blobs are separate tables with a strict one-to-one relationship.
 
 Files never hit a file system. The entire path is in-memory: browser → base64 string in JSON → decoded bytes → database.
 
+Files are picked from the composer's "+" menu (**Upload files**, `ComposerPlusMenu`), with Ctrl/Cmd+U or Alt/Option+A (only while the composer can take files — elsewhere Ctrl+U stays the browser's), or pasted; all of them reach the same hidden `<input type="file">` and `handleFileUpload`. See [slash-commands § The Composer](slash-commands.md#the-composer) for the menu.
+
 ### Client-Side Validation
 
 `uploadGuards.ts` enforces limits before any network call:

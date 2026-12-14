@@ -8,9 +8,16 @@ import { toastError } from "@/shared/lib/toast";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { TooltipProvider } from "@/shared/ui/tooltip";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
+import {
+  loadWorkflowViewDirection,
+  resolveWorkflowViewDirection,
+  saveWorkflowViewDirection,
+} from "@/shared/lib/workflowViewStorage";
 import type {
   WorkflowExecutionPick,
+  WorkflowGraphMenu,
   WorkflowInputDef,
+  WorkflowLayoutDirection,
   WorkflowRunPanelTab,
   WorkflowViewPageProps,
 } from "@/shared/lib/types";
@@ -121,6 +128,20 @@ export function WorkflowViewPage({
   const [sheetCover, setSheetCover] = React.useState(0);
   const [panelTab, setPanelTab] = React.useState<WorkflowRunPanelTab>("result");
   const [stepOpen, setStepOpen] = React.useState(false);
+  /** The orientation last chosen in this view's canvas menu (localStorage per workflow; never a version). */
+  const [chosen, setChosen] = React.useState<{ id: string; direction: WorkflowLayoutDirection | null }>(() => ({
+    id: workflowId,
+    direction: loadWorkflowViewDirection(workflowId),
+  }));
+  // Another workflow: its own stored choice (read again, no effect needed).
+  const storedOrientation = chosen.id === workflowId ? chosen.direction : loadWorkflowViewDirection(workflowId);
+  const chooseOrientation = React.useCallback(
+    (next: WorkflowLayoutDirection) => {
+      setChosen({ id: workflowId, direction: next });
+      saveWorkflowViewDirection(workflowId, next);
+    },
+    [workflowId],
+  );
   const panelWidth = useRunPanelWidth();
   const stepTest = useRunStepTest({ workflowId, run, onOpenRun: onSelectRun });
 
@@ -148,6 +169,8 @@ export function WorkflowViewPage({
   const afterSourceName = useAfterSourceName(afterSourceIdOfSpec(workflow?.spec ?? workflow?.draft ?? null));
   const runnable = (notLive ? workflow?.draft : workflow?.spec) ?? null;
   const rows = React.useMemo(() => buildTimelineRows(view, spec, catalog), [view, spec, catalog]);
+  // Desktop: the stored choice, else the spec's saved direction, else left → right.
+  const orientation = resolveWorkflowViewDirection(storedOrientation, spec?.layout?.direction);
   const pickedId = pick && pick.runId === shownRunId ? pick.executionId : null;
   const following = pickedId === null;
   const selectedRow =
@@ -176,6 +199,40 @@ export function WorkflowViewPage({
   const chooseNode = (nodeId: string) => {
     const execution = latestExecution(view, nodeId);
     if (execution) choose(execution.executionId);
+  };
+
+  const copyText = async (text: string, done: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast({ title: done });
+    } catch (err) {
+      toastError(toast, "Could not copy", err);
+    }
+  };
+
+  // The graph's read-only canvas menu (right-click; a long press on a phone).
+  const graphMenu: WorkflowGraphMenu = {
+    mobile: isMobile,
+    hasRun: Boolean(shownRunId),
+    canEdit: Boolean(onEdit),
+    canRun: Boolean(runnable),
+    notLive,
+    stepStateOf: (nodeId) => {
+      const execution = shownRunId ? latestExecution(view, nodeId) : null;
+      return { ran: Boolean(execution), hasOutput: execution?.output !== undefined && execution?.output !== null };
+    },
+    onDirection: chooseOrientation,
+    onOpenEditor: () => onEdit?.(),
+    onCopyRunId: () => {
+      if (shownRunId) void copyText(shownRunId, "Run ID copied");
+    },
+    onRunAgain: () => setRunDialogOpen(true),
+    onOpenStep: chooseNode,
+    onCopyOutput: (nodeId) => {
+      const output = latestExecution(view, nodeId)?.output;
+      if (output === undefined || output === null) return;
+      void copyText(typeof output === "string" ? output : JSON.stringify(output, null, 2), "Step output copied");
+    },
   };
 
   const handleStart = async (inputs: Record<string, unknown>) => {
@@ -335,12 +392,13 @@ export function WorkflowViewPage({
                     catalog={catalog}
                     selectedNodeId={openedNodeId}
                     onSelectNode={chooseNode}
-                    direction={isMobile ? "TB" : "LR"}
+                    direction={isMobile ? "TB" : orientation}
                     focus={focus}
                     live={runIsLive}
                     bottomInset={isMobile ? sheetCover : 0}
                     runKey={shownRunId}
                     onFollow={() => setPick(null)}
+                    menu={graphMenu}
                   />
                 </React.Suspense>
               </SectionBoundary>
