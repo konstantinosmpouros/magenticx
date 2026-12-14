@@ -3,7 +3,7 @@ import { FileLock2, GitCommitHorizontal, Lock, ShieldCheck, SquareTerminal } fro
 import { DangerButton, InfoCard } from "@/shared/ui/surfaces";
 import { cn } from "@/shared/lib/utils";
 import type { Agent, AgentSkillAssignments, SkillFile } from "@/shared/lib/types";
-import { folderSize, type SkillPageModel } from "@/features/plugins/lib/skillPage";
+import { folderSize, shortVersion, type SkillPageModel } from "@/features/plugins/lib/skillPage";
 import { AsideLine, AsideRows, SecurityRow } from "../server_parts/AsideRows";
 import { SkillAgents } from "./SkillAgents";
 
@@ -48,7 +48,7 @@ export function SkillAside({
           <AsideLine label="Source">{model.custom ? "Custom" : (model.sourceLabel ?? "Catalogue")}</AsideLine>
           {model.commit ? (
             <AsideLine label="Pinned commit" mono>
-              {model.commit.slice(0, 7)}
+              {shortVersion(model.commit)}
             </AsideLine>
           ) : null}
           {model.licence ? <AsideLine label="Licence">{model.licence}</AsideLine> : null}

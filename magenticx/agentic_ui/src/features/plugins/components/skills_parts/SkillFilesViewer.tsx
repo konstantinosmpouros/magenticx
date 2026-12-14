@@ -12,6 +12,7 @@ import {
 import { buildSkillFileTree, cn } from "@/shared/lib/utils";
 import type { SkillFile, SkillTreeNode } from "@/shared/lib/types";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
+import { useFillAvailableHeight } from "@/features/plugins/hooks/useFillAvailableHeight";
 import { SKILL_ENTRY_FILE, skillFileView } from "@/features/plugins/lib/skillFiles";
 import { SkillFileContent } from "./SkillFileContent";
 
@@ -20,13 +21,24 @@ import { SkillFileContent } from "./SkillFileContent";
  * and a built-in skill's fold): the file tree on the left, the selected
  * file's one content panel on the right (SkillFileContent), SKILL.md chosen
  * first. On a phone the tree gives way to a file picker above the panel.
- * The tree always shows, even for a skill that is only SKILL.md.
+ * The tree shows even for a skill that is only SKILL.md; a button in the
+ * panel's header hides it to give the file the full width, and brings it back.
+ * With `fill` (the skill page) both panes run to the bottom of the screen;
+ * otherwise (a built-in skill's fold) they keep a fixed 26rem.
  */
+
+/**
+ * Room left under the panes: the Plugins body's bottom padding (`pb-16`), so
+ * the page ends exactly at the screen's bottom and does not scroll.
+ */
+const FILL_GAP = 64;
 
 type SkillFilesViewerProps = {
   files: SkillFile[];
   fallbackContent: string;
   prefersReducedMotion: boolean | null;
+  /** Run the panes to the bottom of the screen instead of a fixed height. */
+  fill?: boolean;
 };
 
 /** The tree's glyph for a file, by the way the viewer shows it. */
@@ -43,7 +55,10 @@ export default function SkillFilesViewer({
   files: givenFiles,
   fallbackContent,
   prefersReducedMotion,
+  fill = false,
 }: SkillFilesViewerProps) {
+  const [treeOpen, setTreeOpen] = useState(true);
+  const filled = useFillAvailableHeight<HTMLDivElement>(FILL_GAP);
   // The tree always shows, even for a skill that is only SKILL.md: with no
   // file list, the parsed body stands in as that one file.
   const files = useMemo<SkillFile[]>(
@@ -91,8 +106,16 @@ export default function SkillFilesViewer({
       };
 
   return (
-    <div className="grid gap-3 md:grid-cols-[minmax(0,13rem),1fr]">
-      <div className="md:hidden">
+    <div
+      ref={fill ? filled.ref : undefined}
+      style={fill && filled.height ? { height: filled.height } : undefined}
+      className={cn(
+        "flex flex-col gap-3 md:grid md:grid-rows-1",
+        treeOpen ? "md:grid-cols-[minmax(0,13rem),1fr]" : "md:grid-cols-1",
+        !fill && "md:h-[26rem]",
+      )}
+    >
+      <div className="shrink-0 md:hidden">
         <Select value={activeFile?.path} onValueChange={setActivePath}>
           <SelectTrigger aria-label="File" className="h-10 rounded-xl font-mono text-xs">
             <SelectValue />
@@ -108,7 +131,10 @@ export default function SkillFilesViewer({
       </div>
       <nav
         aria-label="Files"
-        className="scrollbar-muted hidden h-[26rem] overflow-y-auto rounded-[1.1rem] bg-muted/40 p-2 md:block"
+        className={cn(
+          "scrollbar-muted hidden min-h-0 overflow-y-auto rounded-[1.1rem] bg-muted/40 p-2",
+          treeOpen && "md:block",
+        )}
       >
         {flatRows.map(({ node, depth }) => {
           const indent = { paddingLeft: `${depth * 14 + 8}px` };
@@ -152,11 +178,15 @@ export default function SkillFilesViewer({
         })}
       </nav>
 
-      <div className="min-w-0">
+      <div className={cn("min-h-0 min-w-0 flex-1", !fill && "max-md:h-[26rem]")}>
         <AnimatePresence mode="wait" initial={false}>
           {activeFile ? (
-            <motion.div key={activeFile.path} {...motionProps}>
-              <SkillFileContent file={activeFile} />
+            <motion.div key={activeFile.path} {...motionProps} className="h-full">
+              <SkillFileContent
+                file={activeFile}
+                treeOpen={treeOpen}
+                onToggleTree={() => setTreeOpen((open) => !open)}
+              />
             </motion.div>
           ) : null}
         </AnimatePresence>

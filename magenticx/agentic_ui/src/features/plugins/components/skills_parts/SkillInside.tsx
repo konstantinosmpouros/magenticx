@@ -29,7 +29,7 @@ export function SkillInside({
           <Skeleton className="h-3 w-2/3" />
         </div>
       ) : (
-        <SkillFilesViewer files={files} fallbackContent={content} prefersReducedMotion={reduceMotion} />
+        <SkillFilesViewer files={files} fallbackContent={content} prefersReducedMotion={reduceMotion} fill />
       )}
     </InfoCard>
   );

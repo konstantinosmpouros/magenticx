@@ -52,9 +52,31 @@ export const catalogueSkillModel = (skill: CatalogueSkill): SkillPageModel => ({
 /** SKILL.md without its frontmatter fence, for the rendered preview. */
 export const skillBody = (markdown: string): string => markdown.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n+/, "");
 
+/**
+ * A file's size in bytes: the size the backend recorded, else (some sources
+ * send none, or 0) measured from the content itself — UTF-8 bytes for text,
+ * the decoded length for base64.
+ */
+export const skillFileBytes = (file: SkillFile): number => {
+  if (file.size) return file.size;
+  if (file.encoding === "base64") {
+    const body = file.content.replace(/\s/g, "");
+    const padding = body.endsWith("==") ? 2 : body.endsWith("=") ? 1 : 0;
+    return Math.max(0, Math.floor((body.length * 3) / 4) - padding);
+  }
+  return new TextEncoder().encode(file.content).length;
+};
+
 /** The folder's size in words: "4.2 KB · 3 files" (binary files count by their size too). */
 export const folderSize = (files: readonly SkillFile[]): string => {
-  const bytes = files.reduce((total, file) => total + (file.size ?? 0), 0);
+  const bytes = files.reduce((total, file) => total + skillFileBytes(file), 0);
   const size = bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`;
   return `${size} · ${files.length} ${files.length === 1 ? "file" : "files"}`;
 };
+
+/**
+ * A pinned version, short: a commit reads as git does (7 characters); a
+ * publisher digest keeps its scheme so it is not mistaken for a commit.
+ */
+export const shortVersion = (commit: string): string =>
+  commit.startsWith("sha256:") ? `sha256:${commit.slice(7, 15)}` : commit.slice(0, 7);
