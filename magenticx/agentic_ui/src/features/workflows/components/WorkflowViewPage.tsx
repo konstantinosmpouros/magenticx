@@ -1,11 +1,10 @@
 import * as React from "react";
-import { CircleAlert, Flag } from "lucide-react";
+import { CircleAlert } from "lucide-react";
 
 import { useIsMobile } from "@/shared/hooks/use-mobile";
 import { cn } from "@/shared/lib/utils";
 import { useToast } from "@/shared/hooks/use-toast";
 import { toastError } from "@/shared/lib/toast";
-import { Sheet, SheetContent, SheetTitle } from "@/shared/ui/sheet";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { TooltipProvider } from "@/shared/ui/tooltip";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
@@ -25,12 +24,14 @@ import { latestExecution } from "@/features/workflows/lib/graph";
 import { isLiveRunStatus } from "@/features/workflows/lib/runStatus";
 import { RUN_STATUS_META } from "@/features/workflows/lib/status";
 import { buildTimelineRows } from "@/features/workflows/lib/timeline";
-import { isTestRun } from "@/features/workflows/lib/testRun";
+import { isPinnableKind, isTestRun } from "@/features/workflows/lib/testRun";
+import { runCameraFocus, runSheetSummary } from "@/features/workflows/lib/runView";
 import { useRunSpec } from "@/features/workflows/hooks/useRunSpec";
-import { RunFeed } from "./workflow_view_parts/RunFeed";
+import { useRunStepTest } from "@/features/workflows/hooks/useRunStepTest";
 import { RunInputDialog } from "./workflow_view_parts/RunInputDialog";
 import { RunPanel } from "./workflow_view_parts/RunPanel";
 import { RunPicker } from "./workflow_view_parts/RunPicker";
+import { RunSheet } from "./workflow_view_parts/RunSheet";
 import { SectionBoundary } from "@/shared/ui/SectionBoundary";
 import { StatusIcon } from "./workflow_view_parts/StatusChip";
 import {
@@ -66,11 +67,18 @@ function GraphFallback() {
  * The workflow view (plan 38, step 2), in place of the chat body: the header
  * (name, run picker, Cancel while live, Run ▸ with a form generated from the
  * spec's inputs), then the graph across the full height with the run's
- * overlay, and beside it the run panel — **Result** first (what the run
- * produced, where it failed or waits), **Steps** for the timeline and each
- * step's details (a graph node opens its step there). On a phone the graph
- * takes the screen; a "Result" button and a tapped node open the run as a
- * feed in a sheet — the result, then the steps as cards opening in place.
+ * overlay, and beside it the run panel (420px, resizable) — **Result**
+ * first (what the run produced, where it failed or waits), **Steps** for the
+ * timeline, and a step's detail docked in it (Test, Data; a graph node opens
+ * its step there). On a phone (plan 50 R8) the header is one row, the graph
+ * reads top → bottom, and the run panel lives in the run sheet: it peeks
+ * (status, one line) and opens (drag handle or tap); a tapped node opens its
+ * step in it.
+ *
+ * The live camera (plan 50 R8, `WorkflowGraph` + `lib/runView`) follows the
+ * step that started last while the run is live, shows the step whose detail
+ * is open, and an ended run's failed step; a user's pan stops it, "Follow"
+ * resumes it.
  *
  * Selection: until the user picks an execution the view follows the newest
  * one (so a live run walks along by itself); a pick — a timeline row or a
@@ -105,18 +113,19 @@ export function WorkflowViewPage({
   const [confirmDelete, setConfirmDelete] = React.useState(false);
   const { remove: removeWorkflow } = useWorkflowMutations();
   const [pick, setPick] = React.useState<WorkflowExecutionPick | null>(null);
+  /** The phone's run sheet: open, or peeking. */
   const [sheetOpen, setSheetOpen] = React.useState(false);
+  /** How much of the graph the run sheet covers (px), for the camera. */
+  const [sheetCover, setSheetCover] = React.useState(0);
   const [panelTab, setPanelTab] = React.useState<WorkflowRunPanelTab>("result");
   const [stepOpen, setStepOpen] = React.useState(false);
-  /** The step a tapped node opens in the phone's feed. */
-  const [feedOpenId, setFeedOpenId] = React.useState<string | null>(null);
   const panelWidth = useRunPanelWidth();
+  const stepTest = useRunStepTest({ workflowId, run, onOpenRun: onSelectRun });
 
   // Another run opens on its result.
   React.useEffect(() => {
     setPanelTab("result");
     setStepOpen(false);
-    setFeedOpenId(null);
   }, [shownRunId]);
 
   const runIsLive = Boolean(run && isLiveRunStatus(run.status));
@@ -146,14 +155,19 @@ export function WorkflowViewPage({
   const choose = (executionId: string) => {
     if (!shownRunId) return;
     setPick({ runId: shownRunId, executionId });
-    if (isMobile) {
-      setFeedOpenId(executionId);
-      setSheetOpen(true);
-    } else {
-      setPanelTab("steps");
-      setStepOpen(true);
-    }
+    setPanelTab("steps");
+    setStepOpen(true);
+    if (isMobile) setSheetOpen(true);
   };
+
+  // The step whose detail shows (the phone: only while the sheet is open).
+  const openedNodeId =
+    panelTab === "steps" && stepOpen && (!isMobile || sheetOpen) ? selected?.nodeId ?? null : null;
+  const focus = runCameraFocus({ run, view: shownRunId ? view : null, spec, openedNodeId });
+  const pinnable = React.useCallback(
+    (kind: string) => isPinnableKind(kind, catalog.find((entry) => entry.kind === kind)),
+    [catalog],
+  );
 
   const chooseNode = (nodeId: string) => {
     const execution = latestExecution(view, nodeId);
@@ -251,6 +265,8 @@ export function WorkflowViewPage({
         onFollow={() => setPick(null)}
         isLive={runIsLive}
         onResume={resume}
+        test={stepTest}
+        pinnable={pinnable}
       />
     );
   }
@@ -271,6 +287,7 @@ export function WorkflowViewPage({
                 loadingMore={runsLoading}
                 onLoadMore={loadMore}
                 now={now}
+                compact={isMobile}
               />
             ) : null
           }
@@ -288,6 +305,7 @@ export function WorkflowViewPage({
           now={now}
           onSetSchedulePaused={(paused) => void handleSchedulePaused(paused)}
           scheduleBusy={scheduleBusy}
+          compact={isMobile}
         />
 
         {runError ? (
@@ -310,8 +328,14 @@ export function WorkflowViewPage({
                     schedule={workflow.schedule ?? null}
                     view={shownRunId ? view : null}
                     catalog={catalog}
-                    selectedNodeId={stepOpen || sheetOpen ? selected?.nodeId ?? null : null}
+                    selectedNodeId={openedNodeId}
                     onSelectNode={chooseNode}
+                    direction={isMobile ? "TB" : "LR"}
+                    focus={focus}
+                    live={runIsLive}
+                    bottomInset={isMobile ? sheetCover : 0}
+                    runKey={shownRunId}
+                    onFollow={() => setPick(null)}
                   />
                 </React.Suspense>
               </SectionBoundary>
@@ -321,25 +345,19 @@ export function WorkflowViewPage({
               </p>
             )}
             {isMobile && run ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setFeedOpenId(null);
-                  setSheetOpen(true);
-                }}
-                className="absolute bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-10 inline-flex items-center gap-2 rounded-full bg-primary motion-safe:duration-300 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-90 motion-safe:slide-in-from-bottom-3 px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-[0_10px_28px_-10px_hsl(var(--primary)/0.9)] transition-transform active:scale-[0.97] focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              <RunSheet
+                open={sheetOpen}
+                onOpenChange={setSheetOpen}
+                onCoveredChange={setSheetCover}
+                icon={<StatusIcon meta={RUN_STATUS_META[run.status]} className="h-4 w-4" />}
+                {...runSheetSummary({ run, view, spec })}
               >
-                {run.status === "succeeded" ? (
-                  <Flag className="h-4 w-4" aria-hidden />
-                ) : (
-                  <StatusIcon meta={RUN_STATUS_META[run.status]} className="h-4 w-4 text-primary-foreground" />
-                )}
-                Result
-              </button>
+                <SectionBoundary label="run">{panel}</SectionBoundary>
+              </RunSheet>
             ) : null}
             {isMobile && noRuns && spec ? (
-              <div className="absolute inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-10 rounded-2xl border border-border/60 bg-background/95 shadow-lg backdrop-blur">
-                <NoRunsState onRun={() => setRunDialogOpen(true)} />
+              <div className="absolute inset-x-0 bottom-0 z-10 rounded-t-[1.6rem] border-t border-border bg-card pb-[env(safe-area-inset-bottom)] shadow-[0_-18px_48px_-28px_hsl(var(--foreground)/0.5)]">
+                <NoRunsState compact onRun={() => setRunDialogOpen(true)} />
               </div>
             ) : null}
           </div>
@@ -348,7 +366,7 @@ export function WorkflowViewPage({
               ref={panelWidth.panelRef}
               aria-label="Run"
               className={cn(
-                "relative flex min-w-0 flex-shrink-0 flex-col border-l border-border/60 bg-background",
+                "relative flex min-w-0 flex-shrink-0 flex-col border-l border-border/60 bg-card",
                 !panelWidth.dragging &&
                   "transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
               )}
@@ -397,20 +415,6 @@ export function WorkflowViewPage({
         onConfirm={handleDelete}
       />
 
-      {isMobile && run ? (
-        <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-          <SheetContent
-            side="bottom"
-            aria-describedby={undefined}
-            className="slim-scrollbar h-[88dvh] overflow-y-auto overflow-x-hidden rounded-t-[1.4rem] px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-6"
-          >
-            <SheetTitle className="mb-4 text-base font-semibold">{name}</SheetTitle>
-            <SectionBoundary label="run">
-              <RunFeed run={run} view={view} rows={rows} now={now} openId={feedOpenId} onResume={resume} />
-            </SectionBoundary>
-          </SheetContent>
-        </Sheet>
-      ) : null}
     </TooltipProvider>
   );
 }

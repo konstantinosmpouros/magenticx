@@ -386,7 +386,7 @@ describe("llm run text", () => {
     const execution = view.executions.find((entry) => entry.executionId === "ask#1");
     expect(execution?.text).toBe("The answer is 42.");
     render(<ExecutionDetails execution={execution!} label="Ask" kindLabel="LLM" onResume={vi.fn()} />);
-    const panel = screen.getByRole("tabpanel");
+    const panel = screen.getByTestId("execution-data-panel");
     expect(within(panel).getByRole("region", { name: "Response" })).toHaveTextContent("The answer is 42.");
   });
 });

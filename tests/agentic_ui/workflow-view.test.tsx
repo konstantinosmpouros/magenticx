@@ -5,7 +5,6 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import WorkflowGraph from "@/features/workflows/components/workflow_view_parts/WorkflowGraph";
 import { ExecutionTimeline } from "@/features/workflows/components/workflow_view_parts/ExecutionTimeline";
 import { ExecutionDetails } from "@/features/workflows/components/workflow_view_parts/ExecutionDetails";
-import { RunFeed } from "@/features/workflows/components/workflow_view_parts/RunFeed";
 import { RunInputDialog } from "@/features/workflows/components/workflow_view_parts/RunInputDialog";
 import { WorkflowViewPage } from "@/features/workflows/components/WorkflowViewPage";
 import { WorkflowNodeCard } from "@/features/workflows/components/workflow_parts/WorkflowNodeCard";
@@ -823,7 +822,7 @@ describe("details panel", () => {
     ],
   });
 
-  it("opens on Output and switches through every tab", () => {
+  it("opens on Output and switches through every view of its Data (segmented)", () => {
     render(
       <ExecutionDetails
         execution={detailed}
@@ -832,22 +831,22 @@ describe("details panel", () => {
         onResume={vi.fn()}
       />,
     );
-    const tabs = screen.getAllByRole("tab");
-    expect(tabs.map((tab) => tab.textContent?.replace(/\d+$/, ""))).toEqual([
+    const options = within(screen.getByRole("radiogroup", { name: "Execution data" })).getAllByRole("radio");
+    expect(options.map((option) => option.textContent)).toEqual([
       "Output",
       "Input",
       "Saved",
-      "Tool calls",
+      "Tool calls (1)",
     ]);
-    const panel = () => screen.getByRole("tabpanel");
-    expect(screen.getByRole("tab", { name: "Output" })).toHaveAttribute("aria-selected", "true");
+    const panel = () => screen.getByTestId("execution-data-panel");
+    expect(screen.getByRole("radio", { name: "Output" })).toHaveAttribute("aria-checked", "true");
     expect(within(panel()).getByText("Checked the status.")).toBeInTheDocument();
     expect(within(panel()).getByText("200")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("tab", { name: "Input" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Input" }));
     expect(within(panel()).getByText(/api\.example\.test/)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("tab", { name: /Saved/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /Saved/ }));
     // The engine's own write (the result) comes first, then the variable, a plain Set.
     expect(within(panel()).getByText("nodes.poll.output")).toBeInTheDocument();
     expect(within(panel()).getByText(/Run 2 \(nodes\.poll\.outputs\.1\)/)).toBeInTheDocument();
@@ -855,7 +854,7 @@ describe("details panel", () => {
     expect(within(panel()).getByText("Set")).toBeInTheDocument();
     expect(within(panel()).queryByText("Appended")).toBeNull();
 
-    fireEvent.click(screen.getByRole("tab", { name: /Tool calls/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /Tool calls/ }));
     expect(within(panel()).getAllByRole("listitem")).toHaveLength(1);
   });
 
@@ -884,8 +883,8 @@ describe("details panel", () => {
         onResume={vi.fn()}
       />,
     );
-    fireEvent.click(screen.getByRole("tab", { name: /Saved/ }));
-    const panel = screen.getByRole("tabpanel");
+    fireEvent.click(screen.getByRole("radio", { name: /Saved/ }));
+    const panel = screen.getByTestId("execution-data-panel");
     expect(within(panel).getByText("nodes.ask.output")).toBeInTheDocument();
     expect(within(panel).getByText("conversations.chat")).toBeInTheDocument();
     expect(within(panel).getByText("2 messages added to the conversation.")).toBeInTheDocument();
@@ -901,8 +900,8 @@ describe("details panel", () => {
         onResume={vi.fn()}
       />,
     );
-    fireEvent.click(screen.getByRole("tab", { name: /Saved/ }));
-    expect(screen.getByRole("tabpanel")).toHaveTextContent("The step failed, so it saved nothing.");
+    fireEvent.click(screen.getByRole("radio", { name: /Saved/ }));
+    expect(screen.getByTestId("execution-data-panel")).toHaveTextContent("The step failed, so it saved nothing.");
   });
 
   it("shows the execution's error", () => {
@@ -1209,7 +1208,9 @@ describe("workflow view page", () => {
     // A pick in Steps stops following; the details show the picked execution.
     fireEvent.click(screen.getByRole("tab", { name: /Steps/ }));
     fireEvent.click(await screen.findByRole("option", { name: /Run 2/ }));
-    expect(await screen.findByRole("region", { name: "Poll API details" })).toHaveTextContent("Run 2");
+    expect(await screen.findByRole("region", { name: "Poll API details" })).toBeInTheDocument();
+    // The step detail (plan 50 R8): the step's own runs, the picked one selected.
+    expect(screen.getByRole("tab", { name: "Run 2" })).toHaveAttribute("aria-selected", "true");
 
     fireEvent.click(screen.getByRole("button", { name: /Cancel/ }));
     await waitFor(() => expect(state.cancel).toHaveBeenCalled());
@@ -1230,7 +1231,7 @@ describe("workflow view page", () => {
     expect(await screen.findByRole("region", { name: "Poll API details" })).toBeInTheDocument();
     fireEvent.click(await screen.findByRole("button", { name: "Next step" }));
     await waitFor(() =>
-      expect(screen.getByRole("region", { name: "Poll API details" })).toHaveTextContent("Run 3"),
+      expect(screen.getByRole("tab", { name: "Run 3" })).toHaveAttribute("aria-selected", "true"),
     );
     fireEvent.click(screen.getByRole("button", { name: /All steps/ }));
     expect(await screen.findByRole("listbox", { name: "Executions" })).toBeInTheDocument();
@@ -1244,17 +1245,17 @@ describe("workflow view page", () => {
     const first = renderPage("r2");
     const handle = screen.getByRole("separator", { name: "Resize the run panel" });
     const panel = screen.getByRole("complementary", { name: "Run" });
-    expect(handle).toHaveAttribute("aria-valuenow", "440");
+    expect(handle).toHaveAttribute("aria-valuenow", "420");
     fireEvent.keyDown(handle, { key: "ArrowLeft" });
-    expect(handle).toHaveAttribute("aria-valuenow", "464");
-    expect(panel.style.width).toBe("464px");
+    expect(handle).toHaveAttribute("aria-valuenow", "444");
+    expect(panel.style.width).toBe("444px");
     fireEvent.keyDown(handle, { key: "End" });
     expect(handle).toHaveAttribute("aria-valuenow", "340");
     first.unmount();
     renderPage("r2");
     expect(screen.getByRole("separator", { name: "Resize the run panel" })).toHaveAttribute("aria-valuenow", "340");
     fireEvent.doubleClick(screen.getByRole("separator", { name: "Resize the run panel" }));
-    expect(screen.getByRole("separator", { name: "Resize the run panel" })).toHaveAttribute("aria-valuenow", "440");
+    expect(screen.getByRole("separator", { name: "Resize the run panel" })).toHaveAttribute("aria-valuenow", "420");
     // The header's actions: the primary Run, then the ⋯ menu last.
     const run = screen.getByRole("button", { name: "Run" });
     const more = screen.queryByRole("button", { name: "More actions" });
@@ -1302,31 +1303,5 @@ describe("workflow view page", () => {
     hooks.useWorkflowRun.mockReturnValue(runState(null, emptyView));
     renderPage();
     expect(screen.getByRole("alert")).toHaveTextContent("Not found.");
-  });
-});
-
-describe("run feed (the phone's panel)", () => {
-  it("shows the result first, then each step as a card that opens in place", () => {
-    const rows = buildTimelineRows(view, spec, catalog);
-    const target = rows.find((row) => row.label === "Poll API" && row.execution.iteration === 2)!;
-    render(
-      <RunFeed
-        run={runRow({ id: "r2" })}
-        view={view}
-        rows={rows}
-        now={Date.parse("2026-11-04T10:02:00Z")}
-        openId={target.execution.executionId}
-        onResume={vi.fn(async () => undefined)}
-      />,
-    );
-    expect(screen.getByRole("region", { name: "Run result" })).toBeInTheDocument();
-    const steps = screen.getByRole("region", { name: "Steps" });
-    expect(within(steps).getAllByRole("listitem")).toHaveLength(rows.length);
-    // The step opened from the graph is expanded; the others are folded.
-    const expanded = within(steps).getAllByRole("button", { expanded: true });
-    expect(expanded).toHaveLength(1);
-    expect(expanded[0]).toHaveTextContent("Poll API");
-    fireEvent.click(expanded[0]);
-    expect(within(steps).queryAllByRole("button", { expanded: true })).toHaveLength(0);
   });
 });

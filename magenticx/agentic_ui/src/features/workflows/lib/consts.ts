@@ -61,7 +61,13 @@ export const VIEW_MOTION = {
 } as const;
 
 /** The run view's side panel width (px): its bounds, default and keyboard step. */
-export const RUN_PANEL_WIDTH = { min: 340, max: 760, initial: 440, step: 24 } as const;
+export const RUN_PANEL_WIDTH = { min: 340, max: 760, initial: 420, step: 24 } as const;
+
+/**
+ * The phone's run sheet (plan 50 R8): its peek height (px; the summary line
+ * and the handle) and how much of the view it covers open.
+ */
+export const RUN_SHEET = { peek: 112, openShare: 0.74 } as const;
 
 /** The run panel keeps at least this share of the window for the graph. */
 export const RUN_PANEL_MAX_SHARE = 0.6;

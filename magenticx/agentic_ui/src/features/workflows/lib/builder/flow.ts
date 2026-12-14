@@ -10,6 +10,7 @@ import type { WorkflowFlowEdge, WorkflowFlowNode, WorkflowNoteFlowNode } from "@
 import { nodeLabel } from "@/features/workflows/lib/kinds";
 import {
   backEdgeFloor,
+  backEdgeSide,
   cardHandleTop,
   findBackEdges,
   LAYOUT_GAP,
@@ -353,20 +354,6 @@ export function flowToSpec(
       }),
     ),
   };
-}
-
-/** Top → bottom: how far left of the cards between its ends a back-edge runs. */
-function backEdgeSide(boxes: Record<string, LayoutBox>, sourceId: string, targetId: string): number {
-  const source = boxes[sourceId];
-  const target = boxes[targetId];
-  if (!source || !target) return 0;
-  const top = Math.min(source.y, target.y);
-  const bottom = Math.max(source.y + source.height, target.y + target.height);
-  let left = Math.min(source.x, target.x);
-  for (const box of Object.values(boxes)) {
-    if (box.y < bottom && box.y + box.height > top) left = Math.min(left, box.x);
-  }
-  return left - 28;
 }
 
 /**

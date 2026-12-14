@@ -19,15 +19,18 @@ import { ERROR_BRANCH } from "@/shared/lib/workflowStepSettings";
 import { kindView, nodeLabel } from "./kinds";
 import {
   backEdgeFloor,
+  backEdgeSide,
   cardHandleTop,
   findBackEdges,
   layoutIsClean,
   layoutWorkflow,
+  layoutWorkflowTB,
   type LayoutBox,
   type LayoutPoint,
 } from "./layout";
 import {
   NODE_CARD,
+  NODE_CARD_TB,
   NOTE_NODE_TYPE,
   WORKFLOW_EDGE_TYPE,
   WORKFLOW_NODE_TYPE,
@@ -116,6 +119,7 @@ export function buildWorkflowFlow({
   layout = "smart",
   schedule = null,
   now = new Date(),
+  direction = "LR",
 }: {
   spec: WorkflowSpec;
   view: WorkflowRunView | null;
@@ -127,6 +131,11 @@ export function buildWorkflowFlow({
   /** The workflow's live schedule: the schedule trigger's subtitle reads from it. */
   schedule?: WorkflowSchedule | null;
   now?: Date;
+  /**
+   * Which way the graph reads: left → right (the spec's positions when clean),
+   * or top → bottom (the phone, plan 50 D3: always the auto-layout).
+   */
+  direction?: "LR" | "TB";
 }): WorkflowFlow {
   // A run that has started touching nodes fades the ones it has not reached.
   const runTouched = Boolean(view && view.executions.length > 0);
@@ -141,7 +150,7 @@ export function buildWorkflowFlow({
     const node = spec.nodes.find((entry) => entry.id === id);
     return kindInfoOf.get(id)?.isTrigger ?? Boolean(node?.kind.startsWith("trigger."));
   };
-  const heightOf = (id: string) => nodeCardHeight(branchesOf.get(id)?.length ?? 0);
+  const heightOf = (id: string) => nodeCardHeight(branchesOf.get(id)?.length ?? 0, direction);
   const handleTop = (id: string, branch: string | null | undefined) =>
     cardHandleTop(branchesOf.get(id) ?? [], branch);
 
@@ -157,13 +166,28 @@ export function buildWorkflowFlow({
   );
   const backEdges = findBackEdges(spec.nodes, spec.edges, isTrigger);
   let boxes = boxesAt(specPositions);
-  const useSpec =
-    layout === "spec" ||
-    (layout === "smart" && layoutIsClean(boxes, spec.edges, backEdges, handleTop));
-  if (!useSpec) {
-    boxes = boxesAt(
-      layoutWorkflow(spec.nodes, spec.edges, { heightOf, handleTop, isTrigger }).positions,
+  if (direction === "TB") {
+    const tb = layoutWorkflowTB(spec.nodes, spec.edges, {
+      heightOf,
+      branchesOf: (id) => branchesOf.get(id) ?? [],
+      isTrigger,
+      width: NODE_CARD_TB.width,
+    });
+    boxes = Object.fromEntries(
+      spec.nodes.map((node) => [
+        node.id,
+        { ...tb.positions[node.id], width: tb.widths[node.id] ?? NODE_CARD_TB.width, height: heightOf(node.id) },
+      ]),
     );
+  } else {
+    const useSpec =
+      layout === "spec" ||
+      (layout === "smart" && layoutIsClean(boxes, spec.edges, backEdges, handleTop));
+    if (!useSpec) {
+      boxes = boxesAt(
+        layoutWorkflow(spec.nodes, spec.edges, { heightOf, handleTop, isTrigger }).positions,
+      );
+    }
   }
 
   const nodes: WorkflowFlowNode[] = spec.nodes.map((node) => {
@@ -190,13 +214,14 @@ export function buildWorkflowFlow({
       id: node.id,
       type: WORKFLOW_NODE_TYPE,
       position: { x: boxes[node.id].x, y: boxes[node.id].y },
-      width: NODE_CARD.width,
+      width: boxes[node.id].width,
       height: boxes[node.id].height,
       ariaLabel: [
         label,
         kind.label,
         status ? `last ${status}` : "not run",
         executions.length > 1 ? `ran ${executions.length} times` : null,
+        (last?.attempt ?? 1) > 1 ? `attempt ${last?.attempt}` : null,
       ]
         .filter(Boolean)
         .join(", "),
@@ -215,6 +240,8 @@ export function buildWorkflowFlow({
         selected: node.id === selectedNodeId,
         dimmed: runTouched && executions.length === 0,
         takenBranch: finished?.branch ?? null,
+        ...((last?.attempt ?? 1) > 1 ? { attempt: last?.attempt ?? null } : {}),
+        ...(direction === "TB" ? { direction } : {}),
         ...(subtitle ? { subtitle: subtitle.text, subtitlePaused: subtitle.paused } : {}),
       },
     };
@@ -259,7 +286,9 @@ export function buildWorkflowFlow({
           failed,
           untaken,
           back,
-          floorY: back ? backEdgeFloor(boxes, edge.source, edge.target) : undefined,
+          floorY: back && direction === "LR" ? backEdgeFloor(boxes, edge.source, edge.target) : undefined,
+          ...(back && direction === "TB" ? { sideX: backEdgeSide(boxes, edge.source, edge.target) } : {}),
+          ...(direction === "TB" ? { direction } : {}),
         },
       };
     });

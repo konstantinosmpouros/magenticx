@@ -1,4 +1,4 @@
-import { ChevronDown, History, Loader2 } from "lucide-react";
+import { ChevronDown, FlaskConical, History, Loader2 } from "lucide-react";
 
 import {
   DropdownMenu,
@@ -25,13 +25,16 @@ type RunPickerProps = {
   loadingMore: boolean;
   onLoadMore: () => void;
   now: number;
+  /** The phone's header: a small 36px pill (status, when, a flask for a test run). */
+  compact?: boolean;
 };
 
 /**
  * The header's run picker: the selected run on the button (status icon and
  * when), the runs newest first in the menu — status, time, trigger — and
  * "Load more" at the foot, which keeps the menu open. A test run of the
- * draft (plan 50 R7) carries a "Test" badge, on the button and in the list.
+ * draft (plan 50 R7) carries a "Test" badge, on the button and in the list
+ * (`compact`: a flask on the button).
  */
 export function RunPicker({
   runs,
@@ -41,6 +44,7 @@ export function RunPicker({
   loadingMore,
   onLoadMore,
   now,
+  compact = false,
 }: RunPickerProps) {
   const selected = runs.find((run) => run.id === selectedRunId) ?? null;
   const selectedMeta = selected ? RUN_STATUS_META[selected.status] : null;
@@ -49,7 +53,11 @@ export function RunPicker({
       <DropdownMenuTrigger
         // The one button of the header's row that gives way on a narrow
         // screen: its label truncates so Edit and Run always fit.
-        className={cn(SECONDARY_BUTTON, "min-w-0 max-w-[16rem] flex-shrink")}
+        className={
+          compact
+            ? "touch-hit relative inline-flex h-9 min-w-0 max-w-[8.5rem] flex-shrink items-center gap-1 rounded-full border border-border/70 pl-2.5 pr-2 text-[12.5px] font-medium text-foreground transition-colors focus-ring data-[state=open]:bg-[hsl(var(--hover-surface))]"
+            : cn(SECONDARY_BUTTON, "min-w-0 max-w-[16rem] flex-shrink")
+        }
         aria-label={
           selected
             ? `${selected.mode === "test" ? "Test run" : "Run"} from ${formatRelativeTime(selected.startedAt, now)}, change run`
@@ -64,7 +72,13 @@ export function RunPicker({
         <span className="min-w-0 truncate">
           {selected ? formatRelativeTime(selected.startedAt, now) : "Runs"}
         </span>
-        {selected?.mode === "test" ? <TestRunBadge /> : null}
+        {selected?.mode === "test" ? (
+          compact ? (
+            <FlaskConical className="h-3.5 w-3.5 flex-shrink-0 text-[hsl(var(--warning))]" aria-hidden />
+          ) : (
+            <TestRunBadge />
+          )
+        ) : null}
         <ChevronDown className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" aria-hidden />
       </DropdownMenuTrigger>
       <DropdownMenuContent

@@ -535,6 +535,20 @@ export function layoutIsClean(
   return true;
 }
 
+/** Top → bottom: how far left of the cards between its ends a back-edge runs. */
+export function backEdgeSide(boxes: Record<string, LayoutBox>, sourceId: string, targetId: string): number {
+  const source = boxes[sourceId];
+  const target = boxes[targetId];
+  if (!source || !target) return 0;
+  const top = Math.min(source.y, target.y);
+  const bottom = Math.max(source.y + source.height, target.y + target.height);
+  let left = Math.min(source.x, target.x);
+  for (const box of Object.values(boxes)) {
+    if (box.y < bottom && box.y + box.height > top) left = Math.min(left, box.x);
+  }
+  return left - 28;
+}
+
 /**
  * How far below the cards a back-edge's arc runs: under every card whose
  * column lies between its two ends (plus its own two cards), with room to spare.

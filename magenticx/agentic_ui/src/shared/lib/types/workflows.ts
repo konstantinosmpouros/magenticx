@@ -595,6 +595,8 @@ export type WorkflowNodeCardData = {
   off?: boolean;
   /** Edit mode: test runs use its pinned output ("Pinned"). */
   pinned?: boolean;
+  /** View mode: the try its last execution ended on, when it was retried (>1). */
+  attempt?: number | null;
 };
 
 /**

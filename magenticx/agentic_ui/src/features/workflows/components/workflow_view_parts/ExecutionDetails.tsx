@@ -16,7 +16,7 @@ import { StatusChip } from "./StatusChip";
 import { ToolCallList } from "./ToolCallList";
 import { StepInput, StepOutput } from "./StepOutput";
 import { ValueTree } from "./ValueTree";
-import { UnderlineTabs } from "@/shared/ui/underline-tabs";
+import { Segmented } from "@/shared/ui/segmented";
 import { PanelSection } from "@/shared/ui/panel";
 
 type ExecutionDetailsProps = {
@@ -28,8 +28,10 @@ type ExecutionDetailsProps = {
   /** How many times this step ran in the run; "Run N" shows only above 1. */
   passes?: number;
   onResume: (decision: WorkflowApprovalDecision, comment?: string) => Promise<void>;
-  /** Hide the title row (the mobile sheet shows its own). */
+  /** Hide the title row (the step detail's panel header shows its own). */
   hideTitle?: boolean;
+  /** Sections between the error / approval and the Data (the step detail's Test). */
+  extra?: React.ReactNode;
 };
 
 const STATE_EMPTY: Partial<Record<WorkflowExecution["status"], string>> = {
@@ -80,13 +82,13 @@ function StateTab({ execution }: { execution: WorkflowExecution }) {
 /**
  * One execution's details, on the panel pattern's sections: its header (step, Run N when it ran more than once,
  * status, timing, branch), its
- * error, the approval it waits on, and tabs — Input (the resolved config it
- * ran with), Output (a summary of what it did per kind, then the rest as a
- * folding tree or raw JSON — `StepOutput`), State (what it saved:
- * its result, an llm turn, variables), Tool calls (the chat's tool
- * views). The chosen tab is kept when
- * another execution is selected, so stepping through a loop compares like
- * with like.
+ * error, the approval it waits on, and its **Data** behind a segmented switch
+ * (plan 50 R8) — Output (a summary of what it did per kind, then the rest as a
+ * folding tree or raw JSON — `StepOutput`), Input (the resolved config it
+ * ran with), Saved (what it saved: its result, an llm turn, variables), Tool
+ * calls (the chat's tool views, when it made any). The chosen view is kept
+ * when another execution is selected, so stepping through a loop compares
+ * like with like.
  */
 export function ExecutionDetails({
   execution,
@@ -96,16 +98,20 @@ export function ExecutionDetails({
   passes = 1,
   onResume,
   hideTitle = false,
+  extra = null,
 }: ExecutionDetailsProps) {
   const [tab, setTab] = React.useState<WorkflowDetailTab>("output");
   const reduceMotion = useReducedMotion();
   const meta = EXECUTION_STATUS_META[execution.status];
-  const tabsId = React.useId();
   const duration = formatDuration(execution.durationMs);
-
-  const counts: Partial<Record<WorkflowDetailTab, number>> = {
-    tools: execution.toolCalls.length,
-  };
+  const calls = execution.toolCalls.length;
+  const options = DETAIL_TABS.filter((entry) => entry.id !== "tools" || calls > 0).map((entry) => ({
+    id: entry.id,
+    label: entry.id === "tools" ? `${entry.label} (${calls})` : entry.label,
+  }));
+  // A view this execution does not have (no tool calls) shows its Output.
+  const shown: WorkflowDetailTab = options.some((entry) => entry.id === tab) ? tab : "output";
+  const shownLabel = options.find((entry) => entry.id === shown)?.label ?? "Output";
 
   return (
     <section aria-label={`${label} details`} className="min-w-0 space-y-6">
@@ -187,34 +193,34 @@ export function ExecutionDetails({
         />
       ) : null}
 
+      {extra}
+
       <PanelSection label="Data">
-        <UnderlineTabs
-          tabs={DETAIL_TABS.map((entry) => ({ ...entry, count: counts[entry.id] || null }))}
-          value={tab}
+        <Segmented
+          ariaLabel="Execution data"
+          value={shown}
           onChange={setTab}
-          label="Execution details"
-          panelId={`${tabsId}-panel`}
-          tabIdFor={(id) => `${tabsId}-tab-${id}`}
+          options={options}
           size="sm"
         />
 
         <div
-          id={`${tabsId}-panel`}
-          role="tabpanel"
-          aria-labelledby={`${tabsId}-tab-${tab}`}
+          role="group"
+          aria-label={shownLabel}
+          data-testid="execution-data-panel"
           tabIndex={0}
           className="mt-3 rounded-lg focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
           <motion.div
-            key={tab}
+            key={shown}
             initial={reduceMotion ? false : { opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: VIEW_MOTION.base, ease: VIEW_MOTION.ease }}
           >
-          {tab === "input" ? <StepInput kind={kind} execution={execution} /> : null}
-          {tab === "output" ? <StepOutput kind={kind} execution={execution} /> : null}
-          {tab === "state" ? <StateTab execution={execution} /> : null}
-          {tab === "tools" ? <ToolCallList calls={execution.toolCalls} /> : null}
+          {shown === "input" ? <StepInput kind={kind} execution={execution} /> : null}
+          {shown === "output" ? <StepOutput kind={kind} execution={execution} /> : null}
+          {shown === "state" ? <StateTab execution={execution} /> : null}
+          {shown === "tools" ? <ToolCallList calls={execution.toolCalls} /> : null}
           </motion.div>
         </div>
       </PanelSection>

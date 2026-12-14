@@ -1,6 +1,5 @@
 import * as React from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowLeft, ChevronDown, ChevronUp } from "lucide-react";
 
 import type {
   WorkflowApprovalDecision,
@@ -9,10 +8,12 @@ import type {
   WorkflowRunView,
   WorkflowTimelineRow,
 } from "@/shared/lib/types";
-import { ICON_BUTTON, VIEW_MOTION } from "@/features/workflows/lib/consts";
-import { ExecutionDetails } from "./ExecutionDetails";
+import { VIEW_MOTION } from "@/features/workflows/lib/consts";
+import { TERMINAL_RUN_STATUSES } from "@/features/workflows/lib/runStatus";
+import type { RunStepTest } from "@/features/workflows/hooks/useRunStepTest";
 import { ExecutionTimeline } from "./ExecutionTimeline";
 import { RunResult } from "./RunResult";
+import { StepDetail } from "./StepDetail";
 import { SectionBoundary } from "@/shared/ui/SectionBoundary";
 import { UnderlineTabs } from "@/shared/ui/underline-tabs";
 
@@ -32,6 +33,10 @@ type RunPanelProps = {
   onFollow: () => void;
   isLive: boolean;
   onResume: (decision: WorkflowApprovalDecision, comment?: string) => Promise<void>;
+  /** The step detail's Test section (Execute, Pin, Re-run from here). */
+  test?: RunStepTest | null;
+  /** Whether a step's kind can be pinned. */
+  pinnable?: (kind: string) => boolean;
 };
 
 const TABS: ReadonlyArray<{ id: WorkflowRunPanelTab; label: string }> = [
@@ -48,10 +53,12 @@ const viewRank = (tab: WorkflowRunPanelTab, stepOpen: boolean, index: number) =>
   tab === "result" ? -2 : stepOpen ? index : -1;
 
 /**
- * The run panel beside the graph: **Result** (the outcome, what matters) and
- * **Steps** (the timeline; a step — picked there or on the graph — opens its
- * details in place, with a way back and to its neighbours). The chosen tab is
- * underlined in place, and views slide in the direction the user went.
+ * The run panel beside the graph (on a phone inside the run sheet): **Result**
+ * (the outcome, what matters) and **Steps** (the timeline). A step — picked
+ * there, from Result or on the graph — takes the whole panel as its step
+ * detail (`StepDetail`: header with All steps and its neighbours, Test, Data).
+ * The chosen tab is underlined in place, and views slide in the direction the
+ * user went.
  */
 export function RunPanel({
   run,
@@ -68,16 +75,14 @@ export function RunPanel({
   onFollow,
   isLive,
   onResume,
+  test = null,
+  pinnable,
 }: RunPanelProps) {
   const tabsId = React.useId();
   const reduceMotion = useReducedMotion();
   const index = selectedRow
     ? rows.findIndex((row) => row.execution.executionId === selectedRow.execution.executionId)
     : -1;
-  const step = (offset: number) => {
-    const next = rows[index + offset];
-    if (next) onOpenStep(next.execution.executionId);
-  };
 
   const rank = viewRank(tab, stepOpen && Boolean(selectedRow), index);
   const lastRank = React.useRef(rank);
@@ -115,56 +120,16 @@ export function RunPanel({
     );
   } else if (stepOpen && selectedRow) {
     content = (
-      <>
-        <div className="flex flex-shrink-0 items-center justify-between gap-2 border-b border-border/60 px-3 py-1.5">
-          <button
-            type="button"
-            onClick={onCloseStep}
-            className="group inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[13px] font-medium text-muted-foreground transition-colors focus-ring [@media(hover:hover)]:hover:bg-[hsl(var(--hover-surface))] [@media(hover:hover)]:hover:text-foreground [@media(pointer:coarse)]:min-h-11"
-          >
-            <ArrowLeft
-              className="h-4 w-4 transition-transform duration-200 group-hover:-translate-x-0.5"
-              aria-hidden
-            />
-            All steps
-          </button>
-          <span className="flex items-center gap-0.5">
-            <span className="mr-1 text-xs tabular-nums text-muted-foreground">
-              {index + 1} / {rows.length}
-            </span>
-            <button
-              type="button"
-              className={ICON_BUTTON}
-              aria-label="Previous step"
-              disabled={index <= 0}
-              onClick={() => step(-1)}
-            >
-              <ChevronUp className="h-4 w-4" aria-hidden />
-            </button>
-            <button
-              type="button"
-              className={ICON_BUTTON}
-              aria-label="Next step"
-              disabled={index < 0 || index >= rows.length - 1}
-              onClick={() => step(1)}
-            >
-              <ChevronDown className="h-4 w-4" aria-hidden />
-            </button>
-          </span>
-        </div>
-        <div className="slim-scrollbar min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-5 pb-8 pt-4">
-          <SectionBoundary label="details">
-            <ExecutionDetails
-              execution={selectedRow.execution}
-              label={selectedRow.label}
-              kind={selectedRow.kind}
-              kindLabel={selectedRow.kindLabel}
-              passes={selectedRow.passes}
-              onResume={onResume}
-            />
-          </SectionBoundary>
-        </div>
-      </>
+      <StepDetail
+        row={selectedRow}
+        rows={rows}
+        onBack={onCloseStep}
+        onOpenStep={onOpenStep}
+        onResume={onResume}
+        test={test}
+        pinnable={pinnable ? pinnable(selectedRow.kind) : false}
+        runEnded={TERMINAL_RUN_STATUSES.has(run.status)}
+      />
     );
   } else {
     content = (
@@ -182,8 +147,10 @@ export function RunPanel({
     );
   }
 
+  const stepShown = tab === "steps" && stepOpen && Boolean(selectedRow);
   return (
     <div className="flex h-full min-h-0 flex-col">
+      {stepShown ? null : (
       <UnderlineTabs
         tabs={TABS.map((entry) => ({
           ...entry,
@@ -196,6 +163,7 @@ export function RunPanel({
         tabIdFor={(id) => `${tabsId}-${id}`}
         className="flex-shrink-0 px-5"
       />
+      )}
 
       <div
         id={`${tabsId}-panel`}

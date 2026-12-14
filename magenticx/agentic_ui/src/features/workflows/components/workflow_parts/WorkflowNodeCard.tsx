@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
-import { AlertTriangle, CalendarClock, Pause, Pin, Plus, Power, Trash2 } from "lucide-react";
+import { AlertTriangle, CalendarClock, Pause, Pin, Plus, Power, RotateCcw, Trash2 } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
 import { LiveBorder } from "@/shared/ui/live-border";
@@ -83,7 +83,8 @@ function AddAfterButton({
  * `mode: "view"` overlays the run: a status chip (a spinner while running), a
  * travelling light round the border and a sweep across the card while it
  * runs, an amber pulse while it waits, green / red / muted when it ended, a
- * ×N badge when it ran more than once, its taken branch lit, faded when the
+ * ×N badge when it ran more than once, "Retried" when its last try was not
+ * its first, its taken branch lit, faded when the
  * run has not reached it. `mode: "edit"` shows the issue badge and, on hover,
  * focus or selection, the delete action (`onDelete`). A `subtitle` (the
  * schedule trigger's cadence and next run, or "Paused"; a tool step's tool) sits under the label
@@ -97,6 +98,7 @@ export function WorkflowNodeCard({ data, selected: flowSelected }: WorkflowNodeC
   const statusMeta = status ? EXECUTION_STATUS_META[status] : null;
   const selected = Boolean(data.selected || flowSelected);
   const count = data.executionCount ?? 0;
+  const retried = data.mode === "view" && (data.attempt ?? 1) > 1;
   const issues = data.mode === "edit" ? (data.issueCount ?? 0) : 0;
   const kindLabel = data.kindInfo?.label ?? humanizeKind(data.kind);
   const editable = data.mode === "edit";
@@ -310,13 +312,28 @@ export function WorkflowNodeCard({ data, selected: flowSelected }: WorkflowNodeC
         ) : null}
       </div>
 
-      {count > 1 ? (
-        <span
-          className="workflow-node-count absolute -right-2 -top-2 z-10 rounded-full border border-border/70 bg-card px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-foreground"
-          title={`Ran ${count} times`}
-          data-testid={`workflow-node-count-${data.nodeId}`}
-        >
-          ×{count}
+      {count > 1 || retried ? (
+        // Above the card's corner: "Retried" (its last try was not the first, plan 50 R6) and ×N.
+        <span className="absolute -right-2 -top-2.5 z-10 flex items-center gap-1">
+          {retried ? (
+            <span
+              className="flex items-center gap-1 rounded-full border border-[hsl(var(--warning)/0.4)] bg-card px-1.5 py-0.5 text-[11px] font-semibold text-[hsl(var(--warning))]"
+              title={`Attempt ${data.attempt}: retried ${(data.attempt ?? 1) - 1} ${(data.attempt ?? 1) === 2 ? "time" : "times"}`}
+              data-testid={`workflow-node-attempt-${data.nodeId}`}
+            >
+              <RotateCcw className="h-3 w-3" aria-hidden />
+              Retried
+            </span>
+          ) : null}
+          {count > 1 ? (
+            <span
+              className="workflow-node-count rounded-full border border-border/70 bg-card px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-foreground"
+              title={`Ran ${count} times`}
+              data-testid={`workflow-node-count-${data.nodeId}`}
+            >
+              ×{count}
+            </span>
+          ) : null}
         </span>
       ) : null}
 

@@ -66,7 +66,29 @@ export function WorkflowLoadError({ message }: { message: string }) {
 }
 
 /** No run yet: what a run is, and the Run button to start the first. */
-export function NoRunsState({ onRun }: { onRun: () => void }) {
+export function NoRunsState({ onRun, compact = false }: { onRun: () => void; compact?: boolean }) {
+  // The phone: one short row docked at the bottom of the graph, like the run sheet's peek.
+  if (compact) {
+    return (
+      <div className="flex items-center gap-3 px-4 py-3">
+        <span className="grid h-9 w-9 flex-shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+          <WorkflowIcon className="h-4 w-4" aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-[14px] font-semibold text-foreground">No runs yet</h2>
+          <p className="truncate text-[12px] text-muted-foreground">Run it to watch each step light up.</p>
+        </div>
+        <button
+          type="button"
+          onClick={onRun}
+          className="touch-hit relative inline-flex h-9 flex-shrink-0 items-center gap-1.5 rounded-full bg-primary px-3.5 text-[13px] font-semibold text-primary-foreground transition-[background-color,transform] hover:bg-primary/90 active:scale-[0.97] focus-ring"
+        >
+          <Play className="h-3.5 w-3.5" aria-hidden />
+          Run it now
+        </button>
+      </div>
+    );
+  }
   return (
     <div className="flex h-full flex-col items-center justify-center gap-3 px-6 py-8 text-center">
       <span className="grid h-12 w-12 place-items-center rounded-2xl bg-primary/10 text-primary">
