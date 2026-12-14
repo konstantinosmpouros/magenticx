@@ -36,7 +36,8 @@ import type {
 import type { WorkflowFlowEdge, WorkflowFlowNode, WorkflowNoteFlowNode } from "@/features/workflows/lib/graph";
 import { NOTE_NODE_TYPE, WORKFLOW_EDGE_TYPE, WORKFLOW_NODE_TYPE } from "@/features/workflows/lib/nodeCard";
 import { GRAPH_FIT_VIEW, graphFitView } from "@/features/workflows/lib/consts";
-import { BAR_SECONDARY, SNAP_PX } from "@/features/workflows/lib/builder/consts";
+import { BAR_SECONDARY, SNAP_PX, TB_MIN_FIT_ZOOM } from "@/features/workflows/lib/builder/consts";
+import { clickOpensStep } from "@/features/workflows/lib/builder/canvasTargets";
 import { SNAP_GRID, snap } from "@/features/workflows/lib/builder/draft";
 import { noteIdOf, notesToFlow, reuseUnchangedFlow, specToFlow } from "@/features/workflows/lib/builder/flow";
 import { canConnect } from "@/features/workflows/lib/builder/graph";
@@ -49,9 +50,10 @@ import { ZoomPill } from "./ZoomPill";
 
 // The builder's canvas (lazy: this module, React Flow and its stylesheets load
 // when the builder opens): the draft drawn with the shared node card and edge
-// in edit mode, on the agent builder's dotted canvas (plan 50 R2). Drag a step
-// to move it (snapped to 16px) — on touch, hold it still for a moment first,
-// then drag; drag a handle to another step to connect them (checked as you
+// in edit mode, on the agent builder's dotted canvas (plan 50 R2). A click or
+// tap on a step opens its editor; drag a step to move it (snapped to 16px) —
+// on touch, hold it still for a moment first, then drag (neither opens it);
+// drag a handle to another step to connect them (checked as you
 // go), or to empty canvas to add a step there, pre-connected; "+" on a
 // dangling handle or an edge opens the step picker; right-click (a phone:
 // long-press) opens the canvas menu; the zoom pill zooms and fits. Every
@@ -131,7 +133,7 @@ export type BuilderCanvasProps = {
   /** A connection dropped where it may not go: why. */
   onRefused: (reason: string) => void;
   onRemove: (nodeIds: string[], edgeIds: string[]) => void;
-  /** Enter on a focused step, or a double-click: its editor. */
+  /** Enter on a focused step, or a click / tap on it: its editor. */
   onActivate: (nodeId: string) => void;
   /** The empty canvas's "Add a step". */
   onOpenPicker: () => void;
@@ -246,6 +248,15 @@ function Canvas({
   // or zoomed to is lost by framing again on a window resize.
   const autoFit = React.useRef(true);
   const [carriedId, setCarriedId] = React.useState<string | null>(null);
+  // The current press: where it went down, how far it has travelled (client
+  // px) and whether a touch long press fired in it — a click after a drag or a
+  // lift is a move, never "open this step".
+  const press = React.useRef<{ x: number; y: number; travel: number } | null>(null);
+  const longPressed = React.useRef(false);
+  /** Write the canvas's zoom to `--wf-zoom` (no re-render: a style on the container). */
+  const setZoomVar = React.useCallback((zoom: number) => {
+    containerRef.current?.style.setProperty("--wf-zoom", String(zoom));
+  }, []);
 
   // The builder's handlers change with every draft (they close over it): read
   // through refs, so the cards' actions and React Flow's connection checks
@@ -495,7 +506,12 @@ function Canvas({
       const bounds = graphBounds();
       if (!element || !bounds) return;
       const width = element.clientWidth;
-      const zoom = Math.min(1, (width - TB_FRAME.side * 2) / Math.max(1, bounds.maxX - bounds.minX));
+      // Fit the width, but never so small the titles stop reading: a wider
+      // fan-out overflows both sides (centred on the graph's spine) and pans.
+      const zoom = Math.max(
+        TB_MIN_FIT_ZOOM,
+        Math.min(1, (width - TB_FRAME.side * 2) / Math.max(1, bounds.maxX - bounds.minX)),
+      );
       const x = width / 2 - ((bounds.minX + bounds.maxX) / 2) * zoom;
       const y = TB_FRAME.top - bounds.minY * zoom;
       void setViewport({ x, y, zoom }, { duration: animate ? durationRef.current : 0 });
@@ -598,10 +614,16 @@ function Canvas({
       if (inView && !centre) return;
       const nextZoom = phoneFrame ? zoom : Math.max(zoom, 0.8);
       autoFit.current = false;
-      // Centre it in what the panel leaves of the canvas; a phone moves up and down only.
+      // Centre it in what the panel leaves of the canvas; a phone moves up and
+      // down, and sideways only when the card is off a side (a wide row).
       if (phoneFrame) {
+        const offSide = left < 0 || left + width * zoom > element.clientWidth;
         void setViewport(
-          { x, y: element.clientHeight / 2 - (node.position.y + height / 2) * zoom, zoom },
+          {
+            x: offSide ? element.clientWidth / 2 - (node.position.x + width / 2) * zoom : x,
+            y: element.clientHeight / 2 - (node.position.y + height / 2) * zoom,
+            zoom,
+          },
           { duration },
         );
         return;
@@ -696,6 +718,7 @@ function Canvas({
   );
   const longPress = useLongPress({
     onLongPress: (start) => {
+      longPressed.current = true;
       const nodeId = start.target?.closest<HTMLElement>(".react-flow__node")?.dataset.id;
       if (nodeId) lift(nodeId, start);
       else latest.current.onLongPressMenu(start.target, start.x, start.y);
@@ -720,6 +743,15 @@ function Canvas({
         className="relative h-full w-full"
         data-testid="workflow-canvas"
         data-direction={direction}
+        onPointerDownCapture={(event) => {
+          press.current = { x: event.clientX, y: event.clientY, travel: 0 };
+          longPressed.current = false;
+        }}
+        onPointerMoveCapture={(event) => {
+          const current = press.current;
+          if (!current) return;
+          current.travel = Math.max(current.travel, Math.hypot(event.clientX - current.x, event.clientY - current.y));
+        }}
         onPointerDown={(event) => {
           if (event.pointerType === "mouse") return;
           const target = event.target instanceof Element ? event.target : null;
@@ -752,9 +784,18 @@ function Canvas({
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
           onSelectionChange={emitSelection}
-          // A double-click opens the step's editor (a note edits itself in place).
-          onNodeDoubleClick={(_, node) => {
+          // A click or tap opens the step's editor — not after a drag or a
+          // long-press lift, not on the card's own buttons or handles, not with
+          // a multi-select modifier (a note edits itself on a double-click).
+          onNodeClick={(event, node) => {
             if (noteIdOf(node.id)) return;
+            const open = clickOpensStep({
+              travel: press.current?.travel ?? 0,
+              longPressed: longPressed.current,
+              modifier: event.shiftKey || event.ctrlKey || event.metaKey,
+              target: event.target instanceof Element ? event.target : null,
+            });
+            if (!open) return;
             onSelectionChange({ nodes: [node.id], edges: [] });
             onActivate(node.id);
           }}
@@ -779,6 +820,10 @@ function Canvas({
             // A pan or zoom by the user (programmatic moves carry no event).
             if (event) autoFit.current = false;
           }}
+          // The zoom as a CSS variable: the cards' and edges' buttons scale
+          // back by it, so they keep the header's size on screen when zoomed out.
+          onInit={(instance) => setZoomVar(instance.getViewport().zoom)}
+          onMove={(_, viewport) => setZoomVar(viewport.zoom)}
           minZoom={0.2}
           maxZoom={1.75}
           zoomOnDoubleClick={false}

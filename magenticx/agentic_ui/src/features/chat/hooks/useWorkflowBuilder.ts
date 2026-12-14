@@ -1,14 +1,16 @@
 import { useCallback, useMemo, useState } from "react";
+import { Workflow as WorkflowIcon } from "lucide-react";
 
 import {
   messageBuild,
+  WORKFLOW_COMMAND,
   workflowBuildTurns,
   workflowFollowUpTarget,
   type WorkflowBuildTurn,
   type WorkflowFollowUpTarget,
 } from "@/features/chat/lib/workflowBuilds";
 import type { WorkflowBuildsContextValue } from "@/features/chat/lib/workflowBuildContext";
-import type { MessageOut, RunTimeline, WorkflowBuildBlock } from "@/shared/lib/types";
+import type { ComposerAgentMode, MessageOut, RunTimeline, WorkflowBuildBlock } from "@/shared/lib/types";
 
 // A stored answer's build card, folded once per message object: a long
 // conversation's answers are not re-read on every streamed token.
@@ -21,8 +23,8 @@ const storedBuild = (message: MessageOut): WorkflowBuildBlock | null => {
 export type WorkflowBuilderMode = {
   /** The builder answer a send without a command follows up, or null (a normal turn). */
   target: WorkflowFollowUpTarget | null;
-  /** Back to the conversation's own agent for the next send. */
-  leave: () => void;
+  /** The composer's chip while `target` is set; its ✕ leaves builder mode. */
+  composerMode: ComposerAgentMode | null;
   /** For the cards (WorkflowBuildsContext). */
   context: WorkflowBuildsContextValue;
 };
@@ -32,8 +34,10 @@ export type WorkflowBuilderMode = {
  * answer's build card, whether a follow-up is changing it, and **builder
  * mode** — while the builder's answer is the last message (and no run is
  * going), a message without a command goes to the builder and patches its
- * draft. `leave` sends the next message to the conversation's agent again;
- * a new builder answer turns the mode back on.
+ * draft. The composer shows it as a chip ("Workflow builder ✕"); the ✕ sends
+ * the next message to the conversation's agent again, and a new builder
+ * answer turns the mode back on. No chip while a run goes: a message typed
+ * then is queued for the conversation's agent, not the builder.
  */
 export function useWorkflowBuilder({
   userId,
@@ -77,5 +81,19 @@ export function useWorkflowBuilder({
     const stable = new Map<string, WorkflowBuildTurn>(JSON.parse(turnsKey) as [string, WorkflowBuildTurn][]);
     return { userId, turnOf: (id) => stable.get(id) ?? null, onStop };
   }, [userId, turnsKey, onStop]);
-  return { target, leave, context };
+  const composerMode = useMemo<ComposerAgentMode | null>(
+    () =>
+      target
+        ? {
+            command: WORKFLOW_COMMAND,
+            agentId: target.agentId,
+            label: target.agentName,
+            icon: WorkflowIcon,
+            placeholder: `Ask the ${target.agentName} for changes...`,
+            onExit: leave,
+          }
+        : null,
+    [target, leave],
+  );
+  return { target, composerMode, context };
 }

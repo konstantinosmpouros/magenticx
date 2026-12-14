@@ -156,7 +156,6 @@ describe("schedule it", () => {
           loading={false}
           error={null}
           agents={agents}
-          onClose={vi.fn()}
           onCreate={vi.fn()}
           onUpdate={vi.fn()}
           onDelete={vi.fn()}

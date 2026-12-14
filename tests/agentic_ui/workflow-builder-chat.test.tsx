@@ -11,14 +11,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  *   the last graph, a malformed event dropped, the draft turning it into the
  *   tile, a follow-up's new build a card of its own; replayed the same;
  * - the card's view rules: phase from the draft and the run, the last log
- *   lines, issue counts;
+ *   lines, issue counts; a vague request that was asked about and answered
+ *   in chat is never a failure (waiting on the questions, then answered);
  * - the conversation rules: a follow-up (no command, the builder's agent),
  *   its target answer `updating` then `updated`, builder mode's target;
  * - the slash command (`kind: "agent"`) and the send shapes: `/workflow
  *   <text>`, `/workflow` alone, a follow-up to the builder, a command again;
  * - the start errors (429 with retry-after, 400 follow-up rule);
  * - the card / tile: building, the tile's name / steps / issues /
- *   assumptions, Open draft, Discard (asks first), "Updating…", stopped;
+ *   assumptions, Open draft, Discard (asks first), "Updating…", stopped,
+ *   waiting for the answers (beside the ask-user questions), answered in
+ *   chat (a neutral line), a real failure;
  * - the builder's "Draft from chat" banner: Save / Discard / Back to chat.
  */
 vi.mock("@/shared/lib/api", async (importOriginal) => ({
@@ -91,6 +94,37 @@ const FIRST_BUILD = [
 
 const blockOf = (events: Record<string, unknown>[]) =>
   lastBuildBlock(reduceTimelineEvents(createTimeline(), events))!;
+
+// `/workflow can you build workflows?`: the builder asks (the harness makes
+// sure), the run pauses on the questions; after the answers it replied in
+// chat without building — `done` with no draft (the agents service's settle).
+const ASKED = [
+  text("Yes, I can build workflows."),
+  build({ buildId: "v1", stage: "asking", progress: 0.1, log: { ts: 1, text: "Asking you a few questions." } }),
+  {
+    type: "CUSTOM",
+    name: "HITL_INTERRUPT",
+    value: {
+      thread_id: "t-v1",
+      interrupt: {
+        id: "int-v1",
+        value: {
+          type: "ask_user",
+          questions: [
+            { id: "q1", question: "What should the workflow do, and with what data or sources?", options: [], multiple: false },
+            { id: "q2", question: "How should it start?", options: ["When I start it by hand", "On a schedule"], multiple: false },
+            { id: "q3", question: "Where should the result go?", options: ["Keep it as the run's result"], multiple: false },
+          ],
+        },
+      },
+    },
+  },
+];
+const ANSWERED = [
+  ...ASKED,
+  build({ buildId: "v1", stage: "planning", progress: 0.15, log: { ts: 2, text: "Got your answers." } }),
+  build({ buildId: "v1", stage: "done", progress: 1, log: { ts: 3, text: "No workflow built yet · answered in chat." } }),
+];
 
 describe("the reducer", () => {
   it("folds a build into ONE card: last stage and progress, every log line, the last graph", () => {
@@ -169,6 +203,27 @@ describe("the card's view rules", () => {
     expect(buildCardPhase(running, "cancelled")).toBe("stopped");
     expect(buildCardPhase(running, "failed")).toBe("failed");
     expect(buildCardPhase(failed, "live")).toBe("failed");
+  });
+
+  it("waits on its questions, then reads answered — never failed — when it built nothing", () => {
+    const asked = reduceTimelineEvents(createTimeline(), ASKED);
+    const waiting = lastBuildBlock(asked)!;
+    expect(waiting).toMatchObject({ stage: "asking", draft: null });
+    // The questions are the chat's ask-user takeover: a pending interrupt beside the card.
+    expect(asked.interrupts.map((item) => [item.id, item.status])).toEqual([["int-v1", "pending"]]);
+    expect(buildCardPhase(waiting, undefined)).toBe("waiting"); // the run is paused
+    expect(buildCardPhase(waiting, "live")).toBe("waiting");
+    const answered = blockOf(ANSWERED);
+    expect(answered).toMatchObject({ stage: "done", draft: null });
+    for (const run of ["live", "completed", undefined] as const) {
+      expect(buildCardPhase(answered, run)).toBe("answered");
+    }
+    // A finished run with nothing built and no failure is an answer, too.
+    expect(buildCardPhase(blockOf(FIRST_BUILD.slice(0, 2)), "completed")).toBe("answered");
+    expect(buildCardPhase(waiting, "completed")).toBe("answered");
+    // Failed stays for real errors: a `failed` stage, or the run failing.
+    expect(buildCardPhase(answered, "failed")).toBe("failed");
+    expect(buildCardPhase(waiting, "cancelled")).toBe("stopped");
   });
 
   it("shows the last three log lines, the newest pulsing while it runs", () => {
@@ -429,6 +484,31 @@ describe("the build card", () => {
     renderCard(blockOf(FIRST_BUILD), "cancelled");
     expect(screen.getByTestId("workflow-build-ended")).toHaveAttribute("data-phase", "stopped");
     expect(screen.getByText("Stopped. The draft keeps what was built so far.")).toBeInTheDocument();
+  });
+
+  it("waits calmly for the answers while the questions are asked", () => {
+    renderCard(blockOf(ASKED), "live");
+    const card = screen.getByTestId("workflow-build-card");
+    expect(card).toHaveAttribute("data-waiting", "true");
+    expect(card).toHaveAttribute("aria-busy", "false");
+    expect(within(card).getByTestId("workflow-build-status")).toHaveTextContent("Waiting for your answers");
+    expect(within(card).getByTestId("workflow-build-status").className).not.toContain("shimmer");
+    expect(screen.queryByText(/failed/i)).toBeNull();
+  });
+
+  it("is one neutral line when it answered in chat without building", () => {
+    renderCard(blockOf(ANSWERED), "completed");
+    expect(screen.getByTestId("workflow-build-answered")).toHaveTextContent("No workflow built yet · answered in chat");
+    expect(screen.queryByTestId("workflow-build-ended")).toBeNull();
+    expect(screen.queryByTestId("workflow-build-card")).toBeNull();
+    expect(screen.queryByText(/failed/i)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Details" })).toBeNull();
+  });
+
+  it("still says failed for a real error", () => {
+    renderCard(blockOf([...FIRST_BUILD.slice(0, 2), build({ buildId: "b1", stage: "failed", progress: 1 })]), "completed");
+    expect(screen.getByTestId("workflow-build-ended")).toHaveAttribute("data-phase", "failed");
+    expect(screen.getByText("The build failed. Nothing was built.")).toBeInTheDocument();
   });
 
   it("replays from a finalized timeline (reload) as the tile", () => {

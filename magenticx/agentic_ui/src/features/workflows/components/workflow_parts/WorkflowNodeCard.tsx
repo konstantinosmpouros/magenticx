@@ -15,6 +15,7 @@ import {
   sourceHandleId,
 } from "@/features/workflows/lib/nodeCard";
 import { EXECUTION_STATUS_META } from "@/features/workflows/lib/status";
+import { CANVAS_TOOL_BUTTON } from "@/features/workflows/lib/consts";
 import { ERROR_BRANCH } from "@/shared/lib/workflowStepSettings";
 import { TOOL_KIND } from "@/features/workflows/lib/builder/graph";
 import { WORKFLOW_TRIGGER_KIND } from "@/features/workflows/lib/builder/workflowTrigger";
@@ -30,8 +31,9 @@ const own = (event: React.SyntheticEvent) => event.stopPropagation();
 
 /**
  * "+" past a handle that leads nowhere yet (edit mode): a short stub line and
- * a round button; the step picker opens there. Its 44px touch target is an
- * invisible hit area, the button keeps its desktop size.
+ * a round button (`CANVAS_TOOL_BUTTON`: the header's icon-button size); the
+ * step picker opens there. Its 44px touch target is an invisible hit area,
+ * the button keeps its desktop size.
  */
 function AddAfterButton({
   direction,
@@ -48,14 +50,17 @@ function AddAfterButton({
     <span
       className={cn(
         "workflow-node-add pointer-events-none absolute z-10 flex items-center",
-        direction === "LR" ? "-right-[46px] -translate-y-1/2 flex-row" : "-bottom-[42px] -translate-x-1/2 flex-col",
+        direction === "LR" ? "-right-[48px] -translate-y-1/2 flex-row" : "-bottom-[44px] -translate-x-1/2 flex-col",
       )}
       style={style}
     >
       <span aria-hidden className={cn("bg-border", direction === "LR" ? "h-px w-5" : "h-4 w-px")} />
       <button
         type="button"
-        className="workflow-node-add-btn nodrag nopan pointer-events-auto relative flex h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-[0_4px_12px_-6px_hsl(var(--foreground)/0.35)] transition-[color,border-color,background-color,transform] duration-150 hover:scale-110 hover:border-primary/60 hover:bg-primary hover:text-primary-foreground focus-ring after:absolute after:-inset-2.5 after:content-['']"
+        className={cn(
+          CANVAS_TOOL_BUTTON,
+          "workflow-node-add-btn nodrag nopan pointer-events-auto border border-border bg-card text-muted-foreground shadow-[0_4px_12px_-6px_hsl(var(--foreground)/0.35)] transition-[color,border-color,background-color,transform] duration-150 hover:scale-110 hover:border-primary/60 hover:bg-primary hover:text-primary-foreground",
+        )}
         aria-label={label}
         title={label}
         onClick={(event) => {
@@ -339,10 +344,13 @@ export function WorkflowNodeCard({ data, selected: flowSelected }: WorkflowNodeC
       ) : null}
 
       {editable && data.onDelete ? (
-        <div className="workflow-node-reveal absolute -top-3.5 right-3 z-10 flex items-center rounded-full border border-border/70 bg-card p-0.5 shadow-[0_6px_16px_-10px_hsl(var(--foreground)/0.4)]">
+        <div className="workflow-node-reveal absolute -top-4 right-3 z-10 flex items-center rounded-full border border-border/70 bg-card p-0.5 shadow-[0_6px_16px_-10px_hsl(var(--foreground)/0.4)]">
           <button
             type="button"
-            className="nodrag nopan flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-destructive focus-ring [@media(pointer:coarse)]:size-11"
+            className={cn(
+              CANVAS_TOOL_BUTTON,
+              "nodrag nopan text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-destructive",
+            )}
             aria-label={`Delete ${label || data.nodeId}`}
             title="Delete"
             onClick={(event) => {
@@ -350,7 +358,7 @@ export function WorkflowNodeCard({ data, selected: flowSelected }: WorkflowNodeC
               data.onDelete?.(data.nodeId);
             }}
           >
-            <Trash2 className="h-3 w-3" aria-hidden />
+            <Trash2 className="h-3.5 w-3.5" aria-hidden />
           </button>
         </div>
       ) : null}

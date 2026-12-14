@@ -4,9 +4,14 @@
  *
  * One build is one card: while the run goes it is the **build card** (stage,
  * progress, the last log lines, the graph growing); once `WORKFLOW_DRAFT`
- * arrives it is the **draft tile**. A run that ended without a draft shows
- * "stopped" (the user stopped it) or "failed". A tile a later follow-up is
- * changing shows "Updating…", then steps back for the new tile below.
+ * arrives it is the **draft tile**. While the builder waits on its
+ * questions (`asking`) the card says so, calmly. A run that ended without a
+ * draft is one of three things: the builder **answered** in chat (the agents
+ * service ends such a build with `done` and no `WORKFLOW_DRAFT`; a neutral
+ * line, never a failure), the user **stopped** it, or it **failed** (a
+ * `failed` stage, or the run itself failed: a tool, model or limit error).
+ * A tile a later follow-up is changing shows "Updating…", then steps back for
+ * the new tile below.
  */
 import type {
   TimelineTerminalStatus,
@@ -21,19 +26,35 @@ export type BuildRunStatus = "live" | TimelineTerminalStatus | undefined;
 export type BuildCardPhase =
   /** The run is going and no draft yet: the build card. */
   | "building"
+  /** The builder asked its questions and waits for the answers (paused, or live). */
+  | "waiting"
   /** The draft is in: the tile. */
   | "tile"
+  /** The builder replied in chat without building anything: not a failure. */
+  | "answered"
   /** The user stopped the run before a draft. */
   | "stopped"
-  /** The build failed before a draft. */
+  /** The build failed before a draft: a `failed` stage, or the run failed. */
   | "failed";
 
 export function buildCardPhase(block: WorkflowBuildBlock, run: BuildRunStatus): BuildCardPhase {
   if (block.draft) return "tile";
-  if (run === "live") return block.stage === "failed" ? "failed" : "building";
   if (block.stage === "failed" || run === "failed") return "failed";
+  if (run === "cancelled") return "stopped";
+  // A paused run (on its questions) is neither live nor ended: it waits.
+  if (block.stage === "asking") return run === "completed" ? "answered" : "waiting";
+  // `done` without a draft: the build ended in a chat answer.
+  if (block.stage === "done" || run === "completed") return "answered";
+  if (run === "live") return "building";
+  // Not live and not ended (a reload mid-run, a dropped stream): it stopped.
   return "stopped";
 }
+
+/** The answered line's text (the agents service's own, `ANSWERED_TEXT`). */
+export const ANSWERED_LABEL = "No workflow built yet · answered in chat";
+
+/** The waiting card's status: the questions are in the chat. */
+export const WAITING_LABEL = "Waiting for your answers";
 
 const STAGE_LABELS: Record<WorkflowBuildStage, string> = {
   asking: "Asking what it needs",

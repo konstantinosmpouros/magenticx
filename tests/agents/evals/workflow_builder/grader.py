@@ -59,7 +59,7 @@ class Transcript(BaseModel):
 
     case_id: str
     category: str
-    #: done | finished_with_issues | stopped | failed (the card), or error | timeout (the harness).
+    #: done | finished_with_issues | stopped | failed | answered (the card), or error | timeout (the harness).
     status: str
     error: str | None = None
     tool_calls: dict[str, int] = Field(default_factory=dict)

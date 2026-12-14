@@ -127,3 +127,18 @@ export function workflowRowMeta(workflow: Workflow, now: Date): AutomationMetaPa
   if (workflow.liveVersionNo !== null) parts.push({ text: `v${workflow.liveVersionNo}` });
   return parts;
 }
+
+/**
+ * A draft row's chip (plan 50): an unsaved Workflow builder draft runs on no
+ * schedule and by no hand, so it says so in place of a run status.
+ */
+export const DRAFT_STATUS: AutomationRowStatus = { label: "Draft · not live", tone: "neutral" };
+
+/** A draft row's meta line: where it came from, then its last edit. */
+export function workflowDraftMeta(workflow: Workflow, now: Date): AutomationMetaPart[] {
+  const parts: AutomationMetaPart[] = [
+    { text: workflow.sourceConversationId ? "Made in a chat" : "Made by the Workflow builder" },
+  ];
+  if (workflow.updatedAt) parts.push({ text: `Updated ${formatRelative(parseMaybeUtc(workflow.updatedAt), now)}` });
+  return parts;
+}

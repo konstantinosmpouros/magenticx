@@ -140,7 +140,8 @@ No LangGraph agent ships today: the three platform ones (HR policies, Orthodox, 
 
 ```text
 magenticx/agents/langgraph_agents/my_agent/
-    __init__.py       ← agent class (exported here)
+    __init__.py       ← imports only: `from langgraph_agents.my_agent.agent import MyAgent`
+    agent.py          ← agent class
     agents.py         ← LLM chain builders
     nodes.py          ← node callables + state type
 ```
@@ -166,7 +167,7 @@ The state type is assigned to `self.state` in `__init__`. `build()` compiles a `
 Each `register_*` hook **returns** what it builds: `register_agents_and_nodes()` stores `self.agents = self.register_agents()` and `self.nodes = self.register_nodes()`, and `build()` keeps the graph the two graph hooks return. A hook that assigns `self.agents` itself and returns `None` leaves it `None`.
 
 ```python
-# __init__.py
+# agent.py   (__init__.py only does: from langgraph_agents.my_agent.agent import MyAgent)
 from langgraph.graph import StateGraph, START, END
 from harness.abstractions import LangGraphAgent
 from .agents import build_my_agents
@@ -272,16 +273,21 @@ Most deep agents are **declarative** — an `agent.yaml` spec served by `YamlDee
 
 ```text
 magenticx/agents/deep_agents/my_deep_agent/
-    __init__.py         ← agent class
+    __init__.py         ← imports only: `from deep_agents.my_deep_agent.agent import MyDeepAgent`
+    agent.py            ← the agent class and its register_agent()
     system_prompts.py   ← the instructions and sub-agent prompts, as strings
+    gates.py            ← the always-gated tools (HITL_GATED_TOOLS), if any
+    subagents.py        ← the sub-agent specs, if any
 ```
+
+`__init__.py` holds imports only. The class goes in `agent.py`, and everything else in a module of the agent's folder named for its purpose (Omni: `gates.py`, `subagents.py`).
 
 A code agent reads nothing from its package directory at run time: its instructions are a string (`instructions`), and its package is never mounted (`reference_dir` and `default_skills_dir` are `None` unless it overrides them).
 
 #### 2. Define the agent class
 
 ```python
-# __init__.py
+# agent.py   (__init__.py only does: from deep_agents.my_deep_agent.agent import MyDeepAgent)
 from harness.abstractions import DeepAgent
 from deep_agents.my_deep_agent.system_prompts import MY_INSTRUCTIONS
 
@@ -883,9 +889,10 @@ send(writer, agui.hitl_interrupt(
 
 A deep agent declares its own gates as a `dict[str, bool]` — keys are tool names, values mark them as gated: a code agent's `hitl_gates` class attribute, a declarative agent's spec `hitl:` (`build_deep_agent(interrupt_on=...)` overrides both). LangChain's `HumanInTheLoopMiddleware` then pauses the graph before any gated tool runs and surfaces a `HITLInterruptEvent` with one entry per pending call inside `value.action_requests`.
 
-Example from [`omni_agent/__init__.py`](../../magenticx/agents/deep_agents/omni_agent/__init__.py):
+Example from [`omni_agent/gates.py`](../../magenticx/agents/deep_agents/omni_agent/gates.py) and [`omni_agent/agent.py`](../../magenticx/agents/deep_agents/omni_agent/agent.py):
 
 ```python
+# gates.py
 HITL_GATED_TOOLS: dict[str, bool] = {
     "write_file": True,
     "edit_file": True,
@@ -893,6 +900,7 @@ HITL_GATED_TOOLS: dict[str, bool] = {
     "start_async_task": True,   # every sub-agent hand-off
 }
 
+# agent.py
 class OmniAgent(DeepAgent):
     # Declared on the class, so the Agents tab can list the gated tools without building the agent.
     hitl_gates = HITL_GATED_TOOLS

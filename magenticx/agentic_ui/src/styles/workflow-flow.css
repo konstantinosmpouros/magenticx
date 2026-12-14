@@ -163,6 +163,35 @@
   pointer-events: auto;
 }
 
+/* The builder's card and edge buttons (a step's delete, the "+" past a
+   handle, an edge's "+" and ×) keep the header's icon-button size on screen:
+   zoomed out, they scale back up by 1 / zoom (`--wf-zoom`, set by the
+   canvas), at most 2.5×; zoomed in, they grow with the canvas. */
+.workflow-builder-flow {
+  --wf-tool-scale: min(2.5, max(1, calc(1 / var(--wf-zoom, 1))));
+}
+
+.workflow-builder-flow .workflow-node-reveal {
+  scale: var(--wf-tool-scale);
+  transform-origin: bottom right;
+}
+
+.workflow-builder-flow .workflow-node-add-btn {
+  scale: var(--wf-tool-scale);
+}
+
+.workflow-builder-flow .workflow-node[data-direction="LR"] .workflow-node-add-btn {
+  transform-origin: left center;
+}
+
+.workflow-builder-flow .workflow-node[data-direction="TB"] .workflow-node-add-btn {
+  transform-origin: top center;
+}
+
+.workflow-builder-flow .workflow-canvas-tool-scale {
+  scale: var(--wf-tool-scale);
+}
+
 /* ---- Handles ----------------------------------------------------------- */
 
 .workflow-flow .workflow-node-handle {
@@ -182,6 +211,50 @@
 
 .workflow-flow .workflow-node-handle.is-error {
   border-color: hsl(var(--destructive) / 0.75);
+}
+
+/* A finger can't hit a 9px dot: on touch an invisible area takes the press
+   round each editable handle (the dot keeps its size). It reaches outward
+   only — off the card's edge, 32px wide and 20px out — so a tap on the card
+   itself always lands on the card (and opens the step), never on a handle;
+   the "+" past a dangling handle sits on top of it. */
+@media (pointer: coarse) {
+  .workflow-flow .workflow-node-handle:not(.is-readonly)::after {
+    content: "";
+    position: absolute;
+  }
+
+  .workflow-flow .workflow-node-handle.react-flow__handle-bottom:not(.is-readonly)::after,
+  .workflow-flow .workflow-node-handle.react-flow__handle-top:not(.is-readonly)::after {
+    left: 50%;
+    width: 32px;
+    height: 20px;
+    transform: translateX(-50%);
+  }
+
+  .workflow-flow .workflow-node-handle.react-flow__handle-bottom:not(.is-readonly)::after {
+    top: 50%;
+  }
+
+  .workflow-flow .workflow-node-handle.react-flow__handle-top:not(.is-readonly)::after {
+    bottom: 50%;
+  }
+
+  .workflow-flow .workflow-node-handle.react-flow__handle-left:not(.is-readonly)::after,
+  .workflow-flow .workflow-node-handle.react-flow__handle-right:not(.is-readonly)::after {
+    top: 50%;
+    width: 20px;
+    height: 32px;
+    transform: translateY(-50%);
+  }
+
+  .workflow-flow .workflow-node-handle.react-flow__handle-right:not(.is-readonly)::after {
+    left: 50%;
+  }
+
+  .workflow-flow .workflow-node-handle.react-flow__handle-left:not(.is-readonly)::after {
+    right: 50%;
+  }
 }
 
 /* Read-only: the target end is the arrowhead's, so its dot stays out of sight. */
@@ -401,9 +474,11 @@
   pointer-events: all;
 }
 
-/* A touch screen has no hover: the insert "+" stays in sight. */
+/* A touch screen has no hover: the insert "+" stays in sight on a plain edge.
+   A fan-out / fan-in edge's middle sits close to its siblings', so its "+"
+   waits until the edge is tapped (picked: `.is-on` above). */
 @media (pointer: coarse) {
-  .workflow-edge-tools .workflow-edge-insert {
+  .workflow-edge-tools:not(.is-dense) .workflow-edge-insert {
     opacity: 0.85;
     transform: none;
     pointer-events: all;

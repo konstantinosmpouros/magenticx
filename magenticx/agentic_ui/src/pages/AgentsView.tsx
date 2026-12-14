@@ -79,7 +79,6 @@ export default function AgentsView() {
         },
         // Automations opens its create form with this agent chosen.
         onSchedule: (agentId) => navigate(automationsForAgentPath(agentId)),
-        onClose: () => navigate("/"),
       }),
       [userId, agents, mySkills, skills, userAgents, refreshAgentCatalog, handleAgentChange, navigate],
     ),

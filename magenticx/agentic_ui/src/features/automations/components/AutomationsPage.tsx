@@ -58,7 +58,6 @@ import {
 } from "@/features/automations/hooks/useCardLayoutWindow";
 
 type AutomationsPageProps = {
-  onClose: () => void;
   /** The area shown (`?view=`): Schedules (the default) or Workflows. */
   area?: AutomationsArea;
   /** Switch areas; the route keeps the choice in the URL. */
@@ -111,6 +110,12 @@ type AutomationsPageProps = {
    * rolled back on failure. Rejects with a message to show.
    */
   onSetWorkflowSchedulePaused?: (workflowId: string, paused: boolean) => Promise<void>;
+  /** Open the builder on an unsaved Workflow builder draft (`/workflows/:id/edit`). */
+  onOpenWorkflowDraft?: (workflowId: string) => void;
+  /** Open the conversation a draft was made in (its ⋯ "Open the chat"). */
+  onOpenDraftChat?: (conversationId: string) => void;
+  /** Delete a draft (after the in-page confirm). Rejects with a message to show. */
+  onDeleteWorkflowDraft?: (workflowId: string) => Promise<void>;
 };
 
 type FormState =
@@ -178,9 +183,16 @@ const NO_WORKFLOWS: Workflow[] = [];
  * schedule / Delete (behind a confirm) in the menu; a click on the row opens
  * it; "New workflow" opens the start page (`/workflows/new`). A workflow is
  * scheduled through its own start node, never from the Schedules tab.
+ * Unsaved Workflow builder drafts sit above them under "Drafts" (Open, Open
+ * the chat, Delete draft behind a confirm); a published workflow edited since
+ * says "Unpublished changes".
+ *
+ * Esc never closes the page: it is a route, left by the sidebar or Back. Esc
+ * belongs to whatever overlay is on top (the schedule panel, a confirm, a
+ * menu), and with none open it does nothing (the app-wide rule,
+ * `shared/lib/shortcuts.ts` "ui.escape").
  */
 export default function AutomationsPage({
-  onClose,
   items,
   loading,
   error,
@@ -208,6 +220,9 @@ export default function AutomationsPage({
   onRunWorkflow,
   onDeleteWorkflow,
   onSetWorkflowSchedulePaused,
+  onOpenWorkflowDraft = noop,
+  onOpenDraftChat,
+  onDeleteWorkflowDraft,
 }: AutomationsPageProps) {
   const reduceMotion = useReducedMotion() ?? false;
   const { toast } = useToast();
@@ -227,23 +242,13 @@ export default function AutomationsPage({
   const [deleteTarget, setDeleteTarget] = React.useState<ScheduledTask | null>(null);
   const [highlightId, setHighlightId] = React.useState<string | null>(null);
   const [workflowDeleteTarget, setWorkflowDeleteTarget] = React.useState<Workflow | null>(null);
+  const [draftDeleteTarget, setDraftDeleteTarget] = React.useState<Workflow | null>(null);
   // Rows animate their layout only after a user-made change (plan 45): a
   // filter, search, sort or area change opens the window here; the actions
   // that reorder or remove a row call `armLayout`. A poll never does.
   const { armed: layoutArmed, arm: armLayout } = useCardLayoutWindow(
     `${area}|${filter}|${query}|${sort}`,
   );
-
-  // Escape closes the page. The panel and the dialogs own Esc while they are open.
-  React.useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || form.open || deleteTarget || workflowDeleteTarget) return;
-      event.preventDefault();
-      onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [form.open, deleteTarget, workflowDeleteTarget, onClose]);
 
   // The just-created highlight is a moment, not a state.
   React.useEffect(() => {
@@ -396,6 +401,16 @@ export default function AutomationsPage({
     }
   };
 
+  const confirmDraftDelete = async () => {
+    if (!draftDeleteTarget || !onDeleteWorkflowDraft) return;
+    armLayout();
+    try {
+      await onDeleteWorkflowDraft(draftDeleteTarget.id);
+    } catch (err) {
+      toastError(toast, "Could not delete the draft", err);
+    }
+  };
+
   const createMeta = automationKind(areaKind(area));
   const onCreateInArea = area === "workflows" ? onNewWorkflow : openCreate;
 
@@ -424,6 +439,11 @@ export default function AutomationsPage({
         onSetSchedulePaused={onSetWorkflowSchedulePaused ? setWorkflowSchedulePaused : undefined}
         onDelete={(workflowId) =>
           setWorkflowDeleteTarget(workflows.find((workflow) => workflow.id === workflowId) ?? null)
+        }
+        onOpenDraft={onOpenWorkflowDraft}
+        onOpenChat={onOpenDraftChat}
+        onDeleteDraft={(workflowId) =>
+          setDraftDeleteTarget(workflows.find((workflow) => workflow.id === workflowId) ?? null)
         }
         query={query}
         onQueryChange={setQuery}
@@ -595,6 +615,24 @@ export default function AutomationsPage({
           }
           confirmLabel="Delete workflow"
           onConfirm={confirmWorkflowDelete}
+        />
+
+        <ConfirmDialog
+          open={draftDeleteTarget !== null}
+          onOpenChange={(open) => {
+            if (!open) setDraftDeleteTarget(null);
+          }}
+          title="Delete this draft?"
+          description={
+            <>
+              <span className="font-medium text-foreground">
+                {draftDeleteTarget?.name || "This draft"}
+              </span>{" "}
+              and its test runs are deleted. The chat it came from stays.
+            </>
+          }
+          confirmLabel="Delete draft"
+          onConfirm={confirmDraftDelete}
         />
       </RowActionSheetProvider>
     </TooltipProvider>

@@ -96,7 +96,6 @@ const ticks = (...statuses: WorkflowRunTick["status"][]): WorkflowRunTick[] =>
 
 function renderPage(props: Partial<React.ComponentProps<typeof AutomationsPage>> = {}) {
   const handlers = {
-    onClose: vi.fn(),
     onCreate: vi.fn(async () => task({ id: "new" })),
     onUpdate: vi.fn(async () => task()),
     onDelete: vi.fn(async () => {}),

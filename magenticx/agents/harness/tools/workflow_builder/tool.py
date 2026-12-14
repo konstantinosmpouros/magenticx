@@ -104,6 +104,13 @@ def _dump(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, default=str)
 
 
+def _unavailable(session: WorkflowBuildSession) -> str:
+    """The store is down: the result the model reads, counted as an error of the build
+    (a build that then ends without a draft failed; it did not just answer)."""
+    session.errors += 1
+    return _dump({"error": _UNAVAILABLE})
+
+
 def _available_kinds() -> set[str]:
     return {kind for kind, cls in NODE_KINDS.items() if cls.availability()[0]}
 
@@ -256,7 +263,7 @@ def build_workflow_builder_tools(session: WorkflowBuildSession) -> list[Structur
 
     async def draft_get() -> str:
         if session.store is None:
-            return _dump({"error": _UNAVAILABLE})
+            return _unavailable(session)
         row = await session.current()
         if row is None:
             return _dump({"workflowId": None, "draft": None, "note": "No draft yet: the first draft_patch creates it."})
@@ -266,7 +273,7 @@ def build_workflow_builder_tools(session: WorkflowBuildSession) -> list[Structur
 
     async def draft_patch(ops: list[dict[str, Any]]) -> str:
         if session.store is None:
-            return _dump({"error": _UNAVAILABLE})
+            return _unavailable(session)
         try:
             parsed = PATCH_OPS.validate_python(ops)
         except ValidationError as exc:
@@ -324,7 +331,7 @@ def build_workflow_builder_tools(session: WorkflowBuildSession) -> list[Structur
 
     async def draft_validate(strict: bool = True) -> str:
         if session.store is None:
-            return _dump({"error": _UNAVAILABLE})
+            return _unavailable(session)
         row = await session.current()
         if row is None:
             return _dump({"error": "No draft yet: build it with draft_patch first."})
@@ -350,7 +357,7 @@ def build_workflow_builder_tools(session: WorkflowBuildSession) -> list[Structur
 
     async def draft_finish(summary: str, assumptions: list[str] | None = None) -> str:
         if session.store is None:
-            return _dump({"error": _UNAVAILABLE})
+            return _unavailable(session)
         row = await session.current()
         if row is None:
             return _dump({"error": "Nothing is built yet: build the draft with draft_patch first."})

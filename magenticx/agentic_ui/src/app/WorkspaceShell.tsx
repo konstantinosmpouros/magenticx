@@ -36,6 +36,7 @@ import { AUTOMATIONS_PATH, isAutomationsPath } from "@/features/automations/lib/
 import { ARTIFACTS_PATH, isArtifactsPath } from "@/features/artifacts/lib/routes";
 import { PLUGINS_PATH, isPluginsPath } from "@/features/plugins/lib/routes";
 import { isWorkflowsPath, workflowIdFromPath, workflowPath } from "@/features/workflows/lib/routes";
+import { savedWorkflows } from "@/features/workflows/lib/drafts";
 
 import ChatView from "@/pages/ChatView";
 import {
@@ -206,12 +207,15 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
   // the shell already polls. Once every lesson is done or skipped it is gone
   // for good: there is no way to bring it back.
   const lessonRunning = useLessonRun((s) => s.run !== null);
+  // The sidebar lists the user's own workflows: an unsaved Workflow builder
+  // draft shows on the Automations page only, until it is saved (plan 50).
+  const sidebarWorkflows = useMemo(() => savedWorkflows(workflows.workflows), [workflows.workflows]);
   const getStartedSignals = useMemo(
     () => ({
-      hasAutomation: automations.items.length > 0 || workflows.workflows.length > 0,
+      hasAutomation: automations.items.length > 0 || sidebarWorkflows.length > 0,
       hasSkill: mySkills.length > 0,
     }),
-    [automations.items.length, workflows.workflows.length, mySkills.length],
+    [automations.items.length, sidebarWorkflows.length, mySkills.length],
   );
   const { pathname } = useLocation();
   const outlet = useOutlet();
@@ -410,7 +414,7 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
                     ? "plugins"
                     : null
           }
-          workflows={workflows.workflows}
+          workflows={sidebarWorkflows}
           activeWorkflowId={activeWorkflowId}
           onOpenWorkflow={sidebarHandlers.onOpenWorkflow}
           onOpenSettings={sidebarHandlers.onOpenSettings}

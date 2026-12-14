@@ -17,7 +17,8 @@ import StarBorder from "@/shared/ui/react_bits/star_border";
 import { useVoiceVisualizer, VoiceVisualizer } from "react-voice-visualizer";
 import { Loader } from "@/shared/ui/shadcn-io/loader";
 
-import type { DictationStatus } from "@/shared/lib/types";
+import type { ComposerAgentMode, DictationStatus } from "@/shared/lib/types";
+import { ComposerModeChip } from "@/shared/ui/composer-mode-chip";
 import { DraftHighlight } from "@/features/chat/components/DraftHighlight";
 import { SlashCommandMenu } from "@/features/chat/components/SlashCommandMenu";
 import { GreetingPet } from "@/features/chat/components/GreetingPet";
@@ -39,8 +40,12 @@ export type ChatInputBarProps = {
   /** Replace "top-1/2 -translate-y-1/2" with anything you want */
   positionClass?: string;
   mode?: ChatInputMode;
-  /** Who the next message goes to when it is not `currentAgent` (the Workflow builder in builder mode): names the placeholder. */
-  answeringAgentName?: string | null;
+  /**
+   * An agent-kind command's mode (the Workflow builder after `/workflow`):
+   * its chip sits right of "+", it names the placeholder, and its ✕ or
+   * Backspace in an empty composer leaves it.
+   */
+  agentMode?: ComposerAgentMode | null;
   /**
    * Gate the voice-bar mount even when mode === "voice". Used by the empty-conversation
    * sequencing so the persona is fully animated in before the voice-bar slides up at
@@ -179,7 +184,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
   const {
     positionClass = "top-1/2 -translate-y-1/2",
     mode = "chat",
-    answeringAgentName = null,
+    agentMode = null,
     voiceBarVisible = true,
     chatBarVisible = true,
     isMessagesEmpty = false,
@@ -275,8 +280,8 @@ export function ChatInputBar(props: ChatInputBarProps) {
   }, [currentAgent?.name]);
 
   // No agent selected → keep the placeholder vague rather than naming one.
-  const messagePlaceholder = answeringAgentName
-    ? `Ask the ${answeringAgentName} for changes...`
+  const messagePlaceholder = agentMode
+    ? (agentMode.placeholder ?? `Message ${agentMode.label}...`)
     : agentDisplayName
       ? `Message ${agentDisplayName}...`
       : "Type a message...";
@@ -1054,6 +1059,20 @@ export function ChatInputBar(props: ChatInputBarProps) {
                             aria-controls={slash?.open ? "slash-command-menu" : undefined}
                             onKeyDown={(e: any) => {
                               if (slash?.onKeyDown(e)) return;
+                              // Backspace with nothing left to delete leaves the agent mode,
+                              // as it removes ChatGPT's Deep Research chip.
+                              if (
+                                e.key === "Backspace" &&
+                                agentMode &&
+                                !currentMessage &&
+                                !e.altKey &&
+                                !e.ctrlKey &&
+                                !e.metaKey
+                              ) {
+                                e.preventDefault();
+                                agentMode.onExit();
+                                return;
+                              }
                               // Shift+Tab cycles the approval mode, as in Claude Code.
                               if (
                                 e.key === "Tab" &&
@@ -1116,7 +1135,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                             <TooltipTrigger asChild>
                               <button
                                 type="button"
-                                className="w-10 h-10 rounded-full hover:bg-[hsl(var(--hover-surface))] transition-smooth cursor-pointer flex items-center justify-center active:bg-[hsl(var(--hover-surface-strong))] active:scale-110 focus-visible:bg-[hsl(var(--hover-surface-strong))] focus-ring"
+                                className="w-10 h-10 shrink-0 rounded-full hover:bg-[hsl(var(--hover-surface))] transition-smooth cursor-pointer flex items-center justify-center active:bg-[hsl(var(--hover-surface-strong))] active:scale-110 focus-visible:bg-[hsl(var(--hover-surface-strong))] focus-ring"
                                 onClick={() => fileInputRef.current?.click()}
                                 aria-label="Attach files"
                               >
@@ -1131,6 +1150,10 @@ export function ChatInputBar(props: ChatInputBarProps) {
                               <p>Attach files & photos</p>
                             </TooltipContent>
                           </Tooltip>
+                          <ComposerModeChip
+                            mode={agentMode}
+                            onExited={() => textareaRef.current?.focus()}
+                          />
                           {agentMapControl}
                           {planControl}
                         </div>

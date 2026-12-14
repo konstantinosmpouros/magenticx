@@ -7,7 +7,7 @@ import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { useAgentsPage } from "@/features/agents/context";
 import { AgentsIndex } from "@/features/agents/components/gallery/AgentsIndex";
 import { PageHeader } from "@/features/agents/components/page";
-import { useEscapeTo, usePageTitle } from "@/features/agents/hooks/usePageChrome";
+import { usePageTitle } from "@/features/agents/hooks/usePageChrome";
 import { PRIMARY_BUTTON } from "@/features/agents/lib/styles";
 import { useExportAgent } from "@/features/agents/hooks/useExportAgent";
 import { buildAgentCards } from "@/features/agents/lib/gallery";
@@ -19,13 +19,12 @@ import { agentEditPath, agentPath, newAgentPath } from "@/features/agents/lib/ro
  * menu edits, duplicates, exports or deletes it.
  */
 export default function AgentsGallery() {
-  const { userId, agents, userAgents, onClose } = useAgentsPage();
+  const { userId, agents, userAgents } = useAgentsPage();
   const navigate = useNavigate();
   const { exportAgent } = useExportAgent(userId);
   const [pendingDelete, setPendingDelete] = useState<Agent | null>(null);
 
   usePageTitle("Agents");
-  useEscapeTo(onClose, !pendingDelete);
 
   const cards = useMemo(
     () => buildAgentCards(agents, userAgents.myAgents),

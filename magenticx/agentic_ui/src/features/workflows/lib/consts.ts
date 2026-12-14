@@ -155,3 +155,12 @@ export const HISTORY_ROW_BUTTON =
  */
 export const DESCRIBE_IT_ENABLED = true;
 
+
+/**
+ * A canvas card's or edge's own button (a step's delete, the "+" past a
+ * handle, an edge's insert / delete): the size of the builder header's icon
+ * buttons (28px, a 14px icon), round, with a 44px invisible touch target
+ * (`touch-hit`) that never grows the visible button.
+ */
+export const CANVAS_TOOL_BUTTON =
+  "touch-hit relative flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full focus-ring";

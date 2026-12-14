@@ -15,6 +15,7 @@ import { cn } from "@/shared/lib/utils";
 import type { WorkflowEdgeData } from "@/shared/lib/types";
 import { edgeTone } from "@/features/workflows/lib/nodeCard";
 import { arrowHeadPath, backEdgePath, backEdgePathTB } from "@/features/workflows/lib/layout";
+import { CANVAS_TOOL_BUTTON } from "@/features/workflows/lib/consts";
 
 type WorkflowEdgeProps = EdgeProps<Edge<WorkflowEdgeData>>;
 
@@ -33,7 +34,10 @@ const BACK_THRESHOLD = 32;
  * node (the edge's `animated` flag; off under reduced motion), a red tint into
  * a failed one, branches the run did not take muted. Edit mode: a delete
  * button comes up on hover or selection — `data.onDelete`, else React Flow's
- * `deleteElements` (so a controlled canvas sees it in `onEdgesChange`).
+ * `deleteElements` (so a controlled canvas sees it in `onEdgesChange`) — and
+ * one insert "+" at the edge's middle. A touch screen (no hover) keeps that
+ * "+" in sight on a plain edge; on a fan-out or fan-in edge (`data.dense`),
+ * whose middles crowd together, only once the edge is picked (tapped).
  */
 export function WorkflowEdge({
   id,
@@ -115,35 +119,48 @@ export function WorkflowEdge({
         <EdgeLabelRenderer>
           {/* The edge's tools at its middle: insert a step ("+") and delete. */}
           <div
-            className={cn("workflow-edge-tools nodrag nopan absolute flex items-center gap-1", showTools && "is-on")}
+            className={cn(
+              "workflow-edge-tools nodrag nopan absolute flex items-center gap-1",
+              showTools && "is-on",
+              data?.dense && "is-dense",
+            )}
             data-edge={id}
             style={{ transform: `translate(-50%, -50%) translate(${mid.x}px, ${mid.y}px)` }}
             onMouseEnter={() => setHovered(true)}
             onMouseLeave={() => setHovered(false)}
           >
-            {canInsert ? (
+            {/* Kept at the header's button size on screen however far out the canvas is zoomed. */}
+            <span className="workflow-canvas-tool-scale flex items-center gap-1">
+              {canInsert ? (
+                <button
+                  type="button"
+                  className={cn(
+                    CANVAS_TOOL_BUTTON,
+                    "workflow-edge-btn workflow-edge-insert border border-border/70 bg-card text-muted-foreground shadow-[0_4px_12px_-6px_hsl(var(--foreground)/0.4)] transition-[opacity,transform,color,background-color] [--touch-hit-w:32px] hover:border-primary/60 hover:bg-primary hover:text-primary-foreground",
+                  )}
+                  aria-label="Insert a step here"
+                  title="Insert a step"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    data?.onInsert?.(id, event.currentTarget.getBoundingClientRect());
+                  }}
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden />
+                </button>
+              ) : null}
               <button
                 type="button"
-                className="workflow-edge-btn workflow-edge-insert relative flex h-6 w-6 items-center justify-center rounded-full border border-border/70 bg-card text-muted-foreground shadow-[0_4px_12px_-6px_hsl(var(--foreground)/0.4)] transition-[opacity,transform,color,background-color] hover:border-primary/60 hover:bg-primary hover:text-primary-foreground focus-ring after:absolute after:-inset-2 after:content-['']"
-                aria-label="Insert a step here"
-                title="Insert a step"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  data?.onInsert?.(id, event.currentTarget.getBoundingClientRect());
-                }}
+                className={cn(
+                  CANVAS_TOOL_BUTTON,
+                  "workflow-edge-btn workflow-edge-delete border border-border/70 bg-card text-muted-foreground shadow-[0_4px_12px_-6px_hsl(var(--foreground)/0.4)] transition-[opacity,transform,color,background-color] [--touch-hit-w:32px] hover:bg-destructive hover:text-destructive-foreground",
+                )}
+                aria-label={data?.branch ? `Delete the ${data.branch} connection` : "Delete connection"}
+                title="Delete connection"
+                onClick={remove}
               >
-                <Plus className="h-3.5 w-3.5" aria-hidden />
+                <X className="h-3.5 w-3.5" aria-hidden />
               </button>
-            ) : null}
-            <button
-              type="button"
-              className="workflow-edge-btn workflow-edge-delete relative flex h-6 w-6 items-center justify-center rounded-full border border-border/70 bg-card text-muted-foreground shadow-[0_4px_12px_-6px_hsl(var(--foreground)/0.4)] transition-[opacity,transform,color,background-color] hover:bg-destructive hover:text-destructive-foreground focus-ring after:absolute after:-inset-2 after:content-['']"
-              aria-label={data?.branch ? `Delete the ${data.branch} connection` : "Delete connection"}
-              title="Delete connection"
-              onClick={remove}
-            >
-              <X className="h-3 w-3" aria-hidden />
-            </button>
+            </span>
           </div>
         </EdgeLabelRenderer>
       ) : null}

@@ -243,7 +243,7 @@ class WorkflowOut(BaseModel):
     ``liveVersionNo`` is the published version runs use (``null``: never
     published — "not live yet"); ``latestVersionNo`` the newest kept one.
     ``unpublishedChanges`` says whether the draft differs from the live spec
-    (single-workflow answers only). ``origin`` (user | template | agent),
+    (on list rows too: the Automations page's marker). ``origin`` (user | template | agent),
     ``status`` (draft | active | archived) and ``notify`` are the row's own.
 
     ``schedule`` is the bridge's own: the workflow's schedule when its **live**

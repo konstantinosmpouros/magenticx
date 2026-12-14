@@ -251,7 +251,12 @@ async def list_my_workflows(
     db: AsyncSession = Depends(get_db),
 ) -> list[WorkflowOut]:
     """The caller's workflows, each with its ``schedule`` and its ``lastRun``
-    (the newest run of any trigger) — one batched query each, whatever the count."""
+    (the newest run of any trigger) — one batched query each, whatever the count.
+
+    Drafts are listed too: an unsaved one the Workflow builder made
+    (``origin: agent``, ``status: draft``, ``sourceConversationId``) for the
+    Automations page's draft rows, and every row says ``unpublishedChanges``.
+    The upstream list is always the session user's own."""
     set_context(user_id=user_id)
     workflows = await attach_schedules(db, current_user.id, await list_workflows(current_user.id))
     return await attach_last_runs(db, current_user.id, workflows)

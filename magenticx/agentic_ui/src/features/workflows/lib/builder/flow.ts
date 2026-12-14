@@ -17,6 +17,7 @@ import {
   LAYOUT_GAP_TB,
   layoutWorkflow,
   layoutWorkflowTB,
+  settleMovedBoxes,
   type LayoutBox,
   type LayoutBoxes,
   type LayoutPoint,
@@ -79,6 +80,26 @@ export type BuilderFlowOptions = {
   /** Steps with a pinned output (plan 50 R7): a "Pinned" badge. */
   pinnedNodes?: ReadonlySet<string>;
 };
+
+/**
+ * The edges in a fan-out or a fan-in (their source leads to more than one
+ * step, or their target is led into by more than one): their midpoints sit
+ * close together, so a touch screen keeps their insert "+" out of sight
+ * until the edge is picked (one "+" per plain edge stays in sight).
+ */
+export function denseEdges(edges: ReadonlyArray<Pick<WorkflowEdgeDef, "id" | "source" | "target">>): Set<string> {
+  const outs = new Map<string, number>();
+  const ins = new Map<string, number>();
+  for (const edge of edges) {
+    outs.set(edge.source, (outs.get(edge.source) ?? 0) + 1);
+    ins.set(edge.target, (ins.get(edge.target) ?? 0) + 1);
+  }
+  return new Set(
+    edges
+      .filter((edge) => (outs.get(edge.source) ?? 0) > 1 || (ins.get(edge.target) ?? 0) > 1)
+      .map((edge) => edge.id),
+  );
+}
 
 const branchesFor = (spec: WorkflowSpec, catalog: readonly WorkflowNodeKindInfo[]) =>
   new Map(
@@ -187,6 +208,7 @@ export function specToFlow(
   const known = new Set(spec.nodes.map((node) => node.id));
   const valid = spec.edges.filter((edge) => known.has(edge.source) && known.has(edge.target));
   const back = findBackEdges(spec.nodes, valid, isTrigger);
+  const dense = denseEdges(valid.filter((edge) => !back.has(edge.id)));
   const edges: WorkflowFlowEdge[] = valid.map((edge) => {
     const isBack = back.has(edge.id);
     return {
@@ -208,6 +230,7 @@ export function specToFlow(
         ...(onDeleteEdge ? { onDelete: onDeleteEdge } : {}),
         ...(direction === "TB" ? { direction } : {}),
         ...(onInsertOnEdge && !isBack ? { onInsert: onInsertOnEdge } : {}),
+        ...(dense.has(edge.id) ? { dense: true } : {}),
         ...(dropEdgeId === edge.id ? { drop: true } : {}),
       },
     };
@@ -361,13 +384,14 @@ export function flowToSpec(
 
 /**
  * The phone's canvas (plan 50 D3): every card where the top → bottom
- * auto-layout puts it, and its width (a crowded row narrows). The spec's own
- * (left → right) positions are not used and never changed by it.
+ * auto-layout puts it, and its width. Cards keep their full width: a wide
+ * fan-out makes a wider row the phone pans across, never squeezed titles.
+ * The spec's own (left → right) positions are not used and never changed by it.
  */
 export function layoutSpecTB(
   spec: WorkflowSpec,
   catalog: readonly WorkflowNodeKindInfo[],
-  { maxWidth }: { maxWidth?: number } = {},
+  { maxWidth = Number.POSITIVE_INFINITY }: { maxWidth?: number } = {},
 ): { positions: Record<string, LayoutPoint>; widths: Record<string, number> } {
   const branchesOf = branchesFor(spec, catalog);
   const { positions, widths } = layoutWorkflowTB(spec.nodes, spec.edges, {
@@ -378,9 +402,29 @@ export function layoutSpecTB(
       return node ? isTriggerKind(catalog, node.kind) : false;
     },
     width: NODE_CARD_TB.width,
-    ...(maxWidth !== undefined ? { maxWidth } : {}),
+    maxWidth,
   });
   return { positions, widths };
+}
+
+/**
+ * Where a phone draws each card: the top → bottom layout, with its hand moves
+ * (and steps put where a finger dropped them) on top — each moved card kept
+ * clear of every other (`settleMovedBoxes`), so a stale move never draws a
+ * card over another after the graph changed under it.
+ */
+export function phoneDisplayPositions(
+  spec: WorkflowSpec,
+  catalog: readonly WorkflowNodeKindInfo[],
+  layout: { positions: Record<string, LayoutPoint>; widths: Record<string, number> },
+  moves: Record<string, LayoutPoint>,
+): Record<string, LayoutPoint> {
+  if (!Object.keys(moves).length) return layout.positions;
+  const branchesOf = branchesFor(spec, catalog);
+  return settleMovedBoxes(layout.positions, moves, (id) => ({
+    width: layout.widths[id] ?? NODE_CARD_TB.width,
+    height: nodeCardHeight(branchesOf.get(id)?.length ?? 0, "TB"),
+  }));
 }
 
 /** Each step's box at its spec position (left → right), for the restructure helpers. */
@@ -411,8 +455,8 @@ export function layoutSpec(
   catalog: readonly WorkflowNodeKindInfo[],
 ): Record<string, LayoutPoint> {
   if (spec.layout?.direction === "TB") {
-    // The saved orientation is top to bottom: rows, no width cap (a desktop canvas).
-    const { positions } = layoutSpecTB(spec, catalog, { maxWidth: Number.POSITIVE_INFINITY });
+    // The saved orientation is top to bottom: rows of full-width cards.
+    const { positions } = layoutSpecTB(spec, catalog);
     return Object.fromEntries(Object.entries(positions).map(([id, point]) => [id, snap(point)]));
   }
   const branchesOf = branchesFor(spec, catalog);

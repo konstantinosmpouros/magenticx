@@ -4,7 +4,7 @@ import { Bot, CalendarClock, Download, Loader2, MessageSquarePlus, Pencil } from
 
 import { useAgentsPage } from "@/features/agents/context";
 import { AgentNotFound, KindBadge, PageHeader } from "@/features/agents/components/page";
-import { useEscapeTo, usePageTitle } from "@/features/agents/hooks/usePageChrome";
+import { usePageTitle } from "@/features/agents/hooks/usePageChrome";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/features/agents/lib/styles";
 import { AgentDetail } from "@/features/agents/components/detail/AgentDetail";
 import { AgentMemory } from "@/features/agents/components/detail/AgentMemory";
@@ -122,7 +122,6 @@ export default function AgentPage() {
     : null;
 
   usePageTitle(agent?.name ?? "Agents");
-  useEscapeTo(() => navigate(AGENTS_PATH));
 
   if (!agent) {
     if (resolving) {

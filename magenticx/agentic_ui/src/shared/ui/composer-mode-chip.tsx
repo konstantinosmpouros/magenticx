@@ -1,0 +1,67 @@
+/**
+ * The composer's agent-mode chip (plan 50 §3.8, the shared pattern for
+ * agent-kind commands: `/workflow` now, `/research` and `/plan` later), as in
+ * ChatGPT's Deep Research: right of the "+", the answering agent's icon and
+ * name with a small ✕. While it shows, the next message goes to that agent;
+ * the ✕ leaves the mode. Built here because no ready-made component is a
+ * dismissible composer mode (shadcn's Badge has no icon or close slot); the
+ * pill is StatusChip's neutral tone at the composer controls' height.
+ */
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { X } from "lucide-react";
+
+import { EASE_ENTER } from "@/shared/lib/motion/panels";
+import type { ComposerAgentMode } from "@/shared/lib/types";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
+
+export function ComposerModeChip({
+  mode,
+  onExited,
+}: {
+  mode: ComposerAgentMode | null;
+  /** After the ✕: the composer puts the caret back in its text. */
+  onExited?: () => void;
+}) {
+  const reduce = useReducedMotion() ?? false;
+  const exitLabel = mode ? `Stop using ${mode.label}` : "";
+  return (
+    <AnimatePresence initial={false}>
+      {mode ? (
+        <motion.span
+          key={`${mode.command}:${mode.agentId}`}
+          initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.92 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.92 }}
+          transition={{ duration: 0.18, ease: EASE_ENTER }}
+          className="inline-flex h-8 min-w-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary/10 pl-2.5 pr-1 text-[13px] font-medium leading-none text-primary"
+          data-testid="composer-mode-chip"
+          data-command={mode.command}
+          data-agent-id={mode.agentId}
+        >
+          <mode.icon className="h-3.5 w-3.5 flex-shrink-0" aria-hidden />
+          {/* A narrow phone row truncates the name; the ✕ always stays in view. */}
+          <span className="min-w-0 truncate">{mode.label}</span>
+          <Tooltip delayDuration={0}>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                onClick={() => {
+                  mode.onExit();
+                  onExited?.();
+                }}
+                aria-label={exitLabel}
+                // 24px visible; the 44px touch target stops at the gap to the next control.
+                className="touch-hit relative inline-flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full text-primary/80 transition-colors duration-150 [--touch-hit-w:2.5rem] hover:bg-primary/15 hover:text-primary focus-ring"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="top" align="center">
+              <p>{exitLabel}</p>
+            </TooltipContent>
+          </Tooltip>
+        </motion.span>
+      ) : null}
+    </AnimatePresence>
+  );
+}

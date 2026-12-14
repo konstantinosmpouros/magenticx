@@ -192,6 +192,16 @@ def _summary(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _listed_changes(row: dict[str, Any]) -> bool:
+    """Whether a list row's draft differs from its live spec (see :meth:`WorkflowStore.list`)."""
+    if row["never_live"]:
+        return True
+    if row["same_draft"]:
+        return False
+    draft, live = normalize_spec(_json(row["diff_draft"])), normalize_spec(_json(row["diff_spec"]))
+    return canonical_json(draft) != canonical_json(live)
+
+
 def draft_title(draft: Any) -> tuple[str | None, str | None]:
     """The ``(name, description)`` a draft gives the row, ``None`` where it gives none.
 
@@ -223,21 +233,34 @@ class WorkflowStore:
 
     # -- definitions -------------------------------------------------------
     async def list(self, owner_user_id: str, *, limit: int, offset: int) -> list[dict[str, Any]]:
-        """One page of the owner's workflows, most recently changed first.
+        """One page of the owner's workflows, most recently changed first, each
+        with ``unpublished_changes`` (its draft differs from its live spec).
 
-        An unsaved agent draft (``origin='agent'``, ``status='draft'``: the
-        Workflow builder made it and the user has not kept it yet) is not
-        listed; it is opened from its chat card by id.
+        Every row of the owner is listed, an unsaved agent draft
+        (``origin='agent'``, ``status='draft'``) included: the Automations page
+        shows it as a draft row (plan 50); the sidebar leaves it out until it
+        is saved.
+
+        The flag is the single GET's, kept cheap: a never-published row has
+        changes by definition, and a draft equal to its live spec as stored
+        (jsonb equality) has none — neither sends a document back. Only a row
+        whose stored draft differs returns both documents, compared in today's
+        shape (an old live spec does not "differ" by defaults alone).
         """
         async with self._pool.connection() as conn:
             cur = await conn.execute(
-                f"SELECT {_SUMMARY_COLUMNS} FROM workflow_definitions "  # nosec B608
-                "WHERE owner_user_id = %s AND NOT (origin = 'agent' AND status = 'draft') "
-                "ORDER BY updated_at DESC, id LIMIT %s OFFSET %s",
+                f"SELECT {_SUMMARY_COLUMNS_D}, "  # nosec B608
+                "(v.spec IS NULL) AS never_live, (d.draft = v.spec) AS same_draft, "
+                "CASE WHEN v.spec IS NULL OR d.draft = v.spec THEN NULL ELSE d.draft END AS diff_draft, "
+                "CASE WHEN v.spec IS NULL OR d.draft = v.spec THEN NULL ELSE v.spec END AS diff_spec "
+                "FROM workflow_definitions d "
+                "LEFT JOIN workflow_versions v ON v.workflow_id = d.id AND v.version_no = d.live_version_no "
+                "WHERE d.owner_user_id = %s "
+                "ORDER BY d.updated_at DESC, d.id LIMIT %s OFFSET %s",
                 (owner_user_id, min(limit, MAX_LIST_LIMIT), offset),
             )
             rows = await cur.fetchall()
-        return [_summary(row) for row in rows]
+        return [{**_summary(row), "unpublished_changes": _listed_changes(row)} for row in rows]
 
     async def get(self, owner_user_id: str, workflow_id: str) -> dict[str, Any] | None:
         """The definition with its draft and its **live** version's spec (``None``

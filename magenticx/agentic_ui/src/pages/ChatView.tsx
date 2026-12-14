@@ -11,7 +11,6 @@ import { ChatDisclaimer } from "@/features/chat/components/ChatDisclaimer";
 import { HitlInputTakeover } from "@/features/chat/components/HitlInputTakeover";
 import { ComposerTaskNotices } from "@/features/chat/components/ComposerTaskNotices";
 import { AskUserTakeover } from "@/features/chat/components/AskUserTakeover";
-import { WorkflowBuilderModeNotice } from "@/features/chat/components/WorkflowBuilderModeNotice";
 import { isAskUserInterrupt } from "@/features/inference";
 import { AgentMapButton } from "@/features/chat/components/agent_map/AgentMapButton";
 import { PlanButton } from "@/features/chat/components/plan/PlanButton";
@@ -414,11 +413,6 @@ export default function ChatView() {
                     chooseModelLabel="Agent's model"
                   />
                 ) : null}
-                <WorkflowBuilderModeNotice
-                  target={workflowBuilder.target}
-                  conversationAgentName={inputBarAgent?.name ?? currentConversation?.agent?.name}
-                  onLeave={workflowBuilder.leave}
-                />
                 <ComposerTaskNotices
                   queuedMessages={queuedMessages}
                   onCancelQueued={(messageId) => void handleCancelQueuedMessage(messageId)}
@@ -456,7 +450,7 @@ export default function ChatView() {
             TooltipContent={TooltipContent}
             toast={toast}
             currentAgent={inputBarAgent ?? undefined}
-            answeringAgentName={workflowBuilder.target?.agentName ?? null}
+            agentMode={workflowBuilder.composerMode}
             Textarea={Textarea}
             hitlTakeover={
               activeHitlInterrupt && activeConversationRun && activeHitlIsQuestion ? (

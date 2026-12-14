@@ -80,7 +80,6 @@ const context = (): AgentsPageContext => ({
   refreshCatalog: vi.fn(async () => {}),
   onChatWith: vi.fn(),
   onSchedule: vi.fn(),
-  onClose: vi.fn(),
 });
 
 const summary = (over: Partial<AgentVersionSummary>): AgentVersionSummary => ({

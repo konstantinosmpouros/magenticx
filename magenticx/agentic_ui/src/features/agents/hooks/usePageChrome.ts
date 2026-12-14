@@ -1,27 +1,10 @@
 import { useEffect } from "react";
 
-/**
- * Escape leaves the page for `onEscape` — but not while something on top of it
- * owns the key: a menu, a dialog, a select's list. Those close themselves on
- * the same keypress, so acting on it here too would close two things at once.
+/*
+ * No "Esc leaves the page" here: a routed page is never closed by Esc (the
+ * app-wide rule, `shared/lib/shortcuts.ts` "ui.escape"). Esc closes only the
+ * overlay on top; with none open it does nothing.
  */
-export function useEscapeTo(onEscape: () => void, enabled = true) {
-  useEffect(() => {
-    if (!enabled) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
-      const target = event.target instanceof Element ? event.target : null;
-      if (target?.closest('[role="menu"],[role="dialog"],[role="alertdialog"],[role="listbox"]')) {
-        return;
-      }
-      if (document.querySelector('[role="dialog"],[role="alertdialog"],[role="menu"]')) return;
-      event.preventDefault();
-      onEscape();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onEscape, enabled]);
-}
 
 /**
  * The browser tab's title while a page is open. Not restored on unmount: the

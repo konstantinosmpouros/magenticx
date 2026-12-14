@@ -57,9 +57,9 @@ vi.mock("@xyflow/react", async () => {
     onSelectionChange,
     onPaneContextMenu,
     onNodeContextMenu,
-    onNodeDoubleClick,
+    onNodeClick,
   }: {
-    onNodeDoubleClick?: (event: React.MouseEvent, node: MockNode) => void;
+    onNodeClick?: (event: React.MouseEvent, node: MockNode) => void;
     onPaneContextMenu?: (event: React.MouseEvent) => void;
     onNodeContextMenu?: (event: React.MouseEvent, node: MockNode) => void;
     nodes: MockNode[];
@@ -91,9 +91,11 @@ vi.mock("@xyflow/react", async () => {
               tabIndex={0}
               role="group"
               aria-label={node.ariaLabel}
-              onClick={() => onSelectionChange?.({ nodes: [node], edges: [] })}
+              onClick={(event) => {
+                onSelectionChange?.({ nodes: [node], edges: [] });
+                onNodeClick?.(event, node);
+              }}
               onContextMenu={(event) => onNodeContextMenu?.(event, node)}
-              onDoubleClick={(event) => onNodeDoubleClick?.(event, node)}
             >
               <NodeView id={node.id} data={node.data} />
             </div>
@@ -480,7 +482,7 @@ describe("workflow builder page", () => {
     expect(within(node("trigger")!).queryByRole("button", { name: "Add the next step" })).toBeNull();
   });
 
-  it("picks a step on a click; opens its editor on a double-click or Enter; closes it with × or Esc", async () => {
+  it("opens a step's editor on one click or Enter (not after a drag, nor from its own buttons); closes it with × or Esc", async () => {
     renderAt("/workflows/new");
     await canvas();
     expect(wizardEl()).toBeNull();
@@ -489,12 +491,22 @@ describe("workflow builder page", () => {
     await screen.findByTestId("workflow-step-wizard");
     await shutEditor();
 
-    // A click only picks.
-    fireEvent.click(node("trigger")!);
+    // A press dragged away before it is let go moves the step: no editor.
+    const canvasEl = screen.getByTestId("workflow-canvas");
+    fireEvent.pointerDown(canvasEl, { clientX: 10, clientY: 10, pointerType: "mouse" });
+    fireEvent.pointerMove(canvasEl, { clientX: 90, clientY: 60, pointerType: "mouse" });
+    fireEvent.click(node("trigger")!, { clientX: 90, clientY: 60 });
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(wizardEl()).toBeNull();
+    // The card's own "+" opens the step picker, never the editor.
+    fireEvent.pointerDown(canvasEl, { clientX: 0, clientY: 0, pointerType: "mouse" });
+    fireEvent.click(within(node("trigger")!).getByRole("button", { name: "Add the next step" }));
+    await screen.findByTestId("workflow-step-picker");
+    expect(wizardEl()).toBeNull();
 
-    fireEvent.doubleClick(node("trigger")!);
+    // One still click opens it.
+    fireEvent.pointerDown(canvasEl, { clientX: 0, clientY: 0, pointerType: "mouse" });
+    fireEvent.click(node("trigger")!, { clientX: 0, clientY: 0 });
     const wizard = await screen.findByTestId("workflow-step-wizard");
     expect(within(wizard).getByRole("button", { name: /^Step 1: Starts/ })).toHaveAttribute("aria-current", "step");
     fireEvent.keyDown(within(wizard).getByLabelText("Step name"), { key: "Escape" });

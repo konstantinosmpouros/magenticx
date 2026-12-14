@@ -246,11 +246,19 @@ export const SHORTCUTS: ShortcutDefinition[] = [
     },
     availabilityNote: "Available only when the private toggle is visible.",
   },
+  // The one Esc rule: Esc closes only the top-most overlay — an image or file
+  // preview, Settings and the other modal panels, a side panel, a dialog,
+  // sheet, popover or menu, the step wizard, the command bar — each closing
+  // itself (Radix, our panels) or through `runActiveUiDismissal`. A routed
+  // page (Automations, a workflow's builder or run view, Plugins, Agents,
+  // Artifacts…) is never closed by Esc: no page listens for it, and with no
+  // overlay open Esc only blurs the focused control. Leave a page by the
+  // sidebar or Back.
   {
     id: "ui.escape",
     title: "Dismiss active UI",
     description:
-      "Blur the active control and let focused UI elements close themselves without stopping inference.",
+      "Close the top-most dialog, menu, panel or preview, or blur the active control. Pages stay open, and inference keeps running.",
     category: "Dismiss",
     scope: "Contextual",
     implementation: "global",

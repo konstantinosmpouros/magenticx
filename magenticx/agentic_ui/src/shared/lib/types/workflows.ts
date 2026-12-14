@@ -158,7 +158,7 @@ export type Workflow = {
   latestVersionNo: number | null;
   /** The published version runs use; null: never published ("not live yet"). */
   liveVersionNo: number | null;
-  /** The draft differs from live; single-workflow answers only (null on list rows). */
+  /** The draft differs from live (list rows too: the Automations page's "Unpublished changes"). */
   unpublishedChanges: boolean | null;
   origin: WorkflowOrigin;
   /** Absent from an older bridge (then `active`). */
@@ -662,6 +662,8 @@ export type WorkflowEdgeData = {
   direction?: "LR" | "TB";
   /** Edit mode: "+" on the edge inserts a step there (the picker opens at the button). */
   onInsert?: (edgeId: string, rect: DOMRect) => void;
+  /** Part of a fan-out or fan-in: on touch, its insert "+" shows only once the edge is picked. */
+  dense?: boolean;
   /** A step dragged from the picker is over this edge: dropping inserts it here (highlighted). */
   drop?: boolean;
   /** Top → bottom: the x of a back-edge's side run (flow coordinates), left of the cards. */

@@ -78,6 +78,12 @@ export const LONG_PRESS_MS = 450;
 /** A touch that moves farther than this (px) before the long press is a pan, not a press. */
 export const LONG_PRESS_TOLERANCE_PX = 10;
 
+/**
+ * A phone's first framing of its top → bottom graph never zooms out past this:
+ * a fan-out wider than the screen stays readable and the user pans across it.
+ */
+export const TB_MIN_FIT_ZOOM = 0.75;
+
 /** A mouse drag from the step picker starts once the pointer has moved this far (px). */
 export const DRAG_START_PX = 5;
 

@@ -662,6 +662,30 @@ async def test_store_publish_and_live_resolution_against_postgres(pg_store, wf):
 
 
 @pytest.mark.asyncio
+async def test_store_list_flags_unpublished_changes_against_postgres(pg_store, wf):
+    """The list's flag matches the single GET's: never live → changes; a draft
+    equal to live (as stored, or only once both are normalized) → none; an edit → changes."""
+    raw = _example()  # as the builder sends it: not the validator's dump
+    workflow_id = await pg_store.create("u1", raw)
+    other = await pg_store.create("u2", raw)
+
+    def flags(rows):
+        return {row["id"]: row["unpublished_changes"] for row in rows}
+
+    assert flags(await pg_store.list("u1", limit=10, offset=0)) == {workflow_id: True}
+    await pg_store.publish("u1", workflow_id, _normalized(wf, raw), expected_rev=0)
+    # The stored draft differs from the stored live spec, but not once normalized.
+    assert flags(await pg_store.list("u1", limit=10, offset=0)) == {workflow_id: False}
+    edited = copy.deepcopy(raw)
+    edited["name"] = "Edited"
+    await pg_store.save_draft("u1", workflow_id, edited, expected_rev=0)
+    assert flags(await pg_store.list("u1", limit=10, offset=0)) == {workflow_id: True}
+    await pg_store.save_draft("u1", workflow_id, _normalized(wf, raw), expected_rev=1)
+    assert flags(await pg_store.list("u1", limit=10, offset=0)) == {workflow_id: False}  # equal as stored
+    assert flags(await pg_store.list("u2", limit=10, offset=0)) == {other: True}
+
+
+@pytest.mark.asyncio
 async def test_store_history_and_restore_against_postgres(pg_store, wf):
     versions = _three_versions(wf)
     workflow_id = await _published(pg_store, wf, versions)

@@ -4,6 +4,7 @@ import { listWorkflows } from "@/shared/lib/api";
 import type { Workflow } from "@/shared/lib/types";
 import { WORKFLOW_LIST_STALE_MS } from "@/features/workflows/lib/builder/consts";
 import { useWorkflowUserId } from "@/features/workflows/hooks/useWorkflowUserId";
+import { savedWorkflows } from "@/features/workflows/lib/drafts";
 
 /**
  * The signed-in user's workflows (summaries) for the readers that only need
@@ -11,7 +12,8 @@ import { useWorkflowUserId } from "@/features/workflows/hooks/useWorkflowUserId"
  * the builder and the run view's "After <source>". One small store shared by
  * every reader on the page — one request at a time, the answer reused for
  * `WORKFLOW_LIST_STALE_MS`, a failure reported with a `retry`; another user
- * starts afresh. `enabled` false asks for nothing.
+ * starts afresh. `enabled` false asks for nothing. An unsaved Workflow
+ * builder draft is left out: it is not one of the user's workflows until saved.
  *
  * Not `useWorkflows`: that one polls while runs are active and reloads on
  * tab focus for the sidebar; these readers need neither.
@@ -56,7 +58,9 @@ function load(userId: string, force = false): Promise<void> {
   update({ loading: true, error: null });
   const request = listWorkflows(userId)
     .then((data) => {
-      if (state.userId === userId) update({ data, loading: false, error: null, fetchedAt: Date.now() });
+      if (state.userId === userId) {
+        update({ data: savedWorkflows(data), loading: false, error: null, fetchedAt: Date.now() });
+      }
     })
     .catch((err: unknown) => {
       if (state.userId === userId) {

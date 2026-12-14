@@ -10,7 +10,9 @@ Real schema on SQLite, the agents service as ``FakeAgentsService``. Pinned:
   and then — only then — syncs the schedule from the live spec; a 422
   ``publish_invalid`` is forwarded with every issue and syncs nothing;
 * ``GET …/{id}`` carries ``draft, draftRev, liveVersionNo, latestVersionNo,
-  unpublishedChanges, origin, status, notify``;
+  unpublishedChanges, origin, status, notify``; the list carries the owner's
+  unsaved agent drafts and every row's ``unpublishedChanges``, and another
+  user's list is refused before anything goes upstream;
 * ``PUT …/notify`` is validated both ways;
 * another user's workflow is the upstream's 404; mutations need CSRF; each
   route sits on its rate-limit bucket (draft: builder; publish / notify:
@@ -29,6 +31,7 @@ import engine.automation.workflow_schedules as workflow_schedules
 from core.auth.session import require_csrf_protection, require_current_user
 from core.database import WorkflowScheduleTable
 from core.settings import settings
+from utils.validators import validate_userId
 
 WF_ID = "wf-draft-1"
 NEVER = {"mode": "never", "email": False}
@@ -198,6 +201,32 @@ async def test_get_carries_the_draft_and_live_pointers(client, agents_service, s
     assert (body["draftRev"], body["liveVersionNo"], body["latestVersionNo"]) == (7, 3, 4)
     assert body["unpublishedChanges"] is True and body["origin"] == "template" and body["status"] == "active"
     assert body["notify"] == {"mode": "needs_me", "email": True} and body["sourceConversationId"] is None
+
+
+async def test_the_list_carries_agent_drafts_and_the_unpublished_flag(client, agents_service, seeded_user):
+    agents_service.on("GET", f"/workflows/{seeded_user.id}", httpx.Response(200, json=[
+        {**_body(spec=None, draft=_spec(), origin="agent", status="draft", source_conversation_id="c-9"),
+         "id": "wf-agent-draft", "unpublished_changes": True},
+        {**_body(spec=None, draft=_spec(), live=2), "id": "wf-edited", "unpublished_changes": True},
+        {**_body(spec=None, draft=_spec(), live=1), "id": "wf-clean", "unpublished_changes": False},
+    ]))
+    listed = {w["id"]: w for w in (await client.get(f"/v1/workflows/{seeded_user.id}")).json()}
+    assert set(listed) == {"wf-agent-draft", "wf-edited", "wf-clean"}
+    draft = listed["wf-agent-draft"]
+    assert (draft["origin"], draft["status"], draft["sourceConversationId"]) == ("agent", "draft", "c-9")
+    assert draft["liveVersionNo"] is None and draft["unpublishedChanges"] is True
+    assert listed["wf-edited"]["unpublishedChanges"] is True and listed["wf-clean"]["unpublishedChanges"] is False
+    # Asked upstream as the session's own user, and only that.
+    assert [call.url.path for call in agents_service.calls] == [f"/workflows/{seeded_user.id}"]
+
+
+async def test_another_users_list_is_refused_before_upstream(app, client, agents_service, sso_login):
+    app.dependency_overrides.pop(validate_userId, None)  # the suite stubs the path-user check
+    assert (await sso_login("alice", email="alice@example.com")).status_code == 302
+    alice = (await client.get("/v1/auth/session")).json()["user_id"]
+    assert (await sso_login("bob", email="bob@example.com")).status_code == 302
+    assert (await client.get(f"/v1/workflows/{alice}")).status_code == 403
+    assert not agents_service.calls
 
 
 async def test_notify_is_validated_both_ways(client, agents_service, seeded_user):

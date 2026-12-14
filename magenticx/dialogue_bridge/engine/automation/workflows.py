@@ -210,7 +210,7 @@ async def validate_workflow_spec(spec: dict[str, Any], *, strict: bool = False) 
 
 
 async def list_workflows(user_id: str) -> list[WorkflowOut]:
-    """The caller's workflows."""
+    """The caller's workflows (unsaved agent drafts included), each with ``unpublishedChanges``."""
     detail = "Your workflows could not be loaded."
     body = await _call("GET", _owner_url(user_id), operation="workflow_list", public_detail=detail)
     # Accept a bare list or an ``{"items": [...]}`` envelope.

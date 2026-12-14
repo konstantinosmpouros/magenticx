@@ -30,8 +30,6 @@ export type AgentsPageContext = {
   onChatWith: (agentId: string) => void;
   /** Open Automations with a new automation for this agent. */
   onSchedule: (agentId: string) => void;
-  /** Leave the Agents section for the chat. */
-  onClose: () => void;
 };
 
 export const useAgentsPage = () => useOutletContext<AgentsPageContext>();

@@ -53,7 +53,6 @@ function renderPage(items: ScheduledTask[] = []) {
         loading={false}
         error={null}
         agents={agents}
-        onClose={vi.fn()}
         onCreate={onCreate}
         onUpdate={onUpdate}
         onDelete={vi.fn(async () => {})}

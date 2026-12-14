@@ -251,13 +251,17 @@ export function layoutWorkflow(
 }
 
 /** Top → bottom spacing (px): between rows, and between cards in one row. */
-export const LAYOUT_GAP_TB = { x: 16, y: 64 } as const;
+export const LAYOUT_GAP_TB = { x: 24, y: 64 } as const;
 
-/** The widest a top → bottom graph may be at zoom 1 (px): a crowded row narrows its cards. */
+/**
+ * The widest the run view's top → bottom graph may be at zoom 1 (px): a
+ * crowded row there narrows its cards. The builder never narrows (its row
+ * grows wider and the phone pans), so its titles stay readable.
+ */
 export const TB_MAX_WIDTH = 430;
 
 export type WorkflowLayoutTB = WorkflowLayout & {
-  /** Each card's width (a crowded row narrows its cards to fit `TB_MAX_WIDTH`). */
+  /** Each card's width (a crowded row narrows its cards to fit `maxWidth`). */
   widths: Record<string, number>;
 };
 
@@ -265,7 +269,9 @@ export type WorkflowLayoutTB = WorkflowLayout & {
  * Lay the graph out top to bottom (a phone, plan 50 D3): the same ranks and
  * order as left → right, each rank a row centred on x = 0, rows `LAYOUT_GAP_TB.y`
  * apart under the tallest card of the row above. A row wider than
- * `maxWidth` narrows its cards so the graph fits a phone's width.
+ * `maxWidth` narrows its cards (`Infinity`: never; the row just grows wider).
+ * Every node gets a slot of its own, so no two cards ever overlap — two
+ * triggers, or a step nothing leads into, share the first row.
  */
 export function layoutWorkflowTB(
   nodes: ReadonlyArray<LayoutNode>,
@@ -478,6 +484,39 @@ const overlaps = (a: LayoutBox, b: LayoutBox, margin: number) =>
   b.x < a.x + a.width + margin &&
   a.y < b.y + b.height + margin &&
   b.y < a.y + a.height + margin;
+
+/**
+ * Hand-placed cards over a clean layout (a phone's moves and the steps it put
+ * where a finger dropped them, never saved): each keeps its point unless it
+ * would overlap a card already placed (or come within `gap` of one), then it
+ * steps right past that card until it is clear. The layout's own cards never
+ * move, and a moved card whose node is gone is dropped — so a stale move can
+ * never draw one card on top of another after the graph changed under it.
+ */
+export function settleMovedBoxes(
+  base: Record<string, LayoutPoint>,
+  moved: Record<string, LayoutPoint>,
+  size: (id: string) => { width: number; height: number },
+  gap: number = LAYOUT_GAP_TB.x,
+): Record<string, LayoutPoint> {
+  const out: Record<string, LayoutPoint> = { ...base };
+  const placed: LayoutBox[] = Object.keys(base)
+    .filter((id) => !(id in moved))
+    .map((id) => ({ ...base[id], ...size(id) }));
+  for (const id of Object.keys(moved)) {
+    if (!(id in base)) continue;
+    const box: LayoutBox = { x: moved[id].x, y: moved[id].y, ...size(id) };
+    // Each step lands strictly right of one placed card: at most one per card.
+    for (let step = 0; step <= placed.length; step += 1) {
+      const hit = placed.find((other) => overlaps(box, other, gap));
+      if (!hit) break;
+      box.x = hit.x + hit.width + gap;
+    }
+    out[id] = { x: box.x, y: box.y };
+    placed.push(box);
+  }
+  return out;
+}
 
 /** Points along a left → right bezier between two handles (as the canvas draws it). */
 export function bezierPoints(from: LayoutPoint, to: LayoutPoint, steps = 24): LayoutPoint[] {

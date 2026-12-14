@@ -104,7 +104,6 @@ const context = (over: Partial<AgentsPageContext> = {}): AgentsPageContext => ({
   refreshCatalog: vi.fn(async () => {}),
   onChatWith: vi.fn(),
   onSchedule: vi.fn(),
-  onClose: vi.fn(),
   ...over,
 });
 
@@ -429,5 +428,24 @@ describe("agent search panel", () => {
     );
     expect(screen.getByText(/No agent matches/)).toBeInTheDocument();
     expect(screen.getByText("0 results")).toBeInTheDocument();
+  });
+});
+
+describe("Esc on an agents page", () => {
+  // A routed page is never closed by Esc (shared/lib/shortcuts.ts "ui.escape").
+  it("stays on the gallery and on an agent's page", async () => {
+    renderAt("/agents");
+    await screen.findByRole("heading", { name: "Agents" });
+    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(where()).toBe("/agents");
+    expect(screen.getByRole("heading", { name: "Agents" })).toBeInTheDocument();
+  });
+
+  it("stays on an agent's page", async () => {
+    renderAt("/agents/p1");
+    await screen.findByRole("heading", { name: "Platform Analyst" });
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(where()).toBe("/agents/p1");
   });
 });

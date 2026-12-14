@@ -18,11 +18,17 @@ Pinned here:
   are spent (then ``finished_with_issues``);
 * the harness enforces the budget: tool calls, ask rounds, wall clock (a
   pause on ``ask_user`` does not count), output tokens, and a hard stop;
+* a vague request is asked about, never answered in prose and dropped: a
+  first final reply with no draft and no question becomes ``ask_user`` (what
+  it does, how it starts, where results go), through a real agent graph on a
+  fake model; a build that then ends without a draft reads ``done`` with no
+  ``WORKFLOW_DRAFT`` (answered in chat), and only a real error reads ``failed``;
 * ``WORKFLOW_BUILD`` / ``WORKFLOW_DRAFT`` go through the normalizer as CUSTOM
   events (unknown or malformed card events are dropped) and the builder's tool
   calls get no tool card;
-* the internal save / discard routes and the hidden-draft list filter; the
-  store's SQL for them (and the 30-day sweep) against real Postgres when
+* the internal save / discard routes and the list (the owner's agent drafts
+  listed with ``unpublished_changes``); the store's SQL for them (the flag,
+  and the 30-day sweep) against real Postgres when
   ``WORKFLOW_STORE_TEST_DSN`` names a maintenance database, skipped otherwise.
 """
 from __future__ import annotations
@@ -37,8 +43,11 @@ from types import SimpleNamespace
 
 import pytest
 import pytest_asyncio
+from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
 from langchain_core.messages import AIMessage, ToolMessage
+from langgraph.checkpoint.memory import MemorySaver
 from langgraph.errors import GraphInterrupt
+from langgraph.types import Command
 
 try:
     import psycopg
@@ -130,8 +139,8 @@ class FakeStore:
         return "not_discardable"
 
     async def list(self, owner, *, limit, offset):
-        rows = [r for r in self.rows.values() if r["owner_user_id"] == owner
-                and not (r["origin"] == "agent" and r["status"] == "draft")]
+        rows = [{**r, "unpublished_changes": r["live_version_no"] is None or r["draft"] != r["spec"]}
+                for r in self.rows.values() if r["owner_user_id"] == owner]
         return rows[offset:offset + limit]
 
 
@@ -264,7 +273,7 @@ def test_the_builder_gets_its_own_tools_and_nothing_else(m, fake_store):
     agent = m.agents.AGENT_REGISTRY["workflow-builder-v1"].build(
         config={"context": {"user_id": OWNER, "conversation_id": CONV, "run_id": "r-tools"}})
     session, _ = _session(m, fake_store, run_id="r-tools")
-    names = {tool.name for tool in agent._builder_tools(session)}
+    names = {tool.name for tool in agent.builder_tools(session)}
     assert names == set(m.tool.WORKFLOW_BUILDER_TOOL_NAMES) | {"ask_user"}
     assert not names & {"execute", "write_file", "read_file", "ls", "write_todos", "start_async_task", "remember"}
     # No other run can get them, even by name: their gate is a build session.
@@ -519,9 +528,22 @@ async def test_the_build_settles_when_the_agent_ends_on_its_own(m):
 
 
 async def test_an_unfinished_build_closes_its_draft_or_reports_failure(m, fake_store):
+    # Answered in chat with nothing built: done, no draft — never a failure.
     session, events = _session(m, fake_store)
     await session.settle()
+    (last,) = _card_events(events, "WORKFLOW_BUILD")
+    assert last["stage"] == "done" and last["log"]["text"] == m.session.ANSWERED_TEXT
+    assert _card_events(events, "WORKFLOW_DRAFT") == [] and session.outcome == "answered"
+
+    # A tool error (or the store down) on the way: that empty build failed.
+    session, events = _session(m, fake_store)
+    session.errors = 1
+    await session.settle()
     assert _card_events(events, "WORKFLOW_BUILD")[-1]["stage"] == "failed"
+    session, events = _session(m, None)
+    assert "unavailable" in (await _call(_tools(m, session), "draft_get"))["error"]
+    await session.settle()
+    assert session.errors == 1 and _card_events(events, "WORKFLOW_BUILD")[-1]["stage"] == "failed"
 
     session, events = _session(m, fake_store)
     await _call(_tools(m, session), "draft_patch", ops=GOOD_OPS)
@@ -532,6 +554,99 @@ async def test_an_unfinished_build_closes_its_draft_or_reports_failure(m, fake_s
     await _call(_tools(m, session), "draft_patch", ops=GOOD_OPS)
     text = await session.force_stop("time")
     assert "limit" in text and _card_events(events, "WORKFLOW_DRAFT")[0]["status"] == "stopped"
+
+
+async def test_a_tool_that_raises_counts_as_an_error_of_the_build(m):
+    build = _Build.make(m)
+    middleware = m.budget.BuildBudgetMiddleware(build)
+
+    async def boom(request):
+        raise RuntimeError("db down")
+
+    with pytest.raises(RuntimeError):
+        await middleware.awrap_tool_call(_request("draft_patch", "1"), boom)
+    assert build.errors == 1
+
+
+async def test_a_first_reply_without_a_draft_or_a_question_becomes_the_opening_questions(m, fake_store):
+    session, _ = _session(m, fake_store)
+    session.can_ask = True
+    middleware = m.budget.BuildBudgetMiddleware(session)
+    reply = AIMessage(content="Yes, I can build workflows.", id="m-1")
+    forced = (await middleware.aafter_model({"messages": [reply]}, None))["messages"][0]
+    assert forced.id == "m-1" and forced.content == reply.content  # replaced in place, its text kept
+    (call,) = forced.tool_calls
+    assert call["name"] == "ask_user" and call["id"].startswith("mx_ask_")
+    questions = call["args"]["questions"]
+    assert len(questions) == 3 and "do" in questions[0]["question"]
+    assert questions[1]["options"] == ["When I start it by hand", "On a schedule", "After another workflow finishes"]
+    importlib.import_module("harness.tools.ask_user.schema").AskUserInput.model_validate({"questions": questions})
+
+    # Not once a question was asked, a draft exists, it is a follow-up, or the run cannot ask.
+    session.ask_ids.add("q-1")
+    assert await middleware.aafter_model({"messages": [reply]}, None) is None
+    session.ask_ids.clear()
+    session.can_ask = False
+    assert await middleware.aafter_model({"messages": [reply]}, None) is None
+    follow_up, _ = _session(m, fake_store, target=fake_store.seed(OWNER))
+    follow_up.can_ask = True
+    assert await m.budget.BuildBudgetMiddleware(follow_up).aafter_model({"messages": [reply]}, None) is None
+
+
+class _Scripted(FakeMessagesListChatModel):
+    """A fake chat model that replays scripted replies and takes any tools."""
+
+    def bind_tools(self, tools, **kwargs):
+        return self
+
+
+def _run_builder(graph, payload, config):
+    """Stream one leg of the builder's graph; its card events and final state."""
+
+    async def go():
+        cards = []
+        async for mode, chunk in graph.astream(payload, config, stream_mode=["updates", "custom"]):
+            if mode == "custom" and isinstance(chunk, dict) and "mx_card_event" in chunk:
+                cards.append(chunk)
+        return cards, await graph.aget_state(config)
+
+    return go()
+
+
+async def test_a_vague_request_is_asked_about_and_an_answer_without_a_draft_is_no_failure(m, fake_store):
+    run_id = f"r-vague-{uuid.uuid4().hex[:6]}"
+    agent = m.agents.AGENT_REGISTRY["workflow-builder-v1"].build(config={"context": {
+        "user_id": OWNER, "conversation_id": CONV, "run_id": run_id, "owner_catalog": CATALOG,
+        "model_overrides": {"main": "anthropic:claude-x"},
+    }})
+    session, _ = _session(m, fake_store, run_id=run_id)
+    model = _Scripted(responses=[
+        AIMessage(content="Yes, I can build workflows. What would you like?", id="a-1"),
+        AIMessage(content="Thanks, I'll wait until you know what you need.", id="a-2"),
+    ])
+    agent._resolve_model = lambda spec: model
+    agent._session = lambda: session
+    agent.checkpointer = MemorySaver()
+    graph = agent.register_agent()
+    assert session.can_ask is True
+    config = {"configurable": {"thread_id": run_id}}
+
+    cards, paused = await _run_builder(graph, {"messages": [{"role": "user", "content": "can you build workflows?"}]}, config)
+    (interrupt,) = paused.interrupts
+    assert interrupt.value["type"] == "ask_user" and len(interrupt.value["questions"]) == 3
+    builds = _card_events(cards, "WORKFLOW_BUILD")
+    assert [b["stage"] for b in builds] == ["asking"]  # waiting for the answers: not failed
+    assert _card_events(cards, "WORKFLOW_DRAFT") == [] and fake_store.rows == {}
+
+    ask = importlib.import_module("harness.tools.ask_user.tool")
+    resume = ask.resume_value(interrupt.value, decision="approve", value={"answers": [
+        {"id": "q1", "selected": [], "text": "not sure yet"}]})
+    cards, finished = await _run_builder(graph, Command(resume=resume), config)
+    assert finished.interrupts == ()
+    stages = [b["stage"] for b in _card_events(cards, "WORKFLOW_BUILD")]
+    assert stages == ["planning", "done"] and "failed" not in stages  # answered in chat, asked once
+    assert _card_events(cards, "WORKFLOW_DRAFT") == [] and session.outcome == "answered"
+    assert finished.values["messages"][-1].content.startswith("Thanks")
 
 
 # -- the events ------------------------------------------------------------------------
@@ -572,11 +687,16 @@ def routes_store(m, fake_store, monkeypatch):
     return fake_store
 
 
-async def test_unsaved_agent_drafts_are_hidden_from_the_list(client, internal_headers, routes_store):
-    routes_store.seed(OWNER)
+async def test_the_list_carries_the_owners_agent_drafts_with_the_flag(client, internal_headers, routes_store):
+    draft = routes_store.seed(OWNER)
     kept = routes_store.seed(OWNER, status="active")
-    listed = (await client.get(f"/workflows/{OWNER}", headers=internal_headers)).json()
-    assert [w["id"] for w in listed] == [kept]
+    routes_store.seed(OTHER)  # another user's draft is never listed
+    listed = {w["id"]: w for w in (await client.get(f"/workflows/{OWNER}", headers=internal_headers)).json()}
+    assert set(listed) == {draft, kept}
+    assert listed[draft]["origin"] == "agent" and listed[draft]["status"] == "draft"
+    assert listed[draft]["source_conversation_id"] == CONV
+    assert listed[draft]["unpublished_changes"] is True  # never published
+    assert "draft" not in listed[draft] and "spec" not in listed[draft]  # summaries only
 
 
 async def test_save_keeps_a_draft_and_is_owner_scoped(client, internal_headers, routes_store):
@@ -629,13 +749,17 @@ async def pg_store(agents_service):
             await admin.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(database)))
 
 
-async def test_the_sql_of_keep_discard_sweep_and_the_hidden_list(pg_store):
+async def test_the_sql_of_keep_discard_sweep_and_the_list(pg_store):
     store, pool = pg_store
     draft = {"version": 1, "name": "Agent draft", "nodes": [], "edges": []}
     agent = await store.create(OWNER, draft, origin="agent", status="draft", source_conversation_id=CONV)
     template = await store.create(OWNER, draft, origin="template", status="draft")
     mine = await store.create(OWNER, draft)
-    assert {w["id"] for w in await store.list(OWNER, limit=10, offset=0)} == {template, mine}
+    await store.create(OTHER, draft, origin="agent", status="draft")
+    listed = {w["id"]: w for w in await store.list(OWNER, limit=10, offset=0)}
+    assert set(listed) == {agent, template, mine}
+    assert listed[agent]["source_conversation_id"] == CONV
+    assert all(w["unpublished_changes"] is True for w in listed.values())  # nothing live yet
 
     assert await store.discard(OTHER, agent) == "not_found"
     assert await store.discard(OWNER, mine) == "not_discardable"

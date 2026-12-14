@@ -15,6 +15,20 @@ a ``WORKFLOW_BUILD`` event, and the outcome as ``WORKFLOW_DRAFT``
 The draft row is created on the first patch: ``origin='agent'``,
 ``status='draft'``, ``source_conversation_id`` = this conversation — hidden
 from the list until the user saves it, swept after 30 days if they never do.
+
+How a build without a draft ends, on the card:
+
+==========================  ===============================================
+the builder answered in      ``done`` with no ``WORKFLOW_DRAFT``: "answered in
+chat (after asking)          chat", never a failure
+a tool raised, or the        ``failed``: "No workflow was built."
+store was down
+a hard limit                 ``failed``: "reached its limit"
+==========================  ===============================================
+
+A first answer with nothing built and nothing asked is not allowed to end
+the build: the budget middleware turns it into :meth:`opening_questions`
+(see ``harness.middlewares.build_budget``).
 """
 from __future__ import annotations
 
@@ -37,6 +51,7 @@ from harness.agui.events import (
     WORKFLOW_DRAFT_EVENT_TYPE,
 )
 from harness.middlewares.build_budget import BudgetedBuild, BuildLimits
+from harness.workflows.nodes import NODE_KINDS
 from harness.workflows.spec import normalize_spec
 from harness.workflows.store import UNTITLED, WorkflowStore
 from harness.workflows.strict import has_errors, validate_strict
@@ -58,6 +73,26 @@ EMPTY_DRAFT: dict[str, Any] = {
     "version": 1, "name": UNTITLED, "description": "", "inputs": [], "nodes": [], "edges": [],
     "notes": [], "layout": {"direction": "LR"},
 }
+
+#: How each trigger kind reads as an answer to "How should it start?" (only available kinds are offered).
+_TRIGGER_ANSWERS = {
+    "trigger.manual": "When I start it by hand",
+    "trigger.schedule": "On a schedule",
+    "trigger.workflow": "After another workflow finishes",
+    "trigger.webhook": "When a webhook is called",
+}
+
+#: The questions a build asks when the request does not say what to build (≤ ask_user's 3).
+OPENING_QUESTIONS: tuple[dict[str, Any], ...] = (
+    {"question": "What should the workflow do, and with what data or sources?", "options": []},
+    {"question": "How should it start?", "options": []},  # filled from the available triggers
+    {"question": "Where should the result go?", "options": [
+        "Keep it as the run's result", "Send or post it with one of my tools", "Hand it to one of my agents",
+    ]},
+)
+
+#: The card's line for a build that ended in a chat answer, with no draft.
+ANSWERED_TEXT = "No workflow built yet · answered in chat."
 
 _PROGRESS = {"asking": 0.1, "planning": 0.15, "building": 0.3, "checking": 0.8, "done": 1.0, "failed": 1.0}
 
@@ -142,6 +177,8 @@ class WorkflowBuildSession(BudgetedBuild):
     fix_rounds: int = 0
     assumptions: list[str] = field(default_factory=list)
     outcome: str | None = None
+    #: Whether this run has ``ask_user`` (an interactive run): only then must a build ask first.
+    can_ask: bool = False
     #: The owner's MCP tools as listed for ``workflow_tools`` (captured, never bound).
     mcp_tools: list[dict[str, Any]] = field(default_factory=list)
     #: The build's tools, built once per session (``workflow_builder_tool``).
@@ -257,6 +294,23 @@ class WorkflowBuildSession(BudgetedBuild):
     async def on_ask(self) -> None:
         self.emit_build("asking", "Asking you a few questions.")
 
+    async def on_answered(self) -> None:
+        self.emit_build("planning", "Got your answers.")
+
+    def must_ask_first(self) -> bool:
+        """A new build (no draft, no follow-up target) that can ask must ask before ending."""
+        return self.can_ask and self.workflow_id is None and self.target_workflow_id is None
+
+    def opening_questions(self) -> list[dict[str, Any]]:
+        """What it should do, how it starts (the triggers this deployment runs), where results go."""
+        triggers = [
+            answer for kind, answer in _TRIGGER_ANSWERS.items()
+            if kind in NODE_KINDS and NODE_KINDS[kind].availability()[0]
+        ]
+        questions = [dict(q) for q in OPENING_QUESTIONS]
+        questions[1]["options"] = triggers
+        return questions
+
     async def force_stop(self, reason: str) -> str:
         row = await self.current()
         self.outcome = "stopped"
@@ -277,8 +331,16 @@ class WorkflowBuildSession(BudgetedBuild):
             return
         row = await self.current()
         if row is None:
-            self.outcome = "failed"
-            self.emit_build("failed", "No workflow was built.")
+            if self.errors or self.store is None:
+                self.outcome = "failed"
+                self.emit_build("failed", "Something went wrong, so no workflow was built.")
+            else:
+                # It replied (after asking, or to a follow-up) without building: not a failure.
+                self.outcome = "answered"
+                self.emit_build("done", ANSWERED_TEXT)
+            logger.info("workflow_build_ended_empty", "Workflow build ended without a draft",
+                        build_id=self.build_id, outcome=self.outcome, ask_rounds=self.ask_rounds,
+                        errors=self.errors)
             return
         await self.close("done", "")
 
@@ -320,9 +382,11 @@ def forget_build_session(run_id: str) -> None:
 
 
 __all__ = [
+    "ANSWERED_TEXT",
     "EMPTY_DRAFT",
     "FINISH_TOOL_NAME",
     "MAX_FIX_ROUNDS",
+    "OPENING_QUESTIONS",
     "OwnerCatalog",
     "WORKFLOW_BUILD_LIMITS",
     "WorkflowBuildSession",

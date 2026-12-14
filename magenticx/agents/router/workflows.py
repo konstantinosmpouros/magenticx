@@ -233,7 +233,8 @@ async def list_owner_workflows(
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0, le=10_000),
 ) -> list[WorkflowSummary]:
-    """One page of the owner's workflows, most recently changed first."""
+    """One page of the owner's workflows, most recently changed first: drafts
+    included (an unsaved agent draft too), each with ``unpublished_changes``."""
     return [WorkflowSummary(**row) for row in await list_workflows(owner_user_id, limit=limit, offset=offset)]
 
 

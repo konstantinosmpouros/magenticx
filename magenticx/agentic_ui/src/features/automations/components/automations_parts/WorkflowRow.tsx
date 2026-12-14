@@ -6,7 +6,8 @@
  * (Running / Waiting / Succeeded / Failed / Not run …; a click opens that
  * run), a quick Run (desktop; before the first Publish it runs a test of the
  * draft, plan 50 D2) and a ⋯ menu (Run, Open, Edit in builder, Pause / Resume
- * schedule, Delete — a sheet on a phone). A click on the row opens it.
+ * schedule, Delete — a sheet on a phone). A click on the row opens it. A
+ * published workflow edited since shows "Unpublished changes" by its name.
  */
 import * as React from "react";
 import { ArrowUpRight, CalendarClock, Pause, Pencil, Play, Trash2 } from "lucide-react";
@@ -25,8 +26,10 @@ import {
 } from "@/features/automations/components/automations_parts/AutomationRow";
 import { RowStatusChip } from "@/features/automations/components/automations_parts/RowStatusChip";
 import { RunStrip } from "@/features/automations/components/automations_parts/RunStrip";
+import { UnpublishedMarker } from "@/features/automations/components/automations_parts/UnpublishedMarker";
 import { automationKind } from "@/features/automations/lib/kinds";
 import { workflowRowMeta, workflowRunStatus } from "@/features/automations/lib/rows";
+import { hasUnpublishedChanges } from "@/features/workflows/lib/drafts";
 
 export type WorkflowRowProps = {
   item: WorkflowAutomationItem;
@@ -124,6 +127,9 @@ export const WorkflowRow = React.forwardRef<HTMLLIElement, WorkflowRowProps>(fun
         description={workflow.description}
         meta={workflowRowMeta(workflow, now)}
         metaTestId="workflow-meta-line"
+        badge={
+          hasUnpublishedChanges(workflow) ? <UnpublishedMarker liveVersionNo={workflow.liveVersionNo} /> : null
+        }
         onOpen={() => onOpen(workflow.id)}
       />
       <RunStrip ticks={runs} className="mr-1 max-sm:hidden" />

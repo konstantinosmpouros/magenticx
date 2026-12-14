@@ -15,6 +15,18 @@ wall clock             only the time the agent works counts: a pause on
 output tokens          the model's ``usage_metadata.output_tokens``, summed
 =====================  ======================================================
 
+**Ask before giving up.** An agent command must not end on a prose reply
+when it has nothing to show and never asked the user what they want (a vague
+request such as "can you build workflows?"). When the session says so
+(:meth:`BudgetedBuild.must_ask_first`), a final reply with no tool calls is
+turned into an ``ask_user`` call with the session's opening questions
+(:meth:`BudgetedBuild.opening_questions`): the reply's text stays, the run
+pauses on the questions, and the build goes on with the answers. The prompt
+asks the model to do this itself; this is the guarantee, once per build.
+
+A tool that raises counts as an error of the build (:attr:`BudgetedBuild.errors`),
+so a build that ends empty because of it reads as failed, not as answered.
+
 **Soft limit** (any budget reached): every tool but the session's terminal
 ones (the finish call) is refused with "finish now", so the model wraps up on
 its own. **Hard limit** (calls past the soft limit by ``hard_extra_calls``,
@@ -30,6 +42,7 @@ arguments or results, only counts.
 from __future__ import annotations
 
 import time
+import uuid
 from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
@@ -37,7 +50,7 @@ from typing import Any
 
 from langchain.agents.middleware.types import AgentMiddleware, ToolCallRequest, hook_config
 from langchain_core.messages import AIMessage, ToolMessage
-from langgraph.errors import GraphInterrupt
+from langgraph.errors import GraphBubbleUp, GraphInterrupt
 from langgraph.types import Command
 
 from core.logging import get_logger
@@ -74,6 +87,8 @@ class BudgetedBuild(ABC):
     leg_started: float | None = None
     paused: bool = False
     finished: bool = False
+    #: Tool calls that raised, or found a service down: a build that ends empty failed.
+    errors: int = 0
     #: The stream writer of the current leg (card events go there).
     writer: Callable[[Any], None] | None = None
 
@@ -142,6 +157,18 @@ class BudgetedBuild(ABC):
     async def settle(self) -> None:
         """The agent ended on its own: close the build if it did not finish it."""
 
+    async def on_answered(self) -> None:
+        """The user answered (or skipped) the questions; the agent works again."""
+        return None
+
+    def must_ask_first(self) -> bool:
+        """Whether a final reply now must become questions (nothing made, nothing asked yet)."""
+        return False
+
+    def opening_questions(self) -> list[dict[str, Any]]:
+        """The ``ask_user`` questions asked when the agent would end without asking."""
+        return []
+
 
 def _refusal(request: ToolCallRequest, text: str) -> ToolMessage:
     call = request.tool_call
@@ -180,14 +207,29 @@ class BuildBudgetMiddleware(AgentMiddleware):
         return {"messages": [AIMessage(content=text)], "jump_to": "end"}
 
     async def aafter_model(self, state: Any, runtime: Any) -> dict[str, Any] | None:
-        """Add the reply's output tokens (each message once)."""
+        """Add the reply's output tokens (each message once); turn a premature
+        final reply into the session's opening questions (the module docstring)."""
+        session = self.session
         messages = state.get("messages") if isinstance(state, dict) else getattr(state, "messages", None)
         last = messages[-1] if messages else None
         usage = getattr(last, "usage_metadata", None)
         key = str(getattr(last, "id", None) or id(last))
-        if isinstance(usage, dict) and key not in self.session.counted_messages:
-            self.session.counted_messages.add(key)
-            self.session.output_tokens += int(usage.get("output_tokens") or 0)
+        if isinstance(usage, dict) and key not in session.counted_messages:
+            session.counted_messages.add(key)
+            session.output_tokens += int(usage.get("output_tokens") or 0)
+        if (
+            isinstance(last, AIMessage) and not last.tool_calls and not session.finished
+            and session.ask_rounds == 0 and session.must_ask_first()
+        ):
+            questions = session.opening_questions()
+            if questions:
+                logger.info("build_questions_forced", "A build would end without asking; asking the opening questions",
+                            question_count=len(questions))
+                call = {"name": session.ask_tool, "args": {"questions": questions},
+                        "id": f"mx_ask_{uuid.uuid4().hex}", "type": "tool_call"}
+                # Same message id: the reply is replaced in place (its text kept), and the
+                # graph routes on to the tools, where the call pauses on the questions.
+                return {"messages": [last.model_copy(update={"tool_calls": [call]})]}
         return None
 
     async def awrap_tool_call(
@@ -210,7 +252,8 @@ class BuildBudgetMiddleware(AgentMiddleware):
             session.call_ids.add(call_id)
 
         if name == session.ask_tool:
-            if session.paused:  # the same call, re-run on /resume with the user's answer
+            resuming = session.paused  # the same call, re-run on /resume with the user's answer
+            if resuming:
                 session.start_leg()
             elif first:
                 if session.ask_rounds >= session.limits.max_ask_rounds:
@@ -219,19 +262,29 @@ class BuildBudgetMiddleware(AgentMiddleware):
                         "reasonable assumptions and list them when you finish."
                     ))
                 session.ask_ids.add(call_id)
-            await session.on_ask()
+            if not resuming:
+                await session.on_ask()
             try:
-                return await handler(request)
+                result = await handler(request)
             except GraphInterrupt:
                 # The run pauses for the user's answer: the wait is not work.
                 session.stop_leg()
                 session.paused = True
                 raise
+            await session.on_answered()
+            return result
 
         if spent is not None and name not in session.terminal_tools:
             finish = " or ".join(sorted(session.terminal_tools)) or "finishing"
             return _refusal(request, f"The build's budget is spent ({spent}). Call {finish} now.")
-        return await handler(request)
+        try:
+            return await handler(request)
+        except GraphBubbleUp:
+            raise  # an interrupt or a jump, not a failure
+        except Exception:
+            # Counted, then left to the tool-error middleware outside this one.
+            session.errors += 1
+            raise
 
     async def aafter_agent(self, state: Any, runtime: Any) -> dict[str, Any] | None:
         """The agent ended: close the build if it is still open, and bank the time."""

@@ -102,7 +102,9 @@ class WorkflowSummary(BaseModel):
 
     ``live_version_no`` is what schedules and runs use (``None`` before the
     first Publish); ``latest_version_no`` the newest kept version;
-    ``draft_rev`` the draft's compare-and-set revision.
+    ``draft_rev`` the draft's compare-and-set revision;
+    ``unpublished_changes`` whether the draft differs from the live spec
+    (the Automations page's "Unpublished changes" marker).
     """
 
     id: str
@@ -118,6 +120,7 @@ class WorkflowSummary(BaseModel):
     notify: WorkflowNotify
     created_at: datetime
     updated_at: datetime
+    unpublished_changes: bool | None = None
 
 
 class WorkflowDetail(WorkflowSummary):

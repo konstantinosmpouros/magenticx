@@ -114,6 +114,8 @@ def validate_workflow(raw: Any, *, strict: bool = False) -> tuple[dict[str, Any]
 
 
 async def list_workflows(owner_user_id: str, *, limit: int, offset: int) -> list[dict[str, Any]]:
+    """One page of the owner's workflows (unsaved agent drafts included), each
+    with ``unpublished_changes`` — the Automations page's rows."""
     return await workflow_store().list(owner_user_id, limit=limit, offset=offset)
 
 

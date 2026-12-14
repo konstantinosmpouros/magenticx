@@ -62,6 +62,7 @@ import {
   layoutSpec,
   layoutSpecTB,
   nextNodePosition,
+  phoneDisplayPositions,
   phoneNotePositions,
   specBoxes,
   specHandleTop,
@@ -128,7 +129,7 @@ type PickerState = { placement: WorkflowPlacement | null; originId: string | nul
  * N, "+" on a handle or an edge, a handle dragged to empty canvas, or the
  * canvas menu; a step is clicked in or dragged onto the canvas or an edge.
  * A step opens in the step editor — a wizard in a central panel over the
- * canvas, a bottom sheet on a phone (plan 50 R4) — on a double-click, Enter,
+ * canvas, a bottom sheet on a phone (plan 50 R4) — on a click or tap, Enter,
  * the menu's Open or an issue picked; Settings opens the same kind of wizard;
  * version history is a panel docked on the right. Sticky notes (R3) come from Add note
  * (Shift+S, the canvas menu, the command bar) and are edited in place. The
@@ -455,9 +456,10 @@ export function WorkflowBuilderWorkspace({
 
   // ---- a phone's canvas: top → bottom, its own layout (plan 50 D3) ------------
   const phoneLayout = React.useMemo(() => (mobile ? layoutSpecTB(spec, catalog) : null), [mobile, spec, catalog]);
+  // Hand moves on top of the layout, each kept clear of every other card.
   const displayPositions = React.useMemo(
-    () => (phoneLayout ? { ...phoneLayout.positions, ...phoneMoves } : undefined),
-    [phoneLayout, phoneMoves],
+    () => (phoneLayout ? phoneDisplayPositions(spec, catalog, phoneLayout, phoneMoves) : undefined),
+    [phoneLayout, phoneMoves, spec, catalog],
   );
   const notePositions = React.useMemo(
     () => (phoneLayout ? { ...phoneNotePositions(spec, phoneLayout.positions), ...phoneNoteMoves } : undefined),
@@ -509,9 +511,11 @@ export function WorkflowBuilderWorkspace({
       const node = createNode(spec, kind, info, { x: 0, y: 0 });
       let where: WorkflowPlacement = placement ?? { type: "canvas", at: nextNodePosition(spec, null) };
       // A phone's points are in its own top → bottom layout: the step is saved
-      // beside the desktop graph, and shown where it was put.
+      // beside the desktop graph, and shown where it was put. Only a point the
+      // user gave counts (a drop, the canvas menu): the default spot is a
+      // desktop (spec) point, so a phone lets its own layout place the step.
       let phonePoint: { x: number; y: number } | null = null;
-      if (mobile && where.type === "canvas") {
+      if (mobile && where.type === "canvas" && placement) {
         phonePoint = where.at;
         where = { type: "canvas", at: nextNodePosition(spec, null) };
       } else if (mobile && where.type === "after" && where.at) {
@@ -711,7 +715,7 @@ export function WorkflowBuilderWorkspace({
     [dispatch],
   );
 
-  /** Open a step (double-click, Enter, the menu's Open): its editor, at the first step. */
+  /** Open a step (a click or tap, Enter, the menu's Open): its editor, at the first step. */
   const openNode = React.useCallback(
     (nodeId: string) => {
       changeSelection({ nodes: [nodeId], edges: [] });

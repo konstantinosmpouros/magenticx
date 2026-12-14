@@ -146,18 +146,21 @@ export function RowIconTile({ icon: Icon }: { icon: React.ComponentType<{ classN
  * row's right since plan 50, `RowStatusChip`). The name is the row's main button:
  * its hit area stretches over the whole row (`after:inset-0`), so a click
  * anywhere opens it while the row's own buttons, lifted above it, stay theirs.
+ * `badge` sits after the name (a workflow's "Unpublished changes").
  */
 export function RowBody({
   name,
   description,
   meta,
   metaTestId,
+  badge,
   onOpen,
 }: {
   name: string;
   description?: string | null;
   meta: AutomationMetaPart[];
   metaTestId?: string;
+  badge?: React.ReactNode;
   onOpen: () => void;
 }) {
   return (
@@ -171,6 +174,7 @@ export function RowBody({
         >
           {name}
         </button>
+        {badge}
       </div>
       {description ? (
         <p className="mt-0.5 truncate text-[13px] text-foreground/80" title={description}>

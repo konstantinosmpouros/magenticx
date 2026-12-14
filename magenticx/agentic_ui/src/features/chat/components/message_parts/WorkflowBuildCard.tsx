@@ -6,9 +6,12 @@
  * draft's graph growing as steps are added, and the last lines of its
  * activity log ticking by; "Open details" shows the whole log. When the
  * draft arrives the card morphs into the draft tile (`WorkflowDraftTile`) in
- * place. A run stopped or failed before a draft says so; a tile a later
- * follow-up changes shows "Updating…", then steps back to one line once the
- * new tile below replaces it.
+ * place. While the builder waits on its questions (answered in the chat's
+ * ask-user takeover) the card reads "Waiting for your answers", calmly. A run
+ * that ended without a draft is one quiet line: answered in chat (neutral,
+ * never a failure), stopped, or failed (only for a real error); a tile a
+ * later follow-up changes shows "Updating…", then steps back to one line once
+ * the new tile below replaces it.
  *
  * Its state is the answer's `WorkflowBuildBlock` (folded from
  * `WORKFLOW_BUILD` / `WORKFLOW_DRAFT`, so it replays on reload) and the run's
@@ -19,7 +22,7 @@
  */
 import { useCallback, useMemo, useState } from "react";
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "framer-motion";
-import { Check, PanelRightOpen, Square, Workflow as WorkflowIcon, X } from "lucide-react";
+import { Check, MessageCircleQuestion, PanelRightOpen, Square, Workflow as WorkflowIcon, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import type { WorkflowBuildBlock, WorkflowDraftTileState } from "@/shared/lib/types";
@@ -35,10 +38,12 @@ import { workflowFromChatPath } from "@/features/workflows/lib/routes";
 import { useWorkflowBuilds } from "@/features/chat/lib/workflowBuildContext";
 import { draftEndedState, markDraftEnded } from "@/features/chat/lib/workflowBuilds";
 import {
+  ANSWERED_LABEL,
   buildCardPhase,
   cardProgress,
   recentLog,
   stageLabel,
+  WAITING_LABEL,
   type BuildRunStatus,
 } from "@/features/chat/lib/workflowBuildView";
 import { WorkflowBuildDetails } from "./WorkflowBuildDetails";
@@ -50,27 +55,31 @@ function BuildingCard({
   block,
   title,
   updating,
+  waiting,
   onDetails,
   onStop,
 }: {
   block: WorkflowBuildBlock;
   title: string;
   updating: boolean;
+  /** Paused on the builder's questions: a calm status, no shimmer. */
+  waiting: boolean;
   onDetails: () => void;
   onStop: (() => void) | null;
 }) {
   const reduce = useReducedMotion() ?? false;
   const log = recentLog(block, true);
   const progress = cardProgress(block);
-  const status = `${stageLabel(block.stage)}…`;
+  const status = waiting ? WAITING_LABEL : `${stageLabel(block.stage)}…`;
   const graph = block.graph;
   return (
     <section
       className="w-full max-w-[34rem] overflow-hidden rounded-[1.4rem] border border-border bg-card shadow-[0_10px_30px_-24px_hsl(var(--foreground)/0.6)]"
-      aria-label={`${updating ? "Updating" : "Building"} workflow ${title}`}
-      aria-busy="true"
+      aria-label={`${waiting ? "Waiting on" : updating ? "Updating" : "Building"} workflow ${title}`}
+      aria-busy={!waiting}
       data-testid="workflow-build-card"
       data-stage={block.stage}
+      data-waiting={waiting || undefined}
     >
       <div className="flex items-start gap-3 px-4 pt-3.5">
         <span
@@ -83,17 +92,23 @@ function BuildingCard({
           <p className="truncate text-[14.5px] font-semibold text-foreground">{title}</p>
           <AnimatePresence mode="wait" initial={false}>
             <motion.p
-              key={block.stage}
+              key={waiting ? "waiting" : block.stage}
               initial={reduce ? false : { opacity: 0, y: 3 }}
               animate={{ opacity: 1, y: 0 }}
               exit={reduce ? undefined : { opacity: 0, y: -3 }}
               transition={{ duration: 0.18, ease: EASE_ENTER }}
-              className="truncate text-[12.5px] font-medium shimmer-text motion-safe:animate-shimmer-text"
+              className={cn(
+                "truncate text-[12.5px] font-medium",
+                waiting ? "inline-flex max-w-full items-center gap-1.5 text-primary" : "shimmer-text motion-safe:animate-shimmer-text",
+              )}
               aria-live="polite"
               data-testid="workflow-build-status"
             >
-              <span className="max-sm:hidden">{updating ? "Updating · " : "Building workflow · "}</span>
-              {status}
+              {waiting ? <MessageCircleQuestion className="h-3.5 w-3.5 flex-shrink-0" aria-hidden /> : null}
+              {waiting ? null : (
+                <span className="max-sm:hidden">{updating ? "Updating · " : "Building workflow · "}</span>
+              )}
+              <span className="truncate">{status}</span>
             </motion.p>
           </AnimatePresence>
         </div>
@@ -153,7 +168,10 @@ function BuildingCard({
                 {line.finished ? (
                   <Check className="h-3.5 w-3.5 text-success" aria-hidden />
                 ) : (
-                  <span className="h-1.5 w-1.5 rounded-full bg-primary motion-safe:animate-pulse" aria-hidden />
+                  <span
+                    className={cn("h-1.5 w-1.5 rounded-full bg-primary", !waiting && "motion-safe:animate-pulse")}
+                    aria-hidden
+                  />
                 )}
               </span>
               <span className={cn("min-w-0 truncate", line.finished ? "text-muted-foreground" : "text-foreground")}>
@@ -164,7 +182,9 @@ function BuildingCard({
         </AnimatePresence>
       </ol>
       <div className="flex items-center gap-2 px-4 pb-3 pt-1.5">
-        <span className="text-[11.5px] text-muted-foreground max-sm:hidden">Nothing runs until you review and save it</span>
+        <span className="text-[11.5px] text-muted-foreground max-sm:hidden">
+          {waiting ? "Answer the questions below to start the build" : "Nothing runs until you review and save it"}
+        </span>
         <button
           type="button"
           onClick={onDetails}
@@ -174,6 +194,20 @@ function BuildingCard({
         </button>
       </div>
     </section>
+  );
+}
+
+/**
+ * A build that ended in a chat answer, with nothing built (asked, then
+ * replied; or a reply with no build): a quiet, neutral line — not a failure,
+ * so no ✕, no red and no "Failed" panel behind it.
+ */
+function AnsweredNote() {
+  return (
+    <p className="flex items-center gap-2 text-[13px] text-muted-foreground" data-testid="workflow-build-answered">
+      <WorkflowIcon className="h-3.5 w-3.5 flex-shrink-0" aria-hidden />
+      {ANSWERED_LABEL}
+    </p>
   );
 }
 
@@ -289,16 +323,23 @@ export function WorkflowBuildCard({
         />
       </motion.div>
     );
-  } else if (phase === "building") {
+  } else if (phase === "building" || phase === "waiting") {
     body = (
       <motion.div key="card" layoutId={`wf-build-${block.buildId}`} transition={{ layout: MORPH }}>
         <BuildingCard
           block={block}
           title={title}
           updating={updating}
+          waiting={phase === "waiting"}
           onDetails={() => setDetailsOpen(true)}
           onStop={builds?.onStop ?? null}
         />
+      </motion.div>
+    );
+  } else if (phase === "answered") {
+    body = (
+      <motion.div key="answered">
+        <AnsweredNote />
       </motion.div>
     );
   } else {
@@ -320,7 +361,7 @@ export function WorkflowBuildCard({
         compact={compact}
         block={block}
         title={title}
-        running={phase === "building"}
+        running={phase === "building" || phase === "waiting"}
       />
     </LayoutGroup>
   );

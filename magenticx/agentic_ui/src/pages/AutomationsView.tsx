@@ -51,7 +51,8 @@ const PAGE_FADE: Variants = {
  * The Automations page for the "/automations" route. Fills the shell's content
  * area (the sidebar stays) and slides in over the chat, and out again (PAGE).
  * All data/actions come from the workspace context built by ChatShell;
- * navigation drives open/close.
+ * navigation drives open/close (the sidebar, Back — never Esc: a routed page
+ * is not an overlay).
  *
  * `?view=workflows` shows the Workflows area (`?view=schedules`, or none, the
  * Schedules area); switching areas rewrites it in place, so a refresh or a
@@ -64,7 +65,7 @@ const PAGE_FADE: Variants = {
  */
 export default function AutomationsView() {
   const { reduceMotion, navigate, automations, workflows } = useChatWorkspaceContext();
-  const { remove: removeWorkflow } = useWorkflowMutations();
+  const { remove: removeWorkflow, discard: discardWorkflowDraft } = useWorkflowMutations();
   const quickRun = useWorkflowQuickRun();
   const setSchedulePaused = useWorkflowSchedulePause();
   // Store-backed: selecting it here keeps this view out of the bundle's
@@ -115,6 +116,13 @@ export default function AutomationsView() {
       refreshWorkflows();
     },
     [removeWorkflow, refreshWorkflows],
+  );
+  const deleteWorkflowDraft = useCallback(
+    async (workflowId: string) => {
+      await discardWorkflowDraft(workflowId);
+      refreshWorkflows();
+    },
+    [discardWorkflowDraft, refreshWorkflows],
   );
   // Pause / resume on a card: the card flips at once, the server's answer
   // (or, on failure, the old schedule) lands on the same list entry.
@@ -170,7 +178,6 @@ export default function AutomationsView() {
       exit="exit"
     >
       <AutomationsPage
-        onClose={() => navigate("/")}
         items={automations.items}
         loading={automations.loading}
         error={automations.error}
@@ -198,6 +205,9 @@ export default function AutomationsView() {
         onRunWorkflow={runWorkflow}
         onDeleteWorkflow={deleteWorkflow}
         onSetWorkflowSchedulePaused={setWorkflowSchedulePaused}
+        onOpenWorkflowDraft={(workflowId) => navigate(workflowEditPath(workflowId))}
+        onOpenDraftChat={(conversationId) => navigate("/c/" + conversationId)}
+        onDeleteWorkflowDraft={deleteWorkflowDraft}
       />
     </motion.div>
   );
