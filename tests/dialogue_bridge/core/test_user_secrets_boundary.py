@@ -18,6 +18,8 @@ STORE = BRIDGE / "engine" / "account" / "user_secrets.py"
 MODELS = BRIDGE / "core" / "database" / "models.py"
 DB_PACKAGE = BRIDGE / "core" / "database" / "__init__.py"
 MIGRATION = BRIDGE / "core" / "database" / "migrations" / "versions" / "0057_user_secrets.py"
+# Its downgrade deletes the workflow_header rows before restoring the two-scope CHECK (no ciphertext read).
+SCOPE_MIGRATION = BRIDGE / "core" / "database" / "migrations" / "versions" / "0082_workflow_header_secrets.py"
 SETTINGS = BRIDGE / "core" / "settings.py"
 
 
@@ -46,7 +48,7 @@ def test_only_the_store_names_the_ciphertext_columns():
 def test_only_the_store_queries_the_secrets_tables():
     assert _offenders(r"\bUserSecret(Usage)?Table\b", {STORE, MODELS, DB_PACKAGE}) == []
     # Nor in raw SQL text.
-    assert _offenders(r"(?i)\b(from|join|into|update|table)\s+\"?user_secret", {MIGRATION}) == []
+    assert _offenders(r"(?i)\b(from|join|into|update|table)\s+\"?user_secret", {MIGRATION, SCOPE_MIGRATION}) == []
 
 
 def test_only_the_store_reads_the_kms_key_id():

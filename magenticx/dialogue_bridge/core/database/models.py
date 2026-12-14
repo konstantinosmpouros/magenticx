@@ -1565,9 +1565,10 @@ class UserMcpServerTable(Base):
 
 
 #: The scopes a secret's ``purpose`` may start with (``<scope>:<owner>:<name>``).
-#: The store is generic: MCP servers now (plan 46), model providers next
-#: (plan 47) — adding a scope is a migration, on purpose.
-USER_SECRET_SCOPES = ("mcp_server", "llm_provider")
+#: The store is generic: MCP servers (plan 46), model providers (plan 47),
+#: workflow fetch steps' secret header values (plan 50 R11, owner = the
+#: workflow id) — adding a scope is a migration, on purpose.
+USER_SECRET_SCOPES = ("mcp_server", "llm_provider", "workflow_header")
 
 
 class UserSecretTable(Base):
@@ -1598,7 +1599,8 @@ class UserSecretTable(Base):
         # substr, not LIKE: `_` is a LIKE wildcard, and substr is the same
         # function on Postgres and the test suite's sqlite.
         CheckConstraint(
-            "substr(purpose, 1, 11) = 'mcp_server:' OR substr(purpose, 1, 13) = 'llm_provider:'",
+            "substr(purpose, 1, 11) = 'mcp_server:' OR substr(purpose, 1, 13) = 'llm_provider:'"
+            " OR substr(purpose, 1, 16) = 'workflow_header:'",
             name="ck_user_secrets_purpose_scope",
         ),
     )

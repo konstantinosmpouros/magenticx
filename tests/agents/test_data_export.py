@@ -19,6 +19,9 @@ from datetime import datetime, timezone
 import pytest
 
 NOW = datetime(2026, 10, 4, 12, 0, tzinfo=timezone.utc)
+#: A spec saved before plan 50 R11, with a literal secret header value.
+LEGACY_SPEC = {"name": "Flow", "nodes": [{"id": "get", "kind": "fetch", "config": {
+    "url": "https://a.test/", "headers": {"Authorization": "Bearer sk-live-0001", "Accept": "a/b"}}}]}
 
 
 class FakeDefinitions:
@@ -144,13 +147,16 @@ def export(agents_service, monkeypatch):
         [{"id": f"wf-{i}", "name": f"Flow {i}", "description": "", "latest_version_no": 1,
           "live_version_no": 1 if i else None, "draft_rev": i, "origin": "user", "status": "active",
           "source_conversation_id": None, "notify": {"mode": "needs_me", "email": False},
-          "draft": {"name": f"Flow {i}"}, "created_at": NOW, "updated_at": NOW} for i in range(3)],
-        [{"workflow_id": "wf-0", "version_no": n, "spec": {"name": "Flow 0"}, "created_at": NOW} for n in (1, 2, 3)],
+          "draft": LEGACY_SPEC if i == 2 else {"name": f"Flow {i}"}, "created_at": NOW, "updated_at": NOW}
+         for i in range(3)],
+        [{"workflow_id": "wf-0", "version_no": n, "spec": LEGACY_SPEC if n == 3 else {"name": "Flow 0"}, "created_at": NOW}
+         for n in (1, 2, 3)],
     )
     monkeypatch.setattr(mod, "WorkflowStore", lambda pool: workflows)
     tests = FakeTests(
         "u1",
-        [{"id": f"0000000{i}-0000-0000-0000-000000000000", "workflow_id": "wf-0", "spec": {"name": "Flow 0"},
+        [{"id": f"0000000{i}-0000-0000-0000-000000000000", "workflow_id": "wf-0",
+          "spec": LEGACY_SPEC if i == 2 else {"name": "Flow 0"},
           "spec_hash": f"h{i}", "created_at": NOW} for i in range(3)],
         [{"workflow_id": "wf-0", "node_id": node, "output": {"pinned": node}, "source_run_id": None,
           "updated_at": NOW} for node in ("fetch", "llm", "set")],
@@ -284,6 +290,15 @@ async def test_workflow_definitions_and_versions_are_exported(export):
     assert workflows[2]["draft_rev"] == 2 and workflows[0]["origin"] == "user" and workflows[0]["status"] == "active"
     assert workflows[0]["notify"] == {"mode": "needs_me", "email": False}
     assert [(v["workflow_id"], v["version"]) for v in versions] == [("wf-0", 1), ("wf-0", 2), ("wf-0", 3)]
+
+
+@pytest.mark.asyncio
+async def test_no_secret_header_value_is_exported(export):
+    """A literal secret header value saved before plan 50 R11 leaves as the reference only."""
+    files = _files(await _frames(export))
+    for path in ("workflows.ndjson", "versions.ndjson", "test_snapshots.ndjson"):
+        text = files[f"workflows/definitions/{path}"].decode()
+        assert "sk-live" not in text and "[saved secret]" in text, path
 
 
 @pytest.mark.asyncio

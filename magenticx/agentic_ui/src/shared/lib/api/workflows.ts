@@ -432,6 +432,39 @@ export async function deleteWorkflowPin(userId: string, workflowId: string, node
   });
 }
 
+/**
+ * Save one HTTP request step's secret header value (plan 50 §9). Write-only:
+ * the answer is a 204 and no route ever returns the value; the draft then
+ * holds `[saved secret]` for it. 422 `not_secret_header` / `unknown_step`.
+ */
+export async function putWorkflowHeaderSecret(
+  userId: string,
+  workflowId: string,
+  body: { nodeId: string; header: string; value: string },
+): Promise<void> {
+  await requestVoid(`${workflowUrl(userId, workflowId)}/header-secrets`, {
+    method: "PUT",
+    csrf: true,
+    body,
+    fallbackMessage: "The value could not be saved.",
+  });
+}
+
+/** Remove a step's saved header value (204, also when there was none). */
+export async function deleteWorkflowHeaderSecret(
+  userId: string,
+  workflowId: string,
+  nodeId: string,
+  header: string,
+): Promise<void> {
+  const query = new URLSearchParams({ nodeId, header });
+  await requestVoid(`${workflowUrl(userId, workflowId)}/header-secrets?${query.toString()}`, {
+    method: "DELETE",
+    csrf: true,
+    fallbackMessage: "The value could not be removed.",
+  });
+}
+
 /** Answer the approval a `waiting` run is paused on (409 when it is not waiting). */
 export async function resumeWorkflowRun(
   userId: string,

@@ -57,6 +57,7 @@ import {
 import { createNode, newNoteId, normalizeSpec, sameSpec, snap } from "@/features/workflows/lib/builder/draft";
 import { offState, settingsChange, toggleOffAction } from "@/features/workflows/lib/builder/stepSettings";
 import { publishState } from "@/features/workflows/lib/builder/draftState";
+import { WorkflowDraftContext } from "@/features/workflows/lib/builder/secretHeaders";
 import {
   layoutSpec,
   layoutSpecTB,
@@ -313,6 +314,11 @@ export function WorkflowBuilderWorkspace({
     draftRev: autosave.draftRev,
     flush: autosave.flush,
   });
+  // What a write-only header field needs: the saved workflow and a way to save its draft now.
+  const draftHandle = React.useMemo(
+    () => ({ workflowId: savedId, flush: autosave.flush }),
+    [savedId, autosave.flush],
+  );
   // Another tab saved a newer draft: autosave has stopped; offer the reload.
   React.useEffect(() => {
     if (autosave.conflict) setConflictOpen(true);
@@ -1235,6 +1241,7 @@ export function WorkflowBuilderWorkspace({
   const carried = stepDrag.carry ? kindInfoOf(catalog, stepDrag.carry.kind) : null;
 
   return (
+    <WorkflowDraftContext.Provider value={draftHandle}>
     <div className="wf-builder flex h-full min-h-0 flex-col">
       <BuilderHeader
         backLabel={backLabel}
@@ -1681,6 +1688,7 @@ export function WorkflowBuilderWorkspace({
         onConfirm={guard.leave}
       />
     </div>
+    </WorkflowDraftContext.Provider>
   );
 }
 

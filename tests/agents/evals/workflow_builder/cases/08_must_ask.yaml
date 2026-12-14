@@ -1,0 +1,110 @@
+# Under-specified requests: something only the user knows is missing, so the builder must ask.
+cases:
+  - id: ask-github-activity-slack
+    category: must_ask
+    request: Post a daily summary of our GitHub activity to Slack.
+    must_ask: true
+    expect_questions:
+      - [repo, repository]
+      - [channel]
+      - [time, when, hour, schedule]
+    answers:
+      - match: [repo, repository]
+        answer: acme/web
+      - match: [channel, slack]
+        answer: "#eng"
+      - match: [time, when, hour, schedule, day]
+        answer: Every day at 9:00, Europe/Athens.
+    default_answer: Use your best judgement.
+    kinds:
+      required: [trigger.schedule, tool, llm]
+      forbidden: [agent, loop]
+    shape: {min_steps: 4, max_steps: 6, trigger: trigger.schedule}
+
+  - id: ask-weekly-report
+    category: must_ask
+    request: Send me a report every week.
+    must_ask: true
+    expect_questions:
+      - [report, what, content, about]
+      - [email, address, where, send, channel]
+    answers:
+      - match: [report, what, content, about, include]
+        answer: A summary of the open Linear issues of team ENG.
+      - match: [email, address, where, send, channel, deliver]
+        answer: Email it to me at me@acme.io.
+      - match: [day, time, when]
+        answer: Mondays at 9:00.
+    default_answer: Use your best judgement.
+    kinds:
+      required: [trigger.schedule, tool]
+      forbidden: [agent, loop]
+    shape: {min_steps: 3, max_steps: 6, trigger: trigger.schedule}
+
+  - id: ask-api-down
+    category: must_ask
+    request: Check our API every few minutes and tell me if it's down.
+    must_ask: true
+    expect_questions:
+      - [url, endpoint, address, api]
+      - [tell, notify, where, how, channel, email]
+    answers:
+      - match: [url, endpoint, address, api, which]
+        answer: https://api.acme.io/health
+      - match: [tell, notify, where, how, channel, email, alert]
+        answer: "Post to #oncall on Slack."
+      - match: [often, minutes, frequency, interval]
+        answer: Every 5 minutes.
+    default_answer: Use your best judgement.
+    kinds:
+      required: [trigger.schedule, fetch, [condition, router], tool]
+      forbidden: [agent, loop]
+    shape: {min_steps: 4, max_steps: 7, trigger: trigger.schedule}
+
+  - id: ask-from-chat-linear-bugs
+    category: must_ask
+    request: ""
+    chat_context:
+      - role: user
+        content: >-
+          Every morning I copy the new Linear bugs into a Slack message for the team by hand. It's tedious.
+      - role: assistant
+        content: >-
+          That sounds like a good fit for a workflow: it could read the new bugs each morning and post them
+          to Slack for you.
+    must_ask: true
+    expect_questions:
+      - [team, linear]
+      - [channel, slack]
+    answers:
+      - match: [team, linear]
+        answer: Team BUG.
+      - match: [channel, slack]
+        answer: "#bugs"
+      - match: [time, when, hour]
+        answer: 8:30 on weekdays.
+    default_answer: Use your best judgement.
+    kinds:
+      required: [trigger.schedule, tool]
+      forbidden: [agent, loop]
+    shape: {min_steps: 3, max_steps: 6, trigger: trigger.schedule}
+
+  - id: ask-reply-customers
+    category: must_ask
+    request: Automatically reply to customers.
+    must_ask: true
+    expect_questions:
+      - [where, email, gmail, channel, come from, arrive]
+      - [approve, review, check, automatically]
+    answers:
+      - match: [where, email, gmail, channel, come, arrive, source]
+        answer: Customer emails arrive in my Gmail with the label "support".
+      - match: [approve, review, check, automatic, before]
+        answer: Draft the reply with an LLM and let me approve it before it is sent.
+      - match: [often, when, frequency, schedule]
+        answer: Every 30 minutes.
+    default_answer: Use your best judgement.
+    kinds:
+      required: [tool, llm]
+      forbidden: [agent]
+    shape: {min_steps: 4, max_steps: 9}

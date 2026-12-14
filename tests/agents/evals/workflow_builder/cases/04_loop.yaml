@@ -1,0 +1,56 @@
+# Loops: repeat until a condition holds, with a cap.
+cases:
+  - id: loop-poll-job
+    category: loop
+    request: >-
+      Run by hand: call https://api.acme.io/jobs/latest until its "status" is "done", checking at most
+      10 times with a 30 second wait between tries, then return the job.
+    must_ask: false
+    kinds:
+      required: [trigger.manual, loop, fetch, wait]
+      forbidden: [agent, tool]
+    shape: {min_steps: 4, max_steps: 8, trigger: trigger.manual, branches: [loop]}
+
+  - id: loop-poll-deploy
+    category: loop
+    request: >-
+      I start it with a "deploy_id" input. Poll https://deploy.acme.io/api/deploys/{deploy_id} every minute,
+      for up to 20 minutes, until its "state" is "live" or "failed", then post the final state to #deploys.
+    must_ask: false
+    kinds:
+      required: [trigger.manual, loop, fetch, wait, tool]
+      forbidden: [agent]
+    shape: {min_steps: 5, max_steps: 9, trigger: trigger.manual, branches: [loop]}
+
+  - id: loop-paginate-customers
+    category: loop
+    request: >-
+      Run by hand: fetch every page of https://api.acme.io/v1/customers?page=N starting at page 1, stopping
+      when the response's "next" is null or after 20 pages, and return how many customers there are in total.
+    must_ask: false
+    kinds:
+      required: [trigger.manual, loop, fetch]
+      forbidden: [agent, tool]
+    shape: {min_steps: 4, max_steps: 9, trigger: trigger.manual, branches: [loop]}
+
+  - id: loop-timesheet-reminders
+    category: loop
+    request: >-
+      Every Monday at 9, post "Timesheets due today" to #team three times, one hour apart.
+    must_ask: false
+    may_ask: true
+    kinds:
+      required: [trigger.schedule, wait, tool]
+      forbidden: [agent, llm, fetch]
+    shape: {min_steps: 3, max_steps: 9, trigger: trigger.schedule}
+
+  - id: loop-shorten-text
+    category: loop
+    request: >-
+      Run by hand with a "text" input: keep asking an LLM to shorten the text until it is under 280
+      characters, at most 5 tries, and return the result.
+    must_ask: false
+    kinds:
+      required: [trigger.manual, loop, llm]
+      forbidden: [agent, tool, fetch]
+    shape: {min_steps: 3, max_steps: 8, trigger: trigger.manual, branches: [loop]}

@@ -1,0 +1,62 @@
+# Fetch -> LLM -> tool: data in, text out, delivered by a tool.
+cases:
+  - id: flt-hn-front-page
+    category: fetch_llm_tool
+    request: >-
+      When I run it, fetch the Hacker News front page from https://hn.algolia.com/api/v1/search?tags=front_page,
+      have an LLM write a three-sentence note on what's trending, and post it to #news on Slack.
+    must_ask: false
+    kinds:
+      required: [trigger.manual, fetch, llm, tool]
+      forbidden: [agent, loop, trigger.schedule]
+    shape: {min_steps: 4, max_steps: 6, trigger: trigger.manual}
+
+  - id: flt-translate-release-notes
+    category: fetch_llm_tool
+    request: >-
+      I run it by hand with a URL as input: fetch that page, translate its release notes into Greek with an LLM
+      and create a Notion page titled "Release notes (EL)" with the translation under parent page 8f2c1e.
+    must_ask: false
+    kinds:
+      required: [trigger.manual, fetch, llm, tool]
+      forbidden: [agent, loop, trigger.schedule]
+    shape: {min_steps: 4, max_steps: 6, trigger: trigger.manual}
+
+  - id: flt-report-to-issue
+    category: fetch_llm_tool
+    request: >-
+      A workflow I start with a "report" text input: an LLM turns the report into a GitHub issue title and body
+      (structured JSON output), then the issue is created in acme/api.
+    must_ask: false
+    kinds:
+      required: [trigger.manual, llm, tool]
+      forbidden: [agent, loop, trigger.schedule]
+    shape: {min_steps: 3, max_steps: 5, trigger: trigger.manual}
+
+  - id: flt-exchange-rate
+    category: fetch_llm_tool
+    request: >-
+      Every morning at 9, get the EUR to USD rate from https://api.frankfurter.app/latest?from=EUR&to=USD
+      and post "EUR/USD: <the rate>" to #finance on Slack.
+    must_ask: false
+    kinds:
+      required: [trigger.schedule, fetch, tool]
+      forbidden: [agent, loop, approval]
+    shape: {min_steps: 3, max_steps: 5, trigger: trigger.schedule}
+
+  - id: flt-linear-backlog-summary
+    category: fetch_llm_tool
+    request: >-
+      Each Friday at 16:00, list the Linear issues of team ENG that are still in Backlog, have an LLM write
+      a prioritised summary, and email it to me.
+    must_ask: true
+    expect_questions:
+      - [email, address, send it to, whom, who]
+    answers:
+      - match: [email, address, who, whom, send]
+        answer: lead@acme.io
+    default_answer: Use your best judgement.
+    kinds:
+      required: [trigger.schedule, tool, llm]
+      forbidden: [agent, loop]
+    shape: {min_steps: 4, max_steps: 6, trigger: trigger.schedule}

@@ -513,7 +513,27 @@ The agents service sits on the internal network next to Postgres, Redis, the bri
 | Blocked | RFC 1918, ULA, loopback, link-local (incl. `169.254.169.254`), CGNAT `100.64.0.0/10`, multicast, reserved, unspecified, documentation/benchmark ranges, and IPv6 forms embedding a blocked IPv4 (mapped, NAT64, 6to4, Teredo) |
 | Size / time | ≤ 30 s for the whole exchange; body read as a stream and refused past 1 MiB (a declared larger `Content-Length` is refused up front) — never truncated |
 | Logging | Nothing about the request or response; only the outcome code |
-| Stored copy | The run stores and shows each execution's resolved config (`workflow.node_input`) and output. `FetchNode.input_view` masks credentials in that copy: header and query values whose name contains `authorization`, `cookie`, `token`, `secret`, `key`, `password`, `auth`, `session`, `credential` or `signature`, and the URL's userinfo, become `••••••`. The output's `url` masks secret query values the same way. The request itself is sent with the real values. Other kinds keep `input_view` as identity (`WorkflowNode.input_view`) |
+| Stored copy | The run stores and shows each execution's resolved config (`workflow.node_input`) and output. `FetchNode.input_view` masks credentials in that copy: header and query values whose name contains `authorization`, `cookie`, `token`, `secret`, `key`, `password`, `auth`, `session`, `credential` or `signature`, and the URL's userinfo, become `••••••`. The output's `url` masks secret query values the same way. The request itself is sent with the real values. Other kinds keep `input_view` as identity (`WorkflowNode.input_view`). The **output** copy goes through `output_view` (identity by default): `FetchNode.output_view` masks the response body — JSON fields whose snake-cased name ends in a credential word (`token`, `access_token`, `api_key`, `secret`, `password`, `cookie`, `session`, …) and, in a text body, `name=value` pairs with such a name and `Set-Cookie:` lines. Only the stored event is masked; the run state keeps the real body, so a later step can still use a token it fetched |
+
+### Secret header values (plan 50 R11, D5)
+
+A fetch header whose **name** looks like a credential (the same name list as the masking above) never keeps its value in the spec. The value lives in the owner's secrets store ([secrets.md](../architecture/secrets.md)), and the spec holds the marker `[saved secret]` in its place.
+
+| Part | Behaviour |
+| --- | --- |
+| Store | One `user_secrets` row per header: purpose `workflow_header:<workflow_id>:<node_id>:<key>`, key = the lowercased header name, or `h-<sha256[:24]>` when the name has other characters or is too long (the same rule in bridge and agents) |
+| Writing | `PUT /api/v1/workflows/{user_id}/{workflow_id}/header-secrets` (`{nodeId, header, value}`, value 1–4096 chars, no CR/LF, no `{{`; the step must be a `fetch` step of the draft, the header a credential name → else `422 unknown_step` / `not_secret_header`) → `204`. `DELETE …/header-secrets?nodeId=&header=` → `204`. Both use the mutate bucket and CSRF. The value never goes into the draft, the undo history or a response |
+| In the builder | `SecretHeaderField` (`MapEditor` with `secretNodeId`): a write-only password field; once saved it shows **•••• Saved** with **Replace** and **Remove**. Save first flushes the autosave (the step must exist in the draft). A templated value (`{{…}}`) stays in the spec as an ordinary value and is never stored as a secret |
+| Legacy literal values | Migrated into the store, the spec getting the marker, on `GET` of one workflow (the draft is re-saved at its rev), on draft save, on create, on restore and before publish; a save reports a warning issue per moved value. Versions, test snapshots and the live spec are **masked** (`••••••`) in every response |
+| Builder agent | `draft_patch` blanks any literal value it would write into a credential header and says so in its result (`note`); the owner enters the value in the builder. `draft_get` shows the marker, never a value |
+| Publish | Refuses a marker with no stored value (an error issue on that step, e.g. after duplicating a step or a workflow); after publish, values no longer referenced by the draft or the live spec are deleted |
+| Run time | The bridge opens the run's referenced values per leg (`read_for_call`, reason `workflow_run`) and sends them to `agents` in **one request header**, `X-Workflow-Header-Secrets` (base64url JSON `{"<node>:<key>": value}`, ≤ 12 KiB), next to `X-Provider-Credentials`. The agents route binds it to a context variable (`422 header_secrets_invalid` if malformed); `fetch` swaps the marker for the value only when it sends the request. No value → the step fails with `fetch_secret_missing`. Never in the run config, the checkpoint, the event log, a pin or a log |
+| Delete / discard | Deleting a workflow, or discarding a never-published draft, removes all of its values |
+| Export | The data export writes specs with the marker in place of any literal value (agents `scrub_spec`); stored values are never exported |
+
+### Eval harness (plan 50 R11)
+
+The Workflow builder agent has a 40-case eval under `tests/agents/evals/workflow_builder/` (cases, structural grader, optional LLM judge, summary table against targets). It is gated by `RUN_WORKFLOW_BUILDER_EVAL=1` and makes real model calls only when run by hand; the grader's unit tests run in the normal suite. How to run it: [its README](../../tests/agents/evals/workflow_builder/README.md).
 
 ---
 
@@ -791,6 +811,7 @@ Public (bridge, behind `/api` on nginx). Every `{user_id}` route runs `validate_
 | GET / DELETE | `/v1/workflows/{user_id}/{workflow_id}` | read / mutate | Get (draft + live, with `schedule` and `lastRun`); delete (upstream first, then the schedule and the run history) |
 | PUT | `/v1/workflows/{user_id}/{workflow_id}/draft` | builder | Autosave `{spec, draftRev}` → `{draftRev, updatedAt, issues[]}`; 409 `stale_draft` (with the current `draftRev`); no version, no schedule change |
 | POST | `/v1/workflows/{user_id}/{workflow_id}/publish` | mutate | `{draftRev}` → `WorkflowOut`; strict-validates, writes a version, makes it live, re-syncs the schedule; 409 `stale_draft`, 422 `publish_invalid` / `model_provider_inactive` |
+| PUT / DELETE | `/v1/workflows/{user_id}/{workflow_id}/header-secrets` | mutate | Write-only secret header value: PUT `{nodeId, header, value}` / DELETE `?nodeId=&header=` → 204; 422 `unknown_step` / `not_secret_header` ([§ Secret header values](#secret-header-values-plan-50-r11-d5)) |
 | PUT | `/v1/workflows/{user_id}/{workflow_id}/notify` | mutate | `{mode: never\|needs_me\|every_run, email}` → the stored `{mode, email}` |
 | GET | `/v1/workflows/{user_id}/{workflow_id}/versions?limit=&before=` | read | Kept versions newest first, summaries only; `nextBefore` for older ones |
 | GET | `/v1/workflows/{user_id}/{workflow_id}/versions/{version_no}` | read | One version with its spec |

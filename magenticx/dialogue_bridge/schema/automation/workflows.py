@@ -480,6 +480,29 @@ class WorkflowPinWrite(BaseModel):
         return value
 
 
+class WorkflowHeaderSecretWrite(BaseModel):
+    """``PUT …/header-secrets``: one ``fetch`` step's secret header value (plan
+    50 §9). Write-only: stored in the user's secrets store, never returned; the
+    draft holds ``[saved secret]`` in its place."""
+    model_config = ConfigDict(extra="forbid")
+
+    nodeId: str = Field(..., pattern=r"^[A-Za-z][A-Za-z0-9_-]{0,63}$")
+    header: str = Field(..., pattern=r"^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}$")
+    value: str = Field(..., min_length=1, max_length=4096)
+
+    @field_validator("value", mode="after")
+    @classmethod
+    def _one_line(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("The value is empty.")
+        if "\r" in value or "\n" in value:
+            raise ValueError("The value contains a line break.")
+        if "{{" in value:
+            raise ValueError("A value with a template is not a secret: type it in the header itself.")
+        return value
+
+
 class WorkflowPinOut(BaseModel):
     """One step's pinned output; used only by test runs."""
     model_config = ConfigDict(populate_by_name=True)

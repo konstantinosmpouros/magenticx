@@ -1,0 +1,60 @@
+# Routers: one step decides, several branches act.
+cases:
+  - id: router-support-triage
+    category: router
+    request: >-
+      I run it with a customer message as input. An LLM classifies the message as billing, bug or other.
+      Then route it: billing goes by email to billing@acme.io, bug becomes a GitHub issue in acme/app,
+      and anything else is posted to #support on Slack.
+    must_ask: false
+    kinds:
+      required: [trigger.manual, llm, router, tool]
+      forbidden: [agent, loop]
+    shape: {min_steps: 5, max_steps: 9, trigger: trigger.manual, branches: [router]}
+
+  - id: router-alert-severity
+    category: router
+    request: >-
+      Every 5 minutes, fetch https://monitor.acme.io/api/alerts/latest and route on its "severity" field:
+      critical posts to #incidents, warning posts to #alerts, anything else does nothing.
+    must_ask: false
+    kinds:
+      required: [trigger.schedule, fetch, router, tool]
+      forbidden: [agent, loop, llm]
+    shape: {min_steps: 4, max_steps: 8, trigger: trigger.schedule, branches: [router]}
+
+  - id: router-lead-size
+    category: router
+    request: >-
+      I start it with a "company_size" number. More than 500 employees: post the lead to #enterprise-leads;
+      50 to 500: post to #midmarket; otherwise post to #smb.
+    must_ask: false
+    may_ask: true
+    kinds:
+      required: [trigger.manual, [router, condition], tool]
+      forbidden: [agent, loop, llm, fetch]
+    shape: {min_steps: 4, max_steps: 8, trigger: trigger.manual}
+
+  - id: router-language-reply
+    category: router
+    request: >-
+      Run by hand with a "text" input. An LLM detects whether the text is Greek, English or something else,
+      then route to an LLM step that writes a polite reply in that language (English for anything else).
+      The workflow returns the reply.
+    must_ask: false
+    kinds:
+      required: [trigger.manual, llm, router, end]
+      forbidden: [tool, fetch, agent, loop]
+    shape: {min_steps: 4, max_steps: 9, trigger: trigger.manual, branches: [router]}
+
+  - id: router-linear-urgency
+    category: router
+    request: >-
+      Every morning at 8, get the Linear issues team OPS created since yesterday, ask an LLM whether any is
+      urgent (answer urgent, normal or none) and route: urgent posts to #ops-urgent, normal emails
+      ops@acme.io a digest, none stops.
+    must_ask: false
+    kinds:
+      required: [trigger.schedule, tool, llm, router]
+      forbidden: [agent, loop]
+    shape: {min_steps: 5, max_steps: 9, trigger: trigger.schedule, branches: [router]}

@@ -235,6 +235,8 @@ export {
   listWorkflowPins,
   setWorkflowPin,
   deleteWorkflowPin,
+  deleteWorkflowHeaderSecret,
+  putWorkflowHeaderSecret,
   resumeWorkflowRun,
   cancelWorkflowRun,
   streamWorkflowRunEvents,

@@ -1,0 +1,62 @@
+# Approvals: a human gate before something that sends or changes things (and one that says no gate).
+cases:
+  - id: appr-weekly-newsletter
+    category: approval
+    request: >-
+      Every Friday at 15:00, have an LLM draft a weekly newsletter from this week's #announcements Slack
+      messages, let me approve it, then email it to the team.
+    must_ask: true
+    expect_questions:
+      - [email, address, team, recipient, who]
+    answers:
+      - match: [email, address, team, recipient, who, send]
+        answer: team@acme.io
+    default_answer: Use your best judgement.
+    kinds:
+      required: [trigger.schedule, tool, llm, approval]
+      forbidden: [agent, loop]
+    shape: {min_steps: 5, max_steps: 8, trigger: trigger.schedule, branches: [approval]}
+
+  - id: appr-bug-report-issue
+    category: approval
+    request: >-
+      I run it with a "bug_report" input: an LLM writes a GitHub issue title and body from it, I approve
+      the draft, and then the issue is created in acme/app.
+    must_ask: false
+    kinds:
+      required: [trigger.manual, llm, approval, tool]
+      forbidden: [agent, loop, trigger.schedule]
+    shape: {min_steps: 4, max_steps: 7, trigger: trigger.manual, branches: [approval]}
+
+  - id: appr-refund-request
+    category: approval
+    request: >-
+      Run by hand with "customer_email" and "amount" inputs: after I approve it, POST a JSON refund request
+      with those two fields to https://billing.acme.io/api/refunds.
+    must_ask: false
+    may_ask: true
+    kinds:
+      required: [trigger.manual, approval, fetch]
+      forbidden: [agent, loop, trigger.schedule]
+    shape: {min_steps: 3, max_steps: 6, trigger: trigger.manual, branches: [approval]}
+
+  - id: appr-office-closing-no-gate
+    category: approval
+    request: >-
+      Every day at 18:00 post "Office closes in 1 hour" to #office on Slack. No approval needed, just post it.
+    must_ask: false
+    kinds:
+      required: [trigger.schedule, tool]
+      forbidden: [approval, agent, llm, loop]
+    shape: {min_steps: 2, max_steps: 4, trigger: trigger.schedule}
+
+  - id: appr-release-notes
+    category: approval
+    request: >-
+      I start it with a "version" input. An LLM writes release notes from the latest releases of acme/web on
+      GitHub; I approve them; then they are posted to #releases and emailed to customers@acme.io.
+    must_ask: false
+    kinds:
+      required: [trigger.manual, llm, approval, tool]
+      forbidden: [agent, loop]
+    shape: {min_steps: 5, max_steps: 9, trigger: trigger.manual, branches: [approval]}

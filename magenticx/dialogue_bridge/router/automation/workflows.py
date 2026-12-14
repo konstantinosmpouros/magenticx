@@ -31,6 +31,16 @@ read (read bucket) and set / clear (mutate bucket, CSRF) the pinned outputs a
 test run uses instead of running a step; ``…/test-snapshots/{snapshot_id}``
 is the graph a test run ran. Schedules never start test runs.
 
+Secret header values (plan 50 §9, D5): a ``fetch`` step's secret-looking
+header value lives in the user's secrets store, never in the spec
+(``engine/automation/workflow_header_secrets.py``). ``PUT …/header-secrets``
+stores one (write-only, mutate bucket, CSRF) and ``DELETE`` removes it; the
+draft holds ``[saved secret]``. A legacy literal value is moved on the next
+autosave, GET or Publish (a warning issue says so); versions and test
+snapshots are answered with any legacy literal masked; Publish refuses a
+reference with no stored value and deletes the values nothing refers to any
+more; delete / discard delete them all.
+
 The literal ``catalog`` and ``validate`` segments are declared before the
 ``{user_id}`` routes so they are never read as a user id. Path ids are
 restricted to a safe alphabet before they reach an upstream URL.
@@ -52,6 +62,7 @@ from core.security.rate_limit import (
 )
 from schema import (
     WorkflowCreate,
+    WorkflowHeaderSecretWrite,
     WorkflowDraftSaved,
     WorkflowDraftWrite,
     WorkflowNotify,
@@ -71,11 +82,14 @@ from schema import (
     WorkflowTestRunStart,
     WorkflowTestSnapshotOut,
     WorkflowValidation,
+    WorkflowValidationIssue,
     WorkflowVersionDetailOut,
     WorkflowVersionPage,
     WorkflowWrite,
 )
 from utils.validators import validate_userId
+from engine.account.user_secrets import UserSecretsError
+from engine.automation import workflow_header_secrets as header_secrets
 from engine.agents import model_availability
 from engine.agents.mcp_access import build_bundle
 from engine.automation.workflow_agents import agent_issues, resolve_agent_steps
@@ -147,6 +161,43 @@ SnapshotId = Path(
 _RUN_NOT_FOUND = "Workflow run not found."
 
 
+async def _store_literals(db: AsyncSession, user_id: str, workflow_id: str, spec: Any) -> tuple[Any, list[Any]]:
+    """Move a spec's literal secret header values into the store and commit, so
+    the spec written upstream next never refers to a value that is not stored."""
+    try:
+        clean, moved = await header_secrets.migrate_draft(db, user_id=user_id, workflow_id=workflow_id, spec=spec)
+        if moved:
+            await db.commit()
+    except UserSecretsError as exc:
+        await db.rollback()
+        raise exc.to_http() from exc
+    return clean, moved
+
+
+def _masked(workflow: WorkflowOut) -> WorkflowOut:
+    """The workflow as answered: a legacy literal left in the live spec masked."""
+    if workflow.spec is None:
+        return workflow
+    return workflow.model_copy(update={"spec": header_secrets.mask_spec(workflow.spec)})
+
+
+async def _migrated(db: AsyncSession, user_id: str, workflow: WorkflowOut) -> WorkflowOut:
+    """``workflow`` with any legacy literal secret header value of its draft
+    moved to the store (the draft re-saved at its revision), so the UI never
+    receives a value. A draft changed meanwhile (409) is answered masked and
+    migrated on its next save."""
+    if not header_secrets.literal_secrets(workflow.draft):
+        return _masked(workflow)
+    clean, _ = await _store_literals(db, user_id, workflow.id, workflow.draft)
+    try:
+        saved = await save_workflow_draft(user_id, workflow.id, clean, workflow.draftRev)
+    except HTTPException as exc:
+        if exc.status_code != status.HTTP_409_CONFLICT:
+            raise
+        return _masked(workflow.model_copy(update={"draft": header_secrets.mask_spec(workflow.draft)}))
+    return _masked(workflow.model_copy(update={"draft": clean, "draftRev": saved.draftRev, "updatedAt": saved.updatedAt}))
+
+
 # ---------------------------------------------------------------------------
 # Definitions
 # ---------------------------------------------------------------------------
@@ -213,12 +264,22 @@ async def create_my_workflow(
     current_user: AuthUser = Depends(validate_userId),
     _: None = Depends(require_csrf_protection),
     __: None = Depends(workflow_mutate_rate_limit),
+    db: AsyncSession = Depends(get_db),
 ) -> WorkflowOut:
     """Create a workflow as a draft. Nothing is live, so nothing is scheduled
     and it has no runs: the answer carries ``schedule`` / ``lastRun`` null."""
     set_context(user_id=user_id)
-    workflow = await create_workflow(current_user.id, payload.spec, payload.origin)
+    # A literal secret header value never reaches the agents service: the
+    # workflow is created with it emptied, then the value is stored under the
+    # new id and the draft re-saved with its reference.
+    literals = header_secrets.literal_secrets(payload.spec)
+    spec = header_secrets.blank_literals(payload.spec) if literals else payload.spec
+    workflow = await create_workflow(current_user.id, spec, payload.origin)
     logger.info("workflow_created", "Workflow created", workflow_id=workflow.id, origin=payload.origin)
+    if literals:
+        clean, _ = await _store_literals(db, current_user.id, workflow.id, payload.spec)
+        saved = await save_workflow_draft(current_user.id, workflow.id, clean, workflow.draftRev)
+        workflow = workflow.model_copy(update={"draft": clean, "draftRev": saved.draftRev, "updatedAt": saved.updatedAt})
     return workflow
 
 
@@ -230,9 +291,13 @@ async def get_my_workflow(
     _: None = Depends(workflow_read_rate_limit),
     db: AsyncSession = Depends(get_db),
 ) -> WorkflowOut:
-    """The workflow with its draft, its live spec and the bridge's ``schedule`` / ``lastRun``."""
+    """The workflow with its draft, its live spec and the bridge's ``schedule`` / ``lastRun``.
+
+    A legacy literal secret header value in the draft is moved to the secrets
+    store first (the draft is re-saved, so ``draftRev`` moves): no value is
+    ever answered."""
     set_context(user_id=user_id)
-    workflow = await get_workflow(current_user.id, workflow_id)
+    workflow = await _migrated(db, current_user.id, await get_workflow(current_user.id, workflow_id))
     workflows = await attach_schedules(db, current_user.id, [workflow])
     return (await attach_last_runs(db, current_user.id, workflows))[0]
 
@@ -245,14 +310,22 @@ async def save_my_workflow_draft(
     current_user: AuthUser = Depends(validate_userId),
     _: None = Depends(require_csrf_protection),
     __: None = Depends(workflow_builder_rate_limit),
+    db: AsyncSession = Depends(get_db),
 ) -> WorkflowDraftSaved:
     """Autosave the draft (compare-and-set on ``draftRev``; 409 ``stale_draft``).
 
     The draft never runs, so neither its models nor the schedule are touched
-    here: both are settled at Publish.
+    here: both are settled at Publish. A literal secret header value is moved
+    to the secrets store first (a warning issue says so), and a reference with
+    no stored value is an error issue (plan 50 §9).
     """
     set_context(user_id=user_id)
-    saved = await save_workflow_draft(current_user.id, workflow_id, payload.spec, payload.draftRev)
+    spec, moved = await _store_literals(db, current_user.id, workflow_id, payload.spec)
+    saved = await save_workflow_draft(current_user.id, workflow_id, spec, payload.draftRev)
+    extra = header_secrets.migration_issues(moved) + await header_secrets.missing_issues(
+        db, user_id=current_user.id, workflow_id=workflow_id, spec=spec)
+    if extra:
+        saved = saved.model_copy(update={"issues": [*saved.issues, *(WorkflowValidationIssue(**i) for i in extra)]})
     logger.info("workflow_draft_saved", "Workflow draft saved", workflow_id=workflow_id,
                 draft_rev=saved.draftRev, issue_count=len(saved.issues))
     return saved
@@ -275,7 +348,9 @@ async def publish_my_workflow(
     active providers (plan 47), its agent steps against the agents the user
     may use, and its ``trigger.workflow`` against the user's other workflows
     (no loop, at most ``WORKFLOW_TRIGGER_MAX_DEPENDENTS`` per source; plan 50
-    R9) — 422 ``publish_invalid`` with the nodes' paths. The agents service
+    R9) and its secret header references against the secrets store (plan 50
+    §9; a legacy literal is moved there first) — 422 ``publish_invalid`` with
+    the nodes' paths. The agents service
     then publishes it only if it is still at ``draftRev`` — exactly the draft
     that was checked. 409 ``stale_draft`` / 422 ``publish_invalid`` (with
     every issue) otherwise. The schedule and the workflow trigger are then
@@ -285,18 +360,35 @@ async def publish_my_workflow(
     current = await get_workflow(current_user.id, workflow_id)
     if current.draftRev != payload.draftRev:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=stale_draft_detail(current.draftRev))
+    draft_rev = payload.draftRev
+    if header_secrets.literal_secrets(current.draft):
+        # A legacy literal secret header value: moved before anything is published.
+        current = await _migrated(db, current_user.id, current)
+        if header_secrets.literal_secrets(current.draft):
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=stale_draft_detail(current.draftRev))
+        draft_rev = current.draftRev
     await model_availability.check_workflow_models(db, current_user.id, current.draft)
     agents = await resolve_agent_steps(db, current_user.id, current.draft)
     errors = agent_issues(current.draft, agents.missing)
     errors += await publish_issues(db, current_user.id, workflow_id, current.draft)
+    errors += await header_secrets.missing_issues(db, user_id=current_user.id, workflow_id=workflow_id,
+                                                  spec=current.draft)
     if errors:
         raise publish_invalid(errors)
-    workflow = await publish_workflow(current_user.id, workflow_id, payload.draftRev)
+    workflow = await publish_workflow(current_user.id, workflow_id, draft_rev)
     logger.info("workflow_published", "Workflow published", workflow_id=workflow_id,
                 live_version_no=workflow.liveVersionNo)
     await sync_workflow_trigger(db, current_user.id, workflow)
     workflow = await sync_workflow_schedule(db, current_user.id, workflow)
-    return (await attach_last_runs(db, current_user.id, [workflow]))[0]
+    try:
+        await header_secrets.prune(db, user_id=current_user.id, workflow_id=workflow_id,
+                                   keep=[workflow.draft, workflow.spec])
+        await db.commit()
+    except UserSecretsError:
+        await db.rollback()  # left for the next Publish; nothing refers to them
+        logger.warning("workflow_header_secrets_prune_failed", "Unused secret header values not deleted",
+                       workflow_id=workflow_id)
+    return _masked((await attach_last_runs(db, current_user.id, [workflow]))[0])
 
 
 @router.put("/{user_id}/{workflow_id}/notify", response_model=WorkflowNotify, status_code=status.HTTP_200_OK)
@@ -354,6 +446,7 @@ async def discard_my_workflow(
     await discard_workflow(current_user.id, workflow_id)
     await delete_workflow_schedule(db, current_user.id, workflow_id)
     await delete_workflow_trigger(db, current_user.id, workflow_id)
+    await _remove_header_secrets(db, current_user.id, workflow_id)
     removed = await delete_runs_for_workflow(db, current_user.id, workflow_id)
     logger.info("workflow_discarded", "Agent draft discarded", workflow_id=workflow_id, runs_deleted=removed)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -376,8 +469,82 @@ async def delete_my_workflow(
     await delete_workflow(current_user.id, workflow_id)
     await delete_workflow_schedule(db, current_user.id, workflow_id)
     await delete_workflow_trigger(db, current_user.id, workflow_id)
+    await _remove_header_secrets(db, current_user.id, workflow_id)
     removed = await delete_runs_for_workflow(db, current_user.id, workflow_id)
     logger.info("workflow_deleted", "Workflow deleted", workflow_id=workflow_id, runs_deleted=removed)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+async def _remove_header_secrets(db: AsyncSession, user_id: str, workflow_id: str) -> None:
+    """Delete every secret header value of a deleted / discarded workflow."""
+    await header_secrets.remove_workflow_secrets(db, user_id=user_id, workflow_id=workflow_id)
+    await db.commit()
+
+
+# ---------------------------------------------------------------------------
+# A workflow's secret header values (write-only)
+# ---------------------------------------------------------------------------
+@router.put("/{user_id}/{workflow_id}/header-secrets", status_code=status.HTTP_204_NO_CONTENT)
+async def put_my_workflow_header_secret(
+    user_id: str,
+    payload: WorkflowHeaderSecretWrite,
+    workflow_id: str = WorkflowId,
+    current_user: AuthUser = Depends(validate_userId),
+    _: None = Depends(require_csrf_protection),
+    __: None = Depends(workflow_mutate_rate_limit),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    """Store one ``fetch`` step's secret header value (write-only: never
+    answered). The step must be a ``fetch`` step of the caller's draft and the
+    header name secret-looking; the UI then sets the header to
+    ``[saved secret]`` in the draft. 404 not the caller's workflow; 422
+    ``not_secret_header`` / ``unknown_step``."""
+    set_context(user_id=user_id)
+    if not header_secrets.is_secret_name(payload.header):
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail={
+            "code": "not_secret_header", "message": "Only a secret-looking header's value is saved write-only."})
+    workflow = await get_workflow(current_user.id, workflow_id)
+    nodes = (workflow.draft or {}).get("nodes") or []
+    if not any(isinstance(n, dict) and n.get("id") == payload.nodeId and n.get("kind") == "fetch" for n in nodes):
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail={
+            "code": "unknown_step", "message": "That HTTP request step is not in this workflow."})
+    try:
+        await header_secrets.store_value(db, user_id=current_user.id, workflow_id=workflow_id,
+                                         node_id=payload.nodeId, header=payload.header, value=payload.value)
+        await db.commit()
+    except UserSecretsError as exc:
+        await db.rollback()
+        raise exc.to_http() from exc
+    logger.info("workflow_header_secret_saved", "Workflow header value saved", workflow_id=workflow_id,
+                node_id=payload.nodeId)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.delete("/{user_id}/{workflow_id}/header-secrets", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_my_workflow_header_secret(
+    user_id: str,
+    workflow_id: str = WorkflowId,
+    node_id: str = Query(..., alias="nodeId", pattern=r"^[A-Za-z][A-Za-z0-9_-]{0,63}$"),
+    header: str = Query(..., pattern=r"^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}$"),
+    current_user: AuthUser = Depends(validate_userId),
+    _: None = Depends(require_csrf_protection),
+    __: None = Depends(workflow_mutate_rate_limit),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    """Remove one step's stored header value (204 whether or not it had one).
+    The live version may still refer to it: its step then fails until the
+    value is entered again and published."""
+    set_context(user_id=user_id)
+    await get_workflow(current_user.id, workflow_id)  # 404 when not the caller's
+    try:
+        await header_secrets.remove_value(db, user_id=current_user.id, workflow_id=workflow_id,
+                                          node_id=node_id, header=header)
+        await db.commit()
+    except UserSecretsError as exc:
+        await db.rollback()
+        raise exc.to_http() from exc
+    logger.info("workflow_header_secret_removed", "Workflow header value removed", workflow_id=workflow_id,
+                node_id=node_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -417,7 +584,8 @@ async def get_my_workflow_version(
 ) -> WorkflowVersionDetailOut:
     """One kept version with its whole spec (the History panel's diff and preview)."""
     set_context(user_id=user_id)
-    return await get_workflow_version(current_user.id, workflow_id, version_no)
+    version = await get_workflow_version(current_user.id, workflow_id, version_no)
+    return version.model_copy(update={"spec": header_secrets.mask_spec(version.spec)})
 
 
 @router.post(
@@ -438,7 +606,7 @@ async def restore_my_workflow_version(
     Publish, so the schedule is left alone. The answer is the workflow as the
     GET returns it."""
     set_context(user_id=user_id)
-    workflow = await restore_workflow_version(current_user.id, workflow_id, version_no)
+    workflow = await _migrated(db, current_user.id, await restore_workflow_version(current_user.id, workflow_id, version_no))
     logger.info(
         "workflow_version_restored", "Workflow version copied into the draft",
         workflow_id=workflow_id, restored_from=version_no, draft_rev=workflow.draftRev,
@@ -582,7 +750,8 @@ async def get_my_workflow_test_snapshot(
 ) -> WorkflowTestSnapshotOut:
     """The draft snapshot a test run ran (its ``testSnapshotId``): the graph to draw it on."""
     set_context(user_id=user_id)
-    return await get_test_snapshot(current_user.id, workflow_id, snapshot_id)
+    snapshot = await get_test_snapshot(current_user.id, workflow_id, snapshot_id)
+    return snapshot.model_copy(update={"spec": header_secrets.mask_spec(snapshot.spec)})
 
 
 @router.get("/{user_id}/{workflow_id}/pins", response_model=WorkflowPinList, status_code=status.HTTP_200_OK)

@@ -21,7 +21,10 @@ Memory stays flat because everything is paged: rows come in pages of
 :data:`PAGE_ROWS` by keyset (each page one short indexed query, no transaction
 held between pages), and file contents in slices of :data:`SLICE_CHARS`.
 
-**Not exported**, deliberately: agent memories (the user chose so), and the
+**Not exported**, deliberately: secret header values of ``fetch`` steps (the
+specs hold ``[saved secret]``; a legacy literal from before plan 50 R11 is
+replaced by it here too — the values live in the bridge's secrets store and
+never leave it), agent memories (the user chose so), and the
 shared copies of remote skills — those are third-party content anyone can
 download again, so a remote skill appears as a reference with its provenance.
 """
@@ -36,6 +39,7 @@ from harness.agent_registry.store import AgentDefinitionStore
 from harness.memory.pool import get_memory_pool
 from harness.skill_registry.remote import get_source, upstream_url
 from harness.skill_registry.store import POOL_TYPE_REMOTE, SkillStore
+from harness.workflows.header_secrets import scrub_spec
 from harness.workflows.snapshots import WorkflowTestStore
 from harness.workflows.store import WorkflowStore
 
@@ -224,7 +228,7 @@ async def stream_user_export(user_id: str) -> AsyncIterator[bytes]:
             yield _record({
                 "id": row["id"], "name": row["name"], "description": row["description"],
                 "latest_version_no": row["latest_version_no"], "live_version_no": row["live_version_no"],
-                "draft_rev": row["draft_rev"], "draft": row["draft"], "origin": row["origin"],
+                "draft_rev": row["draft_rev"], "draft": scrub_spec(row["draft"]), "origin": row["origin"],
                 "status": row["status"], "source_conversation_id": row["source_conversation_id"],
                 "notify": row["notify"], "created_at": row["created_at"], "updated_at": row["updated_at"],
             })
@@ -242,7 +246,7 @@ async def stream_user_export(user_id: str) -> AsyncIterator[bytes]:
             counts["workflow_versions"] += 1
             yield _record({
                 "workflow_id": row["workflow_id"], "version": row["version_no"],
-                "created_at": row["created_at"], "spec": row["spec"],
+                "created_at": row["created_at"], "spec": scrub_spec(row["spec"]),
             })
         if len(page) < PAGE_ROWS:
             break
@@ -258,7 +262,7 @@ async def stream_user_export(user_id: str) -> AsyncIterator[bytes]:
             counts["workflow_test_snapshots"] += 1
             yield _record({
                 "id": row["id"], "workflow_id": row["workflow_id"], "spec_hash": row["spec_hash"],
-                "created_at": row["created_at"], "spec": row["spec"],
+                "created_at": row["created_at"], "spec": scrub_spec(row["spec"]),
             })
         if len(page) < PAGE_ROWS:
             break

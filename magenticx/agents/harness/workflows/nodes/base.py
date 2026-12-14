@@ -442,6 +442,17 @@ class WorkflowNode(ABC):
         """
         return rendered
 
+    def output_view(self, output: Any) -> Any:
+        """The output as ``workflow.node_output`` carries it.
+
+        Like :meth:`input_view`: that event is stored with the run and shown,
+        so a kind whose output can hold credentials (``fetch``'s response:
+        ``set-cookie``, ``access_token`` …) masks them here. The run's state
+        keeps the real output, so a later step can still use it. Identity by
+        default.
+        """
+        return output
+
     @classmethod
     def context_value(cls, output: Any) -> Any:
         """What a later step's context sees of an output (``context.py``).
@@ -548,7 +559,7 @@ class WorkflowNode(ABC):
             if result.vars_update and not set(result.vars_update) <= set(self.spec.variables()):
                 raise NodeExecutionError("Wrote a name that is not a variable.", code="internal")
             send(writer, emitter.node_output(
-                output=result.output,
+                output=self.output_view(result.output),
                 branch=result.branch,
                 duration_ms=_elapsed_ms(started),
                 error=None,

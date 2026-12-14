@@ -1,0 +1,56 @@
+# Simple schedules: a schedule trigger and one or two steps after it.
+cases:
+  - id: sched-standup-reminder
+    category: schedule
+    request: >-
+      Every weekday at 9:00 Athens time, post "Stand-up in 10 minutes" to the #team Slack channel.
+    must_ask: false
+    kinds:
+      required: [trigger.schedule, tool]
+      forbidden: [agent, loop, router, llm]
+    shape: {min_steps: 2, max_steps: 4, trigger: trigger.schedule}
+
+  - id: sched-uptime-check
+    category: schedule
+    request: >-
+      Every 15 minutes, GET https://status.acme.io/api/health and, if the response status isn't 200,
+      email oncall@acme.io with the subject "Health check failed" through Gmail.
+    must_ask: false
+    kinds:
+      required: [trigger.schedule, fetch, [condition, router], tool]
+      forbidden: [agent, loop]
+    shape: {min_steps: 4, max_steps: 7, trigger: trigger.schedule}
+
+  - id: sched-monday-pr-digest
+    category: schedule
+    request: >-
+      Every Monday at 8:00, list the open pull requests in acme/web on GitHub, write a short digest of them
+      and post it to #eng on Slack.
+    must_ask: false
+    kinds:
+      required: [trigger.schedule, tool, llm]
+      forbidden: [loop]
+    shape: {min_steps: 4, max_steps: 7, trigger: trigger.schedule}
+
+  - id: sched-monthly-invoices
+    category: schedule
+    request: >-
+      On the 1st of every month at 10:00, email billing@acme.io a reminder to send out the invoices,
+      subject "Invoices due".
+    must_ask: false
+    kinds:
+      required: [trigger.schedule, tool]
+      forbidden: [agent, loop, router]
+    shape: {min_steps: 2, max_steps: 4, trigger: trigger.schedule}
+
+  - id: sched-daily-weather
+    category: schedule
+    request: >-
+      Every day at 7:00, fetch the forecast for Athens from
+      https://api.open-meteo.com/v1/forecast?latitude=37.98&longitude=23.73&daily=temperature_2m_max,precipitation_sum&timezone=Europe/Athens
+      and email me a one-line summary at me@acme.io.
+    must_ask: false
+    kinds:
+      required: [trigger.schedule, fetch, llm, tool]
+      forbidden: [agent, loop]
+    shape: {min_steps: 4, max_steps: 6, trigger: trigger.schedule}

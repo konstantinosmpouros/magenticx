@@ -4,7 +4,9 @@ import { Plus, Trash2 } from "lucide-react";
 import type { WorkflowMapValueKind, WorkflowTemplatePath } from "@/shared/lib/types";
 import { AutocompleteInput } from "@/shared/ui/autocomplete-input";
 import { ADD_BUTTON, ICON_BUTTON, INPUT_SM } from "@/features/workflows/lib/builder/consts";
+import { SECRET_HEADER_REF, isSecretHeaderName } from "@/features/workflows/lib/builder/secretHeaders";
 import { LooseValueField } from "./Controls";
+import { SecretHeaderField } from "./SecretHeaderField";
 import { TemplateField } from "./TemplateField";
 
 type Row = { key: string; value: unknown };
@@ -22,6 +24,11 @@ const rowsOf = (value: unknown): Row[] =>
  * flagged on its row (only the first is written). Values are templated
  * text, or — for `scalar` / `any` maps — JSON-ish text (`200`, `true`,
  * `{"a": 1}`).
+ *
+ * `secretNodeId` (an HTTP request step's headers, plan 50 §9): a row whose
+ * name looks like a credential gets the write-only `SecretHeaderField`
+ * instead of a text field, and its name is locked while a value is saved
+ * under it (renaming would leave the saved value behind).
  */
 export function MapEditor({
   id,
@@ -35,6 +42,7 @@ export function MapEditor({
   addLabel = "Add entry",
   emptyText,
   max,
+  secretNodeId,
 }: {
   id?: string;
   value: unknown;
@@ -48,6 +56,8 @@ export function MapEditor({
   addLabel?: string;
   emptyText: React.ReactNode;
   max?: number;
+  /** The step whose secret-looking headers are write-only (an HTTP request step's `headers`). */
+  secretNodeId?: string;
 }) {
   const [rows, setRows] = React.useState<Row[]>(() => rowsOf(value));
   // An outside change (undo, another node picked) replaces the rows; our own write does not.
@@ -90,6 +100,12 @@ export function MapEditor({
                 placeholder={keyPlaceholder}
                 aria-label={`Entry ${index + 1} name`}
                 aria-invalid={repeated[index] || undefined}
+                disabled={Boolean(secretNodeId) && row.value === SECRET_HEADER_REF}
+                title={
+                  secretNodeId && row.value === SECRET_HEADER_REF
+                    ? "Remove the saved value to rename this header."
+                    : undefined
+                }
                 aria-describedby={repeated[index] ? `${id ?? reactId}-repeat-${index}` : undefined}
                 spellCheck={false}
                 className={`${INPUT_SM} font-mono`}
@@ -101,7 +117,16 @@ export function MapEditor({
                 </p>
               ) : null}
             </div>
-            {valueKind === "string" ? (
+            {secretNodeId && valueKind === "string" && isSecretHeaderName(row.key) ? (
+              <SecretHeaderField
+                nodeId={secretNodeId}
+                header={row.key}
+                value={row.value}
+                onChange={(next) => update(index, { value: next })}
+                paths={paths}
+                ariaLabel={`Entry ${index + 1} value`}
+              />
+            ) : valueKind === "string" ? (
               <TemplateField
                 value={typeof row.value === "string" ? row.value : row.value == null ? "" : JSON.stringify(row.value)}
                 onChange={(next) => update(index, { value: next })}

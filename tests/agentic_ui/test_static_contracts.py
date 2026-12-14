@@ -220,5 +220,7 @@ def test_frontend_carries_per_message_agent_attribution():
     assert "agent_id" in consts_source
     assert "agent_name" in consts_source
 
-    # "send" mode now forwards the currently-selected agent for the next turn.
-    assert "agentId: currentAgent?.id" in inference_source
+    # "send" mode forwards the currently-selected agent for the next turn
+    # (or the workflow builder for a follow-up under its answer, plan 50 R10).
+    assert "currentAgent?.id" in inference_source
+    assert "agentId: sendAgentId" in inference_source

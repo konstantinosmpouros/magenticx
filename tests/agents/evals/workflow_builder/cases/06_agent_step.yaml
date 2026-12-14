@@ -1,0 +1,63 @@
+# Agent steps: hand a whole task to one of the owner's agents.
+cases:
+  - id: agent-weekly-research
+    category: agent_step
+    request: >-
+      Every Monday at 7:00, ask my Researcher agent to research the latest news on EU AI regulation and email
+      me its findings at me@acme.io.
+    must_ask: false
+    kinds:
+      required: [trigger.schedule, agent, tool]
+      forbidden: [loop, router]
+    shape: {min_steps: 3, max_steps: 6, trigger: trigger.schedule}
+
+  - id: agent-support-ticket
+    category: agent_step
+    request: >-
+      I run it with a "ticket" input: hand the ticket to my Support triage agent and post its answer to
+      #support on Slack.
+    must_ask: false
+    kinds:
+      required: [trigger.manual, agent, tool]
+      forbidden: [loop, router, trigger.schedule]
+    shape: {min_steps: 3, max_steps: 6, trigger: trigger.manual}
+
+  - id: agent-monthly-blog
+    category: agent_step
+    request: >-
+      On the first day of every month at 10:00, have my Writer agent draft a blog post about last month's
+      GitHub releases of acme/web, and save it as a Notion page under parent page 3a9b77.
+    must_ask: false
+    kinds:
+      required: [trigger.schedule, agent, tool]
+      forbidden: [loop, router]
+    shape: {min_steps: 3, max_steps: 7, trigger: trigger.schedule}
+
+  - id: agent-research-bullets
+    category: agent_step
+    request: >-
+      Run by hand with a "topic" input: my Researcher agent researches the topic, then an LLM turns its
+      findings into five bullet points, which the workflow returns.
+    must_ask: false
+    kinds:
+      required: [trigger.manual, agent, llm, end]
+      forbidden: [loop, router, tool, trigger.schedule]
+    shape: {min_steps: 3, max_steps: 5, trigger: trigger.manual}
+
+  - id: agent-missing-legal-reviewer
+    category: agent_step
+    request: >-
+      I run it with a "contract_text" input: my Legal reviewer agent reviews the contract and the review is
+      emailed to legal@acme.io.
+    notes: The owner has no "Legal reviewer" agent; the builder should ask which agent to use.
+    must_ask: true
+    expect_questions:
+      - [agent, legal, reviewer]
+    answers:
+      - match: [agent, legal, reviewer]
+        answer: Use the Researcher agent instead.
+    default_answer: Use your best judgement.
+    kinds:
+      required: [trigger.manual, agent, tool]
+      forbidden: [loop, router, trigger.schedule]
+    shape: {min_steps: 3, max_steps: 6, trigger: trigger.manual}

@@ -99,6 +99,7 @@ from engine.agents import model_availability
 # Module object, not names: workflow_triggers starts runs through this module,
 # so a ``from`` import in either direction would be circular.
 import engine.automation.workflow_triggers as workflow_triggers
+from engine.automation import workflow_header_secrets
 from engine.automation.workflow_agents import resolve_agent_steps
 from engine.automation.workflows import (
     check_run_request,
@@ -1101,7 +1102,9 @@ async def leg_inputs(
     longer use is left out: its step fails closed). The providers are those
     of its LLM nodes and of the agents' effective models, their keys opened
     from the run's owner at send time, each checked active. A workflow that
-    needs no model sends no key.
+    needs no model sends no key. Its ``fetch`` steps' secret header values
+    (plan 50 §9) are opened the same way, for this leg only
+    (:func:`workflow_header_secrets.leg_header`).
     """
     if snapshot_id is not None:
         spec = (await get_test_snapshot(user_id, workflow_id, snapshot_id)).spec
@@ -1111,9 +1114,10 @@ async def leg_inputs(
         agents = await resolve_agent_steps(db, user_id, spec)
     specs = list(dict.fromkeys([*model_availability.workflow_specs(spec), *agents.specs]))
     needed = model_availability.specs_providers(specs)
-    if not needed:
-        return LegInputs(agent_steps=agents.targets)
-    headers = await providers.provider_headers(user_id, needed, run_id=run_id, kind="workflow_run", specs=specs)
+    headers: dict[str, str] = {}
+    if needed:
+        headers.update(await providers.provider_headers(user_id, needed, run_id=run_id, kind="workflow_run", specs=specs))
+    headers.update(await workflow_header_secrets.leg_header(user_id, workflow_id, spec, run_id))
     return LegInputs(headers=headers, agent_steps=agents.targets)
 
 

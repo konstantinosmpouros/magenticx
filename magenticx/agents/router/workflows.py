@@ -46,6 +46,7 @@ from harness.agui.keepalive import with_keepalive
 from harness.checkpointer import has_checkpointer_initialized
 from harness.models.credentials import bind_request_credentials
 from harness.workflows.catalog import node_catalog, owner_tool_catalog, tool_catalog
+from harness.workflows.header_secrets import bind_request_header_secrets
 from harness.workflows.runner import RunRefused
 from harness.workflows.store import StaleDraft
 from harness.workflows.validator import ValidationIssue
@@ -182,14 +183,19 @@ async def validate_workflow_spec(
     return WorkflowValidation(ok=spec is not None, errors=_issues(issues))
 
 
-@router.post("/workflows/runs/stream", dependencies=[Depends(bind_request_credentials)])
+@router.post(
+    "/workflows/runs/stream",
+    dependencies=[Depends(bind_request_credentials), Depends(bind_request_header_secrets)],
+)
 async def stream_workflow_run(req: WorkflowRunRequest):
     """Start (or resume) a run and stream it as AG-UI SSE.
 
     Refusals happen before the stream opens: 404 unknown workflow/version,
     409 thread already used / nothing to resume, 413/422 bad inputs, 503 when
     the checkpointer is not wired yet. Its LLM steps run on the owner's keys from
-    ``X-Provider-Credentials`` (a run with no LLM step needs none).
+    ``X-Provider-Credentials`` (a run with no LLM step needs none); its fetch
+    steps' secret header values come in ``X-Workflow-Header-Secrets``, bound
+    for this request only (``harness/workflows/header_secrets.py``).
     """
     set_context(user_id=req.owner_user_id, thread_id=req.thread_id)
     if not has_checkpointer_initialized():

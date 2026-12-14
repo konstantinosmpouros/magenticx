@@ -154,6 +154,8 @@ export function SchemaForm({
     else next[key] = value;
     onChange(next, cases);
   };
+  // An HTTP request step's secret-looking headers are write-only (plan 50 §9).
+  const nodeKind = spec?.nodes.find((node) => node.id === nodeId)?.kind;
   // `memory` is shown inside the Conversation block, beside `thread`.
   const memoryField = fields.find((field) => field.key === "memory" && field.widget === "enum");
   const hasConversation = fields.some((field) => field.widget === "thread");
@@ -672,6 +674,7 @@ export function SchemaForm({
                   addLabel={mapAddLabel(field.key)}
                   emptyText={`No ${field.label.toLowerCase()}.`}
                   max={field.maxProperties}
+                  secretNodeId={field.key === "headers" && nodeKind === "fetch" ? nodeId : undefined}
                 />
               </Field>
             );

@@ -14,7 +14,18 @@ credential-looking query values masked.
 The run stores and shows every execution's resolved config
 (``workflow.node_input``); :meth:`FetchNode.input_view` masks the credentials
 in it — header and query values whose name looks secret (``Authorization``,
-``Cookie``, ``X-Api-Key``, ``access_token`` …) and the URL's userinfo.
+``Cookie``, ``X-Api-Key``, ``access_token`` …) and the URL's userinfo. The
+stored ``workflow.node_output`` is masked too (:meth:`FetchNode.output_view`):
+token-looking fields of the response body (``access_token``, ``set-cookie``,
+``password`` …, at any depth, and ``name=value`` pairs in a text body). The
+run's state keeps the real response, so a later step can use a token it got.
+
+Secret header values are not in the spec (plan 50 §9, D5): a secret-looking
+header holds :data:`header_secrets.SECRET_REF`, and :meth:`FetchNode.run`
+swaps it for the value the bridge sent for this run leg
+(``harness/workflows/header_secrets.py``) just before the request — after
+``input_view``, so the event never sees it. A reference without a value fails
+the step (``fetch_secret_missing``).
 
 Nothing about the request or response is logged: URLs carry tokens in query
 strings often enough that only the outcome code is.
@@ -31,8 +42,9 @@ from urllib.parse import unquote_plus, urljoin
 import httpx
 from pydantic import Field, field_validator
 
-from harness.workflows import ssrf
+from harness.workflows import header_secrets, ssrf
 from harness.workflows.errors import NodeExecutionError
+from harness.workflows.header_secrets import SECRET_REF, is_secret_name
 from harness.workflows.nodes.base import ALL_ON_ERROR, NodeConfig, NodeContext, NodeResult, WorkflowNode
 
 MAX_REDIRECTS = 3
@@ -46,18 +58,45 @@ FORBIDDEN_HEADERS = frozenset({"host", "content-length", "transfer-encoding", "c
 #: Dropped when a redirect leaves the original origin.
 CREDENTIAL_HEADERS = frozenset({"authorization", "cookie", "proxy-authorization"})
 _HEADER_NAME = re.compile(r"^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}$")
-#: A header or query parameter whose name contains one of these carries a
-#: credential: its value is masked in what the run stores and shows.
-SECRET_NAME_PARTS = ("authorization", "cookie", "token", "secret", "key", "password", "passwd", "auth", "session", "credential", "signature")
 MASK = "••••••"
 #: ``scheme://user:pass@`` — the userinfo of a URL, up to its ``@``.
 _USERINFO = re.compile(r"^([A-Za-z][A-Za-z0-9+.-]*://)[^/?#@]*@")
+#: A response-body field that holds a credential, matched on the name in
+#: snake case (``accessToken`` → ``access_token``). Narrower than
+#: ``header_secrets.SECRET_NAME_PARTS`` on purpose: a body is data (``author``, ``key``,
+#: ``max_tokens`` stay visible); only names that *end* in a credential word mask.
+_BODY_SECRET_NAME = re.compile(
+    r"(?:^|[^a-z])(?:token|secret|password|passwd|jwt|api_?key|private_?key|set_?cookie|cookie"
+    r"|authorization|credentials?|session_?id|sid)$"
+)
+_CAMEL = re.compile(r"([a-z0-9])([A-Z])")
+#: ``name=value`` pairs in a text body (a form-encoded token answer, a cookie line).
+_TEXT_SECRET_PAIR = re.compile(
+    r"(?i)\b((?:access_|refresh_|id_)?token|api_?key|client_secret|password|secret|session(?:_?id)?)=([^&\s;\"']+)"
+)
+_SET_COOKIE_LINE = re.compile(r"(?im)^(set-cookie|cookie|authorization)\s*:\s*.+$")
 
 
-def is_secret_name(name: str) -> bool:
-    """Whether a header / query parameter name looks like it carries a credential."""
-    lowered = name.lower()
-    return any(part in lowered for part in SECRET_NAME_PARTS)
+def is_body_secret_name(name: str) -> bool:
+    """Whether a response-body field name looks like it holds a credential."""
+    return bool(_BODY_SECRET_NAME.search(_CAMEL.sub(r"\1_\2", name).lower().replace("-", "_")))
+
+
+def mask_body(value: Any, depth: int = 0) -> Any:
+    """``value`` with credential-looking fields masked (any depth up to 32)."""
+    if depth > 32:
+        return value
+    if isinstance(value, Mapping):
+        return {
+            k: (MASK if is_body_secret_name(str(k)) and v not in (None, "") else mask_body(v, depth + 1))
+            for k, v in value.items()
+        }
+    if isinstance(value, list):
+        return [mask_body(item, depth + 1) for item in value]
+    if isinstance(value, str):
+        masked = _TEXT_SECRET_PAIR.sub(lambda m: f"{m.group(1)}={MASK}", value)
+        return _SET_COOKIE_LINE.sub(lambda m: f"{m.group(1)}: {MASK}", masked)
+    return value
 
 
 def mask_url(url: str) -> str:
@@ -184,10 +223,17 @@ class FetchNode(WorkflowNode):
             view["url"] = mask_url(view["url"])
         return view
 
+    def output_view(self, output: Any) -> Any:
+        """The stored output with the response body's credentials masked."""
+        if isinstance(output, Mapping) and "body" in output:
+            return {**output, "body": mask_body(output["body"])}
+        return output
+
     async def run(self, state: Mapping[str, Any], ctx: NodeContext) -> NodeResult:
         cfg: FetchConfig = ctx.config
         if cfg.method == "GET" and cfg.body is not None:
             raise NodeExecutionError("A GET request cannot have a body.", code="fetch_config")
+        cfg = self._with_stored_headers(cfg, ctx.node_id)
         try:
             async with asyncio.timeout(ctx.timeout_seconds):
                 return await self._exchange(cfg, ctx.timeout_seconds)
@@ -195,6 +241,25 @@ class FetchNode(WorkflowNode):
             raise NodeExecutionError("The request timed out.", code="fetch_timeout") from exc
         except httpx.HTTPError as exc:
             raise NodeExecutionError(f"The request failed ({type(exc).__name__}).", code="fetch_failed") from exc
+
+    @staticmethod
+    def _with_stored_headers(cfg: FetchConfig, node_id: str) -> FetchConfig:
+        """``cfg`` with each :data:`SECRET_REF` header swapped for the value
+        this run leg carries; ``fetch_secret_missing`` when one has none."""
+        if SECRET_REF not in cfg.headers.values():
+            return cfg
+        headers = dict(cfg.headers)
+        for name, value in cfg.headers.items():
+            if value != SECRET_REF:
+                continue
+            stored = header_secrets.resolve(node_id, name)
+            if stored is None:
+                raise NodeExecutionError(
+                    f"The '{name}' header has no saved value. Enter it again in this step.",
+                    code="fetch_secret_missing",
+                )
+            headers[name] = stored
+        return cfg.model_copy(update={"headers": headers})
 
     async def _exchange(self, cfg: FetchConfig, timeout_seconds: float) -> NodeResult:
         """Send, following up to ``MAX_REDIRECTS`` redirects through the guard."""

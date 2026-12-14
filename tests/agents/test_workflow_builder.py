@@ -653,3 +653,38 @@ async def test_the_sql_of_keep_discard_sweep_and_the_hidden_list(pg_store):
                            "WHERE id = ANY(%s)", ([old, agent],))
     assert await store.sweep_agent_drafts(older_than_days=30) == [(OWNER, old)]  # the kept one stays
     assert await store.get(OWNER, fresh) is not None and await store.get(OWNER, agent) is not None
+
+
+# -- secret header values (plan 50 §9) --------------------------------------------------
+
+SECRET_OPS = [
+    {"op": "add_node", "kind": "trigger.manual", "label": "Start"},
+    {"op": "add_node", "kind": "fetch", "id": "get", "label": "Get", "after": "manual",
+     "config": {"url": "https://api.acme.test/v1",
+                "headers": {"Authorization": "Bearer sk-live-0123456789", "Accept": "application/json"}}},
+]
+
+
+async def test_a_patch_never_stores_a_literal_secret_header(m, fake_store):
+    session, events = _session(m, fake_store)
+    tools = _tools(m, session)
+    result = await _call(tools, "draft_patch", ops=SECRET_OPS)
+    assert result["ok"] is True and "'Authorization' on 'get'" in result["note"]
+    assert "sk-live" not in json.dumps(result)
+    row = fake_store.rows[result["workflowId"]]
+    headers = next(n for n in row["draft"]["nodes"] if n["id"] == "get")["config"]["headers"]
+    assert headers == {"Authorization": "", "Accept": "application/json"}
+    assert "sk-live" not in json.dumps(events, default=str)
+
+
+async def test_draft_get_shows_a_legacy_literal_only_as_a_reference(m, fake_store):
+    session, _ = _session(m, fake_store)
+    tools = _tools(m, session)
+    result = await _call(tools, "draft_patch", ops=SECRET_OPS)
+    row = fake_store.rows[result["workflowId"]]
+    get = next(n for n in row["draft"]["nodes"] if n["id"] == "get")
+    get["config"]["headers"]["Authorization"] = "Bearer sk-live-legacy-0001"  # saved before R11
+    seen = await _call(tools, "draft_get")
+    assert "sk-live" not in json.dumps(seen)
+    shown = next(n for n in seen["draft"]["nodes"] if n["id"] == "get")["config"]["headers"]
+    assert shown["Authorization"] == "[saved secret]"

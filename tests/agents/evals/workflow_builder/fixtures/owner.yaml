@@ -1,0 +1,142 @@
+# The eval owner: the same for every case. Nothing here is real: the MCP tools
+# are listed for workflow_tools and never opened or called (a draft never runs).
+# models: extra model specs the owner may pick for an llm step, besides the
+# model the eval runs on (that one is always added).
+
+agents:
+  - id: agent-research
+    name: Researcher
+    description: Searches the web and summarises what it finds, with sources.
+    kind: custom
+  - id: agent-support
+    name: Support triage
+    description: Reads a customer ticket, finds the answer in the help centre and drafts a reply.
+    kind: custom
+  - id: agent-writer
+    name: Writer
+    description: Writes blog posts, newsletters and announcements in the company's voice.
+    kind: custom
+
+models: []
+
+mcp_tools:
+  - name: slack_post_message
+    server: srv-slack
+    description: Post a message to a Slack channel.
+    input_schema:
+      type: object
+      properties:
+        channel: {type: string, description: "Channel name (e.g. #eng) or id."}
+        text: {type: string, description: Message text (Slack markdown).}
+      required: [channel, text]
+  - name: slack_search_messages
+    server: srv-slack
+    description: Search Slack messages, optionally in one channel and after a date.
+    input_schema:
+      type: object
+      properties:
+        query: {type: string}
+        channel: {type: string}
+        after: {type: string, description: ISO date.}
+      required: [query]
+  - name: slack_list_channels
+    server: srv-slack
+    description: List the Slack channels the user can post to.
+    input_schema: {type: object, properties: {}}
+  - name: github_list_pull_requests
+    server: srv-github
+    description: List pull requests of a repository.
+    input_schema:
+      type: object
+      properties:
+        repo: {type: string, description: owner/name}
+        state: {type: string, enum: [open, closed, all]}
+      required: [repo]
+  - name: github_get_issue
+    server: srv-github
+    description: Read one issue of a repository (title, body, labels, state).
+    input_schema:
+      type: object
+      properties:
+        repo: {type: string}
+        number: {type: integer}
+      required: [repo, number]
+  - name: github_create_issue
+    server: srv-github
+    description: Create an issue in a repository.
+    input_schema:
+      type: object
+      properties:
+        repo: {type: string}
+        title: {type: string}
+        body: {type: string}
+        labels: {type: array, items: {type: string}}
+      required: [repo, title]
+  - name: github_list_releases
+    server: srv-github
+    description: List the releases of a repository, newest first.
+    input_schema:
+      type: object
+      properties:
+        repo: {type: string}
+        limit: {type: integer}
+      required: [repo]
+  - name: linear_list_issues
+    server: srv-linear
+    description: List Linear issues of a team, filtered by state and creation date.
+    input_schema:
+      type: object
+      properties:
+        team: {type: string, description: Team key, e.g. ENG.}
+        state: {type: string, description: "e.g. Backlog, Todo, In Progress."}
+        created_after: {type: string, description: ISO date-time.}
+      required: [team]
+  - name: linear_create_issue
+    server: srv-linear
+    description: Create a Linear issue in a team.
+    input_schema:
+      type: object
+      properties:
+        team: {type: string}
+        title: {type: string}
+        description: {type: string}
+      required: [team, title]
+  - name: gmail_send_email
+    server: srv-gmail
+    description: Send an email from the user's Gmail account.
+    input_schema:
+      type: object
+      properties:
+        to: {type: string}
+        subject: {type: string}
+        body: {type: string}
+      required: [to, subject, body]
+  - name: gmail_search
+    server: srv-gmail
+    description: Search the user's Gmail with Gmail search syntax; returns sender, subject and snippet.
+    input_schema:
+      type: object
+      properties:
+        query: {type: string}
+        max_results: {type: integer}
+      required: [query]
+  - name: notion_create_page
+    server: srv-notion
+    description: Create a Notion page under a parent page.
+    input_schema:
+      type: object
+      properties:
+        parent_id: {type: string}
+        title: {type: string}
+        content: {type: string, description: Markdown body.}
+      required: [parent_id, title]
+  - name: gcal_list_events
+    server: srv-gcal
+    description: List events of a Google Calendar between two times.
+    input_schema:
+      type: object
+      properties:
+        calendar_id: {type: string, description: "'primary' for the user's own calendar."}
+        time_min: {type: string}
+        time_max: {type: string}
+      required: [calendar_id]

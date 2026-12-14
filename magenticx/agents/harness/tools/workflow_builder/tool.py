@@ -26,6 +26,12 @@ The owner is always the run's (the session's), never an argument; a tool
 never reads or writes another user's workflow. Every tool is a **card tool**:
 its calls get no tool card, the build card shows them. Nothing here logs a
 draft, a prompt or an argument — ids, counts and statuses only.
+
+**No credentials in a draft** (plan 50 §9): a secret-looking ``fetch`` header
+value the model writes (an API key pasted in chat) is emptied before the draft
+is saved, and the result tells the model to leave it to the user, who enters
+it write-only in the step (it then lives in the secrets store). ``draft_get``
+shows a stored value only as ``[saved secret]``.
 """
 from __future__ import annotations
 
@@ -48,6 +54,7 @@ from harness.tools.workflow_builder.session import (
     issue_dicts,
 )
 from harness.workflows.catalog import node_catalog, tool_catalog
+from harness.workflows.header_secrets import blank_literal_secrets, scrub_spec
 from harness.workflows.layout import layout_draft
 from harness.workflows.nodes import NODE_KINDS
 from harness.workflows.spec import MAX_SPEC_BYTES, spec_size_bytes
@@ -255,7 +262,7 @@ def build_workflow_builder_tools(session: WorkflowBuildSession) -> list[Structur
             return _dump({"workflowId": None, "draft": None, "note": "No draft yet: the first draft_patch creates it."})
         draft = session.draft_of(row)
         _, issues = validate_strict(draft)
-        return _dump({"workflowId": row["id"], "draft": _strip_positions(draft), "issueCount": len(issues)})
+        return _dump({"workflowId": row["id"], "draft": _strip_positions(scrub_spec(draft)), "issueCount": len(issues)})
 
     async def draft_patch(ops: list[dict[str, Any]]) -> str:
         if session.store is None:
@@ -273,6 +280,7 @@ def build_workflow_builder_tools(session: WorkflowBuildSession) -> list[Structur
                     draft, touched, log = apply_ops(session.draft_of(row), parsed, available=_available_kinds())
                 except PatchRefused as exc:
                     return _dump({"ok": False, "error": f"Operation {exc.index + 1}: {exc.message}", "changed": False})
+                blanked = blank_literal_secrets(draft)
                 problem = await _ref_error(session, draft, touched)
                 if problem is not None:
                     return _dump({"ok": False, "error": problem, "changed": False})
@@ -299,13 +307,20 @@ def build_workflow_builder_tools(session: WorkflowBuildSession) -> list[Structur
         _, issues = validate_strict(laid)
         session.emit_build("building", "; ".join(log)[:300], draft=laid)
         errors = [i for i in issues if i.severity == "error"]
-        return _dump({
+        result: dict[str, Any] = {
             "ok": True,
             "workflowId": session.workflow_id,
             "steps": len(laid["nodes"]),
             "errorCount": len(errors),
             "issues": issue_dicts(issues, MAX_RESULT_ISSUES),
-        })
+        }
+        if blanked:
+            names = ", ".join(f"'{header}' on '{node_id}'" for node_id, header in blanked[:10])
+            result["note"] = (
+                f"Secret header values are never stored in a draft: {names} left empty. "
+                "Do not repeat the value; list it in assumptions as something the user enters in the step."
+            )
+        return _dump(result)
 
     async def draft_validate(strict: bool = True) -> str:
         if session.store is None:

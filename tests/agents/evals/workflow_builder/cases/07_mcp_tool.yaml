@@ -1,0 +1,56 @@
+# MCP tools: the owner's connected servers (the fixed fake catalogue in fixtures/owner.yaml).
+cases:
+  - id: mcp-linear-to-slack
+    category: mcp_tool
+    request: >-
+      Every morning at 9, summarise the new Linear issues of team ENG from the last day and post the summary
+      to #eng on Slack.
+    must_ask: false
+    kinds:
+      required: [trigger.schedule, tool, llm]
+      forbidden: [agent, loop, fetch]
+    shape: {min_steps: 4, max_steps: 6, trigger: trigger.schedule}
+
+  - id: mcp-calendar-agenda
+    category: mcp_tool
+    request: >-
+      Every weekday at 7:30, list today's events from my primary Google Calendar and email me the agenda at
+      me@acme.io.
+    must_ask: false
+    kinds:
+      required: [trigger.schedule, tool]
+      forbidden: [agent, loop, fetch]
+    shape: {min_steps: 3, max_steps: 6, trigger: trigger.schedule}
+
+  - id: mcp-github-to-linear
+    category: mcp_tool
+    request: >-
+      I start it with an "issue_number" input: read that GitHub issue in acme/app and create a Linear issue in
+      team ENG with the same title and body.
+    must_ask: false
+    kinds:
+      required: [trigger.manual, tool]
+      forbidden: [agent, loop, fetch, trigger.schedule]
+    shape: {min_steps: 3, max_steps: 5, trigger: trigger.manual}
+
+  - id: mcp-gmail-important
+    category: mcp_tool
+    request: >-
+      Every evening at 20:00, search my Gmail for today's unread messages from @acme.io senders, have an LLM
+      pick the three most important, and post them to #me on Slack.
+    must_ask: false
+    kinds:
+      required: [trigger.schedule, tool, llm]
+      forbidden: [agent, loop, fetch]
+    shape: {min_steps: 4, max_steps: 6, trigger: trigger.schedule}
+
+  - id: mcp-slack-decisions-notion
+    category: mcp_tool
+    request: >-
+      Every Friday at 17:00, search Slack #decisions for this week's messages, have an LLM summarise the
+      decisions, and create a Notion page "Decisions of the week" with the summary under parent page 77aa01.
+    must_ask: false
+    kinds:
+      required: [trigger.schedule, tool, llm]
+      forbidden: [agent, loop, fetch]
+    shape: {min_steps: 4, max_steps: 6, trigger: trigger.schedule}

@@ -165,7 +165,7 @@ sequenceDiagram
 | Cipher | AES-256-GCM, a random 12-byte nonce per seal. `value_ciphertext` = `nonce(12) ‖ ciphertext+tag`. Values up to 16 KB (UTF-8). |
 | Local AAD | The length-prefixed tuple (`v1`, user_id, secret_id, purpose), each part with a 4-byte big-endian length. A ciphertext copied to another user, row or purpose — or a wrapped DEK moved to another row — fails to open. The row id is settled before sealing (a racing insert is re-sealed for the winner's id). |
 | KMS AAD | `{"app":"magenticx","purpose":"user_secret_dek","v":"1"}` only: **no user or row id ever reaches OCI** (the plan 48 rule). A wrapped DEK cannot be unwrapped for another purpose (a parked token's, say). |
-| Purpose | `<scope>:<owner>:<name>`, at most 160 characters, scope `mcp_server` or `llm_provider` (the database CHECK `ck_user_secrets_purpose_scope`; the module also pins the whole shape). MCP uses `mcp_server:<server_id>:var:<VARIABLE>`, `…:oauth_access_token`, `…:oauth_refresh_token`, `…:oauth_client_id`, `…:oauth_client_secret`. |
+| Purpose | `<scope>:<owner>:<name>`, at most 160 characters, scope `mcp_server`, `llm_provider` or `workflow_header` (the database CHECK `ck_user_secrets_purpose_scope`, migration `0082` added the third; the module also pins the whole shape). Workflow fetch headers use `workflow_header:<workflow_id>:<node_id>:<header key>` ([workflows § Secret header values](../flows/workflows.md#secret-header-values-plan-50-r11-d5)). MCP uses `mcp_server:<server_id>:var:<VARIABLE>`, `…:oauth_access_token`, `…:oauth_refresh_token`, `…:oauth_client_id`, `…:oauth_client_secret`. |
 | Hint | The last 4 characters, kept only for values of 12 characters or more (so a hint never gives away a large share of a short value); never for OAuth tokens. |
 | Issuer / expiry | OAuth tokens record their authorization server's `issuer` and the access token's `expires_at`. |
 | Usage | Every open adds one to `user_secret_usage (secret_id, day)` and moves `last_used_at` at most once a minute, in a background task (best effort: a database hiccup costs one count, never the call). Counts are pruned after 90 days (`USER_SECRETS_USAGE_RETENTION_DAYS`). |
@@ -176,6 +176,8 @@ Schema: [database-schema.md § user_secrets](database-schema.md#user_secrets). P
 ### Model-provider keys (plan 47)
 
 Each user's own key per model provider (OpenAI, Anthropic, Google, xAI, an admin endpoint) is a row in this store with `purpose = llm_provider:<provider_id>:api_key`; `chat_db.user_providers` holds its state and points at it, never the value. The key is sealed when the user saves it and kept only if the provider did not reject it (a rejected key is rolled back with the save). It is opened (reason `model_call`, with the run id) only for a provider that is **active**, only for the providers one call needs, from the **owner** of the run, at send time — and travels to `agents` in **one request header**, `X-Provider-Credentials` (`{provider_id: key}` as JSON), on that request alone: never the body, the run config, the checkpoint, the Redis event log, a Try it draft, a task row or a log. An async task (plan 41) gets its owner's active keys from `POST /v1/internal/credentials` (`{"providers": {…}}`) only while it is live and the caller's own. The embedding sweeper opens a message owner's key for their chosen embedding model's provider for one `/embed` call at a time, and only while that provider is active. There is no shared or fallback key: no active provider → the call is refused (`409` / `428`), the store unreachable → `503 secrets_unavailable`. Flow: [keys-and-providers](../flows/keys-and-providers.md).
+
+A workflow `fetch` step's credential header value (plan 50 R11) is a row with `purpose = workflow_header:<workflow_id>:<node_id>:<header key>`, written only through the write-only builder route and never returned. It is opened (reason `workflow_run`, with the run id) per run leg, only for the headers that leg's spec references, from the workflow's owner, and travels to `agents` in **one request header**, `X-Workflow-Header-Secrets` (base64url JSON, ≤ 12 KiB), on that request alone; `fetch` puts it into the outgoing request at send time. Flow: [workflows § Secret header values](../flows/workflows.md#secret-header-values-plan-50-r11-d5).
 
 ### The KMS key, its version label, and the policy
 
@@ -238,7 +240,7 @@ Structured logs with keyed hashes of the user and secret ids and the purpose's *
 | `user_secret_rewrap_refused` | KMS refused one row's wrapped key during a re-wrap (the row is left as it was) |
 | `user_secret_usage_pruned` / `user_secret_usage_not_recorded` | Retention; a use count that could not be written |
 
-Every open names a reason (`mcp_session`, `side_call`, `validate`, `oauth_refresh`, `revoke`, `test`). OCI Audit records every `GenerateDataEncryptionKey`, `Decrypt` and `Encrypt` on the key.
+Every open names a reason (`mcp_session`, `side_call`, `validate`, `oauth_refresh`, `revoke`, `test`, `model_call`, `move`, `workflow_run`). OCI Audit records every `GenerateDataEncryptionKey`, `Decrypt` and `Encrypt` on the key.
 
 ### Rotating `DenisUserSecretsKey`
 
@@ -381,6 +383,7 @@ Rotation of a key/cert is a file copy + `chown 1000:1000` + container restart �
 | User secrets settings | [magenticx/dialogue_bridge/core/settings.py](../../magenticx/dialogue_bridge/core/settings.py) | `UserSecretsSettings` (`USER_SECRETS_*`), `McpSettings.oauth_clients` (`MCP_OAUTH_CLIENTS_FILE`) |
 | Fresh sign-in window | [magenticx/dialogue_bridge/engine/account/step_up.py](../../magenticx/dialogue_bridge/engine/account/step_up.py) | `StepUpStore`, `require_secrets_window` |
 | User secrets tables | [magenticx/dialogue_bridge/core/database/migrations/versions/0057_user_secrets.py](../../magenticx/dialogue_bridge/core/database/migrations/versions/0057_user_secrets.py) | `user_secrets`, `user_secret_usage`, `ck_user_secrets_purpose_scope` |
+| Workflow header secrets | [magenticx/dialogue_bridge/engine/automation/workflow_header_secrets.py](../../magenticx/dialogue_bridge/engine/automation/workflow_header_secrets.py), [agents harness/workflows/header_secrets.py](../../magenticx/agents/harness/workflows/header_secrets.py), migration `0082_workflow_header_secrets.py` | `migrate_draft`, `leg_header`, `prune`; `HeaderSecrets`, `bind_request_header_secrets` |
 | Boundary test | [tests/dialogue_bridge/core/test_user_secrets_boundary.py](../../tests/dialogue_bridge/core/test_user_secrets_boundary.py) | only `user_secrets.py` names the ciphertext columns and the key id |
 | Sandbox runner secret files | [sandbox/docker-compose-denis.yaml](https://github.com/konstantinosmpouros/sandbox/blob/main/docker-compose-denis.yaml) | `/opt/sandbox/secrets/` bind mount |
 | File-backed secret resolution | [magenticx/dialogue_bridge/core/settings.py](../../magenticx/dialogue_bridge/core/settings.py) | `_resolve_file_backed_secret` |

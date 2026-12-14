@@ -101,6 +101,7 @@ _DEV_ENVS = frozenset({"development", "test"})
 REASONS = frozenset({
     "mcp_session", "side_call", "validate", "oauth_refresh", "revoke", "test", "model_call",
     "move",   # an MCP key carried to the catalogue server that replaces its custom server
+    "workflow_run",  # a workflow fetch step's secret header, opened for one run leg (plan 50 R11)
 })
 #: A secret's ``last_used_at`` moves at most this often.
 _LAST_USED_GRANULARITY = timedelta(minutes=1)
