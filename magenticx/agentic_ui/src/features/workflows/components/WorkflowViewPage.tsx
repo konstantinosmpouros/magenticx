@@ -27,6 +27,9 @@ import { useWorkflowRuns } from "@/features/workflows/hooks/useWorkflowRuns";
 import { useWorkflowSchedulePause } from "@/features/workflows/hooks/useWorkflowSchedulePause";
 import { useWorkflowMutations } from "@/features/workflows/hooks/useWorkflowMutations";
 import { useRunPanelWidth } from "@/features/workflows/hooks/useRunPanelWidth";
+import { useElementWidth } from "@/features/workflows/hooks/useElementWidth";
+import { sidePanelRoom } from "@/features/workflows/lib/canvasRoom";
+import { RUN_PANEL_WIDTH } from "@/features/workflows/lib/consts";
 import { latestExecution } from "@/features/workflows/lib/graph";
 import { isLiveRunStatus } from "@/features/workflows/lib/runStatus";
 import { RUN_STATUS_META } from "@/features/workflows/lib/status";
@@ -83,6 +86,12 @@ function GraphFallback() {
  * reads top → bottom, and the run panel lives in the run sheet: it peeks
  * (status, one line) and opens (drag handle or tap); a tapped node opens its
  * step in it.
+ *
+ * Room, not the screen, decides (plan 50, size guards): where the view's own
+ * width (the app sidebar takes its share) cannot hold the panel beside a
+ * canvas of `CANVAS_MIN_WIDTH`, the view stacks like the phone's — the
+ * compact header, the run sheet over a full-width graph — keeping the
+ * chosen orientation.
  *
  * The live camera (plan 50 R8, `WorkflowGraph` + `lib/runView`) follows the
  * step that started last while the run is live, shows the step whose detail
@@ -143,6 +152,10 @@ export function WorkflowViewPage({
     [workflowId],
   );
   const panelWidth = useRunPanelWidth();
+  const [viewRef, viewWidth] = useElementWidth<HTMLDivElement>();
+  const room = sidePanelRoom(viewWidth, panelWidth.width, RUN_PANEL_WIDTH.min);
+  /** The phone's layout: on a phone, or where the panel and the canvas cannot both fit. */
+  const stacked = isMobile || !room.fits;
   const stepTest = useRunStepTest({ workflowId, run, onOpenRun: onSelectRun });
 
   // Another run opens on its result.
@@ -184,12 +197,12 @@ export function WorkflowViewPage({
     setPick({ runId: shownRunId, executionId });
     setPanelTab("steps");
     setStepOpen(true);
-    if (isMobile) setSheetOpen(true);
+    if (stacked) setSheetOpen(true);
   };
 
   // The step whose detail shows (the phone: only while the sheet is open).
   const openedNodeId =
-    panelTab === "steps" && stepOpen && (!isMobile || sheetOpen) ? selected?.nodeId ?? null : null;
+    panelTab === "steps" && stepOpen && (!stacked || sheetOpen) ? selected?.nodeId ?? null : null;
   const focus = runCameraFocus({ run, view: shownRunId ? view : null, spec, openedNodeId });
   const pinnable = React.useCallback(
     (kind: string) => isPinnableKind(kind, catalog.find((entry) => entry.kind === kind)),
@@ -334,7 +347,7 @@ export function WorkflowViewPage({
 
   return (
     <TooltipProvider delayDuration={200}>
-      <div className="flex h-full flex-col bg-background">
+      <div ref={viewRef} className="flex h-full flex-col bg-background" data-layout={stacked ? "stacked" : "side"}>
         <WorkflowHeader
           name={name}
           description={spec?.description || workflow.description}
@@ -348,7 +361,7 @@ export function WorkflowViewPage({
                 loadingMore={runsLoading}
                 onLoadMore={loadMore}
                 now={now}
-                compact={isMobile}
+                compact={stacked}
                 sourceName={afterSourceName}
               />
             ) : null
@@ -367,7 +380,7 @@ export function WorkflowViewPage({
           now={now}
           onSetSchedulePaused={(paused) => void handleSchedulePaused(paused)}
           scheduleBusy={scheduleBusy}
-          compact={isMobile}
+          compact={stacked}
         />
 
         {runError ? (
@@ -395,7 +408,7 @@ export function WorkflowViewPage({
                     direction={isMobile ? "TB" : orientation}
                     focus={focus}
                     live={runIsLive}
-                    bottomInset={isMobile ? sheetCover : 0}
+                    bottomInset={stacked ? sheetCover : 0}
                     runKey={shownRunId}
                     onFollow={() => setPick(null)}
                     menu={graphMenu}
@@ -407,7 +420,7 @@ export function WorkflowViewPage({
                 This workflow has no definition yet.
               </p>
             )}
-            {isMobile && run ? (
+            {stacked && run ? (
               <RunSheet
                 open={sheetOpen}
                 onOpenChange={setSheetOpen}
@@ -418,13 +431,13 @@ export function WorkflowViewPage({
                 <SectionBoundary label="run">{panel}</SectionBoundary>
               </RunSheet>
             ) : null}
-            {isMobile && noRuns && spec ? (
+            {stacked && noRuns && spec ? (
               <div className="absolute inset-x-0 bottom-0 z-10 rounded-t-[1.6rem] border-t border-border bg-card pb-[env(safe-area-inset-bottom)] shadow-[0_-18px_48px_-28px_hsl(var(--foreground)/0.5)]">
                 <NoRunsState compact onRun={() => setRunDialogOpen(true)} />
               </div>
             ) : null}
           </div>
-          {!isMobile ? (
+          {!stacked ? (
             <aside
               ref={panelWidth.panelRef}
               aria-label="Run"
@@ -433,7 +446,7 @@ export function WorkflowViewPage({
                 !panelWidth.dragging &&
                   "transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
               )}
-              style={{ width: panelWidth.width }}
+              style={{ width: room.width }}
             >
               <div
                 {...panelWidth.separatorProps}

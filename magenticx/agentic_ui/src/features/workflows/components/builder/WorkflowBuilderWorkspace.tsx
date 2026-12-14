@@ -12,6 +12,8 @@ import { useLeaveGuard } from "@/shared/hooks/useLeaveGuard";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { CenterPanel, DockedPanel, PanelBody, PanelHeader } from "@/shared/ui/panel";
 import { PANEL_WIDTH } from "@/shared/lib/consts/panel";
+import { useElementWidth } from "@/features/workflows/hooks/useElementWidth";
+import { sidePanelRoom } from "@/features/workflows/lib/canvasRoom";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 import type {
   BuilderEditorState,
@@ -380,8 +382,15 @@ export function WorkflowBuilderWorkspace({
     [mobile],
   );
 
+  // Room, not the screen (plan 50, size guards): where the canvas frame (the
+  // app sidebar takes its share) cannot hold a docked panel beside a canvas of
+  // CANVAS_MIN_WIDTH, the step picker and the history open as the phone's
+  // bottom sheets instead of squeezing the graph into a strip.
+  const [frameRef, frameWidth] = useElementWidth<HTMLDivElement>();
+  const panelsAsSheets = mobile || !sidePanelRoom(frameWidth, Math.max(PICKER_WIDTH, PANEL_WIDTH)).fits;
+
   // The docked panels take the canvas's right edge (the editor is modal: none).
-  const rightInset = mobile ? 0 : picker ? PICKER_WIDTH : historyOpen ? PANEL_WIDTH : 0;
+  const rightInset = panelsAsSheets ? 0 : picker ? PICKER_WIDTH : historyOpen ? PANEL_WIDTH : 0;
 
   /** A step brought into view (centred: an issue, a step gone to). */
   const requestReveal = React.useCallback((nodeId: string, centre = false) => {
@@ -1310,6 +1319,7 @@ export function WorkflowBuilderWorkspace({
           container, so no focus() or caret inside a panel can scroll it. */}
       <div className="relative flex min-h-0 flex-1 overflow-clip">
         <div
+          ref={frameRef}
           className="relative isolate min-h-0 min-w-0 flex-1 overflow-clip bg-[radial-gradient(ellipse_at_top,hsl(var(--primary)/0.05),transparent_60%)]"
           data-testid="workflow-canvas-frame"
           onKeyDown={(event) => {
@@ -1391,7 +1401,7 @@ export function WorkflowBuilderWorkspace({
                     catalog={catalog}
                     selectedNodeId={null}
                     onSelectNode={ignoreNodePick}
-                    rightInset={historyOpen && !mobile ? PANEL_WIDTH : 0}
+                    rightInset={historyOpen && !panelsAsSheets ? PANEL_WIDTH : 0}
                   />
                 </React.Suspense>
               ) : previewFailed ? (
@@ -1505,7 +1515,7 @@ export function WorkflowBuilderWorkspace({
           {/* The step picker: docked over the right edge (a sheet on a phone); the graph and the "+" stay in sight. */}
           <StepPicker
             open={Boolean(picker) && preview === null}
-            compact={mobile}
+            compact={panelsAsSheets}
             catalog={catalog}
             isLoading={catalogLoading}
             error={catalogError}
@@ -1528,7 +1538,7 @@ export function WorkflowBuilderWorkspace({
           {/* Version history: docked on the right (it previews versions on the canvas beside it). */}
           <DockedPanel
             open={historyOpen && Boolean(savedId)}
-            compact={mobile}
+            compact={panelsAsSheets}
             onClose={() => setHistoryOpen(false)}
             label="Version history"
           >

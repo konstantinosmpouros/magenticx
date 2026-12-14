@@ -156,6 +156,32 @@ export function topFrameTB(boxes: readonly CameraBox[], frame: CameraFrame): Cam
 }
 
 /**
+ * Left → right, the whole graph framed: fitted and centred between the
+ * paddings (never past 1:1), or — a graph too long to fit at `minZoom` (a
+ * narrow canvas) — from its start: the first step clear of the left edge, at
+ * `minZoom`, centred in the height, instead of centred with steps cut at both
+ * edges; the rest pans in. From the layout's own boxes, so it needs no
+ * measured DOM. Null with nothing to frame.
+ */
+export function frameLR(
+  boxes: readonly CameraBox[],
+  frame: { width: number; height: number },
+  pad: { top: number; right: number; bottom: number; left: number },
+  minZoom: number,
+): CameraViewport | null {
+  const b = graphBounds(boxes);
+  if (!Number.isFinite(b.minX)) return null;
+  const across = frame.width - pad.left - pad.right;
+  const down = frame.height - pad.top - pad.bottom;
+  if (across <= 0 || down <= 0) return null;
+  const width = Math.max(1, b.maxX - b.minX);
+  const height = Math.max(1, b.maxY - b.minY);
+  const zoom = Math.max(minZoom, Math.min(1, across / width, down / height));
+  const x = width * zoom <= across ? pad.left + (across - width * zoom) / 2 - b.minX * zoom : pad.left - b.minX * zoom;
+  return { x, y: pad.top + down / 2 - ((b.minY + b.maxY) / 2) * zoom, zoom };
+}
+
+/**
  * Where the camera goes to show `box`, or null when it should stay put
  * (the dead zone: the card is already well in view at the zoom it would
  * use). `view` is where the camera is headed (or is). `forced` skips the dead

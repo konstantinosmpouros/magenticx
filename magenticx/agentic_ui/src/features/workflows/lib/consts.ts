@@ -16,6 +16,16 @@ export const DETAIL_TABS: ReadonlyArray<{ id: WorkflowDetailTab; label: string }
 /** Room kept round the graph when it is framed (px): clear of the corner buttons. */
 export const GRAPH_FIT_PADDING = 56;
 
+/** The framing's room at the bottom (px): clear of the zoom pill in its corner (36px, 16px up) and a gap. */
+export const GRAPH_FIT_BOTTOM = 64;
+
+/**
+ * The narrowest canvas a side panel may leave (px). Where the canvas and a
+ * docked panel cannot both fit, the panel turns into a sheet over the canvas
+ * instead (the run view's Result, the builder's step picker and history).
+ */
+export const CANVAS_MIN_WIDTH = 420;
+
 /**
  * Never framed smaller than this: a big graph overflows (and pans) rather
  * than shrinking its cards past reading.
@@ -27,13 +37,14 @@ type FitPadding = `${number}px`;
 /**
  * React Flow's framing: the whole graph, never zoomed past 1:1 nor below
  * `GRAPH_FIT_MIN_ZOOM`. `rightInset` is what covers the canvas's right edge
- * (the builder's open inspector drawer) and `leftInset` its left edge (the
+ * (the builder's open inspector drawer), `bottomInset` its bottom edge (the
+ * run sheet) and `leftInset` its left edge (the
  * builder's expanded step palette, an overlay), so the graph frames between.
  */
-export const graphFitView = (rightInset = 0, leftInset = 0) => ({
+export const graphFitView = (rightInset = 0, leftInset = 0, bottomInset = 0) => ({
   padding: {
     top: `${GRAPH_FIT_PADDING}px` as FitPadding,
-    bottom: `${GRAPH_FIT_PADDING}px` as FitPadding,
+    bottom: `${GRAPH_FIT_BOTTOM + Math.max(0, Math.round(bottomInset))}px` as FitPadding,
     left: `${GRAPH_FIT_PADDING + Math.max(0, Math.round(leftInset))}px` as FitPadding,
     right: `${GRAPH_FIT_PADDING + Math.max(0, Math.round(rightInset))}px` as FitPadding,
   },

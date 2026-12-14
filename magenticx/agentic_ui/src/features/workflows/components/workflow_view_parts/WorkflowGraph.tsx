@@ -30,7 +30,7 @@ import {
   type WorkflowFlowNode,
 } from "@/features/workflows/lib/graph";
 import { WORKFLOW_EDGE_TYPE, WORKFLOW_NODE_TYPE } from "@/features/workflows/lib/nodeCard";
-import { topFrameTB, type CameraBox } from "@/features/workflows/lib/runCamera";
+import { frameLR, topFrameTB, type CameraBox } from "@/features/workflows/lib/runCamera";
 import { useRunCamera, type RunCameraFocus } from "@/features/workflows/hooks/useRunCamera";
 import { useCanvasMenu } from "@/features/workflows/hooks/useCanvasMenu";
 import { useLongPress } from "@/features/workflows/hooks/useLongPress";
@@ -110,6 +110,17 @@ export type WorkflowGraphProps = {
   menu?: WorkflowGraphMenu;
 };
 
+/** The bottom inset the left → right framing keeps (top → bottom frames from its top; the camera minds the sheet). */
+/** The fit options' padding ("56px" each side) in px. */
+const fitPaddingPx = (padding: Record<"top" | "right" | "bottom" | "left", string>) => ({
+  top: parseFloat(padding.top),
+  right: parseFloat(padding.right),
+  bottom: parseFloat(padding.bottom),
+  left: parseFloat(padding.left),
+});
+
+const fitBottomInset = (direction: "LR" | "TB", bottomInset: number) => (direction === "TB" ? 0 : bottomInset);
+
 function GraphCanvas({
   spec,
   view,
@@ -129,7 +140,11 @@ function GraphCanvas({
   const reduceMotion = useReducedMotion() ?? false;
   const flow = useReactFlow();
   const { fitView, setViewport } = flow;
-  const fitOptions = React.useMemo(() => graphFitView(rightInset), [rightInset]);
+  // Framed clear of the zoom pill and, in the stacked layout, of the run sheet's peek.
+  const fitOptions = React.useMemo(
+    () => graphFitView(rightInset, 0, fitBottomInset(direction, bottomInset)),
+    [rightInset, direction, bottomInset],
+  );
   const tb = direction === "TB";
   const { nodes, edges } = React.useMemo(
     () =>
@@ -187,6 +202,19 @@ function GraphCanvas({
         );
         return;
       }
+      // Fitted, or — too long even at the smallest fit zoom — from its start.
+      const start = element
+        ? frameLR(
+            Object.values(boxesRef.current),
+            { width: element.clientWidth, height: element.clientHeight },
+            fitPaddingPx(fitOptions.padding),
+            fitOptions.minZoom,
+          )
+        : null;
+      if (start) {
+        void setViewport(start, { duration: animate ? duration : 0 });
+        return;
+      }
       void fitView({ ...fitOptions, duration: animate ? duration : 0 });
     },
     [tb, setViewport, fitView, fitOptions, duration],
@@ -214,6 +242,20 @@ function GraphCanvas({
     const frame = window.requestAnimationFrame(() => frameAll(true));
     return () => window.cancelAnimationFrame(frame);
   }, [count, direction, frameAll]);
+
+  // The canvas changed size (the layout stacked or unstacked, a panel came or
+  // went, the window resized): framed again so no card is cut at an edge —
+  // unless the camera is following a step (it re-aims by itself).
+  const cameraAims = Boolean(focus) && camera.following;
+  const framedSize = React.useRef<{ width: number; height: number } | null>(null);
+  React.useEffect(() => {
+    if (!ready || !size.width || !size.height) return;
+    const last = framedSize.current;
+    framedSize.current = size;
+    if (!last || (last.width === size.width && last.height === size.height) || cameraAims) return;
+    const timer = window.setTimeout(() => frameAll(false), 120);
+    return () => window.clearTimeout(timer);
+  }, [ready, size, cameraAims, frameAll]);
 
   const showFollow = Boolean(focus) && live && !camera.following;
   const touchKey = useTouchKey();
@@ -305,10 +347,11 @@ function GraphCanvas({
           if (longPressed.current) return;
           onSelectNode(node.id);
         }}
-        fitView={!tb}
+        fitView={false}
         fitViewOptions={fitOptions}
         onInit={() => {
-          if (tb) frameAll(false);
+          // The first frame (the camera, once ready, may move on to a step).
+          frameAll(false);
           setReady(true);
         }}
         onMove={(event) => {
@@ -347,7 +390,7 @@ function GraphCanvas({
           frameAll(true);
         }}
         className={tb ? "right-3" : "bottom-4 left-4"}
-        style={tb ? { bottom: bottomInset + 12 } : undefined}
+        style={tb || bottomInset ? { bottom: bottomInset + 12 } : undefined}
       />
       <AnimatePresence>
         {showFollow ? (

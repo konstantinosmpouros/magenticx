@@ -148,7 +148,9 @@ const COMPACT_BUTTON =
  * `compact` (a phone, plan 50 R8) keeps it to one 56px row like the
  * preview's: the sidebar toggle, the name over one line (the schedule, else
  * the description), the run picker, Run or Cancel as a round icon, and ⋯
- * (which takes Pause / Resume schedule).
+ * (which takes Pause / Resume schedule). A narrow desktop view (the app
+ * sidebar open) takes it too, so the name keeps its room before the picker
+ * and Run shrink; there the sidebar's own toggle stays, so this one hides.
  */
 export function WorkflowHeader({
   name,
@@ -182,7 +184,7 @@ export function WorkflowHeader({
       <header className="relative z-30 flex h-14 flex-shrink-0 items-center gap-1.5 border-b border-border/60 bg-background/95 px-2 backdrop-blur">
         <SidebarTrigger
           aria-label="Toggle sidebar"
-          className="inline-flex h-10 w-10 flex-shrink-0 rounded-xl bg-transparent text-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:bg-[hsl(var(--hover-surface-strong))] focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-5"
+          className="inline-flex h-10 w-10 flex-shrink-0 rounded-xl bg-transparent text-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:bg-[hsl(var(--hover-surface-strong))] focus-visible:ring-2 focus-visible:ring-ring md:hidden [&_svg]:size-5"
         />
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-1.5">
