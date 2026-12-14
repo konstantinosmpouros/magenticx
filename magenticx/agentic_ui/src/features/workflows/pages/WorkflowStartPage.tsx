@@ -1,8 +1,13 @@
-import { MessageSquareText, SquareDashedMousePointer, ArrowLeft } from "lucide-react";
+import { motion, useReducedMotion } from "framer-motion";
+import { MessageSquareText, SquareDashedMousePointer } from "lucide-react";
+
+import { PageHeader } from "@/shared/ui/page-header";
+import { StartCard } from "@/shared/ui/start-card";
 
 import { WORKFLOW_TEMPLATES } from "@/features/workflows/lib/starterTemplates";
 import { DESCRIBE_IT_ENABLED } from "@/features/workflows/lib/consts";
-import { StartChoice } from "@/features/workflows/components/workflow_start_parts/StartChoice";
+import { BlankWorkflowArt } from "@/features/workflows/components/workflow_start_parts/BlankWorkflowArt";
+import { BuilderChatArt } from "@/features/workflows/components/workflow_start_parts/BuilderChatArt";
 import { WorkflowTemplateCard } from "@/features/workflows/components/workflow_start_parts/WorkflowTemplateCard";
 
 /**
@@ -29,44 +34,44 @@ export function WorkflowStartPage({
   showDescribe?: boolean;
 }) {
   const describe = showDescribe && onDescribe ? onDescribe : null;
+  const reduceMotion = useReducedMotion();
+  const rise = (index: number) =>
+    reduceMotion
+      ? { initial: { opacity: 0 }, animate: { opacity: 1 } }
+      : {
+          initial: { opacity: 0, y: 14 },
+          animate: { opacity: 1, y: 0 },
+          transition: { duration: 0.42, delay: 0.06 + index * 0.07, ease: [0.22, 1, 0.36, 1] as const },
+        };
   return (
-    <div className="flex h-full min-h-0 flex-col bg-background">
-      <header className="flex h-14 flex-shrink-0 items-center gap-2 border-b border-border px-2 sm:px-3">
-        <button
-          type="button"
-          onClick={onBack}
-          aria-label="Back to Automations"
-          className="touch-hit relative flex h-10 w-10 items-center justify-center rounded-xl text-muted-foreground transition-colors focus-ring [@media(hover:hover)]:hover:bg-[hsl(var(--hover-surface))] [@media(hover:hover)]:hover:text-foreground"
-        >
-          <ArrowLeft className="h-[18px] w-[18px]" aria-hidden />
-        </button>
-        <p className="flex-1 text-[15px] font-semibold tracking-tight text-foreground">
-          New workflow
-        </p>
-      </header>
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-8">
-        <div className="mx-auto w-full max-w-[56rem] pb-16 pt-8 sm:pt-12">
-          <h1 className="text-[22px] font-semibold tracking-tight text-foreground sm:text-[26px]">
-            How do you want to start?
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">Nothing runs until you save it.</p>
-
-          <div className="mt-6 grid gap-3 sm:grid-cols-2">
-            <StartChoice
-              index={0}
-              icon={SquareDashedMousePointer}
-              title="Blank workflow"
-              blurb="An empty canvas. Pick how it starts, then add steps."
-              onClick={onBlank}
-            />
-            {describe ? (
-              <StartChoice
-                index={1}
-                icon={MessageSquareText}
-                title="Build it with the agent"
-                blurb="Tell the Workflow builder what should happen. It asks what it needs and hands you a draft to review."
-                onClick={describe}
+    <div className="flex h-full min-h-0 flex-col overflow-y-auto bg-background">
+      <PageHeader
+        back={{ label: "Automations", onClick: onBack }}
+        title="New workflow"
+        subtitle="Draw it on the canvas, or let the agent build it. Nothing runs until you save it."
+      />
+      <div className="px-4 sm:px-6">
+        <div className="mx-auto w-full max-w-5xl pb-16">
+          <div className="grid gap-4 md:grid-cols-2">
+            <motion.div {...rise(0)}>
+              <StartCard
+                icon={<SquareDashedMousePointer className="h-5 w-5" aria-hidden />}
+                title="Blank workflow"
+                body="An empty canvas. Pick how it starts, then add steps."
+                art={<BlankWorkflowArt />}
+                onClick={onBlank}
               />
+            </motion.div>
+            {describe ? (
+              <motion.div {...rise(1)}>
+                <StartCard
+                  icon={<MessageSquareText className="h-5 w-5" aria-hidden />}
+                  title="Build it with the agent"
+                  body="Tell the Workflow builder what should happen. It asks what it needs and hands you a draft to review."
+                  art={<BuilderChatArt />}
+                  onClick={describe}
+                />
+              </motion.div>
             ) : null}
           </div>
 

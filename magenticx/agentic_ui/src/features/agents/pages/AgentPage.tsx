@@ -3,7 +3,8 @@ import { useLocation, useNavigate, useParams, useSearchParams } from "react-rout
 import { Bot, CalendarClock, Download, Loader2, MessageSquarePlus, Pencil } from "lucide-react";
 
 import { useAgentsPage } from "@/features/agents/context";
-import { AgentNotFound, KindBadge, PageHeader } from "@/features/agents/components/page";
+import { AgentNotFound, KindBadge } from "@/features/agents/components/page";
+import { PageHeader } from "@/shared/ui/page-header";
 import { usePageTitle } from "@/features/agents/hooks/usePageChrome";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/features/agents/lib/styles";
 import { AgentDetail } from "@/features/agents/components/detail/AgentDetail";

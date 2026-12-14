@@ -1,18 +1,16 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Check, ListFilter } from "lucide-react";
 
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/shared/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTitle } from "@/shared/ui/sheet";
-import { cn } from "@/shared/lib/utils";
 import type { PluginsFilter } from "@/shared/lib/types";
 import { NEED_OPTIONS, filterCount, type NeedCounts } from "@/features/plugins/lib/browse";
 
@@ -31,8 +29,9 @@ type Props = {
 
 /**
  * The Plugins header's Filter (plan 51, Linear style): an icon button (a dot
- * on it while a choice is on) opens a Needs › submenu (a check on the choice,
- * the count each would show on the MCP tab) and Hide added. Every choice
+ * on it while a choice is on) opens one flat panel — a "Needs" label over its
+ * four choices (a check on the one picked, the count each would show on the
+ * MCP tab), a separator, then Hide added. Every choice
  * applies at once and brings Browse forward; what is on shows as tokens under
  * the kind tabs (`FilterTokens`). On a phone the same rows open as a bottom
  * sheet.
@@ -65,8 +64,9 @@ export function FilterControl({ filter, onChange, counts, compact }: Props) {
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
-      <DropdownMenuContent align="end" sideOffset={6} className="w-52 rounded-xl p-1">
-        <SubMenu label="Needs" value={NEED_OPTIONS.find((option) => option.id === filter.need)?.short ?? ""}>
+      <DropdownMenuContent align="end" sideOffset={6} className="w-56 rounded-xl p-1">
+        <DropdownMenuGroup aria-label="Needs">
+          <DropdownMenuLabel className={LABEL}>Needs</DropdownMenuLabel>
           {NEED_OPTIONS.map((option) => (
             <MenuRow
               key={option.id}
@@ -76,7 +76,7 @@ export function FilterControl({ filter, onChange, counts, compact }: Props) {
               onSelect={() => onChange({ ...filter, need: option.id })}
             />
           ))}
-        </SubMenu>
+        </DropdownMenuGroup>
         <DropdownMenuSeparator className="mx-1" />
         <DropdownMenuItem
           role="menuitemcheckbox"
@@ -117,20 +117,6 @@ function MenuRow({
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {count !== undefined ? <span className="text-[11px] tabular-nums text-muted-foreground">{count}</span> : null}
     </DropdownMenuItem>
-  );
-}
-
-function SubMenu({ label, value, children }: { label: string; value: string; children: ReactNode }) {
-  return (
-    <DropdownMenuSub>
-      <DropdownMenuSubTrigger className={cn(ROW, "pl-2")}>
-        <span className="flex-1">{label}</span>
-        <span className="text-xs text-muted-foreground">{value}</span>
-      </DropdownMenuSubTrigger>
-      <DropdownMenuSubContent sideOffset={6} className="w-56 rounded-xl p-1">
-        {children}
-      </DropdownMenuSubContent>
-    </DropdownMenuSub>
   );
 }
 

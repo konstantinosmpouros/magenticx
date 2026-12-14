@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import catalogJson from "./fixtures/workflow-catalog.json";
 import scheduleKindJson from "./fixtures/workflow-catalog-schedule.json";
 import WorkflowStartPage from "@/features/workflows/pages/WorkflowStartPage";
+import { SidebarProvider } from "@/shared/ui/sidebar";
 import {
   BLANK_PARAM,
   TEMPLATE_PARAM,
@@ -41,7 +42,11 @@ const catalog = [
 
 const renderPage = (props: Partial<Parameters<typeof WorkflowStartPage>[0]> = {}) => {
   const handlers = { onBack: vi.fn(), onBlank: vi.fn(), onTemplate: vi.fn(), ...props };
-  render(<WorkflowStartPage {...handlers} />);
+  render(
+    <SidebarProvider>
+      <WorkflowStartPage {...handlers} />
+    </SidebarProvider>,
+  );
   return handlers;
 };
 
@@ -49,7 +54,7 @@ describe("the start page", () => {
   it("offers Blank, Describe it and every template", () => {
     const h = renderPage({ onDescribe: vi.fn() });
     expect(DESCRIBE_IT_ENABLED).toBe(true);
-    expect(screen.getByRole("heading", { name: "How do you want to start?" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "New workflow" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Blank workflow/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Build it with the agent/ }));
     expect(h.onDescribe).toHaveBeenCalledTimes(1);
@@ -78,7 +83,7 @@ describe("the start page", () => {
     expect(h.onBlank).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: /Watch a page for changes/ }));
     expect(h.onTemplate).toHaveBeenCalledWith("watch");
-    fireEvent.click(screen.getByRole("button", { name: "Back to Automations" }));
+    fireEvent.click(screen.getByRole("button", { name: "Automations" }));
     expect(h.onBack).toHaveBeenCalledTimes(1);
   });
 });

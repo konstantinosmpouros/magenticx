@@ -3,7 +3,7 @@
  * graph in miniature on top (lit while hovered or focused), then the
  * category, the name and one or two lines on what it does. A click opens the
  * builder seeded from it. A card-sized button with a picture, so no shadcn
- * component fits; the chrome matches `StartChoice`.
+ * component fits; the chrome matches the shared `StartCard`.
  */
 import * as React from "react";
 import { motion, useReducedMotion } from "framer-motion";

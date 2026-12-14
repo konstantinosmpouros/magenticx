@@ -6,7 +6,7 @@ import type { Agent } from "@/shared/lib/types";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { useAgentsPage } from "@/features/agents/context";
 import { AgentsIndex } from "@/features/agents/components/gallery/AgentsIndex";
-import { PageHeader } from "@/features/agents/components/page";
+import { PageHeader } from "@/shared/ui/page-header";
 import { usePageTitle } from "@/features/agents/hooks/usePageChrome";
 import { PRIMARY_BUTTON } from "@/features/agents/lib/styles";
 import { useExportAgent } from "@/features/agents/hooks/useExportAgent";

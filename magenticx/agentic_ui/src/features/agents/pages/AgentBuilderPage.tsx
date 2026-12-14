@@ -4,7 +4,8 @@ import { Loader2 } from "lucide-react";
 
 import type { AgentDraft, CustomAgentDetail } from "@/shared/lib/types";
 import { useAgentsPage } from "@/features/agents/context";
-import { AgentNotFound, PageHeader } from "@/features/agents/components/page";
+import { AgentNotFound } from "@/features/agents/components/page";
+import { PageHeader } from "@/shared/ui/page-header";
 import { usePageTitle } from "@/features/agents/hooks/usePageChrome";
 import { useAgentCatalogs } from "@/features/agents/hooks/useAgentCatalogs";
 import { useAgentTools } from "@/features/agents/hooks/useAgentTools";
