@@ -13,19 +13,26 @@ icon of the page's browser tab. The icons are fetched here, not in the browser:
 * **Untrusted bytes.** Only small raster images are passed on (no SVG, which
   could carry script), with ``nosniff`` and a sandboxing CSP on the response.
 
-Icons are cached in Redis per hostname (``favicon:{host}``), and a host with no
-icon is remembered for a day, so a chip costs at most one upstream call a week.
+Icons are cached in Redis per hostname (``favicon:v2:{host}``), and a host with
+no icon is remembered for a day, so a chip costs at most one upstream call a week.
+
+Icons are shown on a white logo plate, so an icon that is blank on white (a
+site's dark-mode icon: a white mark on a transparent ground, which is what one
+service hands out for some sites) is passed over for the next service's; it is
+kept only when no service has anything better.
 """
 from __future__ import annotations
 
 import asyncio
 import base64
+import io
 import json
 import re
 from dataclasses import dataclass
 
 import httpx
 import redis.asyncio as aioredis
+from PIL import Image, UnidentifiedImageError
 from redis.exceptions import RedisError
 
 from core.cache.client import create_redis_client
@@ -45,6 +52,13 @@ ALLOWED_TYPES = frozenset({
 
 #: Cached value for a host that has no icon.
 _MISS = "-"
+
+#: An icon pixel counts as ink when it is this opaque (0-255) ...
+_INK_ALPHA = 64
+#: ... and darker than this on every channel, i.e. visible on a white plate.
+_INK_MAX_CHANNEL = 235
+#: Larger images are not inspected (icons are 16-64 px; bounds the decode work).
+_MAX_INSPECT_SIDE = 256
 
 
 @dataclass(frozen=True)
@@ -70,7 +84,8 @@ def normalise_host(raw: str) -> str | None:
 
 
 def _key(host: str) -> str:
-    return f"favicon:{host}"
+    # v2: entries cached before blank-on-white icons were skipped are ignored.
+    return f"favicon:v2:{host}"
 
 
 class FaviconCache:
@@ -123,15 +138,41 @@ def _candidates(host: str) -> list[str]:
     return [host, twin] if _HOSTNAME.match(twin) else [host]
 
 
+def _blank_on_white(data: bytes) -> bool:
+    """Whether an icon would show nothing on the white logo plate.
+
+    True when no pixel is both fairly opaque and darker than near-white (a
+    white-on-transparent dark-mode icon). An image that cannot be decoded or is
+    unusually large is not judged blank: it is served as before.
+    """
+    try:
+        with Image.open(io.BytesIO(data)) as image:
+            if max(image.size) > _MAX_INSPECT_SIDE:
+                return False
+            pixels = image.convert("RGBA").get_flattened_data()
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
+        return False
+    return not any(
+        alpha >= _INK_ALPHA and min(red, green, blue) <= _INK_MAX_CHANNEL
+        for red, green, blue, alpha in pixels
+    )
+
+
 async def _fetch(host: str) -> Favicon | None:
-    """The first usable icon any service has for ``host`` or its ``www.`` twin."""
+    """The first icon any service has for ``host`` or its ``www.`` twin that is
+    visible on white; a blank-on-white one only when nothing better exists."""
     services = [url.strip() for url in settings.favicons.service_urls.split(",") if url.strip()]
+    fallback: Favicon | None = None
     for service in services:
         for candidate in _candidates(host):
             icon = await _fetch_one(service.format(host=candidate))
-            if icon is not None:
+            if icon is None:
+                continue
+            if not _blank_on_white(icon.data):
                 return icon
-    return None
+            fallback = fallback or icon
+            break  # this service's answer is blank; its www. twin gets the same icon
+    return fallback
 
 
 async def _fetch_one(url: str) -> Favicon | None:

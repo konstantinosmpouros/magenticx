@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Download, FileQuestion } from "lucide-react";
+import { Download, FileQuestion, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 
 import { CopyButton } from "@/shared/ui/copy-button";
 import { MarkdownRenderer } from "@/shared/ui/markdownRenderer";
@@ -13,7 +13,7 @@ import {
 } from "@/features/attachments/components/attachment_preview_parts/TextPreviews";
 import { formatBytes } from "@/features/attachments/components/attachment_preview_parts/registry";
 import { fileName, skillFileBlob, skillFileView } from "@/features/plugins/lib/skillFiles";
-import { skillBody } from "@/features/plugins/lib/skillPage";
+import { skillBody, skillFileBytes } from "@/features/plugins/lib/skillPage";
 import { FILE_HEADER_BUTTON, TOOLBAR_PILL, TOUCH_HIT_SM } from "@/features/plugins/lib/styles";
 
 type MarkdownMode = "rendered" | "source";
@@ -24,22 +24,52 @@ type MarkdownMode = "rendered" | "source";
  * renderers the chat's attachment preview uses — markdown rendered (or its
  * source), code highlighted with line numbers, CSV as a table, plain text in
  * monospace, an image inline, and anything else "Preview not available".
- * Long files scroll inside the panel.
+ * Long files scroll inside the panel, which takes the height its viewer gives it.
+ * With `onToggleTree` the header leads with a button that hides or shows the
+ * viewer's file tree (desktop only: the phone has a file picker instead).
  */
-export function SkillFileContent({ file }: { file: SkillFile }) {
+export function SkillFileContent({
+  file,
+  treeOpen = true,
+  onToggleTree,
+}: {
+  file: SkillFile;
+  treeOpen?: boolean;
+  onToggleTree?: () => void;
+}) {
   const [mode, setMode] = useState<MarkdownMode>("rendered");
   const view = skillFileView(file);
   const blob = skillFileBlob(file);
   const name = fileName(file.path);
   const textual = file.encoding === "utf-8" && view.kind !== "image";
-  const size = formatBytes(file.size ?? blob?.size);
+  const size = formatBytes(skillFileBytes(file));
 
   return (
     <section
       aria-label={file.path}
-      className="flex h-[26rem] min-w-0 flex-col overflow-hidden rounded-[1.1rem] border border-border/70 bg-card"
+      className="flex h-full min-w-0 flex-col overflow-hidden rounded-[1.1rem] border border-border/70 bg-card"
     >
-      <header className="flex min-w-0 items-center gap-2 border-b border-border/60 py-1.5 pl-4 pr-2">
+      <header
+        className={cn(
+          "flex min-w-0 items-center gap-2 border-b border-border/60 py-1.5 pr-2",
+          onToggleTree ? "pl-4 md:pl-2" : "pl-4",
+        )}
+      >
+        {onToggleTree ? (
+          <button
+            type="button"
+            onClick={onToggleTree}
+            aria-expanded={treeOpen}
+            className={cn(FILE_HEADER_BUTTON, "hidden md:inline-flex")}
+          >
+            {treeOpen ? (
+              <PanelLeftClose className="h-3.5 w-3.5" aria-hidden />
+            ) : (
+              <PanelLeftOpen className="h-3.5 w-3.5" aria-hidden />
+            )}
+            <span>{treeOpen ? "Hide files" : "Show files"}</span>
+          </button>
+        ) : null}
         <span className="min-w-0 truncate font-mono text-[12.5px] font-semibold text-foreground" title={file.path}>
           {name}
         </span>
@@ -90,7 +120,7 @@ export function SkillFileContent({ file }: { file: SkillFile }) {
           )
         ) : view.kind === "image" ? (
           <div className="flex min-h-full items-center justify-center bg-muted/30 p-4">
-            <img src={view.src} alt={name} className="max-h-[22rem] max-w-full object-contain" />
+            <img src={view.src} alt={name} className="max-h-full max-w-full object-contain" />
           </div>
         ) : (
           <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center">

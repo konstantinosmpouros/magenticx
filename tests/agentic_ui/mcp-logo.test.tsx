@@ -24,7 +24,7 @@ describe("an MCP server's logo", () => {
   it("is its site's icon, served by our own origin with no referrer", () => {
     render(<McpServerTile host="figma.com" name="Figma" />);
     const logo = screen.getByTestId("mcp-logo");
-    expect(logo.getAttribute("src")).toBe("/api/v1/favicons/u1?host=figma.com");
+    expect(logo.getAttribute("src")).toBe("/api/v1/favicons/u1?host=figma.com&v=2");
     expect(logo).toHaveAttribute("referrerpolicy", "no-referrer");
   });
 

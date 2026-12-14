@@ -1,6 +1,7 @@
 import { ExternalLink, GitCommitHorizontal, Scale } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
+import { shortVersion } from "@/features/plugins/lib/skillPage";
 
 /**
  * SkillProvenance — where a remote skill comes from: its source, the exact
@@ -21,13 +22,6 @@ type SkillProvenanceProps = {
   upstreamUrl: string | null;
   className?: string;
 };
-
-// A commit reads as git does (7 characters); a publisher digest keeps its
-// scheme so it is not mistaken for a commit.
-function shortVersion(commit: string): string {
-  if (commit.startsWith("sha256:")) return `sha256:${commit.slice(7, 15)}`;
-  return commit.slice(0, 7);
-}
 
 export default function SkillProvenance({
   sourceLabel,
