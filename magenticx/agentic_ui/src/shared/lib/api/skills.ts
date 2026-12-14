@@ -33,13 +33,15 @@ import { SKILLS_BASE_PATH } from "./paths";
 // keystroke cancel a request still in flight.
 export async function searchCatalogue(
   query: string,
-  options: { limit: number; offset?: number; signal?: AbortSignal },
+  options: { limit: number; offset?: number; section?: string | null; signal?: AbortSignal },
 ): Promise<CatalogueSearchPage> {
   const params = new URLSearchParams({
     q: query,
     limit: String(options.limit),
     offset: String(options.offset ?? 0),
   });
+  // One Skills-tab section, paged on the server.
+  if (options.section) params.set("section", options.section);
   return requestJson(`${SKILLS_BASE_PATH}/catalogue?${params.toString()}`, {
     schema: CatalogueSearchPageSchema,
     signal: options.signal,

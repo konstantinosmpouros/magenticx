@@ -42,23 +42,30 @@ import { findRow, queryRow, renderPluginsPage } from "./fixtures/pluginsPage";
 
 const SKILL_TOTAL = 47;
 
-const skill = (index: number): CatalogueSkill => ({
+const skill = (index: number, prefix = "claude"): CatalogueSkill => ({
   sourceId: "anthropics",
   sourceLabel: "Anthropic",
-  skillId: `claude-skill-${index}`,
-  name: `claude-skill-${index}`,
+  skillId: `${prefix}-skill-${index}`,
+  name: `${prefix}-skill-${index}`,
   description: `Skill number ${index}`,
   category: "dev",
+  section: prefix === "claude" ? "developer" : prefix,
   licence: null,
   commit: null,
   upstreamUrl: null,
 });
 
-/** The catalogue search: `total` matches, served a page at a time like the bridge does. */
+/**
+ * The catalogue search: `total` matches, served a page at a time like the
+ * bridge does; a section's skills are named after it (`developer-skill-3`).
+ */
 function serveSkills(total: number) {
-  api.searchCatalogue.mockImplementation((_q: string, { limit, offset = 0 }: { limit: number; offset?: number }) =>
+  api.searchCatalogue.mockImplementation(
+    (_q: string, { limit, offset = 0, section }: { limit: number; offset?: number; section?: string | null }) =>
     Promise.resolve({
-      results: Array.from({ length: Math.max(0, Math.min(limit, total - offset)) }, (_, i) => skill(offset + i + 1)),
+      results: Array.from({ length: Math.max(0, Math.min(limit, total - offset)) }, (_, i) =>
+        skill(offset + i + 1, section ?? "claude"),
+      ),
       total,
       limit,
       offset,
@@ -119,10 +126,28 @@ describe("the Skills tab", () => {
     expect((within(nav).getByRole("button", { name: "Next page" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("lists every skill, paged, with nothing typed", async () => {
-    renderPluginsPage("/plugins?kind=skill&page=2", ws);
-    expect(await screen.findByText("claude-skill-21")).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "All skills" })).toBeTruthy();
+  it("shows the sections with six rows each, and pages a section's full list on the server", async () => {
+    renderPluginsPage("/plugins?kind=skill", ws);
+    const section = await screen.findByRole("region", { name: "Developer tools" });
+    expect(within(section).getAllByRole("article")).toHaveLength(6);
+    for (const title of ["New & noteworthy", "AI & GPU", "Business & marketing", "Productivity & research", "Documents & content", "Security"]) {
+      expect(screen.getByRole("region", { name: title })).toBeTruthy();
+    }
+    expect(screen.queryByRole("navigation", { name: "Skills pages" })).toBeNull();
+    expect(api.searchCatalogue).toHaveBeenCalledWith("", expect.objectContaining({ limit: 6, section: "security" }));
+
+    fireEvent.click(within(section).getByRole("button", { name: "Developer tools" }));
+    expect(where()).toBe("/plugins?kind=skill&section=developer");
+    expect(await screen.findByRole("heading", { name: "Developer tools" })).toBeTruthy();
+    const nav = await screen.findByRole("navigation", { name: "Developer tools pages" });
+    expect(await screen.findByText("developer-skill-20")).toBeTruthy();
+    fireEvent.click(within(nav).getByRole("button", { name: "Next page" }));
+    expect(where()).toBe("/plugins?kind=skill&section=developer&page=2");
+    expect(await screen.findByText("developer-skill-21")).toBeTruthy();
+    expect(api.searchCatalogue).toHaveBeenLastCalledWith(
+      "",
+      expect.objectContaining({ limit: 20, offset: 20, section: "developer" }),
+    );
   });
 
   it("goes back to page 1 when the search changes", async () => {
@@ -133,14 +158,14 @@ describe("the Skills tab", () => {
   });
 
   it("moves a page past the end to the last page", async () => {
-    renderPluginsPage("/plugins?kind=skill&page=9", ws);
-    await waitFor(() => expect(where()).toBe("/plugins?kind=skill&page=3"));
+    renderPluginsPage("/plugins?kind=skill&section=developer&page=9", ws);
+    await waitFor(() => expect(where()).toBe("/plugins?kind=skill&section=developer&page=3"));
   });
 
   it("opens a skill's page from its row, with its source", async () => {
     renderPluginsPage("/plugins?kind=skill", ws);
-    fireEvent.click(within(await findRow("claude-skill-3")).getByRole("button", { name: "claude-skill-3" }));
-    expect(where()).toBe("/plugins/skill/claude-skill-3?source=anthropics");
+    fireEvent.click(within(await findRow("security-skill-3")).getByRole("button", { name: "security-skill-3" }));
+    expect(where()).toBe("/plugins/skill/security-skill-3?source=anthropics");
   });
 });
 

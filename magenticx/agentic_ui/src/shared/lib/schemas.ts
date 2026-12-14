@@ -193,6 +193,8 @@ const toCatalogueSkill = (raw: Record<string, unknown>) => ({
   name: typeof raw.name === "string" ? raw.name : "",
   description: typeof raw.description === "string" ? raw.description : "",
   category: typeof raw.category === "string" ? raw.category : "",
+  /** Its Skills-tab section, decided by the server ("" from an older one). */
+  section: typeof raw.section === "string" ? raw.section : "",
   licence: optionalString(raw.licence),
   commit: optionalString(raw.commit),
   upstreamUrl: safeHttpsUrl(raw.upstream_url),

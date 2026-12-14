@@ -64,6 +64,7 @@ from langgraph.store.base import (
 
 from core.logging import get_logger
 from harness.filesystem import layout
+from harness.skill_registry.sections import section_filter
 
 logger = get_logger(__name__)
 
@@ -907,6 +908,7 @@ class SkillStore(BaseStore):
         terms: list[str],
         *,
         source_ids: list[str],
+        section: str | None = None,
         limit: int = 10,
         offset: int = 0,
     ) -> tuple[list[dict[str, Any]], int]:
@@ -921,7 +923,9 @@ class SkillStore(BaseStore):
         it is what keeps the tsquery syntactically valid; the value still goes
         in as a bound parameter, never into the SQL text. ``source_ids`` is the
         allowlist to search within, so rows a removed source left behind are
-        never returned.
+        never returned. ``section`` (one of :data:`sections.SECTION_IDS`)
+        narrows to that Skills-tab section, by the same rule as
+        :func:`sections.section_of`.
         """
         limit = max(1, min(limit, MAX_SEARCH_LIMIT))
         offset = max(0, offset)
@@ -930,6 +934,8 @@ class SkillStore(BaseStore):
             "c.refusal IS NULL AND c.withdrawn_at IS NULL "
             "AND c.source_id = ANY(%(sources)s)"
         )
+        if section is not None:
+            live += " AND " + section_filter(section, params)
         if terms:
             params["tsq"] = " | ".join(f"{term}:*" for term in terms)
             params["exact"] = "-".join(terms)

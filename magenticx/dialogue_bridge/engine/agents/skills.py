@@ -87,7 +87,7 @@ async def _resolve_agent_slug(user_id: str, agent_id: str) -> str:
 
 
 async def search_catalogue(
-    *, query: str, source: str | None, limit: int, offset: int
+    *, query: str, source: str | None, section: str | None = None, limit: int, offset: int
 ) -> Dict[str, Any]:
     """One page of the catalogue search, from the service that owns the index.
 
@@ -97,6 +97,8 @@ async def search_catalogue(
     params: Dict[str, Any] = {"q": query, "limit": limit, "offset": offset}
     if source:
         params["source"] = source
+    if section:
+        params["section"] = section
     upstream_headers = internal_service_headers(get_context().get("request_id"))
 
     try:

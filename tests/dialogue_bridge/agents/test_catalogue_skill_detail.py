@@ -33,6 +33,7 @@ ROW = {
     "name": "postgres-patterns",
     "description": "Postgres patterns",
     "category": "database",
+    "section": "developer",
     "licence": "MIT",
     "commit": COMMIT,
     "upstream_url": f"https://github.com/affaan-m/ECC/tree/{COMMIT}/skills/postgres-patterns",

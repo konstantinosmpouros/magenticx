@@ -51,6 +51,7 @@ from harness.skill_registry.remote import (
     upstream_url,
 )
 from harness.skill_registry.remote.client import RemoteSkillClient
+from harness.skill_registry.sections import section_of
 from harness.skill_registry.remote.fetch import RemoteFiles
 from harness.skill_registry.remote.sources import RemoteSource
 from harness.skill_registry.store import (
@@ -472,6 +473,7 @@ def _as_catalogue_skill(row: dict[str, Any]) -> CatalogueSkill:
         name=row["name"],
         description=row.get("description") or "",
         category=row.get("category") or "",
+        section=section_of(source_id, row.get("category")),
         licence=row.get("licence"),
         commit=row.get("source_ref"),
         upstream_url=upstream_url(source, row["skill_id"], row.get("source_ref")) if source else None,
@@ -479,13 +481,14 @@ def _as_catalogue_skill(row: dict[str, Any]) -> CatalogueSkill:
 
 
 async def search_catalogue(
-    query: str, *, source_id: str | None = None, limit: int = 10, offset: int = 0
+    query: str, *, source_id: str | None = None, section: str | None = None, limit: int = 10, offset: int = 0
 ) -> CatalogueSearchPage:
     """Full-text search over the admitted remote skills — the whole catalogue.
 
     Empty while the feature is off: nothing could be added from it, so showing
     rows would only produce dead buttons. A source that is not on the allowlist
-    (a row left behind by a removed source) is never returned.
+    (a row left behind by a removed source) is never returned. ``section``
+    narrows to one Skills-tab section (:mod:`.sections`), paged here.
     """
     remote_enabled = settings.remote_skills.enabled
     if not remote_enabled or (source_id is not None and get_source(source_id) is None):
@@ -493,6 +496,7 @@ async def search_catalogue(
     rows, total = await _store().search_catalogue(
         catalogue_query_terms(query),
         source_ids=[source_id] if source_id else [source.source_id for source in SOURCES],
+        section=section,
         limit=limit,
         offset=offset,
     )

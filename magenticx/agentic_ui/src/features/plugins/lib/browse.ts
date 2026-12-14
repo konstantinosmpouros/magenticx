@@ -6,7 +6,7 @@ import type {
   PluginsNeed,
   PluginsSection,
 } from "@/shared/lib/types";
-import { FEATURED_SERVERS, PLUGINS_GROUPS, groupOf } from "./groups";
+import { FEATURED_SERVERS, PLUGINS_GROUPS, SKILL_SECTIONS, groupOf } from "./groups";
 import { categoryLabel } from "./mcpServers";
 
 /**
@@ -85,7 +85,11 @@ export const NEED_OPTIONS: readonly { id: PluginsNeed | "any"; label: string; sh
 
 const KINDS = new Set<string>(KIND_TABS.map((tab) => tab.id));
 const NEEDS = new Set<string>(["free", "key", "sign_in"]);
-const SECTIONS = new Set<string>(["featured", ...PLUGINS_GROUPS.map((group) => group.id)]);
+const SECTIONS = new Set<string>([
+  "featured",
+  ...PLUGINS_GROUPS.map((group) => group.id),
+  ...SKILL_SECTIONS.map((section) => section.id),
+]);
 
 /** The kind tab in the URL; missing or unknown opens MCP servers. */
 export const parseKind = (params: URLSearchParams): PluginsKind => {
@@ -163,6 +167,10 @@ export const sectionTitle = (section: PluginsSection): string =>
   section === "featured"
     ? "New & noteworthy"
     : (PLUGINS_GROUPS.find((group) => group.id === section)?.label ?? section);
+
+/** A Skills-tab section's title, or null for an id that is not one. */
+export const skillSectionTitle = (section: string | null): string | null =>
+  SKILL_SECTIONS.find((item) => item.id === section)?.title ?? null;
 
 /** Whether skills meet a filter's need at all: they are free. */
 export const skillsMeetNeed = (filter: PluginsFilter): boolean => filter.need === "any" || filter.need === "free";

@@ -26,6 +26,7 @@ const result: CatalogueSkill = {
   name: "postgres-patterns",
   description: "Postgres patterns for production schemas.",
   category: "database",
+  section: "productivity",
   licence: "MIT",
   commit: COMMIT,
   upstreamUrl: `https://github.com/affaan-m/ECC/tree/${COMMIT}/skills/postgres-patterns`,

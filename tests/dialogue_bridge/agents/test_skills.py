@@ -152,6 +152,15 @@ async def test_search_passes_a_source_filter_only_when_given(monkeypatch):
     assert calls[0][2]["params"] == {"q": "", "limit": 5, "offset": 10, "source": "ecc"}
 
 
+async def test_search_passes_a_section_through_only_when_given(monkeypatch):
+    calls: list = []
+    install_fake_client(monkeypatch, lambda m, u, k: FakeResponse(json_data={"results": []}), calls)
+    await search_catalogue(query="", source=None, section="security", limit=6, offset=0)
+    await search_catalogue(query="", source=None, limit=6, offset=0)
+    assert calls[0][2]["params"] == {"q": "", "limit": 6, "offset": 0, "section": "security"}
+    assert "section" not in calls[1][2]["params"]
+
+
 async def test_search_malformed_payload_502(monkeypatch):
     install_fake_client(monkeypatch, lambda m, u, k: FakeResponse(json_data=["not", "a", "page"]))
     with pytest.raises(Exception) as exc:

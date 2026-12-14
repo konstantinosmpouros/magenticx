@@ -98,6 +98,8 @@ class CatalogueSkill(BaseModel):
     name: str
     description: str = ""
     category: str = ""
+    #: The Skills tab's section, decided by the agents service (one per skill).
+    section: str = ""
     licence: Optional[str] = None
     commit: Optional[str] = None
     upstream_url: Optional[str] = None

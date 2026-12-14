@@ -27,6 +27,7 @@ from harness.skill_registry import (
     search_catalogue,
     unassign_user_skill_from_agent,
 )
+from harness.skill_registry.sections import SECTION_IDS
 from schema import (
     CatalogueSearchPage,
     CatalogueSkillDetail,
@@ -49,6 +50,8 @@ router = APIRouter()
 # Source and skill ids are lowercase ASCII with single hyphens everywhere they
 # are minted, so anything else is refused at the edge rather than looked up.
 _ID_PATTERN = r"^[a-z0-9][a-z0-9-]{0,63}$"
+# A Skills-tab section: only the known ids (anything else is a 422 at the edge).
+_SECTION_PATTERN = "^(" + "|".join(sorted(SECTION_IDS)) + ")$"
 
 
 @router.get(
@@ -60,16 +63,18 @@ _ID_PATTERN = r"^[a-z0-9][a-z0-9-]{0,63}$"
 async def search_skill_catalogue(
     q: str = Query("", max_length=200),
     source: Optional[str] = Query(None, pattern=_ID_PATTERN),
+    section: Optional[str] = Query(None, pattern=_SECTION_PATTERN),
     limit: int = Query(10, ge=1, le=50),
     offset: int = Query(0, ge=0, le=5000),
 ) -> CatalogueSearchPage:
     """Full-text search over platform and admitted remote skills, paginated."""
-    page = await search_catalogue(q, source_id=source, limit=limit, offset=offset)
+    page = await search_catalogue(q, source_id=source, section=section, limit=limit, offset=offset)
     logger.info(
         "skill_catalogue_searched",
         "Served a catalogue search",
         has_query=bool(q.strip()),
         source=source,
+        section=section,
         returned=len(page.results),
         total=page.total,
     )

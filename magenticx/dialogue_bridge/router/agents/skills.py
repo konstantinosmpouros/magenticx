@@ -73,12 +73,17 @@ _ID_PATTERN = r"^[a-z0-9][a-z0-9-]{0,63}$"
 async def search_skill_catalogue(
     q: str = Query("", max_length=200),
     source: str | None = Query(None, pattern=_ID_PATTERN),
+    section: str | None = Query(None, pattern=_ID_PATTERN),
     limit: int = Query(10, ge=1, le=50),
     offset: int = Query(0, ge=0, le=5000),
     _: AuthUser = Depends(require_current_user),
 ) -> CatalogueSearchPage:
-    """Search the remote skill catalogue. Requires a valid session."""
-    payload = await search_catalogue(query=q, source=source, limit=limit, offset=offset)
+    """Search the remote skill catalogue. Requires a valid session.
+
+    ``section`` pages one Skills-tab section (the agents service owns the
+    sections and refuses an unknown one with a 422).
+    """
+    payload = await search_catalogue(query=q, source=source, section=section, limit=limit, offset=offset)
     return CatalogueSearchPage.model_validate(payload)
 
 

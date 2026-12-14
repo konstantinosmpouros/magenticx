@@ -1,4 +1,4 @@
-import type { McpCatalogueCategory, PluginsGroup } from "@/shared/lib/types";
+import type { McpCatalogueCategory, PluginsGroup, SkillSection } from "@/shared/lib/types";
 
 /**
  * Browse's MCP sections (plan 51): the fifteen MCP categories (migration
@@ -27,6 +27,21 @@ export const groupOf = (category: McpCatalogueCategory): PluginsGroup | null =>
  * the catalogue does not hold is skipped, so the list may name a server that
  * is not seeded yet.
  */
+/**
+ * The Skills tab's sections, in order, with their titles. Which skill is in
+ * which is the agents service's rule (`harness/skill_registry/sections.py`);
+ * the tab only lists the sections and asks for each one's rows.
+ */
+export const SKILL_SECTIONS: readonly { id: SkillSection; title: string }[] = [
+  { id: "new", title: "New & noteworthy" },
+  { id: "developer", title: "Developer tools" },
+  { id: "ai", title: "AI & GPU" },
+  { id: "business", title: "Business & marketing" },
+  { id: "productivity", title: "Productivity & research" },
+  { id: "documents", title: "Documents & content" },
+  { id: "security", title: "Security" },
+];
+
 export const FEATURED_SERVERS: readonly string[] = [
   "notion",
   "github",

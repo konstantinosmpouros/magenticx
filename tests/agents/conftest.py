@@ -4,6 +4,7 @@ import contextlib
 import copy
 import hashlib
 import importlib
+import importlib.util
 import json
 import os
 import sys
@@ -26,6 +27,14 @@ if str(SERVICE_ROOT) not in sys.path:
 
 os.environ.setdefault("INTERNAL_SERVICE_SECRET", "agents-test-secret")
 os.environ.setdefault("MCP_GATEWAY_URL", "http://mcp-gateway.test:4750")
+
+# The Skills-tab section rule, loaded from its file (a pure module) so the fake
+# store filters by the real table without importing the whole package here.
+_SECTIONS_SPEC = importlib.util.spec_from_file_location(
+    "_skill_sections_for_tests", SERVICE_ROOT / "harness" / "skill_registry" / "sections.py"
+)
+skill_sections = importlib.util.module_from_spec(_SECTIONS_SPEC)
+_SECTIONS_SPEC.loader.exec_module(skill_sections)
 
 #: Fixed timestamp for fake store rows — the shape matters, the value does not.
 STORE_NOW = datetime(2026, 9, 16, 12, 0, tzinfo=timezone.utc)
@@ -598,12 +607,13 @@ class FakeSkillStore:
     async def get_manifest(self, source_id, skill_id):
         return list(self.manifests.get((source_id, skill_id), []))
 
-    async def search_catalogue(self, terms, *, source_ids, limit=10, offset=0):
+    async def search_catalogue(self, terms, *, source_ids, section=None, limit=10, offset=0):
         rows = [
             dict(row) for (src, _), row in sorted(self.catalogue.items())
             if src in source_ids and row.get("refusal") is None and row.get("withdrawn_at") is None
             and all(any(t in (row.get(f) or "").lower() for f in ("skill_id", "name", "description"))
                     for t in terms)
+            and (section is None or _in_section(src, row.get("category"), section))
         ]
         return rows[offset:offset + limit], len(rows)
 
@@ -661,6 +671,13 @@ def skill_store_memory(agents_service, monkeypatch):
     monkeypatch.setattr(agents_service.user_registry, "_store", lambda: fake)
     return fake
 
+
+
+def _in_section(source_id, category, section):
+    """The fake store's Skills-tab section rule: the real one, in Python."""
+    if section == skill_sections.FEATURED:
+        return source_id in skill_sections.FEATURED_SOURCES
+    return skill_sections.section_of(source_id, category) == section
 
 class FakeAgentDefinitionStore:
     """Dict-backed twin of ``AgentDefinitionStore``.

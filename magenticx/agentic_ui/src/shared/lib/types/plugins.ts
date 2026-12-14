@@ -263,8 +263,14 @@ export type PluginsNeed = "free" | "key" | "sign_in";
 /** The six groups the fifteen MCP categories fold into, one Browse section each. */
 export type PluginsGroup = "knowledge" | "dev" | "data" | "work" | "creative" | "business";
 
-/** A Browse section: the hand-picked "New & noteworthy", or a group (`?section=`). */
-export type PluginsSection = "featured" | PluginsGroup;
+/**
+ * A Skills-tab section. The agents service decides which one a skill is in
+ * (`harness/skill_registry/sections.py`); "new" is a featured shelf on top.
+ */
+export type SkillSection = "new" | "developer" | "ai" | "business" | "productivity" | "documents" | "security";
+
+/** A Browse section (`?section=`): the MCP tab's "New & noteworthy" or a group, or a Skills-tab section. */
+export type PluginsSection = "featured" | PluginsGroup | SkillSection;
 
 /** Browse's Filter menu: what adding asks for, and hiding what is added (both in the URL). */
 export type PluginsFilter = {

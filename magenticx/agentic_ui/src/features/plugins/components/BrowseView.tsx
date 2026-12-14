@@ -6,17 +6,20 @@ import { McpServerTile } from "@/shared/ui/McpServerTile";
 import type { CatalogueSkill, McpCatalogueEntry } from "@/shared/lib/types";
 import { useBrowseState } from "@/features/plugins/hooks/useBrowseState";
 import { useCatalogueSearch } from "@/features/plugins/hooks/useCatalogueSearch";
+import { useSkillSections } from "@/features/plugins/hooks/useSkillSections";
 import type { PluginsMcp } from "@/features/plugins/hooks/usePluginsMcp";
 import { useFitPageSize } from "@/features/plugins/hooks/useFitPageSize";
 import { useRowMotion } from "@/features/plugins/hooks/useRowMotion";
 import {
   PAGED_ROWS,
   SECTION_ROWS,
+  filterCount,
   filterEntries,
   filterSkills,
   mcpSections,
   pageCountOf,
   sectionTitle,
+  skillSectionTitle,
   skillsMeetNeed,
 } from "@/features/plugins/lib/browse";
 import { catalogueKey } from "@/features/plugins/lib/catalogue";
@@ -39,7 +42,9 @@ import { SkillTile } from "./plugins_parts/SkillTile";
  * search and filter narrow the tab into one result list. A full list is paged
  * to fit the screen: it fills the space above a pinned page row, a page holds
  * the rows that fit, and the page is in the URL. Skills are a server-side
- * search of over a thousand, so their tab is that paged list from the start.
+ * search of over a thousand: their tab is sections too (the server decides
+ * each skill's section, `useSkillSections`), a section's › pages that section
+ * on the server, and a search or a filter narrows the tab to one paged list.
  * A row opens the server's or the skill's own page.
  */
 export default function BrowseView({
@@ -85,19 +90,33 @@ export default function BrowseView({
     `${kind}:${page}:${mcpList?.length ?? 0}`,
   );
   const size = fit.size ?? PAGED_ROWS.minRows;
-  // On another tab the search still runs, one row long, for the Skills tab's match count.
-  const catalog = useCatalogueSearch(query, kind === "skill" ? size : 1, kind === "skill" ? (page - 1) * size : 0);
+  // Skills: a search or a filter narrows to one paged list; else the sections,
+  // or one section's full list (paged on the server).
+  const skillNarrowed = narrowed || filterCount(filter) > 0;
+  const skillSection = kind === "skill" && !skillNarrowed && skillSectionTitle(section) ? section : null;
+  const skillList = kind === "skill" && (skillNarrowed || skillSection !== null);
+  const skillSections = useSkillSections(kind === "skill" && !skillList, SECTION_ROWS);
+  // Off the list the search still runs, one row long, for the Skills tab's match count.
+  const catalog = useCatalogueSearch(
+    query,
+    skillList ? size : 1,
+    skillList ? (page - 1) * size : 0,
+    skillSection,
+  );
   const skillTotal = catalog.remoteEnabled && skillsMeetNeed(filter) ? catalog.total : 0;
   const skills = useMemo(
     () => filterSkills(catalog.results, filter, mySkillIds),
     [catalog.results, filter, mySkillIds],
   );
 
-  const pageCount =
-    kind === "skill" ? pageCountOf(skillTotal, size) : mcpList ? pageCountOf(mcpList.length, size) : 1;
+  const pageCount = skillList
+    ? pageCountOf(skillTotal, size)
+    : kind === "mcp" && mcpList
+      ? pageCountOf(mcpList.length, size)
+      : 1;
 
   // A page past the end (an old link, or a resize that made pages bigger) moves to the last page.
-  const listed = kind === "skill" ? !catalog.loading && !catalog.error : Boolean(mcpList && pmcp.mcp.data);
+  const listed = kind === "skill" ? skillList && !catalog.loading && !catalog.error : Boolean(mcpList && pmcp.mcp.data);
   useEffect(() => {
     if (listed && page > pageCount) setPage(pageCount, { replace: true });
   }, [listed, page, pageCount, setPage]);
@@ -256,19 +275,7 @@ export default function BrowseView({
       <div className="space-y-9">
         {sections.map((item) => (
           <section key={item.id} aria-label={item.title}>
-            <h2 className="mb-2">
-              <button
-                type="button"
-                onClick={() => setSection(item.id)}
-                className="group/h -ml-1 inline-flex items-center gap-0.5 rounded-lg px-1 text-[17px] font-semibold tracking-tight text-foreground focus-ring"
-              >
-                {item.title}
-                <ChevronRight
-                  className="h-[18px] w-[18px] text-muted-foreground transition-transform group-hover/h:translate-x-0.5 group-hover/h:text-foreground motion-reduce:transition-none"
-                  aria-hidden
-                />
-              </button>
-            </h2>
+            {sectionHeading(item.title, () => setSection(item.id))}
             <RowGrid label={item.title}>{item.entries.slice(0, SECTION_ROWS).map(serverRow)}</RowGrid>
           </section>
         ))}
@@ -276,29 +283,74 @@ export default function BrowseView({
     );
   };
 
-  const skillBody = () => {
-    if (!catalog.remoteEnabled) {
+  /** A section's heading on the main view: its title, a › that opens its full list. */
+  const sectionHeading = (title: string, onOpen: () => void) => (
+    <h2 className="mb-2">
+      <button
+        type="button"
+        onClick={onOpen}
+        className="group/h -ml-1 inline-flex items-center gap-0.5 rounded-lg px-1 text-[17px] font-semibold tracking-tight text-foreground focus-ring"
+      >
+        {title}
+        <ChevronRight
+          className="h-[18px] w-[18px] text-muted-foreground transition-transform group-hover/h:translate-x-0.5 group-hover/h:text-foreground motion-reduce:transition-none"
+          aria-hidden
+        />
+      </button>
+    </h2>
+  );
+
+  const skillsOff = (
+    <p className="rounded-[1.4rem] border border-dashed border-border/70 px-6 py-14 text-center text-[13px] text-muted-foreground">
+      The skill catalogue is switched off on this server. You can still make skills of your own.
+    </p>
+  );
+
+  const skillSectionsBody = () => {
+    if (!skillSections.remoteEnabled) return skillsOff;
+    if (skillSections.error) {
+      return <McpServersError onRetry={skillSections.retry} message="Couldn't load the skill catalogue." />;
+    }
+    if (!skillSections.sections) {
       return (
-        <p className="rounded-[1.4rem] border border-dashed border-border/70 px-6 py-14 text-center text-[13px] text-muted-foreground">
-          The skill catalogue is switched off on this server. You can still make skills of your own.
-        </p>
+        <RowGrid label="Loading skills">
+          <RowSkeletons />
+        </RowGrid>
       );
     }
-    const title = narrowed ? resultsTitle : "All skills";
+    if (!skillSections.sections.length) return nothing;
+    return (
+      <div className="space-y-9">
+        {skillSections.sections.map((item) => (
+          <section key={item.id} aria-label={item.title}>
+            {sectionHeading(item.title, () => setSection(item.id))}
+            <RowGrid label={item.title}>{item.skills.slice(0, SECTION_ROWS).map(skillRow)}</RowGrid>
+          </section>
+        ))}
+      </div>
+    );
+  };
+
+  const skillBody = () => {
+    if (!skillList) return skillSectionsBody();
+    if (!catalog.remoteEnabled) return skillsOff;
+    const sectionLabel = skillSectionTitle(skillSection);
+    const title = narrowed ? resultsTitle : (sectionLabel ?? "Results");
+    const back = sectionLabel !== null;
     if (catalog.error) {
       return (
-        <section aria-label="Skills">
-          {listHeading(title, null, false)}
+        <section aria-label={sectionLabel ?? "Skills"}>
+          {listHeading(title, null, back)}
           <McpServersError onRetry={catalog.retry} message="Couldn't search the skill catalogue." />
         </section>
       );
     }
     const firstLoad = catalog.loading && !skills.length;
     return (
-      <section aria-label="Skills">
-        {listHeading(title, firstLoad ? null : skillTotal, false)}
+      <section aria-label={sectionLabel ?? "Skills"}>
+        {listHeading(title, firstLoad ? null : skillTotal, back)}
         {firstLoad || skills.length
-          ? framed("Skills", firstLoad ? <RowSkeletons count={size} /> : skills.map(skillRow))
+          ? framed(sectionLabel ?? "Skills", firstLoad ? <RowSkeletons count={size} /> : skills.map(skillRow))
           : nothing}
       </section>
     );

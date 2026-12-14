@@ -157,6 +157,15 @@ async def test_search_keeps_the_query_out_of_the_sql_text(store_mod):
 
 
 @pytest.mark.asyncio
+async def test_a_section_narrows_the_live_rows_by_bound_values(store_mod):
+    pool = FakePool([])
+    await store_mod.SkillStore(pool).search_catalogue([], source_ids=["sickn33"], section="security")
+    sql, params = pool.calls[0]
+    assert "%(sec_categories)s" in sql and params["sec_categories"] == ["security"]
+    assert "'security'" not in sql and "c.refusal IS NULL" in sql
+
+
+@pytest.mark.asyncio
 async def test_an_empty_query_is_an_alphabetical_browse(store_mod):
     pool = FakePool([])
     rows, total = await store_mod.SkillStore(pool).search_catalogue([], source_ids=["ecc"])

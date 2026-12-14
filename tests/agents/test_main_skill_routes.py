@@ -87,9 +87,23 @@ async def test_search_never_returns_a_source_off_the_allowlist(client, agents_se
 
 async def test_search_refuses_malformed_parameters(client, agents_service, skill_store_memory, internal_headers, monkeypatch):
     _enable_remote(agents_service, monkeypatch)
-    for query in ("limit=51", "limit=0", "offset=-1", "source=../x", "q=" + "x" * 201):
+    for query in ("limit=51", "limit=0", "offset=-1", "source=../x", "q=" + "x" * 201, "section=nope", "section=new;x"):
         response = await client.get(f"/skills/catalogue/search?{query}", headers=internal_headers)
         assert response.status_code == 422, query
+
+
+async def test_search_pages_one_section_and_names_each_rows_section(
+    client, agents_service, skill_store_memory, internal_headers, monkeypatch,
+):
+    _enable_remote(agents_service, monkeypatch)
+    await _seed_catalogue(agents_service, skill_store_memory, rows=[
+        _catalogue_row(agents_service, "postgres-patterns"),
+    ])
+    body = (await client.get("/skills/catalogue/search?section=developer", headers=internal_headers)).json()
+    # An ecc skill: Developer tools by its source, whatever its category.
+    assert [(r["skill_id"], r["section"]) for r in body["results"]] == [("postgres-patterns", "developer")]
+    assert (await client.get("/skills/catalogue/search?section=security", headers=internal_headers)).json()["results"] == []
+    assert (await client.get("/skills/catalogue/search?section=new", headers=internal_headers)).json()["results"] == []
 
 
 # ---------------------------------------------------------------------------
